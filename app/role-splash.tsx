@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dimensions, Pressable, SafeAreaView, View } from 'react-native';
+import { Dimensions, Pressable, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -30,84 +30,78 @@ export default function RoleSplashScreen() {
     router.push('/auth/phone');
   };
 
-  const artSize = Math.min(SCREEN_W * 0.42, 180);
+  // Bigger illustration than before — the hero of each card.
+  const artSize = Math.min(SCREEN_W * 0.50, 220);
 
   return (
-    <GlassBackdrop>
-      <SafeAreaView style={{ flex: 1 }}>
-        <View
-          style={{
-            flex: 1,
-            paddingHorizontal: space[5],
-            paddingTop: space[6],
-            paddingBottom: space[8],
-          }}
+    <GlassBackdrop intensity="warm">
+      <View
+        style={{
+          flex: 1,
+          paddingHorizontal: space[5],
+          paddingTop: space[8],
+          paddingBottom: space[6],
+        }}
+      >
+        {/* Hero — single confident line in displayLg, no subtitle.
+            "Less but bolder" — typography carries the moment. */}
+        <Text variant="displayLg" tone="primary">
+          {t('roleSplash.hero')}
+        </Text>
+
+        <View style={{ height: space[10] }} />
+
+        {/* Two cards, tap-to-advance. Each card IS the CTA — no per-card
+            "Continue →" text, no eyebrow label. The illustration speaks. */}
+        <Stack gap={4}>
+          <RoleCard
+            title={t('roleSplash.talent.title')}
+            subtitle={t('roleSplash.talent.subtitle')}
+            artKind="talent"
+            artSize={artSize}
+            loading={pending === Roles.TALENT}
+            disabled={pending !== null}
+            onPress={() => onPick(Roles.TALENT)}
+          />
+          <RoleCard
+            title={t('roleSplash.producer.title')}
+            subtitle={t('roleSplash.producer.subtitle')}
+            artKind="producer"
+            artSize={artSize}
+            loading={pending === Roles.PRODUCER}
+            disabled={pending !== null}
+            onPress={() => onPick(Roles.PRODUCER)}
+          />
+        </Stack>
+
+        <View style={{ flex: 1 }} />
+
+        {/* Quiet text link, not a card. Doesn't compete with the two cards above. */}
+        <Pressable
+          onPress={() => router.push('/auth/phone')}
+          hitSlop={12}
+          style={{ alignSelf: 'center', paddingVertical: space[3] }}
         >
-          <Stack gap={2}>
-            <Text variant="h1" tone="primary" weight="600">
-              {t('roleSplash.hero')}
-            </Text>
-          </Stack>
-
-          <View style={{ height: space[8] }} />
-
-          <Stack gap={4}>
-            <RoleSplashCard
-              eyebrow={t('roleSplash.eyebrow.talent')}
-              title={t('roleSplash.talent.title')}
-              subtitle={t('roleSplash.talent.subtitle')}
-              cta={t('roleSplash.talent.cta')}
-              artKind="talent"
-              artSize={artSize}
-              loading={pending === Roles.TALENT}
-              disabled={pending !== null}
-              onPress={() => onPick(Roles.TALENT)}
-            />
-            <RoleSplashCard
-              eyebrow={t('roleSplash.eyebrow.producer')}
-              title={t('roleSplash.producer.title')}
-              subtitle={t('roleSplash.producer.subtitle')}
-              cta={t('roleSplash.producer.cta')}
-              artKind="producer"
-              artSize={artSize}
-              loading={pending === Roles.PRODUCER}
-              disabled={pending !== null}
-              onPress={() => onPick(Roles.PRODUCER)}
-            />
-          </Stack>
-
-          <View style={{ flex: 1 }} />
-
-          <Pressable
-            onPress={() => router.push('/auth/phone')}
-            hitSlop={12}
-            style={{ alignSelf: 'center' }}
-          >
-            <Text variant="label" tone="secondary">
-              {t('roleSplash.signIn')}
-            </Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
+          <Text variant="label" tone="tertiary">
+            {t('roleSplash.signIn')}
+          </Text>
+        </Pressable>
+      </View>
     </GlassBackdrop>
   );
 }
 
-function RoleSplashCard({
-  eyebrow,
+function RoleCard({
   title,
   subtitle,
-  cta,
   artKind,
   artSize,
   loading,
   disabled,
   onPress,
 }: {
-  eyebrow: string;
   title: string;
   subtitle: string;
-  cta: string;
   artKind: 'talent' | 'producer';
   artSize: number;
   loading: boolean;
@@ -124,7 +118,7 @@ function RoleSplashCard({
 
   return (
     <Animated.View style={style}>
-      <GlassSurface radiusKey="xl" intensity="md" tintStrength="medium" sheen bordered>
+      <GlassSurface radiusKey="xl" intensity="md" tintStrength="medium" sheen bordered accentGlow>
         <Pressable
           accessibilityRole="button"
           disabled={disabled}
@@ -136,7 +130,8 @@ function RoleSplashCard({
             pressed.value = withTiming(0, { duration: 140 });
           }}
           style={{
-            padding: space[5],
+            paddingHorizontal: space[5],
+            paddingVertical: space[5],
             flexDirection: 'row',
             alignItems: 'center',
             gap: space[4],
@@ -144,25 +139,12 @@ function RoleSplashCard({
         >
           <RoleSplashArt kind={artKind} size={artSize} />
           <View style={{ flex: 1 }}>
-            <Text
-              variant="caption"
-              tone="accent"
-              weight="600"
-              style={{ textTransform: 'uppercase', letterSpacing: 1.2 }}
-            >
-              {eyebrow}
+            <Text variant="h1" tone="primary" weight="700">
+              {loading ? '…' : title}
             </Text>
-            <View style={{ height: space[1] }} />
-            <Text variant="h2" tone="primary" weight="600">
-              {title}
-            </Text>
-            <View style={{ height: space[1] }} />
-            <Text variant="bodySm" tone="secondary">
+            <View style={{ height: space[2] }} />
+            <Text variant="body" tone="secondary">
               {subtitle}
-            </Text>
-            <View style={{ height: space[3] }} />
-            <Text variant="label" tone="accent" weight="600">
-              {loading ? '…' : cta} →
             </Text>
           </View>
         </Pressable>
