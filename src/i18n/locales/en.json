@@ -1,5 +1,289 @@
 {
-  "welcome": "Welcome to Egyptian Casting Platform",
-  "tagline": "Connecting talent with producers across Egypt",
-  "toggleLanguage": "العربية"
+  "appName": "Egyptian Casting",
+  "common": {
+    "continue": "Continue",
+    "back": "Back",
+    "skip": "Skip",
+    "next": "Next",
+    "done": "Done",
+    "getStarted": "Get started",
+    "resend": "Resend",
+    "cancel": "Cancel",
+    "signOut": "Sign out",
+    "optional": "Optional"
+  },
+  "locale": {
+    "toggle": "العربية"
+  },
+  "onboarding": {
+    "step1": {
+      "eyebrow": "For talent",
+      "title": "Your role.\nOne casting.",
+      "body": "Find the roles that fit — no middlemen, no noise."
+    },
+    "step2": {
+      "eyebrow": "For producers",
+      "title": "Real Egyptian faces.",
+      "body": "Search and reach Egyptian talent directly. A shortlist in minutes, not days."
+    },
+    "step3": {
+      "eyebrow": "Arabic-first",
+      "title": "Built for Egypt.",
+      "body": "Privacy, guardian consent for minors, and full Arabic support from day one."
+    },
+    "cta": "Get started",
+    "signIn": "Have an account? Sign in"
+  },
+  "auth": {
+    "phone": {
+      "title": "Your phone",
+      "subtitle": "We'll send you a verification code by SMS.",
+      "label": "Mobile number",
+      "placeholder": "1XX XXX XXXX",
+      "helper": "Egyptian numbers only (010, 011, 012, 015).",
+      "invalid": "Invalid number. Check the format.",
+      "continue": "Send code",
+      "terms": "By continuing you agree to the Terms and Privacy Policy."
+    },
+    "verify": {
+      "title": "Enter the code",
+      "subtitle": "We sent a 6-digit code to",
+      "resendIn": "Resend in {{seconds}}s",
+      "resend": "Resend code",
+      "change": "Change number",
+      "continue": "Confirm",
+      "invalid": "Incorrect code. Try again.",
+      "expired": "Code expired. Request a new one."
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "tooMany": "Too many requests. Wait a bit.",
+      "network": "Check your internet connection."
+    }
+  },
+  "role": {
+    "title": "How will you use the app?",
+    "subtitle": "You can change this later.",
+    "talent": {
+      "title": "I'm a talent",
+      "subtitle": "Actor, model, extra, dancer, or voice artist."
+    },
+    "producer": {
+      "title": "I'm a producer",
+      "subtitle": "Casting for a film, series, ad, or event."
+    },
+    "errors": {
+      "generic": "Couldn't set your role. Try again."
+    }
+  },
+  "roleSplash": {
+    "hero": "What brings you here?",
+    "talent": {
+      "title": "I'm Talent",
+      "subtitle": "Actor, model, extra, dancer, or voice artist.",
+      "cta": "Join as Talent"
+    },
+    "producer": {
+      "title": "I'm a Producer",
+      "subtitle": "Casting for a film, series, ad, or event.",
+      "cta": "Join as Producer"
+    },
+    "signIn": "I already have an account",
+    "eyebrow": {
+      "talent": "For Talent",
+      "producer": "For Producers"
+    },
+    "confirm": {
+      "title": "Is this right?",
+      "subtitle": "We pre-filled your choice."
+    },
+    "notMe": "Not me — change"
+  },
+  "wizard": {
+    "step": "Step {{current}} of {{total}}",
+    "basics": {
+      "title": "Who should producers see?",
+      "subtitle": "Your display name and a few basics.",
+      "displayName": "Display name",
+      "displayNamePlaceholder": "e.g. Nour Fathy",
+      "dob": "Date of birth",
+      "dobPlaceholder": "YYYY-MM-DD",
+      "dobHelper": "Format: 1998-03-24. Used to compute age buckets.",
+      "gender": "Gender",
+      "genderOptions": {
+        "MALE": "Male",
+        "FEMALE": "Female",
+        "OTHER": "Other"
+      }
+    },
+    "location": {
+      "title": "Where are you based?",
+      "subtitle": "This helps match you with nearby shoots.",
+      "governorate": "Governorate",
+      "city": "City",
+      "travel": "Open to travel for shoots"
+    },
+    "categories": {
+      "title": "What do you do?",
+      "subtitle": "Pick up to 4 categories.",
+      "limit": "Max {{max}} selected",
+      "options": {
+        "ACTOR": "Actor",
+        "MODEL": "Model",
+        "EXTRA": "Extra",
+        "VOICE_OVER": "Voice over",
+        "DANCER": "Dancer",
+        "SINGER": "Singer",
+        "PRESENTER": "Presenter",
+        "PROMOTER": "Promoter"
+      }
+    },
+    "skills": {
+      "title": "Your skills & languages",
+      "subtitle": "Helps producers find the right fit.",
+      "height": "Height (cm)",
+      "heightPlaceholder": "e.g. 172",
+      "skillsLabel": "Skills",
+      "languagesLabel": "Languages",
+      "dialectsLabel": "Dialects",
+      "dialects": {
+        "EGYPTIAN": "Egyptian",
+        "LEVANTINE": "Levantine",
+        "KHALEEJI": "Khaleeji",
+        "MSA": "Modern Standard",
+        "OTHER": "Other"
+      },
+      "languagesList": {
+        "Arabic": "Arabic",
+        "English": "English",
+        "French": "French",
+        "German": "German",
+        "Italian": "Italian",
+        "Spanish": "Spanish"
+      }
+    },
+    "bio": {
+      "title": "A short bio",
+      "subtitle": "Tell producers what makes you stand out.",
+      "placeholder": "A few lines about your experience…",
+      "counter": "{{current}}/{{max}}"
+    },
+    "review": {
+      "title": "Looks good?",
+      "subtitle": "You can edit this later from your profile.",
+      "displayName": "Name",
+      "age": "Born",
+      "gender": "Gender",
+      "location": "Location",
+      "categories": "Categories",
+      "skills": "Skills",
+      "languages": "Languages",
+      "bio": "Bio",
+      "submit": "Create my profile"
+    },
+    "errors": {
+      "displayName": "Display name must be at least 2 characters.",
+      "dob": "Enter a valid date of birth.",
+      "dobUnderage": "Minors require guardian consent — coming soon.",
+      "gender": "Select a gender.",
+      "location": "Select a governorate and city.",
+      "categories": "Pick at least one category.",
+      "bio": "Keep it under 500 characters.",
+      "submit": "Couldn't create your profile. Try again.",
+      "height": "Height must be between 100 and 230 cm."
+    }
+  },
+  "home": {
+    "hello": "Welcome",
+    "role": "Your role:",
+    "signedInAs": "Signed in"
+  },
+  "profile": {
+    "header": "Profile",
+    "edit": "Edit profile",
+    "editTitle": "Edit profile",
+    "save": "Save changes",
+    "verified": "Verified",
+    "completeness": "Profile completeness",
+    "sections": {
+      "about": "About",
+      "categories": "Categories",
+      "skills": "Skills",
+      "languages": "Languages",
+      "dialects": "Dialects",
+      "height": "Height"
+    },
+    "producer": {
+      "website": "Website",
+      "status": "Status",
+      "verifiedBody": "Your account is verified. You can reach talent directly.",
+      "pendingBody": "Your first project will be reviewed by our team. Once approved, you can reach talent directly."
+    },
+    "errors": {
+      "title": "Something went wrong",
+      "load": "Couldn't load your profile.",
+      "save": "Couldn't save your changes.",
+      "validation": "Please review the highlighted fields.",
+      "retry": "Try again"
+    }
+  },
+  "producerWizard": {
+    "role": {
+      "title": "How do you cast?",
+      "subtitle": "Choose what fits best. You can refine later.",
+      "options": {
+        "studio": {
+          "title": "Production studio",
+          "subtitle": "Film, TV, or commercial production house."
+        },
+        "agency": {
+          "title": "Casting agency",
+          "subtitle": "Agency representing or sourcing talent."
+        },
+        "freelance": {
+          "title": "Freelance producer",
+          "subtitle": "Individual producer or casting director."
+        },
+        "brand": {
+          "title": "Brand or advertiser",
+          "subtitle": "In-house marketing team or creative."
+        }
+      }
+    },
+    "identity": {
+      "title": "Your identity",
+      "subtitle": "Shown to talent when you reach out.",
+      "companyName": "Company name",
+      "companyNamePlaceholder": "e.g. Nile Pictures",
+      "freelanceName": "Your professional name",
+      "freelanceNamePlaceholder": "e.g. Omar Hassan"
+    },
+    "location": {
+      "title": "Where are you based?",
+      "subtitle": "Helps us surface local talent first."
+    },
+    "presence": {
+      "title": "Your presence",
+      "subtitle": "Optional. Adds credibility to your profile.",
+      "website": "Website or link",
+      "websitePlaceholder": "https://…",
+      "websiteHelper": "IMDb, Instagram, Behance, or your own site."
+    },
+    "review": {
+      "title": "Looks good?",
+      "subtitle": "You can edit this later from your profile.",
+      "role": "Type",
+      "companyName": "Name",
+      "location": "Location",
+      "website": "Website",
+      "submit": "Create my profile"
+    },
+    "errors": {
+      "role": "Choose a profile type.",
+      "companyName": "Name must be at least 2 characters.",
+      "location": "Select a governorate and city.",
+      "website": "Enter a valid URL (include https://).",
+      "submit": "Couldn't create your profile. Try again."
+    }
+  }
 }
