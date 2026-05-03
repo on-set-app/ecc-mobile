@@ -1,0 +1,148 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
+
+import { ApiError, apiRequest } from '../lib/api';
+import type { TokenPair } from '../shared/dto/auth';
+import { Roles, type UserRole } from '../shared/enums';
+import { clearPrelaunchRole } from './prelaunchRole';
+
+const TOKEN_KEY = 'ecc.session.v1';
+const ONBOARDED_KEY = 'ecc.onboarded.v1';
+
+export type ProfileStatus = 'loading' | 'missing' | 'present';
+
+export type SessionState =
+  | { status: 'loading' }
+  | { status: 'signed-out'; onboarded: boolean }
+  | {
+      status: 'signed-in';
+      pair: TokenPair;
+      onboarded: true;
+      profileStatus: ProfileStatus;
+    };
+
+let state: SessionState = { status: 'loading' };
+const listeners = new Set<() => void>();
+
+function emit() {
+  for (const l of listeners) l();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getSnapshot(): SessionState {
+  return state;
+}
+
+export async function hydrateSession(): Promise<void> {
+  const [rawPair, rawOnboarded] = await Promise.all([
+    AsyncStorage.getItem(TOKEN_KEY),
+    AsyncStorage.getItem(ONBOARDED_KEY),
+  ]);
+  const onboarded = rawOnboarded === '1';
+  if (rawPair) {
+    try {
+      const pair = JSON.parse(rawPair) as TokenPair;
+      state = { status: 'signed-in', pair, onboarded: true, profileStatus: 'loading' };
+      emit();
+      void probeProfile();
+      return;
+    } catch {
+      await AsyncStorage.removeItem(TOKEN_KEY);
+    }
+  }
+  state = { status: 'signed-out', onboarded };
+  emit();
+}
+
+export async function setSession(pair: TokenPair): Promise<void> {
+  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
+  await AsyncStorage.setItem(ONBOARDED_KEY, '1');
+  state = { status: 'signed-in', pair, onboarded: true, profileStatus: 'loading' };
+  emit();
+  void probeProfile();
+}
+
+export async function clearSession(options: { resetOnboarding?: boolean } = {}): Promise<void> {
+  await AsyncStorage.removeItem(TOKEN_KEY);
+  await clearPrelaunchRole();
+  if (options.resetOnboarding) {
+    await AsyncStorage.removeItem(ONBOARDED_KEY);
+    state = { status: 'signed-out', onboarded: false };
+  } else {
+    const rawOnboarded = await AsyncStorage.getItem(ONBOARDED_KEY);
+    state = { status: 'signed-out', onboarded: rawOnboarded === '1' };
+  }
+  emit();
+}
+
+export async function markOnboarded(): Promise<void> {
+  await AsyncStorage.setItem(ONBOARDED_KEY, '1');
+  if (state.status === 'signed-out') {
+    state = { status: 'signed-out', onboarded: true };
+    emit();
+  }
+}
+
+export function markProfilePresent(): void {
+  if (state.status === 'signed-in') {
+    state = { ...state, profileStatus: 'present' };
+    emit();
+  }
+}
+
+export async function refreshProfileStatus(): Promise<void> {
+  await probeProfile();
+}
+
+async function probeProfile(): Promise<void> {
+  if (state.status !== 'signed-in') return;
+  const { role, roleConfirmed } = state.pair.user;
+  if (!roleConfirmed) {
+    updateProfileStatus('missing');
+    return;
+  }
+  const path = profileProbePath(role);
+  if (!path) {
+    updateProfileStatus('present');
+    return;
+  }
+  try {
+    await apiRequest(path);
+    updateProfileStatus('present');
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      updateProfileStatus('missing');
+      return;
+    }
+  }
+}
+
+function profileProbePath(role: UserRole): string | null {
+  if (role === Roles.TALENT) return '/talents/me';
+  if (role === Roles.PRODUCER) return '/producers/me';
+  return null;
+}
+
+function updateProfileStatus(next: ProfileStatus): void {
+  if (state.status !== 'signed-in') return;
+  state = { ...state, profileStatus: next };
+  emit();
+}
+
+export function useSession(): SessionState {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+export function getAccessToken(): string | null {
+  return state.status === 'signed-in' ? state.pair.accessToken : null;
+}
+
+export function getRefreshToken(): string | null {
+  return state.status === 'signed-in' ? state.pair.refreshToken : null;
+}
