@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -97,25 +97,37 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
   const router = useRouter();
   const [load, setLoad] = useState<TalentLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
+  // Tracks whether we've ever rendered fresh data. Subsequent fetches that
+  // fail leave the existing data on screen instead of flipping to an error
+  // state — typical pattern: stale-while-revalidate.
+  const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
     try {
       const profile = await getOwnTalentProfile();
       setLoad({ status: 'ready', profile });
+      hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await clearSession();
         router.replace('/auth/phone');
         return;
       }
-      const message = err instanceof ApiError ? err.message : t('profile.errors.load');
-      setLoad({ status: 'error', message });
+      if (!hasLoadedRef.current) {
+        const message = err instanceof ApiError ? err.message : t('profile.errors.load');
+        setLoad({ status: 'error', message });
+      }
+      // else: silently keep the previously-rendered profile.
     }
   }, [router, t]);
 
-  useEffect(() => {
-    void load_();
-  }, [load_]);
+  // Fire on mount AND every time the screen regains focus (e.g. returning
+  // from /profile-edit). Keeps the home in sync with backend updates.
+  useFocusEffect(
+    useCallback(() => {
+      void load_();
+    }, [load_]),
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -275,25 +287,34 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
   const router = useRouter();
   const [load, setLoad] = useState<ProducerLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
     try {
       const profile = await getOwnProducerProfile();
       setLoad({ status: 'ready', profile });
+      hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await clearSession();
         router.replace('/auth/phone');
         return;
       }
-      const message = err instanceof ApiError ? err.message : t('profile.errors.load');
-      setLoad({ status: 'error', message });
+      if (!hasLoadedRef.current) {
+        const message = err instanceof ApiError ? err.message : t('profile.errors.load');
+        setLoad({ status: 'error', message });
+      }
+      // else: silently keep the previously-rendered profile.
     }
   }, [router, t]);
 
-  useEffect(() => {
-    void load_();
-  }, [load_]);
+  // Re-fetch on every focus so changes saved in /producer-profile-edit
+  // appear immediately when the modal closes.
+  useFocusEffect(
+    useCallback(() => {
+      void load_();
+    }, [load_]),
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
