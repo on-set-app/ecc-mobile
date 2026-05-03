@@ -169,14 +169,22 @@ export const color = {
 } as const;
 
 // =============================================================================
-// Typography (unchanged)
+// Typography
+// -----------------------------------------------------------------------------
+// Genuine size contrast between hero ↔ body. Display (48) and DisplayLg (64)
+// are reserved for the single hero moment per screen. h1 (32) for screen
+// titles. Everything below stays modest so the hero earns attention.
 // =============================================================================
 export const typography = {
   ar: { family: 'Cairo', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },
   en: { family: 'InterTight', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },
   scale: {
-    display: { size: 40, lineHeight: 44, letterSpacing: -1.0, weight: '600' as const },
-    h1: { size: 28, lineHeight: 34, letterSpacing: -0.6, weight: '600' as const },
+    // Hero — for emotional or identity-forming moments only (role splash, profile name).
+    displayLg: { size: 64, lineHeight: 64, letterSpacing: -2.0, weight: '700' as const },
+    // Confident screen-level header — onboarding slides, primary CTAs context.
+    display: { size: 48, lineHeight: 52, letterSpacing: -1.4, weight: '700' as const },
+    // Section heads when needed — kept slightly smaller than display to preserve hierarchy.
+    h1: { size: 32, lineHeight: 36, letterSpacing: -0.8, weight: '600' as const },
     h2: { size: 22, lineHeight: 28, letterSpacing: -0.4, weight: '600' as const },
     h3: { size: 18, lineHeight: 24, letterSpacing: -0.2, weight: '600' as const },
     body: { size: 16, lineHeight: 24, letterSpacing: 0.0, weight: '400' as const },
