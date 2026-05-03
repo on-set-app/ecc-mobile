@@ -239,10 +239,16 @@
       "validation": "راجع الحقول المميزة.",
       "retry": "حاول مرة أخرى"
     },
-    "completenessShort": "مكتمل بنسبة {{value}}٪",
     "heightCm": "{{value}} سم",
     "showDetails": "عرض التفاصيل",
-    "hideDetails": "إخفاء التفاصيل"
+    "hideDetails": "إخفاء التفاصيل",
+    "completenessHint": {
+      "label": "مكتمل بنسبة {{value}}٪",
+      "photo": "أضِف صورة بروفايل",
+      "bio": "اكتب نبذة قصيرة",
+      "skills": "اذكر مهاراتك",
+      "height": "أضِف طولك"
+    }
   },
   "producerWizard": {
     "role": {

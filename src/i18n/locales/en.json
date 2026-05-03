@@ -239,10 +239,16 @@
       "validation": "Please review the highlighted fields.",
       "retry": "Try again"
     },
-    "completenessShort": "{{value}}% complete",
     "heightCm": "{{value}} cm",
     "showDetails": "Show details",
-    "hideDetails": "Hide details"
+    "hideDetails": "Hide details",
+    "completenessHint": {
+      "label": "{{value}}% complete",
+      "photo": "Add a headshot",
+      "bio": "Write a short bio",
+      "skills": "List a few skills",
+      "height": "Add your height"
+    }
   },
   "producerWizard": {
     "role": {

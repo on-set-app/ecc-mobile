@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 
+import Svg, { Circle } from 'react-native-svg';
+
 import { Button, Chip, GlassBackdrop, Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
@@ -144,6 +146,7 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
         profile={load.profile}
         lang={lang}
         onEdit={() => router.push('/profile-edit' as never)}
+        onUpload={() => router.push('/profile-edit' as never)}
         onSignOut={onSignOut}
       />
     </ScrollView>
@@ -154,11 +157,13 @@ function TalentBody({
   profile,
   lang,
   onEdit,
+  onUpload,
   onSignOut,
 }: {
   profile: TalentPublicView;
   lang: 'en' | 'ar';
   onEdit: () => void;
+  onUpload: () => void;
   onSignOut: () => void;
 }) {
   const { t } = useTranslation();
@@ -168,11 +173,11 @@ function TalentBody({
     ? `${profile.city}, ${profile.governorate}`
     : profile.governorate;
 
-  // Single quiet meta row replaces the previous stacked location/age/verified.
+  // Quiet meta row — completeness moved to the ring around the avatar so
+  // it stops competing with location/age for attention.
   const metaParts: string[] = [];
   metaParts.push(locationLabel);
   if (profile.age !== null) metaParts.push(String(profile.age));
-  metaParts.push(t('profile.completenessShort', { value: profile.completeness }));
 
   return (
     <Stack gap={6}>
@@ -181,7 +186,10 @@ function TalentBody({
         meta={metaParts.join(' · ')}
         verified={profile.verified}
         verifiedLabel={t('profile.verified')}
+        completeness={profile.completeness}
       />
+
+      <CompletenessHint profile={profile} onPress={onUpload} />
 
       {profile.bio ? (
         <Surface padding={5} radiusKey="lg">
@@ -408,21 +416,30 @@ function ProducerBody({
 // Hero block — shared by talent + producer.
 // One big avatar in saturated brass, display-type name, single meta line.
 // Verified tick inline (not a separate chip), so the hero stays uncluttered.
+// When `completeness` is provided (talent), the avatar is wrapped in a
+// progress ring — single iconic visual that makes "complete your profile"
+// a built-in part of identity rather than a separate dashboard card.
 // =============================================================================
 function HeroBlock({
   name,
   meta,
   verified,
   verifiedLabel,
+  completeness,
 }: {
   name: string;
   meta: string;
   verified: boolean;
   verifiedLabel: string;
+  completeness?: number;
 }) {
   return (
     <View style={{ alignItems: 'center', paddingTop: space[6], paddingBottom: space[2] }}>
-      <Avatar name={name} />
+      {completeness !== undefined ? (
+        <CompletenessAvatar name={name} completeness={completeness} />
+      ) : (
+        <Avatar name={name} />
+      )}
       <View style={{ height: space[5] }} />
       <Text variant="display" tone="primary" align="center">
         {name}
@@ -438,20 +455,20 @@ function HeroBlock({
   );
 }
 
+const AVATAR_SIZE = 128;
+const RING_PADDING = 8; // gap between avatar edge and ring stroke
+const RING_STROKE = 4;
+const RING_OUTER = AVATAR_SIZE + (RING_PADDING + RING_STROKE) * 2;
+
 function Avatar({ name }: { name: string }) {
   const theme = useTheme();
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
-  const size = 128;
+  const initials = pickInitials(name);
   return (
     <View
       style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
+        width: AVATAR_SIZE,
+        height: AVATAR_SIZE,
+        borderRadius: AVATAR_SIZE / 2,
         backgroundColor: theme.accent,
         alignItems: 'center',
         justifyContent: 'center',
@@ -462,10 +479,76 @@ function Avatar({ name }: { name: string }) {
       }}
     >
       <Text variant="display" tone="onAccent" weight="700">
-        {initials || '·'}
+        {initials}
       </Text>
     </View>
   );
+}
+
+// Avatar wrapped in an arc that fills clockwise as the talent's profile
+// completeness grows. Track sits in accentSoft (so it's visible but quiet);
+// the progress arc uses the full brand accent. Starts at 12 o'clock.
+function CompletenessAvatar({ name, completeness }: { name: string; completeness: number }) {
+  const theme = useTheme();
+  const initials = pickInitials(name);
+  const cx = RING_OUTER / 2;
+  const cy = RING_OUTER / 2;
+  const r = (RING_OUTER - RING_STROKE) / 2;
+  const circumference = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(100, completeness));
+  const dashOffset = circumference * (1 - clamped / 100);
+
+  return (
+    <View
+      style={{
+        width: RING_OUTER,
+        height: RING_OUTER,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Svg width={RING_OUTER} height={RING_OUTER} style={StyleSheet.absoluteFillObject}>
+        <Circle cx={cx} cy={cy} r={r} stroke={theme.accentSoft} strokeWidth={RING_STROKE} fill="none" />
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={r}
+          stroke={theme.accent}
+          strokeWidth={RING_STROKE}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${circumference} ${circumference}`}
+          strokeDashoffset={dashOffset}
+          transform={`rotate(-90 ${cx} ${cy})`}
+        />
+      </Svg>
+      <View
+        style={{
+          width: AVATAR_SIZE,
+          height: AVATAR_SIZE,
+          borderRadius: AVATAR_SIZE / 2,
+          backgroundColor: theme.accent,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderWidth: 1,
+          borderColor: theme.glassBorder,
+        }}
+      >
+        <Text variant="display" tone="onAccent" weight="700">
+          {initials}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function pickInitials(name: string): string {
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
+  return initials || '·';
 }
 
 // Small inline gold-emerald dot signaling verified status — fits next to
@@ -487,6 +570,60 @@ function VerifiedDot({ label }: { label: string }) {
         {label}
       </Text>
     </View>
+  );
+}
+
+// =============================================================================
+// Completeness hint — single tappable card shown only when the profile is
+// not yet 100% complete. Picks the highest-leverage missing field and
+// suggests it. Tap routes to profile-edit. Disappears at 100%.
+// -----------------------------------------------------------------------------
+// Field priority is aligned with the backend's completeness weights
+// (see ecc-backend/src/modules/talent/helpers/completeness.ts):
+//   primary photo (20pts) > bio (10) > skills (10) > height (5)
+// =============================================================================
+type NextStep = 'photo' | 'bio' | 'skills' | 'height';
+
+function pickNextStep(profile: TalentPublicView): NextStep | null {
+  if (!profile.primaryPhotoUrl) return 'photo';
+  if (!profile.bio) return 'bio';
+  if (profile.skills.length < 3) return 'skills';
+  if (profile.heightCm === null) return 'height';
+  return null;
+}
+
+function CompletenessHint({
+  profile,
+  onPress,
+}: {
+  profile: TalentPublicView;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  if (profile.completeness >= 100) return null;
+  const next = pickNextStep(profile);
+  if (!next) return null;
+
+  return (
+    <Pressable onPress={onPress}>
+      <Surface padding={4} radiusKey="md">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
+              {t('profile.completenessHint.label', { value: profile.completeness }).toUpperCase()}
+            </Text>
+            <View style={{ height: 4 }} />
+            <Text variant="body" tone="primary" weight="600">
+              {t(`profile.completenessHint.${next}`)}
+            </Text>
+          </View>
+          <Text variant="h2" tone="accent" weight="700" style={{ color: theme.accent }}>
+            →
+          </Text>
+        </View>
+      </Surface>
+    </Pressable>
   );
 }
 
