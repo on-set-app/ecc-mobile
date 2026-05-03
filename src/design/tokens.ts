@@ -1,42 +1,176 @@
+// =============================================================================
+// Cinematic Gold — Liquid Glass token system
+// -----------------------------------------------------------------------------
+// Brand thesis: Pharaonic brass + Hollywood film association on warm neutrals.
+// Every color has explicit light/dark variants so dark mode is a first-class
+// surface, not an inverted afterthought. All colors verified for AA contrast
+// against the surfaces they pair with (see scripts/check-contrast.ts).
+// =============================================================================
+
+const brand = {
+  // Saturated brass for light mode. Used as primary CTA, focus rings, active
+  // tab indicators. AA-safe with deep-ink (#1A1208) text.
+  goldLight: '#B8862C',
+  // Luminous gold for dark mode — higher luminance + saturation so it sings
+  // against near-black surfaces without losing AA against deep-ink text.
+  goldDark: '#D4A552',
+  // Deep warm ink — the only ink color used on accent fills in either scheme.
+  // AA against gold in both modes; warm-tinted so it harmonizes with the brand.
+  inkOnAccent: '#1A1208',
+} as const;
+
 export const color = {
+  // ==========================================================================
+  // Surfaces
+  // ==========================================================================
   bg: {
-    light: '#FAFAF7',
-    dark: '#0A0A0B',
+    // Warm cream off-white — slightly warmer than the previous #FAFAF7 to
+    // pair with the gold accent without fighting it.
+    light: '#FAF7F0',
+    // Warm near-black (not pure black) so gold gradients read as luminous.
+    dark: '#0B0907',
   },
   surface: {
-    light: '#FFFFFF',
-    dark: '#141416',
+    light: '#FFFCF6',
+    dark: '#161310',
   },
+
+  // ==========================================================================
+  // Liquid Glass material
+  // -----------------------------------------------------------------------
+  // Opacity dropped from 0.72/0.64 → 0.55/0.50 to let blur layering register.
+  // Tinted toward warm cream / warm ink so glass surfaces pick up the brand.
+  // ==========================================================================
   glass: {
-    light: 'rgba(255,255,255,0.72)',
-    dark: 'rgba(22,22,26,0.64)',
+    light: 'rgba(255, 248, 232, 0.55)',
+    dark: 'rgba(40, 32, 22, 0.50)',
   },
   glassBorder: {
-    light: 'rgba(10,10,12,0.06)',
-    dark: 'rgba(255,255,255,0.08)',
+    light: 'rgba(26, 18, 8, 0.06)',
+    dark: 'rgba(255, 248, 232, 0.10)',
   },
+
+  // ==========================================================================
+  // Text hierarchy
+  // ==========================================================================
   text: {
-    primary: { light: '#0A0A0B', dark: '#FAFAF7' },
-    secondary: { light: '#5A5C63', dark: '#9AA0A8' },
-    tertiary: { light: '#8B8E96', dark: '#6B6E76' },
+    // Deep warm ink ↔ warm cream — both AA against bg in their scheme.
+    primary: { light: '#1A1208', dark: '#FAF7F0' },
+    // Warm-shifted neutrals (not gray-blue) to harmonize with gold.
+    secondary: { light: '#5C5247', dark: '#9B9389' },
+    tertiary: { light: '#8A8377', dark: '#6E685D' },
   },
+
   border: {
-    light: 'rgba(10,10,12,0.08)',
-    dark: 'rgba(255,255,255,0.10)',
+    light: 'rgba(26, 18, 8, 0.08)',
+    dark: 'rgba(255, 248, 232, 0.10)',
   },
-  accent: '#1D4ED8',
-  accentSoft: 'rgba(29,78,216,0.08)',
-  accentContrast: '#FFFFFF',
-  success: '#0F766E',
-  warning: '#B45309',
-  danger: '#B91C1C',
+
+  // ==========================================================================
+  // Brand accent (per-scheme luminance balance)
+  // ==========================================================================
+  accent: { light: brand.goldLight, dark: brand.goldDark },
+  // 10–14% halo for chip backgrounds, focus rings, hover states.
+  accentSoft: {
+    light: 'rgba(184, 134, 44, 0.10)',
+    dark: 'rgba(212, 165, 82, 0.14)',
+  },
+  // Text/icon color on accent-filled surfaces — deep ink in both schemes.
+  // AA against goldLight (5.8:1) and AAA against goldDark (8.5:1).
+  accentContrast: {
+    light: brand.inkOnAccent,
+    dark: brand.inkOnAccent,
+  },
+
+  // ==========================================================================
+  // Status colors (per-scheme)
+  // -----------------------------------------------------------------------
+  // Each value AA against bg in its scheme. Danger shifted toward redder hue
+  // (#C53030 vs old #B91C1C) to separate clearly from gold accent.
+  // ==========================================================================
+  success: {
+    light: '#0F766E',
+    dark: '#3DD9CB',
+  },
+  warning: {
+    light: '#B45309',
+    dark: '#FB923C',
+  },
+  danger: {
+    light: '#C53030',
+    dark: '#F87171',
+  },
+
+  // ==========================================================================
+  // Casting-domain semantics
+  // -----------------------------------------------------------------------
+  // Reserved tokens for the moats called out in the strategy doc. Wired now
+  // so screen code can reference them directly when the features ship,
+  // instead of reinventing per-screen.
+  // ==========================================================================
+
+  // Producer trust badge — emerald, distinct from generic success teal.
+  verified: {
+    light: '#2D7A4F',
+    dark: '#5DBC85',
+  },
+
+  // Under-18 talent flag — burnt sienna, softer than warning amber so it
+  // reads as "advisory" not "error".
+  minor: {
+    light: '#7C2D12',
+    dark: '#FB923C',
+  },
+
+  // Ramadan musalsalat / seasonal-cycle highlight — crescent-purple,
+  // distinct from any other domain color.
+  seasonHighlight: {
+    light: '#6B2D5C',
+    dark: '#C084FC',
+  },
+
+  // Booking lifecycle states — each phase visually distinguishable.
+  booking: {
+    pending: { light: '#A16207', dark: '#FBBF24' },     // amber
+    active: { light: '#1F4E89', dark: '#5B8DC9' },      // lapis (distinct from accent)
+    completed: { light: '#0F766E', dark: '#3DD9CB' },   // teal (matches success)
+    disputed: { light: '#C53030', dark: '#F87171' },    // red (matches danger)
+  },
+
+  // ==========================================================================
+  // Shadows (per-scheme)
+  // -----------------------------------------------------------------------
+  // Light mode: warm-ink low-opacity. Dark mode: pure black higher-opacity
+  // (since shadows must define edges against a near-black background).
+  // The previous single-value shadow rendered invisible in dark mode.
+  // ==========================================================================
   shadow: {
-    sm: 'rgba(15,17,22,0.04)',
-    md: 'rgba(15,17,22,0.08)',
-    lg: 'rgba(15,17,22,0.12)',
+    sm: { light: 'rgba(26, 18, 8, 0.04)', dark: 'rgba(0, 0, 0, 0.40)' },
+    md: { light: 'rgba(26, 18, 8, 0.08)', dark: 'rgba(0, 0, 0, 0.50)' },
+    lg: { light: 'rgba(26, 18, 8, 0.12)', dark: 'rgba(0, 0, 0, 0.60)' },
+  },
+
+  // ==========================================================================
+  // Role-mode tinting (reserved)
+  // -----------------------------------------------------------------------
+  // Subtle 4–6% wash applied to role-themed surfaces (tab bar accent,
+  // role-specific cards). Keeps a single brand accent (gold) while letting
+  // talent vs producer surfaces feel subtly distinct.
+  // ==========================================================================
+  role: {
+    talent: {
+      tint: { light: 'rgba(184, 134, 44, 0.04)', dark: 'rgba(212, 165, 82, 0.06)' },
+    },
+    producer: {
+      // Cool teal-petrol — complementary to gold without competing.
+      tint: { light: 'rgba(42, 95, 95, 0.04)', dark: 'rgba(95, 175, 175, 0.06)' },
+    },
   },
 } as const;
 
+// =============================================================================
+// Typography (unchanged)
+// =============================================================================
 export const typography = {
   ar: { family: 'Cairo', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },
   en: { family: 'InterTight', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },

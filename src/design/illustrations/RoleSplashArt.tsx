@@ -33,9 +33,12 @@ export function RoleSplashArt({ kind, size }: Props) {
 function TalentSpotlight() {
   const theme = useTheme();
   const accent = theme.accent;
-  const rim = theme.scheme === 'dark' ? '#F8FAFC' : '#1D4ED8';
-  const stage = theme.scheme === 'dark' ? 'rgba(29,78,216,0.18)' : 'rgba(29,78,216,0.10)';
-  const figure = theme.scheme === 'dark' ? '#0F172A' : '#0A0A0B';
+  // Rim light = warm cream (light) / brand gold (dark) — picks up brass.
+  const rim = theme.scheme === 'dark' ? '#FAF7F0' : '#B8862C';
+  // Stage = warm gold wash on the floor (cooler than the cone above).
+  const stage = theme.scheme === 'dark' ? 'rgba(212,165,82,0.20)' : 'rgba(184,134,44,0.12)';
+  // Figure = deep warm ink (matches the brand text color).
+  const figure = theme.scheme === 'dark' ? '#1A1208' : '#1A1208';
 
   return (
     <G>
@@ -97,9 +100,12 @@ function TalentSpotlight() {
 function ProducerClapperboard() {
   const theme = useTheme();
   const accent = theme.accent;
-  const dark = theme.scheme === 'dark' ? '#1E293B' : '#0A0A0B';
-  const light = theme.scheme === 'dark' ? '#F8FAFC' : '#FFFFFF';
-  const film = theme.scheme === 'dark' ? '#334155' : '#1F2937';
+  // Body = deep warm ink (matches text.primary) — symmetric with the brand.
+  const dark = theme.scheme === 'dark' ? '#241B11' : '#1A1208';
+  // Stripes / face = warm cream (matches cream bg) — high-contrast against ink.
+  const light = theme.scheme === 'dark' ? '#FAF7F0' : '#FFFCF6';
+  // Film strip = brass-tinted neutral so it reads as "metal", not "concrete".
+  const film = theme.scheme === 'dark' ? '#3D3025' : '#2E2418';
 
   return (
     <G>

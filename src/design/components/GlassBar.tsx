@@ -28,7 +28,7 @@ export function GlassBar({
         {...rest}
         style={[
           {
-            backgroundColor: theme.scheme === 'dark' ? 'rgba(22,22,26,0.92)' : 'rgba(255,255,255,0.94)',
+            backgroundColor: theme.scheme === 'dark' ? 'rgba(40,32,22,0.92)' : 'rgba(255,248,232,0.94)',
             [borderKey]: hairline,
             [borderColorKey]: theme.glassBorder,
           } as any,

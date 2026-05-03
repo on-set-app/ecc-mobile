@@ -51,8 +51,10 @@ export function OnboardingArt({ kind, progress, slideIndex, size }: Props) {
 function Spotlight({ size }: { size: number }) {
   const theme = useTheme();
   const accent = theme.accent;
-  const stageColor = theme.scheme === 'dark' ? '#1A1A20' : '#EEF2FF';
-  const figure = theme.scheme === 'dark' ? '#E9EAEE' : '#1F2937';
+  // Stage = warm brass-tinted floor in light, deeper warm tone in dark.
+  const stageColor = theme.scheme === 'dark' ? '#1F1812' : '#F5EBD8';
+  // Figure = deep warm ink for both modes (backed by the bright cone).
+  const figure = theme.scheme === 'dark' ? '#1A1208' : '#1A1208';
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 300 300">
@@ -89,9 +91,11 @@ function Spotlight({ size }: { size: number }) {
 function MatchStack({ size }: { size: number }) {
   const theme = useTheme();
   const accent = theme.accent;
-  const card = theme.scheme === 'dark' ? '#1F1F24' : '#FFFFFF';
-  const cardBorder = theme.scheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(10,10,12,0.08)';
-  const text = theme.scheme === 'dark' ? '#3A3B40' : '#E5E7EB';
+  // Cards = warm cream (light) / warm ink (dark).
+  const card = theme.scheme === 'dark' ? '#1E1814' : '#FFFCF6';
+  const cardBorder = theme.scheme === 'dark' ? 'rgba(255,248,232,0.08)' : 'rgba(26,18,8,0.08)';
+  // Placeholder text/skeleton bars = warm-shifted neutral.
+  const text = theme.scheme === 'dark' ? '#3A332B' : '#E8DFCC';
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 300 300">
@@ -135,7 +139,13 @@ function MatchStack({ size }: { size: number }) {
 function VerifiedBadge({ size }: { size: number }) {
   const theme = useTheme();
   const accent = theme.accent;
-  const ringSoft = theme.scheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(10,10,12,0.08)';
+  const ringSoft =
+    theme.scheme === 'dark' ? 'rgba(255,248,232,0.08)' : 'rgba(26,18,8,0.08)';
+  // Shield gradient — saturated brass ↘ verified-emerald, hinting at trust.
+  const shieldFrom = accent;
+  const shieldTo = theme.verified;
+  // Checkmark = deep ink (AA-safe against gold/emerald), not pure white.
+  const tickInk = '#1A1208';
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 300 300">
@@ -145,8 +155,8 @@ function VerifiedBadge({ size }: { size: number }) {
             <Stop offset="1" stopColor={accent} stopOpacity="0" />
           </RadialGradient>
           <SvgLinearGradient id="shield" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={accent} stopOpacity="1" />
-            <Stop offset="1" stopColor={theme.scheme === 'dark' ? '#3B82F6' : '#60A5FA'} stopOpacity="1" />
+            <Stop offset="0" stopColor={shieldFrom} stopOpacity="1" />
+            <Stop offset="1" stopColor={shieldTo} stopOpacity="1" />
           </SvgLinearGradient>
         </Defs>
 
@@ -164,7 +174,7 @@ function VerifiedBadge({ size }: { size: number }) {
         {/* checkmark */}
         <Path
           d="M 120 150 L 145 175 L 190 125"
-          stroke="#FFFFFF"
+          stroke={tickInk}
           strokeWidth="12"
           strokeLinecap="round"
           strokeLinejoin="round"

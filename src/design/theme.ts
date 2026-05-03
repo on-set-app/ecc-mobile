@@ -4,25 +4,63 @@ import { useColorScheme } from 'react-native';
 import { color, typography } from './tokens';
 
 export type Scheme = 'light' | 'dark';
+export type RoleMode = 'talent' | 'producer';
+
+export interface BookingTheme {
+  pending: string;
+  active: string;
+  completed: string;
+  disputed: string;
+}
+
+export interface ShadowTheme {
+  sm: string;
+  md: string;
+  lg: string;
+}
+
+export interface RoleTheme {
+  talent: { tint: string };
+  producer: { tint: string };
+}
 
 export interface Theme {
   scheme: Scheme;
+
+  // Surfaces
   bg: string;
   surface: string;
   glass: string;
   glassBorder: string;
   border: string;
+
+  // Brand accent
   accent: string;
   accentSoft: string;
   accentContrast: string;
-  danger: string;
+
+  // Status
   success: string;
   warning: string;
+  danger: string;
+
+  // Casting-domain semantics
+  verified: string;
+  minor: string;
+  seasonHighlight: string;
+  booking: BookingTheme;
+
+  // Shadows + role tints
+  shadow: ShadowTheme;
+  role: RoleTheme;
+
+  // Text hierarchy
   text: {
     primary: string;
     secondary: string;
     tertiary: string;
   };
+
   fontFamily: string;
 }
 
@@ -39,12 +77,35 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       glass: color.glass[scheme],
       glassBorder: color.glassBorder[scheme],
       border: color.border[scheme],
-      accent: color.accent,
-      accentSoft: color.accentSoft,
-      accentContrast: color.accentContrast,
-      danger: color.danger,
-      success: color.success,
-      warning: color.warning,
+
+      accent: color.accent[scheme],
+      accentSoft: color.accentSoft[scheme],
+      accentContrast: color.accentContrast[scheme],
+
+      success: color.success[scheme],
+      warning: color.warning[scheme],
+      danger: color.danger[scheme],
+
+      verified: color.verified[scheme],
+      minor: color.minor[scheme],
+      seasonHighlight: color.seasonHighlight[scheme],
+      booking: {
+        pending: color.booking.pending[scheme],
+        active: color.booking.active[scheme],
+        completed: color.booking.completed[scheme],
+        disputed: color.booking.disputed[scheme],
+      },
+
+      shadow: {
+        sm: color.shadow.sm[scheme],
+        md: color.shadow.md[scheme],
+        lg: color.shadow.lg[scheme],
+      },
+      role: {
+        talent: { tint: color.role.talent.tint[scheme] },
+        producer: { tint: color.role.producer.tint[scheme] },
+      },
+
       text: {
         primary: color.text.primary[scheme],
         secondary: color.text.secondary[scheme],

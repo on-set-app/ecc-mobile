@@ -26,7 +26,7 @@ import {
   OnboardingArt,
   type OnboardingArtKind,
 } from '@/src/design/illustrations/OnboardingArt';
-import { color, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { useTheme } from '@/src/design/theme';
 import { applyRtlForLocale, type AppLocale } from '@/src/i18n';
 import { markOnboarded } from '@/src/store/session';
@@ -250,6 +250,7 @@ function Dot({
   progress: SharedValue<number>;
   dotIndex: number;
 }) {
+  const theme = useTheme();
   const style = useAnimatedStyle(() => {
     const distance = Math.abs(progress.value - dotIndex);
     const width = interpolate(distance, [0, 1], [22, 6]);
@@ -265,7 +266,7 @@ function Dot({
         {
           height: 6,
           borderRadius: 3,
-          backgroundColor: color.accent,
+          backgroundColor: theme.accent,
         },
         style,
       ]}

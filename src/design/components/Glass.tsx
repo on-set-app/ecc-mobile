@@ -19,16 +19,19 @@ interface GlassSurfaceProps extends ViewProps {
   accentGlow?: boolean;
 }
 
+// Warm-cream tints for light mode and warm-ink tints for dark mode — the Liquid
+// Glass material picks up the brand's gold-on-cream palette instead of pure
+// neutral white/black.
 const TINT_LIGHT: Record<NonNullable<GlassSurfaceProps['tintStrength']>, string> = {
-  soft: 'rgba(255,255,255,0.48)',
-  medium: 'rgba(255,255,255,0.66)',
-  strong: 'rgba(255,255,255,0.82)',
+  soft: 'rgba(255,248,232,0.42)',
+  medium: 'rgba(255,248,232,0.60)',
+  strong: 'rgba(255,248,232,0.78)',
 };
 
 const TINT_DARK: Record<NonNullable<GlassSurfaceProps['tintStrength']>, string> = {
-  soft: 'rgba(22,22,26,0.42)',
-  medium: 'rgba(22,22,26,0.62)',
-  strong: 'rgba(22,22,26,0.78)',
+  soft: 'rgba(40,32,22,0.42)',
+  medium: 'rgba(40,32,22,0.60)',
+  strong: 'rgba(40,32,22,0.78)',
 };
 
 export function GlassSurface({
@@ -56,13 +59,15 @@ export function GlassSurface({
 
   const tint = theme.scheme === 'dark' ? TINT_DARK[tintStrength] : TINT_LIGHT[tintStrength];
 
+  // Top-edge sheen layer — warm cream highlight on light, soft cream on dark.
   const SheenGradient = theme.scheme === 'dark'
-    ? (['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.00)'] as const)
-    : (['rgba(255,255,255,0.55)', 'rgba(255,255,255,0.00)'] as const);
+    ? (['rgba(255,248,232,0.10)', 'rgba(255,248,232,0.00)'] as const)
+    : (['rgba(255,248,232,0.65)', 'rgba(255,248,232,0.00)'] as const);
 
+  // Brand-gold glow accent — picks up on hero surfaces (role splash, CTAs).
   const GlowGradient = theme.scheme === 'dark'
-    ? (['rgba(29,78,216,0.22)', 'rgba(29,78,216,0.00)'] as const)
-    : (['rgba(29,78,216,0.14)', 'rgba(29,78,216,0.00)'] as const);
+    ? (['rgba(212,165,82,0.24)', 'rgba(212,165,82,0.00)'] as const)
+    : (['rgba(184,134,44,0.16)', 'rgba(184,134,44,0.00)'] as const);
 
   const innerContent = (
     <View style={{ padding: pad }}>
@@ -71,7 +76,8 @@ export function GlassSurface({
   );
 
   if (Platform.OS === 'android') {
-    const fallbackBg = theme.scheme === 'dark' ? 'rgba(22,22,26,0.92)' : 'rgba(255,255,255,0.94)';
+    // Android lacks reliable BlurView — fall back to a flat warm-tinted surface.
+    const fallbackBg = theme.scheme === 'dark' ? 'rgba(40,32,22,0.92)' : 'rgba(255,248,232,0.94)';
     return (
       <View {...rest} style={[containerStyle, { backgroundColor: fallbackBg }, style]}>
         {sheen ? <SheenLayer colors={SheenGradient} /> : null}
@@ -125,8 +131,9 @@ interface GlassAccentFillProps {
 }
 
 export function GlassAccentFill({ theme }: GlassAccentFillProps) {
-  const from = theme.scheme === 'dark' ? 'rgba(59,130,246,0.95)' : 'rgba(37,99,235,0.96)';
-  const to = theme.scheme === 'dark' ? 'rgba(29,78,216,0.85)' : 'rgba(29,78,216,0.92)';
+  // Brand gold gradient — saturated luminous gold ↘ deeper brass for depth.
+  const from = theme.scheme === 'dark' ? 'rgba(229,184,85,0.95)' : 'rgba(184,134,44,0.96)';
+  const to = theme.scheme === 'dark' ? 'rgba(184,134,44,0.85)' : 'rgba(140,98,28,0.92)';
   return (
     <LinearGradient
       colors={[from, to]}
