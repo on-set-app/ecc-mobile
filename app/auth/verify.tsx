@@ -15,7 +15,7 @@ import { Button, GlassBackdrop, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { requestOtp, verifyOtp } from '@/src/lib/auth-client';
+import { requestOtp, setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
 import { Roles } from '@/src/shared/enums';
 import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
 import { setSession } from '@/src/store/session';
@@ -60,6 +60,19 @@ export default function VerifyScreen() {
     try {
       const pair = await verifyOtp({ phone, code: value });
       await setSession(pair);
+
+      // Auto-confirm role if the user picked one on the splash. This skips
+      // the redundant /role screen for the common path. If setRole fails
+      // for any reason, app/index.tsx will redirect to /role for a manual
+      // retry — non-fatal here.
+      if (prelaunchRole && !pair.user.roleConfirmed) {
+        try {
+          await setRoleApi({ role: prelaunchRole });
+        } catch {
+          /* swallow — user will land on /role to retry */
+        }
+      }
+
       router.replace('/');
     } catch (err) {
       if (err instanceof ApiError) {
