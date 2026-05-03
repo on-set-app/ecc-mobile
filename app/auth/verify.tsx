@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  I18nManager,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -158,7 +159,15 @@ export default function VerifyScreen() {
           <View style={{ height: space[8] }} />
 
           <Pressable onPress={() => inputRef.current?.focus()}>
-            <View style={{ flexDirection: 'row', gap: space[2], justifyContent: 'center' }}>
+            <View
+              style={{
+                // In RTL the user types into the right-most box first; flip
+                // the row direction so the active-box highlight tracks visually.
+                flexDirection: i18n.language === 'ar' && !I18nManager.isRTL ? 'row-reverse' : 'row',
+                gap: space[2],
+                justifyContent: 'center',
+              }}
+            >
               {boxes.map((_, i) => {
                 const ch = code[i] ?? '';
                 const active = i === code.length;

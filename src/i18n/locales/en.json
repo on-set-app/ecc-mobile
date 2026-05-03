@@ -321,5 +321,13 @@
       "title": "Tell us about you",
       "subtitle": "Your name, where you are based, and an optional link."
     }
+  },
+  "tabs": {
+    "profile": "Profile",
+    "explore": "Explore"
+  },
+  "explore": {
+    "heroTitle": "Discovery, soon",
+    "heroSubtitle": "Match with verified producers and the right talent. We are wiring this up next."
   }
 }
