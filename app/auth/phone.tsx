@@ -20,6 +20,12 @@ import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
 
 const EGYPT_PREFIX = '+20';
 
+function toEgyptianE164(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('20')) return `+${digits}`;
+  return `+20${digits.replace(/^0/, '')}`;
+}
+
 export default function PhoneScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
@@ -30,14 +36,14 @@ export default function PhoneScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const cleaned = raw.replace(/\D/g, '');
-  const isValid = OtpRequestInput.safeParse({ phone: cleaned }).success;
+  const e164 = toEgyptianE164(raw);
+  const isValid = OtpRequestInput.safeParse({ phone: e164 }).success;
 
   async function onContinue() {
     if (submitting) return;
     setError(null);
 
-    const parsed = OtpRequestInput.safeParse({ phone: cleaned });
+    const parsed = OtpRequestInput.safeParse({ phone: e164 });
     if (!parsed.success) {
       setError(t('auth.phone.invalid'));
       return;
