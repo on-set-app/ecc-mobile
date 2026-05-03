@@ -307,6 +307,10 @@
       "location": "Select a governorate and city.",
       "website": "Enter a valid URL (include https://).",
       "submit": "Couldn't create your profile. Try again."
+    },
+    "profile": {
+      "title": "Tell us about you",
+      "subtitle": "Your name, where you are based, and an optional link."
     }
   }
 }

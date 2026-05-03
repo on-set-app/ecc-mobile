@@ -37,8 +37,18 @@ import {
 } from '@/src/shared/taxonomy/egypt';
 import { markProfilePresent } from '@/src/store/session';
 
-const STEPS = ['role', 'identity', 'location', 'presence', 'review'] as const;
+// Three slim steps — was five. Identity + Location + Website collapse into
+// one "profile" step (related fields, single intent: "tell us about you").
+const STEPS = ['role', 'profile', 'review'] as const;
 type Step = (typeof STEPS)[number];
+
+// Most Egyptian production activity is in these four governorates.
+const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
+  'Cairo',
+  'Giza',
+  'Alexandria',
+  'Qalyubia',
+];
 
 interface FormState {
   companyType: ProducerCompanyType | null;
@@ -79,13 +89,9 @@ export default function ProducerOnboardingScreen() {
       case 'role':
         if (!form.companyType) return t('producerWizard.errors.role');
         return null;
-      case 'identity':
+      case 'profile':
         if (form.companyName.trim().length < 2) return t('producerWizard.errors.companyName');
-        return null;
-      case 'location':
         if (!form.governorate || !form.city) return t('producerWizard.errors.location');
-        return null;
-      case 'presence':
         if (form.website.trim().length > 0) {
           try {
             new URL(form.website.trim());
@@ -174,9 +180,7 @@ export default function ProducerOnboardingScreen() {
           }}
         >
           {step === 'role' ? <RoleStep form={form} patch={patch} /> : null}
-          {step === 'identity' ? <IdentityStep form={form} patch={patch} /> : null}
-          {step === 'location' ? <LocationStep form={form} patch={patch} /> : null}
-          {step === 'presence' ? <PresenceStep form={form} patch={patch} /> : null}
+          {step === 'profile' ? <ProfileStep form={form} patch={patch} /> : null}
           {step === 'review' ? <ReviewStep form={form} /> : null}
 
           {errors[step] ? (
@@ -208,10 +212,11 @@ export default function ProducerOnboardingScreen() {
 
 type PatchFn = <K extends keyof FormState>(key: K, value: FormState[K]) => void;
 
+// Display-typography step header — same hero hierarchy as the talent wizard.
 function StepHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <Stack gap={2}>
-      <Text variant="h1" tone="primary">
+      <Text variant="display" tone="primary">
         {title}
       </Text>
       <Text variant="body" tone="secondary">
@@ -221,10 +226,13 @@ function StepHeader({ title, subtitle }: { title: string; subtitle: string }) {
   );
 }
 
+// =============================================================================
+// Step 1 — Role: pick the producer archetype.
+// =============================================================================
 function RoleStep({ form, patch }: { form: FormState; patch: PatchFn }) {
   const { t } = useTranslation();
   return (
-    <Stack gap={5}>
+    <Stack gap={6}>
       <StepHeader title={t('producerWizard.role.title')} subtitle={t('producerWizard.role.subtitle')} />
       <Stack gap={3}>
         {ProducerCompanyTypeValues.map((ct) => (
@@ -241,48 +249,47 @@ function RoleStep({ form, patch }: { form: FormState; patch: PatchFn }) {
   );
 }
 
-function IdentityStep({ form, patch }: { form: FormState; patch: PatchFn }) {
+// =============================================================================
+// Step 2 — Profile (was identity + location + presence).
+// One step, three related fields: name + where + optional link.
+// =============================================================================
+function ProfileStep({ form, patch }: { form: FormState; patch: PatchFn }) {
   const { t } = useTranslation();
+  const [showAllGovernorates, setShowAllGovernorates] = useState(false);
+
   const isFreelance = form.companyType === ProducerCompanyTypes.FREELANCE;
-  const label = isFreelance
+  const nameLabel = isFreelance
     ? t('producerWizard.identity.freelanceName')
     : t('producerWizard.identity.companyName');
-  const placeholder = isFreelance
+  const namePlaceholder = isFreelance
     ? t('producerWizard.identity.freelanceNamePlaceholder')
     : t('producerWizard.identity.companyNamePlaceholder');
+
+  const visibleGovernorates = showAllGovernorates ? EgyptGovernorates : POPULAR_GOVERNORATES;
+  const cities = form.governorate ? MajorCities[form.governorate] : [];
+
   return (
-    <Stack gap={5}>
+    <Stack gap={6}>
       <StepHeader
-        title={t('producerWizard.identity.title')}
-        subtitle={t('producerWizard.identity.subtitle')}
+        title={t('producerWizard.profile.title')}
+        subtitle={t('producerWizard.profile.subtitle')}
       />
+
       <Input
-        label={label}
-        placeholder={placeholder}
+        label={nameLabel}
+        placeholder={namePlaceholder}
         value={form.companyName}
         onChangeText={(v) => patch('companyName', v)}
         maxLength={120}
         autoCapitalize="words"
       />
-    </Stack>
-  );
-}
 
-function LocationStep({ form, patch }: { form: FormState; patch: PatchFn }) {
-  const { t } = useTranslation();
-  const cities = form.governorate ? MajorCities[form.governorate] : [];
-  return (
-    <Stack gap={5}>
-      <StepHeader
-        title={t('producerWizard.location.title')}
-        subtitle={t('producerWizard.location.subtitle')}
-      />
       <View style={{ gap: space[2] }}>
         <Text variant="label" tone="secondary">
           {t('wizard.location.governorate')}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {EgyptGovernorates.map((g) => (
+          {visibleGovernorates.map((g) => (
             <Chip
               key={g}
               label={g}
@@ -293,8 +300,16 @@ function LocationStep({ form, patch }: { form: FormState; patch: PatchFn }) {
               }}
             />
           ))}
+          {!showAllGovernorates ? (
+            <Chip
+              label={t('wizard.identity.showAll')}
+              selected={false}
+              onPress={() => setShowAllGovernorates(true)}
+            />
+          ) : null}
         </View>
       </View>
+
       {form.governorate ? (
         <View style={{ gap: space[2] }}>
           <Text variant="label" tone="secondary">
@@ -312,18 +327,7 @@ function LocationStep({ form, patch }: { form: FormState; patch: PatchFn }) {
           </View>
         </View>
       ) : null}
-    </Stack>
-  );
-}
 
-function PresenceStep({ form, patch }: { form: FormState; patch: PatchFn }) {
-  const { t } = useTranslation();
-  return (
-    <Stack gap={5}>
-      <StepHeader
-        title={t('producerWizard.presence.title')}
-        subtitle={t('producerWizard.presence.subtitle')}
-      />
       <Input
         label={t('producerWizard.presence.website')}
         placeholder={t('producerWizard.presence.websitePlaceholder')}
@@ -337,6 +341,9 @@ function PresenceStep({ form, patch }: { form: FormState; patch: PatchFn }) {
   );
 }
 
+// =============================================================================
+// Step 3 — Review.
+// =============================================================================
 function ReviewStep({ form }: { form: FormState }) {
   const { t } = useTranslation();
   const roleLabel = form.companyType
