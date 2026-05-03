@@ -248,6 +248,15 @@
       "bio": "Write a short bio",
       "skills": "List a few skills",
       "height": "Add your height"
+    },
+    "editSections": {
+      "identity": "Identity",
+      "bio": "Bio",
+      "bioEmpty": "Add a short bio",
+      "craft": "Craft",
+      "craftSummary": "{{cats}} categories · {{skills}} skills",
+      "role": "Role",
+      "profile": "Profile"
     }
   },
   "producerWizard": {

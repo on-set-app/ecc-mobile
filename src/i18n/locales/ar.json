@@ -248,6 +248,15 @@
       "bio": "اكتب نبذة قصيرة",
       "skills": "اذكر مهاراتك",
       "height": "أضِف طولك"
+    },
+    "editSections": {
+      "identity": "الهوية",
+      "bio": "النبذة",
+      "bioEmpty": "أضِف نبذة قصيرة",
+      "craft": "الحرفة",
+      "craftSummary": "{{cats}} فئات · {{skills}} مهارات",
+      "role": "الدور",
+      "profile": "الملف"
     }
   },
   "producerWizard": {

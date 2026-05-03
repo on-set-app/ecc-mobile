@@ -6,16 +6,24 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
 
-import { Button, Chip, Input, OptionRow, Stack, Surface, Text } from '@/src/design/components';
+import {
+  Button,
+  Chip,
+  GlassBackdrop,
+  Input,
+  OptionRow,
+  Stack,
+  Surface,
+  Text,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space, typography } from '@/src/design/tokens';
+import { space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -142,15 +150,17 @@ export default function ProfileEditScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={theme.accent} />
-      </SafeAreaView>
+      <GlassBackdrop intensity="none">
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={theme.accent} />
+        </View>
+      </GlassBackdrop>
     );
   }
 
   if (loadError || !form) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+      <GlassBackdrop intensity="none">
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="h3" tone="primary" align="center">
@@ -162,7 +172,7 @@ export default function ProfileEditScreen() {
             <Button label={t('common.back')} variant="secondary" size="md" onPress={() => router.back()} />
           </Stack>
         </View>
-      </SafeAreaView>
+      </GlassBackdrop>
     );
   }
 
@@ -180,7 +190,8 @@ export default function ProfileEditScreen() {
     !saving;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+    <GlassBackdrop>
+      {/* Compact top bar — Cancel left, title center, save handled by sticky CTA below. */}
       <View
         style={{
           flexDirection: 'row',
@@ -208,101 +219,118 @@ export default function ProfileEditScreen() {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
       >
         <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: space[5],
-            paddingBottom: space[16],
-          }}
+          contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
           keyboardShouldPersistTaps="handled"
         >
-          <Stack gap={6}>
-            <Input
-              label={t('wizard.basics.displayName')}
-              value={form.displayName}
-              onChangeText={(v) => setForm((p) => (p ? { ...p, displayName: v } : p))}
-              placeholder={t('wizard.basics.displayNamePlaceholder')}
-              autoCapitalize="words"
-              returnKeyType="next"
-            />
-
-            <Stack gap={2}>
-              <Text variant="label" tone="secondary">
-                {t('wizard.bio.title')}
-              </Text>
-              <Surface padding={4} radiusKey="md">
-                <TextInput
-                  value={form.bio}
-                  onChangeText={(v) => setForm((p) => (p ? { ...p, bio: v.slice(0, BIO_MAX) } : p))}
-                  placeholder={t('wizard.bio.placeholder')}
-                  placeholderTextColor={theme.text.tertiary}
-                  multiline
-                  textAlignVertical="top"
-                  style={{
-                    minHeight: 120,
-                    color: theme.text.primary,
-                    fontSize: typography.scale.body.size,
-                    lineHeight: typography.scale.body.lineHeight,
-                  }}
+          <Stack gap={4}>
+            {/* IDENTITY — name, height, travel */}
+            <ExpandableCard
+              title={t('profile.editSections.identity')}
+              summary={[
+                form.displayName,
+                form.heightCm.trim() !== '' ? t('profile.heightCm', { value: form.heightCm }) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            >
+              <Stack gap={4}>
+                <Input
+                  label={t('wizard.basics.displayName')}
+                  value={form.displayName}
+                  onChangeText={(v) => setForm((p) => (p ? { ...p, displayName: v } : p))}
+                  placeholder={t('wizard.basics.displayNamePlaceholder')}
+                  autoCapitalize="words"
+                  returnKeyType="next"
                 />
-              </Surface>
-              <Text variant="caption" tone="tertiary" align="right">
-                {t('wizard.bio.counter', { current: form.bio.length, max: BIO_MAX })}
-              </Text>
-            </Stack>
+                <Input
+                  label={t('wizard.craft.height')}
+                  value={form.heightCm}
+                  onChangeText={(v) =>
+                    setForm((p) => (p ? { ...p, heightCm: v.replace(/[^0-9]/g, '') } : p))
+                  }
+                  placeholder={t('wizard.craft.heightPlaceholder')}
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  error={heightInvalid ? t('wizard.errors.height') : undefined}
+                />
+                <OptionRow
+                  title={t('wizard.location.travel')}
+                  selected={form.openToTravel}
+                  onPress={() =>
+                    setForm((p) => (p ? { ...p, openToTravel: !p.openToTravel } : p))
+                  }
+                />
+              </Stack>
+            </ExpandableCard>
 
-            <Input
-              label={t('wizard.skills.height')}
-              value={form.heightCm}
-              onChangeText={(v) => setForm((p) => (p ? { ...p, heightCm: v.replace(/[^0-9]/g, '') } : p))}
-              placeholder={t('wizard.skills.heightPlaceholder')}
-              keyboardType="number-pad"
-              maxLength={3}
-              error={heightInvalid ? t('wizard.errors.height') : undefined}
-            />
-
-            <OptionRow
-              title={t('wizard.location.travel')}
-              selected={form.openToTravel}
-              onPress={() => setForm((p) => (p ? { ...p, openToTravel: !p.openToTravel } : p))}
-            />
-
-            <Stack gap={3}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text variant="label" tone="secondary">
-                  {t('wizard.categories.title')}
+            {/* BIO — quoted block in a single Surface, no inline borrowed border. */}
+            <ExpandableCard
+              title={t('profile.editSections.bio')}
+              summary={
+                form.bio.trim().length === 0
+                  ? t('profile.editSections.bioEmpty')
+                  : truncate(form.bio, 80)
+              }
+            >
+              <Stack gap={2}>
+                <BioInput
+                  value={form.bio}
+                  onChange={(v) => setForm((p) => (p ? { ...p, bio: v.slice(0, BIO_MAX) } : p))}
+                />
+                <Text variant="caption" tone="tertiary" align="right">
+                  {t('wizard.bio.counter', { current: form.bio.length, max: BIO_MAX })}
                 </Text>
-                <Text variant="caption" tone="tertiary">
-                  {t('wizard.categories.limit', { max: CATEGORIES_MAX })}
-                </Text>
-              </View>
-              <View style={styles.chipWrap}>
-                {TalentCategoryValues.map((c) => (
-                  <Chip
-                    key={c}
-                    label={t(`wizard.categories.options.${c}`)}
-                    selected={form.categories.includes(c)}
-                    size="sm"
-                    onPress={() => toggleCategory(c)}
-                  />
-                ))}
-              </View>
-            </Stack>
+              </Stack>
+            </ExpandableCard>
 
-            <Stack gap={3}>
-              <Text variant="label" tone="secondary">
-                {t('wizard.skills.skillsLabel')}
-              </Text>
-              <View style={styles.chipWrap}>
-                {TalentSkillVocabulary.map((s) => (
-                  <Chip
-                    key={s}
-                    label={s}
-                    selected={form.skills.includes(s)}
-                    size="sm"
-                    onPress={() => toggleSkill(s)}
-                  />
-                ))}
-              </View>
-            </Stack>
+            {/* CRAFT — categories + skills */}
+            <ExpandableCard
+              title={t('profile.editSections.craft')}
+              summary={t('profile.editSections.craftSummary', {
+                cats: form.categories.length,
+                skills: form.skills.length,
+              })}
+            >
+              <Stack gap={5}>
+                <Stack gap={2}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text variant="label" tone="secondary">
+                      {t('wizard.craft.categoriesLabel')}
+                    </Text>
+                    <Text variant="caption" tone="tertiary">
+                      {t('wizard.categories.limit', { max: CATEGORIES_MAX })}
+                    </Text>
+                  </View>
+                  <View style={styles.chipWrap}>
+                    {TalentCategoryValues.map((c) => (
+                      <Chip
+                        key={c}
+                        label={t(`wizard.categories.options.${c}`)}
+                        selected={form.categories.includes(c)}
+                        size="sm"
+                        onPress={() => toggleCategory(c)}
+                      />
+                    ))}
+                  </View>
+                </Stack>
+                <Stack gap={2}>
+                  <Text variant="label" tone="secondary">
+                    {t('wizard.craft.skillsLabel')}
+                  </Text>
+                  <View style={styles.chipWrap}>
+                    {TalentSkillVocabulary.map((s) => (
+                      <Chip
+                        key={s}
+                        label={s.replace(/_/g, ' ')}
+                        selected={form.skills.includes(s)}
+                        size="sm"
+                        onPress={() => toggleSkill(s)}
+                      />
+                    ))}
+                  </View>
+                </Stack>
+              </Stack>
+            </ExpandableCard>
 
             {saveError ? (
               <Text variant="caption" tone="danger" align="center">
@@ -322,8 +350,82 @@ export default function ProfileEditScreen() {
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </GlassBackdrop>
   );
+}
+
+// =============================================================================
+// ExpandableCard — title + one-line summary collapsed; on tap, expands to
+// reveal the editable fields. Independent open/close per card.
+// =============================================================================
+function ExpandableCard({
+  title,
+  summary,
+  children,
+}: {
+  title: string;
+  summary: string;
+  children: React.ReactNode;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <Surface padding={4} radiusKey="lg">
+      <Pressable onPress={() => setOpen((s) => !s)} hitSlop={4}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: space[3],
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text variant="label" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
+              {title.toUpperCase()}
+            </Text>
+            <View style={{ height: 4 }} />
+            <Text variant="body" tone="primary" numberOfLines={open ? undefined : 1}>
+              {summary || ' '}
+            </Text>
+          </View>
+          <Text variant="h2" tone="accent" weight="700" style={{ color: theme.accent }}>
+            {open ? '−' : '+'}
+          </Text>
+        </View>
+      </Pressable>
+      {open ? (
+        <View style={{ marginTop: space[4], gap: space[4] }}>{children}</View>
+      ) : null}
+    </Surface>
+  );
+}
+
+function BioInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t, i18n } = useTranslation();
+  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChange}
+      placeholder={t('wizard.bio.placeholder')}
+      placeholderTextColor={theme.text.tertiary}
+      multiline
+      textAlignVertical="top"
+      style={{
+        minHeight: 120,
+        color: theme.text.primary,
+        fontSize: typography.scale.body.size,
+        lineHeight: typography.scale.body.lineHeight,
+      }}
+    />
+  );
+}
+
+function truncate(value: string, max: number): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= max) return trimmed;
+  return trimmed.slice(0, max - 1).trimEnd() + '…';
 }
 
 const styles = StyleSheet.create({

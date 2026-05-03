@@ -6,13 +6,21 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 
-import { Button, Chip, Input, OptionRow, Stack, Text } from '@/src/design/components';
+import {
+  Button,
+  Chip,
+  GlassBackdrop,
+  Input,
+  OptionRow,
+  Stack,
+  Surface,
+  Text,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -30,6 +38,13 @@ import {
   type EgyptGovernorate,
 } from '@/src/shared/taxonomy/egypt';
 import { clearSession } from '@/src/store/session';
+
+const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
+  'Cairo',
+  'Giza',
+  'Alexandria',
+  'Qalyubia',
+];
 
 interface FormState {
   companyName: string;
@@ -120,15 +135,17 @@ export default function ProducerProfileEditScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={theme.accent} />
-      </SafeAreaView>
+      <GlassBackdrop intensity="none">
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={theme.accent} />
+        </View>
+      </GlassBackdrop>
     );
   }
 
   if (loadError || !form) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+      <GlassBackdrop intensity="none">
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="h3" tone="primary" align="center">
@@ -140,7 +157,7 @@ export default function ProducerProfileEditScreen() {
             <Button label={t('common.back')} variant="secondary" size="md" onPress={() => router.back()} />
           </Stack>
         </View>
-      </SafeAreaView>
+      </GlassBackdrop>
     );
   }
 
@@ -151,10 +168,9 @@ export default function ProducerProfileEditScreen() {
   const nameLabel = isFreelance
     ? t('producerWizard.identity.freelanceName')
     : t('producerWizard.identity.companyName');
-  const cities = MajorCities[form.governorate];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+    <GlassBackdrop>
       <View
         style={{
           flexDirection: 'row',
@@ -182,78 +198,66 @@ export default function ProducerProfileEditScreen() {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
       >
         <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: space[5],
-            paddingBottom: space[16],
-          }}
+          contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
           keyboardShouldPersistTaps="handled"
         >
-          <Stack gap={6}>
-            <Stack gap={3}>
-              <Text variant="label" tone="secondary">
-                {t('producerWizard.role.title')}
-              </Text>
-              {ProducerCompanyTypeValues.map((ct) => (
-                <OptionRow
-                  key={ct}
-                  title={t(`producerWizard.role.options.${ct}.title`)}
-                  subtitle={t(`producerWizard.role.options.${ct}.subtitle`)}
-                  selected={form.companyType === ct}
-                  onPress={() => setForm((p) => (p ? { ...p, companyType: ct } : p))}
+          <Stack gap={4}>
+            {/* ROLE — single decision: company archetype. */}
+            <ExpandableCard
+              title={t('profile.editSections.role')}
+              summary={t(`producerWizard.role.options.${form.companyType}.title`)}
+            >
+              <Stack gap={3}>
+                {ProducerCompanyTypeValues.map((ct) => (
+                  <OptionRow
+                    key={ct}
+                    title={t(`producerWizard.role.options.${ct}.title`)}
+                    subtitle={t(`producerWizard.role.options.${ct}.subtitle`)}
+                    selected={form.companyType === ct}
+                    onPress={() => setForm((p) => (p ? { ...p, companyType: ct } : p))}
+                  />
+                ))}
+              </Stack>
+            </ExpandableCard>
+
+            {/* PROFILE — name + location + website (matches the wizard's "profile" step). */}
+            <ExpandableCard
+              title={t('profile.editSections.profile')}
+              summary={[
+                form.companyName,
+                form.city ? `${form.city}, ${form.governorate}` : form.governorate,
+                form.website || null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            >
+              <Stack gap={4}>
+                <Input
+                  label={nameLabel}
+                  value={form.companyName}
+                  onChangeText={(v) => setForm((p) => (p ? { ...p, companyName: v } : p))}
+                  maxLength={120}
+                  autoCapitalize="words"
                 />
-              ))}
-            </Stack>
-
-            <Input
-              label={nameLabel}
-              value={form.companyName}
-              onChangeText={(v) => setForm((p) => (p ? { ...p, companyName: v } : p))}
-              maxLength={120}
-              autoCapitalize="words"
-            />
-
-            <Stack gap={3}>
-              <Text variant="label" tone="secondary">
-                {t('wizard.location.governorate')}
-              </Text>
-              <View style={styles.chipWrap}>
-                {EgyptGovernorates.map((g) => (
-                  <Chip
-                    key={g}
-                    label={g}
-                    selected={form.governorate === g}
-                    size="sm"
-                    onPress={() => setForm((p) => (p ? { ...p, governorate: g, city: '' } : p))}
-                  />
-                ))}
-              </View>
-            </Stack>
-
-            <Stack gap={3}>
-              <Text variant="label" tone="secondary">
-                {t('wizard.location.city')}
-              </Text>
-              <View style={styles.chipWrap}>
-                {cities.map((c) => (
-                  <Chip
-                    key={c}
-                    label={c}
-                    selected={form.city === c}
-                    size="sm"
-                    onPress={() => setForm((p) => (p ? { ...p, city: c } : p))}
-                  />
-                ))}
-              </View>
-            </Stack>
-
-            <Input
-              label={t('producerWizard.presence.website')}
-              value={form.website}
-              onChangeText={(v) => setForm((p) => (p ? { ...p, website: v } : p))}
-              placeholder={t('producerWizard.presence.websitePlaceholder')}
-              autoCapitalize="none"
-              keyboardType="url"
-            />
+                <GovernorateChips
+                  selected={form.governorate}
+                  onChange={(g) => setForm((p) => (p ? { ...p, governorate: g, city: '' } : p))}
+                />
+                <CityChips
+                  governorate={form.governorate}
+                  selected={form.city}
+                  onChange={(c) => setForm((p) => (p ? { ...p, city: c } : p))}
+                />
+                <Input
+                  label={t('producerWizard.presence.website')}
+                  value={form.website}
+                  onChangeText={(v) => setForm((p) => (p ? { ...p, website: v } : p))}
+                  placeholder={t('producerWizard.presence.websitePlaceholder')}
+                  autoCapitalize="none"
+                  keyboardType="url"
+                />
+              </Stack>
+            </ExpandableCard>
 
             {saveError ? (
               <Text variant="caption" tone="danger" align="center">
@@ -273,7 +277,129 @@ export default function ProducerProfileEditScreen() {
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </GlassBackdrop>
+  );
+}
+
+// =============================================================================
+// Helpers — chip groups extracted so the main render stays readable.
+// =============================================================================
+function GovernorateChips({
+  selected,
+  onChange,
+}: {
+  selected: EgyptGovernorate;
+  onChange: (g: EgyptGovernorate) => void;
+}) {
+  const { t } = useTranslation();
+  const [showAll, setShowAll] = useState(false);
+  // If the current selection isn't in the popular set, expand by default
+  // so the chip is visible without forcing the user to hunt for it.
+  const visible =
+    showAll || !POPULAR_GOVERNORATES.includes(selected)
+      ? EgyptGovernorates
+      : POPULAR_GOVERNORATES;
+  const showAllVisible =
+    !showAll && POPULAR_GOVERNORATES.includes(selected) && visible.length < EgyptGovernorates.length;
+
+  return (
+    <Stack gap={2}>
+      <Text variant="label" tone="secondary">
+        {t('wizard.location.governorate')}
+      </Text>
+      <View style={styles.chipWrap}>
+        {visible.map((g) => (
+          <Chip key={g} label={g} selected={selected === g} size="sm" onPress={() => onChange(g)} />
+        ))}
+        {showAllVisible ? (
+          <Chip
+            label={t('wizard.identity.showAll')}
+            selected={false}
+            size="sm"
+            onPress={() => setShowAll(true)}
+          />
+        ) : null}
+      </View>
+    </Stack>
+  );
+}
+
+function CityChips({
+  governorate,
+  selected,
+  onChange,
+}: {
+  governorate: EgyptGovernorate;
+  selected: string;
+  onChange: (c: string) => void;
+}) {
+  const { t } = useTranslation();
+  const cities = MajorCities[governorate];
+  return (
+    <Stack gap={2}>
+      <Text variant="label" tone="secondary">
+        {t('wizard.location.city')}
+      </Text>
+      <View style={styles.chipWrap}>
+        {cities.map((c) => (
+          <Chip
+            key={c}
+            label={c}
+            selected={selected === c}
+            size="sm"
+            onPress={() => onChange(c)}
+          />
+        ))}
+      </View>
+    </Stack>
+  );
+}
+
+// =============================================================================
+// ExpandableCard — same pattern used in profile-edit.tsx. Inline duplicate
+// for now; extract to src/design/components/ExpandableCard.tsx if a third
+// caller appears.
+// =============================================================================
+function ExpandableCard({
+  title,
+  summary,
+  children,
+}: {
+  title: string;
+  summary: string;
+  children: React.ReactNode;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <Surface padding={4} radiusKey="lg">
+      <Pressable onPress={() => setOpen((s) => !s)} hitSlop={4}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: space[3],
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text variant="label" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
+              {title.toUpperCase()}
+            </Text>
+            <View style={{ height: 4 }} />
+            <Text variant="body" tone="primary" numberOfLines={open ? undefined : 1}>
+              {summary || ' '}
+            </Text>
+          </View>
+          <Text variant="h2" tone="accent" weight="700" style={{ color: theme.accent }}>
+            {open ? '−' : '+'}
+          </Text>
+        </View>
+      </Pressable>
+      {open ? (
+        <View style={{ marginTop: space[4], gap: space[4] }}>{children}</View>
+      ) : null}
+    </Surface>
   );
 }
 
