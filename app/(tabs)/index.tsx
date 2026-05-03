@@ -5,13 +5,12 @@ import {
   ActivityIndicator,
   Pressable,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 
-import { Button, Chip, Stack, Surface, Text } from '@/src/design/components';
+import { Button, Chip, GlassBackdrop, Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { applyRtlForLocale, type AppLocale } from '@/src/i18n';
@@ -36,7 +35,6 @@ type ProducerLoad =
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const session = useSession();
   const router = useRouter();
 
@@ -52,13 +50,13 @@ export default function ProfileScreen() {
   };
 
   if (session.status !== 'signed-in') {
-    return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
+    return <GlassBackdrop intensity="none" />;
   }
 
   const isProducer = session.pair.user.role === Roles.PRODUCER;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+    <GlassBackdrop>
       <View
         style={{
           flexDirection: 'row',
@@ -69,7 +67,7 @@ export default function ProfileScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Text variant="label" tone="secondary">
+        <Text variant="label" tone="tertiary">
           {t('profile.header')}
         </Text>
         <Pressable onPress={toggleLanguage} hitSlop={12}>
@@ -84,10 +82,13 @@ export default function ProfileScreen() {
       ) : (
         <TalentPane lang={lang} onSignOut={onSignOut} />
       )}
-    </SafeAreaView>
+    </GlassBackdrop>
   );
 }
 
+// =============================================================================
+// Talent
+// =============================================================================
 function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
@@ -105,8 +106,7 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
         router.replace('/auth/phone');
         return;
       }
-      const message =
-        err instanceof ApiError ? err.message : t('profile.errors.load');
+      const message = err instanceof ApiError ? err.message : t('profile.errors.load');
       setLoad({ status: 'error', message });
     }
   }, [router, t]);
@@ -121,49 +121,21 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
     setRefreshing(false);
   }, [load_]);
 
-  if (load.status === 'loading') {
+  if (load.status === 'loading') return <CenteredLoader theme={theme} />;
+  if (load.status === 'error')
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={theme.accent} />
-      </View>
-    );
-  }
-  if (load.status === 'error') {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: space[5],
+      <CenteredError
+        message={load.message}
+        onRetry={() => {
+          setLoad({ status: 'loading' });
+          void load_();
         }}
-      >
-        <Stack gap={4} style={{ width: '100%', alignItems: 'center' }}>
-          <Text variant="h3" tone="primary" align="center">
-            {t('profile.errors.title')}
-          </Text>
-          <Text variant="body" tone="secondary" align="center">
-            {load.message}
-          </Text>
-          <Button
-            label={t('profile.errors.retry')}
-            variant="primary"
-            size="md"
-            onPress={() => {
-              setLoad({ status: 'loading' });
-              void load_();
-            }}
-          />
-        </Stack>
-      </View>
+      />
     );
-  }
+
   return (
     <ScrollView
-      contentContainerStyle={{
-        paddingHorizontal: space[5],
-        paddingBottom: space[16],
-      }}
+      contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />
       }
@@ -172,19 +144,123 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
         profile={load.profile}
         lang={lang}
         onEdit={() => router.push('/profile-edit' as never)}
-      />
-      <View style={{ height: space[8] }} />
-      <Button
-        label={t('common.signOut')}
-        variant="secondary"
-        size="md"
-        fullWidth
-        onPress={onSignOut}
+        onSignOut={onSignOut}
       />
     </ScrollView>
   );
 }
 
+function TalentBody({
+  profile,
+  lang,
+  onEdit,
+  onSignOut,
+}: {
+  profile: TalentPublicView;
+  lang: 'en' | 'ar';
+  onEdit: () => void;
+  onSignOut: () => void;
+}) {
+  const { t } = useTranslation();
+  const [showDetails, setShowDetails] = useState(false);
+
+  const locationLabel = profile.city
+    ? `${profile.city}, ${profile.governorate}`
+    : profile.governorate;
+
+  // Single quiet meta row replaces the previous stacked location/age/verified.
+  const metaParts: string[] = [];
+  metaParts.push(locationLabel);
+  if (profile.age !== null) metaParts.push(String(profile.age));
+  metaParts.push(t('profile.completenessShort', { value: profile.completeness }));
+
+  return (
+    <Stack gap={6}>
+      <HeroBlock
+        name={profile.displayName}
+        meta={metaParts.join(' · ')}
+        verified={profile.verified}
+        verifiedLabel={t('profile.verified')}
+      />
+
+      {profile.bio ? (
+        <Surface padding={5} radiusKey="lg">
+          <Text variant="body" tone="primary">
+            {profile.bio}
+          </Text>
+        </Surface>
+      ) : null}
+
+      <Pressable onPress={() => setShowDetails((s) => !s)} hitSlop={4}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            paddingVertical: space[2],
+          }}
+        >
+          <Text variant="label" tone="secondary" weight="600">
+            {showDetails ? t('profile.hideDetails') : t('profile.showDetails')}
+          </Text>
+          <Text variant="label" tone="accent" weight="600">
+            {showDetails ? '−' : '+'}
+          </Text>
+        </View>
+      </Pressable>
+
+      {showDetails ? (
+        <Surface padding={5} radiusKey="lg">
+          <Stack gap={4}>
+            <DetailGroup
+              label={t('profile.sections.categories')}
+              values={profile.categories.map((c) => t(`wizard.categories.options.${c}`))}
+            />
+            {profile.skills.length > 0 ? (
+              <DetailGroup
+                label={t('profile.sections.skills')}
+                values={profile.skills.map((s) => s.replace(/_/g, ' '))}
+              />
+            ) : null}
+            {profile.languages.length > 0 || profile.dialects.length > 0 ? (
+              <DetailGroup
+                label={t('profile.sections.languages')}
+                values={[
+                  ...profile.languages,
+                  ...profile.dialects.map((d) => t(`wizard.skills.dialects.${d}`)),
+                ]}
+              />
+            ) : null}
+            {profile.heightCm !== null ? (
+              <DetailRow
+                label={t('profile.sections.height')}
+                value={t('profile.heightCm', { value: profile.heightCm })}
+              />
+            ) : null}
+          </Stack>
+        </Surface>
+      ) : null}
+
+      <Button
+        label={t('profile.edit')}
+        variant="primary"
+        size="lg"
+        fullWidth
+        onPress={onEdit}
+      />
+
+      <Pressable onPress={onSignOut} hitSlop={12} style={{ alignItems: 'center', paddingTop: space[3] }}>
+        <Text variant="label" tone="tertiary">
+          {t('common.signOut')}
+        </Text>
+      </Pressable>
+    </Stack>
+  );
+}
+
+// =============================================================================
+// Producer
+// =============================================================================
 function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
@@ -217,49 +293,21 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
     setRefreshing(false);
   }, [load_]);
 
-  if (load.status === 'loading') {
+  if (load.status === 'loading') return <CenteredLoader theme={theme} />;
+  if (load.status === 'error')
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={theme.accent} />
-      </View>
-    );
-  }
-  if (load.status === 'error') {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: space[5],
+      <CenteredError
+        message={load.message}
+        onRetry={() => {
+          setLoad({ status: 'loading' });
+          void load_();
         }}
-      >
-        <Stack gap={4} style={{ width: '100%', alignItems: 'center' }}>
-          <Text variant="h3" tone="primary" align="center">
-            {t('profile.errors.title')}
-          </Text>
-          <Text variant="body" tone="secondary" align="center">
-            {load.message}
-          </Text>
-          <Button
-            label={t('profile.errors.retry')}
-            variant="primary"
-            size="md"
-            onPress={() => {
-              setLoad({ status: 'loading' });
-              void load_();
-            }}
-          />
-        </Stack>
-      </View>
+      />
     );
-  }
+
   return (
     <ScrollView
-      contentContainerStyle={{
-        paddingHorizontal: space[5],
-        paddingBottom: space[16],
-      }}
+      contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />
       }
@@ -267,207 +315,126 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
       <ProducerBody
         profile={load.profile}
         onEdit={() => router.push('/producer-profile-edit' as never)}
-      />
-      <View style={{ height: space[8] }} />
-      <Button
-        label={t('common.signOut')}
-        variant="secondary"
-        size="md"
-        fullWidth
-        onPress={onSignOut}
+        onSignOut={onSignOut}
       />
     </ScrollView>
-  );
-}
-
-function TalentBody({
-  profile,
-  lang,
-  onEdit,
-}: {
-  profile: TalentPublicView;
-  lang: 'en' | 'ar';
-  onEdit: () => void;
-}) {
-  const { t } = useTranslation();
-  const theme = useTheme(lang);
-
-  const locationLabel = profile.city
-    ? `${profile.city}, ${profile.governorate}`
-    : profile.governorate;
-
-  return (
-    <Stack gap={5}>
-      <View style={{ alignItems: 'center', paddingVertical: space[6] }}>
-        <Avatar name={profile.displayName} />
-        <View style={{ height: space[4] }} />
-        <Text variant="h1" tone="primary" align="center">
-          {profile.displayName}
-        </Text>
-        <View style={{ height: space[1] }} />
-        <Text variant="body" tone="secondary" align="center">
-          {locationLabel}
-          {profile.age !== null ? ` · ${profile.age}` : ''}
-        </Text>
-        {profile.verified ? (
-          <View style={{ marginTop: space[2] }}>
-            <Chip label={t('profile.verified')} selected size="sm" disabled />
-          </View>
-        ) : null}
-      </View>
-
-      <Surface padding={5} radiusKey="lg">
-        <Stack gap={3}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Text variant="label" tone="secondary" style={{ textTransform: 'uppercase', letterSpacing: 1.2 }}>
-              {t('profile.completeness')}
-            </Text>
-            <Text variant="h3" tone="accent">
-              {profile.completeness}%
-            </Text>
-          </View>
-          <View
-            style={{
-              height: 6,
-              borderRadius: radius.pill,
-              backgroundColor: theme.border,
-              overflow: 'hidden',
-            }}
-          >
-            <View
-              style={{
-                width: `${profile.completeness}%`,
-                height: '100%',
-                backgroundColor: theme.accent,
-              }}
-            />
-          </View>
-        </Stack>
-      </Surface>
-
-      {profile.bio ? (
-        <Section title={t('profile.sections.about')}>
-          <Text variant="body" tone="primary">
-            {profile.bio}
-          </Text>
-        </Section>
-      ) : null}
-
-      <Section title={t('profile.sections.categories')}>
-        <View style={styles.chipWrap}>
-          {profile.categories.map((c) => (
-            <Chip key={c} label={t(`wizard.categories.options.${c}`)} selected size="sm" disabled />
-          ))}
-        </View>
-      </Section>
-
-      {profile.skills.length > 0 ? (
-        <Section title={t('profile.sections.skills')}>
-          <View style={styles.chipWrap}>
-            {profile.skills.map((s) => (
-              <Chip key={s} label={s} size="sm" disabled />
-            ))}
-          </View>
-        </Section>
-      ) : null}
-
-      {profile.languages.length > 0 ? (
-        <Section title={t('profile.sections.languages')}>
-          <View style={styles.chipWrap}>
-            {profile.languages.map((l) => (
-              <Chip key={l} label={l} size="sm" disabled />
-            ))}
-          </View>
-        </Section>
-      ) : null}
-
-      {profile.dialects.length > 0 ? (
-        <Section title={t('profile.sections.dialects')}>
-          <View style={styles.chipWrap}>
-            {profile.dialects.map((d) => (
-              <Chip key={d} label={t(`wizard.skills.dialects.${d}`)} size="sm" disabled />
-            ))}
-          </View>
-        </Section>
-      ) : null}
-
-      {profile.heightCm !== null ? (
-        <Section title={t('profile.sections.height')}>
-          <Text variant="body" tone="primary">
-            {profile.heightCm} cm
-          </Text>
-        </Section>
-      ) : null}
-
-      <Button label={t('profile.edit')} variant="primary" size="md" fullWidth onPress={onEdit} />
-    </Stack>
   );
 }
 
 function ProducerBody({
   profile,
   onEdit,
+  onSignOut,
 }: {
   profile: ProducerPublicView;
   onEdit: () => void;
+  onSignOut: () => void;
 }) {
   const { t } = useTranslation();
+  const [showDetails, setShowDetails] = useState(false);
+
   const locationLabel = profile.city
     ? `${profile.city}, ${profile.governorate}`
     : profile.governorate;
 
-  return (
-    <Stack gap={5}>
-      <View style={{ alignItems: 'center', paddingVertical: space[6] }}>
-        <Avatar name={profile.companyName} />
-        <View style={{ height: space[4] }} />
-        <Text variant="h1" tone="primary" align="center">
-          {profile.companyName}
-        </Text>
-        <View style={{ height: space[1] }} />
-        <Text variant="body" tone="secondary" align="center">
-          {t(`producerWizard.role.options.${profile.companyType}.title`)}
-        </Text>
-        <View style={{ height: space[1] }} />
-        <Text variant="body" tone="secondary" align="center">
-          {locationLabel}
-        </Text>
-        {profile.verified ? (
-          <View style={{ marginTop: space[2] }}>
-            <Chip label={t('profile.verified')} selected size="sm" disabled />
-          </View>
-        ) : null}
-      </View>
+  const meta = [
+    t(`producerWizard.role.options.${profile.companyType}.title`),
+    locationLabel,
+  ].join(' · ');
 
-      {profile.website ? (
-        <Section title={t('profile.producer.website')}>
-          <Text variant="body" tone="primary">
-            {profile.website}
+  return (
+    <Stack gap={6}>
+      <HeroBlock
+        name={profile.companyName}
+        meta={meta}
+        verified={profile.verified}
+        verifiedLabel={t('profile.verified')}
+      />
+
+      <Pressable onPress={() => setShowDetails((s) => !s)} hitSlop={4}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            paddingVertical: space[2],
+          }}
+        >
+          <Text variant="label" tone="secondary" weight="600">
+            {showDetails ? t('profile.hideDetails') : t('profile.showDetails')}
           </Text>
-        </Section>
+          <Text variant="label" tone="accent" weight="600">
+            {showDetails ? '−' : '+'}
+          </Text>
+        </View>
+      </Pressable>
+
+      {showDetails ? (
+        <Surface padding={5} radiusKey="lg">
+          <Stack gap={4}>
+            {profile.website ? (
+              <DetailRow label={t('profile.producer.website')} value={profile.website} />
+            ) : null}
+            <DetailRow
+              label={t('profile.producer.status')}
+              value={
+                profile.verified
+                  ? t('profile.producer.verifiedBody')
+                  : t('profile.producer.pendingBody')
+              }
+            />
+          </Stack>
+        </Surface>
       ) : null}
 
-      <Section title={t('profile.producer.status')}>
-        <Text variant="body" tone="secondary">
-          {profile.verified
-            ? t('profile.producer.verifiedBody')
-            : t('profile.producer.pendingBody')}
-        </Text>
-      </Section>
+      <Button
+        label={t('profile.edit')}
+        variant="primary"
+        size="lg"
+        fullWidth
+        onPress={onEdit}
+      />
 
-      <Button label={t('profile.edit')} variant="primary" size="md" fullWidth onPress={onEdit} />
+      <Pressable onPress={onSignOut} hitSlop={12} style={{ alignItems: 'center', paddingTop: space[3] }}>
+        <Text variant="label" tone="tertiary">
+          {t('common.signOut')}
+        </Text>
+      </Pressable>
     </Stack>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+// =============================================================================
+// Hero block — shared by talent + producer.
+// One big avatar in saturated brass, display-type name, single meta line.
+// Verified tick inline (not a separate chip), so the hero stays uncluttered.
+// =============================================================================
+function HeroBlock({
+  name,
+  meta,
+  verified,
+  verifiedLabel,
+}: {
+  name: string;
+  meta: string;
+  verified: boolean;
+  verifiedLabel: string;
+}) {
   return (
-    <Stack gap={3}>
-      <Text variant="label" tone="secondary" style={{ textTransform: 'uppercase', letterSpacing: 1.2 }}>
-        {title}
+    <View style={{ alignItems: 'center', paddingTop: space[6], paddingBottom: space[2] }}>
+      <Avatar name={name} />
+      <View style={{ height: space[5] }} />
+      <Text variant="display" tone="primary" align="center">
+        {name}
       </Text>
-      {children}
-    </Stack>
+      <View style={{ height: space[2] }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <Text variant="body" tone="secondary" align="center">
+          {meta}
+        </Text>
+        {verified ? <VerifiedDot label={verifiedLabel} /> : null}
+      </View>
+    </View>
   );
 }
 
@@ -478,23 +445,113 @@ function Avatar({ name }: { name: string }) {
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join('');
-  const size = 96;
+  const size = 128;
   return (
     <View
       style={{
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: theme.accentSoft,
+        backgroundColor: theme.accent,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: theme.border,
+        // Subtle warm-ink ring — gives the gold disc a frame against the bg
+        // without competing with the deep-ink initials inside.
+        borderWidth: 1,
+        borderColor: theme.glassBorder,
       }}
     >
-      <Text variant="h1" tone="accent" weight="700">
+      <Text variant="display" tone="onAccent" weight="700">
         {initials || '·'}
       </Text>
+    </View>
+  );
+}
+
+// Small inline gold-emerald dot signaling verified status — fits next to
+// the meta line without adding a chip. Becomes high-leverage once producer
+// verification ships (see Sprint 2C).
+function VerifiedDot({ label }: { label: string }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <View
+        style={{
+          width: 8,
+          height: 8,
+          borderRadius: 4,
+          backgroundColor: theme.verified,
+        }}
+      />
+      <Text variant="caption" tone="secondary" weight="600">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+// =============================================================================
+// Detail rows
+// =============================================================================
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <Stack gap={1}>
+      <Text variant="caption" tone="tertiary" weight="500" style={{ letterSpacing: 0.6 }}>
+        {label.toUpperCase()}
+      </Text>
+      <Text variant="body" tone="primary">
+        {value}
+      </Text>
+    </Stack>
+  );
+}
+
+function DetailGroup({ label, values }: { label: string; values: string[] }) {
+  return (
+    <Stack gap={2}>
+      <Text variant="caption" tone="tertiary" weight="500" style={{ letterSpacing: 0.6 }}>
+        {label.toUpperCase()}
+      </Text>
+      <View style={styles.chipWrap}>
+        {values.map((v) => (
+          <Chip key={v} label={v} size="sm" disabled />
+        ))}
+      </View>
+    </Stack>
+  );
+}
+
+// =============================================================================
+// Loaders / errors
+// =============================================================================
+function CenteredLoader({ theme }: { theme: { accent: string } }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <ActivityIndicator color={theme.accent} />
+    </View>
+  );
+}
+
+function CenteredError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <View
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: space[5],
+      }}
+    >
+      <Stack gap={4} style={{ width: '100%', alignItems: 'center' }}>
+        <Text variant="h3" tone="primary" align="center">
+          {t('profile.errors.title')}
+        </Text>
+        <Text variant="body" tone="secondary" align="center">
+          {message}
+        </Text>
+        <Button label={t('profile.errors.retry')} variant="primary" size="md" onPress={onRetry} />
+      </Stack>
     </View>
   );
 }

@@ -238,7 +238,11 @@
       "save": "Couldn't save your changes.",
       "validation": "Please review the highlighted fields.",
       "retry": "Try again"
-    }
+    },
+    "completenessShort": "{{value}}% complete",
+    "heightCm": "{{value}} cm",
+    "showDetails": "Show details",
+    "hideDetails": "Hide details"
   },
   "producerWizard": {
     "role": {

@@ -238,7 +238,11 @@
       "save": "تعذّر حفظ التغييرات.",
       "validation": "راجع الحقول المميزة.",
       "retry": "حاول مرة أخرى"
-    }
+    },
+    "completenessShort": "مكتمل بنسبة {{value}}٪",
+    "heightCm": "{{value}} سم",
+    "showDetails": "عرض التفاصيل",
+    "hideDetails": "إخفاء التفاصيل"
   },
   "producerWizard": {
     "role": {
