@@ -6,7 +6,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  TextInput,
   View,
 } from 'react-native';
 
@@ -22,12 +21,11 @@ import {
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space, typography } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { createTalentProfile } from '@/src/lib/talent-client';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import {
-  DialectValues,
   GenderValues,
   TalentCategoryValues,
   type Dialect,
@@ -42,16 +40,26 @@ import {
 } from '@/src/shared/taxonomy/egypt';
 import { markProfilePresent } from '@/src/store/session';
 
-const STEPS = ['basics', 'location', 'categories', 'skills', 'bio', 'review'] as const;
+// Three slim, themed steps — was six dense ones. Bio + extra languages /
+// dialects move to profile-edit so the wizard ships only the essentials.
+const STEPS = ['identity', 'craft', 'review'] as const;
 type Step = (typeof STEPS)[number];
 
 const CATEGORIES_MAX = 4;
-const BIO_MAX = 500;
 const SKILLS_MAX = 30;
 const MIN_ADULT_AGE = 18;
 const HEIGHT_MIN = 100;
 const HEIGHT_MAX = 230;
-const LANGUAGE_SUGGESTIONS = ['Arabic', 'English', 'French', 'German', 'Italian', 'Spanish'] as const;
+
+// Most Egyptian users live in these four governorates. Show them first;
+// "show all" reveals the long list. Cuts the above-fold chip count from
+// 27 → 4 on the location step.
+const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
+  'Cairo',
+  'Giza',
+  'Alexandria',
+  'Qalyubia',
+];
 
 interface FormState {
   displayName: string;
@@ -65,9 +73,9 @@ interface FormState {
   skills: string[];
   languages: string[];
   dialects: Dialect[];
-  bio: string;
 }
 
+// Sensible defaults for Egyptian users — power-users edit later in profile-edit.
 const INITIAL_FORM: FormState = {
   displayName: '',
   dob: '',
@@ -78,9 +86,8 @@ const INITIAL_FORM: FormState = {
   categories: [],
   heightCm: '',
   skills: [],
-  languages: [],
-  dialects: [],
-  bio: '',
+  languages: ['Arabic'],
+  dialects: ['EGYPTIAN'],
 };
 
 export default function TalentOnboardingScreen() {
@@ -102,28 +109,21 @@ export default function TalentOnboardingScreen() {
 
   const validateStep = (s: Step): string | null => {
     switch (s) {
-      case 'basics':
+      case 'identity':
         if (form.displayName.trim().length < 2) return t('wizard.errors.displayName');
         if (!isValidDob(form.dob)) return t('wizard.errors.dob');
         if (isUnderage(form.dob)) return t('wizard.errors.dobUnderage');
         if (!form.gender) return t('wizard.errors.gender');
-        return null;
-      case 'location':
         if (!form.governorate || !form.city) return t('wizard.errors.location');
         return null;
-      case 'categories':
+      case 'craft':
         if (form.categories.length < 1) return t('wizard.errors.categories');
-        return null;
-      case 'skills': {
-        if (form.heightCm.trim().length === 0) return null;
-        const parsed = Number.parseInt(form.heightCm, 10);
-        if (!Number.isFinite(parsed) || parsed < HEIGHT_MIN || parsed > HEIGHT_MAX) {
-          return t('wizard.errors.height');
+        if (form.heightCm.trim().length > 0) {
+          const parsed = Number.parseInt(form.heightCm, 10);
+          if (!Number.isFinite(parsed) || parsed < HEIGHT_MIN || parsed > HEIGHT_MAX) {
+            return t('wizard.errors.height');
+          }
         }
-        return null;
-      }
-      case 'bio':
-        if (form.bio.length > BIO_MAX) return t('wizard.errors.bio');
         return null;
       case 'review':
         return null;
@@ -197,11 +197,8 @@ export default function TalentOnboardingScreen() {
             paddingBottom: space[8],
           }}
         >
-          {step === 'basics' ? <BasicsStep form={form} patch={patch} /> : null}
-          {step === 'location' ? <LocationStep form={form} patch={patch} /> : null}
-          {step === 'categories' ? <CategoriesStep form={form} patch={patch} /> : null}
-          {step === 'skills' ? <SkillsStep form={form} patch={patch} /> : null}
-          {step === 'bio' ? <BioStep form={form} patch={patch} /> : null}
+          {step === 'identity' ? <IdentityStep form={form} patch={patch} /> : null}
+          {step === 'craft' ? <CraftStep form={form} patch={patch} /> : null}
           {step === 'review' ? <ReviewStep form={form} /> : null}
 
           {errors[step] ? (
@@ -233,15 +230,25 @@ export default function TalentOnboardingScreen() {
 
 type PatchFn = <K extends keyof FormState>(key: K, value: FormState[K]) => void;
 
-function BasicsStep({ form, patch }: { form: FormState; patch: PatchFn }) {
+// =============================================================================
+// Step 1 — Identity (basics + location merged)
+// =============================================================================
+function IdentityStep({ form, patch }: { form: FormState; patch: PatchFn }) {
   const { t } = useTranslation();
+  const [showAllGovernorates, setShowAllGovernorates] = useState(false);
+
   const genderOptions = useMemo(
     () => GenderValues.map((g) => ({ value: g, label: t(`wizard.basics.genderOptions.${g}`) })),
     [t],
   );
+
+  const visibleGovernorates = showAllGovernorates ? EgyptGovernorates : POPULAR_GOVERNORATES;
+  const cities = form.governorate ? MajorCities[form.governorate] : [];
+
   return (
-    <Stack gap={5}>
-      <StepHeader title={t('wizard.basics.title')} subtitle={t('wizard.basics.subtitle')} />
+    <Stack gap={6}>
+      <StepHeader title={t('wizard.identity.title')} subtitle={t('wizard.identity.subtitle')} />
+
       <Input
         label={t('wizard.basics.displayName')}
         placeholder={t('wizard.basics.displayNamePlaceholder')}
@@ -250,6 +257,7 @@ function BasicsStep({ form, patch }: { form: FormState; patch: PatchFn }) {
         maxLength={80}
         autoCapitalize="words"
       />
+
       <Input
         label={t('wizard.basics.dob')}
         placeholder={t('wizard.basics.dobPlaceholder')}
@@ -259,6 +267,7 @@ function BasicsStep({ form, patch }: { form: FormState; patch: PatchFn }) {
         keyboardType="numbers-and-punctuation"
         helper={t('wizard.basics.dobHelper')}
       />
+
       <View style={{ gap: space[2] }}>
         <Text variant="label" tone="secondary">
           {t('wizard.basics.gender')}
@@ -269,22 +278,13 @@ function BasicsStep({ form, patch }: { form: FormState; patch: PatchFn }) {
           options={genderOptions}
         />
       </View>
-    </Stack>
-  );
-}
 
-function LocationStep({ form, patch }: { form: FormState; patch: PatchFn }) {
-  const { t } = useTranslation();
-  const cities = form.governorate ? MajorCities[form.governorate] : [];
-  return (
-    <Stack gap={5}>
-      <StepHeader title={t('wizard.location.title')} subtitle={t('wizard.location.subtitle')} />
       <View style={{ gap: space[2] }}>
         <Text variant="label" tone="secondary">
           {t('wizard.location.governorate')}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {EgyptGovernorates.map((g) => (
+          {visibleGovernorates.map((g) => (
             <Chip
               key={g}
               label={g}
@@ -295,8 +295,16 @@ function LocationStep({ form, patch }: { form: FormState; patch: PatchFn }) {
               }}
             />
           ))}
+          {!showAllGovernorates ? (
+            <Chip
+              label={t('wizard.identity.showAll')}
+              selected={false}
+              onPress={() => setShowAllGovernorates(true)}
+            />
+          ) : null}
         </View>
       </View>
+
       {form.governorate ? (
         <View style={{ gap: space[2] }}>
           <Text variant="label" tone="secondary">
@@ -314,6 +322,7 @@ function LocationStep({ form, patch }: { form: FormState; patch: PatchFn }) {
           </View>
         </View>
       ) : null}
+
       <OptionRow
         title={t('wizard.location.travel')}
         selected={form.openToTravel}
@@ -323,69 +332,65 @@ function LocationStep({ form, patch }: { form: FormState; patch: PatchFn }) {
   );
 }
 
-function CategoriesStep({ form, patch }: { form: FormState; patch: PatchFn }) {
+// =============================================================================
+// Step 2 — Craft (categories + skills + optional height)
+// -----------------------------------------------------------------------------
+// Languages and dialects are not asked here — they're defaulted to
+// ['Arabic'] / ['EGYPTIAN'] in INITIAL_FORM and editable post-wizard.
+// =============================================================================
+function CraftStep({ form, patch }: { form: FormState; patch: PatchFn }) {
   const { t } = useTranslation();
-  const toggle = (c: TalentCategory) => {
+
+  const toggleCategory = (c: TalentCategory) => {
     if (form.categories.includes(c)) {
-      patch(
-        'categories',
-        form.categories.filter((x) => x !== c),
-      );
+      patch('categories', form.categories.filter((x) => x !== c));
     } else if (form.categories.length < CATEGORIES_MAX) {
       patch('categories', [...form.categories, c]);
     }
   };
-  return (
-    <Stack gap={5}>
-      <StepHeader
-        title={t('wizard.categories.title')}
-        subtitle={t('wizard.categories.subtitle')}
-      />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-        {TalentCategoryValues.map((c) => {
-          const selected = form.categories.includes(c);
-          const full = form.categories.length >= CATEGORIES_MAX && !selected;
-          return (
-            <Chip
-              key={c}
-              label={t(`wizard.categories.options.${c}`)}
-              selected={selected}
-              disabled={full}
-              onPress={() => toggle(c)}
-            />
-          );
-        })}
-      </View>
-      {form.categories.length >= CATEGORIES_MAX ? (
-        <Text variant="caption" tone="tertiary">
-          {t('wizard.categories.limit', { max: CATEGORIES_MAX })}
-        </Text>
-      ) : null}
-    </Stack>
-  );
-}
 
-function SkillsStep({ form, patch }: { form: FormState; patch: PatchFn }) {
-  const { t } = useTranslation();
-  const toggleList = <T extends string>(key: keyof FormState, list: T[], value: T) => {
-    const next = list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
-    patch(key, next as never);
+  const toggleSkill = (skill: string) => {
+    const next = form.skills.includes(skill)
+      ? form.skills.filter((x) => x !== skill)
+      : form.skills.length < SKILLS_MAX
+        ? [...form.skills, skill]
+        : form.skills;
+    patch('skills', next);
   };
+
   return (
-    <Stack gap={5}>
-      <StepHeader title={t('wizard.skills.title')} subtitle={t('wizard.skills.subtitle')} />
-      <Input
-        label={t('wizard.skills.height')}
-        placeholder={t('wizard.skills.heightPlaceholder')}
-        value={form.heightCm}
-        onChangeText={(v) => patch('heightCm', v.replace(/\D/g, '').slice(0, 3))}
-        keyboardType="number-pad"
-        helper={t('common.optional')}
-        maxLength={3}
-      />
+    <Stack gap={6}>
+      <StepHeader title={t('wizard.craft.title')} subtitle={t('wizard.craft.subtitle')} />
+
       <View style={{ gap: space[2] }}>
         <Text variant="label" tone="secondary">
-          {t('wizard.skills.skillsLabel')}
+          {t('wizard.craft.categoriesLabel')}
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          {TalentCategoryValues.map((c) => {
+            const selected = form.categories.includes(c);
+            const full = form.categories.length >= CATEGORIES_MAX && !selected;
+            return (
+              <Chip
+                key={c}
+                label={t(`wizard.categories.options.${c}`)}
+                selected={selected}
+                disabled={full}
+                onPress={() => toggleCategory(c)}
+              />
+            );
+          })}
+        </View>
+        {form.categories.length >= CATEGORIES_MAX ? (
+          <Text variant="caption" tone="tertiary">
+            {t('wizard.categories.limit', { max: CATEGORIES_MAX })}
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={{ gap: space[2] }}>
+        <Text variant="label" tone="secondary">
+          {t('wizard.craft.skillsLabel')}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           {TalentSkillVocabulary.map((s) => (
@@ -394,85 +399,29 @@ function SkillsStep({ form, patch }: { form: FormState; patch: PatchFn }) {
               label={s.replace(/_/g, ' ')}
               selected={form.skills.includes(s)}
               disabled={!form.skills.includes(s) && form.skills.length >= SKILLS_MAX}
-              onPress={() => toggleList('skills', form.skills, s)}
+              onPress={() => toggleSkill(s)}
               size="sm"
             />
           ))}
         </View>
       </View>
-      <View style={{ gap: space[2] }}>
-        <Text variant="label" tone="secondary">
-          {t('wizard.skills.languagesLabel')}
-        </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {LANGUAGE_SUGGESTIONS.map((lang) => (
-            <Chip
-              key={lang}
-              label={t(`wizard.skills.languagesList.${lang}`, { defaultValue: lang })}
-              selected={form.languages.includes(lang)}
-              onPress={() => toggleList('languages', form.languages, lang)}
-              size="sm"
-            />
-          ))}
-        </View>
-      </View>
-      <View style={{ gap: space[2] }}>
-        <Text variant="label" tone="secondary">
-          {t('wizard.skills.dialectsLabel')}
-        </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {DialectValues.map((d) => (
-            <Chip
-              key={d}
-              label={t(`wizard.skills.dialects.${d}`)}
-              selected={form.dialects.includes(d)}
-              onPress={() => toggleList('dialects', form.dialects, d)}
-              size="sm"
-            />
-          ))}
-        </View>
-      </View>
+
+      <Input
+        label={t('wizard.craft.height')}
+        placeholder={t('wizard.craft.heightPlaceholder')}
+        value={form.heightCm}
+        onChangeText={(v) => patch('heightCm', v.replace(/\D/g, '').slice(0, 3))}
+        keyboardType="number-pad"
+        helper={t('common.optional')}
+        maxLength={3}
+      />
     </Stack>
   );
 }
 
-function BioStep({ form, patch }: { form: FormState; patch: PatchFn }) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
-  return (
-    <Stack gap={5}>
-      <StepHeader title={t('wizard.bio.title')} subtitle={t('wizard.bio.subtitle')} />
-      <View
-        style={{
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: theme.border,
-          backgroundColor: theme.surface,
-          padding: space[4],
-        }}
-      >
-        <TextInput
-          multiline
-          value={form.bio}
-          onChangeText={(v) => patch('bio', v.slice(0, BIO_MAX))}
-          placeholder={t('wizard.bio.placeholder')}
-          placeholderTextColor={theme.text.tertiary}
-          style={{
-            minHeight: 140,
-            textAlignVertical: 'top',
-            fontSize: typography.scale.body.size,
-            lineHeight: typography.scale.body.lineHeight,
-            color: theme.text.primary,
-          }}
-        />
-      </View>
-      <Text variant="caption" tone="tertiary" align="right">
-        {t('wizard.bio.counter', { current: form.bio.length, max: BIO_MAX })}
-      </Text>
-    </Stack>
-  );
-}
-
+// =============================================================================
+// Step 3 — Review
+// =============================================================================
 function ReviewStep({ form }: { form: FormState }) {
   const { t } = useTranslation();
   const rows: Array<{ label: string; value: string }> = [
@@ -492,16 +441,15 @@ function ReviewStep({ form }: { form: FormState }) {
     },
     {
       label: t('wizard.review.skills'),
-      value: form.skills.slice(0, 6).map((s) => s.replace(/_/g, ' ')).join(' · ') || '—',
+      value:
+        form.skills.length === 0
+          ? t('common.optional')
+          : form.skills.slice(0, 6).map((s) => s.replace(/_/g, ' ')).join(' · '),
     },
-    {
-      label: t('wizard.review.languages'),
-      value: form.languages.join(' · ') || '—',
-    },
-    { label: t('wizard.review.bio'), value: form.bio || '—' },
   ];
+
   return (
-    <Stack gap={4}>
+    <Stack gap={5}>
       <StepHeader title={t('wizard.review.title')} subtitle={t('wizard.review.subtitle')} />
       <Stack gap={3}>
         {rows.map((r) => (
@@ -535,10 +483,14 @@ function ReviewRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+// =============================================================================
+// Step header — the screen-level hero. Uses display type for confident
+// hierarchy; subtitle stays small so the title carries the moment.
+// =============================================================================
 function StepHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <Stack gap={2}>
-      <Text variant="h1" tone="primary">
+      <Text variant="display" tone="primary">
         {title}
       </Text>
       <Text variant="body" tone="secondary">
@@ -584,6 +536,5 @@ function buildPayload(form: FormState) {
     dialects: form.dialects,
     skills: form.skills,
     openToTravel: form.openToTravel,
-    bio: form.bio.trim() || undefined,
   };
 }

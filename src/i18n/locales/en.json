@@ -191,6 +191,19 @@
       "bio": "Keep it under 500 characters.",
       "submit": "Couldn't create your profile. Try again.",
       "height": "Height must be between 100 and 230 cm."
+    },
+    "identity": {
+      "title": "Tell us about yourself",
+      "subtitle": "Your name, age, and where you are based.",
+      "showAll": "Show all"
+    },
+    "craft": {
+      "title": "What do you do?",
+      "subtitle": "Categories help producers find you. Skills are optional.",
+      "categoriesLabel": "Categories",
+      "skillsLabel": "Skills",
+      "height": "Height (cm)",
+      "heightPlaceholder": "e.g. 172"
     }
   },
   "home": {
