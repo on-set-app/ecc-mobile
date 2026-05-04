@@ -7,6 +7,7 @@ export { GlassSurface, GlassAccentFill } from './Glass';
 export { GlassBackdrop } from './GlassBackdrop';
 export { Input } from './Input';
 export { OptionRow } from './OptionRow';
+export { ParticleField } from './ParticleField';
 export { ProgressBar } from './ProgressBar';
 export { Segment } from './Segment';
 export { Stack } from './Stack';

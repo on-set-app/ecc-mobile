@@ -11,9 +11,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
 
 import { Button, GlassBackdrop, Stack, Text } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
+import { useTheme, type Theme } from '@/src/design/theme';
 import { radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { requestOtp, setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
@@ -172,23 +180,15 @@ export default function VerifyScreen() {
                 const ch = code[i] ?? '';
                 const active = i === code.length;
                 return (
-                  <View
+                  <OtpBox
                     key={i}
-                    style={{
-                      width: 48,
-                      height: 56,
-                      borderRadius: radius.md,
-                      borderWidth: active ? 2 : StyleSheet.hairlineWidth,
-                      borderColor: error ? theme.danger : active ? theme.accent : theme.border,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: theme.surface,
-                    }}
-                  >
-                    <Text variant="h2" tone="primary" weight="600">
-                      {ch}
-                    </Text>
-                  </View>
+                    index={i}
+                    char={ch}
+                    active={active}
+                    error={error !== null}
+                    pulsing={submitting}
+                    theme={theme}
+                  />
                 );
               })}
             </View>
@@ -254,5 +254,67 @@ export default function VerifyScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
     </GlassBackdrop>
+  );
+}
+
+// Single OTP digit box. While `pulsing` is true, the box gently scales up
+// and back to 1 with an index-based stagger so the row animates as a wave —
+// signals the network round-trip without spinner clutter.
+function OtpBox({
+  index,
+  char,
+  active,
+  error,
+  pulsing,
+  theme,
+}: {
+  index: number;
+  char: string;
+  active: boolean;
+  error: boolean;
+  pulsing: boolean;
+  theme: Theme;
+}) {
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    if (!pulsing) {
+      scale.value = withTiming(1, { duration: 120 });
+      return;
+    }
+    // 60ms stagger per index, scale 1 → 1.08 → 1 over ~280ms.
+    scale.value = withDelay(
+      index * 60,
+      withSequence(
+        withTiming(1.08, { duration: 140, easing: Easing.out(Easing.quad) }),
+        withTiming(1, { duration: 140, easing: Easing.in(Easing.quad) }),
+      ),
+    );
+  }, [pulsing, index, scale]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        {
+          width: 48,
+          height: 56,
+          borderRadius: radius.md,
+          borderWidth: active ? 2 : StyleSheet.hairlineWidth,
+          borderColor: error ? theme.danger : active ? theme.accent : theme.border,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: theme.surface,
+        },
+        animatedStyle,
+      ]}
+    >
+      <Text variant="h2" tone="primary" weight="600">
+        {char}
+      </Text>
+    </Animated.View>
   );
 }

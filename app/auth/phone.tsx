@@ -9,7 +9,14 @@ import {
   View,
 } from 'react-native';
 
-import { Button, GlassBackdrop, Input, Stack, Text } from '@/src/design/components';
+import {
+  Button,
+  GlassBackdrop,
+  Input,
+  ParticleField,
+  Stack,
+  Text,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -72,6 +79,10 @@ export default function PhoneScreen() {
 
   return (
     <GlassBackdrop>
+      {/* Ambient brand-gold drift behind the form. Pure decoration; the
+          ParticleField sets pointerEvents="none" so it doesn't intercept
+          form taps. */}
+      <ParticleField />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}

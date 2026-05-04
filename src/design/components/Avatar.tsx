@@ -1,9 +1,20 @@
 import { Image } from 'expo-image';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, {
+  useAnimatedProps,
+  useSharedValue,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
+import { motion } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
+
+// Wrap the SVG Circle so its strokeDashoffset can be driven by Reanimated.
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 // =============================================================================
 // Avatar — saturated brass circle with deep-ink initials when no photo,
@@ -85,8 +96,21 @@ export function CompletenessAvatar({
   const cy = outer / 2;
   const r = (outer - RING_STROKE) / 2;
   const circumference = 2 * Math.PI * r;
-  const clamped = Math.max(0, Math.min(100, completeness));
-  const dashOffset = circumference * (1 - clamped / 100);
+
+  // Reanimated drives the strokeDashoffset so the arc fills smoothly as the
+  // talent's completeness grows — Apple Watch-style "ring close" feel rather
+  // than a snap to the new value when an upload lands.
+  const progress = useSharedValue(Math.max(0, Math.min(100, completeness)));
+  useEffect(() => {
+    progress.value = withTiming(Math.max(0, Math.min(100, completeness)), {
+      duration: motion.duration.slow,
+      easing: Easing.bezier(...motion.easing.standard),
+    });
+  }, [completeness, progress]);
+
+  const animatedProps = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - progress.value / 100),
+  }));
 
   return (
     <View
@@ -106,7 +130,7 @@ export function CompletenessAvatar({
           strokeWidth={RING_STROKE}
           fill="none"
         />
-        <Circle
+        <AnimatedCircle
           cx={cx}
           cy={cy}
           r={r}
@@ -115,7 +139,7 @@ export function CompletenessAvatar({
           fill="none"
           strokeLinecap="round"
           strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={dashOffset}
+          animatedProps={animatedProps}
           transform={`rotate(-90 ${cx} ${cy})`}
         />
       </Svg>
