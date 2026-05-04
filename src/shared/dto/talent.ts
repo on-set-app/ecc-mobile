@@ -33,6 +33,13 @@ export const UpdateTalentPrivacyInput = z.object({
 });
 export type UpdateTalentPrivacyInput = z.infer<typeof UpdateTalentPrivacyInput>;
 
+export const VoiceSample = z.object({
+  dialect: z.enum(DialectValues),
+  url: z.string().url(),
+  durationMs: z.number().int().nullable(),
+});
+export type VoiceSample = z.infer<typeof VoiceSample>;
+
 export const TalentPublicView = z.object({
   id: z.string(),
   displayName: z.string(),
@@ -41,6 +48,7 @@ export const TalentPublicView = z.object({
   skills: z.array(z.string()),
   languages: z.array(z.string()),
   dialects: z.array(z.enum(DialectValues)),
+  voiceSamples: z.array(VoiceSample),
   heightCm: z.number().int().nullable(),
   governorate: z.string(),
   city: z.string().nullable(),

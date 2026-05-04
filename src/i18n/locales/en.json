@@ -203,7 +203,9 @@
       "categoriesLabel": "Categories",
       "skillsLabel": "Skills",
       "height": "Height (cm)",
-      "heightPlaceholder": "e.g. 172"
+      "heightPlaceholder": "e.g. 172",
+      "dialectsLabel": "Dialects",
+      "dialectsHint": "Pick every dialect you can perform. We'll add voice samples on your profile next."
     }
   },
   "home": {
@@ -258,7 +260,11 @@
       "role": "Role",
       "profile": "Profile",
       "photoAdd": "Tap to add a headshot",
-      "photoChange": "Tap to change"
+      "photoChange": "Tap to change",
+      "voice": "Voice samples",
+      "voiceEmpty": "Add a sample for each dialect you perform.",
+      "voiceCount": "{{count}} sample(s)",
+      "voiceNoDialects": "Pick at least one dialect under Craft first."
     }
   },
   "producerWizard": {
@@ -384,5 +390,19 @@
     "verifyHint": "Verified producers can reach talent directly.",
     "pending": "Under review — usually within 2 working days.",
     "tryAgain": "Try again with a different reference."
+  },
+  "voice": {
+    "sectionLabel": "Voice",
+    "recorder": {
+      "tapToRecord": "Tap to record (10–30 seconds)",
+      "recording": "Recording… {{seconds}}s",
+      "uploading": "Uploading…",
+      "record": "Record",
+      "stop": "Stop",
+      "preview": "Preview",
+      "errorEmpty": "No audio captured. Try again.",
+      "errorGeneric": "Couldn't save the recording.",
+      "permissionDenied": "We need microphone access to record voice samples."
+    }
   }
 }

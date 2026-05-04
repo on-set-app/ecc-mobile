@@ -1,5 +1,5 @@
 import type { MediaAssetView } from '../shared/dto/media';
-import type { MediaKind } from '../shared/enums';
+import type { Dialect, MediaKind } from '../shared/enums';
 import { ApiError } from './api';
 import { getUploadUrl, registerMedia } from './media-client';
 
@@ -24,8 +24,10 @@ export interface UploadAssetInput {
   readonly kind: MediaKind;
   /** Mark as the primary photo? Only one IMAGE asset per talent can be primary. */
   readonly isPrimary?: boolean;
-  /** For VIDEO only — capped server-side at 60 s */
+  /** For VIDEO/AUDIO — capped server-side */
   readonly durationMs?: number;
+  /** Required when kind === 'AUDIO'; rejected otherwise. */
+  readonly dialect?: Dialect;
 }
 
 export class UploadError extends Error {
@@ -92,6 +94,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<MediaAssetVi
       sizeBytes,
       mimeType: contentType,
       ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
+      ...(input.dialect !== undefined ? { dialect: input.dialect } : {}),
     });
   } catch (err) {
     throw new UploadError(asMessage(err) ?? 'Failed to register asset.', 'register', err);

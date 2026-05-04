@@ -19,6 +19,7 @@ import {
   Stack,
   Surface,
   Text,
+  VoiceSamplePlayer,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -28,7 +29,7 @@ import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { listOwnVerifications } from '@/src/lib/verification-client';
 import type { ProducerPublicView } from '@/src/shared/dto/producer';
-import type { TalentPublicView } from '@/src/shared/dto/talent';
+import type { TalentPublicView, VoiceSample } from '@/src/shared/dto/talent';
 import type { VerificationView } from '@/src/shared/dto/verification';
 import { Roles } from '@/src/shared/enums';
 import { clearSession, useSession } from '@/src/store/session';
@@ -219,6 +220,10 @@ function TalentBody({
             {profile.bio}
           </Text>
         </Surface>
+      ) : null}
+
+      {profile.voiceSamples.length > 0 ? (
+        <VoiceSampleStrip samples={profile.voiceSamples} />
       ) : null}
 
       <Pressable onPress={() => setShowDetails((s) => !s)} hitSlop={4}>
@@ -532,6 +537,36 @@ function VerifiedDot({ label }: { label: string }) {
         {label}
       </Text>
     </View>
+  );
+}
+
+// =============================================================================
+// VoiceSampleStrip — talent home surface for tap-to-play voice samples.
+// Renders a horizontal-wrapping row of compact dialect chips, each one a
+// VoiceSamplePlayer. The dialect-aware moat from the strategy doc made
+// visible: producers casting for a Khaleeji role can hear the talent's
+// Khaleeji sample with one tap.
+// =============================================================================
+function VoiceSampleStrip({ samples }: { samples: readonly VoiceSample[] }) {
+  const { t } = useTranslation();
+  return (
+    <Surface padding={4} radiusKey="lg">
+      <Stack gap={3}>
+        <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
+          {t('voice.sectionLabel').toUpperCase()}
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          {samples.map((s) => (
+            <VoiceSamplePlayer
+              key={s.dialect}
+              url={s.url}
+              label={t(`wizard.skills.dialects.${s.dialect}`)}
+              durationMs={s.durationMs}
+            />
+          ))}
+        </View>
+      </Stack>
+    </Surface>
   );
 }
 

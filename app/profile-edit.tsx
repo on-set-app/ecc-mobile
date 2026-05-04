@@ -22,14 +22,21 @@ import {
   Stack,
   Surface,
   Text,
+  VoiceSamplePlayer,
+  VoiceSampleRecorder,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
-import type { TalentPublicView } from '@/src/shared/dto/talent';
+import type { TalentPublicView, VoiceSample } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
-import { TalentCategoryValues, type TalentCategory } from '@/src/shared/enums';
+import {
+  DialectValues,
+  TalentCategoryValues,
+  type Dialect,
+  type TalentCategory,
+} from '@/src/shared/enums';
 import { TalentSkillVocabulary } from '@/src/shared/taxonomy/egypt';
 import { clearSession } from '@/src/store/session';
 
@@ -46,9 +53,13 @@ interface FormState {
   openToTravel: boolean;
   categories: TalentCategory[];
   skills: string[];
+  dialects: Dialect[];
   /** Tracked locally so AvatarPicker reflects newly uploaded photos
    * before the next /talents/me fetch lands. */
   photoUrl: string | null;
+  /** Local mirror of voice samples; updated as new recordings finish
+   * uploading. Persists between modal opens via the next focus refetch. */
+  voiceSamples: VoiceSample[];
 }
 
 function fromProfile(p: TalentPublicView): FormState {
@@ -59,7 +70,9 @@ function fromProfile(p: TalentPublicView): FormState {
     openToTravel: false,
     categories: [...p.categories],
     skills: [...p.skills],
+    dialects: [...p.dialects],
     photoUrl: p.primaryPhotoUrl,
+    voiceSamples: [...p.voiceSamples],
   };
 }
 
@@ -106,6 +119,7 @@ export default function ProfileEditScreen() {
       openToTravel: form.openToTravel,
       categories: form.categories,
       skills: form.skills,
+      dialects: form.dialects,
     };
     return UpdateTalentProfileInput.safeParse(raw);
   }, [form]);
@@ -353,6 +367,91 @@ export default function ProfileEditScreen() {
                     ))}
                   </View>
                 </Stack>
+                <Stack gap={2}>
+                  <Text variant="label" tone="secondary">
+                    {t('wizard.craft.dialectsLabel')}
+                  </Text>
+                  <View style={styles.chipWrap}>
+                    {DialectValues.map((d) => {
+                      const selected = form.dialects.includes(d);
+                      return (
+                        <Chip
+                          key={d}
+                          label={t(`wizard.skills.dialects.${d}`)}
+                          selected={selected}
+                          size="sm"
+                          onPress={() => {
+                            setForm((p) =>
+                              p
+                                ? {
+                                    ...p,
+                                    dialects: selected
+                                      ? p.dialects.filter((x) => x !== d)
+                                      : [...p.dialects, d],
+                                  }
+                                : p,
+                            );
+                          }}
+                        />
+                      );
+                    })}
+                  </View>
+                </Stack>
+              </Stack>
+            </ExpandableCard>
+
+            {/* VOICE — one row per dialect the talent has claimed; lets
+                them record/replace a sample. Existing samples render via
+                VoiceSamplePlayer. */}
+            <ExpandableCard
+              title={t('profile.editSections.voice')}
+              summary={
+                form.voiceSamples.length === 0
+                  ? t('profile.editSections.voiceEmpty')
+                  : t('profile.editSections.voiceCount', { count: form.voiceSamples.length })
+              }
+            >
+              <Stack gap={3}>
+                {form.dialects.length === 0 ? (
+                  <Text variant="caption" tone="tertiary">
+                    {t('profile.editSections.voiceNoDialects')}
+                  </Text>
+                ) : (
+                  form.dialects.map((d) => {
+                    const existing = form.voiceSamples.find((s) => s.dialect === d);
+                    return (
+                      <View key={d}>
+                        <VoiceSampleRecorder
+                          dialect={d}
+                          label={t(`wizard.skills.dialects.${d}`)}
+                          onUploaded={(url, durationMs) =>
+                            setForm((p) =>
+                              p
+                                ? {
+                                    ...p,
+                                    voiceSamples: [
+                                      { dialect: d, url, durationMs: durationMs ?? null },
+                                      ...p.voiceSamples.filter((s) => s.dialect !== d),
+                                    ],
+                                  }
+                                : p,
+                            )
+                          }
+                          onError={(message) => setSaveError(message)}
+                        />
+                        {existing ? (
+                          <View style={{ marginTop: space[1] }}>
+                            <VoiceSamplePlayer
+                              url={existing.url}
+                              label={t('voice.recorder.preview')}
+                              durationMs={existing.durationMs}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })
+                )}
               </Stack>
             </ExpandableCard>
 

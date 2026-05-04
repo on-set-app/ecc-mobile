@@ -26,6 +26,7 @@ import { ApiError } from '@/src/lib/api';
 import { createTalentProfile } from '@/src/lib/talent-client';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import {
+  DialectValues,
   GenderValues,
   TalentCategoryValues,
   type Dialect,
@@ -403,6 +404,34 @@ function CraftStep({ form, patch }: { form: FormState; patch: PatchFn }) {
               size="sm"
             />
           ))}
+        </View>
+      </View>
+
+      <View style={{ gap: space[2] }}>
+        <Text variant="label" tone="secondary">
+          {t('wizard.craft.dialectsLabel')}
+        </Text>
+        <Text variant="caption" tone="tertiary">
+          {t('wizard.craft.dialectsHint')}
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          {DialectValues.map((d) => {
+            const selected = form.dialects.includes(d);
+            return (
+              <Chip
+                key={d}
+                label={t(`wizard.skills.dialects.${d}`)}
+                selected={selected}
+                onPress={() => {
+                  const next = selected
+                    ? form.dialects.filter((x) => x !== d)
+                    : [...form.dialects, d];
+                  patch('dialects', next);
+                }}
+                size="sm"
+              />
+            );
+          })}
         </View>
       </View>
 

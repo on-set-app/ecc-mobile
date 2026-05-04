@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MediaKindValues } from '../enums';
+import { DialectValues, MediaKindValues } from '../enums';
 
 // Mirrors ecc-backend/src/shared/dto/media.ts. Keep in sync manually when
 // backend tightens limits — the values here drive client-side validation
@@ -31,14 +31,33 @@ export const CreateUploadUrlResponse = z.object({
 });
 export type CreateUploadUrlResponse = z.infer<typeof CreateUploadUrlResponse>;
 
-export const RegisterMediaInput = z.object({
-  key: z.string().trim().min(1),
-  kind: z.enum(MediaKindValues),
-  isPrimary: z.boolean().default(false),
-  durationMs: z.number().int().positive().max(MEDIA_MAX_VIDEO_DURATION_MS).optional(),
-  sizeBytes: z.number().int().positive().optional(),
-  mimeType: z.string().trim().min(1).max(120).optional(),
-});
+export const RegisterMediaInput = z
+  .object({
+    key: z.string().trim().min(1),
+    kind: z.enum(MediaKindValues),
+    isPrimary: z.boolean().default(false),
+    durationMs: z.number().int().positive().max(MEDIA_MAX_VIDEO_DURATION_MS).optional(),
+    sizeBytes: z.number().int().positive().optional(),
+    mimeType: z.string().trim().min(1).max(120).optional(),
+    // For AUDIO assets: required dialect tag. Backend rejects mismatches.
+    dialect: z.enum(DialectValues).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.kind === 'AUDIO' && !data.dialect) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dialect'],
+        message: 'dialect is required for AUDIO assets',
+      });
+    }
+    if (data.kind !== 'AUDIO' && data.dialect) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dialect'],
+        message: 'dialect only applies to AUDIO assets',
+      });
+    }
+  });
 export type RegisterMediaInput = z.infer<typeof RegisterMediaInput>;
 
 export const MediaAssetView = z.object({
@@ -50,6 +69,7 @@ export const MediaAssetView = z.object({
   sizeBytes: z.number().int().nullable(),
   mimeType: z.string().nullable(),
   isPrimary: z.boolean(),
+  dialect: z.enum(DialectValues).nullable(),
   createdAt: z.string().datetime(),
 });
 export type MediaAssetView = z.infer<typeof MediaAssetView>;

@@ -203,7 +203,9 @@
       "categoriesLabel": "الفئات",
       "skillsLabel": "المهارات",
       "height": "الطول (سم)",
-      "heightPlaceholder": "مثال: 172"
+      "heightPlaceholder": "مثال: 172",
+      "dialectsLabel": "اللهجات",
+      "dialectsHint": "اختر كل اللهجات اللي تقدر تأديها. هتضيف عينات صوتية في الخطوة الجاية."
     }
   },
   "home": {
@@ -258,7 +260,11 @@
       "role": "الدور",
       "profile": "الملف",
       "photoAdd": "اضغط لإضافة صورة",
-      "photoChange": "اضغط للتغيير"
+      "photoChange": "اضغط للتغيير",
+      "voice": "العينات الصوتية",
+      "voiceEmpty": "سجّل عينة لكل لهجة بتأديها.",
+      "voiceCount": "{{count}} عينة",
+      "voiceNoDialects": "اختار لهجة من قسم الحرفة الأول."
     }
   },
   "producerWizard": {
@@ -384,5 +390,19 @@
     "verifyHint": "المنتجون الموثّقون يصلون للمواهب مباشرة.",
     "pending": "قيد المراجعة — عادة في يومين عمل.",
     "tryAgain": "حاول تاني بمرجع مختلف."
+  },
+  "voice": {
+    "sectionLabel": "العينات الصوتية",
+    "recorder": {
+      "tapToRecord": "اضغط للتسجيل (10-30 ثانية)",
+      "recording": "جاري التسجيل… {{seconds}} ث",
+      "uploading": "جاري الرفع…",
+      "record": "تسجيل",
+      "stop": "إيقاف",
+      "preview": "معاينة",
+      "errorEmpty": "لم يتم تسجيل صوت. حاول مرة أخرى.",
+      "errorGeneric": "لم يتم حفظ التسجيل.",
+      "permissionDenied": "نحتاج إذن الميكروفون لتسجيل العينات الصوتية."
+    }
   }
 }

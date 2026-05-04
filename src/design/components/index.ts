@@ -13,3 +13,5 @@ export { Segment } from './Segment';
 export { Stack } from './Stack';
 export { Surface } from './Surface';
 export { Text } from './Text';
+export { VoiceSamplePlayer } from './VoiceSamplePlayer';
+export { VoiceSampleRecorder } from './VoiceSampleRecorder';
