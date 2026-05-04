@@ -89,12 +89,21 @@ export function GlassSurface({
 
   return (
     <View {...rest} style={[containerStyle, style]}>
+      {/* All decorative layers explicitly opt out of pointer capture.
+          Without this, the BlurView + tint overlays swallow taps on
+          RN-web, so any Pressable wrapped in GlassSurface (role-splash
+          cards, GlassAccentFill primary buttons, etc.) appears
+          unresponsive to mouse clicks even though native touch works. */}
       <BlurView
         intensity={blurTokens[intensity]}
         tint={theme.scheme === 'dark' ? 'dark' : 'light'}
         style={StyleSheet.absoluteFill}
+        pointerEvents="none"
       />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: tint }]} />
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFillObject, { backgroundColor: tint }]}
+      />
       {accentGlow ? <AccentGlowLayer colors={GlowGradient} /> : null}
       {sheen ? <SheenLayer colors={SheenGradient} /> : null}
       {innerContent}
