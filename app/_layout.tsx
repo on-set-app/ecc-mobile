@@ -48,6 +48,8 @@ export default function RootLayout() {
         <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="verify-producer" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="projects/new" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="projects/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="(tabs)" />
       </Stack>
       <StatusBar style={isDark ? 'light' : 'dark'} />

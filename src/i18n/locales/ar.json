@@ -332,7 +332,8 @@
   },
   "tabs": {
     "profile": "الملف",
-    "explore": "استكشاف"
+    "explore": "استكشاف",
+    "projects": "المشاريع"
   },
   "explore": {
     "heroTitle": "الاستكشاف قريبًا",
@@ -403,6 +404,74 @@
       "errorEmpty": "لم يتم تسجيل صوت. حاول مرة أخرى.",
       "errorGeneric": "لم يتم حفظ التسجيل.",
       "permissionDenied": "نحتاج إذن الميكروفون لتسجيل العينات الصوتية."
+    }
+  },
+  "projects": {
+    "header": "الكاستينج",
+    "title": "مشاريعك",
+    "newCta": "جديد +",
+    "status": {
+      "DRAFT": "مسودة",
+      "PENDING_REVIEW": "قيد المراجعة",
+      "PUBLISHED": "منشور",
+      "CLOSED": "مغلق",
+      "REJECTED": "محتاج إجراء"
+    },
+    "types": {
+      "FILM": "فيلم",
+      "TV": "تلفزيون",
+      "COMMERCIAL": "إعلان",
+      "SOCIAL": "محتوى سوشيال",
+      "EVENT": "حدث",
+      "MUSIC_VIDEO": "فيديو كليب",
+      "WEB": "محتوى إلكتروني"
+    },
+    "list": {
+      "noRoles": "لا توجد أدوار بعد",
+      "roleCount": "{{count}} دور"
+    },
+    "empty": {
+      "title": "انشر أول مشروع",
+      "subtitle": "المواهب بتلاقي شغل من خلال المشاريع اللي بتنزّلها هنا."
+    },
+    "errors": {
+      "title": "لم يتم التحميل",
+      "load": "لم نستطع تحميل مشاريعك.",
+      "retry": "حاول تاني"
+    },
+    "notProducer": {
+      "title": "للمنتجين",
+      "subtitle": "المشاريع بتظهر هنا لما تدخل بحساب منتج."
+    },
+    "new": {
+      "title": "احكِ لنا عن المشروع",
+      "subtitle": "تقدر تعدّل أي حاجة قبل ما ترسل للمراجعة.",
+      "stepLabel": "خطوة {{current}} من {{total}}",
+      "titleArLabel": "عنوان المشروع (عربي)",
+      "titleArPlaceholder": "مثال: مسلسل رمضان 2027",
+      "titleEnLabel": "عنوان المشروع (إنجليزي)",
+      "titleEnPlaceholder": "مثال: Ramadan Series 2027",
+      "typeLabel": "نوع المشروع",
+      "descriptionArLabel": "الوصف (عربي)",
+      "descriptionArPlaceholder": "تعريف موجز عن المشروع، الفكرة، أسلوب التصوير…",
+      "descriptionEnLabel": "الوصف (إنجليزي)",
+      "descriptionEnPlaceholder": "وصف باللغة الإنجليزية إذا لزم الأمر",
+      "governorateLabel": "المحافظة",
+      "cityLabel": "المدينة",
+      "saveAndContinue": "احفظ المسودة وكمّل",
+      "errors": {
+        "type": "اختار نوع المشروع.",
+        "location": "اختار المحافظة والمدينة.",
+        "generic": "ما قدرناش نحفظ. حاول تاني."
+      }
+    },
+    "detail": {
+      "rejectedLabel": "محتاج إجراء",
+      "shootDatesLabel": "تواريخ التصوير",
+      "tbd": "يحدد لاحقاً",
+      "rolesLabel": "الأدوار ({{count}})",
+      "noRolesTitle": "مفيش أدوار بعد",
+      "noRolesHint": "هنضيف منشئ الأدوار في السبرنت اللي جاي."
     }
   }
 }

@@ -52,3 +52,27 @@ export const VerificationKindValues = [
   'REFERENCE',
 ] as const;
 export type VerificationKind = (typeof VerificationKindValues)[number];
+
+// Project + Role enums (Phase 2). Mirror backend src/shared/enums.
+export const ProjectStatusValues = [
+  'DRAFT',
+  'PENDING_REVIEW',
+  'PUBLISHED',
+  'CLOSED',
+  'REJECTED',
+] as const;
+export type ProjectStatus = (typeof ProjectStatusValues)[number];
+
+export const ProjectTypeValues = [
+  'FILM',
+  'TV',
+  'COMMERCIAL',
+  'SOCIAL',
+  'EVENT',
+  'MUSIC_VIDEO',
+  'WEB',
+] as const;
+export type ProjectType = (typeof ProjectTypeValues)[number];
+
+export const PayStatusValues = ['PAID', 'UNPAID', 'DEFERRED'] as const;
+export type PayStatus = (typeof PayStatusValues)[number];

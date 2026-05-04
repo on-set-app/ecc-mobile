@@ -332,7 +332,8 @@
   },
   "tabs": {
     "profile": "Profile",
-    "explore": "Explore"
+    "explore": "Explore",
+    "projects": "Projects"
   },
   "explore": {
     "heroTitle": "Discovery, soon",
@@ -403,6 +404,74 @@
       "errorEmpty": "No audio captured. Try again.",
       "errorGeneric": "Couldn't save the recording.",
       "permissionDenied": "We need microphone access to record voice samples."
+    }
+  },
+  "projects": {
+    "header": "Casting",
+    "title": "Your projects",
+    "newCta": "New +",
+    "status": {
+      "DRAFT": "Draft",
+      "PENDING_REVIEW": "In review",
+      "PUBLISHED": "Live",
+      "CLOSED": "Closed",
+      "REJECTED": "Action needed"
+    },
+    "types": {
+      "FILM": "Film",
+      "TV": "TV",
+      "COMMERCIAL": "Commercial",
+      "SOCIAL": "Social",
+      "EVENT": "Event",
+      "MUSIC_VIDEO": "Music video",
+      "WEB": "Web"
+    },
+    "list": {
+      "noRoles": "No roles yet",
+      "roleCount": "{{count}} role(s)"
+    },
+    "empty": {
+      "title": "Post your first project",
+      "subtitle": "Talent finds work through the projects you publish here."
+    },
+    "errors": {
+      "title": "Could not load",
+      "load": "We couldn't load your projects.",
+      "retry": "Try again"
+    },
+    "notProducer": {
+      "title": "For producers",
+      "subtitle": "Projects show up here when you sign in with a producer account."
+    },
+    "new": {
+      "title": "Tell us about your project",
+      "subtitle": "You can refine this anytime before submitting.",
+      "stepLabel": "Step {{current}} of {{total}}",
+      "titleArLabel": "Project title (Arabic)",
+      "titleArPlaceholder": "مثال: مسلسل رمضان 2027",
+      "titleEnLabel": "Project title (English)",
+      "titleEnPlaceholder": "e.g. Ramadan Series 2027",
+      "typeLabel": "Project type",
+      "descriptionArLabel": "Description (Arabic)",
+      "descriptionArPlaceholder": "تعريف موجز عن المشروع، الفكرة، أسلوب التصوير…",
+      "descriptionEnLabel": "Description (English)",
+      "descriptionEnPlaceholder": "Brief description, concept, shooting style…",
+      "governorateLabel": "Governorate",
+      "cityLabel": "City",
+      "saveAndContinue": "Save draft & continue",
+      "errors": {
+        "type": "Pick a project type.",
+        "location": "Pick a governorate and city.",
+        "generic": "Couldn't save the draft. Try again."
+      }
+    },
+    "detail": {
+      "rejectedLabel": "Action needed",
+      "shootDatesLabel": "Shoot dates",
+      "tbd": "TBD",
+      "rolesLabel": "Roles ({{count}})",
+      "noRolesTitle": "No roles yet",
+      "noRolesHint": "We'll add the role builder next sprint."
     }
   }
 }

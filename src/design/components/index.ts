@@ -9,6 +9,7 @@ export { Input } from './Input';
 export { OptionRow } from './OptionRow';
 export { ParticleField } from './ParticleField';
 export { ProgressBar } from './ProgressBar';
+export { ProjectStatusBadge } from './ProjectStatusBadge';
 export { Segment } from './Segment';
 export { Stack } from './Stack';
 export { Surface } from './Surface';

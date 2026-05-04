@@ -6,10 +6,15 @@ import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/src/design/theme';
 import { color } from '@/src/design/tokens';
+import { Roles } from '@/src/shared/enums';
+import { useSession } from '@/src/store/session';
 
 export default function TabLayout() {
   const theme = useTheme();
   const { t } = useTranslation();
+  const session = useSession();
+  const isProducer =
+    session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
 
   return (
     <Tabs
@@ -42,11 +47,25 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.fill" color={color} />,
         }}
       />
+      {/* Producers see Projects (their casting calls); talents still see
+          Explore (the "Discovery, soon" placeholder for the future feed).
+          The non-active tab is hidden by setting tabBarItemStyle.display
+          rather than unmounted, so direct deep-links keep working. */}
+      <Tabs.Screen
+        name="projects"
+        options={{
+          title: t('tabs.projects'),
+          tabBarAccessibilityLabel: t('tabs.projects'),
+          tabBarItemStyle: isProducer ? undefined : { display: 'none' },
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="paperplane.fill" color={color} />,
+        }}
+      />
       <Tabs.Screen
         name="explore"
         options={{
           title: t('tabs.explore'),
           tabBarAccessibilityLabel: t('tabs.explore'),
+          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="paperplane.fill" color={color} />,
         }}
       />
