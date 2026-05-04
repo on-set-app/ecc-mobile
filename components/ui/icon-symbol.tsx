@@ -20,6 +20,7 @@ const MAPPING = {
   'chevron.right': 'chevron-right',
   'person.fill': 'person',
   'pencil': 'edit',
+  'film.fill': 'movie',
 } as IconMapping;
 
 /**

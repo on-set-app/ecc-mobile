@@ -57,7 +57,7 @@ export default function TabLayout() {
           title: t('tabs.projects'),
           tabBarAccessibilityLabel: t('tabs.projects'),
           tabBarItemStyle: isProducer ? undefined : { display: 'none' },
-          tabBarIcon: ({ color }) => <IconSymbol size={26} name="paperplane.fill" color={color} />,
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="film.fill" color={color} />,
         }}
       />
       <Tabs.Screen

@@ -43,6 +43,19 @@ export default function ProjectsTab() {
   const router = useRouter();
   const session = useSession();
 
+  // Three states matter here. During hydration we hold the screen quiet
+  // (a spinner, not the NotProducer splash) so a deep link landing during
+  // app start doesn't flash "for producers" before the session resolves.
+  if (session.status === 'loading') {
+    return (
+      <GlassBackdrop intensity="none">
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={theme.accent} />
+        </View>
+      </GlassBackdrop>
+    );
+  }
+
   const isProducer = session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
 
   if (!isProducer) {
