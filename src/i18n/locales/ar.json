@@ -10,7 +10,14 @@
     "resend": "إعادة إرسال",
     "cancel": "إلغاء",
     "signOut": "تسجيل الخروج",
-    "optional": "اختياري"
+    "optional": "اختياري",
+    "dismiss": "تجاهل",
+    "moreIssues_one": "و مشكلة تانية لازم تتظبط",
+    "moreIssues_other": "و {{count}} مشاكل تانية لازم تتظبط"
+  },
+  "errors": {
+    "validationSummary": "في حاجات محتاجة تظبيط:",
+    "serverError": "السيرفر مش راضي يحفظ. حاول تاني خلال شوية."
   },
   "locale": {
     "toggle": "English"

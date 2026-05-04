@@ -16,11 +16,21 @@ interface Props extends TextInputProps {
   helper?: string;
   error?: string;
   prefix?: string;
+  /**
+   * Affects how the prefix is rendered.
+   *  - 'label' (default): muted secondary tone, 8pt gap. Use for currency
+   *    & quantity prefixes (e.g. "ج.م") that read as decoration around the
+   *    user's value.
+   *  - 'inline-content': primary tone, 4pt gap, LTR-locked. Use for country
+   *    codes / string prefixes that the user reads as the first part of
+   *    their input (e.g. "+20" on the phone screen).
+   */
+  prefixVariant?: 'label' | 'inline-content';
   disabled?: boolean;
 }
 
 export const Input = forwardRef<TextInput, Props>(function Input(
-  { label, helper, error, prefix, disabled, style, onFocus, onBlur, ...rest },
+  { label, helper, error, prefix, prefixVariant = 'label', disabled, style, onFocus, onBlur, ...rest },
   ref,
 ) {
   const { i18n } = useTranslation();
@@ -51,7 +61,24 @@ export const Input = forwardRef<TextInput, Props>(function Input(
         }}
       >
         {prefix ? (
-          <Text variant="body" tone="secondary" style={{ marginEnd: space[2] }}>
+          <Text
+            variant="body"
+            // 'inline-content' (country code "+20"): primary tone — reads as
+            // the first part of the user's input, not as decoration.
+            // 'label' (currency "ج.م"): secondary tone — preserves the
+            // existing pre-payAmountEgp behavior.
+            tone={prefixVariant === 'inline-content' ? 'primary' : 'secondary'}
+            style={{
+              marginEnd: prefixVariant === 'inline-content' ? space[1] : space[2],
+              // Force LTR for country codes so '+20' is never visually
+              // mirrored regardless of i18n direction. Currency keeps
+              // natural directionality.
+              writingDirection: prefixVariant === 'inline-content' ? 'ltr' : undefined,
+              // Match TextInput's exact line-height so the prefix and the
+              // caret share a baseline.
+              lineHeight: typography.scale.body.lineHeight,
+            }}
+          >
             {prefix}
           </Text>
         ) : null}

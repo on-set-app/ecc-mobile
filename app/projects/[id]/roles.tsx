@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import {
   Stack,
   Surface,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme, type Theme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -50,10 +51,8 @@ export default function RolesScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [pendingDelete, setPendingDelete] = useState<RoleView | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [transientNote, setTransientNote] = useState<string | null>(null);
-  const [bandError, setBandError] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
-  const noteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toast = useToast();
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -75,21 +74,6 @@ export default function RolesScreen() {
     }, [refresh]),
   );
 
-  const showNote = useCallback((message: string) => {
-    setTransientNote(message);
-    if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
-    noteTimerRef.current = setTimeout(() => setTransientNote(null), 3500);
-  }, []);
-
-  // Cleanup the toast timer on unmount so a fast nav-away doesn't fire
-  // setTransientNote on a torn-down component.
-  useEffect(
-    () => () => {
-      if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
-    },
-    [],
-  );
-
   const onAddRole = useCallback(() => {
     if (!id) return;
     router.push({ pathname: '/projects/[id]/role-builder', params: { id } } as never);
@@ -109,25 +93,26 @@ export default function RolesScreen() {
   const onConfirmDelete = useCallback(async () => {
     if (!pendingDelete) return;
     setDeleting(true);
-    setBandError(null);
     try {
       await deleteRole(pendingDelete.id);
       setPendingDelete(null);
       await refresh();
     } catch (err) {
       if (err instanceof ApiError) {
-        setBandError(err.message);
+        toast.showServerError(err.message);
       } else {
-        setBandError(t('projects.role.errors.delete'));
+        toast.showError(t('projects.role.errors.delete'));
       }
     } finally {
       setDeleting(false);
     }
-  }, [pendingDelete, refresh, t]);
+  }, [pendingDelete, refresh, t, toast]);
 
   const onSubmitTapped = useCallback(() => {
-    showNote(t('projects.roles.reviewSoon'));
-  }, [showNote, t]);
+    // Submit lands in Sprint 3. Until then, an info toast tells the
+    // producer the wizard is "complete for now" without lying.
+    toast.showInfo(t('projects.roles.reviewSoon'), { id: 'review-soon' });
+  }, [toast, t]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -275,17 +260,11 @@ export default function RolesScreen() {
             </Stack>
           )}
 
-          {bandError ? (
-            <Surface padding={3} radiusKey="md">
-              <Text variant="caption" tone="danger">
-                {bandError}
-              </Text>
-            </Surface>
-          ) : null}
         </Stack>
       </ScrollView>
 
-      {/* Footer: deferred-message Submit CTA */}
+      {/* Footer: deferred-message Submit CTA — toasts surface the
+          "Review & submit lands next sprint" notice. */}
       <View
         style={{
           paddingHorizontal: space[5],
@@ -294,11 +273,6 @@ export default function RolesScreen() {
           gap: space[2],
         }}
       >
-        {transientNote ? (
-          <Text variant="caption" tone="tertiary" align="center">
-            {transientNote}
-          </Text>
-        ) : null}
         <Button
           label={t('projects.roles.reviewCta')}
           variant="primary"

@@ -14,5 +14,7 @@ export { Segment } from './Segment';
 export { Stack } from './Stack';
 export { Surface } from './Surface';
 export { Text } from './Text';
+export { Toast, type ToastSeverity } from './Toast';
+export { ToastProvider, useToast, type ToastApi, type ShowOptions } from './ToastProvider';
 export { VoiceSamplePlayer } from './VoiceSamplePlayer';
 export { VoiceSampleRecorder } from './VoiceSampleRecorder';

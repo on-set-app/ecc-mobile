@@ -17,8 +17,8 @@ import {
   Input,
   Segment,
   Stack,
-  Surface,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -121,8 +121,8 @@ export default function RoleBuilderScreen() {
   const [loading, setLoading] = useState(isEdit);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [bandError, setBandError] = useState<string | null>(null);
   const seededRef = useRef(false);
+  const toast = useToast();
 
   // Load existing role on edit mode (find within the project's roles array).
   const seedFromServer = useCallback(async () => {
@@ -131,18 +131,21 @@ export default function RoleBuilderScreen() {
       const project = await getProject(id);
       const role = project.roles.find((r) => r.id === roleId);
       if (!role) {
-        setBandError(t('projects.role.errors.notFound'));
+        toast.showError(t('projects.role.errors.notFound'), { id: 'role-not-found' });
         setLoading(false);
         return;
       }
       setForm(roleViewToForm(role));
       seededRef.current = true;
     } catch (err) {
-      setBandError(err instanceof ApiError ? err.message : t('projects.role.errors.generic'));
+      toast.showError(
+        err instanceof ApiError ? err.message : t('projects.role.errors.generic'),
+        { id: 'role-load' },
+      );
     } finally {
       setLoading(false);
     }
-  }, [id, roleId, isEdit, t]);
+  }, [id, roleId, isEdit, t, toast]);
 
   useFocusEffect(
     useCallback(() => {
@@ -262,12 +265,15 @@ export default function RoleBuilderScreen() {
 
   const onSubmit = async () => {
     if (!id) return;
-    setBandError(null);
     setFieldErrors({});
 
     const built = buildPatch();
     if (!built.ok) {
       setFieldErrors(built.errors);
+      // Surface every Zod issue at once via the toast stack — the inline
+      // Input.error props mark "where", the toasts give the producer a
+      // scrollable, keyboard-immune list of "what".
+      toast.showErrors(Object.values(built.errors).filter(Boolean) as string[]);
       return;
     }
 
@@ -283,9 +289,6 @@ export default function RoleBuilderScreen() {
             built.patch.payStatus === 'PAID'
               ? built.patch.payAmountEgp ?? null
               : null,
-          // Strip default-only fields where they happen to equal the original;
-          // sending all is safe (the backend handles partial cleanly), but
-          // omitting nulls for optional fields keeps the patch tighter.
         });
         await updateRole(roleId, updatePatch);
       } else {
@@ -296,17 +299,21 @@ export default function RoleBuilderScreen() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 409) {
-          setBandError(t('projects.role.errors.crossState', { detail: err.message }));
+          // Cross-state invariant — persistent toast so the producer reads
+          // the conflict before it disappears.
+          toast.showServerError(
+            t('projects.role.errors.crossState', { detail: err.message }),
+          );
         } else if (err.status === 400) {
-          // Server-side Zod echo — surface as band fallback if we can't map.
-          setBandError(err.message);
+          // Server-side Zod echo — also persistent (saving failed).
+          toast.showServerError(err.message);
         } else if (err.status === 404) {
-          setBandError(t('projects.role.errors.notFound'));
+          toast.showError(t('projects.role.errors.notFound'), { id: 'role-not-found' });
         } else {
-          setBandError(err.message);
+          toast.showServerError(err.message);
         }
       } else {
-        setBandError(
+        toast.showError(
           isEdit
             ? t('projects.role.errors.saveEdit')
             : t('projects.role.errors.saveCreate'),
@@ -575,14 +582,6 @@ export default function RoleBuilderScreen() {
                 error={fieldErrors.description}
               />
             </Stack>
-
-            {bandError ? (
-              <Surface padding={3} radiusKey="md">
-                <Text variant="caption" tone="danger">
-                  {bandError}
-                </Text>
-              </Surface>
-            ) : null}
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>

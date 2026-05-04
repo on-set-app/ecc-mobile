@@ -16,6 +16,7 @@ import {
   ParticleField,
   Stack,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -41,18 +42,17 @@ export default function PhoneScreen() {
 
   const [raw, setRaw] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const e164 = toEgyptianE164(raw);
   const isValid = OtpRequestInput.safeParse({ phone: e164 }).success;
 
   async function onContinue() {
     if (submitting) return;
-    setError(null);
 
     const parsed = OtpRequestInput.safeParse({ phone: e164 });
     if (!parsed.success) {
-      setError(t('auth.phone.invalid'));
+      toast.showError(t('auth.phone.invalid'), { id: 'phone-invalid' });
       return;
     }
 
@@ -63,14 +63,14 @@ export default function PhoneScreen() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === 'OTP_TOO_MANY_ATTEMPTS') {
-          setError(t('auth.errors.tooMany'));
+          toast.showError(t('auth.errors.tooMany'), { id: 'otp-too-many' });
         } else if (err.status === 0) {
-          setError(t('auth.errors.network'));
+          toast.showError(t('auth.errors.network'), { id: 'auth-network' });
         } else {
-          setError(t('auth.errors.generic'));
+          toast.showServerError(t('auth.errors.generic'));
         }
       } else {
-        setError(t('auth.errors.network'));
+        toast.showError(t('auth.errors.network'), { id: 'auth-network' });
       }
     } finally {
       setSubmitting(false);
@@ -130,18 +130,15 @@ export default function PhoneScreen() {
           <Input
             label={t('auth.phone.label')}
             value={raw}
-            onChangeText={(v) => {
-              setRaw(v);
-              if (error) setError(null);
-            }}
+            onChangeText={setRaw}
             placeholder={t('auth.phone.placeholder')}
             keyboardType="phone-pad"
             textContentType="telephoneNumber"
             autoComplete="tel"
             prefix={EGYPT_PREFIX}
+            prefixVariant="inline-content"
             maxLength={14}
             helper={t('auth.phone.helper')}
-            error={error ?? undefined}
           />
 
           <View style={{ flex: 1 }} />

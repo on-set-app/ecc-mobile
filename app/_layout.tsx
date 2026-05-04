@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useColorScheme, View } from 'react-native';
 import 'react-native-reanimated';
 
+import { ToastProvider } from '@/src/design/components';
 import { color } from '@/src/design/tokens';
 import { hydrateSession } from '@/src/store/session';
 import '@/src/i18n';
@@ -32,6 +33,7 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={navTheme}>
+      <ToastProvider>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -58,6 +60,7 @@ export default function RootLayout() {
         />
         <Stack.Screen name="(tabs)" />
       </Stack>
+      </ToastProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>
   );

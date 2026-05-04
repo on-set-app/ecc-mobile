@@ -10,7 +10,14 @@
     "resend": "Resend",
     "cancel": "Cancel",
     "signOut": "Sign out",
-    "optional": "Optional"
+    "optional": "Optional",
+    "dismiss": "Dismiss",
+    "moreIssues_one": "and 1 more issue to fix",
+    "moreIssues_other": "and {{count}} more issues to fix"
+  },
+  "errors": {
+    "validationSummary": "A few things need fixing:",
+    "serverError": "Server couldn't save. Try again in a moment."
   },
   "locale": {
     "toggle": "العربية"

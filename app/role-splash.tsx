@@ -30,8 +30,11 @@ export default function RoleSplashScreen() {
     router.push('/auth/phone');
   };
 
-  // Bigger illustration than before — the hero of each card.
-  const artSize = Math.min(SCREEN_W * 0.50, 220);
+  // Compact horizontal cards — art ~30% of screen width, capped at 132pt.
+  // The illustration is still hero-weight at this scale (clapperboard /
+  // spotlight detail survives) but no longer dominates the screen, so the
+  // sign-in link sits comfortably above the fold on iPhone SE.
+  const artSize = Math.min(SCREEN_W * 0.30, 132);
 
   return (
     <GlassBackdrop intensity="warm">
@@ -39,21 +42,21 @@ export default function RoleSplashScreen() {
         style={{
           flex: 1,
           paddingHorizontal: space[5],
-          paddingTop: space[8],
+          paddingTop: space[6],
           paddingBottom: space[6],
         }}
       >
-        {/* Hero — single confident line in displayLg, no subtitle.
-            "Less but bolder" — typography carries the moment. */}
-        <Text variant="displayLg" tone="primary">
+        {/* Hero — display (was displayLg). Single confident line, no subtitle.
+            Less weight here gives the cards more room to breathe. */}
+        <Text variant="display" tone="primary">
           {t('roleSplash.hero')}
         </Text>
 
-        <View style={{ height: space[10] }} />
+        <View style={{ height: space[6] }} />
 
         {/* Two cards, tap-to-advance. Each card IS the CTA — no per-card
-            "Continue →" text, no eyebrow label. The illustration speaks. */}
-        <Stack gap={4}>
+            "Continue →" text, no eyebrow label. */}
+        <Stack gap={3}>
           <RoleCard
             title={t('roleSplash.talent.title')}
             subtitle={t('roleSplash.talent.subtitle')}
@@ -130,20 +133,20 @@ function RoleCard({
             pressed.value = withTiming(0, { duration: 140 });
           }}
           style={{
-            paddingHorizontal: space[5],
-            paddingVertical: space[5],
+            paddingHorizontal: space[4],
+            paddingVertical: space[4],
             flexDirection: 'row',
             alignItems: 'center',
-            gap: space[4],
+            gap: space[3],
           }}
         >
           <RoleSplashArt kind={artKind} size={artSize} />
           <View style={{ flex: 1 }}>
-            <Text variant="h1" tone="primary" weight="700">
+            <Text variant="h2" tone="primary" weight="700">
               {loading ? '…' : title}
             </Text>
-            <View style={{ height: space[2] }} />
-            <Text variant="body" tone="secondary">
+            <View style={{ height: space[1] }} />
+            <Text variant="bodySm" tone="secondary">
               {subtitle}
             </Text>
           </View>

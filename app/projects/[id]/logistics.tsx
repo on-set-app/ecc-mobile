@@ -18,6 +18,7 @@ import {
   Stack,
   Surface,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -73,9 +74,9 @@ export default function LogisticsScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [form, setForm] = useState<FormState>({ shootStart: '', shootEnd: '' });
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [showInlineErrors, setShowInlineErrors] = useState(false);
   const hasLoadedRef = useRef(false);
+  const toast = useToast();
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -107,18 +108,17 @@ export default function LogisticsScreen() {
 
   const onSubmit = async () => {
     if (!id) return;
-    setError(null);
     setShowInlineErrors(false);
 
     // Per-field date format check first — keeps Zod's "datetime" rule happy.
     if (form.shootStart && !ISO_DATE.test(form.shootStart)) {
       setShowInlineErrors(true);
-      setError(t('projects.logistics.errors.dateFormat'));
+      toast.showError(t('projects.logistics.errors.dateFormat'), { id: 'date-format' });
       return;
     }
     if (form.shootEnd && !ISO_DATE.test(form.shootEnd)) {
       setShowInlineErrors(true);
-      setError(t('projects.logistics.errors.dateFormat'));
+      toast.showError(t('projects.logistics.errors.dateFormat'), { id: 'date-format' });
       return;
     }
 
@@ -129,7 +129,8 @@ export default function LogisticsScreen() {
     const parsed = UpdateProjectInput.safeParse(patch);
     if (!parsed.success) {
       setShowInlineErrors(true);
-      setError(parsed.error.issues[0]?.message ?? t('projects.logistics.errors.shootDates'));
+      // Stack every Zod issue at once.
+      toast.showErrors(parsed.error.issues.map((i) => i.message));
       return;
     }
 
@@ -139,9 +140,9 @@ export default function LogisticsScreen() {
       router.push({ pathname: '/projects/[id]/roles', params: { id } } as never);
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.message);
+        toast.showServerError(err.message);
       } else {
-        setError(t('projects.logistics.errors.save'));
+        toast.showError(t('projects.logistics.errors.save'));
       }
     } finally {
       setSubmitting(false);
@@ -327,12 +328,6 @@ export default function LogisticsScreen() {
                 {t('projects.logistics.locationLockedHint')}
               </Text>
             </Stack>
-
-            {error ? (
-              <Text variant="caption" tone="danger">
-                {error}
-              </Text>
-            ) : null}
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>

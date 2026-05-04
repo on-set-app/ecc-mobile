@@ -17,6 +17,7 @@ import {
   ProgressBar,
   Stack,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -67,29 +68,29 @@ export default function NewProjectScreen() {
   const [form, setForm] = useState<FormState>(INITIAL);
   const [showAllGovernorates, setShowAllGovernorates] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const onSubmit = async () => {
-    setError(null);
-    if (!form.type) {
-      setError(t('projects.new.errors.type'));
-      return;
-    }
-    if (!form.governorate || !form.city) {
-      setError(t('projects.new.errors.location'));
-      return;
-    }
+    // Collect every issue at once so the toast stack can surface all of them
+    // simultaneously — far more useful than the old "first error wins" UX.
+    const issues: string[] = [];
+    if (!form.type) issues.push(t('projects.new.errors.type'));
+    if (!form.governorate || !form.city) issues.push(t('projects.new.errors.location'));
     const parsed = CreateProjectInput.safeParse({
       title: form.title.trim(),
-      type: form.type,
+      type: form.type ?? undefined,
       description: form.description.trim(),
-      city: form.city,
-      governorate: form.governorate,
+      city: form.city ?? '',
+      governorate: form.governorate ?? '',
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t('projects.new.errors.generic'));
+      issues.push(...parsed.error.issues.map((i) => i.message));
+    }
+    if (issues.length > 0) {
+      toast.showErrors(issues);
       return;
     }
+    if (!parsed.success) return; // for tsc — guarded above
     setSubmitting(true);
     try {
       const created = await createProject(parsed.data);
@@ -97,7 +98,9 @@ export default function NewProjectScreen() {
       // longer the wizard exit; it's the read view + DRAFT re-entry hub.
       router.replace({ pathname: '/projects/[id]/logistics', params: { id: created.id } } as never);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('projects.new.errors.generic'));
+      toast.showServerError(
+        err instanceof ApiError ? err.message : t('projects.new.errors.generic'),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -217,12 +220,6 @@ export default function NewProjectScreen() {
                   ))}
                 </View>
               </Stack>
-            ) : null}
-
-            {error ? (
-              <Text variant="caption" tone="danger">
-                {error}
-              </Text>
             ) : null}
           </Stack>
         </ScrollView>
