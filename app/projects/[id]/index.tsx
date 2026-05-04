@@ -216,13 +216,15 @@ export default function ProjectDetailScreen() {
                   {t('projects.detail.shootDatesLabel').toUpperCase()}
                 </Text>
                 <Text variant="body" tone="primary">
-                  {project.shootStart
-                    ? new Date(project.shootStart).toLocaleDateString()
-                    : t('projects.detail.tbd')}
+                  {/* Display the YYYY-MM-DD portion directly to avoid TZ
+                      drift — `new Date(iso).toLocaleDateString()` shifts by
+                      the local UTC offset (a Cairo producer who entered
+                      2027-04-15 would otherwise see 2027-04-15 or 04-16
+                      depending on the moment). The producer entered a
+                      calendar date; the display should match it. */}
+                  {project.shootStart ? project.shootStart.slice(0, 10) : t('projects.detail.tbd')}
                   {' → '}
-                  {project.shootEnd
-                    ? new Date(project.shootEnd).toLocaleDateString()
-                    : t('projects.detail.tbd')}
+                  {project.shootEnd ? project.shootEnd.slice(0, 10) : t('projects.detail.tbd')}
                 </Text>
               </Stack>
             </Surface>

@@ -475,6 +475,7 @@
       "endBeforeStart": "End date is before start. We'll flag this on save.",
       "locationHeader": "Location",
       "changeLocation": "Change",
+      "locationLockedHint": "Location is set on the identity step. If you need to change it, discard this draft and start a new project.",
       "saveAndContinue": "Save & continue",
       "dateFormatHint": "Format YYYY-MM-DD",
       "errors": {

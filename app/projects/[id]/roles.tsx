@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -80,6 +80,15 @@ export default function RolesScreen() {
     if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
     noteTimerRef.current = setTimeout(() => setTransientNote(null), 3500);
   }, []);
+
+  // Cleanup the toast timer on unmount so a fast nav-away doesn't fire
+  // setTransientNote on a torn-down component.
+  useEffect(
+    () => () => {
+      if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+    },
+    [],
+  );
 
   const onAddRole = useCallback(() => {
     if (!id) return;
@@ -299,26 +308,40 @@ export default function RolesScreen() {
         />
       </View>
 
-      {/* Delete confirmation overlay */}
+      {/* Delete confirmation overlay.
+          RN Pressable doesn't bubble like the DOM, so the safe pattern is
+          to keep the backdrop and the card as siblings inside an absolute
+          stack rather than nesting card-inside-backdrop with stopPropagation
+          (which is unreliable on Android). The backdrop fills behind, the
+          card sits on top via z-order. Only backdrop taps trigger dismiss. */}
       <Modal
         visible={pendingDelete !== null}
         transparent
         animationType="fade"
         onRequestClose={() => setPendingDelete(null)}
       >
-        <Pressable
-          onPress={() => (deleting ? null : setPendingDelete(null))}
+        <View
           style={{
             flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.45)',
             alignItems: 'center',
             justifyContent: 'center',
             paddingHorizontal: space[5],
           }}
         >
-          <Pressable onPress={(e) => e.stopPropagation()}>
+          <Pressable
+            onPress={() => (deleting ? null : setPendingDelete(null))}
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: 'rgba(0,0,0,0.45)',
+            }}
+          />
+          <View style={{ minWidth: 280 }}>
             <Surface padding={5} radiusKey="lg">
-              <Stack gap={4} style={{ minWidth: 280 }}>
+              <Stack gap={4}>
                 <Stack gap={1}>
                   <Text variant="h3" tone="primary" weight="600">
                     {t('projects.roles.delete.title', {
@@ -347,8 +370,8 @@ export default function RolesScreen() {
                 </Stack>
               </Stack>
             </Surface>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </GlassBackdrop>
   );
@@ -470,5 +493,7 @@ function formatAgeRange(
   if (ageMin === null && ageMax === null) return t('projects.role.ageInlineUnset');
   if (ageMin !== null && ageMax !== null) return t('projects.role.ageInline', { min: ageMin, max: ageMax });
   if (ageMin !== null) return t('projects.role.ageInlineMinOnly', { min: ageMin });
-  return t('projects.role.ageInlineMaxOnly', { max: ageMax ?? 0 });
+  // Reaching here means ageMin === null && ageMax !== null (the all-null
+  // case was guarded above), so the non-null assertion is safe.
+  return t('projects.role.ageInlineMaxOnly', { max: ageMax as number });
 }

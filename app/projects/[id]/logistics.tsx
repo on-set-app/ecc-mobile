@@ -305,7 +305,10 @@ export default function LogisticsScreen() {
               )}
             </Stack>
 
-            {/* Location section — read-only, route back to step 1 to edit */}
+            {/* Location section — read-only. The "Change" affordance was
+                cut for Sprint 2: routing back to /projects/new would create
+                an orphaned DRAFT (the new screen always creates, never
+                edits). A dedicated edit-identity flow lands in Sprint 4. */}
             <Stack gap={3}>
               <Text
                 variant="caption"
@@ -316,26 +319,13 @@ export default function LogisticsScreen() {
                 {t('projects.logistics.locationHeader').toUpperCase()}
               </Text>
               <Surface padding={4} radiusKey="md">
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
-                  <Text variant="body" tone="primary" weight="500">
-                    {locationLabel}
-                  </Text>
-                  <Pressable
-                    onPress={() => router.push('/projects/new' as never)}
-                    hitSlop={12}
-                  >
-                    <Text variant="label" tone="accent" weight="700">
-                      {t('projects.logistics.changeLocation')}
-                    </Text>
-                  </Pressable>
-                </View>
+                <Text variant="body" tone="primary" weight="500">
+                  {locationLabel}
+                </Text>
               </Surface>
+              <Text variant="caption" tone="tertiary">
+                {t('projects.logistics.locationLockedHint')}
+              </Text>
             </Stack>
 
             {error ? (

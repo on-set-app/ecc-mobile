@@ -74,7 +74,11 @@ interface FormState {
   descriptionEn: string;
 }
 
-const INITIAL_FORM: FormState = {
+// Factory — never share mutable references (Set, []) across mounts. A const
+// at module scope would be reused as the same reference across every
+// useState(initial) call, leaking mutations between concurrent role-builder
+// screens or between mount/unmount/remount cycles.
+const makeInitialForm = (): FormState => ({
   titleAr: '',
   titleEn: '',
   headcount: '1',
@@ -89,7 +93,7 @@ const INITIAL_FORM: FormState = {
   payAmountEgp: '',
   descriptionAr: '',
   descriptionEn: '',
-};
+});
 
 function roleViewToForm(role: RoleView): FormState {
   return {
@@ -119,7 +123,7 @@ export default function RoleBuilderScreen() {
   const { id, roleId } = useLocalSearchParams<{ id: string; roleId?: string }>();
   const isEdit = Boolean(roleId);
 
-  const [form, setForm] = useState<FormState>(INITIAL_FORM);
+  const [form, setForm] = useState<FormState>(makeInitialForm);
   const [loading, setLoading] = useState(isEdit);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -197,7 +201,15 @@ export default function RoleBuilderScreen() {
   // ---------------------------------------------------------------------------
   // Submit
   // ---------------------------------------------------------------------------
-  const buildPatch = (): { ok: true; patch: AddRoleInput } | { ok: false; errors: FieldErrors } => {
+  // Intermediate raw shape — superset of AddRoleInput. The edit path needs
+  // `payAmountEgp: number | null` (to clear the column when flipping away
+  // from PAID), while the create path needs `number | undefined` (PAID's
+  // amount or absent). Each consumer parses with its own Zod schema.
+  type RawPatch = Omit<AddRoleInput, 'payAmountEgp'> & {
+    payAmountEgp: number | null | undefined;
+  };
+
+  const buildPatch = (): { ok: true; patch: RawPatch } | { ok: false; errors: FieldErrors } => {
     const errors: FieldErrors = {};
     if (form.titleAr.trim().length < 2 || form.titleAr.trim().length > 120) {
       errors.titleAr = t('projects.role.errors.titleAr');
@@ -225,7 +237,11 @@ export default function RoleBuilderScreen() {
     let payAmountEgp: number | null = null;
     if (form.payStatus === 'PAID') {
       const v = Number.parseInt(form.payAmountEgp, 10);
-      if (!Number.isFinite(v) || v < 0 || v > 10_000_000) {
+      // PAID + 0 EGP is a data-quality contradiction (the producer either
+      // means UNPAID or hasn't entered the amount yet); require a positive
+      // amount. Backend allows nonnegative but UX should not surface 0 EGP
+      // listings as "PAID".
+      if (!Number.isFinite(v) || v <= 0 || v > 10_000_000) {
         errors.payAmountEgp = t('projects.role.errors.payAmount');
       } else {
         payAmountEgp = v;
@@ -233,7 +249,7 @@ export default function RoleBuilderScreen() {
     }
     if (Object.keys(errors).length > 0) return { ok: false, errors };
 
-    const patch: AddRoleInput = {
+    const patch: RawPatch = {
       titleAr: form.titleAr.trim(),
       titleEn: form.titleEn.trim() ? form.titleEn.trim() : null,
       headcount,

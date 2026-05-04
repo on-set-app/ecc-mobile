@@ -475,6 +475,7 @@
       "endBeforeStart": "تاريخ النهاية قبل البداية. هتلاقيه غلط لما تحفظ.",
       "locationHeader": "المكان",
       "changeLocation": "غيّر",
+      "locationLockedHint": "المكان متحدد من خطوة الهوية. لو محتاج تغيره، احذف المسودة وابدأ مشروع جديد.",
       "saveAndContinue": "احفظ وكمّل",
       "dateFormatHint": "بصيغة YYYY-MM-DD",
       "errors": {
