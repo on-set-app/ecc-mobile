@@ -345,7 +345,7 @@ export default function RolesScreen() {
                 <Stack gap={1}>
                   <Text variant="h3" tone="primary" weight="600">
                     {t('projects.roles.delete.title', {
-                      name: pendingDelete?.titleAr ?? '',
+                      name: pendingDelete?.title ?? '',
                     })}
                   </Text>
                   <Text variant="body" tone="secondary">
@@ -417,7 +417,7 @@ function RoleRow({
             numberOfLines={1}
             style={{ flex: 1 }}
           >
-            {role.titleAr}
+            {role.title}
           </Text>
           <PayPill role={role} theme={theme} t={t} />
         </View>
@@ -425,7 +425,7 @@ function RoleRow({
           {meta}
         </Text>
         <Text variant="caption" tone="tertiary" numberOfLines={2}>
-          {role.descriptionAr}
+          {role.description}
         </Text>
       </Stack>
     </Surface>

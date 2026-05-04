@@ -134,13 +134,8 @@ export default function ProjectDetailScreen() {
         <Stack gap={5}>
           <Stack gap={2}>
             <Text variant="display" tone="primary">
-              {project.titleAr}
+              {project.title}
             </Text>
-            {project.titleEn ? (
-              <Text variant="body" tone="secondary">
-                {project.titleEn}
-              </Text>
-            ) : null}
             <View style={{ height: space[1] }} />
             <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
               {t(`projects.types.${project.type}`).toUpperCase()} · {locationLabel.toUpperCase()}
@@ -162,17 +157,8 @@ export default function ProjectDetailScreen() {
 
           <Surface padding={5} radiusKey="lg">
             <Text variant="body" tone="primary">
-              {project.descriptionAr}
+              {project.description}
             </Text>
-            {project.descriptionEn ? (
-              <Text
-                variant="body"
-                tone="secondary"
-                style={{ marginTop: space[3] }}
-              >
-                {project.descriptionEn}
-              </Text>
-            ) : null}
           </Surface>
 
           {/* DRAFT re-entry — quick links back into the wizard mid-flow. */}
@@ -251,7 +237,7 @@ export default function ProjectDetailScreen() {
                   <Surface key={r.id} padding={4} radiusKey="md">
                     <Stack gap={1}>
                       <Text variant="h3" tone="primary" weight="600">
-                        {r.titleAr}
+                        {r.title}
                       </Text>
                       <Text variant="caption" tone="secondary">
                         {t(`projects.role.categoryOptions.${r.category}`)}

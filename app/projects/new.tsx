@@ -43,21 +43,17 @@ const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
 ];
 
 interface FormState {
-  titleAr: string;
-  titleEn: string;
+  title: string;
   type: ProjectType | null;
-  descriptionAr: string;
-  descriptionEn: string;
+  description: string;
   governorate: EgyptGovernorate | null;
   city: string | null;
 }
 
 const INITIAL: FormState = {
-  titleAr: '',
-  titleEn: '',
+  title: '',
   type: null,
-  descriptionAr: '',
-  descriptionEn: '',
+  description: '',
   governorate: null,
   city: null,
 };
@@ -84,11 +80,9 @@ export default function NewProjectScreen() {
       return;
     }
     const parsed = CreateProjectInput.safeParse({
-      titleAr: form.titleAr.trim(),
-      titleEn: form.titleEn.trim() || undefined,
+      title: form.title.trim(),
       type: form.type,
-      descriptionAr: form.descriptionAr.trim(),
-      descriptionEn: form.descriptionEn.trim() || undefined,
+      description: form.description.trim(),
       city: form.city,
       governorate: form.governorate,
     });
@@ -152,19 +146,11 @@ export default function NewProjectScreen() {
             </Stack>
 
             <Input
-              label={t('projects.new.titleArLabel')}
-              placeholder={t('projects.new.titleArPlaceholder')}
-              value={form.titleAr}
-              onChangeText={(v) => setForm((p) => ({ ...p, titleAr: v }))}
+              label={t('projects.new.titleLabel')}
+              placeholder={t('projects.new.titlePlaceholder')}
+              value={form.title}
+              onChangeText={(v) => setForm((p) => ({ ...p, title: v }))}
               maxLength={120}
-            />
-            <Input
-              label={t('projects.new.titleEnLabel')}
-              placeholder={t('projects.new.titleEnPlaceholder')}
-              value={form.titleEn}
-              onChangeText={(v) => setForm((p) => ({ ...p, titleEn: v }))}
-              maxLength={120}
-              helper={t('common.optional')}
             />
 
             <Stack gap={2}>
@@ -184,21 +170,12 @@ export default function NewProjectScreen() {
             </Stack>
 
             <Input
-              label={t('projects.new.descriptionArLabel')}
-              placeholder={t('projects.new.descriptionArPlaceholder')}
-              value={form.descriptionAr}
-              onChangeText={(v) => setForm((p) => ({ ...p, descriptionAr: v.slice(0, 5000) }))}
+              label={t('projects.new.descriptionLabel')}
+              placeholder={t('projects.new.descriptionPlaceholder')}
+              value={form.description}
+              onChangeText={(v) => setForm((p) => ({ ...p, description: v.slice(0, 5000) }))}
               multiline
               maxLength={5000}
-            />
-            <Input
-              label={t('projects.new.descriptionEnLabel')}
-              placeholder={t('projects.new.descriptionEnPlaceholder')}
-              value={form.descriptionEn}
-              onChangeText={(v) => setForm((p) => ({ ...p, descriptionEn: v.slice(0, 5000) }))}
-              multiline
-              maxLength={5000}
-              helper={t('common.optional')}
             />
 
             <Stack gap={2}>

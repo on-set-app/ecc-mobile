@@ -58,8 +58,7 @@ import {
 // =============================================================================
 
 interface FormState {
-  titleAr: string;
-  titleEn: string;
+  title: string;
   headcount: string; // string in form, parsed to number on submit
   gender: Gender | null;
   ageMin: string;
@@ -70,8 +69,7 @@ interface FormState {
   dialects: Set<Dialect>;
   payStatus: PayStatus;
   payAmountEgp: string;
-  descriptionAr: string;
-  descriptionEn: string;
+  description: string;
 }
 
 // Factory — never share mutable references (Set, []) across mounts. A const
@@ -79,8 +77,7 @@ interface FormState {
 // useState(initial) call, leaking mutations between concurrent role-builder
 // screens or between mount/unmount/remount cycles.
 const makeInitialForm = (): FormState => ({
-  titleAr: '',
-  titleEn: '',
+  title: '',
   headcount: '1',
   gender: null,
   ageMin: '',
@@ -91,14 +88,12 @@ const makeInitialForm = (): FormState => ({
   dialects: new Set(),
   payStatus: 'PAID',
   payAmountEgp: '',
-  descriptionAr: '',
-  descriptionEn: '',
+  description: '',
 });
 
 function roleViewToForm(role: RoleView): FormState {
   return {
-    titleAr: role.titleAr,
-    titleEn: role.titleEn ?? '',
+    title: role.title,
     headcount: String(role.headcount),
     gender: role.gender,
     ageMin: role.ageMin !== null ? String(role.ageMin) : '',
@@ -109,8 +104,7 @@ function roleViewToForm(role: RoleView): FormState {
     dialects: new Set(role.dialects),
     payStatus: role.payStatus,
     payAmountEgp: role.payAmountEgp !== null ? String(role.payAmountEgp) : '',
-    descriptionAr: role.descriptionAr,
-    descriptionEn: role.descriptionEn ?? '',
+    description: role.description,
   };
 }
 
@@ -211,8 +205,8 @@ export default function RoleBuilderScreen() {
 
   const buildPatch = (): { ok: true; patch: RawPatch } | { ok: false; errors: FieldErrors } => {
     const errors: FieldErrors = {};
-    if (form.titleAr.trim().length < 2 || form.titleAr.trim().length > 120) {
-      errors.titleAr = t('projects.role.errors.titleAr');
+    if (form.title.trim().length < 2 || form.title.trim().length > 120) {
+      errors.title = t('projects.role.errors.title');
     }
     if (!form.category) {
       errors.category = t('projects.role.errors.category');
@@ -231,8 +225,8 @@ export default function RoleBuilderScreen() {
       errors.ageMin = t('projects.role.errors.ageRange');
       errors.ageMax = t('projects.role.errors.ageRange');
     }
-    if (form.descriptionAr.trim().length < 10 || form.descriptionAr.trim().length > 5000) {
-      errors.descriptionAr = t('projects.role.errors.descriptionAr');
+    if (form.description.trim().length < 10 || form.description.trim().length > 5000) {
+      errors.description = t('projects.role.errors.description');
     }
     let payAmountEgp: number | null = null;
     if (form.payStatus === 'PAID') {
@@ -250,8 +244,7 @@ export default function RoleBuilderScreen() {
     if (Object.keys(errors).length > 0) return { ok: false, errors };
 
     const patch: RawPatch = {
-      titleAr: form.titleAr.trim(),
-      titleEn: form.titleEn.trim() ? form.titleEn.trim() : null,
+      title: form.title.trim(),
       headcount,
       gender: form.gender ?? undefined,
       ageMin,
@@ -262,8 +255,7 @@ export default function RoleBuilderScreen() {
       dialects: Array.from(form.dialects),
       payStatus: form.payStatus,
       payAmountEgp: form.payStatus === 'PAID' ? (payAmountEgp ?? undefined) : undefined,
-      descriptionAr: form.descriptionAr.trim(),
-      descriptionEn: form.descriptionEn.trim() ? form.descriptionEn.trim() : null,
+      description: form.description.trim(),
     };
     return { ok: true, patch };
   };
@@ -380,20 +372,12 @@ export default function RoleBuilderScreen() {
             <SectionHeader label={t('projects.role.section.basics')} />
             <Stack gap={3}>
               <Input
-                label={t('projects.role.titleArLabel')}
-                placeholder={t('projects.role.titleArPlaceholder')}
-                value={form.titleAr}
-                onChangeText={(v) => setField('titleAr', v)}
+                label={t('projects.role.titleLabel')}
+                placeholder={t('projects.role.titlePlaceholder')}
+                value={form.title}
+                onChangeText={(v) => setField('title', v)}
                 maxLength={120}
-                error={fieldErrors.titleAr}
-              />
-              <Input
-                label={t('projects.role.titleEnLabel')}
-                placeholder={t('projects.role.titleEnPlaceholder')}
-                value={form.titleEn}
-                onChangeText={(v) => setField('titleEn', v)}
-                maxLength={120}
-                helper={t('common.optional')}
+                error={fieldErrors.title}
               />
               <Input
                 label={t('projects.role.headcountLabel')}
@@ -582,22 +566,13 @@ export default function RoleBuilderScreen() {
             <SectionHeader label={t('projects.role.section.description')} />
             <Stack gap={3}>
               <Input
-                label={t('projects.role.descriptionArLabel')}
-                placeholder={t('projects.role.descriptionArPlaceholder')}
-                value={form.descriptionAr}
-                onChangeText={(v) => setField('descriptionAr', v.slice(0, 5000))}
+                label={t('projects.role.descriptionLabel')}
+                placeholder={t('projects.role.descriptionPlaceholder')}
+                value={form.description}
+                onChangeText={(v) => setField('description', v.slice(0, 5000))}
                 multiline
                 style={{ minHeight: 100, paddingTop: space[3] }}
-                error={fieldErrors.descriptionAr}
-              />
-              <Input
-                label={t('projects.role.descriptionEnLabel')}
-                placeholder={t('projects.role.descriptionEnPlaceholder')}
-                value={form.descriptionEn}
-                onChangeText={(v) => setField('descriptionEn', v.slice(0, 5000))}
-                multiline
-                style={{ minHeight: 100, paddingTop: space[3] }}
-                helper={t('common.optional')}
+                error={fieldErrors.description}
               />
             </Stack>
 

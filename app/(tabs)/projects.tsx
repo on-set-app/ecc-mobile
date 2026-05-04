@@ -214,7 +214,7 @@ function ProjectListItem({ project }: { project: ProjectView }) {
           }}
         >
           <Text variant="h3" tone="primary" weight="600" numberOfLines={1} style={{ flex: 1 }}>
-            {project.titleAr}
+            {project.title}
           </Text>
           <ProjectStatusBadge status={project.status} />
         </View>
