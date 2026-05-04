@@ -26,12 +26,33 @@ import { OtpRequestInput } from '@/src/shared/dto/auth';
 import { Roles } from '@/src/shared/enums';
 import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
 
-const EGYPT_PREFIX = '+20';
+// "+20 " is rendered INSIDE the TextInput's value (not as a separate
+// <Text> prefix) so the prefix and the user-typed digits are produced by
+// the same text renderer — no font-weight / baseline mismatch on iOS where
+// <Text> and <TextInput> select different SF Pro variants. The producer
+// types after the prefix; onChangeText strips everything but trailing
+// digits and caps at 11. Backspacing into the prefix is a no-op.
+const PHONE_DISPLAY_PREFIX = '+20 ';
 
 function toEgyptianE164(raw: string): string {
   const digits = raw.replace(/\D/g, '');
   if (digits.startsWith('20')) return `+${digits}`;
   return `+20${digits.replace(/^0/, '')}`;
+}
+
+/**
+ * Given the current TextInput value (which the user may have edited
+ * anywhere), return the digit-only suffix the producer is "actually"
+ * typing. Tolerates the user deleting into the "+20 " prefix —
+ * we just re-extract the trailing digits and re-prepend the prefix on
+ * next render.
+ */
+function stripPhonePrefix(input: string): string {
+  let s = input;
+  if (s.startsWith(PHONE_DISPLAY_PREFIX)) s = s.slice(PHONE_DISPLAY_PREFIX.length);
+  else if (s.startsWith('+20')) s = s.slice(3).replace(/^\s+/, '');
+  else if (s.startsWith('20')) s = s.slice(2).replace(/^\s+/, '');
+  return s.replace(/\D/g, '').slice(0, 11);
 }
 
 export default function PhoneScreen() {
@@ -142,15 +163,16 @@ export default function PhoneScreen() {
 
           <Input
             label={t('auth.phone.label')}
-            value={raw}
-            onChangeText={setRaw}
-            placeholder={t('auth.phone.placeholder')}
+            // Display "+20 " baked into the value so there's only one text
+            // renderer for prefix + user input — no font/baseline drift.
+            value={PHONE_DISPLAY_PREFIX + raw}
+            onChangeText={(v) => setRaw(stripPhonePrefix(v))}
+            placeholder={`${PHONE_DISPLAY_PREFIX}${t('auth.phone.placeholder')}`}
             keyboardType="phone-pad"
             textContentType="telephoneNumber"
             autoComplete="tel"
-            prefix={EGYPT_PREFIX}
-            prefixVariant="inline-content"
-            maxLength={14}
+            // Capped to "+20 " (4) + 11 digits = 15
+            maxLength={15}
             helper={t('auth.phone.helper')}
           />
 
