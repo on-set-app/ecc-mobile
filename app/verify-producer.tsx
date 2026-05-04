@@ -16,6 +16,7 @@ import {
   OptionRow,
   Stack,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -51,12 +52,11 @@ export default function VerifyProducerScreen() {
   const [documentUrl, setDocumentUrl] = useState('');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const onSubmit = async () => {
-    setError(null);
     if (!kind) {
-      setError(t('verifyProducer.errors.kind'));
+      toast.showError(t('verifyProducer.errors.kind'), { id: 'verify-kind' });
       return;
     }
     const parsed = CreateVerificationInput.safeParse({
@@ -65,7 +65,7 @@ export default function VerifyProducerScreen() {
       note: note.trim() || undefined,
     });
     if (!parsed.success) {
-      setError(t('verifyProducer.errors.url'));
+      toast.showErrors(parsed.error.issues.map((i) => i.message));
       return;
     }
     setSubmitting(true);
@@ -74,11 +74,11 @@ export default function VerifyProducerScreen() {
       router.back();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'VERIFICATION_PENDING_EXISTS') {
-        setError(t('verifyProducer.errors.pending'));
+        toast.showError(t('verifyProducer.errors.pending'), { id: 'verify-pending' });
       } else if (err instanceof ApiError) {
-        setError(err.message);
+        toast.showServerError(err.message);
       } else {
-        setError(t('verifyProducer.errors.generic'));
+        toast.showServerError(t('verifyProducer.errors.generic'));
       }
     } finally {
       setSubmitting(false);
@@ -162,12 +162,6 @@ export default function VerifyProducerScreen() {
                   multiline
                 />
               </Stack>
-            ) : null}
-
-            {error ? (
-              <Text variant="caption" tone="danger">
-                {error}
-              </Text>
             ) : null}
 
             <Button

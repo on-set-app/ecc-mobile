@@ -1,6 +1,8 @@
 import { forwardRef, useState } from 'react';
 import {
+  Platform,
   StyleSheet,
+  Text as RNText,
   TextInput,
   type TextInputProps,
   View,
@@ -61,26 +63,36 @@ export const Input = forwardRef<TextInput, Props>(function Input(
         }}
       >
         {prefix ? (
-          <Text
-            variant="body"
-            // 'inline-content' (country code "+20"): primary tone — reads as
-            // the first part of the user's input, not as decoration.
-            // 'label' (currency "ج.م"): secondary tone — preserves the
-            // existing pre-payAmountEgp behavior.
-            tone={prefixVariant === 'inline-content' ? 'primary' : 'secondary'}
+          // Render prefix as a raw RNText (not the design Text variant) so we
+          // can set fontSize/fontWeight/lineHeight/paddingVertical to EXACTLY
+          // match the TextInput. Variant inheritance was making the prefix
+          // sit on a slightly different baseline + a different effective
+          // weight than the user-typed digits, which read as a noticeable
+          // misalignment on real devices.
+          <RNText
+            allowFontScaling={false}
             style={{
               marginEnd: prefixVariant === 'inline-content' ? space[1] : space[2],
-              // Force LTR for country codes so '+20' is never visually
+              fontSize: typography.scale.body.size,
+              lineHeight: typography.scale.body.lineHeight,
+              fontWeight: '400',
+              color:
+                prefixVariant === 'inline-content'
+                  ? theme.text.primary
+                  : theme.text.secondary,
+              paddingVertical: 0,
+              ...(Platform.OS === 'android'
+                ? ({ includeFontPadding: false } as object)
+                : null),
+              // Force LTR for country codes so "+20" is never visually
               // mirrored regardless of i18n direction. Currency keeps
               // natural directionality.
-              writingDirection: prefixVariant === 'inline-content' ? 'ltr' : undefined,
-              // Match TextInput's exact line-height so the prefix and the
-              // caret share a baseline.
-              lineHeight: typography.scale.body.lineHeight,
+              writingDirection:
+                prefixVariant === 'inline-content' ? 'ltr' : undefined,
             }}
           >
             {prefix}
-          </Text>
+          </RNText>
         ) : null}
         <TextInput
           ref={ref}
@@ -95,13 +107,18 @@ export const Input = forwardRef<TextInput, Props>(function Input(
             onBlur?.(e);
           }}
           placeholderTextColor={theme.text.tertiary}
+          allowFontScaling={false}
           style={[
             {
               flex: 1,
               fontSize: typography.scale.body.size,
               lineHeight: typography.scale.body.lineHeight,
+              fontWeight: '400',
               color: theme.text.primary,
               paddingVertical: 0,
+              ...(Platform.OS === 'android'
+                ? ({ includeFontPadding: false } as object)
+                : null),
             },
             style,
           ]}

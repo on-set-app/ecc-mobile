@@ -11,6 +11,7 @@ import { ApiError } from '@/src/lib/api';
 import { setRole as setRoleApi } from '@/src/lib/auth-client';
 import { Roles, type UserRole } from '@/src/shared/enums';
 import { getPrelaunchRole } from '@/src/store/prelaunchRole';
+import { markRoleConfirmed } from '@/src/store/session';
 
 type SelectableRole = typeof Roles.TALENT | typeof Roles.PRODUCER;
 
@@ -38,11 +39,18 @@ export default function RoleScreen() {
     setSubmitting(true);
     try {
       await setRoleApi({ role: selected });
-      if (selected === Roles.TALENT) {
-        router.replace('/talent-onboarding');
-      } else {
-        router.replace('/producer-onboarding' as never);
-      }
+      // Critical: update local session so subsequent navigation through
+      // app/index.tsx sees roleConfirmed=true. Without this, the user can
+      // be bounced back to /role on the next route change, and probeProfile
+      // returns 'missing' (short-circuit on roleConfirmed) so a returning
+      // user gets pushed through onboarding redundantly.
+      markRoleConfirmed(selected);
+      // Route directly to '/' so app/index.tsx can decide whether to send
+      // the user to onboarding (new user) or (tabs) (returning user with
+      // an existing profile). Hard-coding /talent-onboarding or
+      // /producer-onboarding here forces returning users through the
+      // onboarding form even when their profile already exists.
+      router.replace('/');
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError ? err.message : t('role.errors.generic'),

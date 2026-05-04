@@ -27,7 +27,7 @@ import { ApiError } from '@/src/lib/api';
 import { requestOtp, setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
 import { Roles } from '@/src/shared/enums';
 import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
-import { setSession } from '@/src/store/session';
+import { markRoleConfirmed, setSession } from '@/src/store/session';
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
@@ -73,9 +73,18 @@ export default function VerifyScreen() {
       // the redundant /role screen for the common path. If setRole fails
       // for any reason, app/index.tsx will redirect to /role for a manual
       // retry — non-fatal here.
+      //
+      // Critical: after setRoleApi succeeds, the JWT in local storage is
+      // STILL the pre-setRole one (no new JWT is issued by the API). If we
+      // skip markRoleConfirmed, app/index.tsx reads pair.user.roleConfirmed
+      // = false and bounces to /role, AND probeProfile short-circuits to
+      // 'missing', so a returning user with an existing profile gets pushed
+      // through onboarding again — which then 409s on submit. The
+      // markRoleConfirmed helper updates the local pair + re-probes profile.
       if (prelaunchRole && !pair.user.roleConfirmed) {
         try {
           await setRoleApi({ role: prelaunchRole });
+          markRoleConfirmed(prelaunchRole);
         } catch {
           /* swallow — user will land on /role to retry */
         }

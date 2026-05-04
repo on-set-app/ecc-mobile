@@ -20,6 +20,7 @@ import {
   Stack,
   Surface,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -73,8 +74,8 @@ export default function ProducerProfileEditScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
+  const toast = useToast();
 
   const load = useCallback(async () => {
     try {
@@ -113,11 +114,10 @@ export default function ProducerProfileEditScreen() {
   const onSave = async () => {
     if (!patch) return;
     if (!patch.success) {
-      setSaveError(t('profile.errors.validation'));
+      toast.showErrors(patch.error.issues.map((i) => i.message));
       return;
     }
     setSaving(true);
-    setSaveError(null);
     try {
       await updateProducerProfile(patch.data);
       router.back();
@@ -127,7 +127,9 @@ export default function ProducerProfileEditScreen() {
         router.replace('/auth/phone');
         return;
       }
-      setSaveError(err instanceof ApiError ? err.message : t('profile.errors.save'));
+      toast.showServerError(
+        err instanceof ApiError ? err.message : t('profile.errors.save'),
+      );
     } finally {
       setSaving(false);
     }
@@ -258,12 +260,6 @@ export default function ProducerProfileEditScreen() {
                 />
               </Stack>
             </ExpandableCard>
-
-            {saveError ? (
-              <Text variant="caption" tone="danger" align="center">
-                {saveError}
-              </Text>
-            ) : null}
 
             <Button
               label={t('profile.save')}

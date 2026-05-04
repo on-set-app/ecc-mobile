@@ -24,6 +24,7 @@ import {
   Text,
   VoiceSamplePlayer,
   VoiceSampleRecorder,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space, typography } from '@/src/design/tokens';
@@ -85,8 +86,8 @@ export default function ProfileEditScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
+  const toast = useToast();
 
   const load = useCallback(async () => {
     try {
@@ -127,11 +128,10 @@ export default function ProfileEditScreen() {
   const onSave = async () => {
     if (!patch) return;
     if (!patch.success) {
-      setSaveError(t('profile.errors.validation'));
+      toast.showErrors(patch.error.issues.map((i) => i.message));
       return;
     }
     setSaving(true);
-    setSaveError(null);
     try {
       await updateTalentProfile(patch.data);
       router.back();
@@ -141,7 +141,9 @@ export default function ProfileEditScreen() {
         router.replace('/auth/phone');
         return;
       }
-      setSaveError(err instanceof ApiError ? err.message : t('profile.errors.save'));
+      toast.showServerError(
+        err instanceof ApiError ? err.message : t('profile.errors.save'),
+      );
     } finally {
       setSaving(false);
     }
@@ -253,7 +255,7 @@ export default function ProfileEditScreen() {
                 onUploaded={(asset) =>
                   setForm((p) => (p ? { ...p, photoUrl: asset.url } : p))
                 }
-                onError={(message) => setSaveError(message)}
+                onError={(message) => toast.showError(message)}
               />
               <View style={{ height: space[3] }} />
               <Text variant="caption" tone="tertiary" align="center">
@@ -437,7 +439,7 @@ export default function ProfileEditScreen() {
                                 : p,
                             )
                           }
-                          onError={(message) => setSaveError(message)}
+                          onError={(message) => toast.showError(message)}
                         />
                         {existing ? (
                           <View style={{ marginTop: space[1] }}>
@@ -454,12 +456,6 @@ export default function ProfileEditScreen() {
                 )}
               </Stack>
             </ExpandableCard>
-
-            {saveError ? (
-              <Text variant="caption" tone="danger" align="center">
-                {saveError}
-              </Text>
-            ) : null}
 
             <Button
               label={t('profile.save')}

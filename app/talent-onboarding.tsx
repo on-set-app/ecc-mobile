@@ -19,6 +19,7 @@ import {
   Segment,
   Stack,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
@@ -98,14 +99,12 @@ export default function TalentOnboardingScreen() {
 
   const [stepIdx, setStepIdx] = useState(0);
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
-  const [errors, setErrors] = useState<Partial<Record<Step, string>>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const toast = useToast();
 
   const step: Step = STEPS[stepIdx];
   const patch = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
-    if (errors[step]) setErrors((e) => ({ ...e, [step]: undefined }));
   };
 
   const validateStep = (s: Step): string | null => {
@@ -134,7 +133,7 @@ export default function TalentOnboardingScreen() {
   const goNext = () => {
     const err = validateStep(step);
     if (err) {
-      setErrors((e) => ({ ...e, [step]: err }));
+      toast.showError(err, { id: `wizard-step-${step}` });
       return;
     }
     if (stepIdx < STEPS.length - 1) setStepIdx(stepIdx + 1);
@@ -147,11 +146,10 @@ export default function TalentOnboardingScreen() {
 
   const submit = async () => {
     if (submitting) return;
-    setSubmitError(null);
     const payload = buildPayload(form);
     const parsed = CreateTalentProfileInput.safeParse(payload);
     if (!parsed.success) {
-      setSubmitError(t('wizard.errors.submit'));
+      toast.showErrors(parsed.error.issues.map((i) => i.message));
       return;
     }
     setSubmitting(true);
@@ -160,8 +158,11 @@ export default function TalentOnboardingScreen() {
       markProfilePresent();
       router.replace('/(tabs)');
     } catch (err) {
-      if (err instanceof ApiError) setSubmitError(err.message || t('wizard.errors.submit'));
-      else setSubmitError(t('wizard.errors.submit'));
+      // Returning user with existing profile lands here with a 409 — same
+      // toast voice as any other server error.
+      toast.showServerError(
+        err instanceof ApiError ? err.message : t('wizard.errors.submit'),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -201,17 +202,6 @@ export default function TalentOnboardingScreen() {
           {step === 'identity' ? <IdentityStep form={form} patch={patch} /> : null}
           {step === 'craft' ? <CraftStep form={form} patch={patch} /> : null}
           {step === 'review' ? <ReviewStep form={form} /> : null}
-
-          {errors[step] ? (
-            <Text variant="caption" tone="danger" style={{ marginTop: space[4] }}>
-              {errors[step]}
-            </Text>
-          ) : null}
-          {submitError && isLast ? (
-            <Text variant="caption" tone="danger" style={{ marginTop: space[4] }}>
-              {submitError}
-            </Text>
-          ) : null}
         </ScrollView>
 
         <View style={{ paddingHorizontal: space[5], paddingBottom: space[6], paddingTop: space[3] }}>

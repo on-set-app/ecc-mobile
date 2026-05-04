@@ -96,6 +96,39 @@ export function markProfilePresent(): void {
   }
 }
 
+/**
+ * Mark the user's role as confirmed in the LOCAL session.
+ *
+ * Why this exists: the JWT in storage is issued at OTP-verify time, so
+ * `pair.user.roleConfirmed` reflects DB state at that moment. When the
+ * user picks a role on /role-splash and OTP verifies for the first time,
+ * we then call `setRoleApi` on the backend — which updates the row but
+ * does NOT issue a new JWT. Without this helper, the local pair stays at
+ * `roleConfirmed=false` and `app/index.tsx` keeps redirecting to /role.
+ * Worse, `probeProfile` short-circuits to 'missing' for unconfirmed
+ * roles (line ~106), so the producer/talent onboarding form is shown
+ * even when the profile already exists in DB → backend rejects the
+ * submit with "profile already exists".
+ *
+ * Call this right after `setRoleApi` resolves on the client.
+ */
+export function markRoleConfirmed(role: UserRole): void {
+  if (state.status !== 'signed-in') return;
+  state = {
+    ...state,
+    pair: {
+      ...state.pair,
+      user: { ...state.pair.user, role, roleConfirmed: true },
+    },
+    // Reset profileStatus so probeProfile re-runs with the now-confirmed
+    // role. Without this, profileStatus may already be 'missing' from a
+    // pre-confirmation probe and would never recover.
+    profileStatus: 'loading',
+  };
+  emit();
+  void probeProfile();
+}
+
 export async function refreshProfileStatus(): Promise<void> {
   await probeProfile();
 }
