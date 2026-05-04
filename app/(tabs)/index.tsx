@@ -58,7 +58,7 @@ export default function ProfileScreen() {
 
   const onSignOut = async () => {
     await clearSession();
-    router.replace('/auth/phone');
+    router.replace('/role-splash');
   };
 
   if (session.status !== 'signed-in') {
@@ -120,7 +120,7 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await clearSession();
-        router.replace('/auth/phone');
+        router.replace('/role-splash');
         return;
       }
       if (!hasLoadedRef.current) {
@@ -319,7 +319,7 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await clearSession();
-        router.replace('/auth/phone');
+        router.replace('/role-splash');
         return;
       }
       if (!hasLoadedRef.current) {

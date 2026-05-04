@@ -97,7 +97,7 @@ export default function ProfileEditScreen() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await clearSession();
-        router.replace('/auth/phone');
+        router.replace('/role-splash');
         return;
       }
       setLoadError(err instanceof ApiError ? err.message : t('profile.errors.load'));
@@ -138,7 +138,7 @@ export default function ProfileEditScreen() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await clearSession();
-        router.replace('/auth/phone');
+        router.replace('/role-splash');
         return;
       }
       toast.showServerError(

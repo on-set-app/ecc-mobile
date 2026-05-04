@@ -96,7 +96,20 @@ export default function PhoneScreen() {
             paddingBottom: space[8],
           }}
         >
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
+          {/* Back button: when the user signs out, the app routes them to
+              /auth/phone as the root of a fresh stack. There's no history to
+              pop. Fall back to /role-splash (the pre-auth gate) so the back
+              gesture always lands somewhere sensible instead of throwing
+              "GO_BACK was not handled". */}
+          <Pressable
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/role-splash');
+            }}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+          >
             <Text variant="label" tone="secondary">
               {t('common.back')}
             </Text>
