@@ -38,3 +38,6 @@ export const ProducerCompanyTypes = {
   FREELANCE: 'freelance',
   BRAND: 'brand',
 } as const satisfies Record<string, ProducerCompanyType>;
+
+export const MediaKindValues = ['IMAGE', 'VIDEO', 'AUDIO'] as const;
+export type MediaKind = (typeof MediaKindValues)[number];

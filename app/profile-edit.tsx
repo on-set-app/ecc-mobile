@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import {
+  AvatarPicker,
   Button,
   Chip,
   GlassBackdrop,
@@ -45,6 +46,9 @@ interface FormState {
   openToTravel: boolean;
   categories: TalentCategory[];
   skills: string[];
+  /** Tracked locally so AvatarPicker reflects newly uploaded photos
+   * before the next /talents/me fetch lands. */
+  photoUrl: string | null;
 }
 
 function fromProfile(p: TalentPublicView): FormState {
@@ -55,6 +59,7 @@ function fromProfile(p: TalentPublicView): FormState {
     openToTravel: false,
     categories: [...p.categories],
     skills: [...p.skills],
+    photoUrl: p.primaryPhotoUrl,
   };
 }
 
@@ -223,6 +228,25 @@ export default function ProfileEditScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <Stack gap={4}>
+            {/* PHOTO — primary headshot. Tap to pick + upload. The hero of
+                this screen: shown above the cards rather than inside them
+                so the upload affordance is the first thing the user sees. */}
+            <View style={{ alignItems: 'center', paddingVertical: space[3] }}>
+              <AvatarPicker
+                name={form.displayName || ' '}
+                photoUrl={form.photoUrl}
+                size={128}
+                onUploaded={(asset) =>
+                  setForm((p) => (p ? { ...p, photoUrl: asset.url } : p))
+                }
+                onError={(message) => setSaveError(message)}
+              />
+              <View style={{ height: space[3] }} />
+              <Text variant="caption" tone="tertiary" align="center">
+                {t(form.photoUrl ? 'profile.editSections.photoChange' : 'profile.editSections.photoAdd')}
+              </Text>
+            </View>
+
             {/* IDENTITY — name, height, travel */}
             <ExpandableCard
               title={t('profile.editSections.identity')}

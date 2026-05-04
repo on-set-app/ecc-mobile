@@ -256,7 +256,9 @@
       "craft": "الحرفة",
       "craftSummary": "{{cats}} فئات · {{skills}} مهارات",
       "role": "الدور",
-      "profile": "الملف"
+      "profile": "الملف",
+      "photoAdd": "اضغط لإضافة صورة",
+      "photoChange": "اضغط للتغيير"
     }
   },
   "producerWizard": {
@@ -329,5 +331,9 @@
   "explore": {
     "heroTitle": "الاستكشاف قريبًا",
     "heroSubtitle": "تطابق مع منتجين موثقين والمواهب المناسبة. نعمل على هذا حاليًا."
+  },
+  "avatar": {
+    "permissionDenied": "نحتاج إذن الوصول إلى الصور لرفع صورتك.",
+    "uploadFailed": "فشل الرفع. حاول مرة أخرى."
   }
 }

@@ -1,0 +1,32 @@
+import type {
+  CreateUploadUrlInput,
+  CreateUploadUrlResponse,
+  MediaAssetView,
+  RegisterMediaInput,
+} from '../shared/dto/media';
+import { apiRequest } from './api';
+
+// Thin SDK over the backend's /media endpoints. Same shape as the
+// auth/talent/producer clients in this folder: each function maps 1:1 to
+// a route, and the return type matches the backend Zod schema.
+
+export function getUploadUrl(
+  input: CreateUploadUrlInput,
+): Promise<CreateUploadUrlResponse> {
+  return apiRequest<CreateUploadUrlResponse>('/media/upload-url', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function registerMedia(input: RegisterMediaInput): Promise<MediaAssetView> {
+  return apiRequest<MediaAssetView>('/media', { method: 'POST', body: input });
+}
+
+export function listMedia(): Promise<MediaAssetView[]> {
+  return apiRequest<MediaAssetView[]>('/media', { method: 'GET' });
+}
+
+export function deleteMedia(id: string): Promise<void> {
+  return apiRequest<void>(`/media/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}

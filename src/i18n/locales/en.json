@@ -256,7 +256,9 @@
       "craft": "Craft",
       "craftSummary": "{{cats}} categories · {{skills}} skills",
       "role": "Role",
-      "profile": "Profile"
+      "profile": "Profile",
+      "photoAdd": "Tap to add a headshot",
+      "photoChange": "Tap to change"
     }
   },
   "producerWizard": {
@@ -329,5 +331,9 @@
   "explore": {
     "heroTitle": "Discovery, soon",
     "heroSubtitle": "Match with verified producers and the right talent. We are wiring this up next."
+  },
+  "avatar": {
+    "permissionDenied": "We need access to your photos to upload a headshot.",
+    "uploadFailed": "Upload failed. Try again."
   }
 }

@@ -1,3 +1,5 @@
+export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
+export { AvatarPicker } from './AvatarPicker';
 export { Button } from './Button';
 export { Chip } from './Chip';
 export { GlassBar } from './GlassBar';

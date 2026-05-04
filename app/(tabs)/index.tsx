@@ -10,11 +10,18 @@ import {
   View,
 } from 'react-native';
 
-import Svg, { Circle } from 'react-native-svg';
-
-import { Button, Chip, GlassBackdrop, Stack, Surface, Text } from '@/src/design/components';
+import {
+  Avatar,
+  Button,
+  Chip,
+  CompletenessAvatar,
+  GlassBackdrop,
+  Stack,
+  Surface,
+  Text,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { applyRtlForLocale, type AppLocale } from '@/src/i18n';
 import { ApiError } from '@/src/lib/api';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
@@ -195,6 +202,7 @@ function TalentBody({
     <Stack gap={6}>
       <HeroBlock
         name={profile.displayName}
+        photoUrl={profile.primaryPhotoUrl}
         meta={metaParts.join(' · ')}
         verified={profile.verified}
         verifiedLabel={t('profile.verified')}
@@ -443,12 +451,15 @@ function ProducerBody({
 // =============================================================================
 function HeroBlock({
   name,
+  photoUrl,
   meta,
   verified,
   verifiedLabel,
   completeness,
 }: {
   name: string;
+  /** Headshot URL — replaces the brass-initials disc when present. */
+  photoUrl?: string | null;
   meta: string;
   verified: boolean;
   verifiedLabel: string;
@@ -457,9 +468,9 @@ function HeroBlock({
   return (
     <View style={{ alignItems: 'center', paddingTop: space[6], paddingBottom: space[2] }}>
       {completeness !== undefined ? (
-        <CompletenessAvatar name={name} completeness={completeness} />
+        <CompletenessAvatar name={name} photoUrl={photoUrl} completeness={completeness} />
       ) : (
-        <Avatar name={name} />
+        <Avatar name={name} photoUrl={photoUrl} />
       )}
       <View style={{ height: space[5] }} />
       <Text variant="display" tone="primary" align="center">
@@ -476,101 +487,10 @@ function HeroBlock({
   );
 }
 
-const AVATAR_SIZE = 128;
-const RING_PADDING = 8; // gap between avatar edge and ring stroke
-const RING_STROKE = 4;
-const RING_OUTER = AVATAR_SIZE + (RING_PADDING + RING_STROKE) * 2;
-
-function Avatar({ name }: { name: string }) {
-  const theme = useTheme();
-  const initials = pickInitials(name);
-  return (
-    <View
-      style={{
-        width: AVATAR_SIZE,
-        height: AVATAR_SIZE,
-        borderRadius: AVATAR_SIZE / 2,
-        backgroundColor: theme.accent,
-        alignItems: 'center',
-        justifyContent: 'center',
-        // Subtle warm-ink ring — gives the gold disc a frame against the bg
-        // without competing with the deep-ink initials inside.
-        borderWidth: 1,
-        borderColor: theme.glassBorder,
-      }}
-    >
-      <Text variant="display" tone="onAccent" weight="700">
-        {initials}
-      </Text>
-    </View>
-  );
-}
-
-// Avatar wrapped in an arc that fills clockwise as the talent's profile
-// completeness grows. Track sits in accentSoft (so it's visible but quiet);
-// the progress arc uses the full brand accent. Starts at 12 o'clock.
-function CompletenessAvatar({ name, completeness }: { name: string; completeness: number }) {
-  const theme = useTheme();
-  const initials = pickInitials(name);
-  const cx = RING_OUTER / 2;
-  const cy = RING_OUTER / 2;
-  const r = (RING_OUTER - RING_STROKE) / 2;
-  const circumference = 2 * Math.PI * r;
-  const clamped = Math.max(0, Math.min(100, completeness));
-  const dashOffset = circumference * (1 - clamped / 100);
-
-  return (
-    <View
-      style={{
-        width: RING_OUTER,
-        height: RING_OUTER,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Svg width={RING_OUTER} height={RING_OUTER} style={StyleSheet.absoluteFillObject}>
-        <Circle cx={cx} cy={cy} r={r} stroke={theme.accentSoft} strokeWidth={RING_STROKE} fill="none" />
-        <Circle
-          cx={cx}
-          cy={cy}
-          r={r}
-          stroke={theme.accent}
-          strokeWidth={RING_STROKE}
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={dashOffset}
-          transform={`rotate(-90 ${cx} ${cy})`}
-        />
-      </Svg>
-      <View
-        style={{
-          width: AVATAR_SIZE,
-          height: AVATAR_SIZE,
-          borderRadius: AVATAR_SIZE / 2,
-          backgroundColor: theme.accent,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderWidth: 1,
-          borderColor: theme.glassBorder,
-        }}
-      >
-        <Text variant="display" tone="onAccent" weight="700">
-          {initials}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-function pickInitials(name: string): string {
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
-  return initials || '·';
-}
+// Avatar + CompletenessAvatar live in src/design/components/Avatar.tsx now
+// so profile-edit (and future cards) can reuse the same look. They accept
+// an optional photoUrl and render the headshot when present, falling back
+// to deep-ink initials over saturated brass when not.
 
 // Small inline gold-emerald dot signaling verified status — fits next to
 // the meta line without adding a chip. Becomes high-leverage once producer
