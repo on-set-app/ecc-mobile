@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -38,6 +39,7 @@ interface Props {
 
 export function ParticleField({ count = DEFAULT_COUNT }: Props) {
   const { height: SCREEN_H } = Dimensions.get('window');
+  const reduceMotion = useReducedMotion();
 
   // Pseudo-random but stable across rerenders so particles don't reset their
   // positions whenever a parent re-renders.
@@ -55,6 +57,13 @@ export function ParticleField({ count = DEFAULT_COUNT }: Props) {
       };
     });
   }, [count]);
+
+  // Reduced-motion: render nothing. The continuous drift is the most
+  // distressing animation in the app for motion-sensitive users; opt out
+  // entirely rather than try to "soften" it.
+  if (reduceMotion) {
+    return null;
+  }
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>

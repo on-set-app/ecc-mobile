@@ -142,7 +142,7 @@ function RoleCard({
         >
           <RoleSplashArt kind={artKind} size={artSize} />
           <View style={{ flex: 1 }}>
-            <Text variant="h2" tone="primary" weight="700">
+            <Text variant="h2" tone="primary">
               {loading ? '…' : title}
             </Text>
             <View style={{ height: space[1] }} />

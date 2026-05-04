@@ -11,7 +11,6 @@ import {
   type NativeSyntheticEvent,
   type ViewToken,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -21,7 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 
-import { Button, Stack, Text } from '@/src/design/components';
+import { Button, GlassBackdrop, Stack, Text } from '@/src/design/components';
 import {
   OnboardingArt,
   type OnboardingArtKind,
@@ -78,17 +77,8 @@ export default function OnboardingScreen() {
     }
   };
 
-  const bgTopColor =
-    theme.scheme === 'dark' ? 'rgba(29,78,216,0.22)' : 'rgba(29,78,216,0.10)';
-  const bgBottomColor =
-    theme.scheme === 'dark' ? 'rgba(10,10,12,0)' : 'rgba(255,255,255,0)';
-
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <LinearGradient
-        colors={[bgTopColor, bgBottomColor]}
-        style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 420 }}
-      />
+    <GlassBackdrop intensity="warm">
       <SafeAreaView style={{ flex: 1 }}>
         <View
           style={{
@@ -150,7 +140,7 @@ export default function OnboardingScreen() {
           </Pressable>
         </View>
       </SafeAreaView>
-    </View>
+    </GlassBackdrop>
   );
 }
 

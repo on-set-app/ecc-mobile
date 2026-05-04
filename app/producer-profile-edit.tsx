@@ -181,7 +181,7 @@ export default function ProducerProfileEditScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable onPress={() => router.back()} hitSlop={12}>
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
           <Text variant="label" tone="secondary">
             {t('common.cancel')}
           </Text>

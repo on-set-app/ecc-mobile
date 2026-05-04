@@ -20,7 +20,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 
-import { Button, GlassBackdrop, Stack, Text } from '@/src/design/components';
+import { Button, GlassBackdrop, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme, type Theme } from '@/src/design/theme';
 import { radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -42,9 +42,9 @@ export default function VerifyScreen() {
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
   const inputRef = useRef<TextInput>(null);
+  const toast = useToast();
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -65,7 +65,6 @@ export default function VerifyScreen() {
   async function onSubmit(value: string) {
     if (submitting || !phone) return;
     setSubmitting(true);
-    setError(null);
     try {
       const pair = await verifyOtp({ phone, code: value });
       await setSession(pair);
@@ -84,14 +83,16 @@ export default function VerifyScreen() {
 
       router.replace('/');
     } catch (err) {
+      let message: string;
       if (err instanceof ApiError) {
-        if (err.code === 'OTP_EXPIRED') setError(t('auth.verify.expired'));
-        else if (err.code === 'OTP_INVALID') setError(t('auth.verify.invalid'));
-        else if (err.code === 'OTP_TOO_MANY_ATTEMPTS') setError(t('auth.errors.tooMany'));
-        else setError(t('auth.errors.generic'));
+        if (err.code === 'OTP_EXPIRED') message = t('auth.verify.expired');
+        else if (err.code === 'OTP_INVALID') message = t('auth.verify.invalid');
+        else if (err.code === 'OTP_TOO_MANY_ATTEMPTS') message = t('auth.errors.tooMany');
+        else message = t('auth.errors.generic');
       } else {
-        setError(t('auth.errors.network'));
+        message = t('auth.errors.network');
       }
+      toast.showError(message, { id: 'otp-verify' });
       setCode('');
       inputRef.current?.focus();
     } finally {
@@ -102,17 +103,16 @@ export default function VerifyScreen() {
   async function onResend() {
     if (resending || secondsLeft > 0 || !phone) return;
     setResending(true);
-    setError(null);
     try {
       await requestOtp({ phone });
       setSecondsLeft(RESEND_SECONDS);
       setCode('');
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'OTP_TOO_MANY_ATTEMPTS') {
-        setError(t('auth.errors.tooMany'));
-      } else {
-        setError(t('auth.errors.generic'));
-      }
+      const message =
+        err instanceof ApiError && err.code === 'OTP_TOO_MANY_ATTEMPTS'
+          ? t('auth.errors.tooMany')
+          : t('auth.errors.generic');
+      toast.showError(message, { id: 'otp-resend' });
     } finally {
       setResending(false);
     }
@@ -135,7 +135,7 @@ export default function VerifyScreen() {
             paddingBottom: space[8],
           }}
         >
-          <Pressable onPress={() => router.back()} hitSlop={12}>
+          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
             <Text variant="label" tone="secondary">
               {t('auth.verify.change')}
             </Text>
@@ -156,7 +156,7 @@ export default function VerifyScreen() {
                   : t('roleSplash.eyebrow.producer')}
               </Text>
             ) : null}
-            <Text variant="h1" tone="primary">
+            <Text variant="display" tone="primary">
               {t('auth.verify.title')}
             </Text>
             <Text variant="body" tone="secondary">
@@ -185,7 +185,6 @@ export default function VerifyScreen() {
                     index={i}
                     char={ch}
                     active={active}
-                    error={error !== null}
                     pulsing={submitting}
                     theme={theme}
                   />
@@ -201,7 +200,6 @@ export default function VerifyScreen() {
             onChangeText={(v) => {
               const only = v.replace(/\D/g, '').slice(0, CODE_LENGTH);
               setCode(only);
-              if (error) setError(null);
             }}
             keyboardType="number-pad"
             textContentType="oneTimeCode"
@@ -215,17 +213,6 @@ export default function VerifyScreen() {
               fontSize: typography.scale.body.size,
             }}
           />
-
-          {error ? (
-            <Text
-              variant="caption"
-              tone="danger"
-              align="center"
-              style={{ marginTop: space[4] }}
-            >
-              {error}
-            </Text>
-          ) : null}
 
           <View style={{ flex: 1 }} />
 
@@ -264,14 +251,12 @@ function OtpBox({
   index,
   char,
   active,
-  error,
   pulsing,
   theme,
 }: {
   index: number;
   char: string;
   active: boolean;
-  error: boolean;
   pulsing: boolean;
   theme: Theme;
 }) {
@@ -304,7 +289,7 @@ function OtpBox({
           height: 56,
           borderRadius: radius.md,
           borderWidth: active ? 2 : StyleSheet.hairlineWidth,
-          borderColor: error ? theme.danger : active ? theme.accent : theme.border,
+          borderColor: active ? theme.accent : theme.border,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: theme.surface,

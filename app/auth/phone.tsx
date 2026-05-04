@@ -96,7 +96,7 @@ export default function PhoneScreen() {
             paddingBottom: space[8],
           }}
         >
-          <Pressable onPress={() => router.back()} hitSlop={12}>
+          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
             <Text variant="label" tone="secondary">
               {t('common.back')}
             </Text>
@@ -117,7 +117,7 @@ export default function PhoneScreen() {
                   : t('roleSplash.eyebrow.producer')}
               </Text>
             ) : null}
-            <Text variant="h1" tone="primary">
+            <Text variant="display" tone="primary">
               {t('auth.phone.title')}
             </Text>
             <Text variant="body" tone="secondary">

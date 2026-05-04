@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -45,14 +46,19 @@ export function Toast({
   onDismiss,
 }: ToastViewProps) {
   const theme = useTheme();
-  // Enter animation — translateY + opacity + scale fade-in.
+  const reduceMotion = useReducedMotion();
+  // Enter animation — translateY + opacity + scale fade-in. Reduced-motion
+  // users get an immediate snap-on to opacity 1 with no translate or scale,
+  // matching the OS-level accessibility setting.
   const enter = useSharedValue(0);
   useEffect(() => {
-    enter.value = withTiming(1, {
-      duration: motion.duration.base,
-      easing: Easing.bezier(...motion.easing.emphasized),
-    });
-  }, [enter]);
+    enter.value = reduceMotion
+      ? 1
+      : withTiming(1, {
+          duration: motion.duration.base,
+          easing: Easing.bezier(...motion.easing.emphasized),
+        });
+  }, [enter, reduceMotion]);
 
   const accent = severity === 'warning' ? theme.warning : severity === 'info' ? theme.accent : theme.danger;
   const tintBg =
@@ -69,13 +75,20 @@ export function Toast({
   const slot = STACK_OFFSETS[Math.min(stackIndex, STACK_OFFSETS.length - 1)];
 
   // Combine the per-mount enter animation with the per-stack-position rest pose.
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: slot.translateY + (1 - enter.value) * 24 },
-      { scale: slot.scale * (0.96 + 0.04 * enter.value) },
-    ],
-    opacity: enter.value * slot.opacity,
-  }));
+  // Under reduced motion the only visible change is opacity — no translate, no
+  // scale — so the toast appears in place rather than sliding up.
+  const animatedStyle = useAnimatedStyle(() => {
+    if (reduceMotion) {
+      return { opacity: enter.value * slot.opacity };
+    }
+    return {
+      transform: [
+        { translateY: slot.translateY + (1 - enter.value) * 24 },
+        { scale: slot.scale * (0.96 + 0.04 * enter.value) },
+      ],
+      opacity: enter.value * slot.opacity,
+    };
+  });
 
   return (
     <Animated.View

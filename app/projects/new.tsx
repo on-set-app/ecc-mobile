@@ -113,7 +113,7 @@ export default function NewProjectScreen() {
     <GlassBackdrop>
       <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Pressable onPress={() => router.back()} hitSlop={12}>
+          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
             <Text variant="label" tone="secondary">
               {t('common.cancel')}
             </Text>

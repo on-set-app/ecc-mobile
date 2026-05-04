@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { Button, GlassBackdrop, GlassSurface, Stack, Text } from '@/src/design/components';
+import { Button, GlassBackdrop, GlassSurface, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -20,8 +20,8 @@ export default function RoleScreen() {
   const router = useRouter();
   const [selected, setSelected] = useState<SelectableRole | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [preSelectedFromSplash, setPreSelectedFromSplash] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     void (async () => {
@@ -36,7 +36,6 @@ export default function RoleScreen() {
   const onContinue = async () => {
     if (!selected || submitting) return;
     setSubmitting(true);
-    setError(null);
     try {
       await setRoleApi({ role: selected });
       if (selected === Roles.TALENT) {
@@ -45,7 +44,9 @@ export default function RoleScreen() {
         router.replace('/producer-onboarding' as never);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('role.errors.generic'));
+      toast.showServerError(
+        err instanceof ApiError ? err.message : t('role.errors.generic'),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -55,7 +56,7 @@ export default function RoleScreen() {
     <GlassBackdrop>
       <View style={{ flex: 1, paddingHorizontal: space[5], paddingTop: space[6] }}>
         <Stack gap={3}>
-          <Text variant="h1" tone="primary">
+          <Text variant="display" tone="primary">
             {preSelectedFromSplash ? t('roleSplash.confirm.title') : t('role.title')}
           </Text>
           <Text variant="body" tone="secondary">
@@ -85,12 +86,6 @@ export default function RoleScreen() {
         </Stack>
 
         <View style={{ flex: 1 }} />
-
-        {error ? (
-          <Text variant="caption" tone="danger" align="center" style={{ marginBottom: space[3] }}>
-            {error}
-          </Text>
-        ) : null}
 
         <Button
           label={t('common.continue')}
