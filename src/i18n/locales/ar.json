@@ -335,5 +335,54 @@
   "avatar": {
     "permissionDenied": "نحتاج إذن الوصول إلى الصور لرفع صورتك.",
     "uploadFailed": "فشل الرفع. حاول مرة أخرى."
+  },
+  "verifyProducer": {
+    "headerTitle": "التوثيق",
+    "title": "وثّق حسابك",
+    "subtitle": "المنتجون الموثّقون يصلون للمواهب مباشرة. اختر النوع وأرفق رابطاً نقدر نراجعه.",
+    "kindLabel": "نوع التوثيق",
+    "urlLabel": "رابط الوثيقة أو الملف",
+    "urlHelper": "أرفق رابطًا عامًا نقدر نفتحه. روابط Drive / Dropbox تمام.",
+    "noteLabel": "حاجة لازم نعرفها؟ (اختياري)",
+    "notePlaceholder": "مثال: \"شوف اعتمادات IMDb\" أو \"اسأل طارق في Media International\"",
+    "submit": "إرسال للمراجعة",
+    "disclaimer": "المراجعة عادة بتاخد يومين عمل. هنبعتلك إيميل أول ما يتقرر.",
+    "kinds": {
+      "FILM_SYNDICATE": {
+        "title": "رخصة نقابة السينمائيين",
+        "subtitle": "تسجيل نقابة السينمائيين المصرية — أقوى دليل.",
+        "placeholder": "https://… (رابط الرخصة)"
+      },
+      "COMMERCIAL_REGISTRY": {
+        "title": "السجل التجاري",
+        "subtitle": "سجل تجاري لشركتك.",
+        "placeholder": "https://… (رابط السجل)"
+      },
+      "PORTFOLIO_URL": {
+        "title": "بورتفوليو",
+        "subtitle": "IMDb أو موقع الشركة أو Behance.",
+        "placeholder": "https://imdb.com/… أو https://yourcompany.com"
+      },
+      "REFERENCE": {
+        "title": "مرجع من المجال",
+        "subtitle": "توصية من حد المجال يعرفه.",
+        "placeholder": "https://linkedin.com/in/… (المرجع)"
+      }
+    },
+    "errors": {
+      "kind": "اختار نوع واحد عشان نكمّل.",
+      "url": "أدخل رابطًا عامًا صحيحًا.",
+      "pending": "فيه طلب قيد المراجعة بالفعل.",
+      "generic": "ما قدرناش نرسل. حاول تاني."
+    }
+  },
+  "verification": {
+    "statusUnverifiedLabel": "الثقة",
+    "statusPendingLabel": "قيد المراجعة",
+    "statusRejectedLabel": "محتاج إجراء",
+    "verifyCta": "وثّق حسابك",
+    "verifyHint": "المنتجون الموثّقون يصلون للمواهب مباشرة.",
+    "pending": "قيد المراجعة — عادة في يومين عمل.",
+    "tryAgain": "حاول تاني بمرجع مختلف."
   }
 }

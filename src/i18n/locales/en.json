@@ -335,5 +335,54 @@
   "avatar": {
     "permissionDenied": "We need access to your photos to upload a headshot.",
     "uploadFailed": "Upload failed. Try again."
+  },
+  "verifyProducer": {
+    "headerTitle": "Verify",
+    "title": "Verify your account",
+    "subtitle": "Verified producers reach talent directly. Pick what fits, then paste a link we can review.",
+    "kindLabel": "Verification type",
+    "urlLabel": "Document or profile URL",
+    "urlHelper": "Paste a public link we can open. Hosted documents (Drive / Dropbox) are fine.",
+    "noteLabel": "Anything we should know? (optional)",
+    "notePlaceholder": "e.g. 'check the IMDb credits' or 'reference is Tarek at Media International'",
+    "submit": "Submit for review",
+    "disclaimer": "Reviews usually land within 2 working days. We will email you when a decision is made.",
+    "kinds": {
+      "FILM_SYNDICATE": {
+        "title": "Film Syndicate license",
+        "subtitle": "Egyptian Film Syndicate registration — strongest signal.",
+        "placeholder": "https://… (license document URL)"
+      },
+      "COMMERCIAL_REGISTRY": {
+        "title": "Commercial Registry",
+        "subtitle": "Commercial Registry record for your company.",
+        "placeholder": "https://… (registry record URL)"
+      },
+      "PORTFOLIO_URL": {
+        "title": "Portfolio",
+        "subtitle": "IMDb credits, company website, or Behance.",
+        "placeholder": "https://imdb.com/… or https://yourcompany.com"
+      },
+      "REFERENCE": {
+        "title": "Industry reference",
+        "subtitle": "A vouch from someone the industry knows.",
+        "placeholder": "https://linkedin.com/in/… (your reference)"
+      }
+    },
+    "errors": {
+      "kind": "Pick one type to continue.",
+      "url": "Enter a valid public URL.",
+      "pending": "You already have a request under review.",
+      "generic": "Couldn't submit. Try again."
+    }
+  },
+  "verification": {
+    "statusUnverifiedLabel": "Trust",
+    "statusPendingLabel": "Pending",
+    "statusRejectedLabel": "Action needed",
+    "verifyCta": "Verify your account",
+    "verifyHint": "Verified producers can reach talent directly.",
+    "pending": "Under review — usually within 2 working days.",
+    "tryAgain": "Try again with a different reference."
   }
 }

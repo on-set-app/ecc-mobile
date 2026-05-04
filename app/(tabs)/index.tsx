@@ -26,8 +26,10 @@ import { applyRtlForLocale, type AppLocale } from '@/src/i18n';
 import { ApiError } from '@/src/lib/api';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { listOwnVerifications } from '@/src/lib/verification-client';
 import type { ProducerPublicView } from '@/src/shared/dto/producer';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
+import type { VerificationView } from '@/src/shared/dto/verification';
 import { Roles } from '@/src/shared/enums';
 import { clearSession, useSession } from '@/src/store/session';
 
@@ -295,12 +297,19 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
   const router = useRouter();
   const [load, setLoad] = useState<ProducerLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
+  // Latest verification state — independent fetch so a verification API
+  // hiccup never blocks rendering the profile.
+  const [latestVerification, setLatestVerification] = useState<VerificationView | null>(null);
   const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
     try {
-      const profile = await getOwnProducerProfile();
+      const [profile, verifications] = await Promise.all([
+        getOwnProducerProfile(),
+        listOwnVerifications().catch(() => [] as VerificationView[]),
+      ]);
       setLoad({ status: 'ready', profile });
+      setLatestVerification(verifications[0] ?? null);
       hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -351,7 +360,9 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
     >
       <ProducerBody
         profile={load.profile}
+        latestVerification={latestVerification}
         onEdit={() => router.push('/producer-profile-edit' as never)}
+        onVerify={() => router.push('/verify-producer' as never)}
         onSignOut={onSignOut}
       />
     </ScrollView>
@@ -360,11 +371,15 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
 
 function ProducerBody({
   profile,
+  latestVerification,
   onEdit,
+  onVerify,
   onSignOut,
 }: {
   profile: ProducerPublicView;
+  latestVerification: VerificationView | null;
   onEdit: () => void;
+  onVerify: () => void;
   onSignOut: () => void;
 }) {
   const { t } = useTranslation();
@@ -386,6 +401,12 @@ function ProducerBody({
         meta={meta}
         verified={profile.verified}
         verifiedLabel={t('profile.verified')}
+      />
+
+      <VerificationCard
+        verified={profile.verified}
+        latest={latestVerification}
+        onPress={onVerify}
       />
 
       <Pressable onPress={() => setShowDetails((s) => !s)} hitSlop={4}>
@@ -511,6 +532,105 @@ function VerifiedDot({ label }: { label: string }) {
         {label}
       </Text>
     </View>
+  );
+}
+
+// =============================================================================
+// VerificationCard — producer-only trust state surface.
+// -----------------------------------------------------------------------------
+// Renders one of four states based on the latest verification + the
+// profile.verified flag:
+//   - profile.verified true       → null (the verified dot already shows in HeroBlock)
+//   - latest === null             → "Verify your account →" CTA
+//   - latest.status === 'PENDING' → "Pending review · {age}"
+//   - latest.status === 'REJECTED'→ "Try again" + reason
+// Tap routes to /verify-producer.
+// =============================================================================
+function VerificationCard({
+  verified,
+  latest,
+  onPress,
+}: {
+  verified: boolean;
+  latest: VerificationView | null;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+
+  if (verified) return null;
+
+  // Pending: show status, not actionable (admin must act).
+  if (latest?.status === 'PENDING') {
+    return (
+      <Surface padding={4} radiusKey="md">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
+              {t('verification.statusPendingLabel').toUpperCase()}
+            </Text>
+            <View style={{ height: 4 }} />
+            <Text variant="body" tone="primary" weight="600">
+              {t('verification.pending')}
+            </Text>
+          </View>
+        </View>
+      </Surface>
+    );
+  }
+
+  // Rejected: show reason + retry CTA.
+  if (latest?.status === 'REJECTED') {
+    return (
+      <Pressable onPress={onPress}>
+        <Surface padding={4} radiusKey="md">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+            <View style={{ flex: 1 }}>
+              <Text variant="caption" tone="danger" weight="600" style={{ letterSpacing: 0.6 }}>
+                {t('verification.statusRejectedLabel').toUpperCase()}
+              </Text>
+              <View style={{ height: 4 }} />
+              <Text variant="body" tone="primary" weight="600">
+                {t('verification.tryAgain')}
+              </Text>
+              {latest.rejectionReason ? (
+                <Text variant="caption" tone="secondary" style={{ marginTop: space[1] }}>
+                  {latest.rejectionReason}
+                </Text>
+              ) : null}
+            </View>
+            <Text variant="h2" tone="accent" weight="700" style={{ color: theme.accent }}>
+              →
+            </Text>
+          </View>
+        </Surface>
+      </Pressable>
+    );
+  }
+
+  // Default (no submission yet): primary CTA to verify.
+  return (
+    <Pressable onPress={onPress}>
+      <Surface padding={4} radiusKey="md">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
+              {t('verification.statusUnverifiedLabel').toUpperCase()}
+            </Text>
+            <View style={{ height: 4 }} />
+            <Text variant="body" tone="primary" weight="600">
+              {t('verification.verifyCta')}
+            </Text>
+            <Text variant="caption" tone="secondary" style={{ marginTop: space[1] }}>
+              {t('verification.verifyHint')}
+            </Text>
+          </View>
+          <Text variant="h2" tone="accent" weight="700" style={{ color: theme.accent }}>
+            →
+          </Text>
+        </View>
+      </Surface>
+    </Pressable>
   );
 }
 

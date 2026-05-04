@@ -41,3 +41,14 @@ export const ProducerCompanyTypes = {
 
 export const MediaKindValues = ['IMAGE', 'VIDEO', 'AUDIO'] as const;
 export type MediaKind = (typeof MediaKindValues)[number];
+
+export const VerificationStatusValues = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED'] as const;
+export type VerificationStatus = (typeof VerificationStatusValues)[number];
+
+export const VerificationKindValues = [
+  'FILM_SYNDICATE',
+  'COMMERCIAL_REGISTRY',
+  'PORTFOLIO_URL',
+  'REFERENCE',
+] as const;
+export type VerificationKind = (typeof VerificationKindValues)[number];
