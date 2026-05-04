@@ -1,0 +1,474 @@
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  View,
+} from 'react-native';
+
+import {
+  Button,
+  GlassBackdrop,
+  ProgressBar,
+  Stack,
+  Surface,
+  Text,
+} from '@/src/design/components';
+import { useTheme, type Theme } from '@/src/design/theme';
+import { space } from '@/src/design/tokens';
+import { ApiError } from '@/src/lib/api';
+import { getProject } from '@/src/lib/project-client';
+import { deleteRole } from '@/src/lib/role-client';
+import type { ProjectView, RoleView } from '@/src/shared/dto/project';
+
+// =============================================================================
+// Wizard step 3 — Roles list. Producers add/edit/delete roles for the DRAFT
+// project. The "Review & Submit" CTA at the bottom is tappable but no-ops
+// with a toast — actual submit lands in Sprint 3 (honest UX over disabled
+// button per the UX spec).
+//
+// Long-press a row to delete (DRAFT only). Tap a row to edit via the
+// role-builder modal. Empty state mirrors the projects-tab Empty pattern.
+// =============================================================================
+
+const STEPS_TOTAL = 3;
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; project: ProjectView };
+
+export default function RolesScreen() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [pendingDelete, setPendingDelete] = useState<RoleView | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [transientNote, setTransientNote] = useState<string | null>(null);
+  const [bandError, setBandError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
+  const noteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!id) return;
+    try {
+      const project = await getProject(id);
+      setLoad({ status: 'ready', project });
+      hasLoadedRef.current = true;
+    } catch (err) {
+      if (!hasLoadedRef.current) {
+        const message = err instanceof ApiError ? err.message : t('projects.errors.load');
+        setLoad({ status: 'error', message });
+      }
+    }
+  }, [id, t]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  const showNote = useCallback((message: string) => {
+    setTransientNote(message);
+    if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+    noteTimerRef.current = setTimeout(() => setTransientNote(null), 3500);
+  }, []);
+
+  const onAddRole = useCallback(() => {
+    if (!id) return;
+    router.push({ pathname: '/projects/[id]/role-builder', params: { id } } as never);
+  }, [id, router]);
+
+  const onEditRole = useCallback(
+    (role: RoleView) => {
+      if (!id) return;
+      router.push({
+        pathname: '/projects/[id]/role-builder',
+        params: { id, roleId: role.id },
+      } as never);
+    },
+    [id, router],
+  );
+
+  const onConfirmDelete = useCallback(async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setBandError(null);
+    try {
+      await deleteRole(pendingDelete.id);
+      setPendingDelete(null);
+      await refresh();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setBandError(err.message);
+      } else {
+        setBandError(t('projects.role.errors.delete'));
+      }
+    } finally {
+      setDeleting(false);
+    }
+  }, [pendingDelete, refresh, t]);
+
+  const onSubmitTapped = useCallback(() => {
+    showNote(t('projects.roles.reviewSoon'));
+  }, [showNote, t]);
+
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
+  if (load.status === 'loading') {
+    return (
+      <GlassBackdrop intensity="none">
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={theme.accent} />
+        </View>
+      </GlassBackdrop>
+    );
+  }
+  if (load.status === 'error') {
+    return (
+      <GlassBackdrop intensity="none">
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: space[5],
+          }}
+        >
+          <Stack gap={4} style={{ alignItems: 'center' }}>
+            <Text variant="h3" tone="primary">
+              {t('projects.errors.title')}
+            </Text>
+            <Text variant="body" tone="secondary" align="center">
+              {load.message}
+            </Text>
+            <Button
+              label={t('common.back')}
+              variant="secondary"
+              size="md"
+              onPress={() => router.back()}
+            />
+          </Stack>
+        </View>
+      </GlassBackdrop>
+    );
+  }
+
+  const { project } = load;
+  const isDraft = project.status === 'DRAFT' && !project.rolesFrozen;
+  const roles = project.roles;
+
+  return (
+    <GlassBackdrop>
+      <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <Pressable onPress={() => router.back()} hitSlop={12}>
+            <Text variant="label" tone="secondary">
+              {t('common.back')}
+            </Text>
+          </Pressable>
+          <Text variant="caption" tone="tertiary">
+            {t('projects.new.stepLabel', { current: 3, total: STEPS_TOTAL })}
+          </Text>
+        </View>
+        <ProgressBar value={3} max={STEPS_TOTAL} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: space[5],
+          paddingTop: space[6],
+          paddingBottom: space[10],
+        }}
+      >
+        <Stack gap={5}>
+          <Stack gap={2}>
+            <Text variant="display" tone="primary">
+              {t('projects.roles.title')}
+            </Text>
+            <Text variant="body" tone="secondary">
+              {t('projects.roles.subtitle')}
+            </Text>
+          </Stack>
+
+          {/* Eyebrow + inline add CTA — twin pattern to projects.tsx header */}
+          {roles.length > 0 ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <Text
+                variant="caption"
+                tone="tertiary"
+                weight="600"
+                style={{ letterSpacing: 0.6 }}
+              >
+                {t('projects.roles.header', { count: roles.length }).toUpperCase()}
+              </Text>
+              {isDraft ? (
+                <Pressable onPress={onAddRole} hitSlop={12}>
+                  <Text variant="label" tone="accent" weight="700">
+                    {t('projects.roles.addCta')}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {roles.length === 0 ? (
+            <Surface padding={5} radiusKey="lg">
+              <Stack gap={3} style={{ alignItems: 'center' }}>
+                <Text variant="h2" tone="primary" weight="700" align="center">
+                  {t('projects.roles.empty.title')}
+                </Text>
+                <Text variant="body" tone="secondary" align="center">
+                  {t('projects.roles.empty.subtitle')}
+                </Text>
+                {isDraft ? (
+                  <Button
+                    label={t('projects.roles.addFirstCta')}
+                    variant="primary"
+                    size="md"
+                    onPress={onAddRole}
+                  />
+                ) : null}
+              </Stack>
+            </Surface>
+          ) : (
+            <Stack gap={3}>
+              {roles.map((r) => (
+                <Pressable
+                  key={r.id}
+                  onPress={() => (isDraft ? onEditRole(r) : null)}
+                  onLongPress={() => (isDraft ? setPendingDelete(r) : null)}
+                  delayLongPress={350}
+                >
+                  <RoleRow role={r} theme={theme} t={t} />
+                </Pressable>
+              ))}
+            </Stack>
+          )}
+
+          {bandError ? (
+            <Surface padding={3} radiusKey="md">
+              <Text variant="caption" tone="danger">
+                {bandError}
+              </Text>
+            </Surface>
+          ) : null}
+        </Stack>
+      </ScrollView>
+
+      {/* Footer: deferred-message Submit CTA */}
+      <View
+        style={{
+          paddingHorizontal: space[5],
+          paddingBottom: space[6],
+          paddingTop: space[3],
+          gap: space[2],
+        }}
+      >
+        {transientNote ? (
+          <Text variant="caption" tone="tertiary" align="center">
+            {transientNote}
+          </Text>
+        ) : null}
+        <Button
+          label={t('projects.roles.reviewCta')}
+          variant="primary"
+          size="lg"
+          fullWidth
+          onPress={onSubmitTapped}
+        />
+      </View>
+
+      {/* Delete confirmation overlay */}
+      <Modal
+        visible={pendingDelete !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingDelete(null)}
+      >
+        <Pressable
+          onPress={() => (deleting ? null : setPendingDelete(null))}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.45)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: space[5],
+          }}
+        >
+          <Pressable onPress={(e) => e.stopPropagation()}>
+            <Surface padding={5} radiusKey="lg">
+              <Stack gap={4} style={{ minWidth: 280 }}>
+                <Stack gap={1}>
+                  <Text variant="h3" tone="primary" weight="600">
+                    {t('projects.roles.delete.title', {
+                      name: pendingDelete?.titleAr ?? '',
+                    })}
+                  </Text>
+                  <Text variant="body" tone="secondary">
+                    {t('projects.roles.delete.subtitle')}
+                  </Text>
+                </Stack>
+                <Stack direction="row" gap={3} justify="flex-end">
+                  <Button
+                    label={t('projects.roles.delete.cancel')}
+                    variant="ghost"
+                    size="md"
+                    onPress={() => setPendingDelete(null)}
+                    disabled={deleting}
+                  />
+                  <Button
+                    label={t('projects.roles.delete.confirm')}
+                    variant="destructive"
+                    size="md"
+                    loading={deleting}
+                    onPress={onConfirmDelete}
+                  />
+                </Stack>
+              </Stack>
+            </Surface>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </GlassBackdrop>
+  );
+}
+
+// =============================================================================
+// RoleRow — surface md with title + PayPill + meta line + 2-line description.
+// Inline composition; not exported as a primitive (per UX spec §4).
+// =============================================================================
+function RoleRow({
+  role,
+  theme,
+  t,
+}: {
+  role: RoleView;
+  theme: Theme;
+  t: (k: string, opts?: Record<string, unknown>) => string;
+}) {
+  const meta = [
+    t(`projects.role.categoryOptions.${role.category}`),
+    role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
+    formatAgeRange(role.ageMin, role.ageMax, t),
+    t('projects.role.headcountInline', { count: role.headcount }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <Surface padding={4} radiusKey="md">
+      <Stack gap={2}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: space[3],
+          }}
+        >
+          <Text
+            variant="h3"
+            tone="primary"
+            weight="600"
+            numberOfLines={1}
+            style={{ flex: 1 }}
+          >
+            {role.titleAr}
+          </Text>
+          <PayPill role={role} theme={theme} t={t} />
+        </View>
+        <Text variant="caption" tone="secondary" numberOfLines={1}>
+          {meta}
+        </Text>
+        <Text variant="caption" tone="tertiary" numberOfLines={2}>
+          {role.descriptionAr}
+        </Text>
+      </Stack>
+    </Surface>
+  );
+}
+
+function PayPill({
+  role,
+  theme,
+  t,
+}: {
+  role: RoleView;
+  theme: Theme;
+  t: (k: string, opts?: Record<string, unknown>) => string;
+}) {
+  let label: string;
+  let dotColor: string;
+  if (role.payStatus === 'PAID') {
+    label = t('projects.role.paidPill', {
+      amount: role.payAmountEgp !== null ? role.payAmountEgp.toLocaleString() : '—',
+    });
+    dotColor = theme.accent;
+  } else if (role.payStatus === 'DEFERRED') {
+    label = t('projects.role.deferredPill');
+    dotColor = theme.warning;
+  } else {
+    label = t('projects.role.unpaidPill');
+    dotColor = theme.text.tertiary;
+  }
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[2],
+        paddingHorizontal: space[3],
+        paddingVertical: 4,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: theme.glassBorder,
+        backgroundColor: theme.glass,
+      }}
+    >
+      <View
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: dotColor,
+        }}
+      />
+      <Text variant="caption" tone="primary" weight="600">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function formatAgeRange(
+  ageMin: number | null,
+  ageMax: number | null,
+  t: (k: string, opts?: Record<string, unknown>) => string,
+): string {
+  if (ageMin === null && ageMax === null) return t('projects.role.ageInlineUnset');
+  if (ageMin !== null && ageMax !== null) return t('projects.role.ageInline', { min: ageMin, max: ageMax });
+  if (ageMin !== null) return t('projects.role.ageInlineMinOnly', { min: ageMin });
+  return t('projects.role.ageInlineMaxOnly', { max: ageMax ?? 0 });
+}

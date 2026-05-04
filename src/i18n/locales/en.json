@@ -465,13 +465,147 @@
         "generic": "Couldn't save the draft. Try again."
       }
     },
+    "logistics": {
+      "title": "When and where is the shoot?",
+      "subtitle": "Set dates and place. You can leave them blank for now.",
+      "datesHeader": "Shoot dates",
+      "shootStartLabel": "Shoot starts",
+      "shootEndLabel": "Shoot ends",
+      "datesHint": "Optional. Leave blank if not yet known.",
+      "endBeforeStart": "End date is before start. We'll flag this on save.",
+      "locationHeader": "Location",
+      "changeLocation": "Change",
+      "saveAndContinue": "Save & continue",
+      "dateFormatHint": "Format YYYY-MM-DD",
+      "errors": {
+        "shootDates": "Shoot end must be on or after shoot start.",
+        "dateFormat": "Date format must be YYYY-MM-DD.",
+        "save": "Couldn't save the schedule. Try again."
+      }
+    },
+    "roles": {
+      "title": "Who are you casting?",
+      "subtitle": "Add the roles you need for this project.",
+      "header": "Roles ({{count}})",
+      "addCta": "+ Add role",
+      "addFirstCta": "Add the first role",
+      "empty": {
+        "title": "No roles yet",
+        "subtitle": "The first role makes your project ready to publish."
+      },
+      "reviewCta": "Review & submit",
+      "reviewSoon": "Review and submit lands in the next update.",
+      "delete": {
+        "title": "Delete the role \"{{name}}\"?",
+        "subtitle": "You can't undo this.",
+        "cancel": "Cancel",
+        "confirm": "Delete"
+      }
+    },
+    "role": {
+      "section": {
+        "basics": "Basics",
+        "specs": "Specs",
+        "skillsDialects": "Skills & dialects",
+        "pay": "Pay",
+        "description": "Description"
+      },
+      "modal": {
+        "createTitle": "New role",
+        "editTitle": "Edit role",
+        "saveCreate": "Save role",
+        "saveEdit": "Save changes",
+        "deleteCta": "Delete role"
+      },
+      "titleArLabel": "Title (Arabic)",
+      "titleArPlaceholder": "e.g. Lead / Extra / Show host",
+      "titleEnLabel": "Title (English)",
+      "titleEnPlaceholder": "e.g. Lead",
+      "headcountLabel": "Headcount",
+      "headcountHelper": "How many people for this role?",
+      "genderLabel": "Gender",
+      "genderUnset": "Not specified",
+      "genderOptions": {
+        "MALE": "Male",
+        "FEMALE": "Female",
+        "OTHER": "Other"
+      },
+      "ageLabel": "Age range",
+      "ageMinPlaceholder": "From",
+      "ageMaxPlaceholder": "To",
+      "categoryLabel": "Category",
+      "categoryOptions": {
+        "ACTOR": "Actor",
+        "MODEL": "Model",
+        "EXTRA": "Extra",
+        "VOICE_OVER": "Voice-over",
+        "DANCER": "Dancer",
+        "SINGER": "Singer",
+        "PRESENTER": "Presenter",
+        "PROMOTER": "Promoter"
+      },
+      "skillsLabel": "Required skills (optional)",
+      "skillsHelper": "Press enter after each skill. Max 20.",
+      "skillsPlaceholder": "e.g. Horseback riding, belly dance…",
+      "skillsAdd": "Add",
+      "dialectsLabel": "Dialects",
+      "dialectsHelper": "Pick the required dialects. Max 5.",
+      "dialectOptions": {
+        "EGYPTIAN": "Egyptian",
+        "LEVANTINE": "Levantine",
+        "KHALEEJI": "Khaleeji",
+        "MSA": "MSA",
+        "OTHER": "Other"
+      },
+      "payStatusLabel": "Pay status",
+      "payStatus": {
+        "PAID": "Paid",
+        "UNPAID": "Unpaid",
+        "DEFERRED": "Deferred"
+      },
+      "payAmountLabel": "Amount (EGP)",
+      "payAmountHelper": "Total per person.",
+      "descriptionArLabel": "Description (Arabic)",
+      "descriptionArPlaceholder": "تعريف الدور: المظهر، الخبرة، أي حاجة مهمة لاختيار الكاستينج.",
+      "descriptionEnLabel": "Description (English)",
+      "descriptionEnPlaceholder": "What you're looking for: appearance, experience, anything that matters.",
+      "unpaidPill": "Unpaid",
+      "deferredPill": "Deferred",
+      "paidPill": "{{amount}} EGP",
+      "headcountInline": "{{count}} people",
+      "ageInline": "{{min}}-{{max}} yrs",
+      "ageInlineMinOnly": "{{min}}+ yrs",
+      "ageInlineMaxOnly": "up to {{max}} yrs",
+      "ageInlineUnset": "Any age",
+      "errors": {
+        "titleAr": "Role title must be 2-120 characters.",
+        "headcount": "Headcount must be 1-99.",
+        "ageRange": "Max age must be ≥ min age.",
+        "category": "Pick a role category.",
+        "skills": "Each skill 1-60 chars, max 20 skills.",
+        "dialects": "Max 5 dialects.",
+        "payAmount": "Amount must be a positive number under 10M.",
+        "descriptionAr": "Description must be 10-5000 characters.",
+        "crossState": "One thing to fix before saving: {{detail}}",
+        "saveCreate": "Couldn't add the role. Try again.",
+        "saveEdit": "Couldn't save changes. Try again.",
+        "delete": "Couldn't delete the role. Try again.",
+        "generic": "Something went wrong. Try again.",
+        "notFound": "This role no longer exists.",
+        "notEditable": "You can't edit this right now."
+      }
+    },
     "detail": {
       "rejectedLabel": "Action needed",
       "shootDatesLabel": "Shoot dates",
       "tbd": "TBD",
       "rolesLabel": "Roles ({{count}})",
       "noRolesTitle": "No roles yet",
-      "noRolesHint": "We'll add the role builder next sprint."
+      "noRolesHint": "Add the roles you need before sending for review.",
+      "draftReentry": {
+        "editLogistics": "Edit dates & location",
+        "manageRoles": "Manage roles"
+      }
     }
   }
 }

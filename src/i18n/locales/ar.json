@@ -465,13 +465,147 @@
         "generic": "ما قدرناش نحفظ. حاول تاني."
       }
     },
+    "logistics": {
+      "title": "متى وأين التصوير؟",
+      "subtitle": "حدد التواريخ والمكان. تقدر تسيبهم فاضيين دلوقتي.",
+      "datesHeader": "تواريخ التصوير",
+      "shootStartLabel": "بداية التصوير",
+      "shootEndLabel": "نهاية التصوير",
+      "datesHint": "اختياري. سيبه فاضي لو لسه مش متأكد.",
+      "endBeforeStart": "تاريخ النهاية قبل البداية. هتلاقيه غلط لما تحفظ.",
+      "locationHeader": "المكان",
+      "changeLocation": "غيّر",
+      "saveAndContinue": "احفظ وكمّل",
+      "dateFormatHint": "بصيغة YYYY-MM-DD",
+      "errors": {
+        "shootDates": "تاريخ النهاية لازم يكون يوم البداية أو بعده.",
+        "dateFormat": "صيغة التاريخ لازم تكون YYYY-MM-DD.",
+        "save": "ما قدرناش نحفظ التاريخ. حاول تاني."
+      }
+    },
+    "roles": {
+      "title": "مين بتدوّر عليه؟",
+      "subtitle": "ضيف الأدوار اللي محتاجها للمشروع.",
+      "header": "الأدوار ({{count}})",
+      "addCta": "+ اضف دور",
+      "addFirstCta": "اضف أول دور",
+      "empty": {
+        "title": "لسه مفيش أدوار",
+        "subtitle": "أول دور بيخلّي المشروع جاهز للنشر."
+      },
+      "reviewCta": "راجع وأرسل",
+      "reviewSoon": "المراجعة والإرسال جاي في التحديث الجاي.",
+      "delete": {
+        "title": "هتمسح الدور \"{{name}}\"؟",
+        "subtitle": "مش هتقدر ترجعه.",
+        "cancel": "إلغاء",
+        "confirm": "امسح"
+      }
+    },
+    "role": {
+      "section": {
+        "basics": "الأساسيات",
+        "specs": "المواصفات",
+        "skillsDialects": "المهارات واللهجات",
+        "pay": "الأجر",
+        "description": "الوصف"
+      },
+      "modal": {
+        "createTitle": "دور جديد",
+        "editTitle": "تعديل الدور",
+        "saveCreate": "احفظ الدور",
+        "saveEdit": "احفظ التغييرات",
+        "deleteCta": "امسح الدور"
+      },
+      "titleArLabel": "العنوان (عربي)",
+      "titleArPlaceholder": "مثال: بطل / كومبارس / مقدمة برنامج",
+      "titleEnLabel": "العنوان (إنجليزي)",
+      "titleEnPlaceholder": "e.g. Lead",
+      "headcountLabel": "عدد الأنفار",
+      "headcountHelper": "كام نفر محتاج للدور ده؟",
+      "genderLabel": "النوع",
+      "genderUnset": "بدون تحديد",
+      "genderOptions": {
+        "MALE": "ذكر",
+        "FEMALE": "أنثى",
+        "OTHER": "غير ذلك"
+      },
+      "ageLabel": "الفئة العمرية",
+      "ageMinPlaceholder": "من",
+      "ageMaxPlaceholder": "إلى",
+      "categoryLabel": "الفئة",
+      "categoryOptions": {
+        "ACTOR": "ممثل",
+        "MODEL": "مودل",
+        "EXTRA": "كومبارس",
+        "VOICE_OVER": "تعليق صوتي",
+        "DANCER": "راقص",
+        "SINGER": "مطرب",
+        "PRESENTER": "مقدم",
+        "PROMOTER": "مروج"
+      },
+      "skillsLabel": "المهارات المطلوبة (اختياري)",
+      "skillsHelper": "اضغط enter بعد كل مهارة. حد أقصى ٢٠.",
+      "skillsPlaceholder": "مثال: ركوب خيل، رقص شرقي…",
+      "skillsAdd": "ضيف",
+      "dialectsLabel": "اللهجات",
+      "dialectsHelper": "اختر اللهجات المطلوبة. حد أقصى ٥.",
+      "dialectOptions": {
+        "EGYPTIAN": "مصرية",
+        "LEVANTINE": "شامية",
+        "KHALEEJI": "خليجية",
+        "MSA": "فصحى",
+        "OTHER": "أخرى"
+      },
+      "payStatusLabel": "حالة الأجر",
+      "payStatus": {
+        "PAID": "مدفوع",
+        "UNPAID": "مجاني",
+        "DEFERRED": "مؤجل"
+      },
+      "payAmountLabel": "المبلغ (جنيه مصري)",
+      "payAmountHelper": "المبلغ الإجمالي للنفر الواحد.",
+      "descriptionArLabel": "الوصف (عربي)",
+      "descriptionArPlaceholder": "حدد المطلوب: المظهر، الخبرة، أي شي مهم لاختيار الكاستينج.",
+      "descriptionEnLabel": "الوصف (إنجليزي)",
+      "descriptionEnPlaceholder": "وصف باللغة الإنجليزية إذا لزم الأمر",
+      "unpaidPill": "مجاني",
+      "deferredPill": "مؤجل",
+      "paidPill": "{{amount}} ج.م",
+      "headcountInline": "{{count}} نفر",
+      "ageInline": "{{min}}-{{max}} سنة",
+      "ageInlineMinOnly": "من {{min}} سنة",
+      "ageInlineMaxOnly": "حتى {{max}} سنة",
+      "ageInlineUnset": "أي عمر",
+      "errors": {
+        "titleAr": "اسم الدور لازم يكون من ٢ لـ ١٢٠ حرف.",
+        "headcount": "عدد الأنفار من ١ لـ ٩٩.",
+        "ageRange": "السن الأكبر لازم يكون مساوي أو أكبر من السن الأصغر.",
+        "category": "اختار فئة الدور.",
+        "skills": "كل مهارة من ١ لـ ٦٠ حرف، حد أقصى ٢٠ مهارة.",
+        "dialects": "حد أقصى ٥ لهجات.",
+        "payAmount": "المبلغ لازم يكون رقم موجب أقل من ١٠ مليون.",
+        "descriptionAr": "الوصف من ١٠ لـ ٥٠٠٠ حرف.",
+        "crossState": "محتاج تظبط حاجة قبل ما تكمّل: {{detail}}",
+        "saveCreate": "ما قدرناش نضيف الدور. حاول تاني.",
+        "saveEdit": "ما قدرناش نحفظ التغييرات. حاول تاني.",
+        "delete": "ما قدرناش نمسح الدور. حاول تاني.",
+        "generic": "حصلت مشكلة. حاول تاني.",
+        "notFound": "الدور ده مش موجود.",
+        "notEditable": "مش هتقدر تعدّله دلوقتي."
+      }
+    },
     "detail": {
       "rejectedLabel": "محتاج إجراء",
       "shootDatesLabel": "تواريخ التصوير",
       "tbd": "يحدد لاحقاً",
       "rolesLabel": "الأدوار ({{count}})",
       "noRolesTitle": "مفيش أدوار بعد",
-      "noRolesHint": "هنضيف منشئ الأدوار في السبرنت اللي جاي."
+      "noRolesHint": "ضيف الأدوار اللي محتاجها قبل ما ترسل للمراجعة.",
+      "draftReentry": {
+        "editLogistics": "عدّل التواريخ والمكان",
+        "manageRoles": "إدارة الأدوار"
+      }
     }
   }
 }

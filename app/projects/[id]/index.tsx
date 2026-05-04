@@ -23,8 +23,11 @@ import { getProject } from '@/src/lib/project-client';
 import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
-// Project detail — Sprint 1 = read view + a contextual hint when DRAFT.
-// Edit, role-add, submit affordances arrive in Sprints 2 + 3.
+// Project detail — read view + DRAFT re-entry hub.
+//   Sprint 1: read all the project fields, surface REJECTED reason.
+//   Sprint 2: when status === 'DRAFT', expose two re-entry CTAs that take
+//             the producer back into the wizard mid-flow (logistics + roles).
+// Submit + close still land in Sprints 3 + 4.
 // =============================================================================
 
 type Load =
@@ -172,6 +175,40 @@ export default function ProjectDetailScreen() {
             ) : null}
           </Surface>
 
+          {/* DRAFT re-entry — quick links back into the wizard mid-flow. */}
+          {project.status === 'DRAFT' ? (
+            <Stack direction="row" gap={3}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label={t('projects.detail.draftReentry.editLogistics')}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onPress={() =>
+                    router.push({
+                      pathname: '/projects/[id]/logistics',
+                      params: { id: project.id },
+                    } as never)
+                  }
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label={t('projects.detail.draftReentry.manageRoles')}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onPress={() =>
+                    router.push({
+                      pathname: '/projects/[id]/roles',
+                      params: { id: project.id },
+                    } as never)
+                  }
+                />
+              </View>
+            </Stack>
+          ) : null}
+
           {project.shootStart || project.shootEnd ? (
             <Surface padding={4} radiusKey="md">
               <Stack gap={1}>
@@ -215,7 +252,9 @@ export default function ProjectDetailScreen() {
                         {r.titleAr}
                       </Text>
                       <Text variant="caption" tone="secondary">
-                        {t(`wizard.categories.options.${r.category}`)}
+                        {t(`projects.role.categoryOptions.${r.category}`)}
+                        {' · '}
+                        {t('projects.role.headcountInline', { count: r.headcount })}
                       </Text>
                     </Stack>
                   </Surface>

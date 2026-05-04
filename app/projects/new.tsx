@@ -99,7 +99,9 @@ export default function NewProjectScreen() {
     setSubmitting(true);
     try {
       const created = await createProject(parsed.data);
-      router.replace({ pathname: '/projects/[id]', params: { id: created.id } } as never);
+      // Step 1 → Step 2 (Logistics). The detail view ([id]/index.tsx) is no
+      // longer the wizard exit; it's the read view + DRAFT re-entry hub.
+      router.replace({ pathname: '/projects/[id]/logistics', params: { id: created.id } } as never);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('projects.new.errors.generic'));
     } finally {
