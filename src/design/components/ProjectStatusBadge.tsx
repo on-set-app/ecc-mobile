@@ -7,9 +7,17 @@ import { space } from '../tokens';
 import { Text } from './Text';
 
 // =============================================================================
-// ProjectStatusBadge — small pill, status-colored. One source of truth for
-// "what colour is this project status" so producer dashboard, project
-// detail header, and (future) admin queue all stay consistent.
+// ProjectStatusBadge — neutral pill with status-tinted icon + label.
+// -----------------------------------------------------------------------------
+// Single source of truth for "what does this status look like" across:
+//   - producer dashboard list
+//   - project detail hero
+//   - admin moderation queue (future)
+//
+// Design: neutral glass surface, status-tinted icon glyph + label (the icon
+// + the colored ink is sufficient state encoding; we tried adding a gold
+// underbar for active states and it read as an unexplained underline, so
+// it was removed).
 // =============================================================================
 
 interface Props {
@@ -17,30 +25,34 @@ interface Props {
   readonly size?: 'sm' | 'md';
 }
 
+interface Palette {
+  ink: string;
+  /** Glyph rendered before the label. Single Unicode codepoint, RTL-safe. */
+  icon: string;
+}
+
 export function ProjectStatusBadge({ status, size = 'sm' }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
 
-  // Map status → a {bg, ink, dot} triple drawn from the existing token system.
-  // We don't introduce a new color for each status — instead reuse the
-  // semantic tokens that already pass WCAG AA.
-  const palette = (() => {
+  const palette = ((): Palette => {
     switch (status) {
       case 'DRAFT':
-        return { bg: theme.glass, ink: theme.text.secondary, dot: theme.text.tertiary };
+        return { ink: theme.text.secondary, icon: '◷' };
       case 'PENDING_REVIEW':
-        return { bg: theme.accentSoft, ink: theme.accent, dot: theme.accent };
+        return { ink: theme.accent, icon: '⌛' };
       case 'PUBLISHED':
-        return { bg: theme.glass, ink: theme.verified, dot: theme.verified };
+        return { ink: theme.verified, icon: '✓' };
       case 'CLOSED':
-        return { bg: theme.glass, ink: theme.text.tertiary, dot: theme.text.tertiary };
+        return { ink: theme.text.tertiary, icon: '✕' };
       case 'REJECTED':
-        return { bg: theme.glass, ink: theme.danger, dot: theme.danger };
+        return { ink: theme.danger, icon: '!' };
     }
   })();
 
   const padV = size === 'md' ? space[2] : 4;
   const padH = size === 'md' ? space[3] : space[2];
+  const iconSize = size === 'md' ? 13 : 11;
 
   return (
     <View
@@ -48,7 +60,7 @@ export function ProjectStatusBadge({ status, size = 'sm' }: Props) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        backgroundColor: palette.bg,
+        backgroundColor: theme.glass,
         borderRadius: 999,
         paddingVertical: padV,
         paddingHorizontal: padH,
@@ -57,17 +69,18 @@ export function ProjectStatusBadge({ status, size = 'sm' }: Props) {
         alignSelf: 'flex-start',
       }}
     >
-      <View
-        style={{
-          width: 6,
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: palette.dot,
-        }}
-      />
+      <Text
+        variant="caption"
+        weight="700"
+        compact
+        style={{ color: palette.ink, fontSize: iconSize, lineHeight: iconSize }}
+      >
+        {palette.icon}
+      </Text>
       <Text
         variant="caption"
         weight="600"
+        compact
         style={{ color: palette.ink, letterSpacing: 0.4 }}
       >
         {t(`projects.status.${status}`).toUpperCase()}

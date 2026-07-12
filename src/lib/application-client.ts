@@ -1,0 +1,91 @@
+import type {
+  ApplicationListResult,
+  ApplicationView,
+  CreateApplicationInput,
+  ListProjectApplicationsQuery,
+} from '../shared/dto/application';
+import { apiRequest } from './api';
+
+// =============================================================================
+// Application client SDK (Sprint 4).
+// -----------------------------------------------------------------------------
+// Talent + producer surfaces are split by role; both share the
+// /v1/applications base path and authenticate via the existing access token.
+// Errors map to ApiError.code:
+//   APPLICATION_EXISTS         (409) — already applied to this role
+//   APPLICATION_NOT_ALLOWED    (403) — role closed / project not published
+//                                       / talent profile hidden / media not owned
+//   PROJECT_NOT_FOUND / 404    — wrong project (or producer doesn't own it)
+// =============================================================================
+
+// ----- Talent surface --------------------------------------------------------
+
+export function applyToRole(
+  roleId: string,
+  input: CreateApplicationInput,
+): Promise<ApplicationView> {
+  return apiRequest<ApplicationView>(
+    `/roles/${encodeURIComponent(roleId)}/applications`,
+    {
+      method: 'POST',
+      body: input,
+    },
+  );
+}
+
+export function listOwnApplications(
+  query: { cursor?: string; limit?: number } = {},
+): Promise<ApplicationListResult> {
+  const search = new URLSearchParams();
+  if (query.cursor) search.set('cursor', query.cursor);
+  if (query.limit !== undefined) search.set('limit', String(query.limit));
+  const qs = search.toString();
+  return apiRequest<ApplicationListResult>(
+    `/applications/me${qs ? `?${qs}` : ''}`,
+    { method: 'GET' },
+  );
+}
+
+export function withdrawApplication(id: string): Promise<ApplicationView> {
+  return apiRequest<ApplicationView>(
+    `/applications/${encodeURIComponent(id)}/withdraw`,
+    { method: 'POST' },
+  );
+}
+
+// ----- Producer surface ------------------------------------------------------
+
+export function listProjectApplications(
+  projectId: string,
+  query: ListProjectApplicationsQuery = { limit: 20 },
+): Promise<ApplicationListResult> {
+  const search = new URLSearchParams();
+  if (query.folder) search.set('folder', query.folder);
+  if (query.cursor) search.set('cursor', query.cursor);
+  search.set('limit', String(query.limit));
+  return apiRequest<ApplicationListResult>(
+    `/projects/${encodeURIComponent(projectId)}/applications?${search.toString()}`,
+    { method: 'GET' },
+  );
+}
+
+export function getApplication(id: string): Promise<ApplicationView> {
+  return apiRequest<ApplicationView>(
+    `/applications/${encodeURIComponent(id)}`,
+    { method: 'GET' },
+  );
+}
+
+export function shortlistApplication(id: string): Promise<ApplicationView> {
+  return apiRequest<ApplicationView>(
+    `/applications/${encodeURIComponent(id)}/shortlist`,
+    { method: 'POST' },
+  );
+}
+
+export function rejectApplication(id: string): Promise<ApplicationView> {
+  return apiRequest<ApplicationView>(
+    `/applications/${encodeURIComponent(id)}/reject`,
+    { method: 'POST' },
+  );
+}

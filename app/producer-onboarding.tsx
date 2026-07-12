@@ -25,6 +25,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { createProducerProfile } from '@/src/lib/producer-client';
+import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { CreateProducerProfileInput } from '@/src/shared/dto/producer';
 import {
   ProducerCompanyTypeValues,
@@ -36,7 +37,7 @@ import {
   MajorCities,
   type EgyptGovernorate,
 } from '@/src/shared/taxonomy/egypt';
-import { markProfilePresent } from '@/src/store/session';
+import { clearSession, markProfilePresent } from '@/src/store/session';
 
 // Three slim steps — was five. Identity + Location + Website collapse into
 // one "profile" step (related fields, single intent: "tell us about you").
@@ -113,9 +114,16 @@ export default function ProducerOnboardingScreen() {
     if (stepIdx < STEPS.length - 1) setStepIdx(stepIdx + 1);
   };
 
-  const goBack = () => {
-    if (stepIdx === 0) router.back();
-    else setStepIdx(stepIdx - 1);
+  const goBack = async () => {
+    if (stepIdx > 0) {
+      setStepIdx(stepIdx - 1);
+      return;
+    }
+    // Same pattern as talent-onboarding: from step 1 the only "out" is
+    // to sign out + restart. Naive router.back() lands on /auth/phone
+    // (login) which is wrong — the user is already authenticated.
+    await clearSession();
+    router.replace('/role-splash');
   };
 
   const submit = async () => {
@@ -130,7 +138,7 @@ export default function ProducerOnboardingScreen() {
     };
     const parsed = CreateProducerProfileInput.safeParse(payload);
     if (!parsed.success) {
-      toast.showErrors(parsed.error.issues.map((i) => i.message));
+      toast.showErrors(formatZodIssues(parsed.error.issues, t));
       return;
     }
     setSubmitting(true);
@@ -165,9 +173,16 @@ export default function ProducerOnboardingScreen() {
       >
         <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Pressable onPress={goBack} hitSlop={12}>
+            <Pressable
+              onPress={goBack}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={
+                stepIdx === 0 ? t('common.signOut') : t('common.back')
+              }
+            >
               <Text variant="label" tone="secondary">
-                {t('common.back')}
+                {stepIdx === 0 ? t('common.signOut') : t('common.back')}
               </Text>
             </Pressable>
             <Text variant="caption" tone="tertiary">

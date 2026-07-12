@@ -39,18 +39,20 @@ export default function TabLayout() {
         },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: t('tabs.profile'),
-          tabBarAccessibilityLabel: t('tabs.profile'),
-          tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.fill" color={color} />,
-        }}
-      />
-      {/* Producers see Projects (their casting calls); talents still see
-          Explore (the "Discovery, soon" placeholder for the future feed).
+      {/* Tab order, LTR: [Explore | Applications | Profile] for talent,
+          [Projects | Profile] for producer. RN auto-flips the order in
+          RTL via I18nManager.isRTL so we don't reverse manually here.
           The non-active tab is hidden by setting tabBarItemStyle.display
           rather than unmounted, so direct deep-links keep working. */}
+      <Tabs.Screen
+        name="explore"
+        options={{
+          title: t('tabs.explore'),
+          tabBarAccessibilityLabel: t('tabs.explore'),
+          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="paperplane.fill" color={color} />,
+        }}
+      />
       <Tabs.Screen
         name="projects"
         options={{
@@ -60,13 +62,69 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="film.fill" color={color} />,
         }}
       />
+      {/* Talent Search Sprint: producer-only Discover tab. Hidden for talent
+          via tabBarItemStyle (kept registered so direct deep-links resolve). */}
       <Tabs.Screen
-        name="explore"
+        name="discover"
         options={{
-          title: t('tabs.explore'),
-          tabBarAccessibilityLabel: t('tabs.explore'),
+          title: t('tabs.discover', { defaultValue: 'Discover' }),
+          tabBarAccessibilityLabel: t('tabs.discover', { defaultValue: 'Discover' }),
+          tabBarItemStyle: isProducer ? undefined : { display: 'none' },
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={26} name="magnifyingglass" color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="applications"
+        options={{
+          title: t('applications.tabTitle'),
+          tabBarAccessibilityLabel: t('applications.tabTitle'),
           tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
-          tabBarIcon: ({ color }) => <IconSymbol size={26} name="paperplane.fill" color={color} />,
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={26} name="checkmark.seal.fill" color={color} />
+          ),
+        }}
+      />
+      {/* Sprint 6 polish: Bookings tab — producer only. Talents see their
+          BOOKED applications inline on the Applications tab so this tab is
+          hidden for them. Producer's standalone bookings dashboard with
+          active / completed / cancelled folders. */}
+      <Tabs.Screen
+        name="bookings"
+        options={{
+          title: t('bookings.tabTitle', { defaultValue: 'Bookings' }),
+          tabBarAccessibilityLabel: t('bookings.tabTitle', {
+            defaultValue: 'Bookings',
+          }),
+          tabBarItemStyle: isProducer ? undefined : { display: 'none' },
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={26} name="calendar.badge.checkmark" color={color} />
+          ),
+        }}
+      />
+      {/* Sprint 6: Messages tab — visible to BOTH roles. Talent + producer
+          share the same inbox surface; rows are filtered server-side by
+          participant. Order: between content-tabs and Profile so the
+          icon sits where users instinctively expect a chat icon. */}
+      <Tabs.Screen
+        name="messages"
+        options={{
+          title: t('messaging.title', { defaultValue: 'Messages' }),
+          tabBarAccessibilityLabel: t('messaging.title', {
+            defaultValue: 'Messages',
+          }),
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={26} name="bubble.left.fill" color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: t('tabs.profile'),
+          tabBarAccessibilityLabel: t('tabs.profile'),
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.fill" color={color} />,
         }}
       />
     </Tabs>

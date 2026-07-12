@@ -175,22 +175,50 @@ export const color = {
 // are reserved for the single hero moment per screen. h1 (32) for screen
 // titles. Everything below stays modest so the hero earns attention.
 // =============================================================================
+// Cairo is a Google Font that ships full Latin + Arabic glyphs in a single
+// typeface. We use it for both locales to guarantee identical letter spacing,
+// line height, and weight rendering across EN and AR — eliminating the
+// font-mismatch baseline drift that hit us on the phone screen.
+//
+// On iOS each weight is a separate asset (Cairo_400Regular, Cairo_500Medium,
+// Cairo_600SemiBold, Cairo_700Bold). On Android the system can resolve weights
+// from a single family name + numeric `fontWeight`, but we use the explicit
+// asset name for cross-platform parity.
+export const cairoFontByWeight = {
+  '400': 'Cairo_400Regular',
+  '500': 'Cairo_500Medium',
+  '600': 'Cairo_600SemiBold',
+  '700': 'Cairo_700Bold',
+} as const;
+export type CairoWeight = keyof typeof cairoFontByWeight;
+
 export const typography = {
   ar: { family: 'Cairo', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },
-  en: { family: 'InterTight', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },
+  en: { family: 'Cairo', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },
+  // Cairo has notably tall ascenders + extended Arabic glyphs (نقاط above
+  // letters like ت / ث / ن). RN's text-box uses lineHeight to bound
+  // rendering; if lineHeight ≤ fontSize * ~1.18, those ascenders clip at
+  // the top in BOTH languages (the user reported "Mario Sobny" cut at the
+  // top, and the same applies to AR ascenders).
+  //
+  // Cairo-safe minimums:
+  //   - Headings   ≥ 1.25 × fontSize
+  //   - Body+below ≥ 1.40 × fontSize
+  // We also pad headings slightly more so dense Arabic compositions don't
+  // visually collide with the next line.
   scale: {
     // Hero — for emotional or identity-forming moments only (role splash, profile name).
-    displayLg: { size: 64, lineHeight: 64, letterSpacing: -2.0, weight: '700' as const },
+    displayLg: { size: 64, lineHeight: 80, letterSpacing: -2.0, weight: '700' as const },
     // Confident screen-level header — onboarding slides, primary CTAs context.
-    display: { size: 48, lineHeight: 52, letterSpacing: -1.4, weight: '700' as const },
+    display: { size: 48, lineHeight: 60, letterSpacing: -1.4, weight: '700' as const },
     // Section heads when needed — kept slightly smaller than display to preserve hierarchy.
-    h1: { size: 32, lineHeight: 36, letterSpacing: -0.8, weight: '600' as const },
-    h2: { size: 22, lineHeight: 28, letterSpacing: -0.4, weight: '600' as const },
-    h3: { size: 18, lineHeight: 24, letterSpacing: -0.2, weight: '600' as const },
+    h1: { size: 32, lineHeight: 42, letterSpacing: -0.8, weight: '600' as const },
+    h2: { size: 22, lineHeight: 30, letterSpacing: -0.4, weight: '600' as const },
+    h3: { size: 18, lineHeight: 26, letterSpacing: -0.2, weight: '600' as const },
     body: { size: 16, lineHeight: 24, letterSpacing: 0.0, weight: '400' as const },
-    bodySm: { size: 14, lineHeight: 20, letterSpacing: 0.0, weight: '400' as const },
-    label: { size: 13, lineHeight: 18, letterSpacing: 0.2, weight: '500' as const },
-    caption: { size: 12, lineHeight: 16, letterSpacing: 0.2, weight: '500' as const },
+    bodySm: { size: 14, lineHeight: 22, letterSpacing: 0.0, weight: '400' as const },
+    label: { size: 13, lineHeight: 20, letterSpacing: 0.2, weight: '500' as const },
+    caption: { size: 12, lineHeight: 18, letterSpacing: 0.2, weight: '500' as const },
   },
 } as const;
 

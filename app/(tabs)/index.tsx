@@ -23,7 +23,8 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { applyRtlForLocale, type AppLocale } from '@/src/i18n';
+import { applyRtlAndMaybeReload, type AppLocale } from '@/src/i18n';
+import { forwardArrow } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
@@ -50,10 +51,14 @@ export default function ProfileScreen() {
   const session = useSession();
   const router = useRouter();
 
-  const toggleLanguage = () => {
+  const toggleLanguage = async () => {
     const next: AppLocale = i18n.language === 'en' ? 'ar' : 'en';
-    i18n.changeLanguage(next);
-    applyRtlForLocale(next);
+    await i18n.changeLanguage(next);
+    // Bridge-level RTL flip + JS reload (when direction changed) — without
+    // the reload, Yoga keeps the previous layout direction even though the
+    // text content updates. The helper handles both Expo Go (DevSettings)
+    // and production (expo-updates) environments.
+    await applyRtlAndMaybeReload(next);
   };
 
   const onSignOut = async () => {
@@ -82,11 +87,14 @@ export default function ProfileScreen() {
         <Text variant="label" tone="tertiary">
           {t('profile.header')}
         </Text>
-        <Pressable onPress={toggleLanguage} hitSlop={12}>
+        {/* Language toggle hidden for now — surfaces in Settings later
+            once we have a stable settings screen. The handler is kept
+            so future re-enabling is one line. */}
+        {/* <Pressable onPress={toggleLanguage} hitSlop={12}>
           <Text variant="label" tone="secondary">
             {t('locale.toggle')}
           </Text>
-        </Pressable>
+        </Pressable> */}
       </View>
 
       {isProducer ? (
@@ -215,7 +223,7 @@ function TalentBody({
       <CompletenessHint profile={profile} onPress={onUpload} />
 
       {profile.bio ? (
-        <Surface padding={5} radiusKey="lg">
+        <Surface padding={5} radiusKey="lg" variant="solid">
           <Text variant="body" tone="primary">
             {profile.bio}
           </Text>
@@ -245,7 +253,7 @@ function TalentBody({
       </Pressable>
 
       {showDetails ? (
-        <Surface padding={5} radiusKey="lg">
+        <Surface padding={5} radiusKey="lg" variant="solid">
           <Stack gap={4}>
             <DetailGroup
               label={t('profile.sections.categories')}
@@ -433,7 +441,7 @@ function ProducerBody({
       </Pressable>
 
       {showDetails ? (
-        <Surface padding={5} radiusKey="lg">
+        <Surface padding={5} radiusKey="lg" variant="solid">
           <Stack gap={4}>
             {profile.website ? (
               <DetailRow label={t('profile.producer.website')} value={profile.website} />
@@ -550,7 +558,7 @@ function VerifiedDot({ label }: { label: string }) {
 function VoiceSampleStrip({ samples }: { samples: readonly VoiceSample[] }) {
   const { t } = useTranslation();
   return (
-    <Surface padding={4} radiusKey="lg">
+    <Surface padding={4} radiusKey="lg" variant="solid">
       <Stack gap={3}>
         <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
           {t('voice.sectionLabel').toUpperCase()}
@@ -590,15 +598,17 @@ function VerificationCard({
   latest: VerificationView | null;
   onPress: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
+  // RTL-aware "go to" affordance — forwardArrow returns '→' in EN, '←' in AR.
+  const arrow = forwardArrow(i18n.language === 'en' ? 'en' : 'ar');
 
   if (verified) return null;
 
   // Pending: show status, not actionable (admin must act).
   if (latest?.status === 'PENDING') {
     return (
-      <Surface padding={4} radiusKey="md">
+      <Surface padding={4} radiusKey="md" variant="solid">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
             <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
@@ -618,7 +628,7 @@ function VerificationCard({
   if (latest?.status === 'REJECTED') {
     return (
       <Pressable onPress={onPress}>
-        <Surface padding={4} radiusKey="md">
+        <Surface padding={4} radiusKey="md" variant="solid">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
             <View style={{ flex: 1 }}>
               <Text variant="caption" tone="danger" weight="600" style={{ letterSpacing: 0.6 }}>
@@ -634,8 +644,16 @@ function VerificationCard({
                 </Text>
               ) : null}
             </View>
-            <Text variant="h2" tone="accent" weight="700" style={{ color: theme.accent }}>
-              →
+            <Text
+              variant="h2"
+              tone="accent"
+              weight="700"
+              // Override lineHeight to match the sibling body (24) so the
+              // arrow glyph sits on the same baseline as the label column.
+              // Without this, h2's default lh of 30 floats the arrow up.
+              style={{ color: theme.accent, lineHeight: 24 }}
+            >
+              {arrow}
             </Text>
           </View>
         </Surface>
@@ -646,7 +664,7 @@ function VerificationCard({
   // Default (no submission yet): primary CTA to verify.
   return (
     <Pressable onPress={onPress}>
-      <Surface padding={4} radiusKey="md">
+      <Surface padding={4} radiusKey="md" variant="solid">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
             <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
@@ -660,8 +678,13 @@ function VerificationCard({
               {t('verification.verifyHint')}
             </Text>
           </View>
-          <Text variant="h2" tone="accent" weight="700" style={{ color: theme.accent }}>
-            →
+          <Text
+            variant="h2"
+            tone="accent"
+            weight="700"
+            style={{ color: theme.accent, lineHeight: 24 }}
+          >
+            {arrow}
           </Text>
         </View>
       </Surface>
@@ -695,15 +718,17 @@ function CompletenessHint({
   profile: TalentPublicView;
   onPress: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
+  // RTL-aware "go to" arrow.
+  const arrow = forwardArrow(i18n.language === 'en' ? 'en' : 'ar');
   if (profile.completeness >= 100) return null;
   const next = pickNextStep(profile);
   if (!next) return null;
 
   return (
     <Pressable onPress={onPress}>
-      <Surface padding={4} radiusKey="md">
+      <Surface padding={4} radiusKey="md" variant="solid">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
             <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
@@ -714,8 +739,13 @@ function CompletenessHint({
               {t(`profile.completenessHint.${next}`)}
             </Text>
           </View>
-          <Text variant="h2" tone="accent" weight="700" style={{ color: theme.accent }}>
-            →
+          <Text
+            variant="h2"
+            tone="accent"
+            weight="700"
+            style={{ color: theme.accent, lineHeight: 24 }}
+          >
+            {arrow}
           </Text>
         </View>
       </Surface>

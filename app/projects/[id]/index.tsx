@@ -5,29 +5,39 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  StyleSheet,
   View,
 } from 'react-native';
 
 import {
   Button,
   GlassBackdrop,
+  ProgressBar,
   ProjectStatusBadge,
   Stack,
   Surface,
+  Tag,
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
+import { backChevron, rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
 // Project detail — read view + DRAFT re-entry hub.
-//   Sprint 1: read all the project fields, surface REJECTED reason.
-//   Sprint 2: when status === 'DRAFT', expose two re-entry CTAs that take
-//             the producer back into the wizard mid-flow (logistics + roles).
-// Submit + close still land in Sprints 3 + 4.
+// -----------------------------------------------------------------------------
+// Layout (top → bottom), refined per refinement-pass-2026-05-04.md:
+//   1. Nav row              — back (chevron + label), no badge here (promoted to hero)
+//   2. Hero                  — title (display) + status badge (size=md) + type/location/date chips
+//   3. REJECTED banner       — only if status === REJECTED, danger-tinted Surface
+//   4. DRAFT progress        — checklist + ProgressBar + full-width COLUMN of re-entry CTAs
+//                              (was: side-by-side half-width that clipped "Edit dates & location")
+//   5. Roles section         — header with count + role rows (rich, with status-aware metadata)
+//                              + empty state when no roles
+//   6. Description section   — demoted below roles; producer needs structure first, copy second
 // =============================================================================
 
 type Load =
@@ -35,9 +45,42 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; project: ProjectView };
 
+// -----------------------------------------------------------------------------
+// Date formatting — display the YYYY-MM-DD portion directly to avoid TZ drift.
+// `new Date(iso).toLocaleDateString()` shifts by the local UTC offset (a Cairo
+// producer who entered 2027-04-15 would see 2027-04-15 or 04-16 depending on
+// the moment). We render what they typed — no surprises.
+// -----------------------------------------------------------------------------
+function formatDateRange(
+  start: string | null,
+  end: string | null,
+  locale: 'en' | 'ar',
+): string | null {
+  if (!start && !end) return null;
+  const fmt = (iso: string) => {
+    const ymd = iso.slice(0, 10);
+    const [y, m, d] = ymd.split('-').map(Number);
+    if (!y || !m || !d) return ymd;
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return date.toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  };
+  // RTL-aware separator — '→' in EN, '←' in AR — so the date range reads
+  // "from … to" in the correct direction in both languages.
+  const arrow = rangeSeparator(locale);
+  if (start && end) return `${fmt(start)}  ${arrow}  ${fmt(end)}`;
+  if (start) return `${fmt(start)} ${arrow}`;
+  return `${arrow} ${fmt(end!)}`;
+}
+
 export default function ProjectDetailScreen() {
-  const { t } = useTranslation();
-  const theme = useTheme();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(lang);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -107,67 +150,85 @@ export default function ProjectDetailScreen() {
   const locationLabel = project.city
     ? `${project.city}, ${project.governorate}`
     : project.governorate;
+  const dateRange = formatDateRange(project.shootStart, project.shootEnd, lang);
+
+  // DRAFT completion checklist — one line per major section. Used to drive
+  // both the ProgressBar value and the inline "X of Y complete" caption.
+  const draftSteps = [
+    { key: 'identity', done: true },
+    { key: 'logistics', done: Boolean(project.shootStart && project.shootEnd) },
+    { key: 'roles', done: project.roles.length > 0 },
+  ];
+  const completedCount = draftSteps.filter((s) => s.done).length;
 
   return (
     <GlassBackdrop>
+      {/* Nav row — back affordance only. Status moved to the hero. */}
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
           paddingHorizontal: space[5],
           paddingTop: space[2],
           paddingBottom: space[3],
         }}
       >
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
+        >
+          <Text variant="label" tone="secondary">
+            {backChevron(lang)}
+          </Text>
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>
         </Pressable>
-        <ProjectStatusBadge status={project.status} />
       </View>
 
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
       >
         <Stack gap={5}>
-          <Stack gap={2}>
+          {/* HERO — title, status, type chip, location chip, date chip. */}
+          <Stack gap={3}>
             <Text variant="display" tone="primary">
               {project.title}
             </Text>
-            <View style={{ height: space[1] }} />
-            <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-              {t(`projects.types.${project.type}`).toUpperCase()} · {locationLabel.toUpperCase()}
-            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+              <ProjectStatusBadge status={project.status} size="md" />
+              <Tag label={t(`projects.types.${project.type}`)} />
+              <Tag label={locationLabel} icon="📍" />
+              {dateRange ? <Tag label={dateRange} icon="📅" /> : null}
+            </View>
           </Stack>
 
-          {project.status === 'REJECTED' && project.rejectionReason ? (
-            <Surface padding={4} radiusKey="md">
-              <Stack gap={2}>
-                <Text variant="caption" tone="danger" weight="600" style={{ letterSpacing: 0.6 }}>
+          {/* REJECTED banner — danger-tinted, surfaces the moderator's reason
+              + a primary CTA that re-enters the wizard at logistics so the
+              producer can patch (which auto-bumps to DRAFT server-side).
+              The rejection metadata clears on the next save. */}
+          {project.status === 'REJECTED' ? (
+            <Surface padding={4} radiusKey="md" variant="solid">
+              <Stack gap={3}>
+                <Text
+                  variant="caption"
+                  tone="danger"
+                  weight="600"
+                  style={{ letterSpacing: 0.6 }}
+                >
                   {t('projects.detail.rejectedLabel').toUpperCase()}
                 </Text>
-                <Text variant="body" tone="primary">
-                  {project.rejectionReason}
-                </Text>
-              </Stack>
-            </Surface>
-          ) : null}
-
-          <Surface padding={5} radiusKey="lg">
-            <Text variant="body" tone="primary">
-              {project.description}
-            </Text>
-          </Surface>
-
-          {/* DRAFT re-entry — quick links back into the wizard mid-flow. */}
-          {project.status === 'DRAFT' ? (
-            <Stack direction="row" gap={3}>
-              <View style={{ flex: 1 }}>
+                {project.rejectionReason ? (
+                  <Text variant="body" tone="primary">
+                    {project.rejectionReason}
+                  </Text>
+                ) : null}
                 <Button
-                  label={t('projects.detail.draftReentry.editLogistics')}
-                  variant="secondary"
+                  label={t('projects.detail.resubmitCta')}
+                  variant="primary"
                   size="md"
                   fullWidth
                   onPress={() =>
@@ -177,13 +238,119 @@ export default function ProjectDetailScreen() {
                     } as never)
                   }
                 />
-              </View>
-              <View style={{ flex: 1 }}>
+              </Stack>
+            </Surface>
+          ) : null}
+
+          {/* PENDING_REVIEW notice — read-only status indicator. */}
+          {project.status === 'PENDING_REVIEW' ? (
+            <Surface padding={4} radiusKey="md" variant="solid">
+              <Stack gap={2}>
+                <Text
+                  variant="caption"
+                  tone="accent"
+                  weight="600"
+                  style={{ letterSpacing: 0.6 }}
+                >
+                  {t('projects.detail.pendingReviewLabel').toUpperCase()}
+                </Text>
+                <Text variant="body" tone="primary">
+                  {t('projects.detail.pendingReviewBody')}
+                </Text>
+              </Stack>
+            </Surface>
+          ) : null}
+
+          {/* PUBLISHED notice + applications CTA — surface the unlock so the
+              producer knows talent search is now available, and give a one-tap
+              path into the applications review surface. */}
+          {project.status === 'PUBLISHED' ? (
+            <Surface padding={4} radiusKey="md" variant="solid">
+              <Stack gap={3}>
+                <Text
+                  variant="caption"
+                  tone="accent"
+                  weight="600"
+                  style={{ letterSpacing: 0.6 }}
+                >
+                  {t('projects.detail.publishedLabel').toUpperCase()}
+                </Text>
+                <Text variant="body" tone="primary">
+                  {t('projects.detail.publishedBody')}
+                </Text>
                 <Button
-                  label={t('projects.detail.draftReentry.manageRoles')}
-                  variant="secondary"
+                  label={t('applications.tabTitle')}
+                  variant="primary"
                   size="md"
                   fullWidth
+                  onPress={() =>
+                    router.push({
+                      pathname: '/projects/[id]/applications',
+                      params: { id: project.id },
+                    } as never)
+                  }
+                />
+              </Stack>
+            </Surface>
+          ) : null}
+
+          {/* DRAFT explicit checklist (P2.3, Airbnb pattern).
+              Replaces the previous progress bar with tappable rows that
+              honestly say what's done (✓) and what's missing (◌). Tap a
+              row to jump directly to the matching step. The Submit CTA
+              only appears when every step is checked. */}
+          {project.status === 'DRAFT' ? (
+            <Surface padding={4} radiusKey="lg" variant="solid">
+              <Stack gap={4}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    variant="caption"
+                    tone="tertiary"
+                    weight="600"
+                    style={{ letterSpacing: 0.6 }}
+                  >
+                    {t('projects.detail.draftProgressLabel').toUpperCase()}
+                  </Text>
+                  <Text variant="caption" tone="secondary" weight="600">
+                    {t('projects.detail.draftCompletion', {
+                      completed: completedCount,
+                      total: draftSteps.length,
+                    })}
+                  </Text>
+                </View>
+                <ChecklistRow
+                  done={true}
+                  label={t('projects.review.sectionIdentity')}
+                  hint={project.title}
+                  onPress={() => {
+                    /* Identity edit (re-running step 1) lands in Sprint 4 — for
+                       now the row is informational. */
+                  }}
+                  disabled
+                />
+                <ChecklistRow
+                  done={Boolean(project.shootStart && project.shootEnd)}
+                  label={t('projects.detail.draftReentry.editLogistics')}
+                  hint={dateRange ?? t('projects.detail.tbd')}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/projects/[id]/logistics',
+                      params: { id: project.id },
+                    } as never)
+                  }
+                />
+                <ChecklistRow
+                  done={project.roles.length > 0}
+                  label={t('projects.detail.draftReentry.manageRoles')}
+                  hint={t('projects.detail.rolesLabel', {
+                    count: project.roles.length,
+                  })}
                   onPress={() =>
                     router.push({
                       pathname: '/projects/[id]/roles',
@@ -191,58 +358,121 @@ export default function ProjectDetailScreen() {
                     } as never)
                   }
                 />
-              </View>
-            </Stack>
-          ) : null}
-
-          {project.shootStart || project.shootEnd ? (
-            <Surface padding={4} radiusKey="md">
-              <Stack gap={1}>
-                <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-                  {t('projects.detail.shootDatesLabel').toUpperCase()}
-                </Text>
-                <Text variant="body" tone="primary">
-                  {/* Display the YYYY-MM-DD portion directly to avoid TZ
-                      drift — `new Date(iso).toLocaleDateString()` shifts by
-                      the local UTC offset (a Cairo producer who entered
-                      2027-04-15 would otherwise see 2027-04-15 or 04-16
-                      depending on the moment). The producer entered a
-                      calendar date; the display should match it. */}
-                  {project.shootStart ? project.shootStart.slice(0, 10) : t('projects.detail.tbd')}
-                  {' → '}
-                  {project.shootEnd ? project.shootEnd.slice(0, 10) : t('projects.detail.tbd')}
-                </Text>
+                <Stack gap={2}>
+                  {/* Submit CTA — primary, only enabled when the DRAFT is
+                      complete (≥1 role + shoot dates set). Server-side
+                      guards still enforce these invariants; pre-empting
+                      here gives a more responsive UX (no round-trip just
+                      to learn the project is incomplete). */}
+                  {completedCount === draftSteps.length ? (
+                    <Button
+                      label={t('projects.detail.submitCta')}
+                      variant="primary"
+                      size="md"
+                      fullWidth
+                      onPress={() =>
+                        router.push({
+                          pathname: '/projects/[id]/review',
+                          params: { id: project.id },
+                        } as never)
+                      }
+                    />
+                  ) : null}
+                </Stack>
               </Stack>
             </Surface>
           ) : null}
 
+          {/* ROLES — rich rows + empty state. */}
           <Stack gap={3}>
-            <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-              {t('projects.detail.rolesLabel', { count: project.roles.length }).toUpperCase()}
+            <Text
+              variant="caption"
+              tone="tertiary"
+              weight="600"
+              style={{ letterSpacing: 0.6 }}
+            >
+              {t('projects.detail.rolesLabel', {
+                count: project.roles.length,
+              }).toUpperCase()}
             </Text>
             {project.roles.length === 0 ? (
-              <Surface padding={4} radiusKey="md">
-                <Stack gap={1}>
+              <Surface padding={4} radiusKey="md" variant="solid">
+                <Stack gap={2}>
                   <Text variant="body" tone="primary" weight="600">
                     {t('projects.detail.noRolesTitle')}
                   </Text>
                   <Text variant="caption" tone="secondary">
                     {t('projects.detail.noRolesHint')}
                   </Text>
+                  {project.status === 'DRAFT' ? (
+                    <Button
+                      label={t('projects.detail.draftReentry.manageRoles')}
+                      variant="secondary"
+                      size="sm"
+                      onPress={() =>
+                        router.push({
+                          pathname: '/projects/[id]/roles',
+                          params: { id: project.id },
+                        } as never)
+                      }
+                    />
+                  ) : null}
                 </Stack>
               </Surface>
             ) : (
               <Stack gap={2}>
                 {project.roles.map((r) => (
-                  <Surface key={r.id} padding={4} radiusKey="md">
-                    <Stack gap={1}>
-                      <Text variant="h3" tone="primary" weight="600">
-                        {r.title}
-                      </Text>
+                  <Surface key={r.id} padding={4} radiusKey="md" variant="solid">
+                    <Stack gap={2}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: space[2],
+                        }}
+                      >
+                        <Text
+                          variant="h3"
+                          tone="primary"
+                          weight="600"
+                          numberOfLines={1}
+                          style={{ flex: 1 }}
+                        >
+                          {r.title}
+                        </Text>
+                        {r.payStatus === 'PAID' ? (
+                          <Tag
+                            tone="accent"
+                            label={
+                              r.payAmountEgp !== null
+                                ? new Intl.NumberFormat('en-EG', {
+                                    style: 'currency',
+                                    currency: 'EGP',
+                                    maximumFractionDigits: 0,
+                                  }).format(r.payAmountEgp)
+                                : 'PAID'
+                            }
+                          />
+                        ) : (
+                          <Tag
+                            label={t(`projects.role.payOptions.${r.payStatus}`, {
+                              defaultValue: r.payStatus,
+                            })}
+                          />
+                        )}
+                      </View>
                       <Text variant="caption" tone="secondary">
-                        {t(`projects.role.categoryOptions.${r.category}`)}
-                        {' · '}
-                        {t('projects.role.headcountInline', { count: r.headcount })}
+                        {[
+                          t(`projects.role.categoryOptions.${r.category}`),
+                          t('projects.role.headcountInline', { count: r.headcount }),
+                          formatAgeRange(r.ageMin, r.ageMax),
+                          r.gender
+                            ? t(`projects.role.genderOptions.${r.gender}`)
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </Text>
                     </Stack>
                   </Surface>
@@ -250,8 +480,132 @@ export default function ProjectDetailScreen() {
               </Stack>
             )}
           </Stack>
+
+          {/* DESCRIPTION — demoted below roles. Producers want to triage by
+              metadata first; the longform copy is reference, not headline. */}
+          {project.description ? (
+            <Stack gap={3}>
+              <Text
+                variant="caption"
+                tone="tertiary"
+                weight="600"
+                style={{ letterSpacing: 0.6 }}
+              >
+                {t('projects.detail.descriptionLabel', {
+                  defaultValue: 'DESCRIPTION',
+                }).toUpperCase()}
+              </Text>
+              <Surface padding={5} radiusKey="lg" variant="solid">
+                <Text variant="body" tone="primary">
+                  {project.description}
+                </Text>
+              </Surface>
+            </Stack>
+          ) : null}
         </Stack>
       </ScrollView>
     </GlassBackdrop>
   );
+}
+
+// =============================================================================
+// Local primitives — InfoPill / SmallPill / PayPill.
+// -----------------------------------------------------------------------------
+// We don't reuse the design-system Chip here because Chip is a Pressable with
+// glass material — both wrong for static informational chips inside a
+// scrolling Surface tree (BlurView re-renders on every scroll frame on iOS,
+// see refinement-pass-2026-05-04.md §P1.5).
+// =============================================================================
+// =============================================================================
+// ChecklistRow — DRAFT step row, P2.3 (Airbnb "missing fields, honestly").
+// -----------------------------------------------------------------------------
+// One row per step, with a leading state glyph: ✓ for done, ◌ for missing.
+// Tapping the row jumps directly to the matching wizard step. The hint
+// caption shows the actual current value (e.g. the date range, role count)
+// so the producer immediately sees what's there without entering the step.
+// =============================================================================
+function ChecklistRow({
+  done,
+  label,
+  hint,
+  onPress,
+  disabled,
+}: {
+  done: boolean;
+  label: string;
+  hint?: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const theme = useTheme();
+  const { i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        paddingVertical: space[2],
+        opacity: disabled ? 0.7 : 1,
+      }}
+    >
+      <View
+        style={{
+          width: 24,
+          height: 24,
+          borderRadius: 12,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: done ? theme.accentSoft : theme.glass,
+          borderWidth: 1,
+          borderColor: done ? theme.accent : theme.border,
+        }}
+      >
+        <Text
+          variant="caption"
+          weight="700"
+          compact
+          style={{
+            color: done ? theme.accent : theme.text.tertiary,
+            fontSize: 13,
+            lineHeight: 13,
+            textAlign: 'center',
+          }}
+        >
+          {done ? '✓' : '◌'}
+        </Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="body" tone="primary" weight="500" numberOfLines={1}>
+          {label}
+        </Text>
+        {hint ? (
+          <Text variant="caption" tone="secondary" numberOfLines={1}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      {!disabled ? (
+        <Text variant="label" tone="secondary">
+          {lang === 'ar' ? '‹' : '›'}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+// InfoPill / SmallPill / PayPill removed — replaced by the universal
+// `<Tag>` design primitive. See src/design/components/Tag.tsx.
+
+function formatAgeRange(min: number | null, max: number | null): string | null {
+  if (min === null && max === null) return null;
+  if (min !== null && max !== null) return `${min}–${max}`;
+  if (min !== null) return `${min}+`;
+  return `≤ ${max}`;
 }

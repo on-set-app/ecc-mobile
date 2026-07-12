@@ -40,6 +40,49 @@ export const VoiceSample = z.object({
 });
 export type VoiceSample = z.infer<typeof VoiceSample>;
 
+// Producer-side talent search query + paginated result. Filters mirror the
+// backend; row shape is intentionally smaller than TalentPublicView (drops
+// bio / skills / voiceSamples) to keep list rendering cheap.
+export const TalentSearchQuery = z
+  .object({
+    category: z.enum(TalentCategoryValues).optional(),
+    gender: z.enum(GenderValues).optional(),
+    governorate: z.string().trim().min(1).max(80).optional(),
+    ageMin: z.coerce.number().int().min(13).max(99).optional(),
+    ageMax: z.coerce.number().int().min(13).max(99).optional(),
+    openToTravel: z.coerce.boolean().optional(),
+    cursor: z.string().optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .refine(
+    (q) => q.ageMin === undefined || q.ageMax === undefined || q.ageMin <= q.ageMax,
+    { message: 'ageMin must be ≤ ageMax', path: ['ageMin'] },
+  );
+export type TalentSearchQuery = z.infer<typeof TalentSearchQuery>;
+
+export const TalentSearchRow = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  primaryPhotoUrl: z.string().url().nullable(),
+  categories: z.array(z.enum(TalentCategoryValues)),
+  ageBucket: z.string().nullable(),
+  governorate: z.string(),
+  city: z.string().nullable(),
+  heightCm: z.number().int().nullable(),
+  lastActiveBucket: z.enum(['today', 'this_week', 'this_month', 'older']),
+  verified: z.boolean(),
+});
+export type TalentSearchRow = z.infer<typeof TalentSearchRow>;
+
+export const TalentSearchResult = z.object({
+  items: z.array(z.lazy(() => TalentSearchRow)),
+  nextCursor: z.string().nullable(),
+});
+export type TalentSearchResult = {
+  items: TalentSearchRow[];
+  nextCursor: string | null;
+};
+
 export const TalentPublicView = z.object({
   id: z.string(),
   displayName: z.string(),

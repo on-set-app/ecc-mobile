@@ -1,0 +1,142 @@
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+
+import { Stack, Surface, Text } from '@/src/design/components';
+import { space } from '@/src/design/tokens';
+import type { ProductionView } from '@/src/shared/dto/credits';
+
+// =============================================================================
+// ProductionsPanel — producer's verified portfolio.
+// -----------------------------------------------------------------------------
+// One row per Project the producer has run through ECC, summing distinct
+// booked talents within each project. Replaces the "4.8 ★ (12)" rating
+// signal with concrete projects ("Crossroads · Feature · 4 talents booked").
+// =============================================================================
+
+export interface ProductionsPanelProps {
+  productions: ProductionView[];
+  total: number;
+}
+
+export function ProductionsPanel({ productions, total }: ProductionsPanelProps) {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+
+  return (
+    <Surface padding={4} radiusKey="lg" variant="solid">
+      <Stack gap={3}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'baseline',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Text variant="h3" tone="primary" weight="600">
+            {t('profile.productions.title', { defaultValue: 'Productions' })}
+          </Text>
+          {total > 0 ? (
+            <Text variant="caption" tone="tertiary">
+              {t('profile.productions.totalCount', {
+                defaultValue: '{{count}} through ECC',
+                count: total,
+              })}
+            </Text>
+          ) : null}
+        </View>
+
+        {productions.length === 0 ? (
+          <Text variant="body" tone="secondary">
+            {t('profile.productions.empty', {
+              defaultValue: 'New on ECC — no productions yet.',
+            })}
+          </Text>
+        ) : (
+          <Stack gap={3}>
+            {productions.map((production, index) => (
+              <ProductionRow
+                key={production.projectId}
+                production={production}
+                lang={lang}
+                isLast={index === productions.length - 1}
+              />
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    </Surface>
+  );
+}
+
+// -----------------------------------------------------------------------------
+
+function ProductionRow({
+  production,
+  lang,
+  isLast,
+}: {
+  production: ProductionView;
+  lang: 'en' | 'ar';
+  isLast: boolean;
+}) {
+  const { t } = useTranslation();
+  const meta = [
+    t(`projects.types.${production.projectType}`, {
+      defaultValue: production.projectType,
+    }),
+    t('profile.productions.talentCount', {
+      defaultValue: '{{count}} talents booked',
+      count: production.talentCount,
+    }),
+    production.city,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <View
+      style={{
+        paddingBottom: isLast ? 0 : space[3],
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: 'rgba(26, 18, 8, 0.05)',
+        gap: 4,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'baseline',
+          justifyContent: 'space-between',
+          gap: space[3],
+        }}
+      >
+        <Text
+          variant="caption"
+          tone="primary"
+          weight="600"
+          numberOfLines={1}
+          style={{ letterSpacing: 0.6, flex: 1 }}
+        >
+          {production.projectTitle.toUpperCase()}
+        </Text>
+        <Text variant="caption" tone="tertiary" numberOfLines={1}>
+          {formatMonthYear(production.lastCompletedAt, lang)}
+        </Text>
+      </View>
+      <Text variant="body" tone="secondary" numberOfLines={2}>
+        {meta}
+      </Text>
+    </View>
+  );
+}
+
+// -----------------------------------------------------------------------------
+
+function formatMonthYear(iso: string, lang: 'en' | 'ar'): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+    month: 'short',
+    year: 'numeric',
+  });
+}

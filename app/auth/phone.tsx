@@ -83,7 +83,11 @@ export default function PhoneScreen() {
       router.push({ pathname: '/auth/verify', params: { phone: parsed.data.phone } });
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.code === 'OTP_TOO_MANY_ATTEMPTS') {
+        // Rate limit detection: NestJS ThrottlerGuard returns plain HTTP 429
+        // without our domain-error envelope, while OtpService raises
+        // OTP_TOO_MANY_ATTEMPTS for the per-phone counter. Both are "you've
+        // asked too often" UX-wise — share the same toast.
+        if (err.code === 'OTP_TOO_MANY_ATTEMPTS' || err.status === 429) {
           toast.showError(t('auth.errors.tooMany'), { id: 'otp-too-many' });
         } else if (err.status === 0) {
           toast.showError(t('auth.errors.network'), { id: 'auth-network' });
@@ -173,7 +177,14 @@ export default function PhoneScreen() {
             autoComplete="tel"
             // Capped to "+20 " (4) + 11 digits = 15
             maxLength={15}
-            helper={t('auth.phone.helper')}
+            // Live validation hint: while typing, show the helper format
+            // string. Once the user has typed a few digits but the number
+            // doesn't parse, swap to an inline error so the field turns red
+            // and the user knows why the Continue button is grey. The Zod
+            // schema (OtpRequestInput) validates `+20\d{10}` after we strip
+            // the prefix and prepend +20 — so 11 raw digits = valid candidate.
+            helper={raw.length === 0 || isValid ? t('auth.phone.helper') : undefined}
+            error={raw.length > 3 && !isValid ? t('auth.phone.invalid') : undefined}
           />
 
           <View style={{ flex: 1 }} />

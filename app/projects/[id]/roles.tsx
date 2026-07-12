@@ -23,6 +23,7 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import { deleteRole } from '@/src/lib/role-client';
+import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 
 // =============================================================================
@@ -35,7 +36,7 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // role-builder modal. Empty state mirrors the projects-tab Empty pattern.
 // =============================================================================
 
-const STEPS_TOTAL = 3;
+const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
 type Load =
   | { status: 'loading' }
@@ -109,10 +110,21 @@ export default function RolesScreen() {
   }, [pendingDelete, refresh, t, toast]);
 
   const onSubmitTapped = useCallback(() => {
-    // Submit lands in Sprint 3. Until then, an info toast tells the
-    // producer the wizard is "complete for now" without lying.
-    toast.showInfo(t('projects.roles.reviewSoon'), { id: 'review-soon' });
-  }, [toast, t]);
+    if (!id) return;
+    if (load.status !== 'ready' || load.project.roles.length === 0) {
+      // Guard: backend will throw ProjectRequiresRoleError on submit; we
+      // pre-empt by surfacing the same message inline so the producer can
+      // act before tapping through to the review screen.
+      toast.showError(t('projects.review.errors.minOneRole', {
+        defaultValue: 'Add at least one role before reviewing.',
+      }));
+      return;
+    }
+    // Sprint 3: navigate to the read-only review/submit step. The submit
+    // button lives on /projects/[id]/review which calls submitProject()
+    // and routes back to the detail screen on success.
+    router.push({ pathname: '/projects/[id]/review', params: { id } } as never);
+  }, [id, load, router, t, toast]);
 
   // ---------------------------------------------------------------------------
   // Render

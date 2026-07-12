@@ -21,6 +21,14 @@ const MAPPING = {
   'person.fill': 'person',
   'pencil': 'edit',
   'film.fill': 'movie',
+  // Sprint 4+: applications tab
+  'checkmark.seal.fill': 'verified',
+  // Sprint 6: messages tab
+  'bubble.left.fill': 'chat',
+  // Sprint 6 polish: producer bookings tab
+  'calendar.badge.checkmark': 'event-available',
+  // Talent Search sprint: producer Discover tab
+  'magnifyingglass': 'search',
 } as IconMapping;
 
 /**

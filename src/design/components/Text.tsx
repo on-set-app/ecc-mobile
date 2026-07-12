@@ -1,7 +1,7 @@
-import { Text as RNText, type TextProps, type TextStyle } from 'react-native';
+import { Platform, Text as RNText, type TextProps, type TextStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { typography, type TypeVariant } from '../tokens';
+import { cairoFontByWeight, typography, type CairoWeight, type TypeVariant } from '../tokens';
 import { useTheme } from '../theme';
 
 type Tone = 'primary' | 'secondary' | 'tertiary' | 'accent' | 'danger' | 'onAccent';
@@ -9,8 +9,25 @@ type Tone = 'primary' | 'secondary' | 'tertiary' | 'accent' | 'danger' | 'onAcce
 interface Props extends TextProps {
   variant?: TypeVariant;
   tone?: Tone;
-  weight?: '400' | '500' | '600' | '700';
+  weight?: CairoWeight;
   align?: TextStyle['textAlign'];
+  /**
+   * Compact mode — sets lineHeight to the **minimum that doesn't clip Cairo**
+   * (1.4 × fontSize). Use this for any text inside a tight container
+   * (pills, tags, badges, status chips, button labels, calendar day cells)
+   * where the comfortable default lineHeights (1.5–1.6×) leave the glyph
+   * floating off-center inside its parent View.
+   *
+   * Why this ratio: Cairo's ascender (~1.05em) + descender (~0.34em) =
+   * total glyph extent of ~1.39em. Anything below 1.4× fontSize will clip
+   * either the cap-tops (Latin: E, P, K) or the descenders (Arabic: ج, ع,
+   * Latin g, p, y). Anything noticeably above 1.4× re-introduces the
+   * "glyph floats high" optical-center issue.
+   *
+   * Default: false — paragraph + heading text wants the comfortable
+   * default lineHeight for readability and stacking rhythm.
+   */
+  compact?: boolean;
 }
 
 export function Text({
@@ -18,6 +35,7 @@ export function Text({
   tone = 'primary',
   weight,
   align,
+  compact = false,
   style,
   ...rest
 }: Props) {
@@ -34,17 +52,38 @@ export function Text({
     onAccent: theme.accentContrast,
   };
 
+  // Cairo's per-weight assets are separate fonts — we map (weight) → exact
+  // asset name. Setting `fontFamily` alone is enough; we keep `fontWeight`
+  // off so iOS doesn't try to faux-bold the already-bold variant.
+  const effectiveWeight: CairoWeight = (weight ?? spec.weight) as CairoWeight;
+  const fontFamily = cairoFontByWeight[effectiveWeight];
+  // Compact mode: lineHeight = ceil(fontSize × 1.4). This is the minimum
+  // line box that contains Cairo's full ascender + descender extent. Any
+  // tighter and Latin caps clip at the top OR Arabic/Latin descenders
+  // clip at the bottom. Any looser and the glyph optically floats above
+  // the line-box center.
+  const lineHeight = compact
+    ? Math.ceil(spec.size * 1.4)
+    : spec.lineHeight;
+
   return (
     <RNText
       {...rest}
       style={[
         {
           color: colorByTone[tone],
+          fontFamily,
           fontSize: spec.size,
-          lineHeight: spec.lineHeight,
+          lineHeight,
           letterSpacing: spec.letterSpacing,
-          fontWeight: weight ?? spec.weight,
           textAlign: align,
+          // Android adds extra internal font padding that compounds with
+          // Cairo's tall ascenders to clip large headings; disabling it lets
+          // our explicit lineHeight govern the line box without surprise
+          // top/bottom padding. iOS doesn't ship this knob.
+          ...(Platform.OS === 'android'
+            ? ({ includeFontPadding: false } as object)
+            : null),
         },
         style,
       ]}

@@ -13,11 +13,98 @@
     "optional": "اختياري",
     "dismiss": "تجاهل",
     "moreIssues_one": "و مشكلة تانية لازم تتظبط",
-    "moreIssues_other": "و {{count}} مشاكل تانية لازم تتظبط"
+    "moreIssues_other": "و {{count}} مشاكل تانية لازم تتظبط",
+    "pickDate": "اختار تاريخ",
+    "pickRange": "اختار فترة زمنية",
+    "pickStart": "اختار تاريخ البداية",
+    "pickEnd": "كده اختار تاريخ النهاية"
   },
   "errors": {
     "validationSummary": "في حاجات محتاجة تظبيط:",
     "serverError": "السيرفر مش راضي يحفظ. حاول تاني خلال شوية."
+  },
+  "validation": {
+    "generic": {
+      "tooShort": "لازم على الأقل {{min}} حرف",
+      "tooLong": "أطول من اللازم ({{max}} حرف بحد أقصى)",
+      "tooFew": "لازم على الأقل {{min}} عناصر",
+      "tooMany": "أكتر من اللازم ({{max}} بحد أقصى)",
+      "tooLow": "لازم على الأقل {{min}}",
+      "tooHigh": "أكبر من اللازم ({{max}} بحد أقصى)",
+      "invalidUrl": "محتاج رابط صحيح",
+      "invalidEmail": "إيميل غير صحيح",
+      "invalidFormat": "الصيغة دي مش مظبوطة",
+      "invalidDate": "اختار تاريخ صحيح",
+      "invalidChoice": "اختار من الخيارات المتاحة",
+      "required": "الحقل ده مطلوب"
+    },
+    "title": {
+      "tooShort": "العنوان لازم على الأقل {{min}} حرف",
+      "tooLong": "العنوان طويل جداً (الحد الأقصى {{max}})"
+    },
+    "description": {
+      "tooShort": "الوصف لازم على الأقل {{min}} حرف",
+      "tooLong": "الوصف طويل جداً (الحد الأقصى {{max}})"
+    },
+    "city": {
+      "tooShort": "اختار مدينة",
+      "required": "اختار مدينة",
+      "tooLong": "اسم المدينة طويل جداً"
+    },
+    "governorate": {
+      "tooShort": "اختار محافظة",
+      "required": "اختار محافظة",
+      "tooLong": "اسم المحافظة طويل جداً"
+    },
+    "phone": {
+      "invalidFormat": "اكتب رقم موبايل مصري صحيح"
+    },
+    "documentUrl": {
+      "invalidUrl": "اكتب رابط صحيح"
+    },
+    "website": {
+      "invalidUrl": "اكتب رابط موقع صحيح"
+    },
+    "displayName": {
+      "tooShort": "الاسم الظاهر لازم على الأقل {{min}} حرف",
+      "tooLong": "الاسم الظاهر طويل جداً"
+    },
+    "companyName": {
+      "tooShort": "اسم الشركة لازم على الأقل {{min}} حرف",
+      "tooLong": "اسم الشركة طويل جداً"
+    },
+    "bio": {
+      "tooLong": "النبذة طويلة جداً (الحد الأقصى {{max}})"
+    },
+    "note": {
+      "tooLong": "الملاحظة طويلة جداً (الحد الأقصى {{max}})"
+    },
+    "requiredSkills": {
+      "tooMany": "أقصى {{max}} مهارات"
+    },
+    "dialects": {
+      "tooMany": "أقصى {{max}} لهجات"
+    },
+    "headcount": {
+      "tooLow": "العدد لازم يكون على الأقل ١",
+      "tooHigh": "العدد لازم يكون أقل من {{max}}"
+    },
+    "ageMin": {
+      "tooHigh": "أقل سن لازم يكون أقل من ١٢٠"
+    },
+    "ageMax": {
+      "tooHigh": "أكبر سن لازم يكون أقل من ١٢٠",
+      "afterMin": "أكبر سن لازم يكون أكبر من أو يساوي أقل سن"
+    },
+    "shootEnd": {
+      "afterStart": "تاريخ النهاية لازم يكون بعد أو يساوي تاريخ البداية"
+    },
+    "payAmountEgp": {
+      "tooHigh": "المبلغ عالي جداً"
+    },
+    "payAmount": {
+      "notPaid": "المبلغ بيتحط بس لما الدور يكون مدفوع"
+    }
   },
   "locale": {
     "toggle": "English"
@@ -246,7 +333,12 @@
       "load": "تعذّر تحميل ملفك الشخصي.",
       "save": "تعذّر حفظ التغييرات.",
       "validation": "راجع الحقول المميزة.",
-      "retry": "حاول مرة أخرى"
+      "retry": "حاول مرة أخرى",
+      "categoriesRequired": "اختار على الأقل تصنيف واحد",
+      "heightRange": "الطول لازم يكون بين {{min}} و {{max}} سم",
+      "companyNameRequired": "اكتب اسم شركتك أو اسمك التجاري",
+      "cityRequired": "اختار مدينة",
+      "loadCredits": "تعذّر تحميل الأعمال."
     },
     "heightCm": "{{value}} سم",
     "showDetails": "عرض التفاصيل",
@@ -272,7 +364,45 @@
       "voiceEmpty": "سجّل عينة لكل لهجة بتأديها.",
       "voiceCount": "{{count}} عينة",
       "voiceNoDialects": "اختار لهجة من قسم الحرفة الأول."
-    }
+    },
+    "about": "نبذة",
+    "craft": "المهنة",
+    "skills": "المهارات",
+    "dialects": "اللهجات",
+    "memberSince": "عضو منذ {{year}}",
+    "companyTypes": {
+      "studio": "استوديو إنتاج",
+      "agency": "وكالة كاستينج",
+      "freelance": "منتج مستقل",
+      "brand": "علامة تجارية / معلن"
+    },
+    "credits": {
+      "title": "الأعمال",
+      "totalCount": "{{count}}",
+      "empty": "لا توجد أعمال بعد — أول حجز عبر ECC سيظهر هنا.",
+      "showAll": "عرض الكل ({{count}})",
+      "showAllA11y": "عرض كل الأعمال"
+    },
+    "productions": {
+      "title": "الإنتاجات",
+      "totalCount": "{{count}} عبر ECC",
+      "empty": "حساب جديد — لا توجد إنتاجات بعد.",
+      "talentCount_one": "موهبة واحدة محجوزة",
+      "talentCount_other": "{{count}} مواهب محجوزة",
+      "talentCount_zero": "لا توجد مواهب محجوزة",
+      "talentCount_two": "موهبتان محجوزتان",
+      "talentCount_few": "{{count}} مواهب محجوزة",
+      "talentCount_many": "{{count}} موهبة محجوزة"
+    },
+    "ageYears_zero": "أقل من سنة",
+    "ageYears_one": "سنة واحدة",
+    "ageYears_two": "سنتان",
+    "ageYears_few": "{{count}} سنوات",
+    "ageYears_many": "{{count}} سنة",
+    "ageYears_other": "{{count}} سنة",
+    "viewProfile": "عرض الملف",
+    "openProducerProfile": "عرض {{company}}",
+    "openTalentProfile": "عرض {{name}}"
   },
   "producerWizard": {
     "role": {
@@ -340,11 +470,17 @@
   "tabs": {
     "profile": "الملف",
     "explore": "استكشاف",
-    "projects": "المشاريع"
+    "projects": "المشاريع",
+    "discover": "استكشف"
   },
   "explore": {
-    "heroTitle": "الاستكشاف قريبًا",
-    "heroSubtitle": "تطابق مع منتجين موثقين والمواهب المناسبة. نعمل على هذا حاليًا."
+    "title": "كاستينج مفتوح",
+    "subtitle": "الأدوار المتاحة دلوقتي. دوس على أي دور لتفاصيله وقدّم.",
+    "empty": "مفيش أدوار متاحة دلوقتي. شوف تاني قريب.",
+    "errorLoad": "تعذّر تحميل الكاستينج.",
+    "retry": "حاول تاني",
+    "ageRange": "{{min}}–{{max}}",
+    "verified": "موثّق"
   },
   "avatar": {
     "permissionDenied": "نحتاج إذن الوصول إلى الصور لرفع صورتك.",
@@ -602,10 +738,257 @@
       "rolesLabel": "الأدوار ({{count}})",
       "noRolesTitle": "مفيش أدوار بعد",
       "noRolesHint": "ضيف الأدوار اللي محتاجها قبل ما ترسل للمراجعة.",
+      "draftProgressLabel": "مسوّدة — كمّل",
+      "draftCompletion": "{{completed}}/{{total}} مكتمل",
+      "descriptionLabel": "الوصف",
+      "submitCta": "ارسل للمراجعة",
+      "resubmitCta": "حاول تاني",
+      "pendingReviewLabel": "بنراجع",
+      "pendingReviewBody": "مشروعك في المراجعة دلوقتي. الرد بياخد ٢٤ ساعة في المتوسط.",
+      "publishedLabel": "الكاستينج شغّال",
+      "publishedBody": "مشروعك منشور ومتاح للموهبين. تقدر تتصفح دليل المواهب.",
       "draftReentry": {
-        "editLogistics": "عدّل التواريخ والمكان",
+        "editLogistics": "عدّل تواريخ التصوير",
         "manageRoles": "إدارة الأدوار"
       }
+    },
+    "review": {
+      "title": "مراجعة وإرسال",
+      "subtitle": "تأكد من المعلومات قبل ما تبعت للمراجعين.",
+      "submitCta": "ارسل للمراجعة",
+      "submitting": "جاري الإرسال…",
+      "sectionIdentity": "المشروع",
+      "sectionLogistics": "التواريخ والمكان",
+      "sectionRoles": "الأدوار ({{count}})",
+      "headcountInline_one": "شخص واحد",
+      "headcountInline_other": "{{count}} أشخاص",
+      "errors": {
+        "submit": "تعذّر إرسال المشروع. حاول تاني.",
+        "minOneRole": "ضيف على الأقل دور واحد قبل الإرسال.",
+        "notVerified": "حسابك كمنتج لسه مش متحقق.",
+        "alreadySubmitted": "المشروع ده اتبعت قبل كده.",
+        "missingDates": "حدد تواريخ التصوير قبل الإرسال."
+      }
+    }
+  },
+  "applications": {
+    "tabTitle": "التقديمات",
+    "myTitle": "تقديماتي",
+    "subtitle": "اضغط على أي دور للرجوع إليه.",
+    "myEmpty": "ما قدّمتش على أي دور لسه.",
+    "myEmptyHint": "تصفّح المشاريع وقدّم على أول دور يناسبك.",
+    "emptyForProducer": "مفيش تقديمات لسه على المشروع ده.",
+    "applyCta": "قدّم على الدور",
+    "alreadyAppliedLabel": "قدّمت بالفعل",
+    "applyTitle": "تقديم",
+    "applySubtitle": "ضيف ملاحظة سريعة (اختياري). المنتج هيقراها مع صورتك.",
+    "noteLabel": "ملاحظة (اختياري)",
+    "notePlaceholder": "ليه الدور ده؟ أي حاجة تحب المنتج يعرفها.",
+    "submitCta": "ارسل التقديم",
+    "submitting": "جاري الإرسال…",
+    "withdrawCta": "اسحب التقديم",
+    "withdrawConfirmTitle": "هتسحب التقديم؟",
+    "withdrawConfirmBody": "المنتج هيشوفه مسحوب. مش هتقدر تقدّم تاني على نفس الدور.",
+    "withdrawConfirm": "آه، اسحب",
+    "withdrawCancel": "خلّيه",
+    "appliedAt": "اتقدّم {{date}}",
+    "folderToReview": "للمراجعة",
+    "folderShortlist": "القائمة المختصرة",
+    "folderBooked": "متعاقد",
+    "folderNo": "مرفوض",
+    "shortlistCta": "ضيف للقائمة",
+    "rejectCta": "مرفوض",
+    "status": {
+      "SUBMITTED": "مقدّم",
+      "SHORTLISTED": "في القائمة المختصرة",
+      "REJECTED": "غير مختار",
+      "BOOKED": "متعاقد",
+      "WITHDRAWN": "منسحب"
+    },
+    "errors": {
+      "alreadyApplied": "قدّمت على الدور ده قبل كده.",
+      "notAllowed": "الدور ده مش بيقبل تقديمات دلوقتي.",
+      "applyFailed": "تعذّر إرسال التقديم. حاول تاني.",
+      "withdrawFailed": "تعذّر سحب التقديم. حاول تاني.",
+      "shortlistFailed": "تعذّر ضمّ التقديم للقائمة.",
+      "rejectFailed": "تعذّر رفض التقديم.",
+      "load": "تعذّر تحميل التقديمات."
+    },
+    "shortlistSuccess": "تم ضمّ المتقدم للقائمة المختصرة.",
+    "rejectSuccess": "تم رفض التقديم.",
+    "rejectedBanner": "تم تخطي هذا المتقدم.",
+    "withdrawnBanner": "المتقدم سحب تقديمه.",
+    "coverNoteLabel": "خطاب التغطية",
+    "attachmentsLabel": "المرفقات",
+    "attachmentsCount": "تم إرفاق {{count}} ملفات",
+    "minor": "قاصر",
+    "row": {
+      "viewBooking": "عرض الحجز"
+    }
+  },
+  "bookings": {
+    "tabTitle": "الحجوزات",
+    "folder": {
+      "active": "نشطة",
+      "completed": "مكتملة",
+      "cancelled": "ملغاة"
+    },
+    "emptyForProducer": {
+      "active": "مفيش حجوزات نشطة.",
+      "completed": "مفيش حجوزات مكتملة لسه.",
+      "cancelled": "مفيش حجوزات ملغاة أو مرفوضة."
+    },
+    "emptyHintProducer": "ضمّ متقدمين للقائمة المختصرة من تقديمات مشاريعك علشان تبدأ تحجز.",
+    "notProducer": {
+      "title": "للمنتجين",
+      "subtitle": "الحجوزات بتاعة المتقدمين على مشاريعك بتظهر هنا أول ما تبدأ تستعين بكاست."
+    },
+    "bookCta": "احجز المتقدم",
+    "confirmTitle": "تأكيد حجز هذا المتقدم؟",
+    "confirmBody": "سيتم إخطار {{name}} وله حق القبول أو الرفض. شروط الأجر من الدور.",
+    "confirmCta": "تأكيد الحجز",
+    "noteLabel": "ملاحظة اختيارية (تاريخ التصوير، تفاصيل الاستلام)",
+    "issuedSuccess": "تم إرسال عرض الحجز. في انتظار رد المتقدم.",
+    "acceptCta": "قبول",
+    "acceptSuccess": "تم قبول الحجز.",
+    "declineCta": "رفض",
+    "declineSuccess": "تم رفض الحجز.",
+    "declineSheetTitle": "رفض هذا الحجز؟",
+    "cancelCta": "إلغاء الحجز",
+    "cancelSuccess": "تم إلغاء الحجز.",
+    "cancelSheetTitle": "إلغاء هذا الحجز؟",
+    "completeCta": "تأكيد الاكتمال",
+    "completeSuccess": "تم تأكيد اكتمال الحجز.",
+    "reasonPlaceholder": "السبب (اختياري)",
+    "bookedBanner": "تم حجز المتقدم",
+    "bookedHint": "اضغط على تبويب الحجوزات لإدارة هذا العقد.",
+    "openBookingCta": "فتح الحجز",
+    "declinedTerminal": "تم رفض هذا الحجز.",
+    "cancelledTerminal": "تم إلغاء هذا الحجز.",
+    "completedTerminal": "اكتمل الحجز.",
+    "talentWaitingComplete": "تم تأكيد الحجز. في انتظار تأكيد الاكتمال من المنتج بعد التصوير.",
+    "talentLabel": "المتقدم",
+    "producerLabel": "المنتج",
+    "termsLabel": "شروط العقد",
+    "payLabel": "الأجر",
+    "issuedAtLabel": "تاريخ الإصدار",
+    "acceptedAtLabel": "تاريخ القبول",
+    "completedAtLabel": "تاريخ الاكتمال",
+    "noteFromProducer": "ملاحظة من المنتج",
+    "declineReasonLabel": "سبب الرفض",
+    "cancellationReasonLabel": "سبب الإلغاء",
+    "status": {
+      "ISSUED": "معروض",
+      "ACCEPTED": "مقبول",
+      "DECLINED": "مرفوض",
+      "CANCELLED": "ملغي",
+      "COMPLETED": "مكتمل"
+    },
+    "errors": {
+      "load": "تعذّر تحميل الحجز.",
+      "issueFailed": "تعذّر حجز هذا المتقدم. حاول تاني.",
+      "acceptFailed": "تعذّر قبول الحجز. حاول تاني.",
+      "declineFailed": "تعذّر رفض الحجز. حاول تاني.",
+      "cancelFailed": "تعذّر إلغاء الحجز. حاول تاني.",
+      "completeFailed": "تعذّر تأكيد اكتمال الحجز. حاول تاني."
+    }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "empty": "مفيش إشعارات لسه",
+    "emptyHint": "كل تحديثات تقديماتك وحجوزاتك هتلاقيها هنا.",
+    "unreadSubtitle": "{{count}} غير مقروءة",
+    "markAllRead": "تعليم الكل كمقروء",
+    "errors": {
+      "load": "تعذّر تحميل الإشعارات.",
+      "markAllFailed": "تعذّر تعليم الكل كمقروء."
+    }
+  },
+  "messaging": {
+    "title": "الرسائل",
+    "empty": "مفيش محادثات لسه",
+    "emptyHint": "لما المنتج يضمك للقائمة المختصرة، المحادثة هتلاقيها هنا.",
+    "unreadSubtitle": "{{count}} غير مقروءة",
+    "composerPlaceholder": "اكتب رسالة…",
+    "sendCta": "إرسال",
+    "closedComposerHint": "المحادثة دي مقفولة.",
+    "sanitizedToast": "تم حذف بيانات الاتصال — ابعتها بعد قبول الحجز.",
+    "sanitizationFootnote": "تم حذف {{kinds}} — ابعتها بعد قبول الحجز.",
+    "leakageKind": {
+      "PHONE": "رقم تليفون",
+      "EMAIL": "إيميل",
+      "URL": "رابط"
+    },
+    "errors": {
+      "loadInbox": "تعذّر تحميل الرسائل.",
+      "loadThread": "تعذّر تحميل المحادثة.",
+      "sendFailed": "تعذّر إرسال الرسالة."
+    }
+  },
+  "discover": {
+    "title": "استكشف",
+    "subtitle": "تصفّح المواهب على ECC.",
+    "empty": {
+      "noResults": "لا توجد مواهب تطابق هذه الفلاتر.",
+      "hint": "جرّب إزالة فلتر لتوسيع نطاق البحث.",
+      "clearFilters": "مسح الفلاتر",
+      "noTalents": "لا توجد ملفات مواهب بعد.",
+      "checkBack": "تابع لاحقًا مع انضمام مواهب جديدة لـ ECC."
+    },
+    "locked": {
+      "title": "يفتح بحث المواهب بعد نشر أول مشروع",
+      "body": "انشر دعوة كاستينج ليراجعها فريقنا. بمجرد ظهور أول مشروع لك، يمكنك تصفّح المواهب مباشرة.",
+      "cta": "إنشاء مشروع"
+    },
+    "errors": {
+      "load": "تعذّر تحميل المواهب.",
+      "retry": "حاول مرة أخرى"
+    },
+    "lastActive": {
+      "today": "نشط اليوم",
+      "this_week": "نشط هذا الأسبوع",
+      "this_month": "نشط هذا الشهر",
+      "older": "غير نشط"
+    },
+    "filters": {
+      "cta": "تصفية",
+      "openA11y": "فتح الفلاتر",
+      "removeA11y": "إزالة الفلتر {{label}}",
+      "title": "الفلاتر",
+      "subtitle": "حدّد نطاق المواهب.",
+      "category": "الفئة",
+      "gender": "النوع",
+      "governorate": "المحافظة",
+      "age": "النطاق العمري",
+      "ageMin": "الحد الأدنى",
+      "ageMax": "الحد الأقصى",
+      "ageRangeInvalid": "الحد الأقصى يجب أن يكون ≥ الحد الأدنى",
+      "openToTravel": "مستعد للسفر",
+      "openToTravelHint": "فقط المواهب المستعدة للسفر للتصوير.",
+      "apply": "تطبيق",
+      "clear": "مسح"
+    }
+  },
+  "report": {
+    "title": "الإبلاغ عن مشكلة",
+    "openA11y": "الإبلاغ عن هذا الملف الشخصي",
+    "reasonLabel": "ماذا حدث؟",
+    "notesLabel": "تفاصيل (اختياري)",
+    "notesPlaceholder": "أي شيء آخر يجب أن يعرفه فريقنا؟",
+    "notesHint": "لا تكتب بيانات تواصل في البلاغ — المراجعة تتم داخل المنصة.",
+    "submit": "إرسال",
+    "success": "تم استلام البلاغ. سيراجعه فريقنا.",
+    "errors": {
+      "submitFailed": "تعذّر إرسال البلاغ."
+    },
+    "reasons": {
+      "SPAM": "سبام",
+      "HARASSMENT": "تحرّش أو إساءة",
+      "FAKE_PROFILE": "حساب مزيّف أو انتحال شخصية",
+      "OFF_PLATFORM_CONTACT": "محاولة إخراجي خارج المنصة",
+      "INAPPROPRIATE_CONTENT": "محتوى غير لائق",
+      "MINOR_SAFETY": "مخاوف تتعلق بسلامة قاصر",
+      "OTHER": "سبب آخر"
     }
   }
 }

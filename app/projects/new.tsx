@@ -22,6 +22,8 @@ import {
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { createProject } from '@/src/lib/project-client';
+import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
 import { CreateProjectInput } from '@/src/shared/dto/project';
 import { ProjectTypeValues, type ProjectType } from '@/src/shared/enums';
 import { EgyptGovernorates, MajorCities, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
@@ -59,7 +61,9 @@ const INITIAL: FormState = {
   city: null,
 };
 
-const STEPS_TOTAL = 3;
+// STEPS_TOTAL hoisted to a shared constant so all 4 wizard files
+// (identity / logistics / roles / review) stay in lockstep.
+const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
 export default function NewProjectScreen() {
   const { t } = useTranslation();
@@ -84,7 +88,7 @@ export default function NewProjectScreen() {
       governorate: form.governorate ?? '',
     });
     if (!parsed.success) {
-      issues.push(...parsed.error.issues.map((i) => i.message));
+      issues.push(...formatZodIssues(parsed.error.issues, t));
     }
     if (issues.length > 0) {
       toast.showErrors(issues);

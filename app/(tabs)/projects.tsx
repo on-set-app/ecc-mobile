@@ -3,15 +3,18 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  I18nManager,
   Pressable,
   RefreshControl,
   ScrollView,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
   GlassBackdrop,
+  NotificationBell,
   ProjectStatusBadge,
   Stack,
   Surface,
@@ -62,6 +65,8 @@ export default function ProjectsTab() {
     return <NotProducerView />;
   }
 
+  const onCreate = () => router.push('/projects/new' as never);
+
   return (
     <GlassBackdrop>
       <View
@@ -77,13 +82,61 @@ export default function ProjectsTab() {
         <Text variant="label" tone="tertiary">
           {t('projects.header')}
         </Text>
+        <NotificationBell />
       </View>
       <ProjectsList
-        onCreate={() => router.push('/projects/new' as never)}
+        onCreate={onCreate}
         onOpen={(id) => router.push({ pathname: '/projects/[id]', params: { id } } as never)}
         accent={theme.accent}
       />
+      {/* Sprint 6 polish: persistent gold FAB anchored to the trailing
+          edge. Visible whether the projects list is empty or populated;
+          discovers the primary action without competing with project
+          titles. RTL-safe via I18nManager.isRTL switch on left/right. */}
+      <NewProjectFab onPress={onCreate} />
     </GlassBackdrop>
+  );
+}
+
+function NewProjectFab({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  // Clear the bottom tab bar (≈49pt iOS / 56dp Android) on top of the
+  // home-indicator inset.
+  const TAB_BAR_HEIGHT = 56;
+  const bottom = insets.bottom + TAB_BAR_HEIGHT + space[3];
+  const horizontal = space[5];
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={t('projects.newCta')}
+      style={({ pressed }) => ({
+        position: 'absolute',
+        bottom,
+        // RTL-aware: parks on the trailing edge in both directions.
+        ...(I18nManager.isRTL ? { left: horizontal } : { right: horizontal }),
+        height: 56,
+        paddingHorizontal: space[5],
+        borderRadius: 28,
+        backgroundColor: theme.accent,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[2],
+        shadowColor: '#000',
+        shadowOpacity: 0.25,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 6 },
+        elevation: 8,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
+      })}
+    >
+      <Text variant="label" tone="onAccent" weight="700">
+        ＋  {t('projects.newCta')}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -159,22 +212,13 @@ function ProjectsList({
       }
     >
       <Stack gap={5}>
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <Text variant="display" tone="primary">
-            {t('projects.title')}
-          </Text>
-          <Pressable onPress={onCreate} hitSlop={12}>
-            <Text variant="label" tone="accent" weight="700">
-              {t('projects.newCta')}
-            </Text>
-          </Pressable>
-        </View>
+        {/* The inline "New" link was retired in favor of a persistent
+            gold FAB anchored to the bottom-trailing corner — see
+            <NewProjectFab/> in the parent. The title now stands alone
+            so project rows have unmissable typographic hierarchy. */}
+        <Text variant="display" tone="primary">
+          {t('projects.title')}
+        </Text>
 
         {load.projects.length === 0 ? (
           <EmptyState onCreate={onCreate} />

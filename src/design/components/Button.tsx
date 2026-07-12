@@ -89,7 +89,24 @@ export function Button({
       ) : (
         <>
           {leadingIcon ? <View>{leadingIcon}</View> : null}
-          <Text variant={size === 'lg' ? 'h3' : 'body'} tone={textTone} weight="600">
+          {/* numberOfLines+adjustsFontSizeToFit so long labels (e.g. AR translations
+              of "Edit dates & location") shrink-to-fit instead of clipping when the
+              Button is constrained (half-width, side-by-side, etc.). flexShrink lets
+              the text node give space back to siblings instead of overflowing. */}
+          {/* compact prop collapses lineHeight to fontSize so the label
+              centers optically inside the button pill. Without compact,
+              Cairo's lineHeight (≥1.25× fontSize) leaves the glyph
+              floating above the visual middle. */}
+          <Text
+            variant={size === 'lg' ? 'h3' : 'body'}
+            tone={textTone}
+            weight="600"
+            compact
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            style={{ flexShrink: 1, textAlign: 'center' }}
+          >
             {label}
           </Text>
         </>

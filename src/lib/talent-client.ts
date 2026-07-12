@@ -1,6 +1,8 @@
 import type {
   CreateTalentProfileInput,
   TalentPublicView,
+  TalentSearchQuery,
+  TalentSearchResult,
   UpdateTalentProfileInput,
 } from '../shared/dto/talent';
 import { apiRequest } from './api';
@@ -15,4 +17,30 @@ export function getOwnTalentProfile(): Promise<TalentPublicView> {
 
 export function updateTalentProfile(input: UpdateTalentProfileInput): Promise<TalentPublicView> {
   return apiRequest<TalentPublicView>('/talents/me', { method: 'PATCH', body: input });
+}
+
+/**
+ * Producer-side talent search. Backend returns 403 with code
+ * `producer-not-approved-for-search` when canSearchTalent is false; the
+ * Discover screen surfaces that as a locked state, not an error toast.
+ */
+export function searchTalent(
+  query: Partial<TalentSearchQuery> = {},
+): Promise<TalentSearchResult> {
+  const search = new URLSearchParams();
+  if (query.category) search.set('category', query.category);
+  if (query.gender) search.set('gender', query.gender);
+  if (query.governorate) search.set('governorate', query.governorate);
+  if (query.ageMin !== undefined) search.set('ageMin', String(query.ageMin));
+  if (query.ageMax !== undefined) search.set('ageMax', String(query.ageMax));
+  if (query.openToTravel !== undefined)
+    search.set('openToTravel', String(query.openToTravel));
+  if (query.cursor) search.set('cursor', query.cursor);
+  search.set('limit', String(query.limit ?? 20));
+  // Backend route: GET /v1/talents (PRODUCER-gated, query-string only).
+  // Wired via TalentSearchController, not the same /talents/:id detail route.
+  return apiRequest<TalentSearchResult>(
+    `/talents?${search.toString()}`,
+    { method: 'GET' },
+  );
 }

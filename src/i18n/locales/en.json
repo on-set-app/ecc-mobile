@@ -13,11 +13,98 @@
     "optional": "Optional",
     "dismiss": "Dismiss",
     "moreIssues_one": "and 1 more issue to fix",
-    "moreIssues_other": "and {{count}} more issues to fix"
+    "moreIssues_other": "and {{count}} more issues to fix",
+    "pickDate": "Pick a date",
+    "pickRange": "Pick a date range",
+    "pickStart": "Pick a start date",
+    "pickEnd": "Now pick an end date"
   },
   "errors": {
     "validationSummary": "A few things need fixing:",
     "serverError": "Server couldn't save. Try again in a moment."
+  },
+  "validation": {
+    "generic": {
+      "tooShort": "Must be at least {{min}} characters",
+      "tooLong": "Must be at most {{max}} characters",
+      "tooFew": "Must have at least {{min}} items",
+      "tooMany": "Must have at most {{max}} items",
+      "tooLow": "Must be at least {{min}}",
+      "tooHigh": "Must be at most {{max}}",
+      "invalidUrl": "Must be a valid URL",
+      "invalidEmail": "Must be a valid email",
+      "invalidFormat": "This format isn't valid",
+      "invalidDate": "Pick a valid date",
+      "invalidChoice": "Pick one of the available options",
+      "required": "This field is required"
+    },
+    "title": {
+      "tooShort": "Title must be at least {{min}} characters",
+      "tooLong": "Title is too long ({{max}} max)"
+    },
+    "description": {
+      "tooShort": "Description must be at least {{min}} characters",
+      "tooLong": "Description is too long ({{max}} max)"
+    },
+    "city": {
+      "tooShort": "Pick a city",
+      "required": "Pick a city",
+      "tooLong": "City name is too long"
+    },
+    "governorate": {
+      "tooShort": "Pick a governorate",
+      "required": "Pick a governorate",
+      "tooLong": "Governorate is too long"
+    },
+    "phone": {
+      "invalidFormat": "Enter a valid Egyptian phone number"
+    },
+    "documentUrl": {
+      "invalidUrl": "Please enter a valid URL"
+    },
+    "website": {
+      "invalidUrl": "Please enter a valid website URL"
+    },
+    "displayName": {
+      "tooShort": "Display name must be at least {{min}} characters",
+      "tooLong": "Display name is too long"
+    },
+    "companyName": {
+      "tooShort": "Company name must be at least {{min}} characters",
+      "tooLong": "Company name is too long"
+    },
+    "bio": {
+      "tooLong": "Bio is too long ({{max}} max)"
+    },
+    "note": {
+      "tooLong": "Note is too long ({{max}} max)"
+    },
+    "requiredSkills": {
+      "tooMany": "Maximum {{max}} skills"
+    },
+    "dialects": {
+      "tooMany": "Maximum {{max}} dialects"
+    },
+    "headcount": {
+      "tooLow": "Headcount must be at least 1",
+      "tooHigh": "Headcount must be at most {{max}}"
+    },
+    "ageMin": {
+      "tooHigh": "Min age must be at most 120"
+    },
+    "ageMax": {
+      "tooHigh": "Max age must be at most 120",
+      "afterMin": "Max age must be greater than or equal to min age"
+    },
+    "shootEnd": {
+      "afterStart": "End date must be on or after start date"
+    },
+    "payAmountEgp": {
+      "tooHigh": "Pay amount is too high"
+    },
+    "payAmount": {
+      "notPaid": "Pay amount only applies when role is paid"
+    }
   },
   "locale": {
     "toggle": "العربية"
@@ -246,7 +333,12 @@
       "load": "Couldn't load your profile.",
       "save": "Couldn't save your changes.",
       "validation": "Please review the highlighted fields.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "categoriesRequired": "Pick at least one category",
+      "heightRange": "Height must be between {{min}} and {{max}} cm",
+      "companyNameRequired": "Add your company / freelance name",
+      "cityRequired": "Pick a city",
+      "loadCredits": "Couldn't load credits."
     },
     "heightCm": "{{value}} cm",
     "showDetails": "Show details",
@@ -272,7 +364,37 @@
       "voiceEmpty": "Add a sample for each dialect you perform.",
       "voiceCount": "{{count}} sample(s)",
       "voiceNoDialects": "Pick at least one dialect under Craft first."
-    }
+    },
+    "about": "About",
+    "craft": "Craft",
+    "skills": "Skills",
+    "dialects": "Dialects",
+    "memberSince": "Member since {{year}}",
+    "companyTypes": {
+      "studio": "Production studio",
+      "agency": "Casting agency",
+      "freelance": "Freelance producer",
+      "brand": "Brand / advertiser"
+    },
+    "credits": {
+      "title": "Credits",
+      "totalCount": "{{count}}",
+      "empty": "No credits yet — first ECC booking will appear here.",
+      "showAll": "Show all {{count}}",
+      "showAllA11y": "Show all credits"
+    },
+    "productions": {
+      "title": "Productions",
+      "totalCount": "{{count}} through ECC",
+      "empty": "New on ECC — no productions yet.",
+      "talentCount_one": "{{count}} talent booked",
+      "talentCount_other": "{{count}} talents booked"
+    },
+    "ageYears_one": "{{count}} year",
+    "ageYears_other": "{{count}} years",
+    "viewProfile": "View profile",
+    "openProducerProfile": "View {{company}}",
+    "openTalentProfile": "View {{name}}"
   },
   "producerWizard": {
     "role": {
@@ -340,11 +462,17 @@
   "tabs": {
     "profile": "Profile",
     "explore": "Explore",
-    "projects": "Projects"
+    "projects": "Projects",
+    "discover": "Discover"
   },
   "explore": {
-    "heroTitle": "Discovery, soon",
-    "heroSubtitle": "Match with verified producers and the right talent. We are wiring this up next."
+    "title": "Open castings",
+    "subtitle": "Roles open right now. Tap any to see details and apply.",
+    "empty": "No open roles right now. Check back soon.",
+    "errorLoad": "Couldn't load castings.",
+    "retry": "Try again",
+    "ageRange": "{{min}}–{{max}}",
+    "verified": "Verified"
   },
   "avatar": {
     "permissionDenied": "We need access to your photos to upload a headshot.",
@@ -602,10 +730,257 @@
       "rolesLabel": "Roles ({{count}})",
       "noRolesTitle": "No roles yet",
       "noRolesHint": "Add the roles you need before sending for review.",
+      "draftProgressLabel": "Draft — keep going",
+      "draftCompletion": "{{completed}}/{{total}} done",
+      "descriptionLabel": "Description",
+      "submitCta": "Submit for review",
+      "resubmitCta": "Try again",
+      "pendingReviewLabel": "In review",
+      "pendingReviewBody": "Your project is being reviewed. We usually respond within 24 hours.",
+      "publishedLabel": "Casting is live",
+      "publishedBody": "Your project is published and visible to talent. You can now browse the talent directory.",
       "draftReentry": {
-        "editLogistics": "Edit dates & location",
+        "editLogistics": "Edit shoot dates",
         "manageRoles": "Manage roles"
       }
+    },
+    "review": {
+      "title": "Review & submit",
+      "subtitle": "Make sure everything looks right before sending to our moderators.",
+      "submitCta": "Submit for review",
+      "submitting": "Submitting…",
+      "sectionIdentity": "Project",
+      "sectionLogistics": "Dates & location",
+      "sectionRoles": "Roles ({{count}})",
+      "headcountInline_one": "{{count}} person",
+      "headcountInline_other": "{{count}} people",
+      "errors": {
+        "submit": "Couldn't submit your project. Try again.",
+        "minOneRole": "Add at least one role before submitting.",
+        "notVerified": "Your producer account isn't verified yet.",
+        "alreadySubmitted": "This project has already been submitted.",
+        "missingDates": "Set shoot dates before submitting."
+      }
+    }
+  },
+  "applications": {
+    "tabTitle": "Applications",
+    "myTitle": "My applications",
+    "subtitle": "Tap any to revisit the role.",
+    "myEmpty": "You haven't applied to any roles yet.",
+    "myEmptyHint": "Browse projects to find your next casting.",
+    "emptyForProducer": "No applications yet for this project.",
+    "applyCta": "Apply for this role",
+    "alreadyAppliedLabel": "You applied",
+    "applyTitle": "Apply",
+    "applySubtitle": "Add a quick note (optional). The producer sees this with your headshot.",
+    "noteLabel": "Note (optional)",
+    "notePlaceholder": "Why this role? Anything you want the producer to know.",
+    "submitCta": "Submit application",
+    "submitting": "Submitting…",
+    "withdrawCta": "Withdraw application",
+    "withdrawConfirmTitle": "Withdraw your application?",
+    "withdrawConfirmBody": "The producer will see it as withdrawn. You can't apply again to this role.",
+    "withdrawConfirm": "Yes, withdraw",
+    "withdrawCancel": "Keep application",
+    "appliedAt": "Applied {{date}}",
+    "folderToReview": "To review",
+    "folderShortlist": "Shortlist",
+    "folderBooked": "Booked",
+    "folderNo": "No",
+    "shortlistCta": "Shortlist",
+    "rejectCta": "Pass",
+    "status": {
+      "SUBMITTED": "Submitted",
+      "SHORTLISTED": "Shortlisted",
+      "REJECTED": "Not selected",
+      "BOOKED": "Booked",
+      "WITHDRAWN": "Withdrawn"
+    },
+    "errors": {
+      "alreadyApplied": "You've already applied to this role.",
+      "notAllowed": "This role isn't accepting applications right now.",
+      "applyFailed": "Couldn't submit your application. Try again.",
+      "withdrawFailed": "Couldn't withdraw your application. Try again.",
+      "shortlistFailed": "Couldn't shortlist this application.",
+      "rejectFailed": "Couldn't reject this application.",
+      "load": "Couldn't load applications."
+    },
+    "shortlistSuccess": "Talent shortlisted.",
+    "rejectSuccess": "Application rejected.",
+    "rejectedBanner": "You passed on this candidate.",
+    "withdrawnBanner": "Talent withdrew their application.",
+    "coverNoteLabel": "Cover note",
+    "attachmentsLabel": "Attachments",
+    "attachmentsCount": "{{count}} files attached",
+    "minor": "Minor",
+    "row": {
+      "viewBooking": "View booking"
+    }
+  },
+  "bookings": {
+    "tabTitle": "Bookings",
+    "folder": {
+      "active": "Active",
+      "completed": "Complete",
+      "cancelled": "Cancelled"
+    },
+    "emptyForProducer": {
+      "active": "No active bookings.",
+      "completed": "No completed bookings yet.",
+      "cancelled": "No cancelled or declined bookings."
+    },
+    "emptyHintProducer": "Shortlist talent from your project applications to issue your first booking.",
+    "notProducer": {
+      "title": "For producers",
+      "subtitle": "Bookings of talent on your projects appear here once you start hiring."
+    },
+    "bookCta": "Book talent",
+    "confirmTitle": "Book this talent?",
+    "confirmBody": "{{name}} will be notified and can accept or decline. Pay terms snapshot from the role.",
+    "confirmCta": "Confirm booking",
+    "noteLabel": "Optional note (shoot date, pickup info)",
+    "issuedSuccess": "Booking offered. Waiting for the talent.",
+    "acceptCta": "Accept",
+    "acceptSuccess": "Booking accepted.",
+    "declineCta": "Decline",
+    "declineSuccess": "Booking declined.",
+    "declineSheetTitle": "Decline this booking?",
+    "cancelCta": "Cancel booking",
+    "cancelSuccess": "Booking cancelled.",
+    "cancelSheetTitle": "Cancel this booking?",
+    "completeCta": "Mark complete",
+    "completeSuccess": "Booking marked complete.",
+    "reasonPlaceholder": "Optional reason",
+    "bookedBanner": "Talent is booked",
+    "bookedHint": "Tap the bookings tab to manage this contract.",
+    "openBookingCta": "Open booking",
+    "declinedTerminal": "Booking was declined.",
+    "cancelledTerminal": "Booking was cancelled.",
+    "completedTerminal": "Booking complete.",
+    "talentWaitingComplete": "Booking confirmed. Waiting for the producer to mark it complete after the shoot.",
+    "talentLabel": "TALENT",
+    "producerLabel": "PRODUCER",
+    "termsLabel": "Contract terms",
+    "payLabel": "Pay",
+    "issuedAtLabel": "Issued",
+    "acceptedAtLabel": "Accepted",
+    "completedAtLabel": "Completed",
+    "noteFromProducer": "Note from producer",
+    "declineReasonLabel": "Decline reason",
+    "cancellationReasonLabel": "Cancellation reason",
+    "status": {
+      "ISSUED": "Offered",
+      "ACCEPTED": "Accepted",
+      "DECLINED": "Declined",
+      "CANCELLED": "Cancelled",
+      "COMPLETED": "Complete"
+    },
+    "errors": {
+      "load": "Couldn't load booking.",
+      "issueFailed": "Couldn't book this talent. Try again.",
+      "acceptFailed": "Couldn't accept the booking. Try again.",
+      "declineFailed": "Couldn't decline the booking. Try again.",
+      "cancelFailed": "Couldn't cancel the booking. Try again.",
+      "completeFailed": "Couldn't mark the booking complete. Try again."
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications yet",
+    "emptyHint": "Updates on your applications and bookings will show up here.",
+    "unreadSubtitle": "{{count}} unread",
+    "markAllRead": "Mark all read",
+    "errors": {
+      "load": "Couldn't load notifications.",
+      "markAllFailed": "Couldn't mark all as read."
+    }
+  },
+  "messaging": {
+    "title": "Messages",
+    "empty": "No conversations yet",
+    "emptyHint": "When a producer shortlists you, the conversation lands here.",
+    "unreadSubtitle": "{{count}} unread",
+    "composerPlaceholder": "Type a message…",
+    "sendCta": "Send",
+    "closedComposerHint": "This conversation is closed.",
+    "sanitizedToast": "We removed contact details — share them after the booking is accepted.",
+    "sanitizationFootnote": "We removed {{kinds}} — share them off-platform once booked.",
+    "leakageKind": {
+      "PHONE": "phone number",
+      "EMAIL": "email",
+      "URL": "link"
+    },
+    "errors": {
+      "loadInbox": "Couldn't load messages.",
+      "loadThread": "Couldn't load conversation.",
+      "sendFailed": "Couldn't send message."
+    }
+  },
+  "discover": {
+    "title": "Discover",
+    "subtitle": "Browse talents on ECC.",
+    "empty": {
+      "noResults": "No talents match these filters.",
+      "hint": "Try removing one to widen the pool.",
+      "clearFilters": "Clear filters",
+      "noTalents": "No talent profiles yet.",
+      "checkBack": "Check back as new talents join ECC."
+    },
+    "locked": {
+      "title": "Talent search opens after your first project",
+      "body": "Publish a casting call and our team approves it. Once your first project is live, you can browse talent directly.",
+      "cta": "Create a project"
+    },
+    "errors": {
+      "load": "Could not load talents.",
+      "retry": "Try again"
+    },
+    "lastActive": {
+      "today": "Active today",
+      "this_week": "Active this week",
+      "this_month": "Active this month",
+      "older": "Inactive"
+    },
+    "filters": {
+      "cta": "Filter",
+      "openA11y": "Open filters",
+      "removeA11y": "Remove filter {{label}}",
+      "title": "Filters",
+      "subtitle": "Narrow your talent pool.",
+      "category": "Category",
+      "gender": "Gender",
+      "governorate": "Governorate",
+      "age": "Age range",
+      "ageMin": "Min",
+      "ageMax": "Max",
+      "ageRangeInvalid": "Max must be ≥ Min",
+      "openToTravel": "Open to travel",
+      "openToTravelHint": "Only talents willing to travel for shoots.",
+      "apply": "Apply",
+      "clear": "Clear"
+    }
+  },
+  "report": {
+    "title": "Report a problem",
+    "openA11y": "Report this profile",
+    "reasonLabel": "What happened?",
+    "notesLabel": "Details (optional)",
+    "notesPlaceholder": "Anything else our team should know?",
+    "notesHint": "Keep contact details off the report — admins read this on-platform.",
+    "submit": "Submit",
+    "success": "Report submitted. Our team will review it.",
+    "errors": {
+      "submitFailed": "Could not submit report."
+    },
+    "reasons": {
+      "SPAM": "Spam",
+      "HARASSMENT": "Harassment or abuse",
+      "FAKE_PROFILE": "Fake or impersonation",
+      "OFF_PLATFORM_CONTACT": "Pushing me off-platform",
+      "INAPPROPRIATE_CONTENT": "Inappropriate content",
+      "MINOR_SAFETY": "Minor safety concern",
+      "OTHER": "Something else"
     }
   }
 }

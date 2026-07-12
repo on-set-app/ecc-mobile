@@ -30,3 +30,18 @@ export function updateProject(id: string, input: UpdateProjectInput): Promise<Pr
     body: input,
   });
 }
+
+/**
+ * Submit a DRAFT project for moderation. Server-side guards: producer must
+ * be verified, project must have ≥1 role, status must be DRAFT.
+ *
+ * Returns the updated ProjectView (status: PENDING_REVIEW). Errors:
+ *   - 403 PRODUCER_NOT_VERIFIED   → route producer to verification screen
+ *   - 409 PROJECT_INVALID_TRANSITION → already submitted / wrong state
+ *   - 409 PROJECT_REQUIRES_ROLE   → no roles attached
+ */
+export function submitProject(id: string): Promise<ProjectView> {
+  return apiRequest<ProjectView>(`/projects/${encodeURIComponent(id)}/submit`, {
+    method: 'POST',
+  });
+}

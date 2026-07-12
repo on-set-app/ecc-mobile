@@ -22,6 +22,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { submitVerification } from '@/src/lib/verification-client';
+import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { CreateVerificationInput } from '@/src/shared/dto/verification';
 import { VerificationKindValues, type VerificationKind } from '@/src/shared/enums';
 
@@ -65,7 +66,7 @@ export default function VerifyProducerScreen() {
       note: note.trim() || undefined,
     });
     if (!parsed.success) {
-      toast.showErrors(parsed.error.issues.map((i) => i.message));
+      toast.showErrors(formatZodIssues(parsed.error.issues, t));
       return;
     }
     setSubmitting(true);

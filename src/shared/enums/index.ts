@@ -76,3 +76,126 @@ export type ProjectType = (typeof ProjectTypeValues)[number];
 
 export const PayStatusValues = ['PAID', 'UNPAID', 'DEFERRED'] as const;
 export type PayStatus = (typeof PayStatusValues)[number];
+
+// Application enums (Sprint 4). Mirror backend src/shared/enums.
+export const ApplicationStatusValues = [
+  'SUBMITTED',
+  'SHORTLISTED',
+  'REJECTED',
+  'BOOKED',
+  'WITHDRAWN',
+] as const;
+export type ApplicationStatus = (typeof ApplicationStatusValues)[number];
+
+// Producer-side folder mnemonics for the application list view.
+export const ApplicationFolderValues = [
+  'to_review',
+  'shortlist',
+  'booked',
+  'no',
+] as const;
+export type ApplicationFolder = (typeof ApplicationFolderValues)[number];
+
+// Sprint 5: Booking aggregate. Mirror backend src/shared/enums.
+export const BookingStatusValues = [
+  'ISSUED',
+  'ACCEPTED',
+  'DECLINED',
+  'CANCELLED',
+  'COMPLETED',
+] as const;
+export type BookingStatus = (typeof BookingStatusValues)[number];
+
+export const BookingStatuses = {
+  ISSUED: 'ISSUED',
+  ACCEPTED: 'ACCEPTED',
+  DECLINED: 'DECLINED',
+  CANCELLED: 'CANCELLED',
+  COMPLETED: 'COMPLETED',
+} as const satisfies Record<string, BookingStatus>;
+
+// Producer-side folder mnemonics for the booking list view (talent has its
+// own implicit folder layout via the existing applications list).
+export const BookingFolderValues = ['active', 'completed', 'cancelled'] as const;
+export type BookingFolder = (typeof BookingFolderValues)[number];
+
+// Sprint 5: Notification module. Mirror backend src/shared/enums.
+export const NotificationTypeValues = [
+  'APPLICATION_SHORTLISTED',
+  'APPLICATION_REJECTED',
+  'APPLICATION_WITHDRAWN',
+  'BOOKING_ISSUED',
+  'BOOKING_ACCEPTED',
+  'BOOKING_DECLINED',
+  'BOOKING_CANCELLED',
+  'BOOKING_COMPLETED',
+  'MESSAGE_RECEIVED',
+  'REVIEW_RECEIVED',
+] as const;
+export type NotificationType = (typeof NotificationTypeValues)[number];
+
+export const NotificationTypes = {
+  ApplicationShortlisted: 'APPLICATION_SHORTLISTED',
+  ApplicationRejected: 'APPLICATION_REJECTED',
+  ApplicationWithdrawn: 'APPLICATION_WITHDRAWN',
+  BookingIssued: 'BOOKING_ISSUED',
+  BookingAccepted: 'BOOKING_ACCEPTED',
+  BookingDeclined: 'BOOKING_DECLINED',
+  BookingCancelled: 'BOOKING_CANCELLED',
+  BookingCompleted: 'BOOKING_COMPLETED',
+  MessageReceived: 'MESSAGE_RECEIVED',
+  ReviewReceived: 'REVIEW_RECEIVED',
+} as const satisfies Record<string, NotificationType>;
+
+export const NotificationSubjectTypeValues = [
+  'application',
+  'booking',
+  'thread',
+  'review',
+] as const;
+export type NotificationSubjectType = (typeof NotificationSubjectTypeValues)[number];
+
+// --- Sprint 6: Messaging module. Mirror backend src/shared/enums --------
+export const MessageKindValues = ['USER', 'SYSTEM'] as const;
+export type MessageKind = (typeof MessageKindValues)[number];
+
+export const MessageKinds = {
+  User: 'USER',
+  System: 'SYSTEM',
+} as const satisfies Record<string, MessageKind>;
+
+export const ThreadStateValues = ['OPEN', 'CLOSED'] as const;
+export type ThreadState = (typeof ThreadStateValues)[number];
+
+export const LeakageKindValues = ['PHONE', 'EMAIL', 'URL'] as const;
+export type LeakageKind = (typeof LeakageKindValues)[number];
+
+// --- Sprint 7: Push notifications. Mirror backend src/shared/enums ------
+export const DevicePlatformValues = ['IOS', 'ANDROID', 'WEB'] as const;
+export type DevicePlatform = (typeof DevicePlatformValues)[number];
+
+export const DevicePlatforms = {
+  IOS: 'IOS',
+  ANDROID: 'ANDROID',
+  WEB: 'WEB',
+} as const satisfies Record<string, DevicePlatform>;
+
+export const DeviceBuildTypeValues = ['EXPO_GO', 'STANDALONE'] as const;
+export type DeviceBuildType = (typeof DeviceBuildTypeValues)[number];
+
+export const DeviceBuildTypes = {
+  ExpoGo: 'EXPO_GO',
+  Standalone: 'STANDALONE',
+} as const satisfies Record<string, DeviceBuildType>;
+
+// --- Sprint 8: Reviews + reputation. Mirror backend src/shared/enums ---
+export const RatingDirectionValues = [
+  'PRODUCER_RATES_TALENT',
+  'TALENT_RATES_PRODUCER',
+] as const;
+export type RatingDirection = (typeof RatingDirectionValues)[number];
+
+export const RatingDirections = {
+  ProducerRatesTalent: 'PRODUCER_RATES_TALENT',
+  TalentRatesProducer: 'TALENT_RATES_PRODUCER',
+} as const satisfies Record<string, RatingDirection>;

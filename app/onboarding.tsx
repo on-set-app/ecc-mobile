@@ -27,7 +27,7 @@ import {
 } from '@/src/design/illustrations/OnboardingArt';
 import { space } from '@/src/design/tokens';
 import { useTheme } from '@/src/design/theme';
-import { applyRtlForLocale, type AppLocale } from '@/src/i18n';
+import { applyRtlAndMaybeReload, type AppLocale } from '@/src/i18n';
 import { markOnboarded } from '@/src/store/session';
 
 const STEPS: Array<{ key: string; visual: OnboardingArtKind }> = [
@@ -58,10 +58,12 @@ export default function OnboardingScreen() {
     if (first && typeof first.index === 'number') setIndex(first.index);
   };
 
-  const toggleLocale = () => {
+  const toggleLocale = async () => {
     const next: AppLocale = i18n.language === 'en' ? 'ar' : 'en';
-    i18n.changeLanguage(next);
-    applyRtlForLocale(next);
+    await i18n.changeLanguage(next);
+    // Reloads the JS bundle when direction flips so the new RTL state
+    // actually takes effect in the layout tree — see src/i18n/index.ts.
+    await applyRtlAndMaybeReload(next);
   };
 
   const goToAuth = async () => {

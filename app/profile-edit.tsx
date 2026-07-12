@@ -27,9 +27,10 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space, typography } from '@/src/design/tokens';
+import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
+import { formatZodIssues } from '@/src/lib/zod-i18n';
 import type { TalentPublicView, VoiceSample } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import {
@@ -126,11 +127,33 @@ export default function ProfileEditScreen() {
   }, [form]);
 
   const onSave = async () => {
-    if (!patch) return;
-    if (!patch.success) {
-      toast.showErrors(patch.error.issues.map((i) => i.message));
+    if (saving) return;
+    // Gather every blocking reason at once: local-form checks (displayName,
+    // categories, height range) PLUS schema-level Zod issues. If the user
+    // tapped a "disabled" button intentionally, they get the full list of
+    // why instead of silence. The button is no longer pre-disabled — only
+    // disabled while submitting.
+    if (!form) return;
+    const reasons: string[] = [];
+    if (form.displayName.trim().length < 2) {
+      reasons.push(t('validation.displayName.tooShort', { min: 2 }));
+    }
+    if (form.categories.length < 1) {
+      reasons.push(t('profile.errors.categoriesRequired'));
+    }
+    if (heightInvalid) {
+      reasons.push(
+        t('profile.errors.heightRange', { min: HEIGHT_MIN, max: HEIGHT_MAX }),
+      );
+    }
+    if (patch && !patch.success) {
+      reasons.push(...formatZodIssues(patch.error.issues, t));
+    }
+    if (reasons.length > 0) {
+      toast.showErrors(reasons);
       return;
     }
+    if (!patch || !patch.success) return; // tsc narrowing
     setSaving(true);
     try {
       await updateTalentProfile(patch.data);
@@ -463,7 +486,10 @@ export default function ProfileEditScreen() {
               size="lg"
               fullWidth
               loading={saving}
-              disabled={!canSave}
+              // Always tappable while not actively saving — the onSave handler
+              // surfaces every blocking reason via toast. A pre-disabled button
+              // gives the user nothing to act on; this gives them a clear list.
+              disabled={saving}
               onPress={onSave}
             />
           </Stack>
@@ -488,8 +514,13 @@ function ExpandableCard({
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
+  // Surface uses variant="solid" because this card renders inside the form's
+  // ScrollView. Live BlurView re-renders on every scroll frame on iOS, so a
+  // glass surface inside scrolling content kills FPS. The Liquid Glass
+  // aesthetic still reads from the GlassBackdrop and GlassBar that sit
+  // BEHIND the scroll surface — those don't re-render on scroll.
   return (
-    <Surface padding={4} radiusKey="lg">
+    <Surface padding={4} radiusKey="lg" variant="solid">
       <Pressable onPress={() => setOpen((s) => !s)} hitSlop={4}>
         <View
           style={{
@@ -534,6 +565,7 @@ function BioInput({ value, onChange }: { value: string; onChange: (v: string) =>
       style={{
         minHeight: 120,
         color: theme.text.primary,
+        fontFamily: cairoFontByWeight['400'],
         fontSize: typography.scale.body.size,
         lineHeight: typography.scale.body.lineHeight,
       }}

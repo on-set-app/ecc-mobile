@@ -96,7 +96,11 @@ export default function VerifyScreen() {
       if (err instanceof ApiError) {
         if (err.code === 'OTP_EXPIRED') message = t('auth.verify.expired');
         else if (err.code === 'OTP_INVALID') message = t('auth.verify.invalid');
-        else if (err.code === 'OTP_TOO_MANY_ATTEMPTS') message = t('auth.errors.tooMany');
+        // ThrottlerGuard returns 429 without our error envelope; the
+        // OTP service emits OTP_TOO_MANY_ATTEMPTS for its own counter.
+        // Both share the "rate limited" toast.
+        else if (err.code === 'OTP_TOO_MANY_ATTEMPTS' || err.status === 429)
+          message = t('auth.errors.tooMany');
         else message = t('auth.errors.generic');
       } else {
         message = t('auth.errors.network');
@@ -118,7 +122,8 @@ export default function VerifyScreen() {
       setCode('');
     } catch (err) {
       const message =
-        err instanceof ApiError && err.code === 'OTP_TOO_MANY_ATTEMPTS'
+        err instanceof ApiError &&
+        (err.code === 'OTP_TOO_MANY_ATTEMPTS' || err.status === 429)
           ? t('auth.errors.tooMany')
           : t('auth.errors.generic');
       toast.showError(message, { id: 'otp-resend' });

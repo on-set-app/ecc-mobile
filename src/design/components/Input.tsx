@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { radius, space, typography } from '../tokens';
+import { cairoFontByWeight, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
@@ -73,9 +73,9 @@ export const Input = forwardRef<TextInput, Props>(function Input(
             allowFontScaling={false}
             style={{
               marginEnd: prefixVariant === 'inline-content' ? space[1] : space[2],
+              fontFamily: cairoFontByWeight['400'],
               fontSize: typography.scale.body.size,
               lineHeight: typography.scale.body.lineHeight,
-              fontWeight: '400',
               color:
                 prefixVariant === 'inline-content'
                   ? theme.text.primary
@@ -111,9 +111,9 @@ export const Input = forwardRef<TextInput, Props>(function Input(
           style={[
             {
               flex: 1,
+              fontFamily: cairoFontByWeight['400'],
               fontSize: typography.scale.body.size,
               lineHeight: typography.scale.body.lineHeight,
-              fontWeight: '400',
               color: theme.text.primary,
               paddingVertical: 0,
               ...(Platform.OS === 'android'

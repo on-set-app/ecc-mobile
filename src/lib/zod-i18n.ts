@@ -1,0 +1,128 @@
+// =============================================================================
+// zod-i18n
+// -----------------------------------------------------------------------------
+// Maps Zod ZodIssue objects to user-facing translated strings. The DTO schemas
+// in src/shared/dto/ are mirrored from the backend and MUST stay
+// transport-stable (raw English defaults are fine on the wire). We translate
+// at the toast call site instead.
+//
+// Resolution order, per issue:
+//   1. Field-specific override:    validation.{path[0]}.{problem}
+//      e.g. "validation.description.tooShort"
+//   2. Generic per-code fallback:  validation.generic.{problem}
+//      e.g. "validation.generic.tooShort"  (interpolated with {{min}}/{{max}})
+//   3. Raw issue.message (last resort — better than throwing)
+//
+// `problem` is a stable mnemonic derived from issue.code + the issue's `type`
+// (string vs array vs number) so a single key like "tooShort" disambiguates
+// from "tooFew" or "tooLow".
+//
+// Custom `.refine()` messages from the DTO carry English tokens (e.g.
+// "ageMax must be on or after ageMin"). We sniff those for known patterns and
+// rewrite them; unrecognized refines fall through unchanged.
+// =============================================================================
+import type { TFunction } from 'i18next';
+import type { ZodIssue } from 'zod';
+
+// Zod 4 issue shape (incremental fields not surfaced on the base type union).
+// Code list: 'too_small' | 'too_big' | 'invalid_format' | 'invalid_type' |
+//            'custom' | 'not_multiple_of' | 'unrecognized_keys' | ...
+// Discriminators we care about:
+//   too_small / too_big — `origin: 'string' | 'array' | 'number' | ...`
+//                         + `minimum` / `maximum`
+//   invalid_format       — `format: 'url' | 'email' | 'regex' | 'datetime' | ...`
+type ZodIssueWithExtras = ZodIssue & {
+  origin?: 'string' | 'array' | 'number' | 'set' | 'date' | 'bigint';
+  minimum?: number;
+  maximum?: number;
+  format?: 'url' | 'email' | 'regex' | 'datetime' | 'iso_datetime' | string;
+};
+
+function problemKey(issue: ZodIssueWithExtras): string | null {
+  const { code } = issue;
+  if (code === 'too_small') {
+    const o = issue.origin;
+    if (o === 'array' || o === 'set') return 'tooFew';
+    if (o === 'number' || o === 'bigint') return 'tooLow';
+    return 'tooShort';
+  }
+  if (code === 'too_big') {
+    const o = issue.origin;
+    if (o === 'array' || o === 'set') return 'tooMany';
+    if (o === 'number' || o === 'bigint') return 'tooHigh';
+    return 'tooLong';
+  }
+  if (code === 'invalid_format') {
+    const f = issue.format;
+    if (f === 'url') return 'invalidUrl';
+    if (f === 'email') return 'invalidEmail';
+    if (f === 'regex') return 'invalidFormat';
+    if (f === 'datetime' || f === 'iso_datetime') return 'invalidDate';
+    return 'invalidFormat';
+  }
+  if (code === 'invalid_type') return 'required';
+  return null;
+}
+
+function rewriteCustomMessage(message: string, t: TFunction): string | null {
+  // Map known refine() messages to translated keys. Each test is a stable
+  // substring guaranteed by the DTO. Add new entries when DTO refines grow.
+  if (message.includes('shootEnd') && message.includes('shootStart')) {
+    return t('validation.shootEnd.afterStart', { defaultValue: message });
+  }
+  if (message.includes('ageMax') && message.includes('ageMin')) {
+    return t('validation.ageMax.afterMin', { defaultValue: message });
+  }
+  if (message.includes('payAmountEgp') && message.includes('PAID')) {
+    return t('validation.payAmount.notPaid', { defaultValue: message });
+  }
+  if (message.includes('payAmountEgp') && message.includes('cleared')) {
+    return t('validation.payAmount.notPaid', { defaultValue: message });
+  }
+  return null;
+}
+
+export function formatZodIssue(issue: ZodIssue, t: TFunction): string {
+  const x = issue as ZodIssueWithExtras;
+  const field = String(x.path[0] ?? '');
+
+  if (x.code === 'custom' && x.message) {
+    const rewritten = rewriteCustomMessage(x.message, t);
+    return rewritten ?? x.message;
+  }
+
+  const prob = problemKey(x);
+  if (!prob) return x.message;
+
+  const params: Record<string, unknown> = {
+    min: x.minimum,
+    max: x.maximum,
+    field,
+  };
+
+  // Try field-specific first, then generic, then raw message.
+  const fieldKey = `validation.${field}.${prob}`;
+  const genericKey = `validation.generic.${prob}`;
+
+  return t(fieldKey, {
+    ...params,
+    defaultValue: t(genericKey, {
+      ...params,
+      defaultValue: x.message,
+    }),
+  });
+}
+
+export function formatZodIssues(issues: ZodIssue[], t: TFunction): string[] {
+  // De-duplicate identical messages so the toast doesn't show 4 copies of
+  // the same constraint when a multi-field schema fails on the same rule.
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const issue of issues) {
+    const msg = formatZodIssue(issue, t);
+    if (seen.has(msg)) continue;
+    seen.add(msg);
+    out.push(msg);
+  }
+  return out;
+}

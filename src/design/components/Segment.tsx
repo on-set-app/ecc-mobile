@@ -48,7 +48,14 @@ export function Segment<T extends string>({ value, onChange, options, fullWidth 
               justifyContent: 'center',
             }}
           >
-            <Text variant="label" tone={active ? 'onAccent' : 'primary'} weight="600">
+            {/* `compact` keeps the bounding box hugging the glyph so the
+                segment tab centers optically inside its pill. */}
+            <Text
+              variant="label"
+              tone={active ? 'onAccent' : 'primary'}
+              weight="600"
+              compact
+            >
               {opt.label}
             </Text>
           </Pressable>

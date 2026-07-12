@@ -26,6 +26,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
+import { formatZodIssues } from '@/src/lib/zod-i18n';
 import type { ProducerPublicView } from '@/src/shared/dto/producer';
 import { UpdateProducerProfileInput } from '@/src/shared/dto/producer';
 import {
@@ -112,11 +113,26 @@ export default function ProducerProfileEditScreen() {
   }, [form]);
 
   const onSave = async () => {
-    if (!patch) return;
-    if (!patch.success) {
-      toast.showErrors(patch.error.issues.map((i) => i.message));
+    if (saving) return;
+    // Same pattern as profile-edit — gather every blocking reason and surface
+    // via toast instead of leaving the user stuck on a silently-disabled
+    // button. See profile-edit.tsx onSave for the full rationale.
+    if (!form) return;
+    const reasons: string[] = [];
+    if (form.companyName.trim().length < 2) {
+      reasons.push(t('profile.errors.companyNameRequired'));
+    }
+    if (form.city.trim().length < 1) {
+      reasons.push(t('profile.errors.cityRequired'));
+    }
+    if (patch && !patch.success) {
+      reasons.push(...formatZodIssues(patch.error.issues, t));
+    }
+    if (reasons.length > 0) {
+      toast.showErrors(reasons);
       return;
     }
+    if (!patch || !patch.success) return; // tsc narrowing
     setSaving(true);
     try {
       await updateProducerProfile(patch.data);
@@ -267,7 +283,8 @@ export default function ProducerProfileEditScreen() {
               size="lg"
               fullWidth
               loading={saving}
-              disabled={!canSave}
+              // Always tappable while not saving — onSave surfaces the reasons.
+              disabled={saving}
               onPress={onSave}
             />
           </Stack>
@@ -367,8 +384,10 @@ function ExpandableCard({
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
+  // Solid Surface — see profile-edit.tsx ExpandableCard rationale: live
+  // BlurView inside a ScrollView re-renders per scroll frame on iOS.
   return (
-    <Surface padding={4} radiusKey="lg">
+    <Surface padding={4} radiusKey="lg" variant="solid">
       <Pressable onPress={() => setOpen((s) => !s)} hitSlop={4}>
         <View
           style={{

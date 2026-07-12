@@ -12,8 +12,8 @@ import {
 
 import {
   Button,
+  DateRangeField,
   GlassBackdrop,
-  Input,
   ProgressBar,
   Stack,
   Surface,
@@ -24,6 +24,8 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject, updateProject } from '@/src/lib/project-client';
+import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { UpdateProjectInput } from '@/src/shared/dto/project';
 
@@ -39,8 +41,7 @@ import { UpdateProjectInput } from '@/src/shared/dto/project';
 // the backend (409 PROJECT_NOT_EDITABLE) and surfaced in the bottom band.
 // =============================================================================
 
-const STEPS_TOTAL = 3;
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
 type Load =
   | { status: 'loading' }
@@ -48,21 +49,11 @@ type Load =
   | { status: 'ready'; project: ProjectView };
 
 interface FormState {
-  shootStart: string; // YYYY-MM-DD or ''
-  shootEnd: string;
-}
-
-function isoToDateInput(iso: string | null): string {
-  if (!iso) return '';
-  // Backend returns full ISO datetime; we display YYYY-MM-DD only.
-  return iso.slice(0, 10);
-}
-
-function dateInputToIso(value: string): string | null {
-  if (!value.trim()) return null;
-  if (!ISO_DATE.test(value)) return null;
-  // Anchor at midnight UTC so we don't drift across timezones.
-  return `${value}T00:00:00.000Z`;
+  // ISO datetime strings ("2027-04-15T00:00:00.000Z") or null. The
+  // DateRangeField emits this shape, the backend returns this shape, and
+  // Zod's .datetime() accepts this shape — no conversion needed.
+  shootStart: string | null;
+  shootEnd: string | null;
 }
 
 export default function LogisticsScreen() {
@@ -72,9 +63,8 @@ export default function LogisticsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [form, setForm] = useState<FormState>({ shootStart: '', shootEnd: '' });
+  const [form, setForm] = useState<FormState>({ shootStart: null, shootEnd: null });
   const [submitting, setSubmitting] = useState(false);
-  const [showInlineErrors, setShowInlineErrors] = useState(false);
   const hasLoadedRef = useRef(false);
   const toast = useToast();
 
@@ -87,8 +77,8 @@ export default function LogisticsScreen() {
       // mid-edit state on a stale-while-revalidate refetch.
       if (!hasLoadedRef.current) {
         setForm({
-          shootStart: isoToDateInput(project.shootStart),
-          shootEnd: isoToDateInput(project.shootEnd),
+          shootStart: project.shootStart,
+          shootEnd: project.shootEnd,
         });
         hasLoadedRef.current = true;
       }
@@ -108,29 +98,16 @@ export default function LogisticsScreen() {
 
   const onSubmit = async () => {
     if (!id) return;
-    setShowInlineErrors(false);
-
-    // Per-field date format check first — keeps Zod's "datetime" rule happy.
-    if (form.shootStart && !ISO_DATE.test(form.shootStart)) {
-      setShowInlineErrors(true);
-      toast.showError(t('projects.logistics.errors.dateFormat'), { id: 'date-format' });
-      return;
-    }
-    if (form.shootEnd && !ISO_DATE.test(form.shootEnd)) {
-      setShowInlineErrors(true);
-      toast.showError(t('projects.logistics.errors.dateFormat'), { id: 'date-format' });
-      return;
-    }
-
+    // The DateRangeField emits valid ISO datetimes already, and enforces
+    // start <= end before confirm. The format/order checks the old text
+    // inputs needed are gone — Zod is the only line of defence we need now.
     const patch = {
-      shootStart: dateInputToIso(form.shootStart) ?? null,
-      shootEnd: dateInputToIso(form.shootEnd) ?? null,
+      shootStart: form.shootStart ?? null,
+      shootEnd: form.shootEnd ?? null,
     };
     const parsed = UpdateProjectInput.safeParse(patch);
     if (!parsed.success) {
-      setShowInlineErrors(true);
-      // Stack every Zod issue at once.
-      toast.showErrors(parsed.error.issues.map((i) => i.message));
+      toast.showErrors(formatZodIssues(parsed.error.issues, t));
       return;
     }
 
@@ -193,14 +170,6 @@ export default function LogisticsScreen() {
     ? `${project.city}, ${project.governorate}`
     : project.governorate;
 
-  // Soft warning: both dates entered, valid format, but end < start.
-  const startDate =
-    form.shootStart && ISO_DATE.test(form.shootStart) ? new Date(`${form.shootStart}T00:00:00Z`) : null;
-  const endDate =
-    form.shootEnd && ISO_DATE.test(form.shootEnd) ? new Date(`${form.shootEnd}T00:00:00Z`) : null;
-  const dateRangeWarning =
-    startDate && endDate && endDate.getTime() < startDate.getTime();
-
   return (
     <GlassBackdrop>
       <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
@@ -246,7 +215,9 @@ export default function LogisticsScreen() {
               </Text>
             </Stack>
 
-            {/* Dates section */}
+            {/* Dates section — single DateRangeField replaces the old pair of
+                free-text YYYY-MM-DD inputs. The picker enforces valid format,
+                start <= end, and emits ISO datetime directly. */}
             <Stack gap={3}>
               <Text
                 variant="caption"
@@ -256,54 +227,18 @@ export default function LogisticsScreen() {
               >
                 {t('projects.logistics.datesHeader').toUpperCase()}
               </Text>
-              <Stack direction="row" gap={3}>
-                <View style={{ flex: 1 }}>
-                  <Input
-                    label={t('projects.logistics.shootStartLabel')}
-                    placeholder="YYYY-MM-DD"
-                    value={form.shootStart}
-                    onChangeText={(v) =>
-                      setForm((p) => ({ ...p, shootStart: v.replace(/[^\d-]/g, '').slice(0, 10) }))
-                    }
-                    keyboardType="numbers-and-punctuation"
-                    autoCorrect={false}
-                    autoCapitalize="none"
-                    error={
-                      showInlineErrors && form.shootStart && !ISO_DATE.test(form.shootStart)
-                        ? t('projects.logistics.errors.dateFormat')
-                        : undefined
-                    }
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Input
-                    label={t('projects.logistics.shootEndLabel')}
-                    placeholder="YYYY-MM-DD"
-                    value={form.shootEnd}
-                    onChangeText={(v) =>
-                      setForm((p) => ({ ...p, shootEnd: v.replace(/[^\d-]/g, '').slice(0, 10) }))
-                    }
-                    keyboardType="numbers-and-punctuation"
-                    autoCorrect={false}
-                    autoCapitalize="none"
-                    error={
-                      showInlineErrors &&
-                      ((form.shootEnd && !ISO_DATE.test(form.shootEnd)) || dateRangeWarning)
-                        ? t('projects.logistics.errors.shootDates')
-                        : undefined
-                    }
-                  />
-                </View>
-              </Stack>
-              {dateRangeWarning && !showInlineErrors ? (
-                <Text variant="caption" style={{ color: theme.warning }}>
-                  ⚠ {t('projects.logistics.endBeforeStart')}
-                </Text>
-              ) : (
-                <Text variant="caption" tone="tertiary">
-                  {t('projects.logistics.datesHint')}
-                </Text>
-              )}
+              <DateRangeField
+                label={t('projects.logistics.shootRangeLabel', {
+                  defaultValue: 'Shoot dates',
+                })}
+                start={form.shootStart}
+                end={form.shootEnd}
+                onChange={({ start, end }) =>
+                  setForm({ shootStart: start, shootEnd: end })
+                }
+                placeholder={t('common.pickRange')}
+                helper={t('projects.logistics.datesHint')}
+              />
             </Stack>
 
             {/* Location section — read-only. The "Change" affordance was
@@ -319,7 +254,7 @@ export default function LogisticsScreen() {
               >
                 {t('projects.logistics.locationHeader').toUpperCase()}
               </Text>
-              <Surface padding={4} radiusKey="md">
+              <Surface padding={4} radiusKey="md" variant="solid">
                 <Text variant="body" tone="primary" weight="500">
                   {locationLabel}
                 </Text>

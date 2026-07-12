@@ -1,7 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView, View, type ViewProps } from 'react-native';
+import { View, type ViewProps } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme';
+
+// `react-native-safe-area-context`'s SafeAreaView is the cross-platform
+// canonical — RN's built-in is iOS-only (Android no-op), which was
+// causing the chat header to overlap the status bar on Android.
 
 interface Props extends ViewProps {
   intensity?: 'subtle' | 'warm' | 'none';

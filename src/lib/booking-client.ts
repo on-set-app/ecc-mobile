@@ -1,0 +1,118 @@
+import type {
+  BookingListResult,
+  BookingView,
+  CancelBookingInput,
+  CompleteBookingInput,
+  DeclineBookingInput,
+  IssueBookingInput,
+  ListBookingsForProducerQuery,
+  ListBookingsForTalentQuery,
+} from '../shared/dto/booking';
+import { apiRequest } from './api';
+
+// =============================================================================
+// Booking client SDK (Sprint 5).
+// -----------------------------------------------------------------------------
+// Mirrors application-client.ts; producer + talent surfaces share the
+// /v1/bookings + /v1/applications/:id/book path tree. Errors map to
+// ApiError.code:
+//   BOOKING_NOT_ALLOWED          (403) — source app not SHORTLISTED, role closed,
+//                                         project not PUBLISHED
+//   BOOKING_INVALID_TRANSITION   (409) — verb illegal for current booking state
+//   BOOKING_ACTIVE_CONFLICT      (409) — issue attempted while another booking
+//                                         is already ISSUED/ACCEPTED
+//   NOT_FOUND                    (404) — actor doesn't own the booking/application
+// =============================================================================
+
+// ---------------------------------------------------------------------------
+// Producer surface
+// ---------------------------------------------------------------------------
+
+export function issueBooking(
+  applicationId: string,
+  input: IssueBookingInput = {},
+): Promise<BookingView> {
+  return apiRequest<BookingView>(
+    `/applications/${encodeURIComponent(applicationId)}/book`,
+    { method: 'POST', body: input },
+  );
+}
+
+export function listProducerBookings(
+  query: ListBookingsForProducerQuery = { limit: 20 },
+): Promise<BookingListResult> {
+  const search = new URLSearchParams();
+  if (query.folder) search.set('folder', query.folder);
+  if (query.projectId) search.set('projectId', query.projectId);
+  if (query.cursor) search.set('cursor', query.cursor);
+  search.set('limit', String(query.limit));
+  return apiRequest<BookingListResult>(`/bookings?${search.toString()}`, {
+    method: 'GET',
+  });
+}
+
+export function getProducerBooking(bookingId: string): Promise<BookingView> {
+  return apiRequest<BookingView>(`/bookings/${encodeURIComponent(bookingId)}`, {
+    method: 'GET',
+  });
+}
+
+export function cancelBooking(
+  bookingId: string,
+  input: CancelBookingInput = {},
+): Promise<BookingView> {
+  return apiRequest<BookingView>(
+    `/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    { method: 'POST', body: input },
+  );
+}
+
+export function completeBooking(
+  bookingId: string,
+  input: CompleteBookingInput = {},
+): Promise<BookingView> {
+  return apiRequest<BookingView>(
+    `/bookings/${encodeURIComponent(bookingId)}/complete`,
+    { method: 'POST', body: input },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Talent surface
+// ---------------------------------------------------------------------------
+
+export function listMyBookings(
+  query: ListBookingsForTalentQuery = { limit: 20 },
+): Promise<BookingListResult> {
+  const search = new URLSearchParams();
+  if (query.folder) search.set('folder', query.folder);
+  if (query.cursor) search.set('cursor', query.cursor);
+  search.set('limit', String(query.limit));
+  return apiRequest<BookingListResult>(`/bookings/me?${search.toString()}`, {
+    method: 'GET',
+  });
+}
+
+export function getMyBooking(bookingId: string): Promise<BookingView> {
+  return apiRequest<BookingView>(
+    `/bookings/me/${encodeURIComponent(bookingId)}`,
+    { method: 'GET' },
+  );
+}
+
+export function acceptBooking(bookingId: string): Promise<BookingView> {
+  return apiRequest<BookingView>(
+    `/bookings/${encodeURIComponent(bookingId)}/accept`,
+    { method: 'POST', body: {} },
+  );
+}
+
+export function declineBooking(
+  bookingId: string,
+  input: DeclineBookingInput = {},
+): Promise<BookingView> {
+  return apiRequest<BookingView>(
+    `/bookings/${encodeURIComponent(bookingId)}/decline`,
+    { method: 'POST', body: input },
+  );
+}

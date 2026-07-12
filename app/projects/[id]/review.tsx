@@ -1,0 +1,409 @@
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import {
+  Button,
+  DrillInIcon,
+  GlassBackdrop,
+  ProgressBar,
+  Stack,
+  Surface,
+  Text,
+  useToast,
+} from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
+import { radius, space } from '@/src/design/tokens';
+import { rangeSeparator } from '@/src/i18n/glyphs';
+import { ApiError } from '@/src/lib/api';
+import { getProject, submitProject } from '@/src/lib/project-client';
+import {
+  PROJECT_WIZARD_STEPS,
+  PROJECT_WIZARD_STEPS_TOTAL,
+} from '@/src/shared/constants/wizard';
+import type { ProjectView, RoleView } from '@/src/shared/dto/project';
+
+// =============================================================================
+// Wizard step 4 — Review & submit (Sprint 3).
+// -----------------------------------------------------------------------------
+// Final read-only confirmation screen of the producer wizard. Surfaces the
+// full project body (identity / logistics / roles) in a scannable column,
+// then a single primary CTA submits to moderation.
+//
+// Server contract (POST /v1/projects/:id/submit):
+//   - Producer must be verified         → 403 PRODUCER_NOT_VERIFIED
+//   - Project must be DRAFT              → 409 PROJECT_INVALID_TRANSITION
+//   - Project must have ≥1 role          → 409 PROJECT_REQUIRES_ROLE
+// All three errors are mapped to localized toast messages so the producer
+// knows exactly what to fix before retrying.
+//
+// On success: routes to /projects/[id] which re-fetches via useFocusEffect
+// and shows the new PENDING_REVIEW status.
+// =============================================================================
+
+const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; project: ProjectView };
+
+function formatDateRange(
+  start: string | null,
+  end: string | null,
+  locale: 'en' | 'ar',
+): string | null {
+  if (!start && !end) return null;
+  const fmt = (iso: string) => {
+    const ymd = iso.slice(0, 10);
+    const [y, m, d] = ymd.split('-').map(Number);
+    if (!y || !m || !d) return ymd;
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return date.toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  };
+  const arrow = rangeSeparator(locale);
+  if (start && end) return `${fmt(start)}  ${arrow}  ${fmt(end)}`;
+  if (start) return `${fmt(start)} ${arrow}`;
+  return `${arrow} ${fmt(end!)}`;
+}
+
+export default function ReviewScreen() {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(lang);
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [submitting, setSubmitting] = useState(false);
+  const hasLoadedRef = useRef(false);
+  const toast = useToast();
+
+  const refresh = useCallback(async () => {
+    if (!id) return;
+    try {
+      const project = await getProject(id);
+      setLoad({ status: 'ready', project });
+      hasLoadedRef.current = true;
+    } catch (err) {
+      if (!hasLoadedRef.current) {
+        const message =
+          err instanceof ApiError ? err.message : t('projects.errors.load');
+        setLoad({ status: 'error', message });
+      }
+    }
+  }, [id, t]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  const onSubmit = useCallback(async () => {
+    if (!id || submitting) return;
+    if (load.status !== 'ready') return;
+    setSubmitting(true);
+    try {
+      await submitProject(id);
+      // Route back to the detail screen — its useFocusEffect will pick up
+      // the new PENDING_REVIEW status and render the appropriate banner.
+      router.replace({ pathname: '/projects/[id]', params: { id } } as never);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        // Map known server-side error codes to localized copy. Unknown codes
+        // fall through to the generic submit error.
+        if (err.code === 'PRODUCER_NOT_VERIFIED') {
+          toast.showError(t('projects.review.errors.notVerified'), {
+            id: 'submit-not-verified',
+          });
+        } else if (err.code === 'PROJECT_INVALID_TRANSITION') {
+          toast.showError(t('projects.review.errors.alreadySubmitted'), {
+            id: 'submit-already',
+          });
+        } else if (err.code === 'PROJECT_REQUIRES_ROLE') {
+          toast.showError(t('projects.review.errors.minOneRole'), {
+            id: 'submit-no-role',
+          });
+        } else {
+          toast.showServerError(err.message);
+        }
+      } else {
+        toast.showError(t('projects.review.errors.submit'));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }, [id, load, router, submitting, t, toast]);
+
+  if (load.status === 'loading') {
+    return (
+      <GlassBackdrop intensity="none">
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={theme.accent} />
+        </View>
+      </GlassBackdrop>
+    );
+  }
+
+  if (load.status === 'error') {
+    return (
+      <GlassBackdrop intensity="none">
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: space[5],
+          }}
+        >
+          <Stack gap={4} style={{ alignItems: 'center' }}>
+            <Text variant="h3" tone="primary">
+              {t('projects.errors.title')}
+            </Text>
+            <Text variant="body" tone="secondary" align="center">
+              {load.message}
+            </Text>
+            <Button
+              label={t('common.back')}
+              variant="secondary"
+              size="md"
+              onPress={() => router.back()}
+            />
+          </Stack>
+        </View>
+      </GlassBackdrop>
+    );
+  }
+
+  const { project } = load;
+  const locationLabel = project.city
+    ? `${project.city}, ${project.governorate}`
+    : project.governorate;
+  const dateRange = formatDateRange(project.shootStart, project.shootEnd, lang);
+  const canSubmit = project.roles.length > 0 && !submitting;
+
+  return (
+    <GlassBackdrop>
+      {/* Step counter row — same pattern as logistics/roles. */}
+      <View
+        style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
+          >
+            <DrillInIcon direction="back" size={20} tone="secondary" />
+            <Text variant="label" tone="secondary">
+              {t('common.back')}
+            </Text>
+          </Pressable>
+          <Text variant="caption" tone="tertiary">
+            {t('projects.new.stepLabel', {
+              current: PROJECT_WIZARD_STEPS.REVIEW,
+              total: STEPS_TOTAL,
+            })}
+          </Text>
+        </View>
+        <ProgressBar value={PROJECT_WIZARD_STEPS.REVIEW} max={STEPS_TOTAL} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: space[5],
+          paddingTop: space[6],
+          paddingBottom: space[16],
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Stack gap={6}>
+          {/* Title block */}
+          <Stack gap={2}>
+            <Text variant="display" tone="primary">
+              {t('projects.review.title')}
+            </Text>
+            <Text variant="body" tone="secondary">
+              {t('projects.review.subtitle')}
+            </Text>
+          </Stack>
+
+          {/* SECTION — Identity */}
+          <ReviewSection title={t('projects.review.sectionIdentity')}>
+            <Stack gap={3}>
+              <Text variant="h2" tone="primary" weight="600">
+                {project.title}
+              </Text>
+              <Text variant="caption" tone="secondary">
+                {t(`projects.types.${project.type}`)}
+              </Text>
+              <Text variant="body" tone="primary">
+                {project.description}
+              </Text>
+            </Stack>
+          </ReviewSection>
+
+          {/* SECTION — Logistics */}
+          <ReviewSection title={t('projects.review.sectionLogistics')}>
+            <Stack gap={3}>
+              <KeyValueRow
+                label={t('projects.detail.shootDatesLabel')}
+                value={dateRange ?? t('projects.detail.tbd')}
+              />
+              <KeyValueRow
+                label={t('projects.logistics.locationHeader', {
+                  defaultValue: 'Location',
+                })}
+                value={locationLabel}
+              />
+            </Stack>
+          </ReviewSection>
+
+          {/* SECTION — Roles */}
+          <ReviewSection
+            title={t('projects.review.sectionRoles', {
+              count: project.roles.length,
+            })}
+          >
+            {project.roles.length === 0 ? (
+              <Text variant="caption" tone="danger">
+                {t('projects.review.errors.minOneRole')}
+              </Text>
+            ) : (
+              <Stack gap={3}>
+                {project.roles.map((role) => (
+                  <RoleSummary key={role.id} role={role} />
+                ))}
+              </Stack>
+            )}
+          </ReviewSection>
+
+          {/* CTA */}
+          <Button
+            label={
+              submitting
+                ? t('projects.review.submitting')
+                : t('projects.review.submitCta')
+            }
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={submitting}
+            disabled={!canSubmit}
+            onPress={onSubmit}
+          />
+        </Stack>
+      </ScrollView>
+    </GlassBackdrop>
+  );
+}
+
+// =============================================================================
+// Local primitives — kept inline because they're specific to the review
+// screen's content shape; not yet promoted to the design system.
+// =============================================================================
+function ReviewSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Stack gap={3}>
+      <Text
+        variant="caption"
+        tone="tertiary"
+        weight="600"
+        style={{ letterSpacing: 0.6 }}
+      >
+        {title.toUpperCase()}
+      </Text>
+      <Surface padding={5} radiusKey="lg" variant="solid">
+        {children}
+      </Surface>
+    </Stack>
+  );
+}
+
+function KeyValueRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View>
+      <Text variant="caption" tone="tertiary">
+        {label}
+      </Text>
+      <View style={{ height: 4 }} />
+      <Text variant="body" tone="primary" weight="500">
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function RoleSummary({ role }: { role: RoleView }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const meta = [
+    t(`projects.role.categoryOptions.${role.category}`),
+    t('projects.review.headcountInline', { count: role.headcount }),
+    role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
+    role.payStatus === 'PAID' && role.payAmountEgp !== null
+      ? `EGP ${role.payAmountEgp.toLocaleString('en-EG')}`
+      : t(`projects.role.payOptions.${role.payStatus}`, {
+          defaultValue: role.payStatus,
+        }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <View
+      style={{
+        borderTopColor: theme.border,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        paddingTop: space[3],
+      }}
+    >
+      <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
+        {role.title}
+      </Text>
+      <View style={{ height: 4 }} />
+      <Text variant="caption" tone="secondary">
+        {meta}
+      </Text>
+      {role.description ? (
+        <>
+          <View style={{ height: space[2] }} />
+          <Text variant="bodySm" tone="primary" numberOfLines={3}>
+            {role.description}
+          </Text>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+// Suppress unused-import warning when radius is not used directly here.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _radius = radius;

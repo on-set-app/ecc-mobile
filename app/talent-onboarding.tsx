@@ -12,6 +12,7 @@ import {
 import {
   Button,
   Chip,
+  DateField,
   GlassBackdrop,
   Input,
   OptionRow,
@@ -25,6 +26,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { createTalentProfile } from '@/src/lib/talent-client';
+import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import {
   DialectValues,
@@ -40,7 +42,7 @@ import {
   TalentSkillVocabulary,
   type EgyptGovernorate,
 } from '@/src/shared/taxonomy/egypt';
-import { markProfilePresent } from '@/src/store/session';
+import { clearSession, markProfilePresent } from '@/src/store/session';
 
 // Three slim, themed steps — was six dense ones. Bio + extra languages /
 // dialects move to profile-edit so the wizard ships only the essentials.
@@ -139,9 +141,19 @@ export default function TalentOnboardingScreen() {
     if (stepIdx < STEPS.length - 1) setStepIdx(stepIdx + 1);
   };
 
-  const goBack = () => {
-    if (stepIdx === 0) router.back();
-    else setStepIdx(stepIdx - 1);
+  const goBack = async () => {
+    if (stepIdx > 0) {
+      setStepIdx(stepIdx - 1);
+      return;
+    }
+    // Step 1: there's no in-wizard previous step. Naive `router.back()`
+    // dumps the user on /auth/phone (login) which is wrong — they're
+    // already authenticated. Match Hinge/Tinder/Backstage: from the very
+    // first onboarding step the only "out" is to sign out + restart.
+    // We clear the session and route to the pre-auth role splash so the
+    // user can pick a different role or re-authenticate cleanly.
+    await clearSession();
+    router.replace('/role-splash');
   };
 
   const submit = async () => {
@@ -149,7 +161,7 @@ export default function TalentOnboardingScreen() {
     const payload = buildPayload(form);
     const parsed = CreateTalentProfileInput.safeParse(payload);
     if (!parsed.success) {
-      toast.showErrors(parsed.error.issues.map((i) => i.message));
+      toast.showErrors(formatZodIssues(parsed.error.issues, t));
       return;
     }
     setSubmitting(true);
@@ -178,9 +190,16 @@ export default function TalentOnboardingScreen() {
       >
         <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Pressable onPress={goBack} hitSlop={12}>
+            <Pressable
+              onPress={goBack}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={
+                stepIdx === 0 ? t('common.signOut') : t('common.back')
+              }
+            >
               <Text variant="label" tone="secondary">
-                {t('common.back')}
+                {stepIdx === 0 ? t('common.signOut') : t('common.back')}
               </Text>
             </Pressable>
             <Text variant="caption" tone="tertiary">
@@ -249,14 +268,22 @@ function IdentityStep({ form, patch }: { form: FormState; patch: PatchFn }) {
         autoCapitalize="words"
       />
 
-      <Input
+      {/* DateField emits ISO datetime — we slice to YYYY-MM-DD because the
+          rest of the wizard's DOB pipeline (isValidDob, isUnderage,
+          buildPayload) expects that shape. The picker caps at "today minus
+          MIN_ADULT_AGE years" so the underage check effectively becomes a
+          UI invariant — no underage date is selectable. */}
+      <DateField
         label={t('wizard.basics.dob')}
         placeholder={t('wizard.basics.dobPlaceholder')}
-        value={form.dob}
-        onChangeText={(v) => patch('dob', v)}
-        maxLength={10}
-        keyboardType="numbers-and-punctuation"
+        value={form.dob ? `${form.dob}T00:00:00.000Z` : null}
+        onChange={(iso) => patch('dob', iso.slice(0, 10))}
         helper={t('wizard.basics.dobHelper')}
+        maxDate={(() => {
+          const d = new Date();
+          d.setFullYear(d.getFullYear() - MIN_ADULT_AGE);
+          return d;
+        })()}
       />
 
       <View style={{ gap: space[2] }}>
