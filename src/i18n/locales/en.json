@@ -904,6 +904,7 @@
     "composerPlaceholder": "Type a message…",
     "sendCta": "Send",
     "closedComposerHint": "This conversation is closed.",
+    "contactUnlockHint": "Contact details are shared automatically once a booking is confirmed.",
     "sanitizedToast": "We removed contact details — share them after the booking is accepted.",
     "sanitizationFootnote": "We removed {{kinds}} — share them off-platform once booked.",
     "leakageKind": {

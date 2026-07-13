@@ -20,6 +20,7 @@ import {
   type TagTone,
   Text,
 } from '@/src/design/components';
+import { bookingStatusMeta } from '@/src/design/booking-status';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -283,9 +284,7 @@ function BookingRow({
               }}
             >
               <Tag
-                label={t(`bookings.status.${booking.status}`, {
-                  defaultValue: booking.status,
-                })}
+                label={t(bookingStatusMeta(booking.status).labelKey)}
                 tone={STATUS_TONE[booking.status]}
                 size="sm"
               />

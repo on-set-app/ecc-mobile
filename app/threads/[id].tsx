@@ -527,6 +527,17 @@ export default function ThreadDetailScreen() {
                 })
           }
         />
+
+        {/* Persistent, upfront framing of the contact-masking policy —
+            replaces the after-the-fact sanitization surprise with a clear
+            promise that details unlock on a confirmed booking. */}
+        {thread.state !== 'CLOSED' ? (
+          <View style={{ paddingHorizontal: space[5], paddingBottom: space[2] }}>
+            <Text variant="caption" tone="tertiary" align="center">
+              {t('messaging.contactUnlockHint')}
+            </Text>
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
 
       <BookingReasonSheet

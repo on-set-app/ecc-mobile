@@ -912,6 +912,7 @@
     "composerPlaceholder": "اكتب رسالة…",
     "sendCta": "إرسال",
     "closedComposerHint": "المحادثة دي مقفولة.",
+    "contactUnlockHint": "تتم مشاركة بيانات التواصل تلقائيًا بعد تأكيد الحجز.",
     "sanitizedToast": "تم حذف بيانات الاتصال — ابعتها بعد قبول الحجز.",
     "sanitizationFootnote": "تم حذف {{kinds}} — ابعتها بعد قبول الحجز.",
     "leakageKind": {
