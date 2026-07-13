@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-import { LeakageKindValues, MessageKindValues, ThreadStateValues } from '../enums';
+import {
+  ApplicationStatusValues,
+  LeakageKindValues,
+  MessageKindValues,
+  ThreadStateValues,
+} from '../enums';
+
+import { BookingView } from './booking';
 
 // =============================================================================
 // Messaging DTOs — Sprint 6.
@@ -106,6 +113,20 @@ export const ThreadView = z.object({
 });
 export type ThreadView = z.infer<typeof ThreadView>;
 
+/**
+ * `GET /v1/threads/:id` — thread header + the state the thread screen
+ * needs to render inline booking actions without extra round-trips:
+ * the application's lifecycle status (drives the "Send booking offer"
+ * affordance) and the application's LATEST booking (drives the offer
+ * card). Inbox rows intentionally do NOT carry this — one join per
+ * inbox row is a cost we refuse (see plan Global Constraints).
+ */
+export const ThreadDetailView = ThreadView.extend({
+  applicationStatus: z.enum(ApplicationStatusValues),
+  booking: BookingView.nullable(),
+});
+export type ThreadDetailView = z.infer<typeof ThreadDetailView>;
+
 export const ThreadListResult = z.object({
   items: z.array(ThreadView),
   // Cumulative unread count across ALL the user's open threads — drives
@@ -141,6 +162,10 @@ export const MessageView = z.object({
   // For SYSTEM messages: the upstream domain event name, e.g.
   // 'booking.issued'. Mobile uses this to pick a SYSTEM bubble icon.
   systemEventType: z.string().nullable(),
+  // For booking-narration SYSTEM messages: the referenced booking id.
+  // Mobile renders the interactive offer card when this matches the
+  // thread's embedded booking. NULL otherwise.
+  bookingId: z.string().nullable(),
   createdAt: z.string().datetime(),
 });
 export type MessageView = z.infer<typeof MessageView>;

@@ -870,11 +870,11 @@
     "declineReasonLabel": "Decline reason",
     "cancellationReasonLabel": "Cancellation reason",
     "status": {
-      "ISSUED": "Offered",
-      "ACCEPTED": "Accepted",
-      "DECLINED": "Declined",
-      "CANCELLED": "Cancelled",
-      "COMPLETED": "Complete"
+      "issued": "Offer sent",
+      "accepted": "Confirmed",
+      "declined": "Declined",
+      "cancelled": "Cancelled",
+      "completed": "Completed"
     },
     "errors": {
       "load": "Couldn't load booking.",

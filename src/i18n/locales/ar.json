@@ -878,11 +878,11 @@
     "declineReasonLabel": "سبب الرفض",
     "cancellationReasonLabel": "سبب الإلغاء",
     "status": {
-      "ISSUED": "معروض",
-      "ACCEPTED": "مقبول",
-      "DECLINED": "مرفوض",
-      "CANCELLED": "ملغي",
-      "COMPLETED": "مكتمل"
+      "issued": "تم إرسال العرض",
+      "accepted": "مؤكد",
+      "declined": "مرفوض",
+      "cancelled": "ملغي",
+      "completed": "مكتمل"
     },
     "errors": {
       "load": "تعذّر تحميل الحجز.",
