@@ -982,5 +982,22 @@
       "MINOR_SAFETY": "Minor safety concern",
       "OTHER": "Something else"
     }
+  },
+  "offerCard": {
+    "title": "Booking offer",
+    "shootDates": "Shoot: {{start}} – {{end}}",
+    "payAmount": "{{amount}} EGP",
+    "payStatus": {
+      "unpaid": "Unpaid role",
+      "deferred": "Deferred payment"
+    },
+    "accept": "Accept offer",
+    "decline": "Decline",
+    "requestChanges": "Request changes",
+    "cancel": "Cancel booking",
+    "complete": "Mark complete",
+    "declineReason": "Decline reason: {{reason}}",
+    "cancelReason": "Cancellation reason: {{reason}}",
+    "requestChangesPrefill": "About the booking offer — could we adjust: "
   }
 }

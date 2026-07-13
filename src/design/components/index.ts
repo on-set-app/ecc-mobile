@@ -1,5 +1,6 @@
 export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
 export { AvatarPicker } from './AvatarPicker';
+export { BookingOfferCard, type BookingOfferCardProps } from './BookingOfferCard';
 export { Button } from './Button';
 export { Chip } from './Chip';
 export { DateField, DateRangeField, type DateFieldProps, type DateRangeFieldProps } from './DateField';

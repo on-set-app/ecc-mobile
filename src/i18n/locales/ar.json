@@ -990,5 +990,22 @@
       "MINOR_SAFETY": "مخاوف تتعلق بسلامة قاصر",
       "OTHER": "سبب آخر"
     }
+  },
+  "offerCard": {
+    "title": "عرض حجز",
+    "shootDates": "التصوير: {{start}} – {{end}}",
+    "payAmount": "{{amount}} جنيه",
+    "payStatus": {
+      "unpaid": "دور غير مدفوع",
+      "deferred": "دفع مؤجل"
+    },
+    "accept": "قبول العرض",
+    "decline": "رفض",
+    "requestChanges": "طلب تعديل",
+    "cancel": "إلغاء الحجز",
+    "complete": "تم التنفيذ",
+    "declineReason": "سبب الرفض: {{reason}}",
+    "cancelReason": "سبب الإلغاء: {{reason}}",
+    "requestChangesPrefill": "بخصوص عرض الحجز — هل يمكن تعديل: "
   }
 }
