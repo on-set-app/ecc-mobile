@@ -46,6 +46,7 @@ import {
   cancelBooking,
   completeBooking,
   declineBooking,
+  issueBooking,
 } from '@/src/lib/booking-client';
 import {
   getThread,
@@ -118,6 +119,9 @@ export default function ThreadDetailScreen() {
   // the reason-capture modal is open (decline/cancel both need a reason).
   const [busyAction, setBusyAction] = useState<BookingBusyAction>(null);
   const [reasonMode, setReasonMode] = useState<ReasonMode>(null);
+  // Producer "send booking offer" sheet.
+  const [offerSheetOpen, setOfferSheetOpen] = useState(false);
+  const [sendingOffer, setSendingOffer] = useState(false);
   const composerRef = useRef<TextInput>(null);
   const knownIds = useRef<Set<string>>(new Set());
   // Sticky-header fade trigger. Driven by the FlatList's scroll handler
@@ -386,6 +390,35 @@ export default function ThreadDetailScreen() {
     composerRef.current?.focus();
   };
 
+  // The producer may send (or re-send) a booking offer while the
+  // application is shortlisted and there is no live offer — i.e. no
+  // booking yet, or the last one was declined/cancelled (the backend
+  // reverts the application to SHORTLISTED in exactly those cases).
+  const canSendOffer =
+    viewerRole === 'PRODUCER' &&
+    thread.applicationStatus === 'SHORTLISTED' &&
+    (thread.booking == null ||
+      thread.booking.status === 'DECLINED' ||
+      thread.booking.status === 'CANCELLED');
+
+  const handleSendOffer = async (note: string) => {
+    if (sendingOffer) return;
+    setSendingOffer(true);
+    try {
+      await issueBooking(thread.context.applicationId, {
+        note: note.trim() || undefined,
+      });
+      setOfferSheetOpen(false);
+      await loadInitial();
+    } catch (err) {
+      toast.showServerError(
+        err instanceof ApiError ? err.message : t('offerCard.sendOfferFailed'),
+      );
+    } finally {
+      setSendingOffer(false);
+    }
+  };
+
   return (
     <GlassBackdrop>
       <ThreadHeader
@@ -460,6 +493,23 @@ export default function ThreadDetailScreen() {
           }
         />
 
+        {canSendOffer ? (
+          <View
+            style={{
+              paddingHorizontal: space[4],
+              paddingTop: space[2],
+            }}
+          >
+            <Button
+              label={t('offerCard.sendOffer')}
+              variant="primary"
+              size="md"
+              fullWidth
+              onPress={() => setOfferSheetOpen(true)}
+            />
+          </View>
+        ) : null}
+
         <Composer
           value={body}
           onChange={setBody}
@@ -488,6 +538,15 @@ export default function ThreadDetailScreen() {
             ? handleDeclineConfirm(reason)
             : handleCancelConfirm(reason)
         }
+      />
+
+      <SendOfferSheet
+        visible={offerSheetOpen}
+        busy={sendingOffer}
+        roleTitle={thread.context.roleTitle}
+        projectTitle={thread.context.projectTitle}
+        onClose={() => setOfferSheetOpen(false)}
+        onConfirm={handleSendOffer}
       />
     </GlassBackdrop>
   );
@@ -1051,6 +1110,114 @@ function BookingReasonSheet({
                       onPress={() => {
                         onConfirm(reason);
                         setReason('');
+                      }}
+                    />
+                  </View>
+                </Stack>
+              </Stack>
+            </ScrollView>
+          </Surface>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}
+
+// =============================================================================
+// SendOfferSheet — producer issues a booking offer from inside the thread.
+// -----------------------------------------------------------------------------
+// Pay terms are NOT edited here — they come from the role and freeze at
+// issue time (see the hint). The producer can attach an optional note
+// (e.g. a shoot-date confirmation), matching the "Book talent" sheet on
+// the application screen.
+// =============================================================================
+
+function SendOfferSheet({
+  visible,
+  busy,
+  roleTitle,
+  projectTitle,
+  onClose,
+  onConfirm,
+}: {
+  visible: boolean;
+  busy: boolean;
+  roleTitle: string;
+  projectTitle: string;
+  onClose: () => void;
+  onConfirm: (note: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [note, setNote] = useState('');
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.4)',
+          justifyContent: 'flex-end',
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Surface padding={5} radiusKey="lg" variant="solid">
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <Stack gap={4}>
+                <Stack gap={1}>
+                  <Text variant="h2" tone="primary">
+                    {t('offerCard.sendOffer')}
+                  </Text>
+                  <Text variant="body" tone="primary">
+                    {roleTitle}
+                  </Text>
+                  <Text variant="bodySm" tone="secondary">
+                    {projectTitle}
+                  </Text>
+                </Stack>
+                <Text variant="bodySm" tone="secondary">
+                  {t('offerCard.sendOfferHint')}
+                </Text>
+                <Input
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder={t('offerCard.notePlaceholder', {
+                    defaultValue: 'Optional note (e.g. shoot date)',
+                  })}
+                  multiline
+                  numberOfLines={3}
+                />
+                <Stack direction="row" gap={2}>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      label={t('common.back')}
+                      variant="ghost"
+                      size="md"
+                      fullWidth
+                      disabled={busy}
+                      onPress={() => {
+                        setNote('');
+                        onClose();
+                      }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      label={t('offerCard.sendOffer')}
+                      variant="primary"
+                      size="md"
+                      fullWidth
+                      disabled={busy}
+                      loading={busy}
+                      onPress={() => {
+                        onConfirm(note);
+                        setNote('');
                       }}
                     />
                   </View>

@@ -1006,6 +1006,10 @@
     "complete": "تم التنفيذ",
     "declineReason": "سبب الرفض: {{reason}}",
     "cancelReason": "سبب الإلغاء: {{reason}}",
-    "requestChangesPrefill": "بخصوص عرض الحجز — هل يمكن تعديل: "
+    "requestChangesPrefill": "بخصوص عرض الحجز — هل يمكن تعديل: ",
+    "sendOffer": "إرسال عرض حجز",
+    "sendOfferHint": "شروط الأجر من الدور ويتم تثبيتها عند الإرسال.",
+    "sendOfferFailed": "تعذّر إرسال العرض. حاول مرة أخرى.",
+    "notePlaceholder": "ملاحظة اختيارية (مثل موعد التصوير)"
   }
 }
