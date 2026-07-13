@@ -5,8 +5,10 @@ import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -24,11 +26,14 @@ import Svg, { Path } from 'react-native-svg';
 
 import {
   Avatar,
+  BookingOfferCard,
   Button,
   DrillInIcon,
   GlassBackdrop,
   GlassSurface,
+  Input,
   Stack,
+  Surface,
   Tag,
   Text,
   useToast,
@@ -36,6 +41,12 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import {
+  acceptBooking,
+  cancelBooking,
+  completeBooking,
+  declineBooking,
+} from '@/src/lib/booking-client';
 import {
   getThread,
   listThreadMessages,
@@ -45,8 +56,16 @@ import {
 import type {
   MessageView,
   SanitizationReport,
+  ThreadDetailView,
   ThreadView,
 } from '@/src/shared/dto/messaging';
+
+// Which booking mutation is currently in flight — drives the offer card's
+// per-button spinner + disabled state. null when idle.
+type BookingBusyAction = 'accept' | 'decline' | 'cancel' | 'complete' | null;
+
+// Reason-capture modal mode for the two actions that require a reason.
+type ReasonMode = 'decline' | 'cancel' | null;
 
 // =============================================================================
 // Thread detail — Sprint 6 chat screen.
@@ -72,7 +91,7 @@ const MESSAGE_PAGE_SIZE = 50;
 type ThreadLoad =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; thread: ThreadView };
+  | { status: 'ready'; thread: ThreadDetailView };
 
 interface MessageItem extends MessageView {
   // Local-only override for sanitization feedback. Server response
@@ -95,6 +114,11 @@ export default function ThreadDetailScreen() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
+  // Inline booking-action state: which mutation is in flight, and whether
+  // the reason-capture modal is open (decline/cancel both need a reason).
+  const [busyAction, setBusyAction] = useState<BookingBusyAction>(null);
+  const [reasonMode, setReasonMode] = useState<ReasonMode>(null);
+  const composerRef = useRef<TextInput>(null);
   const knownIds = useRef<Set<string>>(new Set());
   // Sticky-header fade trigger. Driven by the FlatList's scroll handler
   // and consumed by ThreadHeader to fade in a hairline + soft shadow
@@ -299,6 +323,69 @@ export default function ThreadDetailScreen() {
   // rare — fix in a future polish pass.
   const counterpartyName = thread.counterparty.displayName;
 
+  // The viewer is whichever side the counterparty is NOT.
+  const viewerRole: 'TALENT' | 'PRODUCER' =
+    thread.counterparty.role === 'PRODUCER' ? 'TALENT' : 'PRODUCER';
+  // The only booking ever rendered as an interactive card is the one the
+  // backend embedded in the thread payload — no per-message fetch.
+  const liveBookingId = thread.booking?.id ?? null;
+
+  // Shared runner for the four booking mutations: guard, flag busy, call
+  // the API, refetch the thread + messages on success (re-embeds the
+  // updated booking and pulls the freshly-narrated SYSTEM message), and
+  // surface a toast on failure.
+  const runBookingAction = async (
+    action: Exclude<BookingBusyAction, null>,
+    fn: (bookingId: string) => Promise<unknown>,
+    errorKey: string,
+  ) => {
+    if (!liveBookingId || busyAction) return;
+    setBusyAction(action);
+    try {
+      await fn(liveBookingId);
+      setReasonMode(null);
+      await loadInitial();
+    } catch (err) {
+      toast.showServerError(
+        err instanceof ApiError ? err.message : t(errorKey),
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleAccept = () =>
+    runBookingAction(
+      'accept',
+      (bookingId) => acceptBooking(bookingId),
+      'bookings.errors.acceptFailed',
+    );
+  const handleComplete = () =>
+    runBookingAction(
+      'complete',
+      (bookingId) => completeBooking(bookingId),
+      'bookings.errors.completeFailed',
+    );
+  const handleDeclineConfirm = (reason: string) =>
+    runBookingAction(
+      'decline',
+      (bookingId) => declineBooking(bookingId, { reason: reason.trim() || undefined }),
+      'bookings.errors.declineFailed',
+    );
+  const handleCancelConfirm = (reason: string) =>
+    runBookingAction(
+      'cancel',
+      (bookingId) => cancelBooking(bookingId, { reason: reason.trim() || undefined }),
+      'bookings.errors.cancelFailed',
+    );
+  // "Request changes" is a lightweight nudge — prefill the composer with a
+  // lead-in and focus it so the producer/talent can type what they want
+  // adjusted. No structured counter-offer (by design).
+  const handleRequestChanges = () => {
+    setBody(t('offerCard.requestChangesPrefill'));
+    composerRef.current?.focus();
+  };
+
   return (
     <GlassBackdrop>
       <ThreadHeader
@@ -317,15 +404,44 @@ export default function ThreadDetailScreen() {
           data={messages}
           inverted
           keyExtractor={(m: MessageItem) => m.id}
-          renderItem={({ item }: { item: MessageItem }) => (
-            <MessageBubble
-              message={item}
-              counterpartyName={counterpartyName}
-              theme={theme}
-              lang={lang}
-              animateOnMount={!initialIdsRef.current.has(item.id)}
-            />
-          )}
+          renderItem={({ item }: { item: MessageItem }) => {
+            // The issued-booking narration for the CURRENTLY-embedded
+            // booking renders as an interactive offer card. Older or
+            // superseded booking narrations fall through to the normal
+            // SYSTEM bubble — only thread.booking is ever a live card.
+            const isLiveOffer =
+              item.kind === 'SYSTEM' &&
+              item.systemEventType === 'booking.issued' &&
+              item.bookingId != null &&
+              thread.booking != null &&
+              item.bookingId === thread.booking.id;
+            if (isLiveOffer && thread.booking) {
+              return (
+                <View style={{ marginVertical: space[3] }}>
+                  <BookingOfferCard
+                    booking={thread.booking}
+                    viewerRole={viewerRole}
+                    actionable
+                    busyAction={busyAction}
+                    onAccept={handleAccept}
+                    onDecline={() => setReasonMode('decline')}
+                    onRequestChanges={handleRequestChanges}
+                    onCancel={() => setReasonMode('cancel')}
+                    onComplete={handleComplete}
+                  />
+                </View>
+              );
+            }
+            return (
+              <MessageBubble
+                message={item}
+                counterpartyName={counterpartyName}
+                theme={theme}
+                lang={lang}
+                animateOnMount={!initialIdsRef.current.has(item.id)}
+              />
+            );
+          }}
           contentContainerStyle={{
             paddingHorizontal: space[5],
             paddingTop: space[3],
@@ -350,6 +466,7 @@ export default function ThreadDetailScreen() {
           onSend={onSend}
           sending={sending}
           disabled={thread.state === 'CLOSED'}
+          inputRef={composerRef}
           placeholder={
             thread.state === 'CLOSED'
               ? t('messaging.closedComposerHint', {
@@ -361,6 +478,17 @@ export default function ThreadDetailScreen() {
           }
         />
       </KeyboardAvoidingView>
+
+      <BookingReasonSheet
+        mode={reasonMode}
+        busy={busyAction === 'decline' || busyAction === 'cancel'}
+        onClose={() => setReasonMode(null)}
+        onConfirm={(reason) =>
+          reasonMode === 'decline'
+            ? handleDeclineConfirm(reason)
+            : handleCancelConfirm(reason)
+        }
+      />
     </GlassBackdrop>
   );
 }
@@ -698,6 +826,7 @@ function Composer({
   sending,
   disabled,
   placeholder,
+  inputRef,
 }: {
   value: string;
   onChange: (s: string) => void;
@@ -705,6 +834,7 @@ function Composer({
   sending: boolean;
   disabled: boolean;
   placeholder: string;
+  inputRef?: React.RefObject<TextInput | null>;
 }) {
   const theme = useTheme();
   const canSend = !disabled && !sending && value.trim().length > 0;
@@ -737,6 +867,7 @@ function Composer({
           }}
         >
           <TextInput
+            ref={inputRef}
             value={value}
             onChangeText={onChange}
             placeholder={placeholder}
@@ -830,3 +961,105 @@ function SendButton({
 // Suppress unused import warning when useMemo isn't currently called —
 // it's reserved for upcoming sticky-header scroll fade work.
 void useMemo;
+
+// =============================================================================
+// BookingReasonSheet — reason-capture modal for decline / cancel.
+// -----------------------------------------------------------------------------
+// Mirrors the sheet in app/bookings/[id].tsx so the two entry points feel
+// identical. Decline (talent) and cancel (producer) both take an optional
+// reason that surfaces to the counterparty as their paper trail.
+// =============================================================================
+
+function BookingReasonSheet({
+  mode,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  mode: ReasonMode;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (reason: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+
+  const visible = mode !== null;
+  const titleKey =
+    mode === 'cancel'
+      ? 'bookings.cancelSheetTitle'
+      : 'bookings.declineSheetTitle';
+  const titleDefault =
+    mode === 'cancel' ? 'Cancel this booking?' : 'Decline this booking?';
+  const ctaKey = mode === 'cancel' ? 'bookings.cancelCta' : 'bookings.declineCta';
+  const ctaDefault = mode === 'cancel' ? 'Cancel booking' : 'Decline';
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.4)',
+          justifyContent: 'flex-end',
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Surface padding={5} radiusKey="lg" variant="solid">
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <Stack gap={4}>
+                <Text variant="h2" tone="primary">
+                  {t(titleKey, { defaultValue: titleDefault })}
+                </Text>
+                <Input
+                  value={reason}
+                  onChangeText={setReason}
+                  placeholder={t('bookings.reasonPlaceholder', {
+                    defaultValue: 'Optional reason',
+                  })}
+                  multiline
+                  numberOfLines={3}
+                />
+                <Stack direction="row" gap={2}>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      label={t('common.back')}
+                      variant="ghost"
+                      size="md"
+                      fullWidth
+                      disabled={busy}
+                      onPress={() => {
+                        setReason('');
+                        onClose();
+                      }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      label={t(ctaKey, { defaultValue: ctaDefault })}
+                      variant="primary"
+                      size="md"
+                      fullWidth
+                      disabled={busy}
+                      loading={busy}
+                      onPress={() => {
+                        onConfirm(reason);
+                        setReason('');
+                      }}
+                    />
+                  </View>
+                </Stack>
+              </Stack>
+            </ScrollView>
+          </Surface>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}

@@ -4,6 +4,7 @@ import type {
   MessageListResult,
   SendMessageInput,
   SendMessageResult,
+  ThreadDetailView,
   ThreadListResult,
   ThreadUnreadCountResult,
   ThreadView,
@@ -39,8 +40,8 @@ export function getThreadUnreadCount(): Promise<ThreadUnreadCountResult> {
   );
 }
 
-export function getThread(id: string): Promise<ThreadView> {
-  return apiRequest<ThreadView>(`/threads/${encodeURIComponent(id)}`, {
+export function getThread(id: string): Promise<ThreadDetailView> {
+  return apiRequest<ThreadDetailView>(`/threads/${encodeURIComponent(id)}`, {
     method: 'GET',
   });
 }
