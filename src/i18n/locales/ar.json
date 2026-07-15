@@ -967,7 +967,10 @@
       "openToTravel": "مستعد للسفر",
       "openToTravelHint": "فقط المواهب المستعدة للسفر للتصوير.",
       "apply": "تطبيق",
-      "clear": "مسح"
+      "clear": "مسح",
+      "reset": "إعادة ضبط",
+      "showResults": "عرض النتائج",
+      "closeA11y": "إغلاق الفلاتر"
     }
   },
   "report": {

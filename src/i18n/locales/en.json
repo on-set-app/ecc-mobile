@@ -959,7 +959,10 @@
       "openToTravel": "Open to travel",
       "openToTravelHint": "Only talents willing to travel for shoots.",
       "apply": "Apply",
-      "clear": "Clear"
+      "clear": "Clear",
+      "reset": "Reset",
+      "showResults": "Show results",
+      "closeA11y": "Close filters"
     }
   },
   "report": {

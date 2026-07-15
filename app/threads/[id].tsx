@@ -189,6 +189,21 @@ export default function ThreadDetailScreen() {
         setMessages((prev) => [...fresh, ...prev]);
         // Also re-mark read since the user is actively viewing
         void markThreadRead(id).catch(() => undefined);
+        // A booking lifecycle narration means the thread's embedded
+        // booking changed (issued / accepted / declined / …). Refetch the
+        // thread so the interactive offer card appears or updates live —
+        // without this, a freshly-issued offer renders as a plain SYSTEM
+        // bubble until the screen is reopened. Guarded to booking events
+        // only, so ordinary chat polling stays a single request.
+        if (
+          fresh.some(
+            (m) =>
+              m.kind === 'SYSTEM' && m.systemEventType?.startsWith('booking.'),
+          )
+        ) {
+          const thread = await getThread(id);
+          setThreadLoad({ status: 'ready', thread });
+        }
       }
     } catch {
       // Silent — polling failures are not user-facing
@@ -1074,10 +1089,22 @@ function BookingReasonSheet({
       <View
         style={{
           flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.4)',
           justifyContent: 'flex-end',
         }}
       >
+        {/* Scrim — tapping outside the sheet dismisses it (standard
+            bottom-sheet behavior). Blocked while a mutation is in
+            flight so the sheet can't vanish mid-request. */}
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          onPress={() => {
+            if (busy) return;
+            setReason('');
+            onClose();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+        />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
@@ -1171,10 +1198,20 @@ function SendOfferSheet({
       <View
         style={{
           flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.4)',
           justifyContent: 'flex-end',
         }}
       >
+        {/* Scrim — tap outside to dismiss, blocked while sending. */}
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          onPress={() => {
+            if (busy) return;
+            setNote('');
+            onClose();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+        />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
