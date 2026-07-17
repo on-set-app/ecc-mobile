@@ -3,6 +3,7 @@ import type {
   CreateUploadUrlResponse,
   MediaAssetView,
   RegisterMediaInput,
+  ReorderMediaInput,
 } from '../shared/dto/media';
 import { apiRequest } from './api';
 
@@ -29,4 +30,19 @@ export function listMedia(): Promise<MediaAssetView[]> {
 
 export function deleteMedia(id: string): Promise<void> {
   return apiRequest<void>(`/media/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/**
+ * Full-array replace of the gallery order — `ids` must be exactly the
+ * caller's active IMAGE+VIDEO asset ids. Returns the reordered list.
+ */
+export function reorderMedia(input: ReorderMediaInput): Promise<MediaAssetView[]> {
+  return apiRequest<MediaAssetView[]>('/media/order', { method: 'PATCH', body: input });
+}
+
+/** Set an IMAGE asset as the profile cover (primary photo). */
+export function setPrimaryMedia(id: string): Promise<void> {
+  return apiRequest<void>(`/media/${encodeURIComponent(id)}/primary`, {
+    method: 'POST',
+  });
 }
