@@ -1,0 +1,107 @@
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+
+import { Text } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
+import { radius, space } from '@/src/design/tokens';
+import type { TalentPublicView } from '@/src/shared/dto/talent';
+
+// =============================================================================
+// CompCardStats — the model comp-card "stats strip" directly under the
+// hero: height · age · languages · governorate · open-to-travel. Pure
+// display; empty stats simply don't render. Each stat is a quiet
+// label-over-value cell so a casting director can scan the essentials in
+// one sweep without reading prose.
+// =============================================================================
+
+interface Stat {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+}
+
+export function CompCardStats({ profile }: { profile: TalentPublicView }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+
+  const stats: Stat[] = [];
+  if (profile.heightCm !== null) {
+    stats.push({
+      key: 'height',
+      label: t('profile.stats.height', { defaultValue: 'Height' }),
+      value: t('profile.heightCm', { value: profile.heightCm, defaultValue: '{{value}} cm' }),
+    });
+  }
+  const ageValue = profile.age !== null ? String(profile.age) : profile.ageBucket;
+  if (ageValue) {
+    stats.push({
+      key: 'age',
+      label: t('profile.stats.age', { defaultValue: 'Age' }),
+      value: ageValue,
+    });
+  }
+  if (profile.languages.length > 0) {
+    stats.push({
+      key: 'languages',
+      label: t('profile.stats.languages', { defaultValue: 'Languages' }),
+      value: profile.languages.slice(0, 3).join(' · '),
+    });
+  }
+  stats.push({
+    key: 'location',
+    label: t('profile.stats.location', { defaultValue: 'Based in' }),
+    value: profile.city ?? profile.governorate,
+  });
+  if (profile.openToTravel) {
+    stats.push({
+      key: 'travel',
+      label: t('profile.stats.travel', { defaultValue: 'Travel' }),
+      value: t('profile.stats.travelYes', { defaultValue: 'Open to travel' }),
+    });
+  }
+
+  if (stats.length === 0) return null;
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        marginHorizontal: space[5],
+        marginTop: space[4],
+        borderRadius: radius.lg,
+        backgroundColor: theme.surface,
+        borderWidth: 1,
+        borderColor: theme.glassBorder,
+        paddingVertical: space[3],
+        paddingHorizontal: space[2],
+      }}
+      accessibilityRole="summary"
+    >
+      {stats.map((stat) => (
+        <View
+          key={stat.key}
+          style={{
+            paddingHorizontal: space[3],
+            paddingVertical: space[1],
+            minWidth: '30%',
+            flexGrow: 1,
+          }}
+        >
+          <Text
+            variant="caption"
+            tone="tertiary"
+            weight="600"
+            compact
+            style={{ letterSpacing: 0.8 }}
+          >
+            {stat.label.toUpperCase()}
+          </Text>
+          <Text variant="bodySm" tone="primary" weight="600" numberOfLines={1}>
+            {stat.value}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}

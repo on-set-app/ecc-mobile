@@ -341,6 +341,37 @@
       "loadCredits": "Couldn't load credits."
     },
     "heightCm": "{{value}} cm",
+    "stats": {
+      "height": "Height",
+      "age": "Age",
+      "languages": "Languages",
+      "location": "Based in",
+      "travel": "Travel",
+      "travelYes": "Open to travel"
+    },
+    "sections": {
+      "about": "About",
+      "craft": "Craft",
+      "voice": "Voice"
+    },
+    "gallery": {
+      "showAll": "Show all ({{count}})",
+      "photoTileA11y": "View photo",
+      "videoTileA11y": "Play video",
+      "closeViewerA11y": "Close media viewer"
+    },
+    "social": {
+      "openA11y": "Open {{platform}} profile",
+      "platform": {
+        "INSTAGRAM": "Instagram",
+        "TIKTOK": "TikTok",
+        "YOUTUBE": "YouTube",
+        "FACEBOOK": "Facebook",
+        "X": "X",
+        "IMDB": "IMDb",
+        "WEBSITE": "Website"
+      }
+    },
     "showDetails": "Show details",
     "hideDetails": "Hide details",
     "completenessHint": {

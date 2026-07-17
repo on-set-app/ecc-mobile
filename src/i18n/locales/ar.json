@@ -341,6 +341,37 @@
       "loadCredits": "تعذّر تحميل الأعمال."
     },
     "heightCm": "{{value}} سم",
+    "stats": {
+      "height": "الطول",
+      "age": "العمر",
+      "languages": "اللغات",
+      "location": "الإقامة",
+      "travel": "السفر",
+      "travelYes": "مستعد للسفر"
+    },
+    "sections": {
+      "about": "نبذة",
+      "craft": "المهارات الفنية",
+      "voice": "الصوت"
+    },
+    "gallery": {
+      "showAll": "عرض الكل ({{count}})",
+      "photoTileA11y": "عرض الصورة",
+      "videoTileA11y": "تشغيل الفيديو",
+      "closeViewerA11y": "إغلاق عارض الوسائط"
+    },
+    "social": {
+      "openA11y": "فتح حساب {{platform}}",
+      "platform": {
+        "INSTAGRAM": "إنستغرام",
+        "TIKTOK": "تيك توك",
+        "YOUTUBE": "يوتيوب",
+        "FACEBOOK": "فيسبوك",
+        "X": "إكس",
+        "IMDB": "IMDb",
+        "WEBSITE": "الموقع الإلكتروني"
+      }
+    },
     "showDetails": "عرض التفاصيل",
     "hideDetails": "إخفاء التفاصيل",
     "completenessHint": {
