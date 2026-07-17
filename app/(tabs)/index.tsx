@@ -6,20 +6,17 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StyleSheet,
   View,
 } from 'react-native';
 
 import {
   Avatar,
   Button,
-  Chip,
   CompletenessAvatar,
   GlassBackdrop,
   Stack,
   Surface,
   Text,
-  VoiceSamplePlayer,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -29,8 +26,9 @@ import { ApiError } from '@/src/lib/api';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { listOwnVerifications } from '@/src/lib/verification-client';
+import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
 import type { ProducerPublicView } from '@/src/shared/dto/producer';
-import type { TalentPublicView, VoiceSample } from '@/src/shared/dto/talent';
+import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { VerificationView } from '@/src/shared/dto/verification';
 import { Roles } from '@/src/shared/enums';
 import { clearSession, useSession } from '@/src/store/session';
@@ -72,6 +70,13 @@ export default function ProfileScreen() {
 
   const isProducer = session.pair.user.role === Roles.PRODUCER;
 
+  // Talent gets the full-bleed cinematic profile (its hero extends under
+  // the status bar, so no GlassBackdrop/header chrome). Producer keeps
+  // the classic framed pane until its own redesign pass.
+  if (!isProducer) {
+    return <TalentPane lang={lang} onSignOut={onSignOut} />;
+  }
+
   return (
     <GlassBackdrop>
       <View
@@ -97,11 +102,7 @@ export default function ProfileScreen() {
         </Pressable> */}
       </View>
 
-      {isProducer ? (
-        <ProducerPane lang={lang} onSignOut={onSignOut} />
-      ) : (
-        <TalentPane lang={lang} onSignOut={onSignOut} />
-      )}
+      <ProducerPane lang={lang} onSignOut={onSignOut} />
     </GlassBackdrop>
   );
 }
@@ -153,151 +154,58 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
     setRefreshing(false);
   }, [load_]);
 
-  if (load.status === 'loading') return <CenteredLoader theme={theme} />;
+  if (load.status === 'loading')
+    return (
+      <GlassBackdrop>
+        <CenteredLoader theme={theme} />
+      </GlassBackdrop>
+    );
   if (load.status === 'error')
     return (
-      <CenteredError
-        message={load.message}
-        onRetry={() => {
-          setLoad({ status: 'loading' });
-          void load_();
-        }}
-      />
+      <GlassBackdrop>
+        <CenteredError
+          message={load.message}
+          onRetry={() => {
+            setLoad({ status: 'loading' });
+            void load_();
+          }}
+        />
+      </GlassBackdrop>
     );
 
   return (
-    <ScrollView
-      contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />
+    <TalentProfileView
+      profile={load.profile}
+      mode="owner"
+      ownerSlot={
+        <>
+          <CompletenessHint
+            profile={load.profile}
+            onPress={() => router.push('/profile-edit' as never)}
+          />
+          <Button
+            label={t('profile.edit')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={() => router.push('/profile-edit' as never)}
+          />
+        </>
       }
-    >
-      <TalentBody
-        profile={load.profile}
-        lang={lang}
-        onEdit={() => router.push('/profile-edit' as never)}
-        onUpload={() => router.push('/profile-edit' as never)}
-        onSignOut={onSignOut}
-      />
-    </ScrollView>
-  );
-}
-
-function TalentBody({
-  profile,
-  lang,
-  onEdit,
-  onUpload,
-  onSignOut,
-}: {
-  profile: TalentPublicView;
-  lang: 'en' | 'ar';
-  onEdit: () => void;
-  onUpload: () => void;
-  onSignOut: () => void;
-}) {
-  const { t } = useTranslation();
-  const [showDetails, setShowDetails] = useState(false);
-
-  const locationLabel = profile.city
-    ? `${profile.city}, ${profile.governorate}`
-    : profile.governorate;
-
-  // Quiet meta row — completeness moved to the ring around the avatar so
-  // it stops competing with location/age for attention.
-  const metaParts: string[] = [];
-  metaParts.push(locationLabel);
-  if (profile.age !== null) metaParts.push(String(profile.age));
-
-  return (
-    <Stack gap={6}>
-      <HeroBlock
-        name={profile.displayName}
-        photoUrl={profile.primaryPhotoUrl}
-        meta={metaParts.join(' · ')}
-        verified={profile.verified}
-        verifiedLabel={t('profile.verified')}
-        completeness={profile.completeness}
-      />
-
-      <CompletenessHint profile={profile} onPress={onUpload} />
-
-      {profile.bio ? (
-        <Surface padding={5} radiusKey="lg" variant="solid">
-          <Text variant="body" tone="primary">
-            {profile.bio}
-          </Text>
-        </Surface>
-      ) : null}
-
-      {profile.voiceSamples.length > 0 ? (
-        <VoiceSampleStrip samples={profile.voiceSamples} />
-      ) : null}
-
-      <Pressable onPress={() => setShowDetails((s) => !s)} hitSlop={4}>
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingVertical: space[2],
-          }}
+      footerSlot={
+        <Pressable
+          onPress={onSignOut}
+          hitSlop={12}
+          style={{ alignItems: 'center', paddingTop: space[3] }}
         >
-          <Text variant="label" tone="secondary" weight="600">
-            {showDetails ? t('profile.hideDetails') : t('profile.showDetails')}
+          <Text variant="label" tone="tertiary">
+            {t('common.signOut')}
           </Text>
-          <Text variant="label" tone="accent" weight="600">
-            {showDetails ? '−' : '+'}
-          </Text>
-        </View>
-      </Pressable>
-
-      {showDetails ? (
-        <Surface padding={5} radiusKey="lg" variant="solid">
-          <Stack gap={4}>
-            <DetailGroup
-              label={t('profile.sections.categories')}
-              values={profile.categories.map((c) => t(`wizard.categories.options.${c}`))}
-            />
-            {profile.skills.length > 0 ? (
-              <DetailGroup
-                label={t('profile.sections.skills')}
-                values={profile.skills.map((s) => s.replace(/_/g, ' '))}
-              />
-            ) : null}
-            {profile.languages.length > 0 || profile.dialects.length > 0 ? (
-              <DetailGroup
-                label={t('profile.sections.languages')}
-                values={[
-                  ...profile.languages,
-                  ...profile.dialects.map((d) => t(`wizard.skills.dialects.${d}`)),
-                ]}
-              />
-            ) : null}
-            {profile.heightCm !== null ? (
-              <DetailRow
-                label={t('profile.sections.height')}
-                value={t('profile.heightCm', { value: profile.heightCm })}
-              />
-            ) : null}
-          </Stack>
-        </Surface>
-      ) : null}
-
-      <Button
-        label={t('profile.edit')}
-        variant="primary"
-        size="lg"
-        fullWidth
-        onPress={onEdit}
-      />
-
-      <Pressable onPress={onSignOut} hitSlop={12} style={{ alignItems: 'center', paddingTop: space[3] }}>
-        <Text variant="label" tone="tertiary">
-          {t('common.signOut')}
-        </Text>
-      </Pressable>
-    </Stack>
+        </Pressable>
+      }
+      refreshing={refreshing}
+      onRefresh={() => void onRefresh()}
+    />
   );
 }
 
@@ -549,36 +457,6 @@ function VerifiedDot({ label }: { label: string }) {
 }
 
 // =============================================================================
-// VoiceSampleStrip — talent home surface for tap-to-play voice samples.
-// Renders a horizontal-wrapping row of compact dialect chips, each one a
-// VoiceSamplePlayer. The dialect-aware moat from the strategy doc made
-// visible: producers casting for a Khaleeji role can hear the talent's
-// Khaleeji sample with one tap.
-// =============================================================================
-function VoiceSampleStrip({ samples }: { samples: readonly VoiceSample[] }) {
-  const { t } = useTranslation();
-  return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
-      <Stack gap={3}>
-        <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-          {t('voice.sectionLabel').toUpperCase()}
-        </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {samples.map((s) => (
-            <VoiceSamplePlayer
-              key={s.dialect}
-              url={s.url}
-              label={t(`wizard.skills.dialects.${s.dialect}`)}
-              durationMs={s.durationMs}
-            />
-          ))}
-        </View>
-      </Stack>
-    </Surface>
-  );
-}
-
-// =============================================================================
 // VerificationCard — producer-only trust state surface.
 // -----------------------------------------------------------------------------
 // Renders one of four states based on the latest verification + the
@@ -769,21 +647,6 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DetailGroup({ label, values }: { label: string; values: string[] }) {
-  return (
-    <Stack gap={2}>
-      <Text variant="caption" tone="tertiary" weight="500" style={{ letterSpacing: 0.6 }}>
-        {label.toUpperCase()}
-      </Text>
-      <View style={styles.chipWrap}>
-        {values.map((v) => (
-          <Chip key={v} label={v} size="sm" disabled />
-        ))}
-      </View>
-    </Stack>
-  );
-}
-
 // =============================================================================
 // Loaders / errors
 // =============================================================================
@@ -819,6 +682,3 @@ function CenteredError({ message, onRetry }: { message: string; onRetry: () => v
   );
 }
 
-const styles = StyleSheet.create({
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-});

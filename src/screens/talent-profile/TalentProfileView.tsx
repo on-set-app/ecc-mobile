@@ -47,6 +47,8 @@ export interface TalentProfileViewProps {
   readonly topEndAction?: ReactNode;
   /** Owner mode: completeness hint + verification + edit CTA block. */
   readonly ownerSlot?: ReactNode;
+  /** Rendered last, below the social row (e.g. the quiet sign-out link). */
+  readonly footerSlot?: ReactNode;
   readonly onBack?: () => void;
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
@@ -58,6 +60,7 @@ export function TalentProfileView({
   credits,
   topEndAction,
   ownerSlot,
+  footerSlot,
   onBack,
   refreshing,
   onRefresh,
@@ -128,6 +131,10 @@ export function TalentProfileView({
           ) : null}
 
           <SocialLinksRow links={profile.socialLinks} />
+
+          {footerSlot ? (
+            <View style={{ paddingHorizontal: space[5] }}>{footerSlot}</View>
+          ) : null}
         </View>
       </Animated.ScrollView>
 
