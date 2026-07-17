@@ -29,10 +29,19 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
-import type { TalentPublicView, VoiceSample } from '@/src/shared/dto/talent';
+import { GalleryManager } from '@/src/screens/profile-edit/GalleryManager';
+import {
+  SocialLinksEditor,
+  emptySocialRaw,
+  invalidSocialPlatforms,
+  type SocialRawMap,
+} from '@/src/screens/profile-edit/SocialLinksEditor';
+import type { SocialLink, TalentPublicView, VoiceSample } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
+import { SocialPlatformValues } from '@/src/shared/enums';
 import {
   DialectValues,
   TalentCategoryValues,
@@ -62,20 +71,42 @@ interface FormState {
   /** Local mirror of voice samples; updated as new recordings finish
    * uploading. Persists between modal opens via the next focus refetch. */
   voiceSamples: VoiceSample[];
+  /** Free-form text per platform (@handle / handle / URL) — normalized
+   * to canonical URLs at save time. */
+  socialRaw: SocialRawMap;
 }
 
 function fromProfile(p: TalentPublicView): FormState {
+  const socialRaw = emptySocialRaw();
+  for (const link of p.socialLinks) {
+    socialRaw[link.platform] = socialUrlToHandle(link);
+  }
   return {
     displayName: p.displayName,
     bio: p.bio ?? '',
     heightCm: p.heightCm !== null ? String(p.heightCm) : '',
-    openToTravel: false,
+    openToTravel: p.openToTravel,
     categories: [...p.categories],
     skills: [...p.skills],
     dialects: [...p.dialects],
     photoUrl: p.primaryPhotoUrl,
     voiceSamples: [...p.voiceSamples],
+    socialRaw,
   };
+}
+
+/** Normalize the raw per-platform inputs into the wire socialLinks array
+ * (canonical order, invalid/empty rows dropped — invalid rows block the
+ * save separately via invalidSocialPlatforms). */
+function toSocialLinks(raw: SocialRawMap): SocialLink[] {
+  const links: SocialLink[] = [];
+  for (const platform of SocialPlatformValues) {
+    const value = raw[platform].trim();
+    if (value.length === 0) continue;
+    const url = normalizeSocialInput(platform, value);
+    if (url !== null) links.push({ platform, url });
+  }
+  return links;
 }
 
 export default function ProfileEditScreen() {
@@ -122,6 +153,8 @@ export default function ProfileEditScreen() {
       categories: form.categories,
       skills: form.skills,
       dialects: form.dialects,
+      // Full-array replace — clearing every row clears the icon row.
+      socialLinks: toSocialLinks(form.socialRaw),
     };
     return UpdateTalentProfileInput.safeParse(raw);
   }, [form]);
@@ -144,6 +177,14 @@ export default function ProfileEditScreen() {
     if (heightInvalid) {
       reasons.push(
         t('profile.errors.heightRange', { min: HEIGHT_MIN, max: HEIGHT_MAX }),
+      );
+    }
+    for (const platform of invalidSocialPlatforms(form.socialRaw)) {
+      reasons.push(
+        t('profile.errors.socialInvalid', {
+          defaultValue: '{{platform}}: enter a handle or a valid link.',
+          platform: t(`profile.social.platform.${platform}`, { defaultValue: platform }),
+        }),
       );
     }
     if (patch && !patch.success) {
@@ -285,6 +326,22 @@ export default function ProfileEditScreen() {
                 {t(form.photoUrl ? 'profile.editSections.photoChange' : 'profile.editSections.photoAdd')}
               </Text>
             </View>
+
+            {/* GALLERY — ordered photos + videos with cover/reorder/delete.
+                Self-contained: loads and mutates /media directly, so it
+                sits outside the PATCH form payload. */}
+            <ExpandableCard
+              title={t('profile.editSections.gallery', { defaultValue: 'Gallery' })}
+              summary={t('profile.editSections.gallerySummary', {
+                defaultValue: 'Photos and videos on your public profile',
+              })}
+            >
+              <GalleryManager
+                onCoverChanged={(url) =>
+                  setForm((p) => (p ? { ...p, photoUrl: url } : p))
+                }
+              />
+            </ExpandableCard>
 
             {/* IDENTITY — name, height, travel */}
             <ExpandableCard
@@ -478,6 +535,27 @@ export default function ProfileEditScreen() {
                   })
                 )}
               </Stack>
+            </ExpandableCard>
+
+            {/* SOCIAL LINKS — @handles / URLs, saved with the profile PATCH. */}
+            <ExpandableCard
+              title={t('profile.editSections.social', { defaultValue: 'Social links' })}
+              summary={
+                Object.values(form.socialRaw).filter((v) => v.trim().length > 0).length === 0
+                  ? t('profile.editSections.socialEmpty', {
+                      defaultValue: 'Link Instagram, TikTok, YouTube…',
+                    })
+                  : t('profile.editSections.socialCount', {
+                      defaultValue: '{{count}} linked',
+                      count: Object.values(form.socialRaw).filter((v) => v.trim().length > 0)
+                        .length,
+                    })
+              }
+            >
+              <SocialLinksEditor
+                value={form.socialRaw}
+                onChange={(next) => setForm((p) => (p ? { ...p, socialRaw: next } : p))}
+              />
             </ExpandableCard>
 
             <Button
