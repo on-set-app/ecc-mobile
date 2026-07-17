@@ -42,6 +42,22 @@ export const ProducerCompanyTypes = {
 export const MediaKindValues = ['IMAGE', 'VIDEO', 'AUDIO'] as const;
 export type MediaKind = (typeof MediaKindValues)[number];
 
+// Social platforms a talent may link on their public profile. Rendered as
+// an icon row; order of THIS array is the canonical display order offered
+// in the editor. Adding a platform requires: new value here, a host
+// allowlist entry in dto/talent.ts, an icon in src/design/icons, and the
+// backend enums mirror.
+export const SocialPlatformValues = [
+  'INSTAGRAM',
+  'TIKTOK',
+  'YOUTUBE',
+  'FACEBOOK',
+  'X',
+  'IMDB',
+  'WEBSITE',
+] as const;
+export type SocialPlatform = (typeof SocialPlatformValues)[number];
+
 export const VerificationStatusValues = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED'] as const;
 export type VerificationStatus = (typeof VerificationStatusValues)[number];
 
