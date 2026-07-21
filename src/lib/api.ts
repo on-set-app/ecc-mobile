@@ -1,8 +1,29 @@
+import Constants from 'expo-constants';
+
 import type { TokenPair } from '../shared/dto/auth';
 import { clearSession, getAccessToken, getRefreshToken, setSession } from '../store/session';
 
-const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/v1';
+const API_PORT = 3000;
+const API_PATH_PREFIX = '/v1';
+
+/**
+ * Dev resilience: this machine hops networks constantly (home wifi ↔
+ * hotspot), which used to strand the baked-in EXPO_PUBLIC_API_URL on a
+ * dead IP after every hop. In dev we instead derive the API host from
+ * wherever Metro served the bundle (Constants.expoConfig.hostUri — the
+ * phone reached THAT address to load the app, so the backend on the same
+ * machine is reachable there too). Production builds always use the env.
+ */
+function resolveApiBaseUrl(): string {
+  if (__DEV__) {
+    const hostUri = Constants.expoConfig?.hostUri;
+    const host = hostUri?.split(':')[0];
+    if (host) return `http://${host}:${API_PORT}${API_PATH_PREFIX}`;
+  }
+  return process.env.EXPO_PUBLIC_API_URL ?? `http://localhost:${API_PORT}${API_PATH_PREFIX}`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export class ApiError extends Error {
   constructor(
