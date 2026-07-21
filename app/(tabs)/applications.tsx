@@ -28,9 +28,16 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { listOwnApplications } from '@/src/lib/application-client';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
+import { listMyTapeRequests } from '@/src/lib/tape-client';
+import { TapeRequestCard } from '@/src/screens/tape/TapeRequestCard';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
-import { InvitationStatuses, type ApplicationStatus } from '@/src/shared/enums';
+import type { TapeRequestView } from '@/src/shared/dto/tape-request';
+import {
+  InvitationStatuses,
+  TapeRequestStatuses,
+  type ApplicationStatus,
+} from '@/src/shared/enums';
 
 // =============================================================================
 // Talent "my applications" tab — Sprint 4 polish.
@@ -80,6 +87,10 @@ export default function MyApplicationsScreen() {
   // Pending invites — independent slice so an invitation API hiccup never
   // blocks the applications list (and vice versa).
   const [invites, setInvites] = useState<InvitationView[]>([]);
+  // Sprint 11: open self-tape requests inbox. Same isolation rule. A card
+  // a talent just answered stays in local state (SUBMITTED/DECLINED view)
+  // until the next focus refresh replaces the list with open ones only.
+  const [tapeRequests, setTapeRequests] = useState<TapeRequestView[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -100,8 +111,18 @@ export default function MyApplicationsScreen() {
     }
   }, []);
 
+  const refreshTapeRequests = useCallback(async () => {
+    try {
+      const result = await listMyTapeRequests();
+      setTapeRequests(result.items);
+    } catch {
+      // Silent — keep whatever cards were rendered; pull-to-refresh recovers.
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     void refreshInvites();
+    void refreshTapeRequests();
     try {
       const result = await listOwnApplications({ limit: PAGE_SIZE });
       setLoad({
@@ -117,7 +138,7 @@ export default function MyApplicationsScreen() {
         setLoad({ status: 'error', message });
       }
     }
-  }, [refreshInvites, t]);
+  }, [refreshInvites, refreshTapeRequests, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -328,6 +349,17 @@ export default function MyApplicationsScreen() {
                 <NotificationBell />
               </View>
             </View>
+            {tapeRequests.length > 0 ? (
+              <TapeRequestsSection
+                requests={tapeRequests}
+                onUpdated={(updated) =>
+                  setTapeRequests((prev) =>
+                    prev.map((row) => (row.id === updated.id ? updated : row)),
+                  )
+                }
+                onStale={() => void refreshTapeRequests()}
+              />
+            ) : null}
             {invites.length > 0 ? (
               <InvitationsSection
                 invites={invites}
@@ -377,6 +409,58 @@ export default function MyApplicationsScreen() {
 // layout used between cards.
 function RowGap() {
   return <View style={{ height: space[3] }} />;
+}
+
+// =============================================================================
+// TapeRequestsSection — Sprint 11 self-tape inbox.
+// -----------------------------------------------------------------------------
+// Open tape requests stacked above the invitations + applications list
+// (inside ListHeaderComponent so the outer FlatList stays the single scroll
+// container). All actions (upload+submit / decline) live inside
+// TapeRequestCard; this section only owns the list slice.
+// =============================================================================
+function TapeRequestsSection({
+  requests,
+  onUpdated,
+  onStale,
+}: {
+  requests: TapeRequestView[];
+  onUpdated: (updated: TapeRequestView) => void;
+  onStale: () => void;
+}) {
+  const { t } = useTranslation();
+  const openCount = requests.filter(
+    (row) => row.status === TapeRequestStatuses.Requested,
+  ).length;
+
+  return (
+    <View style={{ marginBottom: space[6] }}>
+      <Stack gap={3}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <Text
+            variant="caption"
+            tone="tertiary"
+            weight="600"
+            style={{ letterSpacing: 0.6 }}
+          >
+            {t('tape.inboxTitle').toUpperCase()}
+          </Text>
+          {openCount > 0 ? (
+            <Tag label={String(openCount)} tone="accent" size="sm" />
+          ) : null}
+        </View>
+        {requests.map((request) => (
+          <TapeRequestCard
+            key={request.id}
+            request={request}
+            viewer="TALENT"
+            onUpdated={onUpdated}
+            onStale={onStale}
+          />
+        ))}
+      </Stack>
+    </View>
+  );
 }
 
 // =============================================================================

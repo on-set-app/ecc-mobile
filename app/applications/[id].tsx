@@ -33,8 +33,12 @@ import {
   shortlistApplication,
 } from '@/src/lib/application-client';
 import { issueBooking } from '@/src/lib/booking-client';
+import { listApplicationTapeRequests } from '@/src/lib/tape-client';
+import { TapeRequestCard } from '@/src/screens/tape/TapeRequestCard';
+import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import type { ApplicationView } from '@/src/shared/dto/application';
-import type { ApplicationStatus } from '@/src/shared/enums';
+import type { TapeRequestView } from '@/src/shared/dto/tape-request';
+import { TapeRequestStatuses, type ApplicationStatus } from '@/src/shared/enums';
 
 // =============================================================================
 // Producer application detail — Sprint 5.
@@ -68,6 +72,13 @@ const STATUS_TONE: Record<ApplicationStatus, TagTone> = {
   WITHDRAWN: 'neutral',
 };
 
+// Self-tapes can only be requested while the application is still live
+// (mirrors the backend's TAPEABLE_APPLICATION_STATUSES guard).
+const TAPEABLE_STATUSES: readonly ApplicationStatus[] = [
+  'SUBMITTED',
+  'SHORTLISTED',
+];
+
 export default function ProducerApplicationDetailScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -79,9 +90,24 @@ export default function ProducerApplicationDetailScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   const [bookSheetOpen, setBookSheetOpen] = useState(false);
+  // Sprint 11: self-tape request history for this application, newest
+  // first. Independent slice — a tape API hiccup never blocks the
+  // application detail (and vice versa).
+  const [tapes, setTapes] = useState<TapeRequestView[]>([]);
+  const [tapeSheetOpen, setTapeSheetOpen] = useState(false);
+
+  const refreshTapes = useCallback(async () => {
+    if (!id) return;
+    try {
+      setTapes(await listApplicationTapeRequests(id));
+    } catch {
+      // Silent — keep whatever was rendered; refocus recovers.
+    }
+  }, [id]);
 
   const refresh = useCallback(async () => {
     if (!id) return;
+    void refreshTapes();
     try {
       const app = await getApplication(id);
       setLoad({ status: 'ready', app });
@@ -90,7 +116,7 @@ export default function ProducerApplicationDetailScreen() {
         err instanceof ApiError ? err.message : t('applications.errors.load');
       setLoad({ status: 'error', message });
     }
-  }, [id, t]);
+  }, [id, refreshTapes, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -205,6 +231,20 @@ export default function ProducerApplicationDetailScreen() {
     );
   }
   const { talent } = app;
+
+  // Newest request drives the card; the backend returns newest-first but
+  // sort defensively so a card never renders stale history on top.
+  const newestTape = [...tapes].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  )[0];
+  const hasOpenTape = tapes.some(
+    (tape) => tape.status === TapeRequestStatuses.Requested,
+  );
+  const canRequestTape = TAPEABLE_STATUSES.includes(app.status) && !hasOpenTape;
+
+  const onTapeUpdated = (updated: TapeRequestView) => {
+    setTapes((prev) => prev.map((tape) => (tape.id === updated.id ? updated : tape)));
+  };
 
   const meta = [
     talent.gender
@@ -395,6 +435,33 @@ export default function ProducerApplicationDetailScreen() {
               </Surface>
             </Stack>
           ) : null}
+
+          {/* Self-tape — newest request card + request CTA (Sprint 11). */}
+          {newestTape || canRequestTape ? (
+            <Stack gap={2}>
+              <Text variant="caption" tone="tertiary" weight="600">
+                {t('tape.sectionTitle').toUpperCase()}
+              </Text>
+              {newestTape ? (
+                <TapeRequestCard
+                  request={newestTape}
+                  viewer="PRODUCER"
+                  onUpdated={onTapeUpdated}
+                  onStale={() => void refreshTapes()}
+                />
+              ) : null}
+              {canRequestTape ? (
+                <Button
+                  label={t('tape.requestCta')}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  disabled={busy}
+                  onPress={() => setTapeSheetOpen(true)}
+                />
+              ) : null}
+            </Stack>
+          ) : null}
         </Stack>
       </ScrollView>
 
@@ -416,6 +483,18 @@ export default function ProducerApplicationDetailScreen() {
         onConfirm={onBookConfirm}
         onCancel={() => setBookSheetOpen(false)}
       />
+
+      {/* Self-tape request sheet (Sprint 11) */}
+      {id ? (
+        <TapeRequestSheet
+          visible={tapeSheetOpen}
+          applicationId={id}
+          talentName={talent.displayName}
+          onClose={() => setTapeSheetOpen(false)}
+          onCreated={(created) => setTapes((prev) => [created, ...prev])}
+          onAlreadyExists={() => void refreshTapes()}
+        />
+      ) : null}
     </GlassBackdrop>
   );
 }
