@@ -314,14 +314,6 @@
     "save": "حفظ التغييرات",
     "verified": "موثّق",
     "completeness": "اكتمال الملف",
-    "sections": {
-      "about": "نبذة",
-      "categories": "الفئات",
-      "skills": "المهارات",
-      "languages": "اللغات",
-      "dialects": "اللهجات",
-      "height": "الطول"
-    },
     "producer": {
       "website": "الموقع الإلكتروني",
       "status": "الحالة",
@@ -352,8 +344,7 @@
     },
     "sections": {
       "about": "نبذة",
-      "craft": "المهارات الفنية",
-      "voice": "الصوت"
+      "craft": "المهارات الفنية"
     },
     "gallery": {
       "showAll": "عرض الكل ({{count}})",

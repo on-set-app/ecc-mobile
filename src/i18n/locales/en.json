@@ -314,14 +314,6 @@
     "save": "Save changes",
     "verified": "Verified",
     "completeness": "Profile completeness",
-    "sections": {
-      "about": "About",
-      "categories": "Categories",
-      "skills": "Skills",
-      "languages": "Languages",
-      "dialects": "Dialects",
-      "height": "Height"
-    },
     "producer": {
       "website": "Website",
       "status": "Status",
@@ -352,8 +344,7 @@
     },
     "sections": {
       "about": "About",
-      "craft": "Craft",
-      "voice": "Voice"
+      "craft": "Craft"
     },
     "gallery": {
       "showAll": "Show all ({{count}})",
