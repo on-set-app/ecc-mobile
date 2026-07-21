@@ -1,8 +1,8 @@
 import * as VideoThumbnails from 'expo-video-thumbnails';
 
 import type { MediaAssetView } from '../shared/dto/media';
-import { getUploadUrl } from './media-client';
-import { uploadAsset, UploadError } from './upload-asset';
+import { uploadAsset } from './upload-asset';
+import { uploadThumbnailFromUri } from './upload-thumbnail';
 
 // =============================================================================
 // uploadVideoWithPoster
@@ -19,7 +19,6 @@ import { uploadAsset, UploadError } from './upload-asset';
 
 const POSTER_FRAME_TIME_MS = 0;
 const POSTER_JPEG_QUALITY = 0.7;
-const POSTER_CONTENT_TYPE = 'image/jpeg';
 
 export interface UploadVideoInput {
   /** Local video URI from expo-image-picker / camera. */
@@ -47,31 +46,10 @@ async function uploadPoster(videoUri: string): Promise<string | null> {
       time: POSTER_FRAME_TIME_MS,
       quality: POSTER_JPEG_QUALITY,
     });
-
-    const res = await fetch(posterUri);
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    if (!Number.isFinite(blob.size) || blob.size <= 0) return null;
-
-    const signed = await getUploadUrl({
-      kind: 'IMAGE',
-      contentType: POSTER_CONTENT_TYPE,
-      sizeBytes: blob.size,
-      purpose: 'THUMBNAIL',
-    });
-
-    const putRes = await fetch(signed.uploadUrl, {
-      method: 'PUT',
-      body: blob,
-      headers: signed.headers,
-    });
-    if (!putRes.ok) return null;
-
-    return signed.key;
-  } catch (err) {
     // Poster is decorative — never block the video upload on it. Real
     // upload failures still surface via uploadAsset's UploadError.
-    if (err instanceof UploadError) return null;
+    return await uploadThumbnailFromUri(posterUri);
+  } catch {
     return null;
   }
 }

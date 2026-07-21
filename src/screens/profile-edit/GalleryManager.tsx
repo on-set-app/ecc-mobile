@@ -9,7 +9,8 @@ import { Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { deleteMedia, listMedia, reorderMedia, setPrimaryMedia } from '@/src/lib/media-client';
-import { uploadAsset, UploadError } from '@/src/lib/upload-asset';
+import { UploadError } from '@/src/lib/upload-asset';
+import { uploadImageOptimized } from '@/src/lib/upload-image';
 import { uploadVideoWithPoster } from '@/src/lib/upload-video';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import {
@@ -191,7 +192,11 @@ export function GalleryManager({ onCoverChanged }: Props) {
             uri: picked.uri,
             durationMs: picked.duration ?? undefined,
           })
-        : await uploadAsset({ uri: picked.uri, kind: 'IMAGE' });
+        : await uploadImageOptimized({
+            uri: picked.uri,
+            width: picked.width,
+            height: picked.height,
+          });
       setAssets((prev) => (prev ? [...prev, view] : [view]));
     } catch (err) {
       toast.showServerError(

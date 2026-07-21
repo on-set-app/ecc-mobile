@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 
 import type { MediaAssetView } from '../../shared/dto/media';
-import { uploadAsset } from '../../lib/upload-asset';
+import { uploadImageOptimized } from '../../lib/upload-image';
 import { useTheme } from '../theme';
 import { Avatar, CompletenessAvatar } from './Avatar';
 import { Text } from './Text';
@@ -75,9 +75,10 @@ export function AvatarPicker({
       if (!asset?.uri) return;
 
       setStatus('uploading');
-      const uploaded = await uploadAsset({
+      const uploaded = await uploadImageOptimized({
         uri: asset.uri,
-        kind: 'IMAGE',
+        width: asset.width,
+        height: asset.height,
         isPrimary: true,
       });
       onUploaded(uploaded);

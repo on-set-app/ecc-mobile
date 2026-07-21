@@ -73,8 +73,9 @@ export const RegisterMediaInput = z
     mimeType: z.string().trim().min(1).max(120).optional(),
     // For AUDIO assets: required dialect tag. Backend rejects mismatches.
     dialect: z.enum(DialectValues).optional(),
-    // For VIDEO assets only: key of a previously-uploaded poster thumbnail
-    // (uploaded with purpose THUMBNAIL). Resolved to thumbUrl on register.
+    // For IMAGE/VIDEO assets: key of a previously-uploaded thumbnail
+    // (uploaded with purpose THUMBNAIL) — video poster or downsized image
+    // for grid/avatar surfaces. Resolved to thumbUrl on register.
     thumbKey: z.string().trim().min(1).optional(),
   })
   .superRefine((data, ctx) => {
@@ -92,11 +93,11 @@ export const RegisterMediaInput = z
         message: 'dialect only applies to AUDIO assets',
       });
     }
-    if (data.kind !== 'VIDEO' && data.thumbKey) {
+    if (data.kind === 'AUDIO' && data.thumbKey) {
       ctx.addIssue({
         code: 'custom',
         path: ['thumbKey'],
-        message: 'thumbKey only applies to VIDEO assets',
+        message: 'thumbKey only applies to IMAGE and VIDEO assets',
       });
     }
   });
