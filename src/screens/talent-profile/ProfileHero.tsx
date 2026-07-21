@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Tag, Text } from '@/src/design/components';
+import { RatingStars, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -174,6 +174,17 @@ export function ProfileHero({ profile, scrollY }: Props) {
           >
             {metaLine.toUpperCase()}
           </Text>
+        ) : null}
+        {/* Reputation — sits with the identity block (name / verified /
+            meta) because a rating is a trust signal, not a comp-card stat.
+            Hidden until the first rating lands (avg is null at count 0). */}
+        {profile.ratingCount > 0 && profile.ratingAvg !== null ? (
+          <RatingStars
+            value={profile.ratingAvg}
+            count={profile.ratingCount}
+            size="sm"
+            onMedia
+          />
         ) : null}
       </Animated.View>
 

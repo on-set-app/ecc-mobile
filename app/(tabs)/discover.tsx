@@ -524,6 +524,12 @@ function Header() {
 
 // =============================================================================
 
+// The ★ glyph (not the icon component) keeps this a single cheap text node
+// in a virtualized list row. One decimal matches the profile display.
+function formatRatingSummary(avg: number, count: number): string {
+  return `★ ${avg.toFixed(1)} (${count})`;
+}
+
 function TalentRowCard({
   row,
   lang: _lang,
@@ -585,6 +591,22 @@ function TalentRowCard({
                 />
               ) : null}
             </View>
+            {/* Compact reputation line — hidden until the first rating
+                lands (avg is null at count 0). */}
+            {row.ratingCount > 0 && row.ratingAvg !== null ? (
+              <Text
+                variant="caption"
+                tone="accent"
+                weight="600"
+                numberOfLines={1}
+                accessibilityLabel={t('rating.starsWithCountA11y', {
+                  value: row.ratingAvg.toFixed(1),
+                  count: row.ratingCount,
+                })}
+              >
+                {formatRatingSummary(row.ratingAvg, row.ratingCount)}
+              </Text>
+            ) : null}
             <Text variant="caption" tone="secondary" numberOfLines={1}>
               {meta}
             </Text>

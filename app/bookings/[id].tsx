@@ -17,6 +17,8 @@ import {
   DrillInIcon,
   GlassBackdrop,
   Input,
+  RatingInput,
+  RatingStars,
   Stack,
   Surface,
   Tag,
@@ -36,7 +38,18 @@ import {
   getMyBooking,
   getProducerBooking,
 } from '@/src/lib/booking-client';
+import {
+  getBookingRatings,
+  RATING_ERROR_CODES,
+  submitRating,
+} from '@/src/lib/rating-client';
 import type { BookingView } from '@/src/shared/dto/booking';
+import {
+  RATING_COMMENT_MAX_LENGTH,
+  RATING_MIN_SCORE,
+  type BookingRatingsView,
+  type RatingView,
+} from '@/src/shared/dto/rating';
 import type { BookingStatus } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -93,6 +106,18 @@ export default function BookingDetailScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   const [reasonMode, setReasonMode] = useState<ReasonSheetMode>(null);
+  const [ratings, setRatings] = useState<BookingRatingsView | null>(null);
+
+  // Double-blind ratings block for COMPLETED bookings. Non-fatal on error:
+  // the block simply doesn't render, and the focus effect refetches on the
+  // next visit.
+  const refreshRatings = useCallback(async (bookingId: string) => {
+    try {
+      setRatings(await getBookingRatings(bookingId));
+    } catch {
+      setRatings(null);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -102,12 +127,13 @@ export default function BookingDetailScreen() {
           ? await getProducerBooking(id)
           : await getMyBooking(id);
       setLoad({ status: 'ready', booking });
+      if (booking.status === 'COMPLETED') void refreshRatings(id);
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : t('bookings.errors.load');
       setLoad({ status: 'error', message });
     }
-  }, [id, role, t]);
+  }, [id, role, t, refreshRatings]);
 
   useFocusEffect(
     useCallback(() => {
@@ -172,6 +198,34 @@ export default function BookingDetailScreen() {
     }
   };
 
+  // Either side: submit rating (COMPLETED bookings only)
+  const onSubmitRating = async (score: number, comment: string) => {
+    if (busy || !id) return;
+    setBusy(true);
+    try {
+      await submitRating(id, {
+        score,
+        comment: comment.trim() || undefined,
+      });
+      toast.showInfo(t('rating.submitted'));
+      await refreshRatings(id);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : undefined;
+      if (code === RATING_ERROR_CODES.ALREADY_EXISTS) {
+        toast.showServerError(t('rating.alreadyRated'));
+        await refreshRatings(id);
+      } else if (code === RATING_ERROR_CODES.NOT_ELIGIBLE) {
+        toast.showServerError(t('rating.notEligible'));
+      } else {
+        toast.showServerError(
+          err instanceof ApiError ? err.message : t('rating.errors.submitFailed'),
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // Producer: complete
   const onComplete = async () => {
     if (busy || !id) return;
@@ -180,6 +234,7 @@ export default function BookingDetailScreen() {
       const updated = await completeBooking(id);
       setLoad({ status: 'ready', booking: updated });
       toast.showInfo(t('bookings.completeSuccess'));
+      if (updated.status === 'COMPLETED') void refreshRatings(id);
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError
@@ -431,6 +486,16 @@ export default function BookingDetailScreen() {
                 </Text>
               </Surface>
             </Stack>
+          ) : null}
+
+          {/* Ratings — Sprint 10 marketplace trust. Double-blind per-booking
+              ratings on COMPLETED bookings only; see rating-client.ts. */}
+          {booking.status === 'COMPLETED' && ratings ? (
+            <RatingSection
+              ratings={ratings}
+              busy={busy}
+              onSubmit={onSubmitRating}
+            />
           ) : null}
 
           {/* Phase 3 of Credits/Productions refactor: the review CTA +
@@ -698,6 +763,116 @@ function ReasonSheet({
         </KeyboardAvoidingView>
       </View>
     </Modal>
+  );
+}
+
+// =============================================================================
+// RatingSection — double-blind per-booking ratings (COMPLETED only).
+// -----------------------------------------------------------------------------
+// mine === null       → "Rate your experience" form (stars + optional comment)
+// mine present        → "Your rating" read-only block
+// counterparty present → their stars + comment (revealed after you submit)
+// counterpartySubmitted only → "they've rated — submit yours to reveal" hint
+// =============================================================================
+function RatingSection({
+  ratings,
+  busy,
+  onSubmit,
+}: {
+  ratings: BookingRatingsView;
+  busy: boolean;
+  onSubmit: (score: number, comment: string) => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <Stack gap={2}>
+      <Text variant="caption" tone="tertiary" weight="600">
+        {t('rating.sectionLabel').toUpperCase()}
+      </Text>
+      <Surface padding={4} radiusKey="lg" variant="solid">
+        <Stack gap={5}>
+          {ratings.mine ? (
+            <RatingReadBlock
+              label={t('rating.yourRating')}
+              rating={ratings.mine}
+            />
+          ) : (
+            <RatingForm busy={busy} onSubmit={onSubmit} />
+          )}
+          {ratings.counterparty ? (
+            <RatingReadBlock
+              label={t('rating.theirRating')}
+              rating={ratings.counterparty}
+            />
+          ) : ratings.counterpartySubmitted ? (
+            <Text variant="caption" tone="tertiary">
+              {t('rating.pendingReveal')}
+            </Text>
+          ) : null}
+        </Stack>
+      </Surface>
+    </Stack>
+  );
+}
+
+function RatingReadBlock({
+  label,
+  rating,
+}: {
+  label: string;
+  rating: RatingView;
+}) {
+  return (
+    <Stack gap={2}>
+      <Text variant="label" tone="secondary" weight="600">
+        {label}
+      </Text>
+      <RatingStars value={rating.score} />
+      {rating.comment ? (
+        <Text variant="body" tone="primary">
+          {rating.comment}
+        </Text>
+      ) : null}
+    </Stack>
+  );
+}
+
+function RatingForm({
+  busy,
+  onSubmit,
+}: {
+  busy: boolean;
+  onSubmit: (score: number, comment: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [score, setScore] = useState(0);
+  const [comment, setComment] = useState('');
+
+  return (
+    <Stack gap={3}>
+      <Text variant="h3" tone="primary" weight="600">
+        {t('rating.title')}
+      </Text>
+      <RatingInput value={score} onChange={setScore} disabled={busy} />
+      <Input
+        value={comment}
+        onChangeText={setComment}
+        placeholder={t('rating.commentPlaceholder')}
+        multiline
+        numberOfLines={3}
+        maxLength={RATING_COMMENT_MAX_LENGTH}
+      />
+      <Button
+        label={t('rating.submit')}
+        variant="primary"
+        size="md"
+        fullWidth
+        loading={busy}
+        disabled={busy || score < RATING_MIN_SCORE}
+        onPress={() => onSubmit(score, comment)}
+      />
+    </Stack>
   );
 }
 

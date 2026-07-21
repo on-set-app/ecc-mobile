@@ -14,6 +14,8 @@ export { OptionRow } from './OptionRow';
 export { ParticleField } from './ParticleField';
 export { ProgressBar } from './ProgressBar';
 export { ProjectStatusBadge } from './ProjectStatusBadge';
+export { RatingInput } from './RatingInput';
+export { RatingStars } from './RatingStars';
 export { Segment } from './Segment';
 export {
   SkillProficiencyChip,

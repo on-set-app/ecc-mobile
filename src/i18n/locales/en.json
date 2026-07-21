@@ -938,6 +938,24 @@
       "completeFailed": "Couldn't mark the booking complete. Try again."
     }
   },
+  "rating": {
+    "sectionLabel": "Ratings",
+    "title": "Rate your experience",
+    "yourRating": "Your rating",
+    "theirRating": "Their rating",
+    "pendingReveal": "They've rated — submit yours to reveal their review.",
+    "commentPlaceholder": "Share a few words about working together (optional)",
+    "submit": "Submit rating",
+    "submitted": "Rating submitted.",
+    "alreadyRated": "You've already rated this booking.",
+    "notEligible": "Rating isn't available for this booking.",
+    "starsA11y": "Rated {{value}} out of 5",
+    "starsWithCountA11y": "Rated {{value}} out of 5 from {{count}} ratings",
+    "starInputA11y": "Rate {{score}} out of 5",
+    "errors": {
+      "submitFailed": "Couldn't submit your rating. Try again."
+    }
+  },
   "notifications": {
     "title": "Notifications",
     "empty": "No notifications yet",

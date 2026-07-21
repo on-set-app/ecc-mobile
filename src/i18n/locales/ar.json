@@ -946,6 +946,24 @@
       "completeFailed": "تعذّر تأكيد اكتمال الحجز. حاول تاني."
     }
   },
+  "rating": {
+    "sectionLabel": "التقييمات",
+    "title": "قيّم تجربتك",
+    "yourRating": "تقييمك",
+    "theirRating": "تقييمهم",
+    "pendingReveal": "همّ قيّموا خلاص — ابعت تقييمك عشان يظهر تقييمهم.",
+    "commentPlaceholder": "اكتب كلمتين عن تجربة الشغل مع بعض (اختياري)",
+    "submit": "إرسال التقييم",
+    "submitted": "تم إرسال تقييمك.",
+    "alreadyRated": "انت قيّمت الحجز ده قبل كده.",
+    "notEligible": "التقييم مش متاح للحجز ده.",
+    "starsA11y": "التقييم {{value}} من 5",
+    "starsWithCountA11y": "التقييم {{value}} من 5 من {{count}} تقييم",
+    "starInputA11y": "قيّم {{score}} من 5",
+    "errors": {
+      "submitFailed": "تعذّر إرسال التقييم. حاول تاني."
+    }
+  },
   "notifications": {
     "title": "الإشعارات",
     "empty": "مفيش إشعارات لسه",

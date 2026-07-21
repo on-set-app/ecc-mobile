@@ -13,6 +13,7 @@ import {
   Avatar,
   DrillInIcon,
   GlassBackdrop,
+  RatingStars,
   Stack,
   Surface,
   Tag,
@@ -205,6 +206,15 @@ function ProfileBody({
               />
             ) : null}
           </View>
+          {/* Reputation — hidden until the first rating lands (avg is
+              null at count 0). */}
+          {profile.ratingCount > 0 && profile.ratingAvg !== null ? (
+            <RatingStars
+              value={profile.ratingAvg}
+              count={profile.ratingCount}
+              size="sm"
+            />
+          ) : null}
           <Text variant="body" tone="secondary" align="center">
             {[
               profile.city,
