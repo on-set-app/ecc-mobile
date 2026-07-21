@@ -2,14 +2,15 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Stack, Surface, Tag, Text, VoiceSamplePlayer } from '@/src/design/components';
+import { Stack, Surface, Tag, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 // =============================================================================
-// ProfileSections — the prose/detail body below the gallery: About (bio),
-// Craft (categories + skills), Voice (tap-to-play samples per dialect).
-// Sections with no content don't render at all — no empty shells.
+// ProfileSections — the prose/detail body below the gallery: About (bio)
+// and Craft (categories + skills). Sections with no content don't render
+// at all — no empty shells. (Voice samples were dropped from the profile
+// by product decision 2026-07-21; the backend still stores/serves them.)
 // =============================================================================
 
 export function ProfileSections({ profile }: { profile: TalentPublicView }) {
@@ -57,22 +58,6 @@ export function ProfileSections({ profile }: { profile: TalentPublicView }) {
         </Section>
       ) : null}
 
-      {profile.voiceSamples.length > 0 ? (
-        <Section title={t('profile.sections.voice', { defaultValue: 'Voice' })}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-            {profile.voiceSamples.map((sample) => (
-              <VoiceSamplePlayer
-                key={sample.dialect}
-                url={sample.url}
-                label={t(`wizard.skills.dialects.${sample.dialect}`, {
-                  defaultValue: sample.dialect,
-                })}
-                durationMs={sample.durationMs}
-              />
-            ))}
-          </View>
-        </Section>
-      ) : null}
     </Stack>
   );
 }

@@ -22,8 +22,6 @@ import {
   Stack,
   Surface,
   Text,
-  VoiceSamplePlayer,
-  VoiceSampleRecorder,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -39,7 +37,7 @@ import {
   invalidSocialPlatforms,
   type SocialRawMap,
 } from '@/src/screens/profile-edit/SocialLinksEditor';
-import type { SocialLink, TalentPublicView, VoiceSample } from '@/src/shared/dto/talent';
+import type { SocialLink, TalentPublicView } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import { SocialPlatformValues } from '@/src/shared/enums';
 import {
@@ -68,9 +66,6 @@ interface FormState {
   /** Tracked locally so AvatarPicker reflects newly uploaded photos
    * before the next /talents/me fetch lands. */
   photoUrl: string | null;
-  /** Local mirror of voice samples; updated as new recordings finish
-   * uploading. Persists between modal opens via the next focus refetch. */
-  voiceSamples: VoiceSample[];
   /** Free-form text per platform (@handle / handle / URL) — normalized
    * to canonical URLs at save time. */
   socialRaw: SocialRawMap;
@@ -90,7 +85,6 @@ function fromProfile(p: TalentPublicView): FormState {
     skills: [...p.skills],
     dialects: [...p.dialects],
     photoUrl: p.primaryPhotoUrl,
-    voiceSamples: [...p.voiceSamples],
     socialRaw,
   };
 }
@@ -479,61 +473,6 @@ export default function ProfileEditScreen() {
                     })}
                   </View>
                 </Stack>
-              </Stack>
-            </ExpandableCard>
-
-            {/* VOICE — one row per dialect the talent has claimed; lets
-                them record/replace a sample. Existing samples render via
-                VoiceSamplePlayer. */}
-            <ExpandableCard
-              title={t('profile.editSections.voice')}
-              summary={
-                form.voiceSamples.length === 0
-                  ? t('profile.editSections.voiceEmpty')
-                  : t('profile.editSections.voiceCount', { count: form.voiceSamples.length })
-              }
-            >
-              <Stack gap={3}>
-                {form.dialects.length === 0 ? (
-                  <Text variant="caption" tone="tertiary">
-                    {t('profile.editSections.voiceNoDialects')}
-                  </Text>
-                ) : (
-                  form.dialects.map((d) => {
-                    const existing = form.voiceSamples.find((s) => s.dialect === d);
-                    return (
-                      <View key={d}>
-                        <VoiceSampleRecorder
-                          dialect={d}
-                          label={t(`wizard.skills.dialects.${d}`)}
-                          onUploaded={(url, durationMs) =>
-                            setForm((p) =>
-                              p
-                                ? {
-                                    ...p,
-                                    voiceSamples: [
-                                      { dialect: d, url, durationMs: durationMs ?? null },
-                                      ...p.voiceSamples.filter((s) => s.dialect !== d),
-                                    ],
-                                  }
-                                : p,
-                            )
-                          }
-                          onError={(message) => toast.showError(message)}
-                        />
-                        {existing ? (
-                          <View style={{ marginTop: space[1] }}>
-                            <VoiceSamplePlayer
-                              url={existing.url}
-                              label={t('voice.recorder.preview')}
-                              durationMs={existing.durationMs}
-                            />
-                          </View>
-                        ) : null}
-                      </View>
-                    );
-                  })
-                )}
               </Stack>
             </ExpandableCard>
 

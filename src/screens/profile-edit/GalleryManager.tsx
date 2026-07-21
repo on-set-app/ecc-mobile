@@ -157,6 +157,13 @@ export function GalleryManager({ onCoverChanged }: Props) {
       return;
     }
 
+    // Permission gate — same pattern as AvatarPicker; web auto-grants.
+    const perms = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (perms.status !== 'granted') {
+      toast.showError(t('avatar.permissionDenied'));
+      return;
+    }
+
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images', 'videos'],
       quality: PICKER_QUALITY,

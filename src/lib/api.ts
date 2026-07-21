@@ -25,6 +25,38 @@ function resolveApiBaseUrl(): string {
 
 const API_BASE_URL = resolveApiBaseUrl();
 
+// =============================================================================
+// Dev media-URL normalization
+// -----------------------------------------------------------------------------
+// The dev media stub (backend R2_PUBLIC_BASE_URL) mints absolute URLs like
+// http://localhost:3000/v1/media/dev/… — and those exact strings get stored
+// in MediaAsset rows and returned in every presign/profile payload. From a
+// phone, "localhost" (or any previous LAN IP after a network hop) is
+// unreachable, breaking both uploads (presigned PUT) and image rendering.
+// In dev we rewrite the origin of any such URL in API responses to the API
+// origin we actually reached. Production R2 URLs never match the marker.
+// =============================================================================
+
+const DEV_MEDIA_PATH_MARKER = '/v1/media/dev/';
+const DEV_MEDIA_ORIGIN_PATTERN = /^https?:\/\/[^/]+/;
+
+function rewriteDevMediaUrls(value: unknown): unknown {
+  if (typeof value === 'string') {
+    if (!value.includes(DEV_MEDIA_PATH_MARKER)) return value;
+    const apiOrigin = API_BASE_URL.replace(/\/v1\/?$/, '');
+    return value.replace(DEV_MEDIA_ORIGIN_PATTERN, apiOrigin);
+  }
+  if (Array.isArray(value)) return value.map(rewriteDevMediaUrls);
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      out[key] = rewriteDevMediaUrls(entry);
+    }
+    return out;
+  }
+  return value;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -123,5 +155,5 @@ export async function apiRequest<T>(
     );
   }
 
-  return payload as T;
+  return (__DEV__ ? rewriteDevMediaUrls(payload) : payload) as T;
 }
