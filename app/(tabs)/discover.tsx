@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
   ActivityIndicator,
+  FlatList,
+  type ListRenderItemInfo,
   Pressable,
   RefreshControl,
-  ScrollView,
   View,
 } from 'react-native';
 
@@ -50,6 +51,11 @@ import { useSession } from '@/src/store/session';
 const ERR_NOT_APPROVED = 'PRODUCER_NOT_APPROVED_FOR_SEARCH';
 
 const PAGE_SIZE = 20;
+// FlatList virtualization tuning — start paginating well before the user
+// hits the bottom, and keep the mounted window small.
+const END_REACHED_THRESHOLD = 0.4;
+const INITIAL_NUM_TO_RENDER = 8;
+const WINDOW_SIZE = 7;
 
 type Load =
   | { status: 'idle' }
@@ -175,6 +181,22 @@ export default function DiscoverScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
+  const renderTalentRow = useCallback(
+    ({ item }: ListRenderItemInfo<TalentSearchRow>) => (
+      <TalentRowCard
+        row={item}
+        lang={lang}
+        onPress={() =>
+          router.push({
+            pathname: '/profiles/talent/[id]',
+            params: { id: item.id },
+          } as never)
+        }
+      />
+    ),
+    [lang, router],
+  );
+
   if (load.status === 'loading' || load.status === 'idle') {
     return (
       <GlassBackdrop>
@@ -263,7 +285,10 @@ export default function DiscoverScreen() {
 
   return (
     <GlassBackdrop>
-      <ScrollView
+      <FlatList
+        data={load.items}
+        keyExtractor={(item) => item.id}
+        renderItem={renderTalentRow}
         contentContainerStyle={{
           paddingHorizontal: space[5],
           paddingTop: space[3],
@@ -276,126 +301,112 @@ export default function DiscoverScreen() {
             tintColor={theme.accent}
           />
         }
-        onScroll={({ nativeEvent }) => {
-          const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
-          const distanceFromBottom =
-            contentSize.height - (layoutMeasurement.height + contentOffset.y);
-          if (distanceFromBottom < 200) void loadMore();
-        }}
-        scrollEventThrottle={400}
-      >
-        <Stack gap={5}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: space[3],
-            }}
-          >
-            <Stack gap={2} style={{ flex: 1 }}>
-              <Text variant="display" tone="primary">
-                {t('discover.title', { defaultValue: 'Discover' })}
-              </Text>
-              <Text variant="body" tone="secondary">
-                {t('discover.subtitle', {
-                  defaultValue: 'Browse talents on ECC.',
-                })}
-              </Text>
-            </Stack>
+        onEndReached={() => void loadMore()}
+        onEndReachedThreshold={END_REACHED_THRESHOLD}
+        initialNumToRender={INITIAL_NUM_TO_RENDER}
+        windowSize={WINDOW_SIZE}
+        ItemSeparatorComponent={RowGap}
+        ListHeaderComponent={
+          <Stack gap={5} style={{ marginBottom: space[5] }}>
             <View
               style={{
                 flexDirection: 'row',
-                alignItems: 'center',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
                 gap: space[3],
-                paddingTop: space[2],
               }}
             >
-              <Pressable
-                onPress={() => setFilterSheetOpen(true)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('discover.filters.openA11y', {
-                  defaultValue: 'Open filters',
-                })}
-              >
-                <Text variant="caption" tone="accent" weight="600">
-                  {t('discover.filters.cta', { defaultValue: 'Filter' })}
-                  {activeFilterCount(filters) > 0
-                    ? ` · ${activeFilterCount(filters)}`
-                    : ''}
+              <Stack gap={2} style={{ flex: 1 }}>
+                <Text variant="display" tone="primary">
+                  {t('discover.title', { defaultValue: 'Discover' })}
                 </Text>
-              </Pressable>
-              <NotificationBell />
-            </View>
-          </View>
-
-          {/* Applied filters chip row — each chip removes its own filter
-              when tapped; lets the producer adjust without re-opening
-              the sheet. */}
-          {activeFilterCount(filters) > 0 ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-              {renderFilterChips(filters, (next) => applyFilters(next), t)}
-            </View>
-          ) : null}
-
-          {load.items.length === 0 ? (
-            <Surface padding={5} radiusKey="lg" variant="solid">
-              <Stack gap={3} style={{ alignItems: 'center' }}>
-                <Text variant="h3" tone="primary" align="center">
-                  {activeFilterCount(filters) > 0
-                    ? t('discover.empty.noResults', {
-                        defaultValue: 'No talents match these filters.',
-                      })
-                    : t('discover.empty.noTalents', {
-                        defaultValue: 'No talent profiles yet.',
-                      })}
+                <Text variant="body" tone="secondary">
+                  {t('discover.subtitle', {
+                    defaultValue: 'Browse talents on ECC.',
+                  })}
                 </Text>
-                <Text variant="body" tone="secondary" align="center">
-                  {activeFilterCount(filters) > 0
-                    ? t('discover.empty.hint', {
-                        defaultValue: 'Try removing one to widen the pool.',
-                      })
-                    : t('discover.empty.checkBack', {
-                        defaultValue: 'Check back as new talents join ECC.',
-                      })}
-                </Text>
-                {activeFilterCount(filters) > 0 ? (
-                  <Button
-                    label={t('discover.empty.clearFilters', {
-                      defaultValue: 'Clear filters',
-                    })}
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => applyFilters({})}
-                  />
-                ) : null}
               </Stack>
-            </Surface>
-          ) : (
-            <Stack gap={3}>
-              {load.items.map((row) => (
-                <TalentRowCard
-                  key={row.id}
-                  row={row}
-                  lang={lang}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/profiles/talent/[id]',
-                      params: { id: row.id },
-                    } as never)
-                  }
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space[3],
+                  paddingTop: space[2],
+                }}
+              >
+                <Pressable
+                  onPress={() => setFilterSheetOpen(true)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('discover.filters.openA11y', {
+                    defaultValue: 'Open filters',
+                  })}
+                >
+                  <Text variant="caption" tone="accent" weight="600">
+                    {t('discover.filters.cta', { defaultValue: 'Filter' })}
+                    {activeFilterCount(filters) > 0
+                      ? ` · ${activeFilterCount(filters)}`
+                      : ''}
+                  </Text>
+                </Pressable>
+                <NotificationBell />
+              </View>
+            </View>
+
+            {/* Applied filters chip row — each chip removes its own filter
+                when tapped; lets the producer adjust without re-opening
+                the sheet. */}
+            {activeFilterCount(filters) > 0 ? (
+              <View
+                style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}
+              >
+                {renderFilterChips(filters, (next) => applyFilters(next), t)}
+              </View>
+            ) : null}
+          </Stack>
+        }
+        ListEmptyComponent={
+          <Surface padding={5} radiusKey="lg" variant="solid">
+            <Stack gap={3} style={{ alignItems: 'center' }}>
+              <Text variant="h3" tone="primary" align="center">
+                {activeFilterCount(filters) > 0
+                  ? t('discover.empty.noResults', {
+                      defaultValue: 'No talents match these filters.',
+                    })
+                  : t('discover.empty.noTalents', {
+                      defaultValue: 'No talent profiles yet.',
+                    })}
+              </Text>
+              <Text variant="body" tone="secondary" align="center">
+                {activeFilterCount(filters) > 0
+                  ? t('discover.empty.hint', {
+                      defaultValue: 'Try removing one to widen the pool.',
+                    })
+                  : t('discover.empty.checkBack', {
+                      defaultValue: 'Check back as new talents join ECC.',
+                    })}
+              </Text>
+              {activeFilterCount(filters) > 0 ? (
+                <Button
+                  label={t('discover.empty.clearFilters', {
+                    defaultValue: 'Clear filters',
+                  })}
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => applyFilters({})}
                 />
-              ))}
-              {loadingMore ? (
-                <View style={{ paddingVertical: space[4] }}>
-                  <ActivityIndicator color={theme.accent} />
-                </View>
               ) : null}
             </Stack>
-          )}
-        </Stack>
-      </ScrollView>
+          </Surface>
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
+              <ActivityIndicator color={theme.accent} />
+            </View>
+          ) : null
+        }
+      />
       <TalentSearchFilterSheet
         visible={filterSheetOpen}
         initial={filters}
@@ -407,6 +418,12 @@ export default function DiscoverScreen() {
 }
 
 // =============================================================================
+
+// Row separator — reproduces the Stack gap={3} spacing the pre-FlatList
+// layout used between cards.
+function RowGap() {
+  return <View style={{ height: space[3] }} />;
+}
 
 function activeFilterCount(filters: TalentSearchFilters): number {
   return [

@@ -3,9 +3,10 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  FlatList,
+  type ListRenderItemInfo,
   Pressable,
   RefreshControl,
-  ScrollView,
   View,
 } from 'react-native';
 
@@ -40,11 +41,19 @@ import type { ApplicationStatus } from '@/src/shared/enums';
 // guard which prevents re-applies).
 // =============================================================================
 
+// Cursor pagination — first page seeds the list, onEndReached appends.
+const PAGE_SIZE = 20;
+// FlatList virtualization tuning — start paginating well before the user
+// hits the bottom, and keep the mounted window small.
+const END_REACHED_THRESHOLD = 0.4;
+const INITIAL_NUM_TO_RENDER = 8;
+const WINDOW_SIZE = 7;
+
 type Load =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; items: ApplicationView[] };
+  | { status: 'ready'; items: ApplicationView[]; nextCursor: string | null };
 
 // Map ApplicationStatus → Tag tone. Gold accent for "good news"
 // (SHORTLISTED, BOOKED). Danger for REJECTED. Neutral for in-flight or
@@ -64,12 +73,20 @@ export default function MyApplicationsScreen() {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
+  // Synchronous in-flight guard for pagination — useState read in
+  // onEndReached is subject to stale closures, so the lock lives in a ref.
+  const loadingMoreRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
-      const result = await listOwnApplications({ limit: 50 });
-      setLoad({ status: 'ready', items: result.items });
+      const result = await listOwnApplications({ limit: PAGE_SIZE });
+      setLoad({
+        status: 'ready',
+        items: result.items,
+        nextCursor: result.nextCursor,
+      });
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -92,6 +109,73 @@ export default function MyApplicationsScreen() {
     await refresh();
     setRefreshing(false);
   };
+
+  const loadMore = useCallback(async () => {
+    if (load.status !== 'ready' || !load.nextCursor) return;
+    if (loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const cursor = load.nextCursor;
+    try {
+      const result = await listOwnApplications({ cursor, limit: PAGE_SIZE });
+      setLoad((prev) => {
+        // Drop the page if a refresh replaced the list while in flight.
+        if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
+        // Append + dedupe by id — a refresh racing a page fetch (or a row
+        // shifting pages as new applications land) must not double-render.
+        const seen = new Set(prev.items.map((item) => item.id));
+        return {
+          status: 'ready',
+          items: [
+            ...prev.items,
+            ...result.items.filter((item) => !seen.has(item.id)),
+          ],
+          nextCursor: result.nextCursor,
+        };
+      });
+    } catch {
+      // Silent — user can pull-to-refresh to recover.
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [load]);
+
+  const renderApplicationRow = useCallback(
+    ({ item }: ListRenderItemInfo<ApplicationView>) => (
+      <ApplicationRow
+        app={item}
+        lang={lang}
+        onPress={() => {
+          // Sprint 9 UX: when the application has graduated
+          // into a booking (BOOKED + activeBookingId set),
+          // tap routes directly to the booking detail. Until
+          // then, tap goes to the role detail so the talent
+          // can re-read what they applied to. This makes the
+          // booking reachable without notifications and
+          // matches the "applications graduate into bookings"
+          // mental model.
+          if (item.status === 'BOOKED' && item.activeBookingId) {
+            router.push({
+              pathname: '/bookings/[id]',
+              params: { id: item.activeBookingId },
+            } as never);
+            return;
+          }
+          if (item.role) {
+            router.push({
+              pathname: '/roles/[id]',
+              params: {
+                id: item.role.id,
+                projectId: item.role.projectId,
+              },
+            } as never);
+          }
+        }}
+      />
+    ),
+    [lang, router],
+  );
 
   if (load.status === 'loading' || load.status === 'idle') {
     return (
@@ -138,7 +222,10 @@ export default function MyApplicationsScreen() {
 
   return (
     <GlassBackdrop>
-      <ScrollView
+      <FlatList
+        data={load.items}
+        keyExtractor={(item) => item.id}
+        renderItem={renderApplicationRow}
         contentContainerStyle={{
           paddingHorizontal: space[5],
           paddingTop: space[5],
@@ -152,14 +239,19 @@ export default function MyApplicationsScreen() {
             tintColor={theme.accent}
           />
         }
-      >
-        <Stack gap={5}>
+        onEndReached={() => void loadMore()}
+        onEndReachedThreshold={END_REACHED_THRESHOLD}
+        initialNumToRender={INITIAL_NUM_TO_RENDER}
+        windowSize={WINDOW_SIZE}
+        ItemSeparatorComponent={RowGap}
+        ListHeaderComponent={
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'flex-start',
               justifyContent: 'space-between',
               gap: space[3],
+              marginBottom: space[5],
             }}
           >
             <Stack gap={2} style={{ flex: 1 }}>
@@ -178,68 +270,41 @@ export default function MyApplicationsScreen() {
               <NotificationBell />
             </View>
           </View>
-
-          {load.items.length === 0 ? (
-            <Surface padding={5} radiusKey="lg" variant="solid">
-              <Stack gap={3} style={{ alignItems: 'center' }}>
-                <Text variant="h3" tone="primary" align="center">
-                  {t('applications.myEmpty')}
-                </Text>
-                <Text variant="body" tone="secondary" align="center">
-                  {t('applications.myEmptyHint')}
-                </Text>
-                <Button
-                  label={t('explore.title')}
-                  variant="primary"
-                  size="md"
-                  onPress={() => router.replace('/(tabs)/explore' as never)}
-                />
-              </Stack>
-            </Surface>
-          ) : (
-            <Stack gap={3}>
-              {load.items.map((app) => (
-                <ApplicationRow
-                  key={app.id}
-                  app={app}
-                  lang={lang}
-                  onPress={() => {
-                    // Sprint 9 UX: when the application has graduated
-                    // into a booking (BOOKED + activeBookingId set),
-                    // tap routes directly to the booking detail. Until
-                    // then, tap goes to the role detail so the talent
-                    // can re-read what they applied to. This makes the
-                    // booking reachable without notifications and
-                    // matches the "applications graduate into bookings"
-                    // mental model.
-                    if (
-                      app.status === 'BOOKED' &&
-                      app.activeBookingId
-                    ) {
-                      router.push({
-                        pathname: '/bookings/[id]',
-                        params: { id: app.activeBookingId },
-                      } as never);
-                      return;
-                    }
-                    if (app.role) {
-                      router.push({
-                        pathname: '/roles/[id]',
-                        params: {
-                          id: app.role.id,
-                          projectId: app.role.projectId,
-                        },
-                      } as never);
-                    }
-                  }}
-                />
-              ))}
+        }
+        ListEmptyComponent={
+          <Surface padding={5} radiusKey="lg" variant="solid">
+            <Stack gap={3} style={{ alignItems: 'center' }}>
+              <Text variant="h3" tone="primary" align="center">
+                {t('applications.myEmpty')}
+              </Text>
+              <Text variant="body" tone="secondary" align="center">
+                {t('applications.myEmptyHint')}
+              </Text>
+              <Button
+                label={t('explore.title')}
+                variant="primary"
+                size="md"
+                onPress={() => router.replace('/(tabs)/explore' as never)}
+              />
             </Stack>
-          )}
-        </Stack>
-      </ScrollView>
+          </Surface>
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
+              <ActivityIndicator color={theme.accent} />
+            </View>
+          ) : null
+        }
+      />
     </GlassBackdrop>
   );
+}
+
+// Row separator — reproduces the Stack gap={3} spacing the pre-FlatList
+// layout used between cards.
+function RowGap() {
+  return <View style={{ height: space[3] }} />;
 }
 
 // =============================================================================

@@ -3,9 +3,10 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  FlatList,
+  type ListRenderItemInfo,
   Pressable,
   RefreshControl,
-  ScrollView,
   View,
 } from 'react-native';
 
@@ -39,11 +40,24 @@ import type { ThreadView } from '@/src/shared/dto/messaging';
 // "archive" screen can show state='all'.
 // =============================================================================
 
+// Cursor pagination — first page seeds the inbox, onEndReached appends.
+const PAGE_SIZE = 20;
+// FlatList virtualization tuning — start paginating well before the user
+// hits the bottom, and keep the mounted window small.
+const END_REACHED_THRESHOLD = 0.4;
+const INITIAL_NUM_TO_RENDER = 8;
+const WINDOW_SIZE = 7;
+
 type Load =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; items: ThreadView[]; totalUnreadCount: number };
+  | {
+      status: 'ready';
+      items: ThreadView[];
+      totalUnreadCount: number;
+      nextCursor: string | null;
+    };
 
 export default function MessagesTab() {
   const { t, i18n } = useTranslation();
@@ -52,15 +66,20 @@ export default function MessagesTab() {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
+  // Synchronous in-flight guard for pagination — useState read in
+  // onEndReached is subject to stale closures, so the lock lives in a ref.
+  const loadingMoreRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
-      const result = await listThreads({ limit: 50 });
+      const result = await listThreads({ limit: PAGE_SIZE });
       setLoad({
         status: 'ready',
         items: result.items,
         totalUnreadCount: result.totalUnreadCount,
+        nextCursor: result.nextCursor,
       });
       hasLoadedRef.current = true;
     } catch (err) {
@@ -88,6 +107,56 @@ export default function MessagesTab() {
     await refresh();
     setRefreshing(false);
   };
+
+  const loadMore = useCallback(async () => {
+    if (load.status !== 'ready' || !load.nextCursor) return;
+    if (loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const cursor = load.nextCursor;
+    try {
+      const result = await listThreads({ cursor, limit: PAGE_SIZE });
+      setLoad((prev) => {
+        // Drop the page if a refresh replaced the list while in flight.
+        if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
+        // Append + dedupe by id — a thread bumped to page one by a new
+        // message must not render twice when its old position pages in.
+        const seen = new Set(prev.items.map((item) => item.id));
+        return {
+          status: 'ready',
+          items: [
+            ...prev.items,
+            ...result.items.filter((item) => !seen.has(item.id)),
+          ],
+          // Canonical total across ALL open threads on every response —
+          // keep the unread badge in sync with the freshest value.
+          totalUnreadCount: result.totalUnreadCount,
+          nextCursor: result.nextCursor,
+        };
+      });
+    } catch {
+      // Silent — user can pull-to-refresh to recover.
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [load]);
+
+  const renderThreadRow = useCallback(
+    ({ item }: ListRenderItemInfo<ThreadView>) => (
+      <ThreadRow
+        thread={item}
+        lang={lang}
+        onPress={() =>
+          router.push({
+            pathname: '/threads/[id]',
+            params: { id: item.id },
+          } as never)
+        }
+      />
+    ),
+    [lang, router],
+  );
 
   if (load.status === 'loading' || load.status === 'idle') {
     return (
@@ -120,7 +189,10 @@ export default function MessagesTab() {
 
   return (
     <GlassBackdrop>
-      <ScrollView
+      <FlatList
+        data={load.items}
+        keyExtractor={(item) => item.id}
+        renderItem={renderThreadRow}
         contentContainerStyle={{
           paddingHorizontal: space[5],
           paddingTop: space[5],
@@ -134,9 +206,13 @@ export default function MessagesTab() {
             tintColor={theme.accent}
           />
         }
-      >
-        <Stack gap={5}>
-          <Stack gap={2}>
+        onEndReached={() => void loadMore()}
+        onEndReachedThreshold={END_REACHED_THRESHOLD}
+        initialNumToRender={INITIAL_NUM_TO_RENDER}
+        windowSize={WINDOW_SIZE}
+        ItemSeparatorComponent={RowGap}
+        ListHeaderComponent={
+          <Stack gap={2} style={{ marginBottom: space[5] }}>
             <Text variant="display" tone="primary">
               {t('messaging.title', { defaultValue: 'Messages' })}
             </Text>
@@ -149,44 +225,40 @@ export default function MessagesTab() {
               </Text>
             ) : null}
           </Stack>
-
-          {load.items.length === 0 ? (
-            <Surface padding={5} radiusKey="lg" variant="solid">
-              <Stack gap={2} style={{ alignItems: 'center' }}>
-                <Text variant="h3" tone="primary" align="center">
-                  {t('messaging.empty', {
-                    defaultValue: 'No conversations yet',
-                  })}
-                </Text>
-                <Text variant="body" tone="secondary" align="center">
-                  {t('messaging.emptyHint', {
-                    defaultValue:
-                      'When a producer shortlists you, the conversation lands here.',
-                  })}
-                </Text>
-              </Stack>
-            </Surface>
-          ) : (
-            <Stack gap={2}>
-              {load.items.map((thread) => (
-                <ThreadRow
-                  key={thread.id}
-                  thread={thread}
-                  lang={lang}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/threads/[id]',
-                      params: { id: thread.id },
-                    } as never)
-                  }
-                />
-              ))}
+        }
+        ListEmptyComponent={
+          <Surface padding={5} radiusKey="lg" variant="solid">
+            <Stack gap={2} style={{ alignItems: 'center' }}>
+              <Text variant="h3" tone="primary" align="center">
+                {t('messaging.empty', {
+                  defaultValue: 'No conversations yet',
+                })}
+              </Text>
+              <Text variant="body" tone="secondary" align="center">
+                {t('messaging.emptyHint', {
+                  defaultValue:
+                    'When a producer shortlists you, the conversation lands here.',
+                })}
+              </Text>
             </Stack>
-          )}
-        </Stack>
-      </ScrollView>
+          </Surface>
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={{ paddingVertical: space[4], marginTop: space[2] }}>
+              <ActivityIndicator color={theme.accent} />
+            </View>
+          ) : null
+        }
+      />
     </GlassBackdrop>
   );
+}
+
+// Row separator — reproduces the Stack gap={2} spacing the pre-FlatList
+// layout used between cards.
+function RowGap() {
+  return <View style={{ height: space[2] }} />;
 }
 
 // =============================================================================
