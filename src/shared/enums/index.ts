@@ -147,6 +147,10 @@ export const NotificationTypeValues = [
   'BOOKING_COMPLETED',
   'MESSAGE_RECEIVED',
   'REVIEW_RECEIVED',
+  // Sprint 10: producer invited talent to apply to a role.
+  'INVITE_RECEIVED',
+  // Sprint 10: a newly-published role matches the talent's categories.
+  'ROLE_MATCHED',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -161,6 +165,8 @@ export const NotificationTypes = {
   BookingCompleted: 'BOOKING_COMPLETED',
   MessageReceived: 'MESSAGE_RECEIVED',
   ReviewReceived: 'REVIEW_RECEIVED',
+  InviteReceived: 'INVITE_RECEIVED',
+  RoleMatched: 'ROLE_MATCHED',
 } as const satisfies Record<string, NotificationType>;
 
 export const NotificationSubjectTypeValues = [
@@ -168,6 +174,7 @@ export const NotificationSubjectTypeValues = [
   'booking',
   'thread',
   'review',
+  'invitation',
 ] as const;
 export type NotificationSubjectType = (typeof NotificationSubjectTypeValues)[number];
 
@@ -215,3 +222,13 @@ export const RatingDirections = {
   ProducerRatesTalent: 'PRODUCER_RATES_TALENT',
   TalentRatesProducer: 'TALENT_RATES_PRODUCER',
 } as const satisfies Record<string, RatingDirection>;
+
+// --- Sprint 10: Invite-to-apply. Mirror backend src/shared/enums --------
+export const InvitationStatusValues = ['PENDING', 'ACCEPTED', 'DECLINED'] as const;
+export type InvitationStatus = (typeof InvitationStatusValues)[number];
+
+export const InvitationStatuses = {
+  Pending: 'PENDING',
+  Accepted: 'ACCEPTED',
+  Declined: 'DECLINED',
+} as const satisfies Record<string, InvitationStatus>;

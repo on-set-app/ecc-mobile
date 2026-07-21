@@ -1078,5 +1078,39 @@
     "sendOfferHint": "Pay terms come from the role and are locked when you send.",
     "sendOfferFailed": "Couldn't send the offer. Try again.",
     "notePlaceholder": "Optional note (e.g. shoot date)"
+  },
+  "invitations": {
+    "sectionTitle": "Invitations",
+    "inviteCta": "Invite to apply",
+    "inviteCtaA11y": "Invite this talent to apply to one of your roles",
+    "sheetTitle": "Invite to apply",
+    "sheetSubtitle": "Pick the role you want {{name}} to apply for.",
+    "closeA11y": "Close invitation sheet",
+    "noteLabel": "Note (optional)",
+    "notePlaceholder": "Why they fit — the talent sees this with the invite.",
+    "sendCta": "Send invitation",
+    "sendSuccess": "Invitation sent. {{name}} will be notified.",
+    "alreadyInvited": "You already invited {{name}} to this role.",
+    "noOpenRoles": "No open roles to invite to.",
+    "noOpenRolesHint": "Publish a project with an open role first, then invite talents to it.",
+    "unknownProducer": "A producer",
+    "noteQuote": "“{{note}}”",
+    "viewRoleCta": "View role",
+    "viewRoleA11y": "View the role you were invited to",
+    "declineCta": "Decline",
+    "declineA11y": "Decline this invitation",
+    "declineConfirmTitle": "Decline this invitation?",
+    "declineConfirmBody": "The producer won't be able to invite you to this role again.",
+    "errors": {
+      "sendFailed": "Could not send the invitation.",
+      "rolesLoad": "Could not load your roles.",
+      "declineFailed": "Could not decline the invitation."
+    }
+  },
+  "share": {
+    "openA11y": "Share this profile",
+    "ownProfileCta": "Share my profile",
+    "ownProfileA11y": "Share your profile link",
+    "talentMessage": "Check out {{name}} on ECC: {{url}}"
   }
 }

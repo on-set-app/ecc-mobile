@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   type ListRenderItemInfo,
   Pressable,
@@ -20,13 +21,16 @@ import {
   Tag,
   type TagTone,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { listOwnApplications } from '@/src/lib/application-client';
+import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
 import type { ApplicationView } from '@/src/shared/dto/application';
-import type { ApplicationStatus } from '@/src/shared/enums';
+import type { InvitationView } from '@/src/shared/dto/invitation';
+import { InvitationStatuses, type ApplicationStatus } from '@/src/shared/enums';
 
 // =============================================================================
 // Talent "my applications" tab — Sprint 4 polish.
@@ -71,7 +75,11 @@ export default function MyApplicationsScreen() {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
+  const toast = useToast();
   const [load, setLoad] = useState<Load>({ status: 'idle' });
+  // Pending invites — independent slice so an invitation API hiccup never
+  // blocks the applications list (and vice versa).
+  const [invites, setInvites] = useState<InvitationView[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -79,7 +87,21 @@ export default function MyApplicationsScreen() {
   // onEndReached is subject to stale closures, so the lock lives in a ref.
   const loadingMoreRef = useRef(false);
 
+  const refreshInvites = useCallback(async () => {
+    try {
+      const result = await listMyInvitations();
+      // The /me endpoint is the pending inbox, but filter defensively so a
+      // just-declined row racing a refresh never re-renders.
+      setInvites(
+        result.items.filter((invite) => invite.status === InvitationStatuses.Pending),
+      );
+    } catch {
+      // Silent — keep whatever invites were rendered; pull-to-refresh recovers.
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
+    void refreshInvites();
     try {
       const result = await listOwnApplications({ limit: PAGE_SIZE });
       setLoad({
@@ -95,7 +117,7 @@ export default function MyApplicationsScreen() {
         setLoad({ status: 'error', message });
       }
     }
-  }, [t]);
+  }, [refreshInvites, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -140,6 +162,41 @@ export default function MyApplicationsScreen() {
       setLoadingMore(false);
     }
   }, [load]);
+
+  const onDeclineInvite = useCallback(
+    (invite: InvitationView) => {
+      Alert.alert(
+        t('invitations.declineConfirmTitle', { defaultValue: 'Decline this invitation?' }),
+        t('invitations.declineConfirmBody', {
+          defaultValue: "The producer won't be able to invite you to this role again.",
+        }),
+        [
+          { text: t('common.cancel'), style: 'cancel' },
+          {
+            text: t('invitations.declineCta', { defaultValue: 'Decline' }),
+            style: 'destructive',
+            onPress: () => {
+              void (async () => {
+                try {
+                  await declineInvitation(invite.id);
+                  setInvites((prev) => prev.filter((row) => row.id !== invite.id));
+                } catch (err) {
+                  toast.showServerError(
+                    err instanceof ApiError
+                      ? err.message
+                      : t('invitations.errors.declineFailed', {
+                          defaultValue: 'Could not decline the invitation.',
+                        }),
+                  );
+                }
+              })();
+            },
+          },
+        ],
+      );
+    },
+    [t, toast],
+  );
 
   const renderApplicationRow = useCallback(
     ({ item }: ListRenderItemInfo<ApplicationView>) => (
@@ -245,31 +302,46 @@ export default function MyApplicationsScreen() {
         windowSize={WINDOW_SIZE}
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: space[3],
-              marginBottom: space[5],
-            }}
-          >
-            <Stack gap={2} style={{ flex: 1 }}>
-              <Text variant="display" tone="primary">
-                {t('applications.myTitle')}
-              </Text>
-              {load.items.length > 0 ? (
-                <Text variant="body" tone="secondary">
-                  {t('applications.subtitle', {
-                    defaultValue: 'Tap any to revisit the role.',
-                  })}
+          <>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: space[3],
+                marginBottom: space[5],
+              }}
+            >
+              <Stack gap={2} style={{ flex: 1 }}>
+                <Text variant="display" tone="primary">
+                  {t('applications.myTitle')}
                 </Text>
-              ) : null}
-            </Stack>
-            <View style={{ paddingTop: space[2] }}>
-              <NotificationBell />
+                {load.items.length > 0 ? (
+                  <Text variant="body" tone="secondary">
+                    {t('applications.subtitle', {
+                      defaultValue: 'Tap any to revisit the role.',
+                    })}
+                  </Text>
+                ) : null}
+              </Stack>
+              <View style={{ paddingTop: space[2] }}>
+                <NotificationBell />
+              </View>
             </View>
-          </View>
+            {invites.length > 0 ? (
+              <InvitationsSection
+                invites={invites}
+                lang={lang}
+                onViewRole={(roleId) =>
+                  router.push({
+                    pathname: '/roles/[id]',
+                    params: { id: roleId },
+                  } as never)
+                }
+                onDecline={onDeclineInvite}
+              />
+            ) : null}
+          </>
         }
         ListEmptyComponent={
           <Surface padding={5} radiusKey="lg" variant="solid">
@@ -305,6 +377,160 @@ export default function MyApplicationsScreen() {
 // layout used between cards.
 function RowGap() {
   return <View style={{ height: space[3] }} />;
+}
+
+// =============================================================================
+// InvitationsSection — Sprint 10 invite-to-apply inbox.
+// -----------------------------------------------------------------------------
+// Stacked cards above the applications list (inside ListHeaderComponent so
+// the outer FlatList stays the single scroll container). Acceptance is
+// implicit — "View role" routes to the role where applying resolves the
+// invite server-side; only decline is an explicit action here.
+// =============================================================================
+function InvitationsSection({
+  invites,
+  lang,
+  onViewRole,
+  onDecline,
+}: {
+  invites: InvitationView[];
+  lang: 'en' | 'ar';
+  onViewRole: (roleId: string) => void;
+  onDecline: (invite: InvitationView) => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <View style={{ marginBottom: space[6] }}>
+      <Stack gap={3}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <Text
+            variant="caption"
+            tone="tertiary"
+            weight="600"
+            style={{ letterSpacing: 0.6 }}
+          >
+            {t('invitations.sectionTitle', { defaultValue: 'Invitations' }).toUpperCase()}
+          </Text>
+          <Tag label={String(invites.length)} tone="accent" size="sm" />
+        </View>
+        {invites.map((invite) => (
+          <InvitationCard
+            key={invite.id}
+            invite={invite}
+            lang={lang}
+            onViewRole={onViewRole}
+            onDecline={onDecline}
+          />
+        ))}
+      </Stack>
+    </View>
+  );
+}
+
+function InvitationCard({
+  invite,
+  lang,
+  onViewRole,
+  onDecline,
+}: {
+  invite: InvitationView;
+  lang: 'en' | 'ar';
+  onViewRole: (roleId: string) => void;
+  onDecline: (invite: InvitationView) => void;
+}) {
+  const { t } = useTranslation();
+  const role = invite.role;
+  const producer = invite.producer;
+  if (!role) return null;
+
+  return (
+    <Surface padding={4} radiusKey="lg" variant="solid">
+      <Stack gap={3}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <Text variant="caption" tone="secondary" weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {producer?.companyName ??
+              t('invitations.unknownProducer', { defaultValue: 'A producer' })}
+          </Text>
+          {producer?.verified ? (
+            <Tag label={t('profile.verified')} tone="success" size="sm" />
+          ) : null}
+          <View style={{ flex: 1 }} />
+          <Text variant="caption" tone="tertiary" numberOfLines={1}>
+            {formatInviteRelative(invite.createdAt, lang)}
+          </Text>
+        </View>
+
+        <View style={{ gap: 2 }}>
+          <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
+            {role.title}
+          </Text>
+          <Text
+            variant="caption"
+            tone="tertiary"
+            weight="600"
+            style={{ letterSpacing: 0.6 }}
+            numberOfLines={1}
+          >
+            {role.projectTitle.toUpperCase()}
+          </Text>
+        </View>
+
+        {invite.note ? (
+          <Text variant="body" tone="secondary" numberOfLines={3}>
+            {t('invitations.noteQuote', {
+              defaultValue: '“{{note}}”',
+              note: invite.note,
+            })}
+          </Text>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', gap: space[2] }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              label={t('invitations.viewRoleCta', { defaultValue: 'View role' })}
+              variant="primary"
+              size="md"
+              fullWidth
+              onPress={() => onViewRole(role.id)}
+              accessibilityLabel={t('invitations.viewRoleA11y', {
+                defaultValue: 'View the role you were invited to',
+              })}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              label={t('invitations.declineCta', { defaultValue: 'Decline' })}
+              variant="ghost"
+              size="md"
+              fullWidth
+              onPress={() => onDecline(invite)}
+              accessibilityLabel={t('invitations.declineA11y', {
+                defaultValue: 'Decline this invitation',
+              })}
+            />
+          </View>
+        </View>
+      </Stack>
+    </Surface>
+  );
+}
+
+// Compact relative timestamp, matching the notifications feed treatment.
+function formatInviteRelative(iso: string, lang: 'en' | 'ar'): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return lang === 'ar' ? 'الآن' : 'Just now';
+  if (min < 60) return lang === 'ar' ? `قبل ${min} دقيقة` : `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return lang === 'ar' ? `قبل ${hr} ساعة` : `${hr}h ago`;
+  const day = Math.floor(hr / 24);
+  if (day < 7) return lang === 'ar' ? `قبل ${day} يوم` : `${day}d ago`;
+  const date = new Date(iso);
+  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+  });
 }
 
 // =============================================================================

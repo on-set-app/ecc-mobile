@@ -1086,5 +1086,39 @@
     "sendOfferHint": "شروط الأجر من الدور ويتم تثبيتها عند الإرسال.",
     "sendOfferFailed": "تعذّر إرسال العرض. حاول مرة أخرى.",
     "notePlaceholder": "ملاحظة اختيارية (مثل موعد التصوير)"
+  },
+  "invitations": {
+    "sectionTitle": "دعوات",
+    "inviteCta": "ادعُ للتقديم",
+    "inviteCtaA11y": "ادعُ الموهبة دي تقدّم على دور من أدوارك",
+    "sheetTitle": "دعوة للتقديم",
+    "sheetSubtitle": "اختار الدور اللي عايز {{name}} يقدّم عليه.",
+    "closeA11y": "قفل شاشة الدعوة",
+    "noteLabel": "ملاحظة (اختياري)",
+    "notePlaceholder": "ليه شايفه مناسب؟ الموهبة هتشوف الملاحظة دي مع الدعوة.",
+    "sendCta": "ابعت الدعوة",
+    "sendSuccess": "اتبعتت الدعوة. {{name}} هيوصله إشعار.",
+    "alreadyInvited": "انت دعيت {{name}} للدور ده قبل كده.",
+    "noOpenRoles": "مفيش أدوار مفتوحة تدعو ليها.",
+    "noOpenRolesHint": "انشر مشروع فيه دور مفتوح الأول، وبعدها ادعُ المواهب ليه.",
+    "unknownProducer": "منتج",
+    "noteQuote": "“{{note}}”",
+    "viewRoleCta": "شوف الدور",
+    "viewRoleA11y": "شوف الدور اللي اتدعيت ليه",
+    "declineCta": "ارفض",
+    "declineA11y": "ارفض الدعوة دي",
+    "declineConfirmTitle": "هترفض الدعوة؟",
+    "declineConfirmBody": "المنتج مش هيقدر يدعوك للدور ده تاني.",
+    "errors": {
+      "sendFailed": "تعذّر إرسال الدعوة.",
+      "rolesLoad": "تعذّر تحميل أدوارك.",
+      "declineFailed": "تعذّر رفض الدعوة."
+    }
+  },
+  "share": {
+    "openA11y": "شارك الملف الشخصي ده",
+    "ownProfileCta": "شارك ملفي الشخصي",
+    "ownProfileA11y": "شارك لينك ملفك الشخصي",
+    "talentMessage": "شوف {{name}} على ECC: {{url}}"
   }
 }
