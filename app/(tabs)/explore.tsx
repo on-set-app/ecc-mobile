@@ -416,7 +416,7 @@ function DiscoverRoleCard({
                 />
               ) : (
                 <Tag
-                  label={t(`projects.role.payOptions.${role.payStatus}`, {
+                  label={t(`projects.role.payStatus.${role.payStatus}`, {
                     defaultValue: role.payStatus,
                   })}
                 />
