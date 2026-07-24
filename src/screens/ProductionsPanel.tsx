@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { Stack, Surface, Text } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import type { ProductionView } from '@/src/shared/dto/credits';
 
@@ -80,6 +81,7 @@ function ProductionRow({
   isLast: boolean;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const meta = [
     t(`projects.types.${production.projectType}`, {
       defaultValue: production.projectType,
@@ -98,7 +100,7 @@ function ProductionRow({
       style={{
         paddingBottom: isLast ? 0 : space[3],
         borderBottomWidth: isLast ? 0 : 1,
-        borderBottomColor: 'rgba(26, 18, 8, 0.05)',
+        borderBottomColor: theme.glassBorder,
         gap: 4,
       }}
     >

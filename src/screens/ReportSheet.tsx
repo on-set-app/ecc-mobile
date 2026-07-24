@@ -6,6 +6,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   View,
 } from 'react-native';
 
@@ -18,6 +19,7 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { submitReport } from '@/src/lib/report-client';
@@ -52,6 +54,7 @@ export function ReportSheet({
   onClose,
 }: ReportSheetProps) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const toast = useToast();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [notes, setNotes] = useState('');
@@ -78,7 +81,7 @@ export function ReportSheet({
         reason,
         notes: notes.trim() || undefined,
       });
-      toast.showInfo(
+      toast.showSuccess(
         t('report.success', {
           defaultValue: 'Report submitted. Our team will review it.',
         }),
@@ -104,17 +107,39 @@ export function ReportSheet({
       transparent
       onRequestClose={handleClose}
     >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.4)',
-          justifyContent: 'flex-end',
-        }}
-      >
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        {/* Scrim — tapping outside the sheet dismisses (locked while submitting). */}
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          onPress={handleClose}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={t('report.closeA11y', {
+            defaultValue: 'Close report sheet',
+          })}
+        />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface
+            padding={5}
+            radiusKey="lg"
+            variant="solid"
+            style={{
+              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+            }}
+          >
+            {/* Grabber */}
+            <View style={{ alignItems: 'center', paddingBottom: space[2] }}>
+              <View
+                style={{
+                  width: 36,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: theme.border,
+                }}
+              />
+            </View>
             <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 600 }}>
               <Stack gap={4}>
                 <Stack gap={1}>
@@ -189,12 +214,6 @@ export function ReportSheet({
                     />
                   </View>
                 </Stack>
-
-                <Pressable onPress={handleClose} hitSlop={8} accessibilityRole="button">
-                  <Text variant="caption" tone="tertiary" align="center">
-                    {t('common.dismiss', { defaultValue: 'Dismiss' })}
-                  </Text>
-                </Pressable>
               </Stack>
             </ScrollView>
           </Surface>

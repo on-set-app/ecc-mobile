@@ -149,7 +149,7 @@ export function GalleryManager({ onCoverChanged }: Props) {
   const addMedia = async () => {
     if (!assets) return;
     if (assets.length + uploading >= MEDIA_MAX_GALLERY_ASSETS_PER_TALENT) {
-      toast.showInfo(
+      toast.showWarning(
         t('profile.gallery.limitReached', {
           defaultValue: 'Gallery is full ({{max}} items). Remove something first.',
           max: MEDIA_MAX_GALLERY_ASSETS_PER_TALENT,

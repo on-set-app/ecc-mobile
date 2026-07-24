@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 import { DrillInIcon, Stack, Surface, Tag, Text } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import type { CreditView } from '@/src/shared/dto/credits';
 
@@ -117,6 +118,7 @@ function CreditRow({
   isLast: boolean;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const meta = [
     credit.roleTitle,
     credit.producerCompanyName,
@@ -133,7 +135,7 @@ function CreditRow({
         // No bottom border on the last row; CreditsPanel adds its own padding.
         paddingBottom: isLast ? 0 : space[3],
         borderBottomWidth: isLast ? 0 : 1,
-        borderBottomColor: 'rgba(26, 18, 8, 0.05)',
+        borderBottomColor: theme.glassBorder,
         gap: 4,
       }}
     >

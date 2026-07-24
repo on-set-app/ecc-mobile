@@ -8,10 +8,10 @@ import {
   Stack,
   Surface,
   Tag,
-  type TagTone,
   Text,
   useToast,
 } from '@/src/design/components';
+import { tapeStatusTone } from '@/src/design/status-tones';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import {
@@ -24,7 +24,7 @@ import { formatTapeDate, isTapeOverdue } from '@/src/lib/tape-dates';
 import { uploadTapeVideo } from '@/src/lib/upload-tape';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import { MEDIA_MAX_VIDEO_DURATION_MS } from '@/src/shared/dto/media';
-import { TapeRequestStatuses, type TapeRequestStatus } from '@/src/shared/enums';
+import { TapeRequestStatuses } from '@/src/shared/enums';
 
 import { TapeInlinePlayer } from './TapeInlinePlayer';
 import { TapeSidesBlock } from './TapeSidesBlock';
@@ -50,13 +50,6 @@ import { TapeSidesBlock } from './TapeSidesBlock';
 
 export type TapeViewer = 'PRODUCER' | 'TALENT';
 
-const STATUS_TONE: Record<TapeRequestStatus, TagTone> = {
-  REQUESTED: 'accent',
-  SUBMITTED: 'success',
-  DECLINED: 'danger',
-  CANCELLED: 'neutral',
-};
-
 interface Props {
   readonly request: TapeRequestView;
   readonly viewer: TapeViewer;
@@ -77,7 +70,7 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
 
   const handleActionError = (err: unknown, fallback: string) => {
     if (err instanceof ApiError && err.code === TAPE_ERROR_CODES.InvalidTransition) {
-      toast.showInfo(t('tape.errors.stale'));
+      toast.showWarning(t('tape.errors.stale'));
       onStale();
       return;
     }
@@ -181,7 +174,7 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
         ...(uploaded.durationMs !== null ? { durationMs: uploaded.durationMs } : {}),
       });
       onUpdated(updated);
-      toast.showInfo(t('tape.submitSuccess'));
+      toast.showSuccess(t('tape.submitSuccess'));
     } catch (err) {
       handleActionError(err, t('tape.errors.submitFailed'));
     } finally {
@@ -215,7 +208,7 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
             label={t(`tape.status.${request.status}`, {
               defaultValue: request.status,
             })}
-            tone={STATUS_TONE[request.status]}
+            tone={tapeStatusTone(request.status)}
             size="sm"
           />
         </View>

@@ -95,12 +95,12 @@ export function TapeRequestSheet({
         ...(trimmedSides ? { sides: trimmedSides } : {}),
         ...(dueAt !== undefined ? { dueAt } : {}),
       });
-      toast.showInfo(t('tape.sendSuccess', { name: talentName }));
+      toast.showSuccess(t('tape.sendSuccess', { name: talentName }));
       onCreated(created);
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.code === TAPE_ERROR_CODES.Exists) {
-        toast.showInfo(t('tape.alreadyRequested'));
+        toast.showWarning(t('tape.alreadyRequested'));
         onAlreadyExists();
         onClose();
       } else {
@@ -128,7 +128,7 @@ export function TapeRequestSheet({
           accessibilityRole="button"
           accessibilityLabel={t('tape.closeA11y')}
         />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View
             style={{
               backgroundColor: theme.surface,

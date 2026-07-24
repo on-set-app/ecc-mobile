@@ -122,7 +122,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
             defaultValue: 'Close filters',
           })}
         />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View
             style={{
               backgroundColor: theme.surface,

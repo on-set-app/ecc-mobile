@@ -105,7 +105,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, onClose }: P
         talentId,
         note: note.trim() || undefined,
       });
-      toast.showInfo(
+      toast.showSuccess(
         t('invitations.sendSuccess', {
           defaultValue: 'Invitation sent. {{name}} will be notified.',
           name: talentName,
@@ -114,7 +114,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, onClose }: P
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.code === INVITATION_ERROR_CODES.Exists) {
-        toast.showInfo(
+        toast.showWarning(
           t('invitations.alreadyInvited', {
             defaultValue: 'You already invited {{name}} to this role.',
             name: talentName,
@@ -152,7 +152,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, onClose }: P
             defaultValue: 'Close invitation sheet',
           })}
         />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View
             style={{
               backgroundColor: theme.surface,
