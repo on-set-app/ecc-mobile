@@ -138,6 +138,30 @@ export const color = {
   },
 
   // ==========================================================================
+  // On-media overlays
+  // -----------------------------------------------------------------------
+  // Scheme-INDEPENDENT by design: content rendered on top of photos/video
+  // sits on the media's own pixels, not the app background, so these do NOT
+  // flip with the color scheme. Media overlays always pair a dark scrim
+  // with light ink regardless of light/dark mode.
+  // ==========================================================================
+  onMedia: {
+    // Full-strength text/icons over a scrimmed photo.
+    primary: '#FFFFFF',
+    // Secondary ink over media — counts, captions.
+    secondary: 'rgba(255, 255, 255, 0.85)',
+    // Faint structural elements over media — empty rating stars, dividers.
+    faint: 'rgba(255, 255, 255, 0.35)',
+  },
+  // Black overlay family for darkening media beneath onMedia ink. Warm-ink
+  // based (#1A1208) so scrims harmonize with the brand's warm neutrals.
+  // Scheme-independent for the same reason as onMedia.
+  scrim: {
+    soft: 'rgba(26, 18, 8, 0.30)',
+    strong: 'rgba(26, 18, 8, 0.45)',
+  },
+
+  // ==========================================================================
   // Shadows (per-scheme)
   // -----------------------------------------------------------------------
   // Light mode: warm-ink low-opacity. Dark mode: pure black higher-opacity
@@ -243,7 +267,9 @@ export const radius = { xs: 6, sm: 10, md: 14, lg: 18, xl: 24, pill: 999 } as co
 export const blur = { sm: 14, md: 22, lg: 32 } as const;
 
 export const motion = {
-  duration: { fast: 120, base: 200, slow: 320 },
+  // `instant` is for press-feedback (press-in scale/opacity) where anything
+  // slower reads as lag rather than response.
+  duration: { instant: 80, fast: 120, base: 200, slow: 320 },
   easing: {
     standard: [0.2, 0, 0, 1] as const,
     emphasized: [0.3, 0, 0, 1] as const,

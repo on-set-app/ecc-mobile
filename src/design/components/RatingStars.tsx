@@ -25,8 +25,8 @@ const STAR_SIZE_PX = { sm: 12, md: 16 } as const;
 // Filled stars use the luminous dark-scheme gold, which is tuned for
 // near-black surfaces.
 const ON_MEDIA_FILLED = color.accent.dark;
-const ON_MEDIA_EMPTY = 'rgba(255,255,255,0.35)';
-const ON_MEDIA_COUNT = 'rgba(255,255,255,0.85)';
+const ON_MEDIA_EMPTY = color.onMedia.faint;
+const ON_MEDIA_COUNT = color.onMedia.secondary;
 
 type StarGlyph = 'full' | 'half' | 'empty';
 

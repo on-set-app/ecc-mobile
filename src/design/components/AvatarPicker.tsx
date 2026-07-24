@@ -11,6 +11,7 @@ import {
 import type { MediaAssetView } from '../../shared/dto/media';
 import { uploadImageOptimized } from '../../lib/upload-image';
 import { useTheme } from '../theme';
+import { color } from '../tokens';
 import { Avatar, CompletenessAvatar } from './Avatar';
 import { Text } from './Text';
 
@@ -147,7 +148,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scrim: {
-    backgroundColor: 'rgba(26,18,8,0.45)',
+    backgroundColor: color.scrim.strong,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 999,

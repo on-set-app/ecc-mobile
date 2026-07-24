@@ -1,6 +1,15 @@
+// =============================================================================
+// Pill-shaped primitives — which one to use:
+//   Chip                 — interactive selectable (tap toggles it, e.g. filters)
+//   Tag                  — static display badge (status, meta); never pressable
+//   Segment              — exclusive toggle between a small set of options
+//   SkillProficiencyChip — specialized stepper (tap cycles proficiency levels)
+// =============================================================================
+
 export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
 export { AvatarPicker } from './AvatarPicker';
 export { BookingOfferCard, type BookingOfferCardProps } from './BookingOfferCard';
+export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
 export { Button } from './Button';
 export { Chip } from './Chip';
 export { DateField, DateRangeField, type DateFieldProps, type DateRangeFieldProps } from './DateField';

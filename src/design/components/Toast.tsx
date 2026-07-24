@@ -22,7 +22,7 @@ import { Text } from './Text';
 // only fallback (no translate/scale).
 // =============================================================================
 
-export type ToastSeverity = 'error' | 'warning' | 'info';
+export type ToastSeverity = 'error' | 'warning' | 'info' | 'success';
 
 export interface ToastViewProps {
   message: string;
@@ -60,7 +60,14 @@ export function Toast({
         });
   }, [enter, reduceMotion]);
 
-  const accent = severity === 'warning' ? theme.warning : severity === 'info' ? theme.accent : theme.danger;
+  const accent =
+    severity === 'warning'
+      ? theme.warning
+      : severity === 'info'
+        ? theme.accent
+        : severity === 'success'
+          ? theme.success
+          : theme.danger;
   const tintBg =
     severity === 'warning'
       ? theme.scheme === 'dark'
@@ -68,9 +75,13 @@ export function Toast({
         : 'rgba(180, 83, 9, 0.06)'
       : severity === 'info'
         ? 'transparent'
-        : theme.scheme === 'dark'
-          ? 'rgba(248, 113, 113, 0.10)'
-          : 'rgba(197, 48, 48, 0.06)';
+        : severity === 'success'
+          ? theme.scheme === 'dark'
+            ? 'rgba(61, 217, 203, 0.10)'
+            : 'rgba(15, 118, 110, 0.06)'
+          : theme.scheme === 'dark'
+            ? 'rgba(248, 113, 113, 0.10)'
+            : 'rgba(197, 48, 48, 0.06)';
 
   const slot = STACK_OFFSETS[Math.min(stackIndex, STACK_OFFSETS.length - 1)];
 

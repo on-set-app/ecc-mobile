@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { radius, space } from '../tokens';
+import { motion, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { GlassAccentFill, GlassSurface } from './Glass';
 import { Text } from './Text';
@@ -65,12 +65,12 @@ export function Button({
       accessibilityRole="button"
       disabled={disabled || loading}
       onPressIn={(e) => {
-        pressed.value = withTiming(1, { duration: 80 });
+        pressed.value = withTiming(1, { duration: motion.duration.instant });
         onceRef.current = true;
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        pressed.value = withTiming(0, { duration: 140 });
+        pressed.value = withTiming(0, { duration: motion.duration.fast });
         onPressOut?.(e);
       }}
       style={{

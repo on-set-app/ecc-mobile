@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 import { useTheme } from '../theme';
@@ -24,6 +25,7 @@ const POLL_MS = 60_000;
 export function NotificationBell() {
   const router = useRouter();
   const theme = useTheme();
+  const { t } = useTranslation();
   const [unread, setUnread] = useState(0);
 
   const refresh = useCallback(async () => {
@@ -50,7 +52,9 @@ export function NotificationBell() {
       onPress={() => router.push('/notifications')}
       hitSlop={12}
       accessibilityRole="button"
-      accessibilityLabel="Notifications"
+      accessibilityLabel={
+        unread > 0 ? t('notifications.bellA11yUnread') : t('notifications.bellA11y')
+      }
       style={{
         flexDirection: 'row',
         alignItems: 'center',

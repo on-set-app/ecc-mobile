@@ -5,7 +5,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { radius, space } from '../tokens';
+import { motion, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { GlassSurface } from './Glass';
 import { Text } from './Text';
@@ -33,11 +33,11 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
       accessibilityState={{ selected }}
       disabled={disabled}
       onPressIn={(e) => {
-        pressed.value = withTiming(1, { duration: 80 });
+        pressed.value = withTiming(1, { duration: motion.duration.instant });
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        pressed.value = withTiming(0, { duration: 140 });
+        pressed.value = withTiming(0, { duration: motion.duration.fast });
         onPressOut?.(e);
       }}
       style={{

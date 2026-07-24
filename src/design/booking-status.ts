@@ -1,6 +1,11 @@
 import type { BookingStatus } from '@/src/shared/enums';
 
-/** Visual tone — indexes into color.booking.* design tokens. */
+/**
+ * Visual tone — indexes into color.booking.* design tokens (theme.booking.*).
+ * Only for screens rendering bespoke tinted pills from those tokens; for
+ * Tag-based badges the canonical status → TagTone mapping lives in
+ * status-tones.ts (see BookingStatusBadge).
+ */
 export type BookingTone = 'pending' | 'active' | 'completed' | 'disputed';
 
 export interface BookingStatusMeta {

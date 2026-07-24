@@ -22,6 +22,7 @@ import { Toast, type ToastSeverity } from './Toast';
 //   showError(message, options?)       → 5500ms, dismissible, returns id
 //   showWarning(message, options?)     → 4500ms
 //   showInfo(message, options?)        → 4000ms
+//   showSuccess(message, options?)     → 4000ms
 //   showErrors(messages: string[])     → fans out into N toasts (max 5),
 //                                        the 5th becomes "+ N more" if overflow
 //   showServerError(message)           → persistent (no auto-dismiss)
@@ -37,6 +38,7 @@ const DEFAULT_DURATIONS: Record<ToastSeverity, number> = {
   error: 5500,
   warning: 4500,
   info: 4000,
+  success: 4000,
 };
 const DEDUP_WINDOW_MS = 500;
 
@@ -58,6 +60,7 @@ export interface ToastApi {
   showError: (message: string, options?: ShowOptions) => string;
   showWarning: (message: string, options?: ShowOptions) => string;
   showInfo: (message: string, options?: ShowOptions) => string;
+  showSuccess: (message: string, options?: ShowOptions) => string;
   showErrors: (messages: string[]) => string[];
   showServerError: (message: string) => string;
   dismiss: (id: string) => void;
@@ -176,6 +179,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       showError: (message, options) => enqueue(message, 'error', options),
       showWarning: (message, options) => enqueue(message, 'warning', options),
       showInfo: (message, options) => enqueue(message, 'info', options),
+      showSuccess: (message, options) => enqueue(message, 'success', options),
       showServerError: (message) =>
         enqueue(message, 'error', { durationMs: 0 }),
       showErrors: (messages) => {

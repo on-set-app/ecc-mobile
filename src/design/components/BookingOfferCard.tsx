@@ -1,11 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
 
-import { bookingStatusMeta } from '../booking-status';
-import { useTheme } from '../theme';
-import { radius, space } from '../tokens';
 import type { BookingView } from '@/src/shared/dto/booking';
 
+import { BookingStatusBadge } from './BookingStatusBadge';
 import { Button } from './Button';
 import { Stack } from './Stack';
 import { Surface } from './Surface';
@@ -56,9 +53,6 @@ export function BookingOfferCard({
 }: BookingOfferCardProps): React.JSX.Element {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
-  const meta = bookingStatusMeta(booking.status);
-  const toneColor = theme.booking[meta.tone];
 
   const showTalentActions = actionable && viewerRole === 'TALENT' && booking.status === 'ISSUED';
   const showProducerComplete =
@@ -78,19 +72,7 @@ export function BookingOfferCard({
       <Stack gap={3}>
         <Stack direction="row" align="center" justify="space-between">
           <Text variant="h3">{t('offerCard.title')}</Text>
-          <View
-            style={{
-              borderWidth: 1,
-              borderColor: toneColor,
-              borderRadius: radius.pill,
-              paddingHorizontal: space[3],
-              paddingVertical: space[1],
-            }}
-          >
-            <Text variant="caption" style={{ color: toneColor }}>
-              {t(meta.labelKey)}
-            </Text>
-          </View>
+          <BookingStatusBadge status={booking.status} />
         </Stack>
 
         {booking.role ? (
