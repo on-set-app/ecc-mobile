@@ -12,8 +12,10 @@ import {
 
 import {
   Avatar,
+  Button,
   DrillInIcon,
   GlassBackdrop,
+  NotificationBell,
   Stack,
   Surface,
   Tag,
@@ -179,9 +181,25 @@ export default function MessagesTab() {
             paddingHorizontal: space[5],
           }}
         >
-          <Text variant="body" tone="secondary" align="center">
-            {load.message}
-          </Text>
+          <Stack gap={4} style={{ alignItems: 'center' }}>
+            <Text variant="h3" tone="primary" align="center">
+              {t('messaging.errors.loadInbox', {
+                defaultValue: 'Could not load messages.',
+              })}
+            </Text>
+            <Text variant="body" tone="secondary" align="center">
+              {load.message}
+            </Text>
+            <Button
+              label={t('common.retry', { defaultValue: 'Try again' })}
+              variant="secondary"
+              size="md"
+              onPress={() => {
+                setLoad({ status: 'loading' });
+                void refresh();
+              }}
+            />
+          </Stack>
         </View>
       </GlassBackdrop>
     );
@@ -212,19 +230,32 @@ export default function MessagesTab() {
         windowSize={WINDOW_SIZE}
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={
-          <Stack gap={2} style={{ marginBottom: space[5] }}>
-            <Text variant="display" tone="primary">
-              {t('messaging.title', { defaultValue: 'Messages' })}
-            </Text>
-            {load.totalUnreadCount > 0 ? (
-              <Text variant="body" tone="secondary">
-                {t('messaging.unreadSubtitle', {
-                  defaultValue: '{{count}} unread',
-                  count: load.totalUnreadCount,
-                })}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: space[3],
+              marginBottom: space[5],
+            }}
+          >
+            <Stack gap={2} style={{ flex: 1 }}>
+              <Text variant="display" tone="primary">
+                {t('messaging.title', { defaultValue: 'Messages' })}
               </Text>
-            ) : null}
-          </Stack>
+              {load.totalUnreadCount > 0 ? (
+                <Text variant="body" tone="secondary">
+                  {t('messaging.unreadSubtitle', {
+                    defaultValue: '{{count}} unread',
+                    count: load.totalUnreadCount,
+                  })}
+                </Text>
+              ) : null}
+            </Stack>
+            <View style={{ paddingTop: space[2] }}>
+              <NotificationBell />
+            </View>
+          </View>
         }
         ListEmptyComponent={
           <Surface padding={5} radiusKey="lg" variant="solid">
@@ -280,7 +311,15 @@ function ThreadRow({
   const isSystem = thread.lastMessageKind === 'SYSTEM';
 
   return (
-    <Pressable onPress={onPress} hitSlop={4}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={t('messaging.openThreadA11y', {
+        defaultValue: 'Open conversation with {{name}}',
+        name: thread.counterparty.displayName,
+      })}
+    >
       <Surface padding={4} radiusKey="lg" variant="solid">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View>

@@ -3,10 +3,10 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  FlatList,
+  type ListRenderItemInfo,
   Pressable,
   RefreshControl,
-  ScrollView,
-  StyleSheet,
   View,
 } from 'react-native';
 
@@ -23,7 +23,7 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { forwardChevron, rangeSeparator } from '@/src/i18n/glyphs';
+import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { listOpenRoles } from '@/src/lib/discovery-client';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
@@ -38,6 +38,14 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 // access to the full project endpoint.
 // =============================================================================
 
+// Cursor pagination — first page seeds the feed, onEndReached appends.
+const PAGE_SIZE = 20;
+// FlatList virtualization tuning — start paginating well before the user
+// hits the bottom, and keep the mounted window small.
+const END_REACHED_THRESHOLD = 0.4;
+const INITIAL_NUM_TO_RENDER = 8;
+const WINDOW_SIZE = 7;
+
 type Load =
   | { status: 'idle' }
   | { status: 'loading' }
@@ -51,11 +59,15 @@ export default function ExploreScreen() {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
+  // Synchronous in-flight guard for pagination — useState read in
+  // onEndReached is subject to stale closures, so the lock lives in a ref.
+  const loadingMoreRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
-      const result = await listOpenRoles({ limit: 20 });
+      const result = await listOpenRoles({ limit: PAGE_SIZE });
       setLoad({
         status: 'ready',
         items: result.items,
@@ -85,6 +97,53 @@ export default function ExploreScreen() {
     await refresh();
     setRefreshing(false);
   };
+
+  const loadMore = useCallback(async () => {
+    if (load.status !== 'ready' || !load.nextCursor) return;
+    if (loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const cursor = load.nextCursor;
+    try {
+      const result = await listOpenRoles({ cursor, limit: PAGE_SIZE });
+      setLoad((prev) => {
+        // Drop the page if a refresh replaced the list while in flight.
+        if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
+        // Append + dedupe by id — a refresh racing a page fetch (or a role
+        // shifting pages as new ones publish) must not double-render.
+        const seen = new Set(prev.items.map((item) => item.id));
+        return {
+          status: 'ready',
+          items: [
+            ...prev.items,
+            ...result.items.filter((item) => !seen.has(item.id)),
+          ],
+          nextCursor: result.nextCursor,
+        };
+      });
+    } catch {
+      // Silent — user can pull-to-refresh to recover.
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [load]);
+
+  const renderRoleRow = useCallback(
+    ({ item }: ListRenderItemInfo<DiscoverRoleView>) => (
+      <DiscoverRoleCard
+        role={item}
+        lang={lang}
+        onPress={() =>
+          router.push({
+            pathname: '/roles/[id]',
+            params: { id: item.id, projectId: item.project.id },
+          } as never)
+        }
+      />
+    ),
+    [lang, router],
+  );
 
   if (load.status === 'loading' || load.status === 'idle') {
     return (
@@ -131,7 +190,10 @@ export default function ExploreScreen() {
 
   return (
     <GlassBackdrop>
-      <ScrollView
+      <FlatList
+        data={load.items}
+        keyExtractor={(item) => item.id}
+        renderItem={renderRoleRow}
         contentContainerStyle={{
           paddingHorizontal: space[5],
           paddingTop: space[3],
@@ -144,14 +206,19 @@ export default function ExploreScreen() {
             tintColor={theme.accent}
           />
         }
-      >
-        <Stack gap={5}>
+        onEndReached={() => void loadMore()}
+        onEndReachedThreshold={END_REACHED_THRESHOLD}
+        initialNumToRender={INITIAL_NUM_TO_RENDER}
+        windowSize={WINDOW_SIZE}
+        ItemSeparatorComponent={RowGap}
+        ListHeaderComponent={
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'flex-start',
               justifyContent: 'space-between',
               gap: space[3],
+              marginBottom: space[5],
             }}
           >
             <Stack gap={2} style={{ flex: 1 }}>
@@ -166,34 +233,51 @@ export default function ExploreScreen() {
               <NotificationBell />
             </View>
           </View>
-
-          {load.items.length === 0 ? (
-            <Surface padding={5} radiusKey="lg" variant="solid">
-              <Text variant="body" tone="primary" align="center">
+        }
+        ListEmptyComponent={
+          <Surface padding={5} radiusKey="lg" variant="solid">
+            <Stack gap={3} style={{ alignItems: 'center' }}>
+              <Text variant="h3" tone="primary" align="center">
                 {t('explore.empty')}
               </Text>
-            </Surface>
-          ) : (
-            <Stack gap={3}>
-              {load.items.map((role) => (
-                <DiscoverRoleCard
-                  key={role.id}
-                  role={role}
-                  lang={lang}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/roles/[id]',
-                      params: { id: role.id, projectId: role.project.id },
-                    } as never)
-                  }
-                />
-              ))}
+              <Text variant="body" tone="secondary" align="center">
+                {t('explore.emptyHint', {
+                  defaultValue:
+                    'New casting calls land here as producers publish them.',
+                })}
+              </Text>
+              <Button
+                label={t('explore.emptyRefresh', { defaultValue: 'Refresh' })}
+                variant="primary"
+                size="md"
+                onPress={() => {
+                  // Reset the first-load flag so a failed refetch surfaces
+                  // the error state (with its retry) instead of a spinner
+                  // that never resolves.
+                  hasLoadedRef.current = false;
+                  setLoad({ status: 'loading' });
+                  void refresh();
+                }}
+              />
             </Stack>
-          )}
-        </Stack>
-      </ScrollView>
+          </Surface>
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
+              <ActivityIndicator color={theme.accent} />
+            </View>
+          ) : null
+        }
+      />
     </GlassBackdrop>
   );
+}
+
+// Row separator — reproduces the Stack gap={3} spacing the pre-FlatList
+// layout used between cards.
+function RowGap() {
+  return <View style={{ height: space[3] }} />;
 }
 
 // =============================================================================

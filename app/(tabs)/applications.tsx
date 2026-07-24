@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import type { TFunction } from 'i18next';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,13 +17,14 @@ import {
   DrillInIcon,
   GlassBackdrop,
   NotificationBell,
+  Segment,
   Stack,
   Surface,
   Tag,
-  type TagTone,
   Text,
   useToast,
 } from '@/src/design/components';
+import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -33,18 +35,19 @@ import { TapeRequestCard } from '@/src/screens/tape/TapeRequestCard';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
-import {
-  InvitationStatuses,
-  TapeRequestStatuses,
-  type ApplicationStatus,
-} from '@/src/shared/enums';
+import { InvitationStatuses } from '@/src/shared/enums';
 
 // =============================================================================
 // Talent "my applications" tab — Sprint 4 polish.
 // -----------------------------------------------------------------------------
-// Lists everything the talent has applied to, newest first. Each row carries
-// the embedded role+project preview returned by GET /v1/applications/me, so
-// no per-row fetching is needed.
+// Triple-duty talent inbox behind a Segment control: Applications (cursor-
+// paginated list), Invitations (invite-to-apply cards), and Tapes (self-tape
+// request cards). Each segment renders its own list body + empty state
+// inside the single FlatList scroll container.
+//
+// Applications list: everything the talent has applied to, newest first.
+// Each row carries the embedded role+project preview returned by
+// GET /v1/applications/me, so no per-row fetching is needed.
 //
 // Tap a row → routes to the role detail screen so the talent can see the
 // role they applied to (with the Apply CTA disabled if they're already in
@@ -66,16 +69,13 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; items: ApplicationView[]; nextCursor: string | null };
 
-// Map ApplicationStatus → Tag tone. Gold accent for "good news"
-// (SHORTLISTED, BOOKED). Danger for REJECTED. Neutral for in-flight or
-// terminal-without-progress (SUBMITTED, WITHDRAWN).
-const STATUS_TONE: Record<ApplicationStatus, TagTone> = {
-  SUBMITTED: 'neutral',
-  SHORTLISTED: 'accent',
-  BOOKED: 'success',
-  REJECTED: 'danger',
-  WITHDRAWN: 'neutral',
-};
+// The talent view triple-duty inbox — a Segment control switches the list
+// body between the three slices instead of stacking them all above the
+// fold. Applications keeps its cursor pagination; invitations and tapes
+// are small in-memory lists.
+type TalentSection = 'applications' | 'invitations' | 'tapes';
+
+type TalentRow = ApplicationView | InvitationView | TapeRequestView;
 
 export default function MyApplicationsScreen() {
   const { t, i18n } = useTranslation();
@@ -91,6 +91,7 @@ export default function MyApplicationsScreen() {
   // a talent just answered stays in local state (SUBMITTED/DECLINED view)
   // until the next focus refresh replaces the list with open ones only.
   const [tapeRequests, setTapeRequests] = useState<TapeRequestView[]>([]);
+  const [section, setSection] = useState<TalentSection>('applications');
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -201,6 +202,11 @@ export default function MyApplicationsScreen() {
                 try {
                   await declineInvitation(invite.id);
                   setInvites((prev) => prev.filter((row) => row.id !== invite.id));
+                  toast.showSuccess(
+                    t('invitations.declineSuccess', {
+                      defaultValue: 'Invitation declined.',
+                    }),
+                  );
                 } catch (err) {
                   toast.showServerError(
                     err instanceof ApiError
@@ -219,40 +225,76 @@ export default function MyApplicationsScreen() {
     [t, toast],
   );
 
-  const renderApplicationRow = useCallback(
-    ({ item }: ListRenderItemInfo<ApplicationView>) => (
-      <ApplicationRow
-        app={item}
-        lang={lang}
-        onPress={() => {
-          // Sprint 9 UX: when the application has graduated
-          // into a booking (BOOKED + activeBookingId set),
-          // tap routes directly to the booking detail. Until
-          // then, tap goes to the role detail so the talent
-          // can re-read what they applied to. This makes the
-          // booking reachable without notifications and
-          // matches the "applications graduate into bookings"
-          // mental model.
-          if (item.status === 'BOOKED' && item.activeBookingId) {
-            router.push({
-              pathname: '/bookings/[id]',
-              params: { id: item.activeBookingId },
-            } as never);
-            return;
-          }
-          if (item.role) {
-            router.push({
-              pathname: '/roles/[id]',
-              params: {
-                id: item.role.id,
-                projectId: item.role.projectId,
-              },
-            } as never);
-          }
-        }}
-      />
-    ),
-    [lang, router],
+  const onTapeUpdated = useCallback((updated: TapeRequestView) => {
+    setTapeRequests((prev) =>
+      prev.map((row) => (row.id === updated.id ? updated : row)),
+    );
+  }, []);
+
+  // One renderItem for all three segments — the section discriminates the
+  // union. Casts are safe because `rows` below is sourced per-section.
+  const renderRow = useCallback(
+    ({ item }: ListRenderItemInfo<TalentRow>) => {
+      if (section === 'invitations') {
+        return (
+          <InvitationCard
+            invite={item as InvitationView}
+            lang={lang}
+            onViewRole={(roleId) =>
+              router.push({
+                pathname: '/roles/[id]',
+                params: { id: roleId },
+              } as never)
+            }
+            onDecline={onDeclineInvite}
+          />
+        );
+      }
+      if (section === 'tapes') {
+        return (
+          <TapeRequestCard
+            request={item as TapeRequestView}
+            viewer="TALENT"
+            onUpdated={onTapeUpdated}
+            onStale={() => void refreshTapeRequests()}
+          />
+        );
+      }
+      const app = item as ApplicationView;
+      return (
+        <ApplicationRow
+          app={app}
+          lang={lang}
+          onPress={() => {
+            // Sprint 9 UX: when the application has graduated
+            // into a booking (BOOKED + activeBookingId set),
+            // tap routes directly to the booking detail. Until
+            // then, tap goes to the role detail so the talent
+            // can re-read what they applied to. This makes the
+            // booking reachable without notifications and
+            // matches the "applications graduate into bookings"
+            // mental model.
+            if (app.status === 'BOOKED' && app.activeBookingId) {
+              router.push({
+                pathname: '/bookings/[id]',
+                params: { id: app.activeBookingId },
+              } as never);
+              return;
+            }
+            if (app.role) {
+              router.push({
+                pathname: '/roles/[id]',
+                params: {
+                  id: app.role.id,
+                  projectId: app.role.projectId,
+                },
+              } as never);
+            }
+          }}
+        />
+      );
+    },
+    [section, lang, router, onDeclineInvite, onTapeUpdated, refreshTapeRequests],
   );
 
   if (load.status === 'loading' || load.status === 'idle') {
@@ -298,12 +340,25 @@ export default function MyApplicationsScreen() {
     );
   }
 
+  // Body rows for the selected segment — applications is the paginated
+  // slice; invitations + tapes are the small in-memory inbox slices.
+  const rows: TalentRow[] =
+    section === 'applications'
+      ? load.items
+      : section === 'invitations'
+        ? invites
+        : tapeRequests;
+
+  const withCount = (label: string, count: number) =>
+    count > 0 ? `${label} (${count})` : label;
+
   return (
     <GlassBackdrop>
       <FlatList
-        data={load.items}
+        data={rows}
+        extraData={section}
         keyExtractor={(item) => item.id}
-        renderItem={renderApplicationRow}
+        renderItem={renderRow}
         contentContainerStyle={{
           paddingHorizontal: space[5],
           paddingTop: space[5],
@@ -317,27 +372,28 @@ export default function MyApplicationsScreen() {
             tintColor={theme.accent}
           />
         }
-        onEndReached={() => void loadMore()}
+        onEndReached={
+          section === 'applications' ? () => void loadMore() : undefined
+        }
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         initialNumToRender={INITIAL_NUM_TO_RENDER}
         windowSize={WINDOW_SIZE}
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={
-          <>
+          <View style={{ marginBottom: space[5], gap: space[4] }}>
             <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'flex-start',
                 justifyContent: 'space-between',
                 gap: space[3],
-                marginBottom: space[5],
               }}
             >
               <Stack gap={2} style={{ flex: 1 }}>
                 <Text variant="display" tone="primary">
                   {t('applications.myTitle')}
                 </Text>
-                {load.items.length > 0 ? (
+                {section === 'applications' && load.items.length > 0 ? (
                   <Text variant="body" tone="secondary">
                     {t('applications.subtitle', {
                       defaultValue: 'Tap any to revisit the role.',
@@ -349,52 +405,93 @@ export default function MyApplicationsScreen() {
                 <NotificationBell />
               </View>
             </View>
-            {tapeRequests.length > 0 ? (
-              <TapeRequestsSection
-                requests={tapeRequests}
-                onUpdated={(updated) =>
-                  setTapeRequests((prev) =>
-                    prev.map((row) => (row.id === updated.id ? updated : row)),
-                  )
-                }
-                onStale={() => void refreshTapeRequests()}
-              />
-            ) : null}
-            {invites.length > 0 ? (
-              <InvitationsSection
-                invites={invites}
-                lang={lang}
-                onViewRole={(roleId) =>
-                  router.push({
-                    pathname: '/roles/[id]',
-                    params: { id: roleId },
-                  } as never)
-                }
-                onDecline={onDeclineInvite}
-              />
-            ) : null}
-          </>
+            <Segment<TalentSection>
+              value={section}
+              onChange={setSection}
+              options={[
+                {
+                  value: 'applications',
+                  label: withCount(
+                    t('applications.segmentApplications', {
+                      defaultValue: 'Applications',
+                    }),
+                    load.items.length,
+                  ),
+                },
+                {
+                  value: 'invitations',
+                  label: withCount(
+                    t('applications.segmentInvitations', {
+                      defaultValue: 'Invitations',
+                    }),
+                    invites.length,
+                  ),
+                },
+                {
+                  value: 'tapes',
+                  label: withCount(
+                    t('applications.segmentTapes', { defaultValue: 'Tapes' }),
+                    tapeRequests.length,
+                  ),
+                },
+              ]}
+            />
+          </View>
         }
         ListEmptyComponent={
-          <Surface padding={5} radiusKey="lg" variant="solid">
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="h3" tone="primary" align="center">
-                {t('applications.myEmpty')}
-              </Text>
-              <Text variant="body" tone="secondary" align="center">
-                {t('applications.myEmptyHint')}
-              </Text>
-              <Button
-                label={t('explore.title')}
-                variant="primary"
-                size="md"
-                onPress={() => router.replace('/(tabs)/explore' as never)}
-              />
-            </Stack>
-          </Surface>
+          section === 'applications' ? (
+            <Surface padding={5} radiusKey="lg" variant="solid">
+              <Stack gap={3} style={{ alignItems: 'center' }}>
+                <Text variant="h3" tone="primary" align="center">
+                  {t('applications.myEmpty')}
+                </Text>
+                <Text variant="body" tone="secondary" align="center">
+                  {t('applications.myEmptyHint')}
+                </Text>
+                <Button
+                  label={t('explore.title')}
+                  variant="primary"
+                  size="md"
+                  onPress={() => router.replace('/(tabs)/explore' as never)}
+                />
+              </Stack>
+            </Surface>
+          ) : section === 'invitations' ? (
+            <Surface padding={5} radiusKey="lg" variant="solid">
+              <Stack gap={3} style={{ alignItems: 'center' }}>
+                <Text variant="h3" tone="primary" align="center">
+                  {t('applications.invitationsEmpty', {
+                    defaultValue: 'No invitations right now.',
+                  })}
+                </Text>
+                <Text variant="body" tone="secondary" align="center">
+                  {t('applications.invitationsEmptyHint', {
+                    defaultValue:
+                      'When a producer invites you to a role, it appears here.',
+                  })}
+                </Text>
+              </Stack>
+            </Surface>
+          ) : (
+            <Surface padding={5} radiusKey="lg" variant="solid">
+              <Stack gap={3} style={{ alignItems: 'center' }}>
+                <Text variant="h3" tone="primary" align="center">
+                  {t('applications.tapesEmpty', {
+                    defaultValue: 'No tape requests.',
+                  })}
+                </Text>
+                <Text variant="body" tone="secondary" align="center">
+                  {t('applications.tapesEmptyHint', {
+                    defaultValue:
+                      'When a producer requests a self-tape, it lands here.',
+                  })}
+                </Text>
+              </Stack>
+            </Surface>
+          )
         }
         ListFooterComponent={
-          loadingMore ? (
+          section === 'applications' && loadingMore ? (
             <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
               <ActivityIndicator color={theme.accent} />
             </View>
@@ -412,106 +509,11 @@ function RowGap() {
 }
 
 // =============================================================================
-// TapeRequestsSection — Sprint 11 self-tape inbox.
-// -----------------------------------------------------------------------------
-// Open tape requests stacked above the invitations + applications list
-// (inside ListHeaderComponent so the outer FlatList stays the single scroll
-// container). All actions (upload+submit / decline) live inside
-// TapeRequestCard; this section only owns the list slice.
+// InvitationCard — Sprint 10 invite-to-apply inbox card, now rendered as a
+// row of the Invitations segment. Acceptance is implicit — "View role"
+// routes to the role where applying resolves the invite server-side; only
+// decline is an explicit action here.
 // =============================================================================
-function TapeRequestsSection({
-  requests,
-  onUpdated,
-  onStale,
-}: {
-  requests: TapeRequestView[];
-  onUpdated: (updated: TapeRequestView) => void;
-  onStale: () => void;
-}) {
-  const { t } = useTranslation();
-  const openCount = requests.filter(
-    (row) => row.status === TapeRequestStatuses.Requested,
-  ).length;
-
-  return (
-    <View style={{ marginBottom: space[6] }}>
-      <Stack gap={3}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <Text
-            variant="caption"
-            tone="tertiary"
-            weight="600"
-            style={{ letterSpacing: 0.6 }}
-          >
-            {t('tape.inboxTitle').toUpperCase()}
-          </Text>
-          {openCount > 0 ? (
-            <Tag label={String(openCount)} tone="accent" size="sm" />
-          ) : null}
-        </View>
-        {requests.map((request) => (
-          <TapeRequestCard
-            key={request.id}
-            request={request}
-            viewer="TALENT"
-            onUpdated={onUpdated}
-            onStale={onStale}
-          />
-        ))}
-      </Stack>
-    </View>
-  );
-}
-
-// =============================================================================
-// InvitationsSection — Sprint 10 invite-to-apply inbox.
-// -----------------------------------------------------------------------------
-// Stacked cards above the applications list (inside ListHeaderComponent so
-// the outer FlatList stays the single scroll container). Acceptance is
-// implicit — "View role" routes to the role where applying resolves the
-// invite server-side; only decline is an explicit action here.
-// =============================================================================
-function InvitationsSection({
-  invites,
-  lang,
-  onViewRole,
-  onDecline,
-}: {
-  invites: InvitationView[];
-  lang: 'en' | 'ar';
-  onViewRole: (roleId: string) => void;
-  onDecline: (invite: InvitationView) => void;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <View style={{ marginBottom: space[6] }}>
-      <Stack gap={3}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <Text
-            variant="caption"
-            tone="tertiary"
-            weight="600"
-            style={{ letterSpacing: 0.6 }}
-          >
-            {t('invitations.sectionTitle', { defaultValue: 'Invitations' }).toUpperCase()}
-          </Text>
-          <Tag label={String(invites.length)} tone="accent" size="sm" />
-        </View>
-        {invites.map((invite) => (
-          <InvitationCard
-            key={invite.id}
-            invite={invite}
-            lang={lang}
-            onViewRole={onViewRole}
-            onDecline={onDecline}
-          />
-        ))}
-      </Stack>
-    </View>
-  );
-}
-
 function InvitationCard({
   invite,
   lang,
@@ -541,7 +543,7 @@ function InvitationCard({
           ) : null}
           <View style={{ flex: 1 }} />
           <Text variant="caption" tone="tertiary" numberOfLines={1}>
-            {formatInviteRelative(invite.createdAt, lang)}
+            {formatInviteRelative(invite.createdAt, lang, t)}
           </Text>
         </View>
 
@@ -601,15 +603,24 @@ function InvitationCard({
 }
 
 // Compact relative timestamp, matching the notifications feed treatment.
-function formatInviteRelative(iso: string, lang: 'en' | 'ar'): string {
+// Copy comes from the time.* i18n namespace (CLDR plural forms handled by
+// i18next per-locale) instead of hardcoded EN/AR literals.
+function formatInviteRelative(
+  iso: string,
+  lang: 'en' | 'ar',
+  t: TFunction,
+): string {
   const ms = Date.now() - new Date(iso).getTime();
   const min = Math.floor(ms / 60_000);
-  if (min < 1) return lang === 'ar' ? 'الآن' : 'Just now';
-  if (min < 60) return lang === 'ar' ? `قبل ${min} دقيقة` : `${min}m ago`;
+  if (min < 1) return t('time.justNow', { defaultValue: 'Just now' });
+  if (min < 60)
+    return t('time.minutesAgo', { defaultValue: '{{count}}m ago', count: min });
   const hr = Math.floor(min / 60);
-  if (hr < 24) return lang === 'ar' ? `قبل ${hr} ساعة` : `${hr}h ago`;
+  if (hr < 24)
+    return t('time.hoursAgo', { defaultValue: '{{count}}h ago', count: hr });
   const day = Math.floor(hr / 24);
-  if (day < 7) return lang === 'ar' ? `قبل ${day} يوم` : `${day}d ago`;
+  if (day < 7)
+    return t('time.daysAgo', { defaultValue: '{{count}}d ago', count: day });
   const date = new Date(iso);
   return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
     day: 'numeric',
@@ -662,7 +673,7 @@ function ApplicationRow({
                 alignItems: 'center',
               }}
             >
-              <Tag label={statusLabel} tone={STATUS_TONE[app.status]} />
+              <Tag label={statusLabel} tone={applicationStatusTone(app.status)} />
             </View>
             {/* Sprint 9 UX: when the application has graduated into a
                 booking, surface a "View booking" cue so the talent

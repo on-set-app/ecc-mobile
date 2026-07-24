@@ -336,7 +336,7 @@ export default function DiscoverScreen() {
               >
                 <Pressable
                   onPress={() => setFilterSheetOpen(true)}
-                  hitSlop={8}
+                  hitSlop={12}
                   accessibilityRole="button"
                   accessibilityLabel={t('discover.filters.openA11y', {
                     defaultValue: 'Open filters',

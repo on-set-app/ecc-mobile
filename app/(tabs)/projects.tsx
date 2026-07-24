@@ -41,7 +41,6 @@ type Load =
   | { status: 'ready'; projects: ProjectView[] };
 
 export default function ProjectsTab() {
-  const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const session = useSession();
@@ -69,21 +68,6 @@ export default function ProjectsTab() {
 
   return (
     <GlassBackdrop>
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        <Text variant="label" tone="tertiary">
-          {t('projects.header')}
-        </Text>
-        <NotificationBell />
-      </View>
       <ProjectsList
         onCreate={onCreate}
         onOpen={(id) => router.push({ pathname: '/projects/[id]', params: { id } } as never)}
@@ -206,19 +190,36 @@ function ProjectsList({
 
   return (
     <ScrollView
-      contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
+      contentContainerStyle={{
+        paddingHorizontal: space[5],
+        paddingTop: space[3],
+        paddingBottom: space[16],
+      }}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={accent} />
       }
     >
       <Stack gap={5}>
-        {/* The inline "New" link was retired in favor of a persistent
-            gold FAB anchored to the bottom-trailing corner — see
-            <NewProjectFab/> in the parent. The title now stands alone
-            so project rows have unmissable typographic hierarchy. */}
-        <Text variant="display" tone="primary">
-          {t('projects.title')}
-        </Text>
+        {/* Single header row — display title with the NotificationBell on
+            the same line, matching the explore/discover tab header
+            structure. The old tiny eyebrow row above it was retired. The
+            primary "new project" action lives in <NewProjectFab/> in the
+            parent. */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: space[3],
+          }}
+        >
+          <Text variant="display" tone="primary" style={{ flex: 1 }}>
+            {t('projects.title')}
+          </Text>
+          <View style={{ paddingTop: space[2] }}>
+            <NotificationBell />
+          </View>
+        </View>
 
         {load.projects.length === 0 ? (
           <EmptyState onCreate={onCreate} />
@@ -247,7 +248,7 @@ function ProjectListItem({ project }: { project: ProjectView }) {
     .filter(Boolean)
     .join(' · ');
   return (
-    <Surface padding={4} radiusKey="md">
+    <Surface padding={4} radiusKey="lg" variant="solid">
       <Stack gap={2}>
         <View
           style={{

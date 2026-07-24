@@ -11,22 +11,23 @@ import {
 
 import {
   Avatar,
+  BookingStatusBadge,
+  Button,
   DrillInIcon,
   GlassBackdrop,
+  NotificationBell,
   Segment,
   Stack,
   Surface,
   Tag,
-  type TagTone,
   Text,
 } from '@/src/design/components';
-import { bookingStatusMeta } from '@/src/design/booking-status';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import type { BookingView } from '@/src/shared/dto/booking';
-import type { BookingFolder, BookingStatus } from '@/src/shared/enums';
+import type { BookingFolder } from '@/src/shared/enums';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -48,14 +49,6 @@ type Load =
   | { status: 'ready'; items: BookingView[] };
 
 const FOLDER_OPTIONS: BookingFolder[] = ['active', 'completed', 'cancelled'];
-
-const STATUS_TONE: Record<BookingStatus, TagTone> = {
-  ISSUED: 'accent',
-  ACCEPTED: 'success',
-  DECLINED: 'neutral',
-  CANCELLED: 'danger',
-  COMPLETED: 'success',
-};
 
 export default function BookingsTab() {
   const { t } = useTranslation();
@@ -154,9 +147,21 @@ function ProducerBookingsList() {
     >
       <Stack gap={5}>
         <Stack gap={3}>
-          <Text variant="display" tone="primary">
-            {t('bookings.tabTitle', { defaultValue: 'Bookings' })}
-          </Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: space[3],
+            }}
+          >
+            <Text variant="display" tone="primary" style={{ flex: 1 }}>
+              {t('bookings.tabTitle', { defaultValue: 'Bookings' })}
+            </Text>
+            <View style={{ paddingTop: space[2] }}>
+              <NotificationBell />
+            </View>
+          </View>
           <Segment<BookingFolder>
             value={folder}
             onChange={setFolder}
@@ -175,9 +180,20 @@ function ProducerBookingsList() {
           </View>
         ) : load.status === 'error' ? (
           <Surface padding={4} radiusKey="md" variant="solid">
-            <Text variant="body" tone="primary">
-              {load.message}
-            </Text>
+            <Stack gap={3} style={{ alignItems: 'center' }}>
+              <Text variant="body" tone="primary" align="center">
+                {load.message}
+              </Text>
+              <Button
+                label={t('common.retry', { defaultValue: 'Try again' })}
+                variant="secondary"
+                size="md"
+                onPress={() => {
+                  setLoad({ status: 'loading' });
+                  void refresh(folder);
+                }}
+              />
+            </Stack>
           </Surface>
         ) : load.items.length === 0 ? (
           <Surface padding={5} radiusKey="lg" variant="solid">
@@ -283,15 +299,11 @@ function BookingRow({
                 marginTop: 4,
               }}
             >
-              <Tag
-                label={t(bookingStatusMeta(booking.status).labelKey)}
-                tone={STATUS_TONE[booking.status]}
-                size="sm"
-              />
+              <BookingStatusBadge status={booking.status} size="sm" />
               <Tag label={payLabel} tone="accent" size="sm" />
             </View>
           </View>
-          <DrillInIcon direction="forward" size={22} />
+          <DrillInIcon direction="forward" size={24} />
         </View>
       </Surface>
     </Pressable>

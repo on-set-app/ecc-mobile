@@ -527,7 +527,11 @@ function VerificationCard({
   // Rejected: show reason + retry CTA.
   if (latest?.status === 'REJECTED') {
     return (
-      <Pressable onPress={onPress}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={t('verification.tryAgain')}
+      >
         <Surface padding={4} radiusKey="md" variant="solid">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
             <View style={{ flex: 1 }}>
@@ -563,7 +567,11 @@ function VerificationCard({
 
   // Default (no submission yet): primary CTA to verify.
   return (
-    <Pressable onPress={onPress}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t('verification.verifyCta')}
+    >
       <Surface padding={4} radiusKey="md" variant="solid">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
@@ -627,7 +635,11 @@ function CompletenessHint({
   if (!next) return null;
 
   return (
-    <Pressable onPress={onPress}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t(`profile.completenessHint.${next}`)}
+    >
       <Surface padding={4} radiusKey="md" variant="solid">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
