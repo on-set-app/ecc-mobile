@@ -8,11 +8,13 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   View,
 } from 'react-native';
 
 import {
   Avatar,
+  BookingStatusBadge,
   Button,
   DrillInIcon,
   GlassBackdrop,
@@ -21,15 +23,13 @@ import {
   RatingStars,
   Stack,
   Surface,
-  Tag,
-  type TagTone,
   Text,
   useToast,
 } from '@/src/design/components';
-import { bookingStatusMeta } from '@/src/design/booking-status';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { safeBack } from '@/src/lib/safe-back';
 import {
   acceptBooking,
   cancelBooking,
@@ -50,7 +50,6 @@ import {
   type BookingRatingsView,
   type RatingView,
 } from '@/src/shared/dto/rating';
-import type { BookingStatus } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -80,14 +79,6 @@ type Load =
   | { status: 'ready'; booking: BookingView };
 
 type ReasonSheetMode = 'decline' | 'cancel' | null;
-
-const STATUS_TONE: Record<BookingStatus, TagTone> = {
-  ISSUED: 'accent',
-  ACCEPTED: 'success',
-  DECLINED: 'neutral',
-  CANCELLED: 'danger',
-  COMPLETED: 'success',
-};
 
 export default function BookingDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -148,7 +139,7 @@ export default function BookingDetailScreen() {
     try {
       const updated = await acceptBooking(id);
       setLoad({ status: 'ready', booking: updated });
-      toast.showInfo(t('bookings.acceptSuccess'));
+      toast.showSuccess(t('bookings.acceptSuccess'));
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError ? err.message : t('bookings.errors.acceptFailed'),
@@ -188,7 +179,7 @@ export default function BookingDetailScreen() {
       });
       setLoad({ status: 'ready', booking: updated });
       setReasonMode(null);
-      toast.showInfo(t('bookings.cancelSuccess'));
+      toast.showSuccess(t('bookings.cancelSuccess'));
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError ? err.message : t('bookings.errors.cancelFailed'),
@@ -207,15 +198,17 @@ export default function BookingDetailScreen() {
         score,
         comment: comment.trim() || undefined,
       });
-      toast.showInfo(t('rating.submitted'));
+      toast.showSuccess(t('rating.submitted'));
       await refreshRatings(id);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
       if (code === RATING_ERROR_CODES.ALREADY_EXISTS) {
-        toast.showServerError(t('rating.alreadyRated'));
+        // Not a server fault — a transient warning reads better than a
+        // persistent error toast for "you already rated this booking".
+        toast.showWarning(t('rating.alreadyRated'));
         await refreshRatings(id);
       } else if (code === RATING_ERROR_CODES.NOT_ELIGIBLE) {
-        toast.showServerError(t('rating.notEligible'));
+        toast.showWarning(t('rating.notEligible'));
       } else {
         toast.showServerError(
           err instanceof ApiError ? err.message : t('rating.errors.submitFailed'),
@@ -233,7 +226,7 @@ export default function BookingDetailScreen() {
     try {
       const updated = await completeBooking(id);
       setLoad({ status: 'ready', booking: updated });
-      toast.showInfo(t('bookings.completeSuccess'));
+      toast.showSuccess(t('bookings.completeSuccess'));
       if (updated.status === 'COMPLETED') void refreshRatings(id);
     } catch (err) {
       toast.showServerError(
@@ -278,7 +271,7 @@ export default function BookingDetailScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/(tabs)/bookings')}
             />
           </Stack>
         </View>
@@ -320,7 +313,7 @@ export default function BookingDetailScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/(tabs)/bookings')}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
@@ -354,10 +347,7 @@ export default function BookingDetailScreen() {
             >
               {(booking.role?.projectTitle ?? '').toUpperCase()}
             </Text>
-            <Tag
-              label={t(bookingStatusMeta(booking.status).labelKey)}
-              tone={STATUS_TONE[booking.status]}
-            />
+            <BookingStatusBadge status={booking.status} />
           </Stack>
 
           {/* Counterparty */}
@@ -706,14 +696,32 @@ function ReasonSheet({
       <View
         style={{
           flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.4)',
           justifyContent: 'flex-end',
         }}
       >
+        {/* Scrim — tapping outside the sheet dismisses it. Blocked while a
+            mutation is in flight so the sheet can't vanish mid-request. */}
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          onPress={() => {
+            if (busy) return;
+            setReason('');
+            onCancel();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+        />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface
+            padding={5}
+            radiusKey="lg"
+            variant="solid"
+            style={{
+              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+            }}
+          >
             <ScrollView keyboardShouldPersistTaps="handled">
               <Stack gap={4}>
                 <Text variant="h2" tone="primary">

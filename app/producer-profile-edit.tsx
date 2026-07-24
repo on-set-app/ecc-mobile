@@ -26,6 +26,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
+import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import type { ProducerPublicView } from '@/src/shared/dto/producer';
 import { UpdateProducerProfileInput } from '@/src/shared/dto/producer';
@@ -136,7 +137,10 @@ export default function ProducerProfileEditScreen() {
     setSaving(true);
     try {
       await updateProducerProfile(patch.data);
-      router.back();
+      toast.showSuccess(
+        t('profile.saveSuccess', { defaultValue: 'Profile saved.' }),
+      );
+      safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await clearSession();
@@ -172,7 +176,7 @@ export default function ProducerProfileEditScreen() {
             <Text variant="body" tone="secondary" align="center">
               {loadError}
             </Text>
-            <Button label={t('common.back')} variant="secondary" size="md" onPress={() => router.back()} />
+            <Button label={t('common.back')} variant="secondary" size="md" onPress={() => safeBack(router, '/(tabs)')} />
           </Stack>
         </View>
       </GlassBackdrop>
@@ -199,7 +203,14 @@ export default function ProducerProfileEditScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
+        {/* Cancel (not back) — discards unsaved edits, so the visible label
+            and the a11y label both say Cancel. */}
+        <Pressable
+          onPress={() => safeBack(router, '/(tabs)')}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+        >
           <Text variant="label" tone="secondary">
             {t('common.cancel')}
           </Text>

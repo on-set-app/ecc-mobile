@@ -380,12 +380,19 @@ function ReviewStep({ form }: { form: FormState }) {
 }
 
 function Row({ label, value }: { label: string; value: string }) {
+  const { i18n } = useTranslation();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[3] }}>
       <Text variant="label" tone="secondary">
         {label}
       </Text>
-      <Text variant="body" tone="primary" style={{ flex: 1, textAlign: 'right' }}>
+      {/* Logical end alignment — RN textAlign is physical, so flip per
+          language (same pattern as threads/[id]). */}
+      <Text
+        variant="body"
+        tone="primary"
+        style={{ flex: 1, textAlign: i18n.language === 'ar' ? 'left' : 'right' }}
+      >
         {value}
       </Text>
     </View>

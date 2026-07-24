@@ -22,6 +22,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { requestOtp } from '@/src/lib/auth-client';
+import { safeBack } from '@/src/lib/safe-back';
 import { OtpRequestInput } from '@/src/shared/dto/auth';
 import { Roles } from '@/src/shared/enums';
 import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
@@ -123,14 +124,11 @@ export default function PhoneScreen() {
         >
           {/* Back button: when the user signs out, the app routes them to
               /auth/phone as the root of a fresh stack. There's no history to
-              pop. Fall back to /role-splash (the pre-auth gate) so the back
-              gesture always lands somewhere sensible instead of throwing
-              "GO_BACK was not handled". */}
+              pop. safeBack falls back to /role-splash (the pre-auth gate) so
+              the back gesture always lands somewhere sensible instead of
+              throwing "GO_BACK was not handled". */}
           <Pressable
-            onPress={() => {
-              if (router.canGoBack()) router.back();
-              else router.replace('/role-splash');
-            }}
+            onPress={() => safeBack(router, '/role-splash')}
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}

@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   View,
 } from 'react-native';
 
@@ -20,13 +21,14 @@ import {
   Stack,
   Surface,
   Tag,
-  type TagTone,
   Text,
   useToast,
 } from '@/src/design/components';
+import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { safeBack } from '@/src/lib/safe-back';
 import {
   getApplication,
   rejectApplication,
@@ -63,14 +65,6 @@ type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; app: ApplicationView };
-
-const STATUS_TONE: Record<ApplicationStatus, TagTone> = {
-  SUBMITTED: 'neutral',
-  SHORTLISTED: 'accent',
-  BOOKED: 'success',
-  REJECTED: 'danger',
-  WITHDRAWN: 'neutral',
-};
 
 // Self-tapes can only be requested while the application is still live
 // (mirrors the backend's TAPEABLE_APPLICATION_STATUSES guard).
@@ -130,7 +124,7 @@ export default function ProducerApplicationDetailScreen() {
     try {
       const updated = await shortlistApplication(id);
       setLoad({ status: 'ready', app: updated });
-      toast.showInfo(t('applications.shortlistSuccess'));
+      toast.showSuccess(t('applications.shortlistSuccess'));
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError
@@ -166,7 +160,7 @@ export default function ProducerApplicationDetailScreen() {
     try {
       const booking = await issueBooking(id, { note: note.trim() || undefined });
       setBookSheetOpen(false);
-      toast.showInfo(t('bookings.issuedSuccess'));
+      toast.showSuccess(t('bookings.issuedSuccess'));
       // Navigate into the new booking detail so the producer sees the
       // booked state immediately + can cancel/complete from there.
       router.replace({
@@ -214,7 +208,7 @@ export default function ProducerApplicationDetailScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/(tabs)/applications')}
             />
           </Stack>
         </View>
@@ -271,7 +265,7 @@ export default function ProducerApplicationDetailScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/(tabs)/applications')}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
@@ -287,9 +281,9 @@ export default function ProducerApplicationDetailScreen() {
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: space[5],
-          // Bottom padding accommodates the sticky CTA bar (~80px) +
-          // breathing room above it.
-          paddingBottom: space[16] + 80,
+          // Bottom padding accommodates the sticky CTA bar (~80px, plus the
+          // tape-request row when present) + breathing room above it.
+          paddingBottom: space[16] + (canRequestTape ? 140 : 80),
         }}
       >
         <Stack gap={5}>
@@ -344,7 +338,7 @@ export default function ProducerApplicationDetailScreen() {
                 label={t(`applications.status.${app.status}`, {
                   defaultValue: app.status,
                 })}
-                tone={STATUS_TONE[app.status]}
+                tone={applicationStatusTone(app.status)}
               />
               {talent.isMinor ? (
                 <Tag
@@ -436,30 +430,20 @@ export default function ProducerApplicationDetailScreen() {
             </Stack>
           ) : null}
 
-          {/* Self-tape — newest request card + request CTA (Sprint 11). */}
-          {newestTape || canRequestTape ? (
+          {/* Self-tape — newest request card (Sprint 11). The request CTA
+              lives in the sticky ProducerActionBar so all producer actions
+              read as one cluster. */}
+          {newestTape ? (
             <Stack gap={2}>
               <Text variant="caption" tone="tertiary" weight="600">
                 {t('tape.sectionTitle').toUpperCase()}
               </Text>
-              {newestTape ? (
-                <TapeRequestCard
-                  request={newestTape}
-                  viewer="PRODUCER"
-                  onUpdated={onTapeUpdated}
-                  onStale={() => void refreshTapes()}
-                />
-              ) : null}
-              {canRequestTape ? (
-                <Button
-                  label={t('tape.requestCta')}
-                  variant="secondary"
-                  size="md"
-                  fullWidth
-                  disabled={busy}
-                  onPress={() => setTapeSheetOpen(true)}
-                />
-              ) : null}
+              <TapeRequestCard
+                request={newestTape}
+                viewer="PRODUCER"
+                onUpdated={onTapeUpdated}
+                onStale={() => void refreshTapes()}
+              />
             </Stack>
           ) : null}
         </Stack>
@@ -470,6 +454,8 @@ export default function ProducerApplicationDetailScreen() {
         app={app}
         lang={lang}
         busy={busy}
+        canRequestTape={canRequestTape}
+        onRequestTape={() => setTapeSheetOpen(true)}
         onShortlist={onShortlist}
         onReject={onReject}
         onBook={() => setBookSheetOpen(true)}
@@ -507,6 +493,8 @@ function ProducerActionBar({
   app,
   lang: _lang,
   busy,
+  canRequestTape,
+  onRequestTape,
   onShortlist,
   onReject,
   onBook,
@@ -514,6 +502,8 @@ function ProducerActionBar({
   app: ApplicationView;
   lang: 'en' | 'ar';
   busy: boolean;
+  canRequestTape: boolean;
+  onRequestTape: () => void;
   onShortlist: () => void;
   onReject: () => void;
   onBook: () => void;
@@ -563,36 +553,50 @@ function ProducerActionBar({
     );
   }
 
-  // Action buttons
+  // Action buttons. The self-tape request rides directly above the
+  // shortlist/book + reject row so the producer's actions read as a single
+  // cluster instead of a lone button buried mid-scroll.
   const isSubmitted = app.status === 'SUBMITTED';
   return (
     <BarShell>
-      <Stack direction="row" gap={2}>
-        <View style={{ flex: 1 }}>
+      <Stack gap={2}>
+        {canRequestTape ? (
           <Button
-            label={
-              isSubmitted
-                ? t('applications.shortlistCta')
-                : t('bookings.bookCta', { defaultValue: 'Book talent' })
-            }
-            variant="primary"
-            size="md"
-            fullWidth
-            disabled={busy}
-            loading={busy}
-            onPress={isSubmitted ? onShortlist : onBook}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button
-            label={t('applications.rejectCta')}
+            label={t('tape.requestCta')}
             variant="ghost"
             size="md"
             fullWidth
             disabled={busy}
-            onPress={onReject}
+            onPress={onRequestTape}
           />
-        </View>
+        ) : null}
+        <Stack direction="row" gap={2}>
+          <View style={{ flex: 1 }}>
+            <Button
+              label={
+                isSubmitted
+                  ? t('applications.shortlistCta')
+                  : t('bookings.bookCta', { defaultValue: 'Book talent' })
+              }
+              variant="primary"
+              size="md"
+              fullWidth
+              disabled={busy}
+              loading={busy}
+              onPress={isSubmitted ? onShortlist : onBook}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              label={t('applications.rejectCta')}
+              variant="ghost"
+              size="md"
+              fullWidth
+              disabled={busy}
+              onPress={onReject}
+            />
+          </View>
+        </Stack>
       </Stack>
     </BarShell>
   );
@@ -637,6 +641,12 @@ function BookConfirmSheet({
   const { t } = useTranslation();
   const [note, setNote] = useState('');
 
+  // Reset the draft whenever the sheet closes (cancel, scrim tap, or a
+  // successful confirm) so a stale note never leaks into the next open.
+  useEffect(() => {
+    if (!visible) setNote('');
+  }, [visible]);
+
   return (
     <Modal
       visible={visible}
@@ -647,14 +657,30 @@ function BookConfirmSheet({
       <View
         style={{
           flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.4)',
           justifyContent: 'flex-end',
         }}
       >
+        {/* Scrim — tapping outside the sheet dismisses it. Blocked while a
+            mutation is in flight so the sheet can't vanish mid-request. */}
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          onPress={() => {
+            if (!busy) onCancel();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+        />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface
+            padding={5}
+            radiusKey="lg"
+            variant="solid"
+            style={{
+              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+            }}
+          >
             <ScrollView keyboardShouldPersistTaps="handled">
               <Stack gap={4}>
                 <Stack gap={2}>

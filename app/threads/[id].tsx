@@ -41,6 +41,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { safeBack } from '@/src/lib/safe-back';
 import {
   acceptBooking,
   cancelBooking,
@@ -319,7 +320,7 @@ export default function ThreadDetailScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/(tabs)/messages')}
             />
           </Stack>
         </View>
@@ -439,7 +440,7 @@ export default function ThreadDetailScreen() {
       <ThreadHeader
         thread={thread}
         lang={lang}
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/(tabs)/messages')}
         scrollY={scrollY}
       />
 
@@ -494,11 +495,34 @@ export default function ThreadDetailScreen() {
             paddingHorizontal: space[5],
             paddingTop: space[3],
             paddingBottom: space[3],
+            // Let the empty state fill + center within the viewport.
+            ...(messages.length === 0 ? { flexGrow: 1 } : null),
           }}
           onScroll={onScrollAnim}
           scrollEventThrottle={16}
           onEndReached={loadOlder}
           onEndReachedThreshold={0.4}
+          ListEmptyComponent={
+            // Inverted lists render their empty component upside down —
+            // the scaleY flip un-mirrors it.
+            <View
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: space[6],
+                paddingVertical: space[8],
+                transform: [{ scaleY: -1 }],
+              }}
+            >
+              <Text variant="body" tone="tertiary" align="center">
+                {t('messaging.emptyThread', {
+                  defaultValue:
+                    'No messages yet. Say hello and get the conversation going.',
+                })}
+              </Text>
+            </View>
+          }
           ListFooterComponent={
             loadingOlder ? (
               <View style={{ paddingVertical: space[3] }}>
@@ -992,7 +1016,10 @@ function SendButton({
   sending: boolean;
 }) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Mirror the paper-plane in RTL so it points in the sending direction —
+  // same scaleX-flip pattern as DrillInIcon.
+  const isRtl = i18n.language === 'ar';
   const bgColor = canSend ? theme.accent : theme.surface;
   const iconColor = canSend ? theme.accentContrast : theme.text.tertiary;
   return (
@@ -1027,7 +1054,13 @@ function SendButton({
       ) : (
         // Stylized paper-plane glyph drawn as an SVG path. 18×18 fits the
         // 40pt button with breathing room and stays crisp at any DPR.
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Svg
+          width={18}
+          height={18}
+          viewBox="0 0 24 24"
+          fill="none"
+          style={{ transform: [{ scaleX: isRtl ? -1 : 1 }] }}
+        >
           <Path
             d="M3 11.5 L21 3 L14 21 L11 13 L3 11.5 Z"
             stroke={iconColor}
@@ -1106,9 +1139,16 @@ function BookingReasonSheet({
           accessibilityLabel={t('common.back')}
         />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface
+            padding={5}
+            radiusKey="lg"
+            variant="solid"
+            style={{
+              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+            }}
+          >
             <ScrollView keyboardShouldPersistTaps="handled">
               <Stack gap={4}>
                 <Text variant="h2" tone="primary">
@@ -1213,9 +1253,16 @@ function SendOfferSheet({
           accessibilityLabel={t('common.back')}
         />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface
+            padding={5}
+            radiusKey="lg"
+            variant="solid"
+            style={{
+              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+            }}
+          >
             <ScrollView keyboardShouldPersistTaps="handled">
               <Stack gap={4}>
                 <Stack gap={1}>

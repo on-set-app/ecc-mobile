@@ -11,6 +11,7 @@ import {
 
 import {
   Button,
+  DrillInIcon,
   GlassBackdrop,
   ProgressBar,
   ProjectStatusBadge,
@@ -21,9 +22,10 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { backChevron, rangeSeparator } from '@/src/i18n/glyphs';
+import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
+import { safeBack } from '@/src/lib/safe-back';
 import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
@@ -138,7 +140,7 @@ export default function ProjectDetailScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/(tabs)/projects')}
             />
           </Stack>
         </View>
@@ -174,15 +176,13 @@ export default function ProjectDetailScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/(tabs)/projects')}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
         >
-          <Text variant="label" tone="secondary">
-            {backChevron(lang)}
-          </Text>
+          <DrillInIcon direction="back" size={20} tone="secondary" />
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>

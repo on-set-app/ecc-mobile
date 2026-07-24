@@ -25,6 +25,7 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
+import { safeBack } from '@/src/lib/safe-back';
 import {
   AddRoleInput,
   UpdateRoleInput,
@@ -295,7 +296,7 @@ export default function RoleBuilderScreen() {
         const createPatch = AddRoleInput.parse(built.patch);
         await addRole(id, createPatch);
       }
-      router.back();
+      safeBack(router, '/(tabs)/projects');
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 409) {
@@ -350,7 +351,14 @@ export default function RoleBuilderScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
+        {/* Cancel (not back) — abandons the role form, so the visible label
+            and the a11y label both say Cancel. */}
+        <Pressable
+          onPress={() => safeBack(router, '/(tabs)/projects')}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+        >
           <Text variant="label" tone="secondary">
             {t('common.cancel')}
           </Text>

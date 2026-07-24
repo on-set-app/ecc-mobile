@@ -9,6 +9,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
+import { safeBack } from '@/src/lib/safe-back';
 import { buildTalentProfileUrl, shareTalentProfile } from '@/src/lib/share-profile';
 import { InviteToApplySheet } from '@/src/screens/InviteToApplySheet';
 import { ReportSheet } from '@/src/screens/ReportSheet';
@@ -123,7 +124,7 @@ export default function TalentPublicProfileScreen() {
         profile={load.data}
         mode="viewer"
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/(tabs)/explore')}
         topEndAction={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <ShareButton onPress={onShare} />

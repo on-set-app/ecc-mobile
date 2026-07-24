@@ -21,6 +21,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { safeBack } from '@/src/lib/safe-back';
 import {
   listNotifications,
   markAllNotificationsAsRead,
@@ -152,7 +153,7 @@ export default function NotificationsScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/(tabs)/explore')}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
@@ -289,11 +290,23 @@ function NotificationRow({
   lang: 'en' | 'ar';
   onPress: () => void;
 }) {
+  const { t } = useTranslation();
   const theme = useTheme(lang);
   const isUnread = n.readAt === null;
 
   return (
-    <Pressable onPress={onPress} hitSlop={4}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={4}
+      accessibilityRole="button"
+      // The unread state is only conveyed visually (gold dot + weight), so
+      // surface it to screen readers through the label.
+      accessibilityLabel={
+        isUnread
+          ? `${t('notifications.unreadA11y', { defaultValue: 'Unread' })}. ${n.title}. ${n.body}`
+          : undefined
+      }
+    >
       <Surface padding={4} radiusKey="lg" variant="solid">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           {/* Unread dot — only the dot tells the user "new", title weight

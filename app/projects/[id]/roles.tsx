@@ -11,6 +11,7 @@ import {
 
 import {
   Button,
+  DrillInIcon,
   GlassBackdrop,
   ProgressBar,
   Stack,
@@ -21,6 +22,7 @@ import {
 import { useTheme, type Theme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
 import { deleteRole } from '@/src/lib/role-client';
 import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
@@ -160,7 +162,7 @@ export default function RolesScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/(tabs)/projects')}
             />
           </Stack>
         </View>
@@ -182,7 +184,14 @@ export default function RolesScreen() {
             alignItems: 'center',
           }}
         >
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
+          <Pressable
+            onPress={() => safeBack(router, '/(tabs)/projects')}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
+          >
+            <DrillInIcon direction="back" size={20} tone="secondary" />
             <Text variant="label" tone="secondary">
               {t('common.back')}
             </Text>
@@ -275,24 +284,28 @@ export default function RolesScreen() {
         </Stack>
       </ScrollView>
 
-      {/* Footer: deferred-message Submit CTA — toasts surface the
-          "Review & submit lands next sprint" notice. */}
-      <View
-        style={{
-          paddingHorizontal: space[5],
-          paddingBottom: space[6],
-          paddingTop: space[3],
-          gap: space[2],
-        }}
-      >
-        <Button
-          label={t('projects.roles.reviewCta')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          onPress={onSubmitTapped}
-        />
-      </View>
+      {/* Footer: Review & Submit CTA. Only meaningful for editable DRAFT
+          projects — same gate as the add-role CTAs above, since a
+          non-DRAFT (or roles-frozen) project can't be resubmitted from
+          this step. */}
+      {isDraft ? (
+        <View
+          style={{
+            paddingHorizontal: space[5],
+            paddingBottom: space[6],
+            paddingTop: space[3],
+            gap: space[2],
+          }}
+        >
+          <Button
+            label={t('projects.roles.reviewCta')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={onSubmitTapped}
+          />
+        </View>
+      ) : null}
 
       {/* Delete confirmation overlay.
           RN Pressable doesn't bubble like the DOM, so the safe pattern is

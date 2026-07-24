@@ -24,6 +24,7 @@ import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { getProject, submitProject } from '@/src/lib/project-client';
+import { safeBack } from '@/src/lib/safe-back';
 import {
   PROJECT_WIZARD_STEPS,
   PROJECT_WIZARD_STEPS_TOTAL,
@@ -180,7 +181,7 @@ export default function ReviewScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/(tabs)/projects')}
             />
           </Stack>
         </View>
@@ -209,7 +210,7 @@ export default function ReviewScreen() {
           }}
         >
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => safeBack(router, '/(tabs)/projects')}
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}

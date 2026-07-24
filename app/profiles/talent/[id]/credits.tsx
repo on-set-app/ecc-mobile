@@ -21,6 +21,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { listTalentCredits } from '@/src/lib/profile-client';
+import { safeBack } from '@/src/lib/safe-back';
 import type { CreditView } from '@/src/shared/dto/credits';
 
 // =============================================================================
@@ -126,7 +127,7 @@ export default function TalentCreditsScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/(tabs)/explore')}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}

@@ -24,6 +24,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { safeBack } from '@/src/lib/safe-back';
 import {
   listProjectApplications,
   rejectApplication,
@@ -139,7 +140,7 @@ export default function ProjectApplicationsScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/(tabs)/projects')}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}

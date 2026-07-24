@@ -23,6 +23,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
+import { safeBack } from '@/src/lib/safe-back';
 import { ProductionsPanel } from '@/src/screens/ProductionsPanel';
 import { ReportSheet } from '@/src/screens/ReportSheet';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
@@ -92,7 +93,7 @@ export default function ProducerPublicProfileScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/(tabs)/explore')}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}

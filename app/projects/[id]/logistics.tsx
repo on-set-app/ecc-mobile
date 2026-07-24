@@ -24,6 +24,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject, updateProject } from '@/src/lib/project-client';
+import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
 import type { ProjectView } from '@/src/shared/dto/project';
@@ -157,7 +158,7 @@ export default function LogisticsScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/(tabs)/projects')}
             />
           </Stack>
         </View>
@@ -180,7 +181,14 @@ export default function LogisticsScreen() {
             alignItems: 'center',
           }}
         >
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
+          {/* Cancel (not back) — abandons this wizard step, so the visible
+              label and the a11y label both say Cancel. */}
+          <Pressable
+            onPress={() => safeBack(router, '/(tabs)/projects')}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.cancel')}
+          >
             <Text variant="label" tone="secondary">
               {t('common.cancel')}
             </Text>

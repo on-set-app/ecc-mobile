@@ -27,6 +27,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { safeBack } from '@/src/lib/safe-back';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -192,7 +193,10 @@ export default function ProfileEditScreen() {
     setSaving(true);
     try {
       await updateTalentProfile(patch.data);
-      router.back();
+      toast.showSuccess(
+        t('profile.saveSuccess', { defaultValue: 'Profile saved.' }),
+      );
+      safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await clearSession();
@@ -248,7 +252,7 @@ export default function ProfileEditScreen() {
             <Text variant="body" tone="secondary" align="center">
               {loadError}
             </Text>
-            <Button label={t('common.back')} variant="secondary" size="md" onPress={() => router.back()} />
+            <Button label={t('common.back')} variant="secondary" size="md" onPress={() => safeBack(router, '/(tabs)')} />
           </Stack>
         </View>
       </GlassBackdrop>
@@ -281,7 +285,14 @@ export default function ProfileEditScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
+        {/* Cancel (not back) — discards unsaved edits, so the visible label
+            and the a11y label both say Cancel. */}
+        <Pressable
+          onPress={() => safeBack(router, '/(tabs)')}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+        >
           <Text variant="label" tone="secondary">
             {t('common.cancel')}
           </Text>

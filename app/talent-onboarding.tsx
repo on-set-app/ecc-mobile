@@ -470,9 +470,12 @@ function CraftStep({ form, patch }: { form: FormState; patch: PatchFn }) {
 // =============================================================================
 function ReviewStep({ form }: { form: FormState }) {
   const { t } = useTranslation();
+  const age = ageInYears(form.dob);
   const rows: Array<{ label: string; value: string }> = [
     { label: t('wizard.review.displayName'), value: form.displayName },
-    { label: t('wizard.review.age'), value: form.dob },
+    // The row is labelled "Age" — show the computed age in years, not the
+    // raw YYYY-MM-DD string the user picked.
+    { label: t('wizard.review.age'), value: age !== null ? String(age) : form.dob },
     {
       label: t('wizard.review.gender'),
       value: form.gender ? t(`wizard.basics.genderOptions.${form.gender}`) : '—',
@@ -554,18 +557,24 @@ function isValidDob(value: string): boolean {
   return iso === value;
 }
 
-function isUnderage(value: string): boolean {
-  if (!isValidDob(value)) return false;
+/** Whole years elapsed since a YYYY-MM-DD date of birth; null if invalid. */
+function ageInYears(value: string): number | null {
+  if (!isValidDob(value)) return null;
   const dob = new Date(`${value}T00:00:00.000Z`);
   const now = new Date();
-  const age =
+  return (
     now.getUTCFullYear() -
     dob.getUTCFullYear() -
     (now.getUTCMonth() < dob.getUTCMonth() ||
     (now.getUTCMonth() === dob.getUTCMonth() && now.getUTCDate() < dob.getUTCDate())
       ? 1
-      : 0);
-  return age < MIN_ADULT_AGE;
+      : 0)
+  );
+}
+
+function isUnderage(value: string): boolean {
+  const age = ageInYears(value);
+  return age !== null && age < MIN_ADULT_AGE;
 }
 
 function buildPayload(form: FormState) {

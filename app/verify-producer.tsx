@@ -21,6 +21,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { safeBack } from '@/src/lib/safe-back';
 import { submitVerification } from '@/src/lib/verification-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { CreateVerificationInput } from '@/src/shared/dto/verification';
@@ -72,7 +73,12 @@ export default function VerifyProducerScreen() {
     setSubmitting(true);
     try {
       await submitVerification(parsed.data);
-      router.back();
+      toast.showSuccess(
+        t('verifyProducer.submitSuccess', {
+          defaultValue: 'Verification submitted. We will review it shortly.',
+        }),
+      );
+      safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'VERIFICATION_PENDING_EXISTS') {
         toast.showError(t('verifyProducer.errors.pending'), { id: 'verify-pending' });
@@ -99,7 +105,14 @@ export default function VerifyProducerScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
+        {/* Cancel (not back) — abandons the verification form, so the
+            visible label and the a11y label both say Cancel. */}
+        <Pressable
+          onPress={() => safeBack(router, '/(tabs)')}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+        >
           <Text variant="label" tone="secondary">
             {t('common.cancel')}
           </Text>

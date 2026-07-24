@@ -19,13 +19,16 @@ import {
   GlassSurface,
   Stack,
   Surface,
+  Tag,
   Text,
   useToast,
 } from '@/src/design/components';
+import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { applyToRole } from '@/src/lib/application-client';
+import { safeBack } from '@/src/lib/safe-back';
 import { getOpenRole } from '@/src/lib/discovery-client';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
@@ -71,7 +74,7 @@ export default function RoleDetailScreen() {
 
   const refresh = useCallback(async () => {
     if (!id) {
-      setLoad({ status: 'error', message: t('applications.errors.load') });
+      setLoad({ status: 'error', message: t('roles.errors.body') });
       return;
     }
     try {
@@ -84,7 +87,7 @@ export default function RoleDetailScreen() {
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
-          err instanceof ApiError ? err.message : t('applications.errors.load');
+          err instanceof ApiError ? err.message : t('roles.errors.body');
         setLoad({ status: 'error', message });
       }
     }
@@ -148,7 +151,7 @@ export default function RoleDetailScreen() {
         >
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="h3" tone="primary">
-              {t('projects.errors.title')}
+              {t('roles.errors.title')}
             </Text>
             <Text variant="body" tone="secondary" align="center">
               {load.message}
@@ -157,7 +160,7 @@ export default function RoleDetailScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => router.back()}
+              onPress={() => safeBack(router, '/(tabs)/explore')}
             />
           </Stack>
         </View>
@@ -185,7 +188,7 @@ export default function RoleDetailScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => safeBack(router, '/(tabs)/explore')}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
@@ -201,7 +204,9 @@ export default function RoleDetailScreen() {
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: space[5],
-          paddingBottom: space[16],
+          // Extra 72pt clears the sticky Apply CTA / status card so the
+          // last content line is never clipped behind it.
+          paddingBottom: space[16] + 72,
         }}
       >
         <Stack gap={5}>
@@ -266,11 +271,14 @@ export default function RoleDetailScreen() {
                   })}
                 </Text>
                 <View style={{ height: 4 }} />
-                <Text variant="body" tone="primary" weight="600">
-                  {t(`applications.status.${role.myApplicationStatus}`, {
-                    defaultValue: role.myApplicationStatus,
-                  })}
-                </Text>
+                <View style={{ flexDirection: 'row' }}>
+                  <Tag
+                    label={t(`applications.status.${role.myApplicationStatus}`, {
+                      defaultValue: role.myApplicationStatus,
+                    })}
+                    tone={applicationStatusTone(role.myApplicationStatus)}
+                  />
+                </View>
               </View>
             </View>
           </Surface>
@@ -326,7 +334,8 @@ function ApplySheet({
   onSubmit: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(lang);
   return (
     <Modal
       visible={visible}
@@ -423,7 +432,13 @@ function ApplySheet({
                         color: theme.text.primary,
                       }}
                     />
-                    <Text variant="caption" tone="tertiary" align="right">
+                    {/* Logical end alignment — RN textAlign is physical, so
+                        flip per language (same pattern as threads/[id]). */}
+                    <Text
+                      variant="caption"
+                      tone="tertiary"
+                      align={lang === 'ar' ? 'left' : 'right'}
+                    >
                       {note.length}/{NOTE_MAX}
                     </Text>
                   </View>

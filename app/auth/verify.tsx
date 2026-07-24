@@ -25,6 +25,7 @@ import { useTheme, type Theme } from '@/src/design/theme';
 import { radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { requestOtp, setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
+import { safeBack } from '@/src/lib/safe-back';
 import { Roles } from '@/src/shared/enums';
 import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
 import { markRoleConfirmed, setSession } from '@/src/store/session';
@@ -149,7 +150,14 @@ export default function VerifyScreen() {
             paddingBottom: space[8],
           }}
         >
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
+          {/* "Change number" pops back to the phone entry — a11y label
+              matches the visible label. */}
+          <Pressable
+            onPress={() => safeBack(router, '/auth/phone')}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t('auth.verify.change')}
+          >
             <Text variant="label" tone="secondary">
               {t('auth.verify.change')}
             </Text>
