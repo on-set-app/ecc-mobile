@@ -1,13 +1,9 @@
 {
-  "appName": "Egyptian Casting",
   "common": {
     "continue": "Continue",
     "back": "Back",
     "skip": "Skip",
-    "next": "Next",
     "done": "Done",
-    "getStarted": "Get started",
-    "resend": "Resend",
     "cancel": "Cancel",
     "signOut": "Sign out",
     "optional": "Optional",
@@ -17,11 +13,8 @@
     "pickDate": "Pick a date",
     "pickRange": "Pick a date range",
     "pickStart": "Pick a start date",
-    "pickEnd": "Now pick an end date"
-  },
-  "errors": {
-    "validationSummary": "A few things need fixing:",
-    "serverError": "Server couldn't save. Try again in a moment."
+    "pickEnd": "Now pick an end date",
+    "retry": "Try again"
   },
   "validation": {
     "generic": {
@@ -190,8 +183,7 @@
     "confirm": {
       "title": "Is this right?",
       "subtitle": "We pre-filled your choice."
-    },
-    "notMe": "Not me — change"
+    }
   },
   "wizard": {
     "step": "Step {{current}} of {{total}}",
@@ -302,16 +294,12 @@
       "dialectsHint": "Pick every dialect you can perform. We'll add voice samples on your profile next."
     }
   },
-  "home": {
-    "hello": "Welcome",
-    "role": "Your role:",
-    "signedInAs": "Signed in"
-  },
   "profile": {
     "header": "Profile",
     "edit": "Edit profile",
     "editTitle": "Edit profile",
     "save": "Save changes",
+    "saveSuccess": "Profile saved.",
     "verified": "Verified",
     "completeness": "Profile completeness",
     "producer": {
@@ -410,9 +398,6 @@
       "socialCount": "{{count}} linked"
     },
     "about": "About",
-    "craft": "Craft",
-    "skills": "Skills",
-    "dialects": "Dialects",
     "memberSince": "Member since {{year}}",
     "companyTypes": {
       "studio": "Production studio",
@@ -425,7 +410,8 @@
       "totalCount": "{{count}}",
       "empty": "No credits yet — first ECC booking will appear here.",
       "showAll": "Show all {{count}}",
-      "showAllA11y": "Show all credits"
+      "showAllA11y": "Show all credits",
+      "viewProducer": "View {{company}}"
     },
     "productions": {
       "title": "Productions",
@@ -471,10 +457,6 @@
       "freelanceName": "Your professional name",
       "freelanceNamePlaceholder": "e.g. Omar Hassan"
     },
-    "location": {
-      "title": "Where are you based?",
-      "subtitle": "Helps us surface local talent first."
-    },
     "presence": {
       "title": "Your presence",
       "subtitle": "Optional. Adds credibility to your profile.",
@@ -513,9 +495,10 @@
     "title": "Open castings",
     "subtitle": "Roles open right now. Tap any to see details and apply.",
     "empty": "No open roles right now. Check back soon.",
+    "emptyHint": "New casting calls land here as producers publish them.",
+    "emptyRefresh": "Refresh",
     "errorLoad": "Couldn't load castings.",
     "retry": "Try again",
-    "ageRange": "{{min}}–{{max}}",
     "verified": "Verified"
   },
   "avatar": {
@@ -532,6 +515,7 @@
     "noteLabel": "Anything we should know? (optional)",
     "notePlaceholder": "e.g. 'check the IMDb credits' or 'reference is Tarek at Media International'",
     "submit": "Submit for review",
+    "submitSuccess": "Verification submitted. We will review it shortly.",
     "disclaimer": "Reviews usually land within 2 working days. We will email you when a decision is made.",
     "kinds": {
       "FILM_SYNDICATE": {
@@ -572,7 +556,6 @@
     "tryAgain": "Try again with a different reference."
   },
   "voice": {
-    "sectionLabel": "Voice",
     "recorder": {
       "tapToRecord": "Tap to record (10–30 seconds)",
       "recording": "Recording… {{seconds}}s",
@@ -644,6 +627,7 @@
       "title": "When and where is the shoot?",
       "subtitle": "Set dates and place. You can leave them blank for now.",
       "datesHeader": "Shoot dates",
+      "shootRangeLabel": "Shoot dates",
       "shootStartLabel": "Shoot starts",
       "shootEndLabel": "Shoot ends",
       "datesHint": "Optional. Leave blank if not yet known.",
@@ -813,6 +797,13 @@
     "subtitle": "Tap any to revisit the role.",
     "myEmpty": "You haven't applied to any roles yet.",
     "myEmptyHint": "Browse projects to find your next casting.",
+    "segmentApplications": "Applications",
+    "segmentInvitations": "Invitations",
+    "segmentTapes": "Tapes",
+    "invitationsEmpty": "No invitations right now.",
+    "invitationsEmptyHint": "When a producer invites you to a role, it appears here.",
+    "tapesEmpty": "No tape requests.",
+    "tapesEmptyHint": "When a producer requests a self-tape, it lands here.",
     "emptyForProducer": "No applications yet for this project.",
     "applyCta": "Apply for this role",
     "alreadyAppliedLabel": "You applied",
@@ -822,12 +813,6 @@
     "notePlaceholder": "Why this role? Anything you want the producer to know.",
     "submitCta": "Submit application",
     "submitting": "Submitting…",
-    "withdrawCta": "Withdraw application",
-    "withdrawConfirmTitle": "Withdraw your application?",
-    "withdrawConfirmBody": "The producer will see it as withdrawn. You can't apply again to this role.",
-    "withdrawConfirm": "Yes, withdraw",
-    "withdrawCancel": "Keep application",
-    "appliedAt": "Applied {{date}}",
     "folderToReview": "To review",
     "folderShortlist": "Shortlist",
     "folderBooked": "Booked",
@@ -953,6 +938,9 @@
     "emptyHint": "Updates on your applications and bookings will show up here.",
     "unreadSubtitle": "{{count}} unread",
     "markAllRead": "Mark all read",
+    "bellA11y": "Notifications",
+    "bellA11yUnread": "Notifications, unread",
+    "unreadA11y": "Unread",
     "errors": {
       "load": "Couldn't load notifications.",
       "markAllFailed": "Couldn't mark all as read."
@@ -963,6 +951,8 @@
     "empty": "No conversations yet",
     "emptyHint": "When a producer shortlists you, the conversation lands here.",
     "unreadSubtitle": "{{count}} unread",
+    "emptyThread": "No messages yet. Say hello and get the conversation going.",
+    "openThreadA11y": "Open conversation with {{name}}",
     "composerPlaceholder": "Type a message…",
     "sendCta": "Send",
     "closedComposerHint": "This conversation is closed.",
@@ -1030,6 +1020,7 @@
   "report": {
     "title": "Report a problem",
     "openA11y": "Report this profile",
+    "closeA11y": "Close report sheet",
     "reasonLabel": "What happened?",
     "notesLabel": "Details (optional)",
     "notesPlaceholder": "Anything else our team should know?",
@@ -1092,6 +1083,7 @@
     "declineA11y": "Decline this invitation",
     "declineConfirmTitle": "Decline this invitation?",
     "declineConfirmBody": "The producer won't be able to invite you to this role again.",
+    "declineSuccess": "Invitation declined.",
     "errors": {
       "sendFailed": "Could not send the invitation.",
       "rolesLoad": "Could not load your roles.",
@@ -1119,7 +1111,7 @@
     "alreadyRequested": "A self-tape request is already open for this application.",
     "status": {
       "REQUESTED": "Requested",
-      "SUBMITTED": "Submitted",
+      "SUBMITTED": "Delivered",
       "DECLINED": "Declined",
       "CANCELLED": "Cancelled"
     },
@@ -1160,5 +1152,24 @@
     "ownProfileCta": "Share my profile",
     "ownProfileA11y": "Share your profile link",
     "talentMessage": "Check out {{name}} on ECC: {{url}}"
+  },
+  "roles": {
+    "errors": {
+      "title": "Role unavailable",
+      "body": "This role may have closed or been withdrawn. Check Explore for open roles."
+    }
+  },
+  "talent": {
+    "categoriesLabel": "Categories",
+    "skillsLabel": "Skills"
+  },
+  "time": {
+    "justNow": "Just now",
+    "minutesAgo_one": "{{count}}m ago",
+    "minutesAgo_other": "{{count}}m ago",
+    "hoursAgo_one": "{{count}}h ago",
+    "hoursAgo_other": "{{count}}h ago",
+    "daysAgo_one": "{{count}}d ago",
+    "daysAgo_other": "{{count}}d ago"
   }
 }

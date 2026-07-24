@@ -1,27 +1,24 @@
 {
-  "appName": "منصة الكاستينج المصرية",
   "common": {
     "continue": "متابعة",
     "back": "رجوع",
     "skip": "تخطي",
-    "next": "التالي",
     "done": "تم",
-    "getStarted": "لنبدأ",
-    "resend": "إعادة إرسال",
     "cancel": "إلغاء",
     "signOut": "تسجيل الخروج",
     "optional": "اختياري",
     "dismiss": "تجاهل",
+    "moreIssues_zero": "ومفيش مشاكل تانية",
     "moreIssues_one": "و مشكلة تانية لازم تتظبط",
+    "moreIssues_two": "و مشكلتين تانيين لازم يتظبطوا",
+    "moreIssues_few": "و {{count}} مشاكل تانية لازم تتظبط",
+    "moreIssues_many": "و {{count}} مشكلة تانية لازم تتظبط",
     "moreIssues_other": "و {{count}} مشاكل تانية لازم تتظبط",
     "pickDate": "اختار تاريخ",
     "pickRange": "اختار فترة زمنية",
     "pickStart": "اختار تاريخ البداية",
-    "pickEnd": "كده اختار تاريخ النهاية"
-  },
-  "errors": {
-    "validationSummary": "في حاجات محتاجة تظبيط:",
-    "serverError": "السيرفر مش راضي يحفظ. حاول تاني خلال شوية."
+    "pickEnd": "كده اختار تاريخ النهاية",
+    "retry": "حاول مرة أخرى"
   },
   "validation": {
     "generic": {
@@ -190,8 +187,7 @@
     "confirm": {
       "title": "هيّ ده صح؟",
       "subtitle": "اخترنا ده بناءً على اختيارك."
-    },
-    "notMe": "ده مش أنا — غيّر"
+    }
   },
   "wizard": {
     "step": "خطوة {{current}} من {{total}}",
@@ -302,16 +298,12 @@
       "dialectsHint": "اختر كل اللهجات اللي تقدر تأديها. هتضيف عينات صوتية في الخطوة الجاية."
     }
   },
-  "home": {
-    "hello": "أهلاً بك",
-    "role": "دورك:",
-    "signedInAs": "تم تسجيل الدخول"
-  },
   "profile": {
     "header": "الملف الشخصي",
     "edit": "تعديل الملف",
     "editTitle": "تعديل الملف",
     "save": "حفظ التغييرات",
+    "saveSuccess": "تم حفظ الملف الشخصي.",
     "verified": "موثّق",
     "completeness": "اكتمال الملف",
     "producer": {
@@ -410,9 +402,6 @@
       "socialCount": "{{count}} مرتبط"
     },
     "about": "نبذة",
-    "craft": "المهنة",
-    "skills": "المهارات",
-    "dialects": "اللهجات",
     "memberSince": "عضو منذ {{year}}",
     "companyTypes": {
       "studio": "استوديو إنتاج",
@@ -425,7 +414,8 @@
       "totalCount": "{{count}}",
       "empty": "لا توجد أعمال بعد — أول حجز عبر ECC سيظهر هنا.",
       "showAll": "عرض الكل ({{count}})",
-      "showAllA11y": "عرض كل الأعمال"
+      "showAllA11y": "عرض كل الأعمال",
+      "viewProducer": "عرض {{company}}"
     },
     "productions": {
       "title": "الإنتاجات",
@@ -479,10 +469,6 @@
       "freelanceName": "اسمك المهني",
       "freelanceNamePlaceholder": "مثال: عمر حسن"
     },
-    "location": {
-      "title": "أين مقرك؟",
-      "subtitle": "يساعدنا على ترشيح المواهب القريبة منك."
-    },
     "presence": {
       "title": "تواجدك الرقمي",
       "subtitle": "اختياري. يضيف مصداقية لملفك.",
@@ -521,9 +507,10 @@
     "title": "كاستينج مفتوح",
     "subtitle": "الأدوار المتاحة دلوقتي. دوس على أي دور لتفاصيله وقدّم.",
     "empty": "مفيش أدوار متاحة دلوقتي. شوف تاني قريب.",
+    "emptyHint": "الأدوار الجديدة بتظهر هنا أول ما المنتجين ينشروها.",
+    "emptyRefresh": "تحديث",
     "errorLoad": "تعذّر تحميل الكاستينج.",
     "retry": "حاول تاني",
-    "ageRange": "{{min}}–{{max}}",
     "verified": "موثّق"
   },
   "avatar": {
@@ -540,6 +527,7 @@
     "noteLabel": "حاجة لازم نعرفها؟ (اختياري)",
     "notePlaceholder": "مثال: \"شوف اعتمادات IMDb\" أو \"اسأل طارق في Media International\"",
     "submit": "إرسال للمراجعة",
+    "submitSuccess": "تم إرسال طلب التوثيق. سنراجعه قريبًا.",
     "disclaimer": "المراجعة عادة بتاخد يومين عمل. هنبعتلك إيميل أول ما يتقرر.",
     "kinds": {
       "FILM_SYNDICATE": {
@@ -580,7 +568,6 @@
     "tryAgain": "حاول تاني بمرجع مختلف."
   },
   "voice": {
-    "sectionLabel": "العينات الصوتية",
     "recorder": {
       "tapToRecord": "اضغط للتسجيل (10-30 ثانية)",
       "recording": "جاري التسجيل… {{seconds}} ث",
@@ -652,6 +639,7 @@
       "title": "متى وأين التصوير؟",
       "subtitle": "حدد التواريخ والمكان. تقدر تسيبهم فاضيين دلوقتي.",
       "datesHeader": "تواريخ التصوير",
+      "shootRangeLabel": "تواريخ التصوير",
       "shootStartLabel": "بداية التصوير",
       "shootEndLabel": "نهاية التصوير",
       "datesHint": "اختياري. سيبه فاضي لو لسه مش متأكد.",
@@ -804,7 +792,11 @@
       "sectionIdentity": "المشروع",
       "sectionLogistics": "التواريخ والمكان",
       "sectionRoles": "الأدوار ({{count}})",
+      "headcountInline_zero": "لا يوجد أشخاص",
       "headcountInline_one": "شخص واحد",
+      "headcountInline_two": "شخصان",
+      "headcountInline_few": "{{count}} أشخاص",
+      "headcountInline_many": "{{count}} شخصًا",
       "headcountInline_other": "{{count}} أشخاص",
       "errors": {
         "submit": "تعذّر إرسال المشروع. حاول تاني.",
@@ -821,6 +813,13 @@
     "subtitle": "اضغط على أي دور للرجوع إليه.",
     "myEmpty": "ما قدّمتش على أي دور لسه.",
     "myEmptyHint": "تصفّح المشاريع وقدّم على أول دور يناسبك.",
+    "segmentApplications": "التقديمات",
+    "segmentInvitations": "الدعوات",
+    "segmentTapes": "السيلف تيب",
+    "invitationsEmpty": "مفيش دعوات دلوقتي.",
+    "invitationsEmptyHint": "لما منتج يدعوك لدور، الدعوة هتظهر هنا.",
+    "tapesEmpty": "مفيش طلبات سيلف تيب.",
+    "tapesEmptyHint": "لما منتج يطلب منك سيلف تيب، الطلب هيظهر هنا.",
     "emptyForProducer": "مفيش تقديمات لسه على المشروع ده.",
     "applyCta": "قدّم على الدور",
     "alreadyAppliedLabel": "قدّمت بالفعل",
@@ -830,12 +829,6 @@
     "notePlaceholder": "ليه الدور ده؟ أي حاجة تحب المنتج يعرفها.",
     "submitCta": "ارسل التقديم",
     "submitting": "جاري الإرسال…",
-    "withdrawCta": "اسحب التقديم",
-    "withdrawConfirmTitle": "هتسحب التقديم؟",
-    "withdrawConfirmBody": "المنتج هيشوفه مسحوب. مش هتقدر تقدّم تاني على نفس الدور.",
-    "withdrawConfirm": "آه، اسحب",
-    "withdrawCancel": "خلّيه",
-    "appliedAt": "اتقدّم {{date}}",
     "folderToReview": "للمراجعة",
     "folderShortlist": "القائمة المختصرة",
     "folderBooked": "متعاقد",
@@ -961,6 +954,9 @@
     "emptyHint": "كل تحديثات تقديماتك وحجوزاتك هتلاقيها هنا.",
     "unreadSubtitle": "{{count}} غير مقروءة",
     "markAllRead": "تعليم الكل كمقروء",
+    "bellA11y": "الإشعارات",
+    "bellA11yUnread": "الإشعارات، فيه إشعارات غير مقروءة",
+    "unreadA11y": "غير مقروء",
     "errors": {
       "load": "تعذّر تحميل الإشعارات.",
       "markAllFailed": "تعذّر تعليم الكل كمقروء."
@@ -971,6 +967,8 @@
     "empty": "مفيش محادثات لسه",
     "emptyHint": "لما المنتج يضمك للقائمة المختصرة، المحادثة هتلاقيها هنا.",
     "unreadSubtitle": "{{count}} غير مقروءة",
+    "emptyThread": "مفيش رسائل لسه. ابعت أول رسالة وابدأ المحادثة.",
+    "openThreadA11y": "فتح المحادثة مع {{name}}",
     "composerPlaceholder": "اكتب رسالة…",
     "sendCta": "إرسال",
     "closedComposerHint": "المحادثة دي مقفولة.",
@@ -1038,6 +1036,7 @@
   "report": {
     "title": "الإبلاغ عن مشكلة",
     "openA11y": "الإبلاغ عن هذا الملف الشخصي",
+    "closeA11y": "إغلاق نافذة الإبلاغ",
     "reasonLabel": "ماذا حدث؟",
     "notesLabel": "تفاصيل (اختياري)",
     "notesPlaceholder": "أي شيء آخر يجب أن يعرفه فريقنا؟",
@@ -1100,6 +1099,7 @@
     "declineA11y": "ارفض الدعوة دي",
     "declineConfirmTitle": "هترفض الدعوة؟",
     "declineConfirmBody": "المنتج مش هيقدر يدعوك للدور ده تاني.",
+    "declineSuccess": "تم رفض الدعوة.",
     "errors": {
       "sendFailed": "تعذّر إرسال الدعوة.",
       "rolesLoad": "تعذّر تحميل أدوارك.",
@@ -1127,7 +1127,7 @@
     "alreadyRequested": "فيه طلب سيلف تيب مفتوح للتقديم ده بالفعل.",
     "status": {
       "REQUESTED": "مطلوب",
-      "SUBMITTED": "اتبعت",
+      "SUBMITTED": "تم التسليم",
       "DECLINED": "اعتذار",
       "CANCELLED": "اتلغى"
     },
@@ -1168,5 +1168,36 @@
     "ownProfileCta": "شارك ملفي الشخصي",
     "ownProfileA11y": "شارك لينك ملفك الشخصي",
     "talentMessage": "شوف {{name}} على ECC: {{url}}"
+  },
+  "roles": {
+    "errors": {
+      "title": "الدور غير متاح",
+      "body": "يمكن الدور ده اتقفل أو اتسحب. شوف الأدوار المفتوحة في تبويب الاستكشاف."
+    }
+  },
+  "talent": {
+    "categoriesLabel": "الفئات",
+    "skillsLabel": "المهارات"
+  },
+  "time": {
+    "justNow": "الآن",
+    "minutesAgo_zero": "قبل أقل من دقيقة",
+    "minutesAgo_one": "قبل دقيقة",
+    "minutesAgo_two": "قبل دقيقتين",
+    "minutesAgo_few": "قبل {{count}} دقائق",
+    "minutesAgo_many": "قبل {{count}} دقيقة",
+    "minutesAgo_other": "قبل {{count}} دقيقة",
+    "hoursAgo_zero": "قبل أقل من ساعة",
+    "hoursAgo_one": "قبل ساعة",
+    "hoursAgo_two": "قبل ساعتين",
+    "hoursAgo_few": "قبل {{count}} ساعات",
+    "hoursAgo_many": "قبل {{count}} ساعة",
+    "hoursAgo_other": "قبل {{count}} ساعة",
+    "daysAgo_zero": "قبل أقل من يوم",
+    "daysAgo_one": "قبل يوم",
+    "daysAgo_two": "قبل يومين",
+    "daysAgo_few": "قبل {{count}} أيام",
+    "daysAgo_many": "قبل {{count}} يوم",
+    "daysAgo_other": "قبل {{count}} يوم"
   }
 }
