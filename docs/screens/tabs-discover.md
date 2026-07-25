@@ -1,0 +1,34 @@
+# Discover (producer talent search)
+
+**Route:** `/(tabs)/discover` · **File:** `app/(tabs)/discover.tsx`
+**Who sees it:** signed-in producers only (tab hidden for talent; talent deep-links are bounced)
+
+## Purpose
+Producer-side talent browse: cursor-paginated list of talent profiles sorted by last-active, with a filter sheet. Gated server-side until the producer's first project is approved.
+
+## Entry points
+- "Discover" tab (producer tab bar)
+- Deep-link: a signed-in non-producer is redirected to `/` via `router.replace`
+
+## UI structure
+- Header: "Discover" (display) + "Browse talents on ECC." + "Filter" text button (shows " · N" active-filter count) + `NotificationBell`
+- Applied-filter chip row (each chip labeled "X ×"; tap removes that filter)
+- `FlatList` of `TalentRowCard` rows: `Avatar` (56, photo or initials), display name + "Verified" tag, rating line "★ 4.5 (12)" (hidden until first rating), meta line (up to 2 categories · age bucket · city/governorate · height), last-active line ("Active today" / "Active this week" / "Active this month" / "Inactive"), drill-in chevron
+- Owns `TalentSearchFilterSheet` modal (category, gender, governorate, age min/max, open-to-travel)
+
+## States
+- Loading/idle: centered spinner
+- Locked (403 code `PRODUCER_NOT_APPROVED_FOR_SEARCH`): "Talent search opens after your first project" + body + "Create a project" button → `/projects/new`
+- Error (first load only): "Could not load talents." + message + "Try again"
+- Empty: with filters — "No talents match these filters." + "Clear filters" ghost button; without — "No talent profiles yet." / "Check back as new talents join ECC."
+- Pull-to-refresh; footer spinner while paginating
+
+## Actions & navigation out
+- Refresh / paginate / filter → `searchTalent({ ...filters, cursor?, limit: 20 })` → `GET /v1/talents` (PRODUCER-gated)
+- Tap row → `/profiles/talent/[id]`
+- "Filter" → opens filter sheet; Apply resets list and refetches (previous results discarded)
+
+## Notes
+- Loading state is driven by `hasLoadedRef` (not `load.status`) in the focus effect to avoid a double-fetch re-fire loop on retry.
+- Unlike explore, `loadMore` appends without dedupe-by-id (only the cursor-match drop guard).
+- Locked state is detected via `ApiError.code`, so it renders an explanation instead of an error toast.

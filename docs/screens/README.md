@@ -1,0 +1,116 @@
+# ECC Mobile — Screen Map
+
+Every screen in the app, one doc per screen. Generated from code on 2026-07-25 (branch `feat/marketplace-upgrade`). Each doc covers: route, audience, purpose, entry points, UI structure, states, actions, and gotchas.
+
+## App flow at a glance
+
+```mermaid
+flowchart TD
+    Start([App launch]) --> Onb[entry-onboarding]
+    Onb --> Phone[auth-phone] --> Verify[auth-verify]
+    Verify --> RoleSplash[entry-role-splash] --> RoleSel[entry-role-select]
+    RoleSel -->|TALENT| TW[wizard-talent-onboarding] --> Tabs
+    RoleSel -->|PRODUCER| PW[wizard-producer-onboarding] --> Tabs
+
+    subgraph Tabs [Tab bar — role-gated]
+        Explore[tabs-explore]
+        Discover[tabs-discover<br/>producer only]
+        Apps[tabs-applications]
+        Msgs[tabs-messages]
+        Bkgs[tabs-bookings]
+        Projs[tabs-projects<br/>producer only]
+        Prof[tabs-profile]
+    end
+
+    Explore -->|open role| Role[detail-role]
+    Role -->|apply| Apps
+    Discover -->|open talent| TPub[profile-talent-public]
+    TPub -->|invite to apply| Apps
+
+    Projs --> PNew[project-new] --> PDetail[project-detail]
+    PDetail --> PRoles[project-roles] --> RB[project-role-builder]
+    PDetail --> PLog[project-logistics]
+    PDetail --> PRev[project-review]
+    PDetail --> PApps[project-applications] -->|open| AppDetail[detail-application]
+
+    AppDetail -->|shortlist| Thread[detail-thread]
+    AppDetail -->|request tape / book| Bkg[detail-booking]
+    Thread -->|offer card| Bkg
+    Apps -->|BOOKED row| Bkg
+    Bkg -->|complete| Rating[rating section on detail-booking]
+
+    Msgs --> Thread
+    Prof -->|edit| EditT[edit-talent-profile]
+    Prof -->|edit| EditP[edit-producer-profile]
+    Prof -->|verify| VerP[verify-producer]
+    Explore --> Notif[notifications] -->|deep link| AppDetail & Bkg & Role & Thread
+```
+
+## Index
+
+### Entry & auth
+| Doc | Route | Audience |
+|---|---|---|
+| [entry-onboarding](entry-onboarding.md) | `/onboarding` | signed-out |
+| [auth-phone](auth-phone.md) | `/auth/phone` | signed-out |
+| [auth-verify](auth-verify.md) | `/auth/verify` | signed-out |
+| [entry-role-splash](entry-role-splash.md) | `/role-splash` | new user |
+| [entry-role-select](entry-role-select.md) | `/role` | new user |
+| [wizard-talent-onboarding](wizard-talent-onboarding.md) | `/talent-onboarding` | new talent |
+| [wizard-producer-onboarding](wizard-producer-onboarding.md) | `/producer-onboarding` | new producer |
+
+### Tabs
+| Doc | Route | Audience |
+|---|---|---|
+| [tabs-layout](tabs-layout.md) | `/(tabs)` | all (role-gated tabs) |
+| [tabs-explore](tabs-explore.md) | `/(tabs)/explore` | both roles |
+| [tabs-discover](tabs-discover.md) | `/(tabs)/discover` | producer |
+| [tabs-applications](tabs-applications.md) | `/(tabs)/applications` | talent |
+| [tabs-messages](tabs-messages.md) | `/(tabs)/messages` | both roles |
+| [tabs-bookings](tabs-bookings.md) | `/(tabs)/bookings` | producer |
+| [tabs-projects](tabs-projects.md) | `/(tabs)/projects` | producer |
+| [tabs-profile](tabs-profile.md) | `/(tabs)/` (index) | both (renders per role) |
+
+### Detail & flow screens
+| Doc | Route | Audience |
+|---|---|---|
+| [detail-role](detail-role.md) | `/roles/[id]` | talent (apply) |
+| [detail-application](detail-application.md) | `/applications/[id]` | producer |
+| [detail-booking](detail-booking.md) | `/bookings/[id]` | both (role-aware) |
+| [detail-thread](detail-thread.md) | `/threads/[id]` | both participants |
+| [notifications](notifications.md) | `/notifications` | both roles |
+
+### Producer project pipeline
+| Doc | Route |
+|---|---|
+| [project-new](project-new.md) | `/projects/new` |
+| [project-detail](project-detail.md) | `/projects/[id]` |
+| [project-roles](project-roles.md) | `/projects/[id]/roles` |
+| [project-role-builder](project-role-builder.md) | `/projects/[id]/role-builder` |
+| [project-logistics](project-logistics.md) | `/projects/[id]/logistics` |
+| [project-review](project-review.md) | `/projects/[id]/review` |
+| [project-applications](project-applications.md) | `/projects/[id]/applications` |
+
+### Public profiles & editing
+| Doc | Route | Audience |
+|---|---|---|
+| [profile-talent-public](profile-talent-public.md) | `/profiles/talent/[id]` | both (invite CTA for producers) |
+| [profile-talent-credits](profile-talent-credits.md) | `/profiles/talent/[id]/credits` | both |
+| [profile-producer-public](profile-producer-public.md) | `/profiles/producer/[id]` | both |
+| [edit-talent-profile](edit-talent-profile.md) | `/profile-edit` | talent |
+| [edit-producer-profile](edit-producer-profile.md) | `/producer-profile-edit` | producer |
+| [verify-producer](verify-producer.md) | `/verify-producer` | producer |
+
+## Shared surfaces (not routes, but user-visible)
+
+Bottom sheets and overlays owned by screens above, documented inside them:
+ReportSheet (public profiles), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), TapeRequestSheet + TapeRequestCard (application detail / applications tab), BookConfirmSheet (application detail), ReasonSheet (booking detail), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
+
+## Conventions that apply everywhere
+
+- **Design system:** "Cinematic Gold" tokens (`src/design/tokens.ts`), light + dark first-class, glass surfaces.
+- **i18n:** every string via react-i18next, EN + AR (RTL) with CLDR Arabic plurals.
+- **Back navigation:** all detail screens use `safeBack()` (deep-link-safe fallbacks).
+- **Status colors:** single source `src/design/status-tones.ts` — declined-by-counterparty = danger, cancelled-by-requester = neutral.
+- **Lists:** FlatList + cursor pagination (PAGE_SIZE 20), pull-to-refresh, loading/empty/error-with-retry states.
+- **Feedback:** ToastProvider severities (success/info/warning/error); destructive confirms via sheet or Alert.
