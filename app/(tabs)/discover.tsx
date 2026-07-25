@@ -151,9 +151,15 @@ export default function DiscoverScreen() {
       });
       setLoad((prev) => {
         if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
+        // Append + dedupe by id — a refresh racing a page fetch (or a talent
+        // shifting pages as ranking changes) must not double-render.
+        const seen = new Set(prev.items.map((item) => item.id));
         return {
           status: 'ready',
-          items: [...prev.items, ...result.items],
+          items: [
+            ...prev.items,
+            ...result.items.filter((item) => !seen.has(item.id)),
+          ],
           nextCursor: result.nextCursor,
         };
       });

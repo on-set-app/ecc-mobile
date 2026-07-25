@@ -571,7 +571,7 @@
   "projects": {
     "header": "Casting",
     "title": "Your projects",
-    "newCta": "New +",
+    "newCta": "New",
     "status": {
       "DRAFT": "Draft",
       "PENDING_REVIEW": "In review",
@@ -907,6 +907,7 @@
     },
     "errors": {
       "load": "Couldn't load booking.",
+      "loadList": "Couldn't load your bookings.",
       "issueFailed": "Couldn't book this talent. Try again.",
       "acceptFailed": "Couldn't accept the booking. Try again.",
       "declineFailed": "Couldn't decline the booking. Try again.",

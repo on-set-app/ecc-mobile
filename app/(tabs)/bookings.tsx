@@ -107,7 +107,7 @@ function ProducerBookingsList() {
           const message =
             err instanceof ApiError
               ? err.message
-              : t('bookings.errors.load', {
+              : t('bookings.errors.loadList', {
                   defaultValue: 'Could not load bookings.',
                 });
           setLoad({ status: 'error', message });
