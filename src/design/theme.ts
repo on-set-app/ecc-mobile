@@ -30,7 +30,11 @@ export interface Theme {
   // Surfaces
   bg: string;
   surface: string;
+  /** Third neutral surface (segment tracks, meta chips, disabled buttons). */
+  chip: string;
+  /** @deprecated ON-SET is flat — resolves to `surface`. Use `surface`. */
   glass: string;
+  /** @deprecated resolves to `border`. Use `border`. */
   glassBorder: string;
   border: string;
 
@@ -39,10 +43,16 @@ export interface Theme {
   accentSoft: string;
   accentContrast: string;
 
-  // Status
+  // Status (strong color + Soft fill + Ink-on-Soft triplets)
   success: string;
+  successSoft: string;
+  successInk: string;
   warning: string;
+  warningSoft: string;
+  warningInk: string;
   danger: string;
+  /** Deadline/informational blue — the only blue in the app. */
+  info: string;
 
   // Casting-domain semantics
   verified: string;
@@ -74,6 +84,7 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       scheme,
       bg: color.bg[scheme],
       surface: color.surface[scheme],
+      chip: color.chip[scheme],
       glass: color.glass[scheme],
       glassBorder: color.glassBorder[scheme],
       border: color.border[scheme],
@@ -83,8 +94,13 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       accentContrast: color.accentContrast[scheme],
 
       success: color.success[scheme],
+      successSoft: color.successSoft[scheme],
+      successInk: color.successInk[scheme],
       warning: color.warning[scheme],
+      warningSoft: color.warningSoft[scheme],
+      warningInk: color.warningInk[scheme],
       danger: color.danger[scheme],
+      info: color.info[scheme],
 
       verified: color.verified[scheme],
       minor: color.minor[scheme],

@@ -1,22 +1,31 @@
 // =============================================================================
-// Cinematic Gold — Liquid Glass token system
+// ON-SET token system
 // -----------------------------------------------------------------------------
-// Brand thesis: Pharaonic brass + Hollywood film association on warm neutrals.
-// Every color has explicit light/dark variants so dark mode is a first-class
-// surface, not an inverted afterthought. All colors verified for AA contrast
-// against the surfaces they pair with (see scripts/check-contrast.ts).
+// Brand thesis (from the ON-SET design doc): "Red is gone. One calm violet
+// carries the interface and green is reserved for verification. Rounded
+// corners, softly shadowed cards, icons, and large targets — every screen has
+// a single clear goal."
+//
+// Flat, cool-neutral surfaces on a violet accent. Light is the default look;
+// dark is a first-class attribute-swap of the same variables. Every color has
+// explicit light/dark variants, AA-verified against the surfaces they pair
+// with (see scripts/check-contrast.ts).
+//
+// Migration note (2026-08): this file replaced the "Cinematic Gold — Liquid
+// Glass" system. Token NAMES were kept stable so consumers keep compiling;
+// `glass`, `glassBorder`, `blur`, and `role` tints are deprecated aliases
+// scheduled for removal once their call sites are swept.
 // =============================================================================
 
 const brand = {
-  // Saturated brass for light mode. Used as primary CTA, focus rings, active
-  // tab indicators. AA-safe with deep-ink (#1A1208) text.
-  goldLight: '#B8862C',
-  // Luminous gold for dark mode — higher luminance + saturation so it sings
-  // against near-black surfaces without losing AA against deep-ink text.
-  goldDark: '#D4A552',
-  // Deep warm ink — the only ink color used on accent fills in either scheme.
-  // AA against gold in both modes; warm-tinted so it harmonizes with the brand.
-  inkOnAccent: '#1A1208',
+  // Violet accent — CTAs, active tab, selected borders, own chat bubbles.
+  violetLight: '#5A4BF2',
+  // Lifted violet for dark mode. The doc's #7D71FF fails AA for white CTA
+  // text (3.70:1); deepened to #695CF7 (4.69:1 white, 4.02:1 on bg).
+  violetDark: '#695CF7',
+  // Ink on accent fills: white in BOTH schemes (violet carries white; the
+  // old gold carried dark ink — this flip is intentional and load-bearing).
+  onAccent: '#FFFFFF',
 } as const;
 
 export const color = {
@@ -24,170 +33,199 @@ export const color = {
   // Surfaces
   // ==========================================================================
   bg: {
-    // Warm cream off-white — slightly warmer than the previous #FAFAF7 to
-    // pair with the gold accent without fighting it.
-    light: '#FAF7F0',
-    // Warm near-black (not pure black) so gold gradients read as luminous.
-    dark: '#0B0907',
+    // Cool near-white canvas.
+    light: '#F5F6F9',
+    // Cool near-black (blue-shifted, not pure black).
+    dark: '#0F1116',
   },
   surface: {
-    light: '#FFFCF6',
-    dark: '#161310',
+    // Cards, inputs, sheets, keypad keys.
+    light: '#FFFFFF',
+    dark: '#181B23',
+  },
+  // Third neutral surface between bg and surface — segmented-control tracks,
+  // meta chips, disabled buttons, icon tiles. Load-bearing in the ON-SET
+  // component language; nothing may substitute accentSoft for it.
+  chip: {
+    light: '#F1F2F7',
+    dark: '#20242E',
   },
 
   // ==========================================================================
-  // Liquid Glass material
+  // DEPRECATED — Liquid Glass aliases
   // -----------------------------------------------------------------------
-  // Opacity dropped from 0.72/0.64 → 0.55/0.50 to let blur layering register.
-  // Tinted toward warm cream / warm ink so glass surfaces pick up the brand.
+  // ON-SET is flat: glass resolves to opaque surface, glassBorder to border.
+  // Kept only so Glass/GlassBar call sites render flat until swept away.
   // ==========================================================================
   glass: {
-    light: 'rgba(255, 248, 232, 0.55)',
-    dark: 'rgba(40, 32, 22, 0.50)',
+    light: '#FFFFFF',
+    dark: '#181B23',
   },
   glassBorder: {
-    light: 'rgba(26, 18, 8, 0.06)',
-    dark: 'rgba(255, 248, 232, 0.10)',
+    light: '#E8EAF0',
+    dark: '#252936',
   },
 
   // ==========================================================================
   // Text hierarchy
   // ==========================================================================
   text: {
-    // Deep warm ink ↔ warm cream — both AA against bg in their scheme.
-    primary: { light: '#1A1208', dark: '#FAF7F0' },
-    // Warm-shifted neutrals (not gray-blue) to harmonize with gold.
-    secondary: { light: '#5C5247', dark: '#9B9389' },
-    tertiary: { light: '#8A8377', dark: '#6E685D' },
+    primary: { light: '#14161C', dark: '#F4F5F8' },
+    secondary: { light: '#5B6172', dark: '#A2A8BA' },
+    tertiary: { light: '#6C7285', dark: '#71778A' },
   },
 
   border: {
-    light: 'rgba(26, 18, 8, 0.08)',
-    dark: 'rgba(255, 248, 232, 0.10)',
+    // Opaque hairlines (the old system used alpha borders; ON-SET is opaque).
+    light: '#E8EAF0',
+    dark: '#252936',
   },
 
   // ==========================================================================
-  // Brand accent (per-scheme luminance balance)
+  // Brand accent
   // ==========================================================================
-  accent: { light: brand.goldLight, dark: brand.goldDark },
-  // 10–14% halo for chip backgrounds, focus rings, hover states.
+  accent: { light: brand.violetLight, dark: brand.violetDark },
+  // Opaque violet tint — count badges, selected calendar day, soft banners.
   accentSoft: {
-    light: 'rgba(184, 134, 44, 0.10)',
-    dark: 'rgba(212, 165, 82, 0.14)',
+    light: '#EEECFF',
+    dark: '#241F47',
   },
-  // Text/icon color on accent-filled surfaces — deep ink in both schemes.
-  // AA against goldLight (5.8:1) and AAA against goldDark (8.5:1).
+  // White on violet in both schemes (AA: 5.9:1 light, 4.8:1 dark).
   accentContrast: {
-    light: brand.inkOnAccent,
-    dark: brand.inkOnAccent,
+    light: brand.onAccent,
+    dark: brand.onAccent,
   },
 
   // ==========================================================================
-  // Status colors (per-scheme)
+  // Status colors
   // -----------------------------------------------------------------------
-  // Each value AA against bg in its scheme. Danger shifted toward redder hue
-  // (#C53030 vs old #B91C1C) to separate clearly from gold accent.
+  // ON-SET pattern: each status is a triplet — a strong color for icons/dots,
+  // an opaque *Soft fill, and an *Ink text color that stays AA on its Soft.
+  // Green is reserved for verification/confirmed. In dark mode ok and okInk
+  // deliberately collapse to the same value (prototype parity).
   // ==========================================================================
   success: {
-    light: '#0F766E',
-    dark: '#3DD9CB',
+    // The doc's #12B076 fails AA-large on bg (2.59:1); deepened to #0D9A65
+    // (3.33:1). Text on soft fills must use successInk, never this.
+    light: '#0D9A65',
+    dark: '#2BC78C',
+  },
+  successSoft: {
+    light: '#E3F7EE',
+    dark: '#12312A',
+  },
+  successInk: {
+    light: '#0B7A52',
+    dark: '#2BC78C',
   },
   warning: {
-    light: '#B45309',
-    dark: '#FB923C',
+    // The amber "ink" doubles as the strong color — the prototype has no
+    // separate strong amber.
+    light: '#8F5400',
+    dark: '#F0B45C',
+  },
+  warningSoft: {
+    light: '#FFF3E6',
+    dark: '#33260F',
+  },
+  warningInk: {
+    light: '#8F5400',
+    dark: '#F0B45C',
   },
   danger: {
+    // Kept AA-safe for text (prototype's #E05252 is a dot color, not text).
     light: '#C53030',
     dark: '#F87171',
+  },
+  // Deadline / informational blue — calendar deadline events, active-booking
+  // lifecycle. The only blue in the app; not theme-switched in the prototype.
+  info: {
+    light: '#4787E6',
+    dark: '#4787E6',
   },
 
   // ==========================================================================
   // Casting-domain semantics
   // -----------------------------------------------------------------------
-  // Reserved tokens for the moats called out in the strategy doc. Wired now
-  // so screen code can reference them directly when the features ship,
-  // instead of reinventing per-screen.
+  // Remapped onto the ON-SET families: verification is green (the reserved
+  // meaning of green), minor flags are amber advisories, seasonal highlights
+  // ride the accent, booking states map to status families.
   // ==========================================================================
 
-  // Producer trust badge — emerald, distinct from generic success teal.
+  // Talent/producer verification — success family (green = verification).
   verified: {
-    light: '#2D7A4F',
-    dark: '#5DBC85',
+    light: '#0B7A52',
+    dark: '#2BC78C',
   },
 
-  // Under-18 talent flag — burnt sienna, softer than warning amber so it
-  // reads as "advisory" not "error".
+  // Under-18 flag — amber advisory (warning family).
   minor: {
-    light: '#7C2D12',
-    dark: '#FB923C',
+    light: '#8F5400',
+    dark: '#F0B45C',
   },
 
-  // Ramadan musalsalat / seasonal-cycle highlight — crescent-purple,
-  // distinct from any other domain color.
+  // Seasonal-cycle highlight (Ramadan casting season) — accent family.
   seasonHighlight: {
-    light: '#6B2D5C',
-    dark: '#C084FC',
+    light: brand.violetLight,
+    dark: brand.violetDark,
   },
 
-  // Booking lifecycle states — each phase visually distinguishable.
+  // Booking lifecycle states.
   booking: {
-    pending: { light: '#A16207', dark: '#FBBF24' },     // amber
-    active: { light: '#1F4E89', dark: '#5B8DC9' },      // lapis (distinct from accent)
-    completed: { light: '#0F766E', dark: '#3DD9CB' },   // teal (matches success)
-    disputed: { light: '#C53030', dark: '#F87171' },    // red (matches danger)
+    pending: { light: '#8F5400', dark: '#F0B45C' },   // amber (warning family)
+    active: { light: '#4787E6', dark: '#4787E6' },    // info blue
+    completed: { light: '#0D9A65', dark: '#2BC78C' }, // success
+    disputed: { light: '#C53030', dark: '#F87171' },  // danger
   },
+
+  // Camera recording — shutter, REC pill. Scheme-independent by design and
+  // the ONLY sanctioned red fill in the app ("red is gone" except recording).
+  recording: '#EF4444',
 
   // ==========================================================================
   // On-media overlays
   // -----------------------------------------------------------------------
-  // Scheme-INDEPENDENT by design: content rendered on top of photos/video
-  // sits on the media's own pixels, not the app background, so these do NOT
-  // flip with the color scheme. Media overlays always pair a dark scrim
-  // with light ink regardless of light/dark mode.
+  // Scheme-INDEPENDENT: content over photos/video sits on the media's own
+  // pixels. Scrims are cool-ink based to match the new neutrals.
   // ==========================================================================
   onMedia: {
-    // Full-strength text/icons over a scrimmed photo.
     primary: '#FFFFFF',
-    // Secondary ink over media — counts, captions.
     secondary: 'rgba(255, 255, 255, 0.85)',
-    // Faint structural elements over media — empty rating stars, dividers.
     faint: 'rgba(255, 255, 255, 0.35)',
   },
-  // Black overlay family for darkening media beneath onMedia ink. Warm-ink
-  // based (#1A1208) so scrims harmonize with the brand's warm neutrals.
-  // Scheme-independent for the same reason as onMedia.
   scrim: {
-    soft: 'rgba(26, 18, 8, 0.30)',
-    strong: 'rgba(26, 18, 8, 0.45)',
+    soft: 'rgba(10, 12, 16, 0.30)',
+    strong: 'rgba(10, 12, 16, 0.45)',
+    // Recorder overlay pill (REC/Ready) — heavier so white ink stays legible
+    // over any camera frame.
+    overlay: 'rgba(10, 12, 16, 0.62)',
   },
 
   // ==========================================================================
   // Shadows (per-scheme)
   // -----------------------------------------------------------------------
-  // Light mode: warm-ink low-opacity. Dark mode: pure black higher-opacity
-  // (since shadows must define edges against a near-black background).
-  // The previous single-value shadow rendered invisible in dark mode.
+  // ON-SET's ambient two-layer shadow, expressed as per-scheme colors the
+  // existing components consume. Light: cool-ink at low opacity; dark: black
+  // at high opacity so edges register on near-black.
   // ==========================================================================
   shadow: {
-    sm: { light: 'rgba(26, 18, 8, 0.04)', dark: 'rgba(0, 0, 0, 0.40)' },
-    md: { light: 'rgba(26, 18, 8, 0.08)', dark: 'rgba(0, 0, 0, 0.50)' },
-    lg: { light: 'rgba(26, 18, 8, 0.12)', dark: 'rgba(0, 0, 0, 0.60)' },
+    sm: { light: 'rgba(20, 22, 28, 0.05)', dark: 'rgba(0, 0, 0, 0.35)' },
+    md: { light: 'rgba(20, 22, 28, 0.08)', dark: 'rgba(0, 0, 0, 0.45)' },
+    lg: { light: 'rgba(20, 22, 28, 0.12)', dark: 'rgba(0, 0, 0, 0.55)' },
   },
 
   // ==========================================================================
-  // Role-mode tinting (reserved)
+  // DEPRECATED — role-mode tinting
   // -----------------------------------------------------------------------
-  // Subtle 4–6% wash applied to role-themed surfaces (tab bar accent,
-  // role-specific cards). Keeps a single brand accent (gold) while letting
-  // talent vs producer surfaces feel subtly distinct.
+  // ON-SET has zero role differentiation; one violet carries both roles.
+  // Neutralized to a faint accent wash to keep call sites compiling.
   // ==========================================================================
   role: {
     talent: {
-      tint: { light: 'rgba(184, 134, 44, 0.04)', dark: 'rgba(212, 165, 82, 0.06)' },
+      tint: { light: 'rgba(90, 75, 242, 0.03)', dark: 'rgba(105, 92, 247, 0.05)' },
     },
     producer: {
-      // Cool teal-petrol — complementary to gold without competing.
-      tint: { light: 'rgba(42, 95, 95, 0.04)', dark: 'rgba(95, 175, 175, 0.06)' },
+      tint: { light: 'rgba(90, 75, 242, 0.03)', dark: 'rgba(105, 92, 247, 0.05)' },
     },
   },
 } as const;
@@ -195,14 +233,17 @@ export const color = {
 // =============================================================================
 // Typography
 // -----------------------------------------------------------------------------
-// Genuine size contrast between hero ↔ body. Display (48) and DisplayLg (64)
-// are reserved for the single hero moment per screen. h1 (32) for screen
-// titles. Everything below stays modest so the hero earns attention.
+// ON-SET is small and dense: nothing inside the app exceeds ~28px. The old
+// hero scale (64/48) is gone; variant NAMES survive with compressed values so
+// screens keep compiling and re-rank automatically.
 // =============================================================================
 // Cairo is a Google Font that ships full Latin + Arabic glyphs in a single
-// typeface. We use it for both locales to guarantee identical letter spacing,
-// line height, and weight rendering across EN and AR — eliminating the
-// font-mismatch baseline drift that hit us on the phone screen.
+// typeface. We use it for BOTH locales to guarantee identical letter spacing,
+// line height, and weight rendering across EN and AR — eliminating font-
+// mismatch baseline drift. (The ON-SET doc pairs Plus Jakarta Sans with Cairo
+// keyed by direction; we deliberately keep Cairo-for-both — the app is
+// Arabic-first and dual-font reintroduces the drift bug. Flagged in the
+// redesign master plan §3.)
 //
 // On iOS each weight is a separate asset (Cairo_400Regular, Cairo_500Medium,
 // Cairo_600SemiBold, Cairo_700Bold). On Android the system can resolve weights
@@ -221,28 +262,26 @@ export const typography = {
   en: { family: 'Cairo', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },
   // Cairo has notably tall ascenders + extended Arabic glyphs (نقاط above
   // letters like ت / ث / ن). RN's text-box uses lineHeight to bound
-  // rendering; if lineHeight ≤ fontSize * ~1.18, those ascenders clip at
-  // the top in BOTH languages (the user reported "Mario Sobny" cut at the
-  // top, and the same applies to AR ascenders).
+  // rendering; if lineHeight ≤ fontSize * ~1.18, those ascenders clip.
   //
-  // Cairo-safe minimums:
+  // Cairo-safe minimums (unchanged from the previous system):
   //   - Headings   ≥ 1.25 × fontSize
   //   - Body+below ≥ 1.40 × fontSize
-  // We also pad headings slightly more so dense Arabic compositions don't
-  // visually collide with the next line.
   scale: {
-    // Hero — for emotional or identity-forming moments only (role splash, profile name).
-    displayLg: { size: 64, lineHeight: 80, letterSpacing: -2.0, weight: '700' as const },
-    // Confident screen-level header — onboarding slides, primary CTAs context.
-    display: { size: 48, lineHeight: 60, letterSpacing: -1.4, weight: '700' as const },
-    // Section heads when needed — kept slightly smaller than display to preserve hierarchy.
-    h1: { size: 32, lineHeight: 42, letterSpacing: -0.8, weight: '600' as const },
-    h2: { size: 22, lineHeight: 30, letterSpacing: -0.4, weight: '600' as const },
-    h3: { size: 18, lineHeight: 26, letterSpacing: -0.2, weight: '600' as const },
-    body: { size: 16, lineHeight: 24, letterSpacing: 0.0, weight: '400' as const },
-    bodySm: { size: 14, lineHeight: 22, letterSpacing: 0.0, weight: '400' as const },
-    label: { size: 13, lineHeight: 20, letterSpacing: 0.2, weight: '500' as const },
-    caption: { size: 12, lineHeight: 18, letterSpacing: 0.2, weight: '500' as const },
+    // Screen-level titles ("Create your account") — the largest in-app size.
+    displayLg: { size: 28, lineHeight: 36, letterSpacing: -0.5, weight: '700' as const },
+    // Secondary screen titles / OTP digits scale.
+    display: { size: 24, lineHeight: 31, letterSpacing: -0.4, weight: '700' as const },
+    // Section heads.
+    h1: { size: 22, lineHeight: 28, letterSpacing: -0.3, weight: '600' as const },
+    // Card titles.
+    h2: { size: 17, lineHeight: 22, letterSpacing: -0.2, weight: '600' as const },
+    // Sub-card titles / list-row titles.
+    h3: { size: 15, lineHeight: 20, letterSpacing: -0.1, weight: '600' as const },
+    body: { size: 14, lineHeight: 20, letterSpacing: 0.0, weight: '400' as const },
+    bodySm: { size: 12.5, lineHeight: 18, letterSpacing: 0.0, weight: '400' as const },
+    label: { size: 11.5, lineHeight: 17, letterSpacing: 0.2, weight: '500' as const },
+    caption: { size: 10.5, lineHeight: 15, letterSpacing: 0.2, weight: '500' as const },
   },
 } as const;
 
@@ -262,9 +301,14 @@ export const space = {
   16: 64,
 } as const;
 
-export const radius = { xs: 6, sm: 10, md: 14, lg: 18, xl: 24, pill: 999 } as const;
+// ON-SET radius language: 999 pills everywhere, 8 checkboxes, 12 small
+// surfaces, 16 inputs/dialogs/CTA-48, 20 list cards/sheet tops, 22 hero cards.
+export const radius = { xs: 8, sm: 12, md: 16, lg: 20, xl: 22, pill: 999 } as const;
 
-export const blur = { sm: 14, md: 22, lg: 32 } as const;
+// DEPRECATED — ON-SET is flat; blur survives only on the camera-recorder
+// overlay pill, which owns its own constant. Zeroed so remaining BlurView
+// call sites render as plain views until swept.
+export const blur = { sm: 0, md: 0, lg: 0 } as const;
 
 export const motion = {
   // `instant` is for press-feedback (press-in scale/opacity) where anything

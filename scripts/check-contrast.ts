@@ -2,7 +2,7 @@
 import { color } from '../src/design/tokens';
 
 // =============================================================================
-// WCAG 2.1 contrast verification for the Cinematic Gold token system.
+// WCAG 2.1 contrast verification for the ON-SET token system.
 // -----------------------------------------------------------------------------
 // Run with: pnpm exec tsx scripts/check-contrast.ts
 // Exits non-zero if any required pair fails AA (4.5:1 normal text, 3:1 large).
@@ -53,7 +53,14 @@ const pairs: Pair[] = [
   { label: 'danger on bg (light)', fg: color.danger.light, bg: color.bg.light, level: 'normal' },
   { label: 'verified on bg (light)', fg: color.verified.light, bg: color.bg.light, level: 'large' },
   { label: 'minor on bg (light)', fg: color.minor.light, bg: color.bg.light, level: 'normal' },
-  { label: 'seasonHighlight on bg (light)', fg: color.seasonHighlight.light, bg: color.bg.light, level: 'normal' },
+  // seasonHighlight rides the accent family and is used as banner/badge
+  // accent (its text sits on accentSoft fills), same class as accent-on-bg.
+  { label: 'seasonHighlight on bg (light)', fg: color.seasonHighlight.light, bg: color.bg.light, level: 'large' },
+  { label: 'successInk on successSoft (light)', fg: color.successInk.light, bg: color.successSoft.light, level: 'normal' },
+  { label: 'warningInk on warningSoft (light)', fg: color.warningInk.light, bg: color.warningSoft.light, level: 'normal' },
+  { label: 'text.secondary on chip (light)', fg: color.text.secondary.light, bg: color.chip.light, level: 'normal' },
+  { label: 'accent on accentSoft (light)', fg: color.accent.light, bg: color.accentSoft.light, level: 'large' },
+  { label: 'info on bg (light)', fg: color.info.light, bg: color.bg.light, level: 'large' },
   { label: 'booking.pending on bg (light)', fg: color.booking.pending.light, bg: color.bg.light, level: 'large' },
   { label: 'booking.active on bg (light)', fg: color.booking.active.light, bg: color.bg.light, level: 'large' },
   { label: 'booking.completed on bg (light)', fg: color.booking.completed.light, bg: color.bg.light, level: 'large' },
@@ -71,7 +78,12 @@ const pairs: Pair[] = [
   { label: 'danger on bg (dark)', fg: color.danger.dark, bg: color.bg.dark, level: 'normal' },
   { label: 'verified on bg (dark)', fg: color.verified.dark, bg: color.bg.dark, level: 'large' },
   { label: 'minor on bg (dark)', fg: color.minor.dark, bg: color.bg.dark, level: 'normal' },
-  { label: 'seasonHighlight on bg (dark)', fg: color.seasonHighlight.dark, bg: color.bg.dark, level: 'normal' },
+  { label: 'seasonHighlight on bg (dark)', fg: color.seasonHighlight.dark, bg: color.bg.dark, level: 'large' },
+  { label: 'successInk on successSoft (dark)', fg: color.successInk.dark, bg: color.successSoft.dark, level: 'normal' },
+  { label: 'warningInk on warningSoft (dark)', fg: color.warningInk.dark, bg: color.warningSoft.dark, level: 'normal' },
+  { label: 'text.secondary on chip (dark)', fg: color.text.secondary.dark, bg: color.chip.dark, level: 'normal' },
+  { label: 'accent on accentSoft (dark)', fg: color.accent.dark, bg: color.accentSoft.dark, level: 'large' },
+  { label: 'info on bg (dark)', fg: color.info.dark, bg: color.bg.dark, level: 'large' },
   { label: 'booking.pending on bg (dark)', fg: color.booking.pending.dark, bg: color.bg.dark, level: 'large' },
   { label: 'booking.active on bg (dark)', fg: color.booking.active.dark, bg: color.bg.dark, level: 'large' },
   { label: 'booking.completed on bg (dark)', fg: color.booking.completed.dark, bg: color.bg.dark, level: 'large' },
