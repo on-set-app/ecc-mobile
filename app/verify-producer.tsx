@@ -8,10 +8,10 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  GlassBackdrop,
   Input,
   OptionRow,
   Stack,
@@ -93,7 +93,8 @@ export default function VerifyProducerScreen() {
   };
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       {/* Top bar — Cancel left, screen title centered. */}
       <View
         style={{
@@ -194,6 +195,7 @@ export default function VerifyProducerScreen() {
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }

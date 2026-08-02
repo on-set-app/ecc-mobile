@@ -9,11 +9,11 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   Chip,
-  GlassBackdrop,
   Input,
   Segment,
   Stack,
@@ -330,16 +330,17 @@ export default function RoleBuilderScreen() {
   // ---------------------------------------------------------------------------
   if (loading) {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       {/* Header sliver — modals don't show step counter, just title + cancel */}
       <View
         style={{
@@ -614,7 +615,8 @@ export default function RoleBuilderScreen() {
           onPress={onSubmit}
         />
       </View>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 

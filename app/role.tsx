@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, GlassBackdrop, GlassSurface, Stack, Text, useToast } from '@/src/design/components';
+import { Button, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -61,7 +62,8 @@ export default function RoleScreen() {
   };
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <View style={{ flex: 1, paddingHorizontal: space[5], paddingTop: space[6] }}>
         <Stack gap={3}>
           <Text variant="display" tone="primary">
@@ -105,7 +107,8 @@ export default function RoleScreen() {
           onPress={onContinue}
         />
       </View>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -136,14 +139,14 @@ function RoleCard({
 
   return (
     <Animated.View style={[style, { opacity: disabled ? 0.55 : 1 }]}>
-      <GlassSurface
-        radiusKey="xl"
-        intensity="md"
-        tintStrength={selected ? 'strong' : 'medium'}
-        sheen
-        bordered
-        accentGlow={selected}
-        style={selected ? { borderColor: theme.accent, borderWidth: 1 } : undefined}
+      <View
+        style={{
+          backgroundColor: theme.surface,
+          borderRadius: radius.xl,
+          borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth,
+          borderColor: selected ? theme.accent : theme.border,
+          overflow: 'hidden',
+        }}
       >
         <Pressable
           accessibilityRole="button"
@@ -189,7 +192,7 @@ function RoleCard({
             </Text>
           </View>
         </Pressable>
-      </GlassSurface>
+      </View>
     </Animated.View>
   );
 }

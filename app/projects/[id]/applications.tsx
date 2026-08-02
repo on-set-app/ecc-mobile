@@ -8,12 +8,12 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   Button,
   DrillInIcon,
-  GlassBackdrop,
   Segment,
   Stack,
   Surface,
@@ -129,7 +129,8 @@ export default function ProjectApplicationsScreen() {
   void formatZodIssues;
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <View
         style={{
           flexDirection: 'row',
@@ -212,7 +213,8 @@ export default function ProjectApplicationsScreen() {
           </Stack>
         )}
       </ScrollView>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 

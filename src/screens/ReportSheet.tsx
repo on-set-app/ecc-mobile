@@ -20,7 +20,7 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { color, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { submitReport } from '@/src/lib/report-client';
 import {
@@ -110,7 +110,7 @@ export function ReportSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         {/* Scrim — tapping outside the sheet dismisses (locked while submitting). */}
         <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
           onPress={handleClose}
           disabled={busy}
           accessibilityRole="button"
@@ -125,7 +125,10 @@ export function ReportSheet({
             padding={5}
             radiusKey="lg"
             variant="solid"
+            bordered={false}
             style={{
+              borderBottomLeftRadius: 0,
+              borderBottomRightRadius: 0,
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}
           >

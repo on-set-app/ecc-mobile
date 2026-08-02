@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { Button, GlassBackdrop, Text } from '@/src/design/components';
+import { Button, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -91,17 +91,17 @@ export default function TalentPublicProfileScreen() {
 
   if (load.status === 'loading') {
     return (
-      <GlassBackdrop>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
   if (load.status === 'error') {
     return (
-      <GlassBackdrop>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View
           style={{
             flex: 1,
@@ -114,7 +114,7 @@ export default function TalentPublicProfileScreen() {
             {load.message}
           </Text>
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 

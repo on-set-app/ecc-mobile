@@ -11,12 +11,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   DrillInIcon,
-  GlassBackdrop,
-  GlassSurface,
   Stack,
   Surface,
   Tag,
@@ -25,7 +24,7 @@ import {
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
-import { cairoFontByWeight, radius, space, typography } from '@/src/design/tokens';
+import { cairoFontByWeight, color, radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { applyToRole } from '@/src/lib/application-client';
 import { safeBack } from '@/src/lib/safe-back';
@@ -130,17 +129,17 @@ export default function RoleDetailScreen() {
 
   if (load.status === 'loading') {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
   if (load.status === 'error') {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View
           style={{
             flex: 1,
@@ -164,7 +163,7 @@ export default function RoleDetailScreen() {
             />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
@@ -177,7 +176,8 @@ export default function RoleDetailScreen() {
   const isOpen = true;
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <View
         style={{
           flexDirection: 'row',
@@ -311,12 +311,13 @@ export default function RoleDetailScreen() {
         submitting={submitting}
         onSubmit={onSubmit}
       />
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
 // =============================================================================
-// ApplySheet — bottom-anchored modal, Liquid Glass, optional cover note.
+// ApplySheet — bottom-anchored modal, flat ON-SET sheet, optional cover note.
 // =============================================================================
 function ApplySheet({
   visible,
@@ -359,25 +360,32 @@ function ApplySheet({
           style={{
             flex: 1,
             justifyContent: 'flex-end',
-            backgroundColor: 'rgba(0,0,0,0.5)',
+            backgroundColor: color.scrim.strong,
           }}
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
             style={{ backgroundColor: 'transparent' }}
           >
-            <GlassSurface
-              radiusKey="lg"
-              intensity="lg"
-              tintStrength="strong"
-              sheen
-              bordered
+            <View
               style={{
-                borderBottomLeftRadius: 0,
-                borderBottomRightRadius: 0,
+                backgroundColor: theme.surface,
+                borderTopLeftRadius: radius.lg,
+                borderTopRightRadius: radius.lg,
                 paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
               }}
             >
+              {/* Grabber */}
+              <View
+                style={{
+                  alignSelf: 'center',
+                  width: 36,
+                  height: 4,
+                  borderRadius: radius.pill,
+                  backgroundColor: theme.border,
+                  marginTop: space[2],
+                }}
+              />
               <ScrollView
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{
@@ -457,7 +465,7 @@ function ApplySheet({
                   />
                 </Stack>
               </ScrollView>
-            </GlassSurface>
+            </View>
           </Pressable>
         </Pressable>
       </KeyboardAvoidingView>

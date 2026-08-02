@@ -5,12 +5,12 @@ import {
   FlatList,
   I18nManager,
   Pressable,
-  SafeAreaView,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ViewToken,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -20,7 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 
-import { Button, GlassBackdrop, Stack, Text } from '@/src/design/components';
+import { Button, Stack, Text } from '@/src/design/components';
 import {
   OnboardingArt,
   type OnboardingArtKind,
@@ -80,7 +80,7 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <GlassBackdrop intensity="warm">
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
         <View
           style={{
@@ -142,7 +142,7 @@ export default function OnboardingScreen() {
           </Pressable>
         </View>
       </SafeAreaView>
-    </GlassBackdrop>
+    </View>
   );
 }
 

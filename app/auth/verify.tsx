@@ -19,8 +19,9 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, GlassBackdrop, Stack, Text, useToast } from '@/src/design/components';
+import { Button, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme, type Theme } from '@/src/design/theme';
 import { radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -136,7 +137,8 @@ export default function VerifyScreen() {
   const displayPhone = phone ?? '';
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -262,7 +264,8 @@ export default function VerifyScreen() {
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 

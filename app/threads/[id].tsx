@@ -13,6 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   interpolate,
@@ -29,8 +30,6 @@ import {
   BookingOfferCard,
   Button,
   DrillInIcon,
-  GlassBackdrop,
-  GlassSurface,
   Input,
   Stack,
   Surface,
@@ -39,7 +38,7 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -293,17 +292,17 @@ export default function ThreadDetailScreen() {
 
   if (threadLoad.status === 'loading') {
     return (
-      <GlassBackdrop>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
   if (threadLoad.status === 'error') {
     return (
-      <GlassBackdrop>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View
           style={{
             flex: 1,
@@ -324,7 +323,7 @@ export default function ThreadDetailScreen() {
             />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
@@ -436,7 +435,8 @@ export default function ThreadDetailScreen() {
   };
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <ThreadHeader
         thread={thread}
         lang={lang}
@@ -598,7 +598,8 @@ export default function ThreadDetailScreen() {
         onClose={() => setOfferSheetOpen(false)}
         onConfirm={handleSendOffer}
       />
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -648,8 +649,8 @@ function ThreadHeader({
           paddingHorizontal: space[5],
           paddingTop: space[2],
           paddingBottom: space[3],
-          // No solid background — the GlassBackdrop's ambient gold wash
-          // shows through, keeping the header tonally aligned with the
+          // No solid background — the flat theme.bg canvas shows
+          // through, keeping the header tonally aligned with the
           // rest of the screen instead of stamping a hard rectangle.
           // The fade-in hairline below is enough to separate it from
           // the chat list when scrolled.
@@ -669,7 +670,7 @@ function ThreadHeader({
             right: 0,
             bottom: 0,
             height: StyleSheet.hairlineWidth,
-            backgroundColor: theme.glassBorder,
+            backgroundColor: theme.border,
           },
           lineStyle,
         ]}
@@ -727,9 +728,9 @@ function ThreadHeader({
 }
 
 // =============================================================================
-// MessageBubble — single bubble. Outgoing = solid gold + asymmetric corner
+// MessageBubble — single bubble. Outgoing = solid accent + asymmetric corner
 // (iMessage-style tail-corner clipped to radius.xs); incoming = solid surface
-// + mirrored asymmetric corner; SYSTEM = quiet glass pill + slim gold
+// + mirrored asymmetric corner; SYSTEM = quiet chip pill + slim accent
 // underline.
 //
 // New bubbles slide in from below + fade up over 280ms via Reanimated.
@@ -798,14 +799,14 @@ function MessageBubble({
           animatedStyle,
         ]}
       >
-        <GlassSurface
-          radiusKey="pill"
-          intensity="sm"
-          tintStrength="soft"
-          bordered={false}
-          sheen={false}
-          padding={2}
-          style={{ paddingHorizontal: space[4], maxWidth: '88%' }}
+        <View
+          style={{
+            backgroundColor: theme.chip,
+            borderRadius: radius.pill,
+            paddingVertical: space[2],
+            paddingHorizontal: space[4],
+            maxWidth: '88%',
+          }}
         >
           <Text
             variant="caption"
@@ -816,8 +817,8 @@ function MessageBubble({
           >
             {message.body}
           </Text>
-        </GlassSurface>
-        {/* Slim gold underline reinforces "platform event" without italic */}
+        </View>
+        {/* Slim accent underline reinforces "platform event" without italic */}
         <View
           style={{
             width: 28,
@@ -867,8 +868,8 @@ function MessageBubble({
             paddingHorizontal: space[4],
             paddingVertical: space[3],
             borderWidth: isMine ? 0 : StyleSheet.hairlineWidth,
-            borderColor: theme.glassBorder,
-            // Soft drop shadow on outgoing only — gives the gold weight
+            borderColor: theme.border,
+            // Soft drop shadow on outgoing only — gives the accent weight
             ...(isMine
               ? {
                   shadowColor: '#000',
@@ -921,10 +922,10 @@ function MessageBubble({
 // =============================================================================
 // Composer — Sprint 6 polish.
 // -----------------------------------------------------------------------------
-// Glass-backed pill floating above the message list. Transparent TextInput
-// sits inside the glass surface — no inner border to compete with the
-// blur. Send button is a 40pt circular gold pill with an SVG paper-plane
-// glyph; states: disabled (50% opacity), ready (full gold + press scale),
+// Flat surface pill floating above the message list. Transparent TextInput
+// sits inside the pill — no inner border to compete with the hairline.
+// Send button is a 40pt circular accent pill with an SVG paper-plane
+// glyph; states: disabled (50% opacity), ready (full accent + press scale),
 // sending (greyed during the network call).
 // =============================================================================
 
@@ -955,17 +956,16 @@ function Composer({
         paddingBottom: space[3],
       }}
     >
-      <GlassSurface
-        radiusKey="xl"
-        intensity="md"
-        tintStrength="medium"
-        bordered
-        sheen={false}
+      <View
+        style={{
+          backgroundColor: theme.surface,
+          borderRadius: radius.xl,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: theme.border,
+        }}
       >
-        {/* Row lives INSIDE GlassSurface as children — GlassSurface
-            wraps children in its own padding View, so we can't put the
-            row layout on the outer style. Center-align so the input and
-            send button sit on the same baseline. */}
+        {/* Center-align so the input and send button sit on the same
+            baseline. */}
         <View
           style={{
             flexDirection: 'row',
@@ -998,13 +998,13 @@ function Composer({
           />
           <SendButton onPress={onSend} canSend={canSend} sending={sending} />
         </View>
-      </GlassSurface>
+      </View>
     </View>
   );
 }
 
 // =============================================================================
-// SendButton — 40pt circular gold pill with SVG paper-plane glyph.
+// SendButton — 40pt circular accent pill with SVG paper-plane glyph.
 // =============================================================================
 function SendButton({
   onPress,
@@ -1020,7 +1020,8 @@ function SendButton({
   // Mirror the paper-plane in RTL so it points in the sending direction —
   // same scaleX-flip pattern as DrillInIcon.
   const isRtl = i18n.language === 'ar';
-  const bgColor = canSend ? theme.accent : theme.surface;
+  // ON-SET disabled state: chip fill + tertiary ink (no opacity dimming).
+  const bgColor = canSend ? theme.accent : theme.chip;
   const iconColor = canSend ? theme.accentContrast : theme.text.tertiary;
   return (
     <Pressable
@@ -1036,7 +1037,6 @@ function SendButton({
         backgroundColor: bgColor,
         justifyContent: 'center',
         alignItems: 'center',
-        opacity: canSend ? 1 : 0.55,
         transform: [{ scale: pressed && canSend ? 0.94 : 1 }],
         ...(canSend
           ? {
@@ -1079,6 +1079,24 @@ function SendButton({
 // Suppress unused import warning when useMemo isn't currently called —
 // it's reserved for upcoming sticky-header scroll fade work.
 void useMemo;
+
+// Shared ON-SET sheet grabber — 36×4 pill in the hairline color, centered
+// above the sheet content.
+function SheetGrabber() {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        alignSelf: 'center',
+        width: 36,
+        height: 4,
+        borderRadius: radius.pill,
+        backgroundColor: theme.border,
+        marginBottom: space[3],
+      }}
+    />
+  );
+}
 
 // =============================================================================
 // BookingReasonSheet — reason-capture modal for decline / cancel.
@@ -1129,7 +1147,7 @@ function BookingReasonSheet({
             bottom-sheet behavior). Blocked while a mutation is in
             flight so the sheet can't vanish mid-request. */}
         <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
           onPress={() => {
             if (busy) return;
             setReason('');
@@ -1145,10 +1163,14 @@ function BookingReasonSheet({
             padding={5}
             radiusKey="lg"
             variant="solid"
+            bordered={false}
             style={{
+              borderBottomLeftRadius: 0,
+              borderBottomRightRadius: 0,
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}
           >
+            <SheetGrabber />
             <ScrollView keyboardShouldPersistTaps="handled">
               <Stack gap={4}>
                 <Text variant="h2" tone="primary">
@@ -1243,7 +1265,7 @@ function SendOfferSheet({
       >
         {/* Scrim — tap outside to dismiss, blocked while sending. */}
         <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
           onPress={() => {
             if (busy) return;
             setNote('');
@@ -1259,10 +1281,14 @@ function SendOfferSheet({
             padding={5}
             radiusKey="lg"
             variant="solid"
+            bordered={false}
             style={{
+              borderBottomLeftRadius: 0,
+              borderBottomRightRadius: 0,
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}
           >
+            <SheetGrabber />
             <ScrollView keyboardShouldPersistTaps="handled">
               <Stack gap={4}>
                 <Stack gap={1}>

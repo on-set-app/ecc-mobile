@@ -8,11 +8,11 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   Chip,
-  GlassBackdrop,
   Input,
   OptionRow,
   ProgressBar,
@@ -166,7 +166,8 @@ export default function ProducerOnboardingScreen() {
   const isLast = step === 'review';
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -217,7 +218,8 @@ export default function ProducerOnboardingScreen() {
           />
         </View>
       </KeyboardAvoidingView>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -367,7 +369,7 @@ function ReviewStep({ form }: { form: FormState }) {
         title={t('producerWizard.review.title')}
         subtitle={t('producerWizard.review.subtitle')}
       />
-      <Surface padding={5} radiusKey="lg">
+      <Surface padding={5} radiusKey="lg" variant="solid">
         <Stack gap={3}>
           <Row label={t('producerWizard.review.role')} value={roleLabel} />
           <Row label={t('producerWizard.review.companyName')} value={form.companyName || '—'} />

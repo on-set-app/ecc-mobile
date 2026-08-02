@@ -8,11 +8,11 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   DrillInIcon,
-  GlassBackdrop,
   ProgressBar,
   Stack,
   Surface,
@@ -20,7 +20,7 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme, type Theme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
@@ -133,16 +133,16 @@ export default function RolesScreen() {
   // ---------------------------------------------------------------------------
   if (load.status === 'loading') {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
   if (load.status === 'error') {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View
           style={{
             flex: 1,
@@ -166,7 +166,7 @@ export default function RolesScreen() {
             />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
@@ -175,7 +175,8 @@ export default function RolesScreen() {
   const roles = project.roles;
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
         <View
           style={{
@@ -248,7 +249,7 @@ export default function RolesScreen() {
           ) : null}
 
           {roles.length === 0 ? (
-            <Surface padding={5} radiusKey="lg">
+            <Surface padding={5} radiusKey="lg" variant="solid">
               <Stack gap={3} style={{ alignItems: 'center' }}>
                 <Text variant="h2" tone="primary" weight="700" align="center">
                   {t('projects.roles.empty.title')}
@@ -335,11 +336,11 @@ export default function RolesScreen() {
               right: 0,
               bottom: 0,
               left: 0,
-              backgroundColor: 'rgba(0,0,0,0.45)',
+              backgroundColor: color.scrim.strong,
             }}
           />
           <View style={{ minWidth: 280 }}>
-            <Surface padding={5} radiusKey="lg">
+            <Surface padding={5} radiusKey="lg" variant="solid">
               <Stack gap={4}>
                 <Stack gap={1}>
                   <Text variant="h3" tone="primary" weight="600">
@@ -372,7 +373,8 @@ export default function RolesScreen() {
           </View>
         </View>
       </Modal>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -399,7 +401,7 @@ function RoleRow({
     .join(' · ');
 
   return (
-    <Surface padding={4} radiusKey="md">
+    <Surface padding={4} radiusKey="md" variant="solid">
       <Stack gap={2}>
         <View
           style={{
@@ -465,8 +467,8 @@ function PayPill({
         paddingVertical: 4,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: theme.glassBorder,
-        backgroundColor: theme.glass,
+        borderColor: theme.border,
+        backgroundColor: theme.surface,
       }}
     >
       <View

@@ -105,7 +105,7 @@ function MediaTile({
         height,
         borderRadius: radius.sm,
         overflow: 'hidden',
-        backgroundColor: theme.scheme === 'dark' ? '#171310' : '#E8E2D6',
+        backgroundColor: theme.chip,
         opacity: pressed ? 0.85 : 1,
       })}
     >

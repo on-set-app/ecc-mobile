@@ -8,10 +8,10 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   DrillInIcon,
-  GlassBackdrop,
   Stack,
   Surface,
   Tag,
@@ -116,7 +116,8 @@ export default function TalentCreditsScreen() {
   }, [id, load]);
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <View
         style={{
           flexDirection: 'row',
@@ -206,7 +207,8 @@ export default function TalentCreditsScreen() {
           </Stack>
         </ScrollView>
       )}
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 

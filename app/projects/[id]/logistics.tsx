@@ -9,11 +9,11 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   DateRangeField,
-  GlassBackdrop,
   ProgressBar,
   Stack,
   Surface,
@@ -129,16 +129,16 @@ export default function LogisticsScreen() {
 
   if (load.status === 'loading') {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
   if (load.status === 'error') {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View
           style={{
             flex: 1,
@@ -162,7 +162,7 @@ export default function LogisticsScreen() {
             />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
@@ -172,7 +172,8 @@ export default function LogisticsScreen() {
     : project.governorate;
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
         <View
           style={{
@@ -291,6 +292,7 @@ export default function LogisticsScreen() {
           onPress={onSubmit}
         />
       </View>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }

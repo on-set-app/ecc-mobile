@@ -13,7 +13,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Button, Chip, Input, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { createTapeRequest, TAPE_ERROR_CODES } from '@/src/lib/tape-client';
 import {
@@ -123,7 +123,7 @@ export function TapeRequestSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         {/* Scrim — tapping outside the sheet dismisses. */}
         <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel={t('tape.closeA11y')}
@@ -132,8 +132,8 @@ export function TapeRequestSheet({
           <View
             style={{
               backgroundColor: theme.surface,
-              borderTopLeftRadius: radius.xl,
-              borderTopRightRadius: radius.xl,
+              borderTopLeftRadius: radius.lg,
+              borderTopRightRadius: radius.lg,
               maxHeight: '88%',
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}

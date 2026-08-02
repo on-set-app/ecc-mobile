@@ -100,7 +100,7 @@ function ProductionRow({
       style={{
         paddingBottom: isLast ? 0 : space[3],
         borderBottomWidth: isLast ? 0 : 1,
-        borderBottomColor: theme.glassBorder,
+        borderBottomColor: theme.border,
         gap: 4,
       }}
     >

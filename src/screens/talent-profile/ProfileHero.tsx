@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RatingStars, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { color, space } from '@/src/design/tokens';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 import {
@@ -29,7 +29,7 @@ import {
 // - Dark gradient over the bottom third carries the identity block: name,
 //   verified tag, category · city · age meta line.
 // - Identity fades out as the user scrolls; TalentProfileView crossfades
-//   a compact glass title bar in its place. The fixed back/action controls
+//   a compact flat title bar in its place. The fixed back/action controls
 //   also live in TalentProfileView so they survive the hero scrolling away.
 // - Video hero (muted looping self-tape) is a planned follow-up: it slots
 //   in behind the same gradient + overlay without layout changes.
@@ -197,7 +197,7 @@ export function ProfileHero({ profile, scrollY }: Props) {
           right: 0,
           bottom: 0,
           height: 1,
-          backgroundColor: theme.glassBorder,
+          backgroundColor: theme.border,
           opacity: 0.4,
         }}
       />
@@ -220,7 +220,9 @@ function InitialsFallback({ name }: { name: string }) {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: theme.scheme === 'dark' ? '#1C160E' : '#2A2318',
+        // On-media slab behind white identity text — stays dark in both
+        // schemes; cool ink from the ON-SET neutrals (was warm gold-era).
+        backgroundColor: theme.scheme === 'dark' ? color.surface.dark : color.chip.dark,
       }}
     >
       <Text variant="displayLg" weight="700" style={{ color: theme.accent, opacity: 0.5 }}>

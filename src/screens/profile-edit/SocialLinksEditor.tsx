@@ -70,7 +70,7 @@ export function SocialLinksEditor({ value, onChange }: Props) {
                 justifyContent: 'center',
                 backgroundColor: theme.surface,
                 borderWidth: 1,
-                borderColor: theme.glassBorder,
+                borderColor: theme.border,
               }}
             >
               <SocialIcon platform={platform} size={15} color={theme.accent} />

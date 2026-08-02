@@ -11,12 +11,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   AvatarPicker,
   Button,
   Chip,
-  GlassBackdrop,
   Input,
   OptionRow,
   Stack,
@@ -233,17 +233,17 @@ export default function ProfileEditScreen() {
 
   if (loading) {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
   if (loadError || !form) {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="h3" tone="primary" align="center">
@@ -255,7 +255,7 @@ export default function ProfileEditScreen() {
             <Button label={t('common.back')} variant="secondary" size="md" onPress={() => safeBack(router, '/(tabs)')} />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
@@ -273,7 +273,8 @@ export default function ProfileEditScreen() {
     !saving;
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       {/* Compact top bar — Cancel left, title center, save handled by sticky CTA below. */}
       <View
         style={{
@@ -523,7 +524,8 @@ export default function ProfileEditScreen() {
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -542,11 +544,8 @@ function ExpandableCard({
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
-  // Surface uses variant="solid" because this card renders inside the form's
-  // ScrollView. Live BlurView re-renders on every scroll frame on iOS, so a
-  // glass surface inside scrolling content kills FPS. The Liquid Glass
-  // aesthetic still reads from the GlassBackdrop and GlassBar that sit
-  // BEHIND the scroll surface — those don't re-render on scroll.
+  // Surface uses variant="solid" — flat ON-SET card inside the form's
+  // ScrollView.
   return (
     <Surface padding={4} radiusKey="lg" variant="solid">
       <Pressable onPress={() => setOpen((s) => !s)} hitSlop={4}>

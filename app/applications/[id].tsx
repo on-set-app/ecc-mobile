@@ -11,12 +11,12 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   Button,
   DrillInIcon,
-  GlassBackdrop,
   Input,
   Stack,
   Surface,
@@ -26,7 +26,7 @@ import {
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -178,17 +178,17 @@ export default function ProducerApplicationDetailScreen() {
 
   if (load.status === 'loading') {
     return (
-      <GlassBackdrop>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
   if (load.status === 'error') {
     return (
-      <GlassBackdrop>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View
           style={{
             flex: 1,
@@ -212,16 +212,16 @@ export default function ProducerApplicationDetailScreen() {
             />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
   const { app } = load;
   if (!app.talent) {
     return (
-      <GlassBackdrop>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1 }} />
-      </GlassBackdrop>
+      </View>
     );
   }
   const { talent } = app;
@@ -253,7 +253,8 @@ export default function ProducerApplicationDetailScreen() {
     .join(' · ');
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       {/* Header */}
       <View
         style={{
@@ -481,7 +482,8 @@ export default function ProducerApplicationDetailScreen() {
           onAlreadyExists={() => void refreshTapes()}
         />
       ) : null}
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -620,6 +622,24 @@ function BarShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Shared ON-SET sheet grabber — 36×4 pill in the hairline color, centered
+// above the sheet content.
+function SheetGrabber() {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        alignSelf: 'center',
+        width: 36,
+        height: 4,
+        borderRadius: radius.pill,
+        backgroundColor: theme.border,
+        marginBottom: space[3],
+      }}
+    />
+  );
+}
+
 // =============================================================================
 // BookConfirmSheet — modal with optional note field + Confirm / Cancel.
 // Wrapped in KeyboardAvoidingView so the keyboard pushes the buttons up
@@ -663,7 +683,7 @@ function BookConfirmSheet({
         {/* Scrim — tapping outside the sheet dismisses it. Blocked while a
             mutation is in flight so the sheet can't vanish mid-request. */}
         <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
           onPress={() => {
             if (!busy) onCancel();
           }}
@@ -677,10 +697,14 @@ function BookConfirmSheet({
             padding={5}
             radiusKey="lg"
             variant="solid"
+            bordered={false}
             style={{
+              borderBottomLeftRadius: 0,
+              borderBottomRightRadius: 0,
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}
           >
+            <SheetGrabber />
             <ScrollView keyboardShouldPersistTaps="handled">
               <Stack gap={4}>
                 <Stack gap={2}>

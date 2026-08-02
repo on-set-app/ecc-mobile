@@ -35,7 +35,7 @@ import { SocialLinksRow } from './SocialLinksRow';
 //   - the talent's own tab (mode "owner": completeness/edit slot, no back).
 // Scroll order: full-bleed hero → comp-card stats → owner slot → gallery
 // → about/craft/voice → credits → social icon row. The hero identity
-// crossfades into a compact glass title bar on scroll.
+// crossfades into a compact flat title bar on scroll.
 // =============================================================================
 
 export interface TalentProfileViewProps {
@@ -138,7 +138,7 @@ export function TalentProfileView({
         </View>
       </Animated.ScrollView>
 
-      {/* Compact glass title bar — fades in as the hero identity fades
+      {/* Compact flat title bar — fades in as the hero identity fades
           out. Non-interactive; the fixed controls row below stays on top. */}
       <Animated.View
         pointerEvents="none"
@@ -149,9 +149,9 @@ export function TalentProfileView({
             left: 0,
             right: 0,
             paddingTop: insets.top,
-            backgroundColor: theme.scheme === 'dark' ? 'rgba(17,13,9,0.94)' : 'rgba(250,247,240,0.96)',
+            backgroundColor: theme.surface,
             borderBottomWidth: 1,
-            borderBottomColor: theme.glassBorder,
+            borderBottomColor: theme.border,
           },
           compactBarStyle,
         ]}

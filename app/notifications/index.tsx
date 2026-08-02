@@ -8,11 +8,11 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   DrillInIcon,
-  GlassBackdrop,
   Stack,
   Surface,
   Text,
@@ -140,7 +140,8 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       {/* Header */}
       <View
         style={{
@@ -273,7 +274,8 @@ export default function NotificationsScreen() {
           </Stack>
         </ScrollView>
       )}
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 

@@ -1,17 +1,18 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dimensions, Pressable, View } from 'react-native';
+import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { GlassBackdrop, GlassSurface, Stack, Text } from '@/src/design/components';
+import { Stack, Text } from '@/src/design/components';
 import { RoleSplashArt } from '@/src/design/illustrations/RoleSplashArt';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
 import { Roles } from '@/src/shared/enums';
 import { setPrelaunchRole, type PrelaunchRole } from '@/src/store/prelaunchRole';
 
@@ -37,7 +38,8 @@ export default function RoleSplashScreen() {
   const artSize = Math.min(SCREEN_W * 0.30, 132);
 
   return (
-    <GlassBackdrop intensity="warm">
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <View
         style={{
           flex: 1,
@@ -90,7 +92,8 @@ export default function RoleSplashScreen() {
           </Text>
         </Pressable>
       </View>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -121,7 +124,15 @@ function RoleCard({
 
   return (
     <Animated.View style={style}>
-      <GlassSurface radiusKey="xl" intensity="md" tintStrength="medium" sheen bordered accentGlow>
+      <View
+        style={{
+          backgroundColor: theme.surface,
+          borderRadius: radius.xl,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: theme.border,
+          overflow: 'hidden',
+        }}
+      >
         <Pressable
           accessibilityRole="button"
           disabled={disabled}
@@ -151,7 +162,7 @@ function RoleCard({
             </Text>
           </View>
         </Pressable>
-      </GlassSurface>
+      </View>
     </Animated.View>
   );
 }

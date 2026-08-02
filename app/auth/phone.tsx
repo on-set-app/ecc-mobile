@@ -8,12 +8,11 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  GlassBackdrop,
   Input,
-  ParticleField,
   Stack,
   Text,
   useToast,
@@ -104,11 +103,8 @@ export default function PhoneScreen() {
   }
 
   return (
-    <GlassBackdrop>
-      {/* Ambient brand-gold drift behind the form. Pure decoration; the
-          ParticleField sets pointerEvents="none" so it doesn't intercept
-          form taps. */}
-      <ParticleField />
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -203,6 +199,7 @@ export default function PhoneScreen() {
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }

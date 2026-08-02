@@ -8,12 +8,12 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   Chip,
   DateField,
-  GlassBackdrop,
   Input,
   OptionRow,
   ProgressBar,
@@ -183,7 +183,8 @@ export default function TalentOnboardingScreen() {
   const isLast = step === 'review';
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -234,7 +235,8 @@ export default function TalentOnboardingScreen() {
           />
         </View>
       </KeyboardAvoidingView>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 

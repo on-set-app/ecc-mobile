@@ -326,7 +326,7 @@ function ManagedTile({
         height,
         borderRadius: radius.sm,
         overflow: 'hidden',
-        backgroundColor: theme.scheme === 'dark' ? '#171310' : '#E8E2D6',
+        backgroundColor: theme.chip,
       }}
     >
       {posterUri ? (

@@ -8,17 +8,18 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   Chip,
-  GlassBackdrop,
   Input,
   ProgressBar,
   Stack,
   Text,
   useToast,
 } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { createProject } from '@/src/lib/project-client';
@@ -67,7 +68,8 @@ const INITIAL: FormState = {
 const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
 export default function NewProjectScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
 
   const [form, setForm] = useState<FormState>(INITIAL);
@@ -115,7 +117,8 @@ export default function NewProjectScreen() {
   const cities = form.governorate ? MajorCities[form.governorate] : [];
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           {/* Cancel (not back) — abandons the wizard, so the visible label
@@ -247,6 +250,7 @@ export default function NewProjectScreen() {
           onPress={onSubmit}
         />
       </View>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }

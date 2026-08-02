@@ -11,13 +11,13 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   BookingStatusBadge,
   Button,
   DrillInIcon,
-  GlassBackdrop,
   Input,
   RatingInput,
   RatingStars,
@@ -27,7 +27,7 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -241,17 +241,17 @@ export default function BookingDetailScreen() {
 
   if (load.status === 'loading') {
     return (
-      <GlassBackdrop>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
   if (load.status === 'error') {
     return (
-      <GlassBackdrop>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View
           style={{
             flex: 1,
@@ -275,7 +275,7 @@ export default function BookingDetailScreen() {
             />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
@@ -301,7 +301,8 @@ export default function BookingDetailScreen() {
         });
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       {/* Header */}
       <View
         style={{
@@ -517,7 +518,8 @@ export default function BookingDetailScreen() {
           if (reasonMode === 'cancel') return onCancelConfirm(reason);
         }}
       />
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -660,6 +662,24 @@ function BarShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Shared ON-SET sheet grabber — 36×4 pill in the hairline color, centered
+// above the sheet content.
+function SheetGrabber() {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        alignSelf: 'center',
+        width: 36,
+        height: 4,
+        borderRadius: radius.pill,
+        backgroundColor: theme.border,
+        marginBottom: space[3],
+      }}
+    />
+  );
+}
+
 // =============================================================================
 // ReasonSheet — collects a free-text reason for decline / cancel.
 // =============================================================================
@@ -702,7 +722,7 @@ function ReasonSheet({
         {/* Scrim — tapping outside the sheet dismisses it. Blocked while a
             mutation is in flight so the sheet can't vanish mid-request. */}
         <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
           onPress={() => {
             if (busy) return;
             setReason('');
@@ -718,10 +738,14 @@ function ReasonSheet({
             padding={5}
             radiusKey="lg"
             variant="solid"
+            bordered={false}
             style={{
+              borderBottomLeftRadius: 0,
+              borderBottomRightRadius: 0,
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}
           >
+            <SheetGrabber />
             <ScrollView keyboardShouldPersistTaps="handled">
               <Stack gap={4}>
                 <Text variant="h2" tone="primary">

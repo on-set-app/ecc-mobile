@@ -14,7 +14,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Button, Chip, Input, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
 import {
   GenderValues,
@@ -115,7 +115,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         {/* Scrim — tapping outside the sheet dismisses without applying. */}
         <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
           onPress={onCancel}
           accessibilityRole="button"
           accessibilityLabel={t('discover.filters.closeA11y', {
@@ -126,8 +126,8 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
           <View
             style={{
               backgroundColor: theme.surface,
-              borderTopLeftRadius: radius.xl,
-              borderTopRightRadius: radius.xl,
+              borderTopLeftRadius: radius.lg,
+              borderTopRightRadius: radius.lg,
               maxHeight: '88%',
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}

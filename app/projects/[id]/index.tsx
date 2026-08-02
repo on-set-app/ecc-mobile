@@ -8,11 +8,11 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   DrillInIcon,
-  GlassBackdrop,
   ProgressBar,
   ProjectStatusBadge,
   Stack,
@@ -111,16 +111,16 @@ export default function ProjectDetailScreen() {
 
   if (load.status === 'loading') {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
   if (load.status === 'error') {
     return (
-      <GlassBackdrop intensity="none">
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View
           style={{
             flex: 1,
@@ -144,7 +144,7 @@ export default function ProjectDetailScreen() {
             />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </View>
     );
   }
 
@@ -164,7 +164,8 @@ export default function ProjectDetailScreen() {
   const completedCount = draftSteps.filter((s) => s.done).length;
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       {/* Nav row — back affordance only. Status moved to the hero. */}
       <View
         style={{
@@ -504,17 +505,16 @@ export default function ProjectDetailScreen() {
           ) : null}
         </Stack>
       </ScrollView>
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 
 // =============================================================================
 // Local primitives — InfoPill / SmallPill / PayPill.
 // -----------------------------------------------------------------------------
-// We don't reuse the design-system Chip here because Chip is a Pressable with
-// glass material — both wrong for static informational chips inside a
-// scrolling Surface tree (BlurView re-renders on every scroll frame on iOS,
-// see refinement-pass-2026-05-04.md §P1.5).
+// We don't reuse the design-system Chip here because Chip is a Pressable —
+// wrong for static informational chips inside a scrolling Surface tree.
 // =============================================================================
 // =============================================================================
 // ChecklistRow — DRAFT step row, P2.3 (Airbnb "missing fields, honestly").
@@ -562,7 +562,7 @@ function ChecklistRow({
           borderRadius: 12,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: done ? theme.accentSoft : theme.glass,
+          backgroundColor: done ? theme.accentSoft : theme.surface,
           borderWidth: 1,
           borderColor: done ? theme.accent : theme.border,
         }}

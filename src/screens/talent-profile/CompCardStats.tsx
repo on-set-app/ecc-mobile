@@ -72,7 +72,7 @@ export function CompCardStats({ profile }: { profile: TalentPublicView }) {
         borderRadius: radius.lg,
         backgroundColor: theme.surface,
         borderWidth: 1,
-        borderColor: theme.glassBorder,
+        borderColor: theme.border,
         paddingVertical: space[3],
         paddingHorizontal: space[2],
       }}

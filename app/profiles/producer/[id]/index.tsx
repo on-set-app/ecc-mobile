@@ -8,11 +8,11 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   DrillInIcon,
-  GlassBackdrop,
   RatingStars,
   Stack,
   Surface,
@@ -81,7 +81,8 @@ export default function ProducerPublicProfileScreen() {
   };
 
   return (
-    <GlassBackdrop>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
       <View
         style={{
           flexDirection: 'row',
@@ -166,7 +167,8 @@ export default function ProducerPublicProfileScreen() {
           <ProfileBody profile={load.data} lang={lang} />
         </ScrollView>
       )}
-    </GlassBackdrop>
+      </SafeAreaView>
+    </View>
   );
 }
 

@@ -7,7 +7,7 @@ import { space } from '@/src/design/tokens';
 import type { SocialLink } from '@/src/shared/dto/talent';
 
 // =============================================================================
-// SocialLinksRow — compact row of circular glass buttons, one per linked
+// SocialLinksRow — compact row of circular flat buttons, one per linked
 // platform, in the talent's stored order (Linktree icon-row idiom). Taps
 // open externally; nothing renders when the talent linked nothing.
 // =============================================================================
@@ -51,7 +51,7 @@ export function SocialLinksRow({ links }: { links: SocialLink[] }) {
             justifyContent: 'center',
             backgroundColor: theme.surface,
             borderWidth: 1,
-            borderColor: theme.glassBorder,
+            borderColor: theme.border,
             transform: [{ scale: pressed ? 0.92 : 1 }],
           })}
         >
