@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -9,11 +9,10 @@ import {
   ScrollView,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
-  GlassBackdrop,
   NotificationBell,
   ProjectStatusBadge,
   Stack,
@@ -50,11 +49,11 @@ export default function ProjectsTab() {
   // app start doesn't flash "for producers" before the session resolves.
   if (session.status === 'loading') {
     return (
-      <GlassBackdrop intensity="none">
+      <ScreenShell>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </ScreenShell>
     );
   }
 
@@ -67,18 +66,29 @@ export default function ProjectsTab() {
   const onCreate = () => router.push('/projects/new' as never);
 
   return (
-    <GlassBackdrop>
+    <ScreenShell>
       <ProjectsList
         onCreate={onCreate}
         onOpen={(id) => router.push({ pathname: '/projects/[id]', params: { id } } as never)}
         accent={theme.accent}
       />
-      {/* Sprint 6 polish: persistent gold FAB anchored to the trailing
+      {/* Sprint 6 polish: persistent accent FAB anchored to the trailing
           edge. Visible whether the projects list is empty or populated;
           discovers the primary action without competing with project
           titles. RTL-safe via I18nManager.isRTL switch on left/right. */}
       <NewProjectFab onPress={onCreate} />
-    </GlassBackdrop>
+    </ScreenShell>
+  );
+}
+
+// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
+// Replaces the glass-era GlassBackdrop gradient wash.
+function ScreenShell({ children }: { children?: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+    </View>
   );
 }
 
@@ -274,7 +284,7 @@ function ProjectListItem({ project }: { project: ProjectView }) {
 function EmptyState({ onCreate }: { onCreate: () => void }) {
   const { t } = useTranslation();
   return (
-    <Surface padding={5} radiusKey="lg">
+    <Surface padding={5} radiusKey="lg" variant="solid">
       <Stack gap={3} style={{ alignItems: 'center' }}>
         <Text variant="h2" tone="primary" weight="700" align="center">
           {t('projects.empty.title')}
@@ -296,7 +306,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
 function NotProducerView() {
   const { t } = useTranslation();
   return (
-    <GlassBackdrop intensity="warm">
+    <ScreenShell>
       <View
         style={{
           flex: 1,
@@ -314,6 +324,6 @@ function NotProducerView() {
           </Text>
         </Stack>
       </View>
-    </GlassBackdrop>
+    </ScreenShell>
   );
 }

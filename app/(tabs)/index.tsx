@@ -1,5 +1,6 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -8,12 +9,12 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   Button,
   CompletenessAvatar,
-  GlassBackdrop,
   Stack,
   Surface,
   Text,
@@ -66,20 +67,20 @@ export default function ProfileScreen() {
   };
 
   if (session.status !== 'signed-in') {
-    return <GlassBackdrop intensity="none" />;
+    return <ScreenShell />;
   }
 
   const isProducer = session.pair.user.role === Roles.PRODUCER;
 
-  // Talent gets the full-bleed cinematic profile (its hero extends under
-  // the status bar, so no GlassBackdrop/header chrome). Producer keeps
-  // the classic framed pane until its own redesign pass.
+  // Talent gets the full-bleed profile (its hero extends under the status
+  // bar, so no backdrop/header chrome — the settings gear floats over it).
+  // Producer keeps the classic framed pane until its own redesign pass.
   if (!isProducer) {
     return <TalentPane lang={lang} onSignOut={onSignOut} />;
   }
 
   return (
-    <GlassBackdrop>
+    <ScreenShell>
       <View
         style={{
           flexDirection: 'row',
@@ -93,18 +94,74 @@ export default function ProfileScreen() {
         <Text variant="label" tone="tertiary">
           {t('profile.header')}
         </Text>
-        {/* Language toggle hidden for now — surfaces in Settings later
-            once we have a stable settings screen. The handler is kept
-            so future re-enabling is one line. */}
+        {/* Language toggle hidden for now — it lives in /settings. The
+            handler is kept so future re-enabling is one line. */}
         {/* <Pressable onPress={toggleLanguage} hitSlop={12}>
           <Text variant="label" tone="secondary">
             {t('locale.toggle')}
           </Text>
         </Pressable> */}
+        <SettingsButton />
       </View>
 
       <ProducerPane lang={lang} onSignOut={onSignOut} />
-    </GlassBackdrop>
+    </ScreenShell>
+  );
+}
+
+// =============================================================================
+// Screen chrome
+// =============================================================================
+
+// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
+// Replaces the glass-era GlassBackdrop gradient wash.
+function ScreenShell({ children }: { children?: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+    </View>
+  );
+}
+
+// 44px circular settings entry. Inline in the producer header row; floated
+// over the full-bleed talent hero (safe-area aware, trailing edge — `end`
+// is a logical offset so it flips in RTL). Routes to /settings (built in a
+// parallel pass); sign-out stays on this screen for now, duplicated there.
+function SettingsButton({ floating = false }: { floating?: boolean }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  return (
+    <Pressable
+      onPress={() => router.push('/settings' as never)}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={t('settings.title')}
+      style={({ pressed }) => [
+        {
+          width: 44,
+          height: 44,
+          borderRadius: 22,
+          alignItems: 'center' as const,
+          justifyContent: 'center' as const,
+          backgroundColor: theme.surface,
+          borderWidth: 1,
+          borderColor: theme.border,
+          opacity: pressed ? 0.7 : 1,
+        },
+        floating
+          ? {
+              position: 'absolute' as const,
+              top: insets.top + space[2],
+              end: space[5],
+            }
+          : null,
+      ]}
+    >
+      <MaterialIcons name="settings" size={22} color={theme.text.secondary} />
+    </Pressable>
   );
 }
 
@@ -157,13 +214,13 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
 
   if (load.status === 'loading')
     return (
-      <GlassBackdrop>
+      <ScreenShell>
         <CenteredLoader theme={theme} />
-      </GlassBackdrop>
+      </ScreenShell>
     );
   if (load.status === 'error')
     return (
-      <GlassBackdrop>
+      <ScreenShell>
         <CenteredError
           message={load.message}
           onRetry={() => {
@@ -171,63 +228,68 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
             void load_();
           }}
         />
-      </GlassBackdrop>
+      </ScreenShell>
     );
 
   return (
-    <TalentProfileView
-      profile={load.profile}
-      mode="owner"
-      ownerSlot={
-        <>
-          <CompletenessHint
-            profile={load.profile}
-            onPress={() => router.push('/profile-edit' as never)}
-          />
-          <Button
-            label={t('profile.edit')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={() => router.push('/profile-edit' as never)}
-          />
-          {/* Sprint 10: owner shares their own comp card — the profile is
-              the talent's marketing asset, so the CTA sits right under
-              Edit in the owner slot. */}
-          <Button
-            label={t('share.ownProfileCta', { defaultValue: 'Share my profile' })}
-            variant="secondary"
-            size="lg"
-            fullWidth
-            accessibilityLabel={t('share.ownProfileA11y', {
-              defaultValue: 'Share your profile link',
-            })}
-            onPress={() =>
-              void shareTalentProfile(
-                t('share.talentMessage', {
-                  defaultValue: 'Check out {{name}} on ECC: {{url}}',
-                  name: load.profile.displayName,
-                  url: buildTalentProfileUrl(load.profile.id),
-                }),
-              )
-            }
-          />
-        </>
-      }
-      footerSlot={
-        <Pressable
-          onPress={onSignOut}
-          hitSlop={12}
-          style={{ alignItems: 'center', paddingTop: space[3] }}
-        >
-          <Text variant="label" tone="tertiary">
-            {t('common.signOut')}
-          </Text>
-        </Pressable>
-      }
-      refreshing={refreshing}
-      onRefresh={() => void onRefresh()}
-    />
+    <View style={{ flex: 1 }}>
+      <TalentProfileView
+        profile={load.profile}
+        mode="owner"
+        ownerSlot={
+          <>
+            <CompletenessHint
+              profile={load.profile}
+              onPress={() => router.push('/profile-edit' as never)}
+            />
+            <Button
+              label={t('profile.edit')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => router.push('/profile-edit' as never)}
+            />
+            {/* Sprint 10: owner shares their own comp card — the profile is
+                the talent's marketing asset, so the CTA sits right under
+                Edit in the owner slot. */}
+            <Button
+              label={t('share.ownProfileCta', { defaultValue: 'Share my profile' })}
+              variant="secondary"
+              size="lg"
+              fullWidth
+              accessibilityLabel={t('share.ownProfileA11y', {
+                defaultValue: 'Share your profile link',
+              })}
+              onPress={() =>
+                void shareTalentProfile(
+                  t('share.talentMessage', {
+                    defaultValue: 'Check out {{name}} on ECC: {{url}}',
+                    name: load.profile.displayName,
+                    url: buildTalentProfileUrl(load.profile.id),
+                  }),
+                )
+              }
+            />
+          </>
+        }
+        footerSlot={
+          <Pressable
+            onPress={onSignOut}
+            hitSlop={12}
+            style={{ alignItems: 'center', paddingTop: space[3] }}
+          >
+            <Text variant="label" tone="tertiary">
+              {t('common.signOut')}
+            </Text>
+          </Pressable>
+        }
+        refreshing={refreshing}
+        onRefresh={() => void onRefresh()}
+      />
+      {/* Settings entry floats over the full-bleed hero — the talent
+          profile has no header bar to host it. */}
+      <SettingsButton floating />
+    </View>
   );
 }
 

@@ -1,5 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -10,12 +17,12 @@ import {
   RefreshControl,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   Button,
   DrillInIcon,
-  GlassBackdrop,
   NotificationBell,
   Stack,
   Surface,
@@ -205,17 +212,17 @@ export default function DiscoverScreen() {
 
   if (load.status === 'loading' || load.status === 'idle') {
     return (
-      <GlassBackdrop>
+      <ScreenShell>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </ScreenShell>
     );
   }
 
   if (load.status === 'locked') {
     return (
-      <GlassBackdrop>
+      <ScreenShell>
         <Header />
         <View
           style={{
@@ -249,13 +256,13 @@ export default function DiscoverScreen() {
             </Stack>
           </Surface>
         </View>
-      </GlassBackdrop>
+      </ScreenShell>
     );
   }
 
   if (load.status === 'error') {
     return (
-      <GlassBackdrop>
+      <ScreenShell>
         <Header />
         <View
           style={{
@@ -285,12 +292,12 @@ export default function DiscoverScreen() {
             />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </ScreenShell>
     );
   }
 
   return (
-    <GlassBackdrop>
+    <ScreenShell>
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
@@ -419,11 +426,22 @@ export default function DiscoverScreen() {
         onApply={applyFilters}
         onCancel={() => setFilterSheetOpen(false)}
       />
-    </GlassBackdrop>
+    </ScreenShell>
   );
 }
 
 // =============================================================================
+
+// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
+// Replaces the glass-era GlassBackdrop gradient wash.
+function ScreenShell({ children }: { children?: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+    </View>
+  );
+}
 
 // Row separator — reproduces the Stack gap={3} spacing the pre-FlatList
 // layout used between cards.

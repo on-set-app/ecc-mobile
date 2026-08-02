@@ -1,11 +1,10 @@
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet } from 'react-native';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/src/design/theme';
-import { color } from '@/src/design/tokens';
+import { cairoFontByWeight } from '@/src/design/tokens';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -23,19 +22,20 @@ export default function TabLayout() {
         tabBarInactiveTintColor: theme.text.tertiary,
         headerShown: false,
         tabBarButton: HapticTab,
-        // Icon-only tabs — labels are noise when icons are this clear, and
-        // the strategy lens is "fewer elements, each more confident". Active
-        // state is communicated through the brand-gold tint on the icon.
-        tabBarShowLabel: false,
+        // ON-SET: labeled tabs — a small caption under each icon names the
+        // destination. Active state is the violet accent tint on both.
+        tabBarShowLabel: true,
+        tabBarLabelStyle: {
+          fontSize: 10.5,
+          fontWeight: '600',
+          fontFamily: cairoFontByWeight['600'],
+        },
+        // Flat opaque bar: surface bg + opaque 1px top hairline. No blur,
+        // no translucency, no floating/absolute positioning.
         tabBarStyle: {
-          backgroundColor:
-            Platform.OS === 'ios'
-              ? theme.glass
-              : theme.scheme === 'dark'
-                ? color.surface.dark
-                : color.surface.light,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.glassBorder,
+          backgroundColor: theme.surface,
+          borderTopWidth: 1,
+          borderTopColor: theme.border,
         },
       }}
     >
@@ -67,8 +67,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="discover"
         options={{
-          title: t('tabs.discover', { defaultValue: 'Discover' }),
-          tabBarAccessibilityLabel: t('tabs.discover', { defaultValue: 'Discover' }),
+          title: t('tabs.discover'),
+          tabBarAccessibilityLabel: t('tabs.discover'),
           tabBarItemStyle: isProducer ? undefined : { display: 'none' },
           tabBarIcon: ({ color }) => (
             <IconSymbol size={26} name="magnifyingglass" color={color} />
@@ -78,8 +78,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="applications"
         options={{
-          title: t('applications.tabTitle'),
-          tabBarAccessibilityLabel: t('applications.tabTitle'),
+          title: t('tabs.applications'),
+          tabBarAccessibilityLabel: t('tabs.applications'),
           tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
           tabBarIcon: ({ color }) => (
             <IconSymbol size={26} name="checkmark.seal.fill" color={color} />
@@ -93,10 +93,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="bookings"
         options={{
-          title: t('bookings.tabTitle', { defaultValue: 'Bookings' }),
-          tabBarAccessibilityLabel: t('bookings.tabTitle', {
-            defaultValue: 'Bookings',
-          }),
+          title: t('tabs.bookings'),
+          tabBarAccessibilityLabel: t('tabs.bookings'),
           tabBarItemStyle: isProducer ? undefined : { display: 'none' },
           tabBarIcon: ({ color }) => (
             <IconSymbol size={26} name="calendar.badge.checkmark" color={color} />
@@ -110,10 +108,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="messages"
         options={{
-          title: t('messaging.title', { defaultValue: 'Messages' }),
-          tabBarAccessibilityLabel: t('messaging.title', {
-            defaultValue: 'Messages',
-          }),
+          title: t('tabs.messages'),
+          tabBarAccessibilityLabel: t('tabs.messages'),
           tabBarIcon: ({ color }) => (
             <IconSymbol size={26} name="bubble.left.fill" color={color} />
           ),

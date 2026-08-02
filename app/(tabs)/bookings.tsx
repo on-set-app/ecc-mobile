@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -8,13 +8,13 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   BookingStatusBadge,
   Button,
   DrillInIcon,
-  GlassBackdrop,
   NotificationBell,
   Segment,
   Stack,
@@ -57,11 +57,11 @@ export default function BookingsTab() {
 
   if (session.status === 'loading') {
     return (
-      <GlassBackdrop intensity="none">
+      <ScreenShell>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </ScreenShell>
     );
   }
 
@@ -73,9 +73,20 @@ export default function BookingsTab() {
   }
 
   return (
-    <GlassBackdrop>
+    <ScreenShell>
       <ProducerBookingsList />
-    </GlassBackdrop>
+    </ScreenShell>
+  );
+}
+
+// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
+// Replaces the glass-era GlassBackdrop gradient wash.
+function ScreenShell({ children }: { children?: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+    </View>
   );
 }
 
@@ -316,7 +327,7 @@ function BookingRow({
 function NotProducerView() {
   const { t } = useTranslation();
   return (
-    <GlassBackdrop intensity="warm">
+    <ScreenShell>
       <View
         style={{
           flex: 1,
@@ -339,6 +350,6 @@ function NotProducerView() {
           </Text>
         </Stack>
       </View>
-    </GlassBackdrop>
+    </ScreenShell>
   );
 }

@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { TFunction } from 'i18next';
-import { useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -11,11 +11,11 @@ import {
   RefreshControl,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   DrillInIcon,
-  GlassBackdrop,
   NotificationBell,
   Segment,
   Stack,
@@ -299,17 +299,17 @@ export default function MyApplicationsScreen() {
 
   if (load.status === 'loading' || load.status === 'idle') {
     return (
-      <GlassBackdrop>
+      <ScreenShell>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
-      </GlassBackdrop>
+      </ScreenShell>
     );
   }
 
   if (load.status === 'error') {
     return (
-      <GlassBackdrop>
+      <ScreenShell>
         <View
           style={{
             flex: 1,
@@ -336,7 +336,7 @@ export default function MyApplicationsScreen() {
             />
           </Stack>
         </View>
-      </GlassBackdrop>
+      </ScreenShell>
     );
   }
 
@@ -353,7 +353,7 @@ export default function MyApplicationsScreen() {
     count > 0 ? `${label} (${count})` : label;
 
   return (
-    <GlassBackdrop>
+    <ScreenShell>
       <FlatList
         data={rows}
         extraData={section}
@@ -498,7 +498,18 @@ export default function MyApplicationsScreen() {
           ) : null
         }
       />
-    </GlassBackdrop>
+    </ScreenShell>
+  );
+}
+
+// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
+// Replaces the glass-era GlassBackdrop gradient wash.
+function ScreenShell({ children }: { children?: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+    </View>
   );
 }
 
