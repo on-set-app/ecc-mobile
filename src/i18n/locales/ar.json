@@ -498,10 +498,14 @@
     }
   },
   "tabs": {
-    "profile": "الملف",
-    "explore": "استكشاف",
-    "projects": "المشاريع",
-    "discover": "استكشف"
+    "profile": "ملفي",
+    "explore": "الرئيسية",
+    "projects": "مشاريعي",
+    "discover": "بحث",
+    "applications": "طلباتي",
+    "messages": "رسائل",
+    "bookings": "حجوزاتي",
+    "tapes": "تجاربي"
   },
   "explore": {
     "title": "كاستينج مفتوح",
@@ -1200,5 +1204,25 @@
     "daysAgo_few": "قبل {{count}} أيام",
     "daysAgo_many": "قبل {{count}} يوم",
     "daysAgo_other": "قبل {{count}} يوم"
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "language": "اللغة",
+    "languageArabic": "العربية",
+    "languageEnglish": "English",
+    "rtlRestartTitle": "تغيير اللغة؟",
+    "rtlRestartBody": "هيعاد تشغيل التطبيق لتطبيق اتجاه الواجهة الجديد.",
+    "rtlRestartConfirm": "غيّر وأعد التشغيل",
+    "theme": "المظهر",
+    "themeSystem": "تلقائي",
+    "themeLight": "فاتح",
+    "themeDark": "داكن",
+    "account": "الحساب",
+    "signOut": "تسجيل الخروج",
+    "deleteAccount": "حذف حسابي",
+    "deleteConfirmTitle": "حذف حسابك؟",
+    "deleteConfirmBody": "هيتم حذف ملفك وطلباتك ومحادثاتك. القرار ده مش بيترجع فيه.",
+    "deleteConfirmCta": "احذف الحساب",
+    "deleteDone": "تم حذف حسابك."
   }
 }

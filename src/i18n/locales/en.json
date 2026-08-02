@@ -486,10 +486,14 @@
     }
   },
   "tabs": {
-    "profile": "Profile",
-    "explore": "Explore",
+    "profile": "Me",
+    "explore": "Home",
     "projects": "Projects",
-    "discover": "Discover"
+    "discover": "Search",
+    "applications": "Apps",
+    "messages": "Chat",
+    "bookings": "Bookings",
+    "tapes": "Tapes"
   },
   "explore": {
     "title": "Open castings",
@@ -1172,5 +1176,25 @@
     "hoursAgo_other": "{{count}}h ago",
     "daysAgo_one": "{{count}}d ago",
     "daysAgo_other": "{{count}}d ago"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "languageArabic": "العربية",
+    "languageEnglish": "English",
+    "rtlRestartTitle": "Switch language?",
+    "rtlRestartBody": "The app will reload to apply the new layout direction.",
+    "rtlRestartConfirm": "Switch and reload",
+    "theme": "Appearance",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "account": "Account",
+    "signOut": "Log out",
+    "deleteAccount": "Delete my account",
+    "deleteConfirmTitle": "Delete your account?",
+    "deleteConfirmBody": "Your profile, applications, and conversations will be removed. This cannot be undone.",
+    "deleteConfirmCta": "Delete account",
+    "deleteDone": "Your account has been deleted."
   }
 }
