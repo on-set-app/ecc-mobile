@@ -27,6 +27,9 @@ export default function TabLayout() {
         tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontSize: 10.5,
+          // Cairo's tall line box overflows the default 49px bar height —
+          // an explicit lineHeight keeps icon+label inside it on all targets.
+          lineHeight: 14,
           fontWeight: '600',
           fontFamily: cairoFontByWeight['600'],
         },
@@ -50,7 +53,7 @@ export default function TabLayout() {
           title: t('tabs.explore'),
           tabBarAccessibilityLabel: t('tabs.explore'),
           tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
-          tabBarIcon: ({ color }) => <IconSymbol size={26} name="paperplane.fill" color={color} />,
+          tabBarIcon: ({ color }) => <IconSymbol size={24} name="paperplane.fill" color={color} />,
         }}
       />
       <Tabs.Screen
@@ -59,7 +62,7 @@ export default function TabLayout() {
           title: t('tabs.projects'),
           tabBarAccessibilityLabel: t('tabs.projects'),
           tabBarItemStyle: isProducer ? undefined : { display: 'none' },
-          tabBarIcon: ({ color }) => <IconSymbol size={26} name="film.fill" color={color} />,
+          tabBarIcon: ({ color }) => <IconSymbol size={24} name="film.fill" color={color} />,
         }}
       />
       {/* Talent Search Sprint: producer-only Discover tab. Hidden for talent
@@ -71,7 +74,7 @@ export default function TabLayout() {
           tabBarAccessibilityLabel: t('tabs.discover'),
           tabBarItemStyle: isProducer ? undefined : { display: 'none' },
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={26} name="magnifyingglass" color={color} />
+            <IconSymbol size={24} name="magnifyingglass" color={color} />
           ),
         }}
       />
@@ -82,7 +85,7 @@ export default function TabLayout() {
           tabBarAccessibilityLabel: t('tabs.applications'),
           tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={26} name="checkmark.seal.fill" color={color} />
+            <IconSymbol size={24} name="checkmark.seal.fill" color={color} />
           ),
         }}
       />
@@ -97,7 +100,7 @@ export default function TabLayout() {
           tabBarAccessibilityLabel: t('tabs.bookings'),
           tabBarItemStyle: isProducer ? undefined : { display: 'none' },
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={26} name="calendar.badge.checkmark" color={color} />
+            <IconSymbol size={24} name="calendar.badge.checkmark" color={color} />
           ),
         }}
       />
@@ -111,7 +114,7 @@ export default function TabLayout() {
           title: t('tabs.messages'),
           tabBarAccessibilityLabel: t('tabs.messages'),
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={26} name="bubble.left.fill" color={color} />
+            <IconSymbol size={24} name="bubble.left.fill" color={color} />
           ),
         }}
       />
@@ -120,7 +123,7 @@ export default function TabLayout() {
         options={{
           title: t('tabs.profile'),
           tabBarAccessibilityLabel: t('tabs.profile'),
-          tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.fill" color={color} />,
+          tabBarIcon: ({ color }) => <IconSymbol size={24} name="person.fill" color={color} />,
         }}
       />
     </Tabs>
