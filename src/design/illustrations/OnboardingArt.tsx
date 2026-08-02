@@ -51,10 +51,10 @@ export function OnboardingArt({ kind, progress, slideIndex, size }: Props) {
 function Spotlight({ size }: { size: number }) {
   const theme = useTheme();
   const accent = theme.accent;
-  // Stage = warm brass-tinted floor in light, deeper warm tone in dark.
-  const stageColor = theme.scheme === 'dark' ? '#1F1812' : '#F5EBD8';
-  // Figure = deep warm ink for both modes (backed by the bright cone).
-  const figure = theme.scheme === 'dark' ? '#1A1208' : '#1A1208';
+  // Stage = violet-tinted floor in light, deep cool tone in dark.
+  const stageColor = theme.scheme === 'dark' ? '#1A1D2C' : '#EEECFF';
+  // Figure = deep cool ink for both modes (backed by the bright cone).
+  const figure = '#14161C';
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 300 300">
@@ -92,7 +92,7 @@ function MatchStack({ size }: { size: number }) {
   const theme = useTheme();
   const accent = theme.accent;
   // Cards = warm cream (light) / warm ink (dark).
-  const card = theme.scheme === 'dark' ? '#1E1814' : '#FFFCF6';
+  const card = theme.scheme === 'dark' ? '#181B23' : '#FFFFFF';
   const cardBorder = theme.scheme === 'dark' ? 'rgba(255,248,232,0.08)' : 'rgba(26,18,8,0.08)';
   // Placeholder text/skeleton bars = warm-shifted neutral.
   const text = theme.scheme === 'dark' ? '#3A332B' : '#E8DFCC';
@@ -140,12 +140,12 @@ function VerifiedBadge({ size }: { size: number }) {
   const theme = useTheme();
   const accent = theme.accent;
   const ringSoft =
-    theme.scheme === 'dark' ? 'rgba(255,248,232,0.08)' : 'rgba(26,18,8,0.08)';
-  // Shield gradient — saturated brass ↘ verified-emerald, hinting at trust.
+    theme.scheme === 'dark' ? 'rgba(244,245,248,0.08)' : 'rgba(20,22,28,0.08)';
+  // Shield gradient — violet accent ↘ verification green, hinting at trust.
   const shieldFrom = accent;
   const shieldTo = theme.verified;
-  // Checkmark = deep ink (AA-safe against gold/emerald), not pure white.
-  const tickInk = '#1A1208';
+  // Checkmark = white (violet/green shield carries white ink in ON-SET).
+  const tickInk = '#FFFFFF';
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 300 300">
