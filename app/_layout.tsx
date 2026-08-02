@@ -11,11 +11,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { I18nManager, useColorScheme, View } from 'react-native';
+import { I18nManager, View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ToastProvider } from '@/src/design/components';
+import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color } from '@/src/design/tokens';
 import { ensurePushRegistration } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
@@ -44,8 +45,19 @@ export const unstable_settings = {
 const FORWARD_ANIMATION = I18nManager.isRTL ? 'slide_from_left' : 'slide_from_right';
 
 export default function RootLayout() {
-  const scheme = useColorScheme();
-  const isDark = scheme === 'dark';
+  // Theme-preference context must wrap the whole tree (including the nav
+  // theme + status bar below, which read the resolved scheme via useTheme).
+  return (
+    <ThemePreferenceProvider>
+      <RootLayoutInner />
+    </ThemePreferenceProvider>
+  );
+}
+
+function RootLayoutInner() {
+  // Resolved scheme = user preference ('light'/'dark') or OS scheme when the
+  // preference is 'system' — see ThemePreferenceProvider in src/design/theme.ts.
+  const isDark = useTheme().scheme === 'dark';
   const [sessionReady, setSessionReady] = useState(false);
   const session = useSession();
   const { i18n } = useTranslation();
@@ -148,6 +160,7 @@ export default function RootLayout() {
           name="notifications/index"
           options={{ animation: FORWARD_ANIMATION }}
         />
+        <Stack.Screen name="settings" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="roles/[id]" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen
           name="projects/[id]/role-builder"

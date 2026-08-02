@@ -1,6 +1,21 @@
-import { useMemo } from 'react';
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useColorScheme } from 'react-native';
 
+import {
+  getThemePreference,
+  setThemePreference,
+  THEME_PREFERENCES,
+  type ThemePreference,
+} from '../lib/theme-preference';
 import { color, typography } from './tokens';
 
 export type Scheme = 'light' | 'dark';
@@ -74,9 +89,75 @@ export interface Theme {
   fontFamily: string;
 }
 
+// =============================================================================
+// Theme preference override
+// -----------------------------------------------------------------------------
+// ThemePreferenceProvider is mounted ONCE in app/_layout.tsx. It hydrates the
+// persisted preference (src/lib/theme-preference.ts) on mount and lets the
+// Settings screen switch it at runtime. useTheme() resolves the effective
+// scheme as: preference !== 'system' ? preference : OS color scheme.
+//
+// The context DEFAULT is 'system' with a no-op setter, so every existing
+// useTheme() call site (and tests rendering without the provider) keeps the
+// exact pre-override behavior: follow useColorScheme().
+// =============================================================================
+
+interface ThemePreferenceContextValue {
+  preference: ThemePreference;
+  setPreference: (preference: ThemePreference) => void;
+}
+
+const ThemePreferenceContext = createContext<ThemePreferenceContextValue>({
+  preference: THEME_PREFERENCES.SYSTEM,
+  setPreference: () => undefined,
+});
+
+export function useThemePreference(): ThemePreferenceContextValue {
+  return useContext(ThemePreferenceContext);
+}
+
+export function ThemePreferenceProvider({ children }: { children: ReactNode }) {
+  const [preference, setPreferenceState] = useState<ThemePreference>(
+    THEME_PREFERENCES.SYSTEM,
+  );
+
+  // Hydrate the persisted preference once. Until it resolves the app renders
+  // with 'system' — identical to pre-override behavior, so there is no flash
+  // for the (default) system-preference users.
+  useEffect(() => {
+    let cancelled = false;
+    void getThemePreference().then((stored) => {
+      if (!cancelled) setPreferenceState(stored);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const setPreference = useCallback((next: ThemePreference) => {
+    setPreferenceState(next);
+    void setThemePreference(next);
+  }, []);
+
+  const value = useMemo<ThemePreferenceContextValue>(
+    () => ({ preference, setPreference }),
+    [preference, setPreference],
+  );
+
+  // theme.ts is a plain .ts module (no JSX) — createElement keeps it that way
+  // so every existing `from './theme'` / `@/src/design/theme` import is stable.
+  return createElement(ThemePreferenceContext.Provider, { value }, children);
+}
+
 export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
   const system = useColorScheme();
-  const scheme: Scheme = system === 'dark' ? 'dark' : 'light';
+  const { preference } = useContext(ThemePreferenceContext);
+  const scheme: Scheme =
+    preference === THEME_PREFERENCES.SYSTEM
+      ? system === 'dark'
+        ? 'dark'
+        : 'light'
+      : preference;
 
   return useMemo<Theme>(() => {
     const fam = typography[localeFontKey].family;
