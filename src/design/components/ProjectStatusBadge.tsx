@@ -13,10 +13,10 @@ import { Tag } from './Tag';
 //   - admin moderation queue (future)
 //
 // Composed on top of Tag so it inherits the design system's pill treatment
-// (glass background, hairline border, optical centering) instead of
-// reimplementing it. The icon + colored ink is sufficient state encoding; we
-// tried adding a gold underbar for active states and it read as an
-// unexplained underline, so it was removed.
+// (soft fill + ink pair, optical centering) instead of reimplementing it.
+// The icon + colored ink is sufficient state encoding; we tried adding an
+// accent underbar for active states and it read as an unexplained
+// underline, so it was removed.
 // =============================================================================
 
 interface Props {

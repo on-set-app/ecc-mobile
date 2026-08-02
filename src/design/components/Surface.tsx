@@ -1,19 +1,33 @@
-import { StyleSheet, View, type ViewProps } from 'react-native';
+import { View, type ViewProps } from 'react-native';
 
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
-import { GlassSurface } from './Glass';
+
+// =============================================================================
+// Surface — the two ON-SET card families.
+// -----------------------------------------------------------------------------
+//   elevated — theme.surface fill, radius 20–22, soft shadow, NO border.
+//   outlined — theme.surface fill, 1px theme.border, radius 12–18, NO shadow.
+//
+// Legacy variant names are kept as aliases so screens keep compiling:
+//   'glass' → elevated (the old Liquid Glass card look, now flat)
+//   'solid' → outlined
+// =============================================================================
+
+type SurfaceVariant = 'elevated' | 'outlined' | 'glass' | 'solid';
 
 interface Props extends ViewProps {
   padding?: keyof typeof space;
+  /** Defaults per family: elevated → 'lg' (20), outlined → 'md' (16). */
   radiusKey?: keyof typeof radius;
+  /** Outlined family only — elevated cards never carry a border. */
   bordered?: boolean;
-  variant?: 'glass' | 'solid';
+  variant?: SurfaceVariant;
 }
 
 export function Surface({
   padding = 4,
-  radiusKey = 'md',
+  radiusKey,
   bordered = true,
   variant = 'glass',
   style,
@@ -21,17 +35,20 @@ export function Surface({
   ...rest
 }: Props) {
   const theme = useTheme();
+  const family: 'elevated' | 'outlined' =
+    variant === 'solid' || variant === 'outlined' ? 'outlined' : 'elevated';
+  const r = radius[radiusKey ?? (family === 'elevated' ? 'lg' : 'md')];
 
-  if (variant === 'solid') {
+  if (family === 'outlined') {
     return (
       <View
         {...rest}
         style={[
           {
             backgroundColor: theme.surface,
-            borderRadius: radius[radiusKey],
+            borderRadius: r,
             padding: space[padding],
-            borderWidth: bordered ? StyleSheet.hairlineWidth : 0,
+            borderWidth: bordered ? 1 : 0,
             borderColor: theme.border,
           },
           style,
@@ -43,17 +60,23 @@ export function Surface({
   }
 
   return (
-    <GlassSurface
-      radiusKey={radiusKey}
-      intensity="md"
-      tintStrength="medium"
-      bordered={bordered}
-      sheen
-      padding={padding}
-      style={style}
+    <View
       {...rest}
+      style={[
+        {
+          backgroundColor: theme.surface,
+          borderRadius: r,
+          padding: space[padding],
+          shadowColor: theme.shadow.md,
+          shadowOpacity: 1,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 3,
+        },
+        style,
+      ]}
     >
       {children}
-    </GlassSurface>
+    </View>
   );
 }

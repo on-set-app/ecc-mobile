@@ -8,7 +8,7 @@ import { useTheme } from '../theme';
 // DrillInIcon — Sprint 6 polish.
 // -----------------------------------------------------------------------------
 // Replaces the bare `›` / `‹` chevron glyphs that were used as drill-in
-// affordance on listing rows + back-navigation. Visually: a doubled gold
+// affordance on listing rows + back-navigation. Visually: a doubled accent
 // stroke chevron — two thin strokes offset by 4pt giving it weight and
 // editorial character without becoming busy.
 //
@@ -22,7 +22,7 @@ export interface DrillInIconProps {
   direction?: 'forward' | 'back';
   /** Visual size in pt. Default 22 — substantially bigger than the old 16pt glyph. */
   size?: number;
-  /** Stroke colour. Defaults to `theme.accent` (cinematic gold). */
+  /** Stroke colour. Defaults to `theme.accent`. */
   tone?: 'accent' | 'secondary' | 'onAccent';
   /** Optional opacity override for hover/disabled states. */
   opacity?: number;

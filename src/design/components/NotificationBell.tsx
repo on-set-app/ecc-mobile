@@ -14,8 +14,8 @@ import { getUnreadNotificationCount } from '@/src/lib/notification-client';
 // =============================================================================
 // NotificationBell — header chip that links to /notifications.
 // -----------------------------------------------------------------------------
-// Polls the unread count on focus + every minute while focused. Renders a
-// gold dot when count > 0 (no number — keeps the chip glanceable; precise
+// Polls the unread count on focus + every minute while focused. Renders an
+// accent dot when count > 0 (no number — keeps the chip glanceable; precise
 // count lives on the notifications screen header). Tapping opens the
 // notifications list.
 // =============================================================================

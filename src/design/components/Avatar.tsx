@@ -17,8 +17,8 @@ import { Text } from './Text';
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 // =============================================================================
-// Avatar — saturated brass circle with deep-ink initials when no photo,
-// rendered headshot when a photoUrl is present. Keeps the brand-gold ring
+// Avatar — accent (violet) disc with white initials when no photo,
+// rendered headshot when a photoUrl is present. Keeps the accent-disc
 // look consistent across the app (home, edit, future cards).
 // =============================================================================
 
@@ -46,10 +46,10 @@ export function Avatar({ name, photoUrl, size = DEFAULT_SIZE }: AvatarProps) {
         backgroundColor: theme.accent,
         alignItems: 'center',
         justifyContent: 'center',
-        // Subtle warm-ink border — frames the gold disc against the bg
-        // without competing with the deep-ink initials inside.
+        // Subtle hairline — frames the disc against the bg without
+        // competing with the initials inside.
         borderWidth: 1,
-        borderColor: theme.glassBorder,
+        borderColor: theme.border,
         overflow: 'hidden',
       }}
     >
@@ -71,7 +71,7 @@ export function Avatar({ name, photoUrl, size = DEFAULT_SIZE }: AvatarProps) {
 }
 
 // =============================================================================
-// CompletenessAvatar — Avatar wrapped in a brass progress arc that fills
+// CompletenessAvatar — Avatar wrapped in an accent progress arc that fills
 // clockwise as profile completeness grows. Track sits in accentSoft (visible
 // but quiet); progress arc uses the full brand accent. Starts at 12 o'clock.
 // =============================================================================

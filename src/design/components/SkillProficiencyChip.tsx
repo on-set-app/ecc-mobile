@@ -14,9 +14,8 @@ import { Text } from './Text';
 // -----------------------------------------------------------------------------
 // P2.1 (Backstage pattern, DNA-translated): casting platforms commonly
 // surface "how well do you know this skill" via a 3-dot scale (beginner /
-// intermediate / experienced). Backstage uses flat blue dots; we render
-// gold-glow halos on the active dots so the chip reads as part of the
-// Cinematic Gold system instead of a generic library control.
+// intermediate / experienced). ON-SET renders flat accent dots — lit dots
+// take the violet accent, unlit dots stay tertiary; no glow, no halo.
 //
 // Tap-to-cycle: each tap advances the level (0 → 1 → 2 → 3 → 0). Holding
 // shows the label so screen-readers and slow taps don't lose context.
@@ -25,7 +24,7 @@ import { Text } from './Text';
 //   0 — none / not selected     (chip is greyed; equivalent to "skill not in profile")
 //   1 — beginner                (1 dot lit)
 //   2 — intermediate            (2 dots lit)
-//   3 — experienced / expert    (3 dots lit, gold halo brightest)
+//   3 — experienced / expert    (all 3 dots lit)
 //
 // On the read side, level lives next to the skill in the talent profile DTO
 // (Sprint 4 wire-up). For now this component is exposed as a primitive so
@@ -58,7 +57,9 @@ export function SkillProficiencyChip({ label, level, onChange, disabled }: Props
 
   const isSelected = level > 0;
   const ink = isSelected ? theme.accent : theme.text.secondary;
-  const borderColor = isSelected ? theme.accent : theme.glassBorder;
+  // Selected = 1px accent border on accentSoft; resting = borderless chip
+  // fill (transparent border keeps the layout box stable across states).
+  const borderColor = isSelected ? theme.accent : 'transparent';
 
   return (
     <Animated.View style={animatedStyle}>
@@ -82,7 +83,7 @@ export function SkillProficiencyChip({ label, level, onChange, disabled }: Props
           flexDirection: 'row',
           alignItems: 'center',
           gap: space[2],
-          backgroundColor: isSelected ? theme.accentSoft : theme.glass,
+          backgroundColor: isSelected ? theme.accentSoft : theme.chip,
           borderColor,
           borderWidth: 1,
           borderRadius: radius.pill,
@@ -101,7 +102,7 @@ export function SkillProficiencyChip({ label, level, onChange, disabled }: Props
 }
 
 // =============================================================================
-// Dots — 3 dots, lit ones get the gold-glow halo. Pure presentation.
+// Dots — 3 flat dots; lit ones take the accent, unlit stay muted.
 // =============================================================================
 function Dots({
   level,
@@ -124,14 +125,6 @@ function Dots({
               height: 6,
               borderRadius: 3,
               backgroundColor: lit ? accent : muted,
-              // Halo: a subtle glow on lit dots. RN doesn't support box-shadow
-              // reliably on Android, so we use a slightly larger transparent
-              // ring on iOS only via overlap. For Android the saturation step
-              // is enough to read "active".
-              shadowColor: accent,
-              shadowOpacity: lit ? 0.7 : 0,
-              shadowRadius: lit ? 4 : 0,
-              shadowOffset: { width: 0, height: 0 },
             }}
           />
         );

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, type PressableProps } from 'react-native';
+import { Pressable, type PressableProps } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -7,8 +7,16 @@ import Animated, {
 
 import { motion, radius, space } from '../tokens';
 import { useTheme } from '../theme';
-import { GlassSurface } from './Glass';
 import { Text } from './Text';
+
+// =============================================================================
+// Chip — interactive selectable pill (filters, toggles).
+// -----------------------------------------------------------------------------
+// ON-SET chip language:
+//   resting  — theme.chip fill (third neutral) + secondary ink, ~12.5px/600
+//   selected — theme.accent fill + white ink
+//   disabled — chip fill + tertiary ink (state swap, no opacity fade)
+// =============================================================================
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
   label: string;
@@ -27,51 +35,46 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
   const height = size === 'sm' ? 32 : 38;
   const paddingHorizontal = size === 'sm' ? space[3] : space[4];
 
-  const Inner = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      disabled={disabled}
-      onPressIn={(e) => {
-        pressed.value = withTiming(1, { duration: motion.duration.instant });
-        onPressIn?.(e);
-      }}
-      onPressOut={(e) => {
-        pressed.value = withTiming(0, { duration: motion.duration.fast });
-        onPressOut?.(e);
-      }}
-      style={{
-        height,
-        paddingHorizontal,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: disabled ? 0.4 : 1,
-      }}
-      {...rest}
-    >
-      <Text
-        variant={size === 'sm' ? 'caption' : 'label'}
-        tone={selected ? 'accent' : 'primary'}
-        weight={selected ? '600' : '500'}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
+  const bg = selected && !disabled ? theme.accent : theme.chip;
+  const ink = disabled
+    ? theme.text.tertiary
+    : selected
+      ? theme.accentContrast
+      : theme.text.secondary;
 
   return (
     <Animated.View style={animatedStyle}>
-      <GlassSurface
-        radiusKey="pill"
-        intensity="sm"
-        tintStrength={selected ? 'strong' : 'soft'}
-        sheen
-        bordered
-        accentGlow={selected}
-        style={selected ? { borderColor: theme.accent, borderWidth: 1 } : undefined}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected, disabled: Boolean(disabled) }}
+        disabled={disabled}
+        onPressIn={(e) => {
+          pressed.value = withTiming(1, { duration: motion.duration.instant });
+          onPressIn?.(e);
+        }}
+        onPressOut={(e) => {
+          pressed.value = withTiming(0, { duration: motion.duration.fast });
+          onPressOut?.(e);
+        }}
+        style={{
+          height,
+          paddingHorizontal,
+          borderRadius: radius.pill,
+          backgroundColor: bg,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+        {...rest}
       >
-        {Inner}
-      </GlassSurface>
+        <Text
+          variant={size === 'sm' ? 'label' : 'bodySm'}
+          weight="600"
+          compact
+          style={{ color: ink }}
+        >
+          {label}
+        </Text>
+      </Pressable>
     </Animated.View>
   );
 }

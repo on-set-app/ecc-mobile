@@ -1,16 +1,21 @@
-import { BlurView } from 'expo-blur';
-import { Platform, StyleSheet, View, type ViewProps } from 'react-native';
+import { StyleSheet, View, type ViewProps } from 'react-native';
 
 import { blur as blurTokens } from '../tokens';
 import { useTheme } from '../theme';
 
 interface Props extends ViewProps {
+  /** @deprecated Blur is gone in ON-SET — accepted for compatibility, ignored. */
   intensity?: keyof typeof blurTokens;
   position?: 'top' | 'bottom';
 }
 
+/**
+ * @deprecated ON-SET is flat — this now renders an opaque `theme.surface`
+ * bar with a hairline `theme.border` on its content edge (no BlurView).
+ * Kept so existing tab-bar/header call sites keep compiling.
+ */
 export function GlassBar({
-  intensity = 'md',
+  intensity: _intensity = 'md',
   position = 'bottom',
   style,
   children,
@@ -19,42 +24,20 @@ export function GlassBar({
   const theme = useTheme();
   const borderKey = position === 'bottom' ? 'borderTopWidth' : 'borderBottomWidth';
   const borderColorKey = position === 'bottom' ? 'borderTopColor' : 'borderBottomColor';
-  const hairline = StyleSheet.hairlineWidth;
-
-  // Android's BlurView is approximate — fall back to a flat translucent surface
-  if (Platform.OS === 'android') {
-    return (
-      <View
-        {...rest}
-        style={[
-          {
-            backgroundColor: theme.scheme === 'dark' ? 'rgba(40,32,22,0.92)' : 'rgba(255,248,232,0.94)',
-            [borderKey]: hairline,
-            [borderColorKey]: theme.glassBorder,
-          } as any,
-          style,
-        ]}
-      >
-        {children}
-      </View>
-    );
-  }
 
   return (
-    <BlurView
-      intensity={blurTokens[intensity]}
-      tint={theme.scheme === 'dark' ? 'dark' : 'light'}
+    <View
       {...rest}
       style={[
         {
-          backgroundColor: theme.glass,
-          [borderKey]: hairline,
-          [borderColorKey]: theme.glassBorder,
+          backgroundColor: theme.surface,
+          [borderKey]: StyleSheet.hairlineWidth,
+          [borderColorKey]: theme.border,
         } as any,
         style,
       ]}
     >
       {children}
-    </BlurView>
+    </View>
   );
 }

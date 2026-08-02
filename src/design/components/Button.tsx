@@ -1,9 +1,7 @@
-import { useRef } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   type PressableProps,
-  StyleSheet,
   View,
 } from 'react-native';
 import Animated, {
@@ -14,10 +12,22 @@ import Animated, {
 
 import { motion, radius, space } from '../tokens';
 import { useTheme } from '../theme';
-import { GlassAccentFill, GlassSurface } from './Glass';
 import { Text } from './Text';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive';
+// =============================================================================
+// Button — ON-SET CTA language.
+// -----------------------------------------------------------------------------
+//   primary     — theme.accent fill + white label (the one violet CTA)
+//   secondary   — surface fill + 1px theme.border outline
+//   ghost       — no fill, primary-ink label
+//   destructive — theme.danger fill + white label
+//   success     — success-morph ("Saved ✓"): successSoft fill + successInk label
+//
+// DISABLED is a state swap (theme.chip fill + tertiary label), NOT an
+// opacity fade — flat surfaces never go translucent.
+// =============================================================================
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'success';
 type Size = 'sm' | 'md' | 'lg';
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
@@ -29,8 +39,17 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
   leadingIcon?: React.ReactNode;
 }
 
-const HEIGHTS: Record<Size, number> = { sm: 36, md: 44, lg: 52 };
+// ON-SET CTA heights: 48–54 for the main sizes; sm stays compact for
+// inline/tertiary actions.
+const HEIGHTS: Record<Size, number> = { sm: 36, md: 48, lg: 54 };
 const PADDING: Record<Size, number> = { sm: space[4], md: space[5], lg: space[6] };
+
+interface ButtonPalette {
+  bg: string;
+  ink: string;
+  borderWidth: number;
+  borderColor: string;
+}
 
 export function Button({
   label,
@@ -46,116 +65,95 @@ export function Button({
 }: Props) {
   const theme = useTheme();
   const pressed = useSharedValue(0);
-  const onceRef = useRef(false);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - pressed.value * 0.03 }],
-    opacity: disabled ? 0.5 : 1 - pressed.value * 0.06,
+    opacity: 1 - pressed.value * 0.06,
   }));
 
   const h = HEIGHTS[size];
   const px = PADDING[size];
 
-  const textTone: 'onAccent' | 'primary' =
-    variant === 'primary' || variant === 'destructive' ? 'onAccent' : 'primary';
-  const spinnerColor = textTone === 'onAccent' ? theme.accentContrast : theme.text.primary;
+  const palette: ButtonPalette = (() => {
+    if (disabled) {
+      // State swap, not opacity: chip fill + tertiary ink (ghost keeps no fill).
+      return {
+        bg: variant === 'ghost' ? 'transparent' : theme.chip,
+        ink: theme.text.tertiary,
+        borderWidth: 0,
+        borderColor: 'transparent',
+      };
+    }
+    switch (variant) {
+      case 'destructive':
+        return { bg: theme.danger, ink: theme.accentContrast, borderWidth: 0, borderColor: 'transparent' };
+      case 'success':
+        return { bg: theme.successSoft, ink: theme.successInk, borderWidth: 0, borderColor: 'transparent' };
+      case 'secondary':
+        return { bg: theme.surface, ink: theme.text.primary, borderWidth: 1, borderColor: theme.border };
+      case 'ghost':
+        return { bg: 'transparent', ink: theme.text.primary, borderWidth: 0, borderColor: 'transparent' };
+      case 'primary':
+      default:
+        return { bg: theme.accent, ink: theme.accentContrast, borderWidth: 0, borderColor: 'transparent' };
+    }
+  })();
 
-  const content = (
-    <Pressable
-      accessibilityRole="button"
-      disabled={disabled || loading}
-      onPressIn={(e) => {
-        pressed.value = withTiming(1, { duration: motion.duration.instant });
-        onceRef.current = true;
-        onPressIn?.(e);
-      }}
-      onPressOut={(e) => {
-        pressed.value = withTiming(0, { duration: motion.duration.fast });
-        onPressOut?.(e);
-      }}
-      style={{
-        height: h,
-        paddingHorizontal: px,
-        borderRadius: radius.pill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexDirection: 'row',
-        gap: space[2],
-      }}
-      {...rest}
-    >
-      {loading ? (
-        <ActivityIndicator size="small" color={spinnerColor} />
-      ) : (
-        <>
-          {leadingIcon ? <View>{leadingIcon}</View> : null}
-          {/* numberOfLines+adjustsFontSizeToFit so long labels (e.g. AR translations
-              of "Edit dates & location") shrink-to-fit instead of clipping when the
-              Button is constrained (half-width, side-by-side, etc.). flexShrink lets
-              the text node give space back to siblings instead of overflowing. */}
-          {/* compact prop collapses lineHeight to fontSize so the label
-              centers optically inside the button pill. Without compact,
-              Cairo's lineHeight (≥1.25× fontSize) leaves the glyph
-              floating above the visual middle. */}
-          <Text
-            variant={size === 'lg' ? 'h3' : 'body'}
-            tone={textTone}
-            weight="600"
-            compact
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.85}
-            style={{ flexShrink: 1, textAlign: 'center' }}
-          >
-            {label}
-          </Text>
-        </>
-      )}
-    </Pressable>
-  );
-
-  if (variant === 'primary' || variant === 'destructive') {
-    const fillColor = variant === 'destructive' ? theme.danger : undefined;
-    return (
-      <Animated.View
-        style={[
-          animatedStyle,
-          fullWidth && { alignSelf: 'stretch' },
-          { borderRadius: radius.pill, overflow: 'hidden' },
-        ]}
-      >
-        <View style={{ borderRadius: radius.pill, overflow: 'hidden' }}>
-          {variant === 'destructive' ? (
-            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: fillColor }]} />
-          ) : (
-            <GlassAccentFill theme={theme} />
-          )}
-          {content}
-        </View>
-      </Animated.View>
-    );
-  }
-
-  if (variant === 'secondary') {
-    return (
-      <Animated.View style={[animatedStyle, fullWidth && { alignSelf: 'stretch' }]}>
-        <GlassSurface
-          radiusKey="pill"
-          intensity="sm"
-          tintStrength="soft"
-          sheen
-          bordered
-        >
-          {content}
-        </GlassSurface>
-      </Animated.View>
-    );
-  }
-
-  // ghost
   return (
     <Animated.View style={[animatedStyle, fullWidth && { alignSelf: 'stretch' }]}>
-      {content}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: Boolean(disabled || loading) }}
+        disabled={disabled || loading}
+        onPressIn={(e) => {
+          pressed.value = withTiming(1, { duration: motion.duration.instant });
+          onPressIn?.(e);
+        }}
+        onPressOut={(e) => {
+          pressed.value = withTiming(0, { duration: motion.duration.fast });
+          onPressOut?.(e);
+        }}
+        style={{
+          height: h,
+          paddingHorizontal: px,
+          borderRadius: radius.md,
+          backgroundColor: palette.bg,
+          borderWidth: palette.borderWidth,
+          borderColor: palette.borderColor,
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexDirection: 'row',
+          gap: space[2],
+        }}
+        {...rest}
+      >
+        {loading ? (
+          <ActivityIndicator size="small" color={palette.ink} />
+        ) : (
+          <>
+            {leadingIcon ? <View>{leadingIcon}</View> : null}
+            {/* numberOfLines+adjustsFontSizeToFit so long labels (e.g. AR translations
+                of "Edit dates & location") shrink-to-fit instead of clipping when the
+                Button is constrained (half-width, side-by-side, etc.). flexShrink lets
+                the text node give space back to siblings instead of overflowing. */}
+            {/* compact prop collapses lineHeight to fontSize so the label
+                centers optically inside the button. Without compact,
+                Cairo's lineHeight (≥1.25× fontSize) leaves the glyph
+                floating above the visual middle. */}
+            <Text
+              variant={size === 'lg' ? 'h3' : 'body'}
+              weight="600"
+              compact
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={{ flexShrink: 1, textAlign: 'center', color: palette.ink }}
+            >
+              {label}
+            </Text>
+          </>
+        )}
+      </Pressable>
     </Animated.View>
   );
 }

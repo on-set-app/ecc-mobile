@@ -22,7 +22,7 @@ const STAR_SIZE_PX = { sm: 12, md: 16 } as const;
 
 // Fixed overlay palette for the onMedia variant — rendered over photo
 // scrims where theme tones (dark ink in light scheme) would be illegible.
-// Filled stars use the luminous dark-scheme gold, which is tuned for
+// Filled stars use the lifted dark-scheme accent, which is tuned for
 // near-black surfaces.
 const ON_MEDIA_FILLED = color.accent.dark;
 const ON_MEDIA_EMPTY = color.onMedia.faint;

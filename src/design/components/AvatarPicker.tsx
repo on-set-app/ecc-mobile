@@ -107,7 +107,7 @@ export function AvatarPicker({
           )}
 
           {/* Camera-icon pip at the bottom-right edge — tells the user the
-              avatar is editable without crowding the gold surface. */}
+              avatar is editable without crowding the accent disc. */}
           <View
             style={[
               styles.cameraPip,
@@ -123,7 +123,7 @@ export function AvatarPicker({
           </View>
 
           {/* Loading scrim while uploading. Sits over the whole avatar so
-              the user gets clear feedback the gold ring won't lie about. */}
+              the user gets clear feedback the progress ring won't lie about. */}
           {status === 'uploading' ? (
             <View style={[StyleSheet.absoluteFill, styles.scrim]}>
               <ActivityIndicator color={theme.accentContrast} />

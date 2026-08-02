@@ -1,35 +1,38 @@
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 
 import { useTheme } from '../theme';
 import { radius, space } from '../tokens';
 import { Text } from './Text';
 
 // =============================================================================
-// Tag — universal pill/badge/chip primitive.
+// Tag — universal pill/badge primitive (static, never pressable).
 // -----------------------------------------------------------------------------
 // One source of truth for every "small label inside a colored capsule"
-// pattern in the app: status badges, pay pills, location chips, filter
-// chips, role meta tags, etc.
+// pattern in the app: status badges, pay pills, location chips, role meta
+// tags, etc.
+//
+// ON-SET tone language — soft fill + ink pairs, borderless:
+//   neutral — theme.chip fill + secondary ink
+//   accent  — accentSoft fill + accent ink
+//   success — successSoft fill + successInk
+//   warning — warningSoft fill + warningInk
+//   danger  — 12% alpha of theme.danger fill + danger ink (no dangerSoft
+//             token exists; the alpha fill is the sanctioned equivalent)
 //
 // Centering is handled INSIDE this component — text uses the design
 // `Text` with `compact` so the bounding box hugs the glyph and
 // `alignItems: 'center' + justifyContent: 'center'` produces TRUE optical
-// centering instead of "centered around empty space" (the symptom we
-// fought repeatedly because Cairo's lineHeight ≥ fontSize × 1.25 makes
-// flex-centering of normal Text put the glyph above the visual middle).
-//
-// Tone is selected from the existing semantic palette so Tags inherit
-// the same color rules as anything else in the design system. New tones
-// added later land here ONCE and propagate everywhere a Tag is used.
-//
+// centering instead of "centered around empty space" (Cairo's lineHeight
+// ≥ fontSize × 1.25 makes flex-centering of normal Text put the glyph
+// above the visual middle).
 // =============================================================================
 
 export type TagTone =
-  | 'neutral' /* default — soft glass background, secondary ink */
-  | 'accent' /* gold-on-soft-gold — for PAID, "live", primary highlights */
-  | 'success' /* verified-green ink */
-  | 'danger' /* error/rejected — danger-tinted ink */
-  | 'warning'; /* warn ink — pending, attention */
+  | 'neutral' /* default — chip fill, secondary ink */
+  | 'accent' /* violet-on-soft-violet — for PAID, "live", primary highlights */
+  | 'success' /* successInk on successSoft — verification green */
+  | 'danger' /* error/rejected — danger ink on 12% danger wash */
+  | 'warning'; /* warningInk on warningSoft — pending, attention */
 
 export type TagSize = 'sm' | 'md';
 
@@ -45,50 +48,34 @@ export interface TagProps {
 
 interface TonePalette {
   bg: string;
-  border: string;
   ink: string;
-  borderWidth: number;
+}
+
+/** 12% alpha wash of a #RRGGBB color — the danger tone's soft fill. */
+const DANGER_SOFT_ALPHA = 0.12;
+
+function hexToRgba(hex: string, alpha: number): string {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 function usePalette(tone: TagTone): TonePalette {
   const theme = useTheme();
   switch (tone) {
     case 'accent':
-      return {
-        bg: theme.accentSoft,
-        border: theme.accent,
-        ink: theme.accent,
-        borderWidth: StyleSheet.hairlineWidth,
-      };
+      return { bg: theme.accentSoft, ink: theme.accent };
     case 'success':
-      return {
-        bg: theme.glass,
-        border: theme.glassBorder,
-        ink: theme.verified,
-        borderWidth: StyleSheet.hairlineWidth,
-      };
+      return { bg: theme.successSoft, ink: theme.successInk };
     case 'danger':
-      return {
-        bg: theme.glass,
-        border: theme.glassBorder,
-        ink: theme.danger,
-        borderWidth: StyleSheet.hairlineWidth,
-      };
+      return { bg: hexToRgba(theme.danger, DANGER_SOFT_ALPHA), ink: theme.danger };
     case 'warning':
-      return {
-        bg: theme.glass,
-        border: theme.glassBorder,
-        ink: theme.warning,
-        borderWidth: StyleSheet.hairlineWidth,
-      };
+      return { bg: theme.warningSoft, ink: theme.warningInk };
     case 'neutral':
     default:
-      return {
-        bg: theme.glass,
-        border: theme.glassBorder,
-        ink: theme.text.secondary,
-        borderWidth: StyleSheet.hairlineWidth,
-      };
+      return { bg: theme.chip, ink: theme.text.secondary };
   }
 }
 
@@ -114,8 +101,6 @@ export function Tag({
         borderRadius: radius.pill,
         paddingVertical: PADDING_V[size],
         paddingHorizontal: PADDING_H[size],
-        borderWidth: palette.borderWidth,
-        borderColor: palette.border,
         alignSelf,
       }}
     >
@@ -131,7 +116,7 @@ export function Tag({
       ) : null}
       <Text
         variant="caption"
-        weight={tone === 'accent' ? '700' : '600'}
+        weight="700"
         compact
         style={{ color: palette.ink, letterSpacing: 0.3 }}
       >

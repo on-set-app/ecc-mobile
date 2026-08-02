@@ -132,7 +132,7 @@ function MicDot({ active, uploading }: { active: boolean; uploading: boolean }) 
         justifyContent: 'center',
         backgroundColor: active ? theme.danger : theme.accentSoft,
         borderWidth: 1,
-        borderColor: theme.glassBorder,
+        borderColor: theme.border,
       }}
     >
       {uploading ? (

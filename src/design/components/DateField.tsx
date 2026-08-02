@@ -1,15 +1,15 @@
 // =============================================================================
 // DateField + DateRangeField
 // -----------------------------------------------------------------------------
-// Liquid-Glass-themed wrappers around react-native-calendars (pure JS,
+// ON-SET-themed wrappers around react-native-calendars (pure JS,
 // Expo-Go compatible). Exposes a chip-style trigger that opens a bottom-
-// anchored sheet containing a Cinematic-Gold-themed calendar.
+// anchored sheet containing an accent-themed calendar.
 //
 // Why react-native-calendars (not @react-native-community/datetimepicker)?
 //   - Pure JS — works in Expo Go without prebuild (the user is testing on
 //     a physical device with Expo Go).
-//   - Themable — we paint the calendar with our brand-gold accent, dark
-//     glass background, secondary text tones, and Egyptian Arabic locale
+//   - Themable — we paint the calendar with our accent, flat surface
+//     background, secondary text tones, and Egyptian Arabic locale
 //     numerals/weekdays. The native iOS/Android pickers cannot match this.
 //   - Range mode — needed for shoot date pairs; the native picker has no
 //     range UX.
@@ -42,9 +42,8 @@ import { Calendar, LocaleConfig, type DateData } from 'react-native-calendars';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 
 import { useTheme } from '../theme';
-import { radius, space } from '../tokens';
+import { color, radius, space } from '../tokens';
 import { Button } from './Button';
-import { GlassSurface } from './Glass';
 import { Stack } from './Stack';
 import { Text } from './Text';
 
@@ -203,9 +202,15 @@ function Trigger({
 
 // =============================================================================
 // Sheet shell — the bottom-anchored Modal that contains the calendar. Reused
-// by both DateField and DateRangeField so the visual chrome (header, primary
-// CTA, close affordance, blur backdrop) stays identical.
+// by both DateField and DateRangeField so the visual chrome (grabber, header,
+// primary CTA, close affordance, scrim) stays identical.
+//
+// ON-SET bottom sheet: opaque theme.surface, top radius 20, a 36×4 grabber
+// in theme.border, scrim = tokens color.scrim.strong. No blur.
 // =============================================================================
+
+const GRABBER_WIDTH = 36;
+const GRABBER_HEIGHT = 4;
 interface SheetProps {
   visible: boolean;
   onClose: () => void;
@@ -234,7 +239,7 @@ function Sheet({ visible, onClose, title, canConfirm, onConfirm, children }: She
         style={{
           flex: 1,
           justifyContent: 'flex-end',
-          backgroundColor: 'rgba(0,0,0,0.50)',
+          backgroundColor: color.scrim.strong,
         }}
       >
         <Pressable
@@ -243,19 +248,26 @@ function Sheet({ visible, onClose, title, canConfirm, onConfirm, children }: She
           onPress={(e) => e.stopPropagation()}
           style={{ backgroundColor: 'transparent' }}
         >
-          <GlassSurface
-            radiusKey="lg"
-            intensity="lg"
-            tintStrength="strong"
-            sheen
-            bordered
+          <View
             style={{
-              borderBottomLeftRadius: 0,
-              borderBottomRightRadius: 0,
+              backgroundColor: theme.surface,
+              borderTopLeftRadius: radius.lg,
+              borderTopRightRadius: radius.lg,
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}
           >
-            <View style={{ paddingHorizontal: space[5], paddingTop: space[4] }}>
+            {/* Grabber — the ON-SET sheet affordance. */}
+            <View
+              style={{
+                alignSelf: 'center',
+                width: GRABBER_WIDTH,
+                height: GRABBER_HEIGHT,
+                borderRadius: GRABBER_HEIGHT / 2,
+                backgroundColor: theme.border,
+                marginTop: space[2],
+              }}
+            />
+            <View style={{ paddingHorizontal: space[5], paddingTop: space[3] }}>
               <Stack gap={4}>
                 <View
                   style={{
@@ -290,7 +302,7 @@ function Sheet({ visible, onClose, title, canConfirm, onConfirm, children }: She
                 />
               </Stack>
             </View>
-          </GlassSurface>
+          </View>
         </Pressable>
       </Pressable>
     </Modal>
@@ -299,7 +311,7 @@ function Sheet({ visible, onClose, title, canConfirm, onConfirm, children }: She
 
 // =============================================================================
 // Calendar theme — derived from our design tokens so every Calendar instance
-// inherits the Cinematic Gold palette automatically.
+// inherits the ON-SET palette automatically.
 // =============================================================================
 function useCalendarTheme() {
   const theme = useTheme();
@@ -331,7 +343,7 @@ function useCalendarTheme() {
       // Style overrides — react-native-calendars supports these direct
       // style escape hatches. Setting `lineHeight: fontSize` keeps the
       // day number's bounding box snug to the glyph so the highlighted
-      // day's gold pill centers around the digit instead of around
+      // day's accent pill centers around the digit instead of around
       // empty space above it (Cairo lineHeight problem).
       'stylesheet.day.basic': {
         base: {
@@ -372,8 +384,8 @@ function useCalendarTheme() {
 // honored so months outside the allowed range are disabled.
 //
 // Visually mirrors the iOS UIDatePicker quick-jump pattern, translated to
-// our Cinematic Gold + Liquid Glass system: gold-glow halo on the focused
-// year, gold-soft fill on the selected month.
+// ON-SET: accent border + accentSoft fill on the focused year and the
+// selected month.
 // =============================================================================
 interface MonthYearOverlayProps {
   /** The currently-displayed month (YYYY-MM-DD); only year+month used. */
@@ -477,7 +489,7 @@ function MonthYearOverlay({
                   borderRadius: radius.pill,
                   backgroundColor: selected ? theme.accentSoft : 'transparent',
                   borderWidth: 1,
-                  borderColor: selected ? theme.accent : theme.glassBorder,
+                  borderColor: selected ? theme.accent : theme.border,
                 }}
               >
                 <Text
@@ -518,7 +530,7 @@ function MonthYearOverlay({
                   borderRadius: radius.md,
                   backgroundColor: isCurrent ? theme.accentSoft : 'transparent',
                   borderWidth: 1,
-                  borderColor: isCurrent ? theme.accent : theme.glassBorder,
+                  borderColor: isCurrent ? theme.accent : theme.border,
                   opacity: disabled ? 0.35 : 1,
                 }}
               >
@@ -585,9 +597,8 @@ function JumpHeaderTitle({
         paddingHorizontal: space[2],
         paddingVertical: 4,
         borderRadius: radius.pill,
-        backgroundColor: theme.glass,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: theme.glassBorder,
+        // Neutral meta chip — theme.chip fill, borderless (ON-SET).
+        backgroundColor: theme.chip,
       }}
     >
       <Text variant="label" tone="primary" weight="600">
@@ -773,7 +784,7 @@ export function DateRangeField({
   const display = formatRange(start, end, lang);
 
   // Build the "period" markedDates object: start + intermediate days + end,
-  // each painted with the gold accent. RN-calendars draws connected pills
+  // each painted with the accent. RN-calendars draws connected pills
   // when adjacent days share the `color` value with startingDay/endingDay
   // flags on the boundaries.
   const markedDates = useMemo(() => {

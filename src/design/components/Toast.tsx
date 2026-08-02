@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -10,15 +10,18 @@ import Animated, {
 
 import { motion, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
-import { GlassSurface } from './Glass';
 import { Text } from './Text';
 
 // =============================================================================
 // Toast — single-instance view. Owned by ToastProvider's queue.
 //
-// Visual: Liquid Glass surface (intensity="md") + 1px theme.danger overlay
-// border + 8pt severity dot + bodySm message + decorative ✕ glyph. Tap
-// anywhere on the surface to dismiss. Reduced-motion users get an opacity-
+// ON-SET flat card: opaque severity fill + soft shadow + 8pt severity dot +
+// bodySm message + decorative ✕ glyph. Soft+ink pairs carry the severity:
+//   success — successSoft fill + successInk text (never the raw green)
+//   warning — warningSoft fill + warningInk text
+//   error   — surface fill + 1px theme.danger border, danger dot
+//   info    — surface fill + 1px theme.border, info-blue dot
+// Tap anywhere on the card to dismiss. Reduced-motion users get an opacity-
 // only fallback (no translate/scale).
 // =============================================================================
 
@@ -60,28 +63,19 @@ export function Toast({
         });
   }, [enter, reduceMotion]);
 
-  const accent =
-    severity === 'warning'
-      ? theme.warning
-      : severity === 'info'
-        ? theme.accent
-        : severity === 'success'
-          ? theme.success
-          : theme.danger;
-  const tintBg =
-    severity === 'warning'
-      ? theme.scheme === 'dark'
-        ? 'rgba(251, 146, 60, 0.10)'
-        : 'rgba(180, 83, 9, 0.06)'
-      : severity === 'info'
-        ? 'transparent'
-        : severity === 'success'
-          ? theme.scheme === 'dark'
-            ? 'rgba(61, 217, 203, 0.10)'
-            : 'rgba(15, 118, 110, 0.06)'
-          : theme.scheme === 'dark'
-            ? 'rgba(248, 113, 113, 0.10)'
-            : 'rgba(197, 48, 48, 0.06)';
+  const palette = (() => {
+    switch (severity) {
+      case 'success':
+        return { bg: theme.successSoft, border: theme.successSoft, ink: theme.successInk, dot: theme.success };
+      case 'warning':
+        return { bg: theme.warningSoft, border: theme.warningSoft, ink: theme.warningInk, dot: theme.warning };
+      case 'info':
+        return { bg: theme.surface, border: theme.border, ink: theme.text.primary, dot: theme.info };
+      case 'error':
+      default:
+        return { bg: theme.surface, border: theme.danger, ink: theme.text.primary, dot: theme.danger };
+    }
+  })();
 
   const slot = STACK_OFFSETS[Math.min(stackIndex, STACK_OFFSETS.length - 1)];
 
@@ -107,75 +101,69 @@ export function Toast({
       accessibilityLiveRegion="assertive"
       style={[
         {
-          // 1px danger/warning border lives outside the GlassSurface so we can
-          // tint the hairline without doubling the existing glass border.
           borderRadius: radius.lg,
           borderWidth: 1,
-          borderColor: accent,
-          overflow: 'hidden',
+          borderColor: palette.border,
+          backgroundColor: palette.bg,
+          shadowColor: theme.shadow.lg,
+          shadowOpacity: 1,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 4,
         },
         animatedStyle,
       ]}
     >
-      <GlassSurface radiusKey="lg" intensity="md" tintStrength="medium" sheen bordered={false}>
-        {/* Severity-tint wash beneath the glass tint — what makes the
-            toast read as "danger" without losing the liquid-glass feel. */}
+      <Pressable
+        onPress={onDismiss}
+        accessibilityRole="button"
+        style={{
+          minHeight: 56,
+          paddingHorizontal: space[4],
+          paddingVertical: space[3],
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+        }}
+      >
         <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFillObject, { backgroundColor: tintBg }]}
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: palette.dot,
+          }}
         />
-        <Pressable
-          onPress={onDismiss}
+        <Text
+          variant="bodySm"
+          weight="500"
+          numberOfLines={3}
+          ellipsizeMode="tail"
+          style={{ flex: 1, color: palette.ink }}
+        >
+          {message}
+        </Text>
+        <View
           accessibilityRole="button"
           style={{
-            minHeight: 56,
-            paddingHorizontal: space[4],
-            paddingVertical: space[3],
-            flexDirection: 'row',
+            width: 24,
+            height: 24,
             alignItems: 'center',
-            gap: space[3],
+            justifyContent: 'center',
           }}
         >
-          <View
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: 4,
-              backgroundColor: accent,
-            }}
-          />
           <Text
-            variant="bodySm"
-            tone="primary"
-            weight="500"
-            numberOfLines={3}
-            ellipsizeMode="tail"
-            style={{ flex: 1 }}
-          >
-            {message}
-          </Text>
-          <View
-            accessibilityRole="button"
+            variant="body"
             style={{
-              width: 24,
-              height: 24,
-              alignItems: 'center',
-              justifyContent: 'center',
+              fontSize: 18,
+              lineHeight: typography.scale.body.lineHeight,
+              color: palette.ink,
             }}
           >
-            <Text
-              variant="body"
-              tone="secondary"
-              style={{
-                fontSize: 18,
-                lineHeight: typography.scale.body.lineHeight,
-              }}
-            >
-              {'✕'}
-            </Text>
-          </View>
-        </Pressable>
-      </GlassSurface>
+            {'✕'}
+          </Text>
+        </View>
+      </Pressable>
     </Animated.View>
   );
 }

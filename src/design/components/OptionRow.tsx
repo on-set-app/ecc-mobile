@@ -7,8 +7,15 @@ import Animated, {
 
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
-import { GlassSurface } from './Glass';
 import { Text } from './Text';
+
+// =============================================================================
+// OptionRow — selectable list row (radio semantics).
+// -----------------------------------------------------------------------------
+// ON-SET outlined card: theme.surface fill + 1px theme.border, radius 16.
+// Selected state = 1.5px theme.accent border (the universal selection
+// signal), radio dot fills with the accent.
+// =============================================================================
 
 interface Props {
   title: string;
@@ -28,14 +35,14 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
 
   return (
     <Animated.View style={animatedStyle}>
-      <GlassSurface
-        radiusKey="lg"
-        intensity="md"
-        tintStrength={selected ? 'strong' : 'medium'}
-        sheen
-        bordered
-        accentGlow={selected}
-        style={selected ? { borderColor: theme.accent, borderWidth: 1 } : undefined}
+      <View
+        style={{
+          backgroundColor: theme.surface,
+          borderRadius: radius.md,
+          borderWidth: selected ? 1.5 : 1,
+          borderColor: selected ? theme.accent : theme.border,
+          overflow: 'hidden',
+        }}
       >
         <Pressable
           accessibilityRole="button"
@@ -87,7 +94,7 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
             </View>
           )}
         </Pressable>
-      </GlassSurface>
+      </View>
     </Animated.View>
   );
 }
