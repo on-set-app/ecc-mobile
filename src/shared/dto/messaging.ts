@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   ApplicationStatusValues,
+  ConversationStatusValues,
   LeakageKindValues,
   MessageKindValues,
   ThreadStateValues,
@@ -50,6 +51,9 @@ export const ListThreadsQuery = z.object({
   // closed threads (for paper-trail review). Default 'open' since the
   // closed bucket bloats over time.
   state: z.enum(['open', 'all']).optional(),
+  // ON-SET Phase 2: filter the inbox by denormalized conversation status
+  // (PENDING / CONFIRMED / ARCHIVED). Omitted = all statuses.
+  status: z.enum(ConversationStatusValues).optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
@@ -89,12 +93,21 @@ export const ThreadContextPreview = z.object({
   roleTitle: z.string(),
   projectId: z.string(),
   projectTitle: z.string(),
+  // ON-SET Phase 2: shoot window + city for the thread's context strip.
+  // All nullable — projects may not have dates/city set yet.
+  shootStart: z.string().datetime().nullable(),
+  shootEnd: z.string().datetime().nullable(),
+  projectCity: z.string().nullable(),
 });
 export type ThreadContextPreview = z.infer<typeof ThreadContextPreview>;
 
 export const ThreadView = z.object({
   id: z.string(),
   state: z.enum(ThreadStateValues),
+  // ON-SET Phase 2: denormalized inbox status maintained server-side on
+  // booking/application transitions. Drives the inbox status Tag + the
+  // archived lock bar on the thread screen.
+  conversationStatus: z.enum(ConversationStatusValues),
   closedAt: z.string().datetime().nullable(),
   lastMessageAt: z.string().datetime(),
   // Unread count for the *requesting* user (computed server-side from

@@ -16,9 +16,11 @@ import {
   Button,
   DrillInIcon,
   NotificationBell,
+  Segment,
   Stack,
   Surface,
   Tag,
+  type TagTone,
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -26,6 +28,10 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { listThreads } from '@/src/lib/messaging-client';
 import type { ThreadView } from '@/src/shared/dto/messaging';
+import {
+  type ConversationStatus,
+  ConversationStatusValues,
+} from '@/src/shared/enums';
 
 // =============================================================================
 // Messages inbox tab — Sprint 6.
@@ -44,6 +50,32 @@ import type { ThreadView } from '@/src/shared/dto/messaging';
 
 // Cursor pagination — first page seeds the inbox, onEndReached appends.
 const PAGE_SIZE = 20;
+
+// ON-SET Phase 2: inbox status filter — 'ALL' omits the ?status= param,
+// the three ConversationStatus values pass through verbatim.
+type InboxFilter = 'ALL' | ConversationStatus;
+const INBOX_FILTERS = ['ALL', ...ConversationStatusValues] as const;
+
+// Status Tag tone mapping — ON-SET soft+ink pairs (Tag resolves each tone
+// to the theme's soft bg / ink text): CONFIRMED = successSoft/successInk,
+// PENDING = warningSoft/warningInk, ARCHIVED = chip/neutral ink.
+const STATUS_TONE: Record<ConversationStatus, TagTone> = {
+  PENDING: 'warning',
+  CONFIRMED: 'success',
+  ARCHIVED: 'neutral',
+};
+
+const STATUS_LABEL_FALLBACK: Record<ConversationStatus, string> = {
+  PENDING: 'Pending',
+  CONFIRMED: 'Confirmed',
+  ARCHIVED: 'Archived',
+};
+
+const FILTER_LABEL_FALLBACK: Record<InboxFilter, string> = {
+  ALL: 'All',
+  ...STATUS_LABEL_FALLBACK,
+};
+
 // FlatList virtualization tuning — start paginating well before the user
 // hits the bottom, and keep the mounted window small.
 const END_REACHED_THRESHOLD = 0.4;
@@ -69,6 +101,7 @@ export default function MessagesTab() {
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<InboxFilter>('ALL');
   const hasLoadedRef = useRef(false);
   // Synchronous in-flight guard for pagination — useState read in
   // onEndReached is subject to stale closures, so the lock lives in a ref.
@@ -76,7 +109,10 @@ export default function MessagesTab() {
 
   const refresh = useCallback(async () => {
     try {
-      const result = await listThreads({ limit: PAGE_SIZE });
+      const result = await listThreads({
+        limit: PAGE_SIZE,
+        ...(statusFilter !== 'ALL' ? { status: statusFilter } : null),
+      });
       setLoad({
         status: 'ready',
         items: result.items,
@@ -95,7 +131,22 @@ export default function MessagesTab() {
         setLoad({ status: 'error', message });
       }
     }
-  }, [t]);
+  }, [statusFilter, t]);
+
+  // Switching the status filter refetches with the new ?status= param.
+  // Stale-while-revalidate: the current list stays mounted (the Segment
+  // thumb is the immediate feedback) and the useFocusEffect below re-runs
+  // because `refresh` changed identity. Resetting hasLoadedRef lets a
+  // failed refetch surface the error state instead of silently keeping
+  // the previous filter's rows.
+  const onFilterChange = useCallback(
+    (next: InboxFilter) => {
+      if (next === statusFilter) return;
+      hasLoadedRef.current = false;
+      setStatusFilter(next);
+    },
+    [statusFilter],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -117,7 +168,11 @@ export default function MessagesTab() {
     setLoadingMore(true);
     const cursor = load.nextCursor;
     try {
-      const result = await listThreads({ cursor, limit: PAGE_SIZE });
+      const result = await listThreads({
+        cursor,
+        limit: PAGE_SIZE,
+        ...(statusFilter !== 'ALL' ? { status: statusFilter } : null),
+      });
       setLoad((prev) => {
         // Drop the page if a refresh replaced the list while in flight.
         if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
@@ -142,7 +197,7 @@ export default function MessagesTab() {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load]);
+  }, [load, statusFilter]);
 
   const renderThreadRow = useCallback(
     ({ item }: ListRenderItemInfo<ThreadView>) => (
@@ -230,31 +285,45 @@ export default function MessagesTab() {
         windowSize={WINDOW_SIZE}
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: space[3],
-              marginBottom: space[5],
-            }}
-          >
-            <Stack gap={2} style={{ flex: 1 }}>
-              <Text variant="display" tone="primary">
-                {t('messaging.title', { defaultValue: 'Messages' })}
-              </Text>
-              {load.totalUnreadCount > 0 ? (
-                <Text variant="body" tone="secondary">
-                  {t('messaging.unreadSubtitle', {
-                    defaultValue: '{{count}} unread',
-                    count: load.totalUnreadCount,
-                  })}
+          <View style={{ marginBottom: space[5] }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: space[3],
+                marginBottom: space[4],
+              }}
+            >
+              <Stack gap={2} style={{ flex: 1 }}>
+                <Text variant="display" tone="primary">
+                  {t('messaging.title', { defaultValue: 'Messages' })}
                 </Text>
-              ) : null}
-            </Stack>
-            <View style={{ paddingTop: space[2] }}>
-              <NotificationBell />
+                {load.totalUnreadCount > 0 ? (
+                  <Text variant="body" tone="secondary">
+                    {t('messaging.unreadSubtitle', {
+                      defaultValue: '{{count}} unread',
+                      count: load.totalUnreadCount,
+                    })}
+                  </Text>
+                ) : null}
+              </Stack>
+              <View style={{ paddingTop: space[2] }}>
+                <NotificationBell />
+              </View>
             </View>
+            {/* ON-SET Phase 2: conversation-status filter. 'ALL' drops
+                the ?status= param; the rest pass through verbatim. */}
+            <Segment<InboxFilter>
+              value={statusFilter}
+              onChange={onFilterChange}
+              options={INBOX_FILTERS.map((value) => ({
+                value,
+                label: t(`messaging.filter.${value}`, {
+                  defaultValue: FILTER_LABEL_FALLBACK[value],
+                }),
+              }))}
+            />
           </View>
         }
         ListEmptyComponent={
@@ -266,10 +335,14 @@ export default function MessagesTab() {
                 })}
               </Text>
               <Text variant="body" tone="secondary" align="center">
-                {t('messaging.emptyHint', {
-                  defaultValue:
-                    'When a producer shortlists you, the conversation lands here.',
-                })}
+                {statusFilter === 'ALL'
+                  ? t('messaging.emptyHint', {
+                      defaultValue:
+                        'When a producer shortlists you, the conversation lands here.',
+                    })
+                  : t('messaging.emptyFiltered', {
+                      defaultValue: 'No conversations match this filter.',
+                    })}
               </Text>
             </Stack>
           </Surface>
@@ -376,6 +449,17 @@ function ThreadRow({
                 <Tag
                   label={t('explore.verified', { defaultValue: 'Verified' })}
                   tone="success"
+                  size="sm"
+                />
+              ) : null}
+              {/* Defensive: older cached payloads may predate
+                  conversationStatus — render no tag rather than guess. */}
+              {thread.conversationStatus ? (
+                <Tag
+                  label={t(`messaging.status.${thread.conversationStatus}`, {
+                    defaultValue: STATUS_LABEL_FALLBACK[thread.conversationStatus],
+                  })}
+                  tone={STATUS_TONE[thread.conversationStatus]}
                   size="sm"
                 />
               ) : null}

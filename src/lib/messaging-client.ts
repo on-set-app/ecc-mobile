@@ -26,6 +26,7 @@ export function listThreads(
 ): Promise<ThreadListResult> {
   const search = new URLSearchParams();
   if (query.state) search.set('state', query.state);
+  if (query.status) search.set('status', query.status);
   if (query.cursor) search.set('cursor', query.cursor);
   search.set('limit', String(query.limit));
   return apiRequest<ThreadListResult>(`/threads/me?${search.toString()}`, {

@@ -23,7 +23,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import {
   Avatar,
@@ -39,6 +39,7 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
+import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -57,6 +58,7 @@ import {
 import type {
   MessageView,
   SanitizationReport,
+  ThreadContextPreview,
   ThreadDetailView,
   ThreadView,
 } from '@/src/shared/dto/messaging';
@@ -345,6 +347,14 @@ export default function ThreadDetailScreen() {
   // The viewer is whichever side the counterparty is NOT.
   const viewerRole: 'TALENT' | 'PRODUCER' =
     thread.counterparty.role === 'PRODUCER' ? 'TALENT' : 'PRODUCER';
+  // ON-SET Phase 2: archived threads are read-only — the composer gives
+  // way to a single lock bar. `conversationStatus` is the canonical
+  // signal; state/closedAt keep pre-Phase-2 closed threads locked too
+  // (one bar, one copy — never both).
+  const isArchived =
+    thread.conversationStatus === 'ARCHIVED' ||
+    thread.state === 'CLOSED' ||
+    thread.closedAt != null;
   // The only booking ever rendered as an interactive card is the one the
   // backend embedded in the thread payload — no per-message fetch.
   const liveBookingId = thread.booking?.id ?? null;
@@ -443,6 +453,8 @@ export default function ThreadDetailScreen() {
         onBack={() => safeBack(router, '/(tabs)/messages')}
         scrollY={scrollY}
       />
+
+      <ThreadContextStrip context={thread.context} lang={lang} />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -549,28 +561,26 @@ export default function ThreadDetailScreen() {
           </View>
         ) : null}
 
-        <Composer
-          value={body}
-          onChange={setBody}
-          onSend={onSend}
-          sending={sending}
-          disabled={thread.state === 'CLOSED'}
-          inputRef={composerRef}
-          placeholder={
-            thread.state === 'CLOSED'
-              ? t('messaging.closedComposerHint', {
-                  defaultValue: 'This conversation is closed.',
-                })
-              : t('messaging.composerPlaceholder', {
-                  defaultValue: 'Type a message…',
-                })
-          }
-        />
+        {isArchived ? (
+          <ArchivedLockBar />
+        ) : (
+          <Composer
+            value={body}
+            onChange={setBody}
+            onSend={onSend}
+            sending={sending}
+            disabled={false}
+            inputRef={composerRef}
+            placeholder={t('messaging.composerPlaceholder', {
+              defaultValue: 'Type a message…',
+            })}
+          />
+        )}
 
         {/* Persistent, upfront framing of the contact-masking policy —
             replaces the after-the-fact sanitization surprise with a clear
             promise that details unlock on a confirmed booking. */}
-        {thread.state !== 'CLOSED' ? (
+        {!isArchived ? (
           <View style={{ paddingHorizontal: space[5], paddingBottom: space[2] }}>
             <Text variant="caption" tone="tertiary" align="center">
               {t('messaging.contactUnlockHint')}
@@ -728,6 +738,82 @@ function ThreadHeader({
 }
 
 // =============================================================================
+// ThreadContextStrip — ON-SET Phase 2 shoot logistics under the header.
+// -----------------------------------------------------------------------------
+// Quiet chip pill with the project's shoot window + city, when known.
+// Hidden entirely when the backend has neither (or on pre-Phase-2 cached
+// payloads that predate the fields).
+// =============================================================================
+
+// UTC-pinned date formatting — render the ISO date's YYYY-MM-DD portion
+// so the shoot window never drifts by the viewer's timezone offset (same
+// idiom as the project screens' formatDateRange).
+function formatShootRange(
+  start: string | null,
+  end: string | null,
+  lang: 'en' | 'ar',
+): string | null {
+  if (!start && !end) return null;
+  const fmt = (iso: string) => {
+    const ymd = iso.slice(0, 10);
+    const [y, m, d] = ymd.split('-').map(Number);
+    if (!y || !m || !d) return ymd;
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(
+      lang === 'ar' ? 'ar-EG' : 'en-GB',
+      { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+    );
+  };
+  // RTL-aware separator — '→' in EN, '←' in AR — so the range reads
+  // "from … to" in the correct direction in both languages.
+  const arrow = rangeSeparator(lang);
+  if (start && end) return `${fmt(start)} ${arrow} ${fmt(end)}`;
+  if (start) return `${fmt(start)} ${arrow}`;
+  return `${arrow} ${fmt(end!)}`;
+}
+
+function ThreadContextStrip({
+  context,
+  lang,
+}: {
+  context: ThreadContextPreview;
+  lang: 'en' | 'ar';
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme(lang);
+  // `?? null` tolerates cached payloads that predate the Phase-2 fields.
+  const dates = formatShootRange(
+    context.shootStart ?? null,
+    context.shootEnd ?? null,
+    lang,
+  );
+  const city = context.projectCity ?? null;
+  if (!dates && !city) return null;
+  const parts = [
+    dates
+      ? t('messaging.shootDates', { defaultValue: 'Shoot {{dates}}', dates })
+      : null,
+    city,
+  ].filter((part): part is string => part != null);
+  return (
+    <View style={{ paddingHorizontal: space[5], paddingBottom: space[2] }}>
+      <View
+        style={{
+          alignSelf: 'flex-start',
+          backgroundColor: theme.chip,
+          borderRadius: radius.pill,
+          paddingVertical: space[1],
+          paddingHorizontal: space[3],
+        }}
+      >
+        <Text variant="caption" tone="secondary" weight="600" compact>
+          {parts.join(' · ')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+// =============================================================================
 // MessageBubble — single bubble. Outgoing = solid accent + asymmetric corner
 // (iMessage-style tail-corner clipped to radius.xs); incoming = solid surface
 // + mirrored asymmetric corner; SYSTEM = quiet chip pill + slim accent
@@ -789,6 +875,10 @@ function MessageBubble({
   }));
 
   if (message.kind === 'SYSTEM') {
+    // ON-SET Phase 2: the contact-reveal narration (booking accepted →
+    // phone numbers unlock) gets a phone glyph so the moment reads at a
+    // glance. Other system events keep the plain pill.
+    const isContactReveal = message.systemEventType === 'contact.revealed';
     return (
       <Animated.View
         style={[
@@ -801,6 +891,10 @@ function MessageBubble({
       >
         <View
           style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
             backgroundColor: theme.chip,
             borderRadius: radius.pill,
             paddingVertical: space[2],
@@ -808,12 +902,16 @@ function MessageBubble({
             maxWidth: '88%',
           }}
         >
+          {isContactReveal ? (
+            <PhoneGlyph color={theme.successInk} size={12} />
+          ) : null}
           <Text
             variant="caption"
             tone="tertiary"
             weight="500"
             align="center"
             compact
+            style={{ flexShrink: 1 }}
           >
             {message.body}
           </Text>
@@ -916,6 +1014,87 @@ function MessageBubble({
         </Text>
       ) : null}
     </Animated.View>
+  );
+}
+
+// =============================================================================
+// ArchivedLockBar — ON-SET Phase 2 read-only state.
+// -----------------------------------------------------------------------------
+// Replaces the composer entirely when the conversation is archived (or a
+// pre-Phase-2 thread is closed). Chip-filled bar, small lock glyph, one
+// line of copy — no input affordance to mislead the user.
+// =============================================================================
+
+function ArchivedLockBar() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        paddingHorizontal: space[4],
+        paddingTop: space[2],
+        paddingBottom: space[3],
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: space[2],
+          backgroundColor: theme.chip,
+          borderRadius: radius.xl,
+          paddingVertical: space[3],
+          paddingHorizontal: space[4],
+        }}
+      >
+        <LockGlyph color={theme.text.tertiary} size={14} />
+        <Text variant="bodySm" tone="tertiary" weight="600" compact>
+          {t('messaging.archivedBar', {
+            defaultValue: 'This conversation is archived',
+          })}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+// Small padlock — shackle arc over a rounded body. Stroke-only so it
+// reads at 14pt without filling into a blob.
+function LockGlyph({ color, size }: { color: string; size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect
+        x={4.5}
+        y={10.5}
+        width={15}
+        height={10}
+        rx={2.5}
+        stroke={color}
+        strokeWidth={1.8}
+      />
+      <Path
+        d="M8 10.5 V7 a4 4 0 0 1 8 0 v3.5"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+// Classic handset outline — marks the contact-reveal SYSTEM narration.
+function PhoneGlyph({ color, size }: { color: string; size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
   );
 }
 
