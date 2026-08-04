@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DialectValues, MediaKindValues } from '../enums';
+import { DialectValues, MediaKindValues, ShotTypeValues } from '../enums';
 
 // Mirrors ecc-backend/src/shared/dto/media.ts. Keep in sync manually when
 // backend tightens limits — the values here drive client-side validation
@@ -99,8 +99,28 @@ export const RegisterMediaInput = z
     // (uploaded with purpose THUMBNAIL) — video poster or downsized image
     // for grid/avatar surfaces. Resolved to thumbUrl on register.
     thumbKey: z.string().trim().min(1).optional(),
+    // ON-SET Phase 3: wizard photo slots. Optional typed shot + the
+    // self-declared capture date (month precision in the UI; stored as a
+    // full timestamp; backend rejects future dates). IMAGE-only until
+    // Phase 4's typed-gallery pass.
+    shotType: z.enum(ShotTypeValues).optional(),
+    capturedAt: z.string().datetime().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.kind !== 'IMAGE' && data.shotType) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['shotType'],
+        message: 'shotType only applies to IMAGE assets',
+      });
+    }
+    if (data.kind !== 'IMAGE' && data.capturedAt) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['capturedAt'],
+        message: 'capturedAt only applies to IMAGE assets',
+      });
+    }
     if (data.kind === 'AUDIO' && !data.dialect) {
       ctx.addIssue({
         code: 'custom',
@@ -146,6 +166,8 @@ export const MediaAssetView = z.object({
   mimeType: z.string().nullable(),
   isPrimary: z.boolean(),
   dialect: z.enum(DialectValues).nullable(),
+  shotType: z.enum(ShotTypeValues).nullable(),
+  capturedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
 });
 export type MediaAssetView = z.infer<typeof MediaAssetView>;
