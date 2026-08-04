@@ -216,8 +216,8 @@
       "options": {
         "ACTOR": "Actor",
         "MODEL": "Model",
-        "EXTRA": "Extra",
-        "VOICE_OVER": "Voice over",
+        "EXTRA": "Extra / Background",
+        "VOICE_OVER": "Voice Talent",
         "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
         "DANCER": "Dancer",
@@ -701,8 +701,8 @@
       "categoryOptions": {
         "ACTOR": "Actor",
         "MODEL": "Model",
-        "EXTRA": "Extra",
-        "VOICE_OVER": "Voice-over",
+        "EXTRA": "Extra / Background",
+        "VOICE_OVER": "Voice Talent",
         "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
         "DANCER": "Dancer",

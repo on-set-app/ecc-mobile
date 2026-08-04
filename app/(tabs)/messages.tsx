@@ -106,13 +106,19 @@ export default function MessagesTab() {
   // Synchronous in-flight guard for pagination — useState read in
   // onEndReached is subject to stale closures, so the lock lives in a ref.
   const loadingMoreRef = useRef(false);
+  const refreshSeqRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    // Supersession guard: switching filters fires overlapping refreshes,
+    // and a slow response for the OLD filter must never overwrite the
+    // list after a newer refresh already resolved.
+    const seq = ++refreshSeqRef.current;
     try {
       const result = await listThreads({
         limit: PAGE_SIZE,
         ...(statusFilter !== 'ALL' ? { status: statusFilter } : null),
       });
+      if (seq !== refreshSeqRef.current) return;
       setLoad({
         status: 'ready',
         items: result.items,
@@ -121,6 +127,7 @@ export default function MessagesTab() {
       });
       hasLoadedRef.current = true;
     } catch (err) {
+      if (seq !== refreshSeqRef.current) return;
       if (!hasLoadedRef.current) {
         const message =
           err instanceof ApiError
