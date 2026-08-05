@@ -1,5 +1,5 @@
 import type { MediaAssetView } from '../shared/dto/media';
-import type { Dialect, MediaKind } from '../shared/enums';
+import type { Dialect, MediaKind, ShotType } from '../shared/enums';
 import { ApiError } from './api';
 import { getUploadUrl, registerMedia } from './media-client';
 
@@ -33,6 +33,13 @@ export interface UploadAssetInput {
    * with purpose THUMBNAIL (see upload-video.ts). Forwarded to register.
    */
   readonly thumbKey?: string;
+  /**
+   * ON-SET Phase 3 typed wizard slots — IMAGE only (backend rejects on
+   * other kinds). Forwarded verbatim to register.
+   */
+  readonly shotType?: ShotType;
+  /** Self-declared capture date (ISO datetime); backend rejects future dates. */
+  readonly capturedAt?: string;
 }
 
 export class UploadError extends Error {
@@ -102,6 +109,8 @@ export async function uploadAsset(input: UploadAssetInput): Promise<MediaAssetVi
       ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
       ...(input.dialect !== undefined ? { dialect: input.dialect } : {}),
       ...(input.thumbKey !== undefined ? { thumbKey: input.thumbKey } : {}),
+      ...(input.shotType !== undefined ? { shotType: input.shotType } : {}),
+      ...(input.capturedAt !== undefined ? { capturedAt: input.capturedAt } : {}),
     });
   } catch (err) {
     throw new UploadError(asMessage(err) ?? 'Failed to register asset.', 'register', err);

@@ -1,6 +1,7 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 
 import type { MediaAssetView } from '../shared/dto/media';
+import type { ShotType } from '../shared/enums';
 import { uploadAsset } from './upload-asset';
 import { uploadThumbnailFromUri } from './upload-thumbnail';
 
@@ -32,6 +33,10 @@ export interface UploadImageInput {
   readonly width?: number;
   readonly height?: number;
   readonly isPrimary?: boolean;
+  /** ON-SET Phase 3 typed wizard slot — forwarded to register. */
+  readonly shotType?: ShotType;
+  /** Self-declared capture date (ISO datetime) — forwarded to register. */
+  readonly capturedAt?: string;
 }
 
 export async function uploadImageOptimized(
@@ -46,6 +51,8 @@ export async function uploadImageOptimized(
     kind: 'IMAGE',
     isPrimary: input.isPrimary ?? false,
     ...(thumbKey !== null ? { thumbKey } : {}),
+    ...(input.shotType !== undefined ? { shotType: input.shotType } : {}),
+    ...(input.capturedAt !== undefined ? { capturedAt: input.capturedAt } : {}),
   });
 }
 
