@@ -224,7 +224,8 @@
       "required": "Required",
       "later": "You can add these later",
       "skip": "Skip for now",
-      "weight": "Weight (kg)"
+      "weight": "Weight (kg)",
+      "alreadySaved": "Your basics are already saved — edit them any time from your profile."
     },
     "photos": {
       "title": "Add three photos",

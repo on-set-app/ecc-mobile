@@ -80,10 +80,14 @@ export default function WelcomeScreen() {
     progress.value = Math.max(0, Math.min(SLIDES.length - 1, raw));
   };
 
-  const onViewable = ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  // FlatList requires onViewableItemsChanged/viewabilityConfig to keep the
+  // SAME identity across renders (invariant violation otherwise — first
+  // re-render after any state change crashes the screen).
+  const onViewableRef = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const first = viewableItems[0];
     if (first && typeof first.index === 'number') setIndex(first.index);
-  };
+  });
+  const viewabilityConfigRef = useRef({ itemVisiblePercentThreshold: 60 });
 
   // Circular next-arrow: cycles 0 → 1 → 2 → 0.
   const goNext = () => {
@@ -162,8 +166,8 @@ export default function WelcomeScreen() {
             getItemLayout={(_, i) => ({ length: SCREEN_W, offset: SCREEN_W * i, index: i })}
             onScroll={onScroll}
             scrollEventThrottle={16}
-            onViewableItemsChanged={onViewable}
-            viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
+            onViewableItemsChanged={onViewableRef.current}
+            viewabilityConfig={viewabilityConfigRef.current}
             renderItem={({ item, index: i }) => (
               <Slide slideKey={item.key} visual={item.visual} progress={progress} slideIndex={i} />
             )}

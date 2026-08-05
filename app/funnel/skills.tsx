@@ -12,12 +12,18 @@ import { safeBack } from '@/src/lib/safe-back';
 import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
 import type { SkillPick } from '@/src/shared/dto/talent';
 import { getFunnel, patchFunnel } from '@/src/store/funnel';
+import { useSession } from '@/src/store/session';
 
 // =============================================================================
 // Funnel step 3/4 — "Your skills" accordion (adult mode only in Phase 3;
 // the accordion itself is kid-capable but the kid path is unreachable).
 // Continue and Skip both persist the current picks to the funnel store and
 // move on to signup — skills are optional, the screen is not.
+//
+// Signed-in escape hatch: an authed profile-less user can land back here
+// (the wizard bounces to cats when the funnel has no categories — fresh
+// device, cleared storage). They already own a session, so Continue/Skip
+// returns them to the wizard instead of demanding a second OTP round.
 // =============================================================================
 
 export default function FunnelSkillsScreen() {
@@ -25,6 +31,8 @@ export default function FunnelSkillsScreen() {
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
+
+  const session = useSession();
 
   const [skills, setSkills] = useState<SkillPick[]>([]);
   const [saving, setSaving] = useState(false);
@@ -45,7 +53,11 @@ export default function FunnelSkillsScreen() {
     setSaving(true);
     try {
       await patchFunnel({ skills });
-      router.push('/auth/signup');
+      if (session.status === 'signed-in') {
+        router.replace('/talent-onboarding');
+      } else {
+        router.push('/auth/signup');
+      }
     } finally {
       setSaving(false);
     }
@@ -70,7 +82,16 @@ export default function FunnelSkillsScreen() {
           </Stack>
         </View>
 
-        <SkillsAccordion mode="adult" value={skills} onChange={setSkills} />
+        <SkillsAccordion
+          mode="adult"
+          value={skills}
+          onChange={(next) => {
+            setSkills(next);
+            // Persist every pick — the language pill reloads the bundle
+            // and unsaved picks would be lost (review finding).
+            void patchFunnel({ skills: next });
+          }}
+        />
 
         <View
           style={{

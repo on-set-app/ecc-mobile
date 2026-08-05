@@ -7,6 +7,7 @@ import { Chip, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import type { SkillPick } from '@/src/shared/dto/talent';
+import { TALENT_SKILLS_DETAILED_MAX } from '@/src/shared/dto/talent';
 import {
   SKILL_GROUPS,
   SKILL_LEVELS,
@@ -96,6 +97,10 @@ export function SkillsAccordion({ mode, value, onChange }: SkillsAccordionProps)
       if (warnOpenFor === skillValue) setWarnOpenFor(null);
       return;
     }
+    // Shared-contract cap: SkillsDetailedInput.max(40). The taxonomy offers
+    // more selectable skills than the cap, so gate here instead of letting
+    // the wizard submit fail two screens later (review finding).
+    if (value.length >= TALENT_SKILLS_DETAILED_MAX) return;
     // Leveled subgroup → default to the FIRST canonical Arabic level.
     const level = sub.levels ? SKILL_LEVELS[sub.levels].ar[0] : undefined;
     onChange([...value, level !== undefined ? { skill: skillValue, level } : { skill: skillValue }]);

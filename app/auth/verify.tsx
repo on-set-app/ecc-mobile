@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -306,13 +307,16 @@ export default function VerifyScreen() {
           </View>
 
           {/* Hidden input keeps SMS autofill alive (oneTimeCode / sms-otp).
-              The custom keypad replaces the system keyboard —
-              showSoftInputOnFocus keeps it suppressed while the field stays
-              focused so autofill can still land. */}
+              iOS delivers oneTimeCode autofill ONLY via the QuickType bar
+              above the system keyboard, so suppressing the keyboard there
+              would kill one-tap fill (review finding) — iOS gets the
+              system number pad on focus and the custom keypad remains the
+              fallback once it's dismissed. Android's autofill dropdown is
+              IME-independent, so the designed keypad stays exclusive. */}
           <TextInput
             ref={inputRef}
             autoFocus
-            showSoftInputOnFocus={false}
+            showSoftInputOnFocus={Platform.OS !== 'ios'}
             value={code}
             onChangeText={(v) => {
               const only = v.replace(/\D/g, '').slice(0, CODE_LENGTH);

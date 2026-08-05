@@ -59,7 +59,13 @@ export default function LegalScreen() {
     tab === 'terms' ? TERMS_SECTIONS : PRIVACY_SECTIONS;
 
   const onBack = () => {
-    if (params.from) {
+    // Pop when we can: replace(from) would mount a FRESH origin screen and
+    // wipe in-progress form state (review finding — a signup consent tap
+    // must return to the half-filled form). `from` is the deep-link
+    // fallback for a stack with no history.
+    if (router.canGoBack()) {
+      router.back();
+    } else if (params.from) {
       router.replace(params.from as never);
     } else {
       router.back();

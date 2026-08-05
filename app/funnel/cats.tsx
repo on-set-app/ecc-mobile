@@ -48,9 +48,16 @@ export default function FunnelCatsScreen() {
   }, []);
 
   const toggle = (value: TalentCategory) => {
-    setSelected((prev) =>
-      prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value],
-    );
+    setSelected((prev) => {
+      const next = prev.includes(value)
+        ? prev.filter((v) => v !== value)
+        : [...prev, value];
+      // Persist every tap (not just Continue): the language pill reloads
+      // the whole JS bundle, and unsaved taps would be lost (review
+      // finding). Fire-and-forget — storage failure only costs resilience.
+      void patchFunnel({ categories: next });
+      return next;
+    });
   };
 
   const canContinue = selected.length > 0;

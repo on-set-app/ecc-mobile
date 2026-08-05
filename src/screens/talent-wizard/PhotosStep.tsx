@@ -42,11 +42,19 @@ const SLOT_LABEL_KEY: Record<SlotId, string> = {
   PROFILE: 'wizard.photos.profile',
 };
 
-interface SlotState {
+export interface SlotState {
   status: 'empty' | 'uploading' | 'done';
   /** Local preview while uploading; server URL once registered. */
   previewUri?: string;
 }
+
+export type PhotoSlots = Record<SlotId, SlotState>;
+
+export const EMPTY_PHOTO_SLOTS: PhotoSlots = {
+  HEADSHOT: { status: 'empty' },
+  FULL_BODY: { status: 'empty' },
+  PROFILE: { status: 'empty' },
+};
 
 interface PendingPick {
   slot: SlotId;
@@ -58,25 +66,25 @@ interface PendingPick {
 export interface PhotosStepProps {
   onContinue: () => void;
   onSkip: () => void;
+  /** Lifted to the wizard shell so uploaded-slot state survives the
+   * unmount when the user backs to Basics and returns (review finding —
+   * losing it invited duplicate uploads + primary churn). */
+  slots: PhotoSlots;
+  onSlotsChange: (updater: (prev: PhotoSlots) => PhotoSlots) => void;
 }
 
-export function PhotosStep({ onContinue, onSkip }: PhotosStepProps) {
+export function PhotosStep({ onContinue, onSkip, slots, onSlotsChange }: PhotosStepProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const toast = useToast();
   const { width } = useWindowDimensions();
 
-  const [slots, setSlots] = useState<Record<SlotId, SlotState>>({
-    HEADSHOT: { status: 'empty' },
-    FULL_BODY: { status: 'empty' },
-    PROFILE: { status: 'empty' },
-  });
   // A picked image waiting for its capture month; MonthField is open while set.
   const [pending, setPending] = useState<PendingPick | null>(null);
 
   const patchSlot = (slot: SlotId, next: SlotState) => {
-    setSlots((prev) => ({ ...prev, [slot]: next }));
+    onSlotsChange((prev) => ({ ...prev, [slot]: next }));
   };
 
   const pick = async (slot: SlotId) => {

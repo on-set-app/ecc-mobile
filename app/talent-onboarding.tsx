@@ -8,7 +8,11 @@ import { ProgressBar, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { BasicsStep } from '@/src/screens/talent-wizard/BasicsStep';
-import { PhotosStep } from '@/src/screens/talent-wizard/PhotosStep';
+import {
+  EMPTY_PHOTO_SLOTS,
+  PhotosStep,
+  type PhotoSlots,
+} from '@/src/screens/talent-wizard/PhotosStep';
 import { VerifyChecklistStep } from '@/src/screens/talent-wizard/VerifyChecklistStep';
 import { clearFunnel } from '@/src/store/funnel';
 
@@ -37,6 +41,8 @@ export default function TalentOnboardingScreen() {
   const router = useRouter();
 
   const [stepIdx, setStepIdx] = useState(0);
+  // Owned here (not in PhotosStep) so uploads survive back-then-forward.
+  const [photoSlots, setPhotoSlots] = useState<PhotoSlots>(EMPTY_PHOTO_SLOTS);
   const step: Step = STEPS[stepIdx];
 
   const goBack = () => {
@@ -91,7 +97,12 @@ export default function TalentOnboardingScreen() {
 
           {step === 'basics' ? <BasicsStep onDone={() => setStepIdx(1)} /> : null}
           {step === 'photos' ? (
-            <PhotosStep onContinue={() => setStepIdx(2)} onSkip={() => void skipToTabs()} />
+            <PhotosStep
+              slots={photoSlots}
+              onSlotsChange={setPhotoSlots}
+              onContinue={() => setStepIdx(2)}
+              onSkip={() => void skipToTabs()}
+            />
           ) : null}
           {step === 'verify' ? <VerifyChecklistStep /> : null}
         </KeyboardAvoidingView>

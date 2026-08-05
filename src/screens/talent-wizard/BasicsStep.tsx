@@ -73,7 +73,11 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
     };
   }, []);
 
-  const funnelStageName = funnel?.stageName?.trim() ?? '';
+  // A stage name shorter than the shared contract's min(2) — possible when
+  // signup let a single character through — is treated as absent rather
+  // than dead-ending the submit on a field this screen cannot edit.
+  const rawStageName = funnel?.stageName?.trim() ?? '';
+  const funnelStageName = rawStageName.length >= 2 ? rawStageName : '';
   const funnelFullName = funnel?.fullName.trim() ?? '';
   const needsTypedName = funnel !== null && funnelStageName === '' && funnelFullName === '';
 
@@ -135,8 +139,11 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
       onDone();
     } catch (err) {
       // 409 — profile already exists (returning user): navigationally a
-      // success, the remaining steps only add media on top of it.
+      // success, the remaining steps only add media on top of it. Tell the
+      // user their edits on THIS screen were not applied (review finding:
+      // silently discarding corrections reads as saved).
       if (err instanceof ApiError && err.status === 409) {
+        toast.showInfo(t('wizard.basics2.alreadySaved'), { id: 'wizard-basics' });
         markProfilePresent();
         onDone();
         return;
@@ -215,9 +222,15 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
             onChange={(iso) => setDob(iso.slice(0, 10))}
             helper={t('wizard.basics.dobHelper')}
             maxDate={(() => {
-              const d = new Date();
-              d.setFullYear(d.getFullYear() - MIN_ADULT_AGE);
-              return d;
+              // Derived from the same UTC calendar ageInYears() checks, so
+              // the picker cap and the validator agree on 18th birthdays
+              // across timezones (review finding).
+              const now = new Date();
+              return new Date(
+                now.getUTCFullYear() - MIN_ADULT_AGE,
+                now.getUTCMonth(),
+                now.getUTCDate(),
+              );
             })()}
           />
 
