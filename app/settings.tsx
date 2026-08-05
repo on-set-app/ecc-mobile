@@ -77,7 +77,7 @@ export default function SettingsScreen() {
   const onSignOut = async () => {
     // Same flow as the profile tab (app/(tabs)/index.tsx).
     await clearSession();
-    router.replace('/role-splash');
+    router.replace('/welcome');
   };
 
   const deleteAccount = async () => {
@@ -87,7 +87,7 @@ export default function SettingsScreen() {
       await apiRequest<void>(ME_PATH, { method: 'DELETE' });
       toast.showSuccess(t('settings.deleteDone'));
       await clearSession();
-      router.replace('/role-splash');
+      router.replace('/welcome');
     } catch (err) {
       toast.showError(
         err instanceof ApiError

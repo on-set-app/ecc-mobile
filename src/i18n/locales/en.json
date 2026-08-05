@@ -222,7 +222,8 @@
       "sub": "Producers filter by these first, so keep them accurate.",
       "required": "Required",
       "later": "You can add these later",
-      "skip": "Skip for now"
+      "skip": "Skip for now",
+      "weight": "Weight (kg)"
     },
     "photos": {
       "title": "Add three photos",
