@@ -209,9 +209,10 @@
       "tagAdult": "Adult 18+",
       "sub": "Every group is collapsed. Open only what applies to you, and pick only what you can really do.",
       "selected": "Selected",
-      "count": "{{n}} skills",
       "warnTip": "This skill is checked at booking. Declaring it falsely leads to account suspension.",
-      "skip": "Skip for now"
+      "skip": "Skip for now",
+      "count_one": "1 skill",
+      "count_other": "{{count}} skills"
     }
   },
   "wizard": {

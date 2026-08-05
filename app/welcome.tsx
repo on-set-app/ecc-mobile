@@ -14,6 +14,7 @@ import {
   type ViewToken,
 } from 'react-native';
 import Animated, {
+  Extrapolation,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
@@ -292,7 +293,7 @@ function Slide({
 
   const textStyle = useAnimatedStyle(() => {
     const distance = Math.abs(progress.value - slideIndex);
-    return { opacity: interpolate(distance, [0, 1], [1, 0.1]) };
+    return { opacity: interpolate(distance, [0, 1], [1, 0.1], Extrapolation.CLAMP) };
   });
 
   return (
@@ -352,8 +353,10 @@ function Dot({ progress, dotIndex }: { progress: SharedValue<number>; dotIndex: 
   const style = useAnimatedStyle(() => {
     const distance = Math.abs(progress.value - dotIndex);
     return {
-      width: withTiming(interpolate(distance, [0, 1], [22, 6]), { duration: 160 }),
-      opacity: interpolate(distance, [0, 1], [1, 0.35]),
+      width: withTiming(interpolate(distance, [0, 1], [22, 6], Extrapolation.CLAMP), {
+        duration: 160,
+      }),
+      opacity: interpolate(distance, [0, 1], [1, 0.35], Extrapolation.CLAMP),
     };
   });
   return (

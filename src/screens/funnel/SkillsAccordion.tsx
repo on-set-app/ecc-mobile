@@ -249,7 +249,7 @@ export function SkillsAccordion({ mode, value, onChange }: SkillsAccordionProps)
           {t('funnel.skills.selected')}
         </Text>
         <Text variant="label" weight="700" style={{ color: theme.accent }}>
-          {t('funnel.skills.count', { n: value.length })}
+          {t('funnel.skills.count', { count: value.length })}
         </Text>
       </View>
     </View>
