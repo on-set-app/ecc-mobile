@@ -25,7 +25,7 @@ import { hydrateSession, useSession } from '@/src/store/session';
 import '@/src/i18n';
 
 // Hold the splash screen until both:
-//   1. The session is hydrated (so we don't bounce off /role-splash)
+//   1. The session is hydrated (so we don't bounce off /welcome)
 //   2. Cairo font weights are loaded (so we don't FOUT into system font)
 // Cairo carries Latin + Arabic glyphs in a single typeface — one font load
 // covers both locales and guarantees identical baseline/metrics across them.
@@ -126,8 +126,10 @@ function RootLayoutInner() {
         }}
       >
         <Stack.Screen name="index" />
-        <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
-        <Stack.Screen name="role-splash" options={{ animation: 'fade' }} />
+        <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+        <Stack.Screen name="funnel/cats" options={{ animation: FORWARD_ANIMATION }} />
+        <Stack.Screen name="funnel/skills" options={{ animation: FORWARD_ANIMATION }} />
+        <Stack.Screen name="legal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="auth" />
         <Stack.Screen name="role" options={{ animation: 'fade' }} />
         <Stack.Screen name="talent-onboarding" options={{ animation: FORWARD_ANIMATION }} />

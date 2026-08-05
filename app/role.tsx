@@ -39,7 +39,13 @@ export default function RoleScreen() {
     if (!selected || submitting) return;
     setSubmitting(true);
     try {
-      await setRoleApi({ role: selected });
+      // Phase 3: accountType is derived from the role — this screen (like
+      // the welcome cards) can only produce Adult talent or Agent/Client;
+      // KID_TALENT stays unconfirmable until the Phase 10 guardian flow.
+      await setRoleApi({
+        role: selected,
+        accountType: selected === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
+      });
       // Critical: update local session so subsequent navigation through
       // app/index.tsx sees roleConfirmed=true. Without this, the user can
       // be bounced back to /role on the next route change, and probeProfile

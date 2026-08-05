@@ -2,9 +2,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  I18nManager,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -27,18 +24,66 @@ import { radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { requestOtp, setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
 import { safeBack } from '@/src/lib/safe-back';
+import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
+import type { OtpVerifyInput } from '@/src/shared/dto/auth';
 import { Roles } from '@/src/shared/enums';
+import { getFunnel } from '@/src/store/funnel';
 import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
 import { markRoleConfirmed, setSession } from '@/src/store/session';
 
+// =============================================================================
+// OTP verify — ON-SET Phase 3 restyle.
+// -----------------------------------------------------------------------------
+// KEPT (load-bearing, plan §1): 6-digit code, hidden autofill TextInput
+// (textContentType oneTimeCode / autoComplete sms-otp), auto-submit at 6
+// digits, resend flow, and the setSession → setRole → markRoleConfirmed
+// ordering (no new JWT is issued by /auth/role — markRoleConfirmed patches
+// the local pair or index.tsx bounces the user back to /role forever).
+//
+// NEW: masked-phone 5-minute copy, active-box violet border, custom 3×4
+// keypad that writes the SAME state atom as the hidden input (it must never
+// steal its focus — autofill still lands), live m:ss resend countdown, and
+// signup mode: when `mode === 'signup'` the verify payload carries the
+// funnel's fullName + versioned consent so UserConsent rows are written
+// atomically with user creation. Empty funnel name degrades to a plain
+// login verify — verification is never blocked.
+// =============================================================================
+
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
+const KEYPAD_KEY_HEIGHT = 56; // spec: digit keys ≥54pt tall
+const KEYPAD_BACKSPACE = '⌫';
+// 3×4 keypad grid; '' renders an invisible spacer cell.
+const KEYPAD_ROWS: string[][] = [
+  ['1', '2', '3'],
+  ['4', '5', '6'],
+  ['7', '8', '9'],
+  ['', '0', KEYPAD_BACKSPACE],
+];
+
+// Directional isolates — keep "+20 …" and "0:30" LTR inside Arabic copy.
+const LRI = '⁦';
+const PDI = '⁩';
+
+/** +201012345678 → "+20 10 •••• ••78" — enough to recognize, nothing more. */
+function maskPhone(phone: string | undefined): string {
+  if (!phone) return '';
+  const m = /^\+20(\d{2})(\d{6})(\d{2})$/.exec(phone);
+  if (!m) return phone;
+  return `+20 ${m[1]} •••• ••${m[3]}`;
+}
+
+function formatCountdown(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = String(totalSeconds % 60).padStart(2, '0');
+  return `${minutes}:${seconds}`;
+}
 
 export default function VerifyScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
-  const { phone } = useLocalSearchParams<{ phone: string }>();
+  const { phone, mode } = useLocalSearchParams<{ phone: string; mode?: string }>();
   const { role: prelaunchRole } = usePrelaunchRole();
 
   const [code, setCode] = useState('');
@@ -49,10 +94,10 @@ export default function VerifyScreen() {
   const toast = useToast();
 
   useEffect(() => {
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
     }, 1000);
-    return () => clearInterval(t);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -64,17 +109,41 @@ export default function VerifyScreen() {
 
   const boxes = useMemo(() => Array.from({ length: CODE_LENGTH }), []);
 
+  async function buildVerifyInput(value: string): Promise<OtpVerifyInput> {
+    const base: OtpVerifyInput = { phone: phone!, code: value };
+    if (mode !== 'signup') return base;
+    // Signup mode: attach fullName + versioned consent from the funnel store
+    // so the server records UserConsent atomically with the user upsert.
+    // If the funnel was cleared (storage wiped mid-funnel), DEGRADE to a
+    // plain login verify — never block verification on missing metadata.
+    const funnel = await getFunnel();
+    const fullName = funnel.fullName.trim();
+    if (fullName.length < 2) return base;
+    return {
+      ...base,
+      signup: {
+        fullName,
+        consent: {
+          termsVersion: LEGAL_DOC_VERSIONS.TERMS,
+          privacyVersion: LEGAL_DOC_VERSIONS.PRIVACY,
+          locale: i18n.language === 'en' ? 'en' : 'ar',
+        },
+      },
+    };
+  }
+
   async function onSubmit(value: string) {
     if (submitting || !phone) return;
     setSubmitting(true);
     try {
-      const pair = await verifyOtp({ phone, code: value });
+      const input = await buildVerifyInput(value);
+      const pair = await verifyOtp(input);
       await setSession(pair);
 
-      // Auto-confirm role if the user picked one on the splash. This skips
-      // the redundant /role screen for the common path. If setRole fails
-      // for any reason, app/index.tsx will redirect to /role for a manual
-      // retry — non-fatal here.
+      // Auto-confirm role if the user picked one on the welcome screen. This
+      // skips the redundant /role screen for the common path. If setRole
+      // fails for any reason, app/index.tsx will redirect to /role for a
+      // manual retry — non-fatal here.
       //
       // Critical: after setRoleApi succeeds, the JWT in local storage is
       // STILL the pre-setRole one (no new JWT is issued by the API). If we
@@ -83,9 +152,17 @@ export default function VerifyScreen() {
       // 'missing', so a returning user with an existing profile gets pushed
       // through onboarding again — which then 409s on submit. The
       // markRoleConfirmed helper updates the local pair + re-probes profile.
+      //
+      // Phase 3: accountType always rides along — the welcome screen only
+      // offers Adult (TALENT) and Agent (PRODUCER); KID_TALENT is
+      // unreachable until the Phase 10 guardian flow.
       if (prelaunchRole && !pair.user.roleConfirmed) {
         try {
-          await setRoleApi({ role: prelaunchRole });
+          await setRoleApi({
+            role: prelaunchRole,
+            accountType:
+              prelaunchRole === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
+          });
           markRoleConfirmed(prelaunchRole);
         } catch {
           /* swallow — user will land on /role to retry */
@@ -134,15 +211,22 @@ export default function VerifyScreen() {
     }
   }
 
-  const displayPhone = phone ?? '';
+  // Keypad handlers write the SAME state atom as the hidden autofill input.
+  // Pressables never take text focus, so SMS autofill keeps working.
+  const pressDigit = (digit: string) => {
+    if (submitting) return;
+    setCode((c) => (c.length >= CODE_LENGTH ? c : c + digit));
+  };
+  const pressBackspace = () => {
+    if (submitting) return;
+    setCode((c) => c.slice(0, -1));
+  };
+
+  const backTarget = mode === 'signup' ? '/auth/signup' : '/auth/login';
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
@@ -152,10 +236,11 @@ export default function VerifyScreen() {
             paddingBottom: space[8],
           }}
         >
-          {/* "Change number" pops back to the phone entry — a11y label
-              matches the visible label. */}
+          {/* "Change number" pops back to signup/login — a11y label matches
+              the visible label. No FunnelHeader here: the language pill's
+              bundle reload would drop the phone/mode route params. */}
           <Pressable
-            onPress={() => safeBack(router, '/auth/phone')}
+            onPress={() => safeBack(router, backTarget as never)}
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel={t('auth.verify.change')}
@@ -165,61 +250,69 @@ export default function VerifyScreen() {
             </Text>
           </Pressable>
 
-          <View style={{ height: space[8] }} />
+          <View style={{ height: space[6] }} />
 
           <Stack gap={3}>
-            {prelaunchRole ? (
-              <Text
-                variant="label"
-                tone="accent"
-                weight="600"
-                style={{ textTransform: 'uppercase', letterSpacing: 1.2 }}
-              >
-                {prelaunchRole === Roles.TALENT
-                  ? t('roleSplash.eyebrow.talent')
-                  : t('roleSplash.eyebrow.producer')}
-              </Text>
-            ) : null}
             <Text variant="display" tone="primary">
-              {t('auth.verify.title')}
+              {t('auth.verify.title6')}
             </Text>
             <Text variant="body" tone="secondary">
-              {t('auth.verify.subtitle')} {displayPhone}
+              {t('auth.verify.sub6', { phone: LRI + maskPhone(phone) + PDI })}
             </Text>
           </Stack>
 
-          <View style={{ height: space[8] }} />
+          <View style={{ height: space[6] }} />
 
-          <Pressable onPress={() => inputRef.current?.focus()}>
-            <View
-              style={{
-                // In RTL the user types into the right-most box first; flip
-                // the row direction so the active-box highlight tracks visually.
-                flexDirection: i18n.language === 'ar' && !I18nManager.isRTL ? 'row-reverse' : 'row',
-                gap: space[2],
-                justifyContent: 'center',
-              }}
-            >
-              {boxes.map((_, i) => {
-                const ch = code[i] ?? '';
-                const active = i === code.length;
-                return (
+          {/* Forced-LTR island: code boxes + keypad. Digits read 1-2-3 left
+              to right in BOTH locales; the active box tracks input length. */}
+          <View style={{ direction: 'ltr' }}>
+            <Pressable onPress={() => inputRef.current?.focus()}>
+              <View style={{ flexDirection: 'row', gap: space[2], justifyContent: 'center' }}>
+                {boxes.map((_, i) => (
                   <OtpBox
                     key={i}
                     index={i}
-                    char={ch}
-                    active={active}
+                    char={code[i] ?? ''}
+                    active={i === code.length}
                     pulsing={submitting}
                     theme={theme}
                   />
-                );
-              })}
-            </View>
-          </Pressable>
+                ))}
+              </View>
+            </Pressable>
 
+            <View style={{ height: space[6] }} />
+
+            <View style={{ gap: space[2] }}>
+              {KEYPAD_ROWS.map((row, rowIdx) => (
+                <View key={rowIdx} style={{ flexDirection: 'row', gap: space[2] }}>
+                  {row.map((key, colIdx) => (
+                    <KeypadKey
+                      key={colIdx}
+                      label={key}
+                      theme={theme}
+                      onPress={
+                        key === KEYPAD_BACKSPACE
+                          ? pressBackspace
+                          : key
+                            ? () => pressDigit(key)
+                            : undefined
+                      }
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+          </View>
+
+          {/* Hidden input keeps SMS autofill alive (oneTimeCode / sms-otp).
+              The custom keypad replaces the system keyboard —
+              showSoftInputOnFocus keeps it suppressed while the field stays
+              focused so autofill can still land. */}
           <TextInput
             ref={inputRef}
             autoFocus
+            showSoftInputOnFocus={false}
             value={code}
             onChangeText={(v) => {
               const only = v.replace(/\D/g, '').slice(0, CODE_LENGTH);
@@ -240,7 +333,7 @@ export default function VerifyScreen() {
 
           <View style={{ flex: 1 }} />
 
-          <Stack gap={4} align="center" style={{ paddingTop: space[8] }}>
+          <Stack gap={4} align="center" style={{ paddingTop: space[6] }}>
             <Button
               label={t('auth.verify.continue')}
               variant="primary"
@@ -252,7 +345,9 @@ export default function VerifyScreen() {
             />
             {secondsLeft > 0 ? (
               <Text variant="caption" tone="tertiary">
-                {t('auth.verify.resendIn', { seconds: secondsLeft })}
+                {t('auth.verify.resendIn', {
+                  time: LRI + formatCountdown(secondsLeft) + PDI,
+                })}
               </Text>
             ) : (
               <Pressable onPress={onResend} hitSlop={8}>
@@ -263,15 +358,15 @@ export default function VerifyScreen() {
             )}
           </Stack>
         </ScrollView>
-      </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
   );
 }
 
-// Single OTP digit box. While `pulsing` is true, the box gently scales up
-// and back to 1 with an index-based stagger so the row animates as a wave —
-// signals the network round-trip without spinner clutter.
+// Single OTP digit box. The active box (index == current input length) gets
+// a 2pt violet border. While `pulsing`, boxes scale up and back with an
+// index stagger so the row animates as a wave — signals the network
+// round-trip without spinner clutter.
 function OtpBox({
   index,
   char,
@@ -326,5 +421,54 @@ function OtpBox({
         {char}
       </Text>
     </Animated.View>
+  );
+}
+
+// Keypad key — digits are elevated surface cards (radius 16, soft shadow);
+// the backspace is a flat chip; the blank cell is an invisible spacer.
+function KeypadKey({
+  label,
+  onPress,
+  theme,
+}: {
+  label: string;
+  onPress?: () => void;
+  theme: Theme;
+}) {
+  if (!label) return <View style={{ flex: 1 }} />;
+  const isBackspace = label === KEYPAD_BACKSPACE;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        {
+          flex: 1,
+          height: KEYPAD_KEY_HEIGHT,
+          borderRadius: radius.md,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: isBackspace ? theme.chip : theme.surface,
+          transform: [{ scale: pressed ? 0.96 : 1 }],
+        },
+        !isBackspace && {
+          shadowColor: theme.shadow.sm,
+          shadowOpacity: 1,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 2,
+        },
+      ]}
+    >
+      <Text
+        variant="h2"
+        weight="600"
+        compact
+        tone={isBackspace ? 'secondary' : 'primary'}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }

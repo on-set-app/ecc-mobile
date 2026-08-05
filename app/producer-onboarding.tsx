@@ -37,7 +37,7 @@ import {
   MajorCities,
   type EgyptGovernorate,
 } from '@/src/shared/taxonomy/egypt';
-import { clearSession, markProfilePresent } from '@/src/store/session';
+import { markProfilePresent } from '@/src/store/session';
 
 // Three slim steps — was five. Identity + Location + Website collapse into
 // one "profile" step (related fields, single intent: "tell us about you").
@@ -114,16 +114,15 @@ export default function ProducerOnboardingScreen() {
     if (stepIdx < STEPS.length - 1) setStepIdx(stepIdx + 1);
   };
 
-  const goBack = async () => {
+  const goBack = () => {
     if (stepIdx > 0) {
       setStepIdx(stepIdx - 1);
       return;
     }
-    // Same pattern as talent-onboarding: from step 1 the only "out" is
-    // to sign out + restart. Naive router.back() lands on /auth/phone
-    // (login) which is wrong — the user is already authenticated.
-    await clearSession();
-    router.replace('/role-splash');
+    // Phase 3: back out of the wizard to the account-type chooser WITHOUT
+    // signing out — a back-swipe must never destroy an authenticated
+    // session (the old exit did clearSession + /role-splash).
+    router.replace('/welcome' as never);
   };
 
   const submit = async () => {

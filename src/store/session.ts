@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, apiRequest } from '../lib/api';
 import type { TokenPair } from '../shared/dto/auth';
 import { Roles, type UserRole } from '../shared/enums';
+import { clearFunnel } from './funnel';
 import { clearPrelaunchRole } from './prelaunchRole';
 
 const TOKEN_KEY = 'ecc.session.v1';
@@ -71,6 +72,9 @@ export async function setSession(pair: TokenPair): Promise<void> {
 export async function clearSession(options: { resetOnboarding?: boolean } = {}): Promise<void> {
   await AsyncStorage.removeItem(TOKEN_KEY);
   await clearPrelaunchRole();
+  // Phase 3: stale funnel selections (account type, categories, skills,
+  // identity) must never leak into the next user's signup on this device.
+  await clearFunnel();
   if (options.resetOnboarding) {
     await AsyncStorage.removeItem(ONBOARDED_KEY);
     state = { status: 'signed-out', onboarded: false };
@@ -101,7 +105,7 @@ export function markProfilePresent(): void {
  *
  * Why this exists: the JWT in storage is issued at OTP-verify time, so
  * `pair.user.roleConfirmed` reflects DB state at that moment. When the
- * user picks a role on /role-splash and OTP verifies for the first time,
+ * user picks an account type on /welcome and OTP verifies for the first time,
  * we then call `setRoleApi` on the backend — which updates the row but
  * does NOT issue a new JWT. Without this helper, the local pair stays at
  * `roleConfirmed=false` and `app/index.tsx` keeps redirecting to /role.

@@ -8,7 +8,10 @@ export default function Index() {
 
   if (session.status === 'loading') return null;
   if (session.status === 'signed-out') {
-    return session.onboarded ? <Redirect href="/role-splash" /> : <Redirect href="/onboarding" />;
+    // Phase 3: every signed-out user lands on /welcome (hero + carousel +
+    // account-type cards). The legacy `onboarded` fork is gone; the flag is
+    // still written elsewhere and removing it is deferred cleanup.
+    return <Redirect href={'/welcome' as never} />;
   }
 
   const { pair, profileStatus } = session;
