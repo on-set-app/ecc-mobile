@@ -102,40 +102,68 @@
   "locale": {
     "toggle": "العربية"
   },
-  "onboarding": {
-    "step1": {
-      "eyebrow": "For talent",
-      "title": "Your role.\nOne casting.",
-      "body": "Find the roles that fit — no middlemen, no noise."
+  "welcome": {
+    "pick": "I am here as",
+    "cta": "Create my account",
+    "haveAccount": "I already have an account",
+    "slide1": {
+      "title": "Real roles, verified producers",
+      "body": "Every casting call comes from a company whose licence we checked. No fake auditions, no middleman."
     },
-    "step2": {
-      "eyebrow": "For producers",
-      "title": "Real Egyptian faces.",
-      "body": "Search and reach Egyptian talent directly. A shortlist in minutes, not days."
+    "slide2": {
+      "title": "Your profile is your comp card",
+      "body": "Photos in the industry order, a showreel, and a shareable link that opens without signing up."
     },
-    "step3": {
-      "eyebrow": "Arabic-first",
-      "title": "Built for Egypt.",
-      "body": "Privacy, guardian consent for minors, and full Arabic support from day one."
+    "slide3": {
+      "title": "Self-tape from your phone",
+      "body": "Read the sides, record, pick your best take, and send. A tape triples your chance of a callback."
     },
-    "cta": "Get started",
-    "signIn": "Have an account? Sign in"
+    "adult": {
+      "title": "Talent — Adult (18+)",
+      "sub": "Actor, model, creator, voice, extra"
+    },
+    "kid": {
+      "title": "Talent — Kid (under 18)",
+      "sub": "Age-appropriate skills and children roles only",
+      "pill": "Managed by a parent or guardian",
+      "soon": "Kid accounts are coming soon"
+    },
+    "agent": {
+      "title": "Agent / Client",
+      "sub": "Talent agent, production company, or casting director"
+    }
   },
   "auth": {
-    "phone": {
-      "title": "Your phone",
-      "subtitle": "We'll send you a verification code by SMS.",
-      "label": "Mobile number",
-      "placeholder": "1XX XXX XXXX",
-      "helper": "Egyptian numbers only (010, 011, 012, 015).",
-      "invalid": "Invalid number. Check the format.",
-      "continue": "Send code",
-      "terms": "By continuing you agree to the Terms and Privacy Policy."
+    "signup": {
+      "title": "Create your account",
+      "subTalent": "Two minutes now, and producers can find you today.",
+      "subProducer": "We check every production licence before your first post goes live.",
+      "fullName": "Full name",
+      "stageName": "Stage name (optional)",
+      "stagePh": "The name you work under",
+      "stageHelp": "If different from your legal name",
+      "consentAgree": "I agree to the ",
+      "consentTerms": "Terms & Conditions",
+      "consentAnd": " and the ",
+      "consentPrivacy": "Privacy Policy",
+      "cta": "Send verification code",
+      "have": "Already registered?",
+      "login": "Log in"
+    },
+    "login": {
+      "title": "Welcome back",
+      "sub": "Enter your number and we will text you a code.",
+      "cta": "Send me a code",
+      "noPassword": "No passwords here. Every login is a fresh code by SMS.",
+      "new": "New here?",
+      "signup": "Sign up"
     },
     "verify": {
       "title": "Enter the code",
+      "title6": "Enter the 6-digit code",
       "subtitle": "We sent a 6-digit code to",
-      "resendIn": "Resend in {{seconds}}s",
+      "sub6": "We sent it to {{phone}}. It expires in 5 minutes.",
+      "resendIn": "Resend the code in {{time}}",
       "resend": "Resend code",
       "change": "Change number",
       "continue": "Confirm",
@@ -164,29 +192,58 @@
     }
   },
   "roleSplash": {
-    "hero": "What brings you here?",
-    "talent": {
-      "title": "I'm Talent",
-      "subtitle": "Actor, model, extra, dancer, or voice artist.",
-      "cta": "Join as Talent"
-    },
-    "producer": {
-      "title": "I'm a Producer",
-      "subtitle": "Casting for a film, series, ad, or event.",
-      "cta": "Join as Producer"
-    },
-    "signIn": "I already have an account",
-    "eyebrow": {
-      "talent": "For Talent",
-      "producer": "For Producers"
-    },
     "confirm": {
       "title": "Is this right?",
       "subtitle": "We pre-filled your choice."
     }
   },
+  "funnel": {
+    "cats": {
+      "title": "What do you do?",
+      "sub": "Pick everything that applies — at least one. Producers search by it.",
+      "hintPick": "Pick at least one to continue",
+      "count": "{{n}} of 6 selected"
+    },
+    "skills": {
+      "title": "Your skills",
+      "tagAdult": "Adult 18+",
+      "sub": "Every group is collapsed. Open only what applies to you, and pick only what you can really do.",
+      "selected": "Selected",
+      "count": "{{n}} skills",
+      "warnTip": "This skill is checked at booking. Declaring it falsely leads to account suspension.",
+      "skip": "Skip for now"
+    }
+  },
   "wizard": {
     "step": "Step {{current}} of {{total}}",
+    "finishCta": "Finish and see my profile",
+    "basics2": {
+      "title": "Your basics",
+      "sub": "Producers filter by these first, so keep them accurate.",
+      "required": "Required",
+      "later": "You can add these later",
+      "skip": "Skip for now"
+    },
+    "photos": {
+      "title": "Add three photos",
+      "sub": "A clear headshot doubles the chance a producer opens your profile.",
+      "headshot": "Headshot",
+      "fullBody": "Full body",
+      "profile": "Profile",
+      "note": "Plain background, daylight, no filters. Photos are yours — you can delete them any time.",
+      "capturedQ": "When was this photo taken?",
+      "capturedHelp": "Not the upload date — when the photo was actually taken"
+    },
+    "verifyChecklist": {
+      "title": "Get verified",
+      "sub": "Verified profiles get 5× more callbacks. It takes about a minute.",
+      "phone": "Phone number confirmed",
+      "id": "National ID",
+      "idSub": "Photo of the card, front and back",
+      "face": "Face match with your photos",
+      "soon": "Coming soon",
+      "whyId": "Your ID is seen by our verification team only. Producers see a green badge, never your documents."
+    },
     "basics": {
       "title": "Who should producers see?",
       "subtitle": "Your display name and a few basics.",
@@ -1194,6 +1251,14 @@
     "hoursAgo_other": "{{count}}h ago",
     "daysAgo_one": "{{count}}d ago",
     "daysAgo_other": "{{count}}d ago"
+  },
+  "legal": {
+    "label": "Legal",
+    "tab": {
+      "terms": "Terms & Conditions",
+      "privacy": "Privacy Policy"
+    },
+    "sections": "Sections"
   },
   "settings": {
     "title": "Settings",
