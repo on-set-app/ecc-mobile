@@ -412,6 +412,10 @@ export const EducationLevelValues = [
 ] as const;
 export type EducationLevel = (typeof EducationLevelValues)[number];
 
+// ON-SET Phase 4: spec-grid skin tone. Mirror backend -------------------
+export const SkinToneValues = ['FAIR', 'WHEAT', 'TAN', 'BROWN', 'DEEP'] as const;
+export type SkinTone = (typeof SkinToneValues)[number];
+
 // --- ON-SET Phase 2: role targeting. Mirror backend ---------------------
 export const RoleAgeGroupValues = ['ADULT', 'KID'] as const;
 export type RoleAgeGroup = (typeof RoleAgeGroupValues)[number];
