@@ -74,11 +74,16 @@ export function listApplicationTapeRequests(
 
 // ----- Talent surface --------------------------------------------------------
 
-/** Open (REQUESTED) tape requests for the current talent, paginated. */
+/**
+ * Tape requests for the current talent, paginated. Omitting `status` keeps
+ * the open (REQUESTED) inbox; the Tapes hub passes SUBMITTED for its Sent
+ * segment.
+ */
 export function listMyTapeRequests(
   query: Partial<ListTapeRequestsQuery> = {},
 ): Promise<TapeRequestListResult> {
   const search = new URLSearchParams();
+  if (query.status) search.set('status', query.status);
   if (query.cursor) search.set('cursor', query.cursor);
   if (query.limit !== undefined) search.set('limit', String(query.limit));
   const qs = search.toString();

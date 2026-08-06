@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import { formatTapeDate, isTapeOverdue } from '@/src/lib/tape-dates';
 import { listTakes, sweepOldTakes, type Take } from '@/src/lib/take-store';
 import { formatTakeClock } from '@/src/screens/tape/studio/recording-limits';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
+import { TapeRequestStatuses } from '@/src/shared/enums';
 
 // =============================================================================
 // Tapes tab (ON-SET Phase 5) — the talent's self-tape home.
@@ -46,6 +47,7 @@ export default function TapesScreen() {
 
   const [section, setSection] = useState<Section>('requested');
   const [requests, setRequests] = useState<TapeRequestView[]>([]);
+  const [sent, setSent] = useState<TapeRequestView[]>([]);
   const [recorded, setRecorded] = useState<RecordedGroup[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -63,8 +65,16 @@ export default function TapesScreen() {
 
   const load = useCallback(async () => {
     try {
-      const result = await listMyTapeRequests();
+      // Two independent slices: the open inbox and the sent history. They
+      // are separate calls so a failure in one never blanks the other.
+      const [result, sentResult] = await Promise.all([
+        listMyTapeRequests(),
+        listMyTapeRequests({ status: TapeRequestStatuses.Submitted }).catch(
+          () => ({ items: [], nextCursor: null }),
+        ),
+      ]);
       setRequests(result.items);
+      setSent(sentResult.items);
       setRecorded(
         result.items
           .map((request) => ({
@@ -90,17 +100,9 @@ export default function TapesScreen() {
     setRefreshing(false);
   }, [load]);
 
-  // listMyTapeRequests returns only REQUESTED rows, so "Sent" is sourced
-  // from the same payload once the server widens it. Until then it reads
-  // empty rather than showing a wrong count.
-  const sent = useMemo(
-    () => requests.filter((r) => r.status === 'SUBMITTED'),
-    [requests],
-  );
-
   const rows: (TapeRequestView | RecordedGroup)[] =
     section === 'requested'
-      ? requests.filter((r) => r.status === 'REQUESTED')
+      ? requests.filter((r) => r.status === TapeRequestStatuses.Requested)
       : section === 'recorded'
         ? recorded
         : sent;
@@ -185,7 +187,7 @@ export default function TapesScreen() {
             <Surface style={{ padding: space[3], gap: space[2] }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
                 {item.role ? <Text variant="h3">{item.role.title}</Text> : null}
-                {item.status === 'SUBMITTED' ? (
+                {item.status === TapeRequestStatuses.Submitted ? (
                   <Tag
                     label={
                       item.watchedAt
@@ -210,7 +212,7 @@ export default function TapesScreen() {
                 </Text>
               ) : null}
 
-              {item.status === 'REQUESTED' ? (
+              {item.status === TapeRequestStatuses.Requested ? (
                 <Button
                   label={t('tapes.record')}
                   onPress={() => openStudio(item)}
