@@ -163,8 +163,24 @@ export const BookingView = z.object({
   role: BookingRolePreview.nullable(),
   talent: BookingTalentPreview.nullable(),
   producer: BookingProducerPreview.nullable(),
+  // ON-SET Phase 6 — paid-on-time attestation. `null` means UNANSWERED, not
+  // "went unpaid". No screen may render it as an accusation.
+  paidOnTime: z.boolean().nullable(),
+  paidOnTimeAt: z.string().datetime().nullable(),
 });
 export type BookingView = z.infer<typeof BookingView>;
+
+/**
+ * Talent answer to "were you paid on time?". A bare boolean on purpose —
+ * adding free text would turn it into an unmoderated public review without
+ * the double-blind rules that ratings have.
+ */
+export const CreatePaidAttestationInput = z.object({
+  paidOnTime: z.boolean(),
+});
+export type CreatePaidAttestationInput = z.infer<
+  typeof CreatePaidAttestationInput
+>;
 
 export const BookingListResult = z.object({
   items: z.array(BookingView),

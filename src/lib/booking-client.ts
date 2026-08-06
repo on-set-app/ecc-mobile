@@ -3,6 +3,7 @@ import type {
   BookingView,
   CancelBookingInput,
   CompleteBookingInput,
+  CreatePaidAttestationInput,
   DeclineBookingInput,
   IssueBookingInput,
   ListBookingsForProducerQuery,
@@ -113,6 +114,24 @@ export function declineBooking(
 ): Promise<BookingView> {
   return apiRequest<BookingView>(
     `/bookings/${encodeURIComponent(bookingId)}/decline`,
+    { method: 'POST', body: input },
+  );
+}
+
+/**
+ * "Were you paid on time?" (ON-SET Phase 6). Talent-only, write-once, and
+ * only on a COMPLETED booking whose pay status was PAID.
+ *
+ * Errors: BOOKING_ATTESTATION_NOT_ALLOWED (409) when the booking isn't a
+ * completed paid one, BOOKING_ATTESTATION_EXISTS (409) when already
+ * answered — the answer cannot be revised, by design.
+ */
+export function attestBookingPayment(
+  bookingId: string,
+  input: CreatePaidAttestationInput,
+): Promise<BookingView> {
+  return apiRequest<BookingView>(
+    `/bookings/${encodeURIComponent(bookingId)}/paid-attestation`,
     { method: 'POST', body: input },
   );
 }

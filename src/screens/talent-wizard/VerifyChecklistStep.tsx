@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button, Stack, Tag, Text } from '@/src/design/components';
@@ -12,10 +12,13 @@ import { clearFunnel } from '@/src/store/funnel';
 // =============================================================================
 // Wizard step 3 — "Get verified" checklist.
 // -----------------------------------------------------------------------------
-// Purely informational in Phase 3: the phone row is already done (OTP), the
-// National ID + face-match rows are visually present but disabled with a
-// "coming soon" tag (ID verification ships in Phase 6). The finish CTA is
-// the wizard's terminal action: clear the pre-auth funnel and land on tabs.
+// Phone is already done (OTP). National ID went live in ON-SET Phase 6 and
+// links straight into the capture flow. Face match is still "soon" — it
+// needs an OCR/face-match vendor and is a fast-follow, so the row says so
+// rather than pretending to be actionable.
+//
+// Every row is optional. The finish CTA is the wizard's terminal action:
+// clear the pre-auth funnel and land on tabs.
 // =============================================================================
 
 const CIRCLE_SIZE = 28;
@@ -93,12 +96,24 @@ export function VerifyChecklistStep() {
             done
           />
 
-          {/* Row 2 — National ID (Phase 6, disabled). */}
+          {/* Row 2 — National ID. Live since ON-SET Phase 6. Optional: the
+              wizard's finish CTA does not depend on it, because gating
+              signup on an ID would empty the talent pool on day one. */}
           <ChecklistRow
             circle={<NumberCircle n={2} />}
             title={t('wizard.verifyChecklist.id')}
             subtitle={t('wizard.verifyChecklist.idSub')}
-            trailing={<Tag label={t('wizard.verifyChecklist.soon')} tone="neutral" />}
+            trailing={
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/verify-identity')}
+                hitSlop={8}
+              >
+                <Text variant="label" tone="accent">
+                  {t('wizard.verifyChecklist.start')}
+                </Text>
+              </Pressable>
+            }
           />
 
           {/* Row 3 — face match (Phase 6, disabled). */}

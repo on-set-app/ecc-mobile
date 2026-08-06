@@ -117,8 +117,51 @@ export const VerificationKindValues = [
   'COMMERCIAL_REGISTRY',
   'PORTFOLIO_URL',
   'REFERENCE',
+  // ON-SET Phase 6 — talent identity.
+  'NATIONAL_ID',
+  'PASSPORT',
 ] as const;
 export type VerificationKind = (typeof VerificationKindValues)[number];
+
+// --- ON-SET Phase 6: verification kind taxonomy. Mirror backend ---------
+// LINK kinds point at a page the user already publishes. DOCUMENT kinds are
+// a scan stored privately, shown to one reviewer, then destroyed. A request
+// carries one channel or the other — never both.
+
+export const VERIFICATION_LINK_KINDS = ['PORTFOLIO_URL', 'REFERENCE'] as const;
+
+export const VERIFICATION_DOCUMENT_KINDS = [
+  'FILM_SYNDICATE',
+  'COMMERCIAL_REGISTRY',
+  'NATIONAL_ID',
+  'PASSPORT',
+] as const;
+
+/** Kinds only a talent may file. */
+export const VERIFICATION_TALENT_KINDS = ['NATIONAL_ID', 'PASSPORT'] as const;
+
+/** Kinds only a producer may file. */
+export const VERIFICATION_PRODUCER_KINDS = [
+  'FILM_SYNDICATE',
+  'COMMERCIAL_REGISTRY',
+  'PORTFOLIO_URL',
+  'REFERENCE',
+] as const;
+
+/** Only the Egyptian national ID has a reverse side worth capturing. */
+export const VERIFICATION_TWO_SIDED_KINDS = ['NATIONAL_ID'] as const;
+
+export function isVerificationLinkKind(kind: VerificationKind): boolean {
+  return (VERIFICATION_LINK_KINDS as readonly string[]).includes(kind);
+}
+
+export function isVerificationTalentKind(kind: VerificationKind): boolean {
+  return (VERIFICATION_TALENT_KINDS as readonly string[]).includes(kind);
+}
+
+export function isVerificationTwoSidedKind(kind: VerificationKind): boolean {
+  return (VERIFICATION_TWO_SIDED_KINDS as readonly string[]).includes(kind);
+}
 
 // Project + Role enums (Phase 2). Mirror backend src/shared/enums.
 export const ProjectStatusValues = [
@@ -210,6 +253,9 @@ export const NotificationTypeValues = [
   'TAPE_DECLINED',
   // Sprint 11: producer cancelled a pending self-tape request.
   'TAPE_CANCELLED',
+  // ON-SET Phase 6: a human reviewer decided an identity / licence check.
+  'VERIFICATION_APPROVED',
+  'VERIFICATION_REJECTED',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -230,6 +276,8 @@ export const NotificationTypes = {
   TapeSubmitted: 'TAPE_SUBMITTED',
   TapeDeclined: 'TAPE_DECLINED',
   TapeCancelled: 'TAPE_CANCELLED',
+  VerificationApproved: 'VERIFICATION_APPROVED',
+  VerificationRejected: 'VERIFICATION_REJECTED',
 } as const satisfies Record<string, NotificationType>;
 
 export const NotificationSubjectTypeValues = [
@@ -238,6 +286,8 @@ export const NotificationSubjectTypeValues = [
   'thread',
   'review',
   'invitation',
+  // ON-SET Phase 6 — identity / licence review decision.
+  'verification',
 ] as const;
 export type NotificationSubjectType = (typeof NotificationSubjectTypeValues)[number];
 

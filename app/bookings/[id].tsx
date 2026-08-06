@@ -43,6 +43,7 @@ import {
   RATING_ERROR_CODES,
   submitRating,
 } from '@/src/lib/rating-client';
+import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
 import type { BookingView } from '@/src/shared/dto/booking';
 import {
   RATING_COMMENT_MAX_LENGTH,
@@ -430,6 +431,15 @@ export default function BookingDetailScreen() {
               </Stack>
             </Surface>
           </Stack>
+
+          {/* Paid-on-time attestation — talent side, COMPLETED + PAID only.
+              The card renders nothing when it doesn't apply. */}
+          {role === 'TALENT' ? (
+            <PaidAttestationCard
+              booking={booking}
+              onAnswered={(updated) => setLoad({ status: 'ready', booking: updated })}
+            />
+          ) : null}
 
           {/* Note from producer */}
           {booking.note ? (

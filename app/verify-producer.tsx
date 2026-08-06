@@ -22,10 +22,19 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { safeBack } from '@/src/lib/safe-back';
-import { submitVerification } from '@/src/lib/verification-client';
+import {
+  submitVerification,
+  uploadVerificationDocument,
+  VerificationDocTooLargeError,
+} from '@/src/lib/verification-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { DocumentCapture } from '@/src/screens/verification/DocumentCapture';
 import { CreateVerificationInput } from '@/src/shared/dto/verification';
-import { VerificationKindValues, type VerificationKind } from '@/src/shared/enums';
+import {
+  isVerificationLinkKind,
+  VERIFICATION_PRODUCER_KINDS,
+  type VerificationKind,
+} from '@/src/shared/enums';
 
 // =============================================================================
 // Producer verification submit screen.
@@ -52,26 +61,40 @@ export default function VerifyProducerScreen() {
 
   const [kind, setKind] = useState<VerificationKind | null>(null);
   const [documentUrl, setDocumentUrl] = useState('');
+  const [documentUri, setDocumentUri] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const toast = useToast();
+
+  // PORTFOLIO_URL / REFERENCE genuinely ARE public links — an IMDb page is
+  // meant to be seen. Licence and registry scans are not.
+  const isLinkKind = kind ? isVerificationLinkKind(kind) : false;
 
   const onSubmit = async () => {
     if (!kind) {
       toast.showError(t('verifyProducer.errors.kind'), { id: 'verify-kind' });
       return;
     }
-    const parsed = CreateVerificationInput.safeParse({
-      kind,
-      documentUrl: documentUrl.trim(),
-      note: note.trim() || undefined,
-    });
-    if (!parsed.success) {
-      toast.showErrors(formatZodIssues(parsed.error.issues, t));
-      return;
-    }
     setSubmitting(true);
     try {
+      // Document kinds upload first so the request carries an object key.
+      // Link kinds have nothing to upload.
+      const documentKey =
+        !isLinkKind && documentUri
+          ? await uploadVerificationDocument(documentUri)
+          : undefined;
+
+      const parsed = CreateVerificationInput.safeParse({
+        kind,
+        documentUrl: isLinkKind ? documentUrl.trim() : undefined,
+        documentKey,
+        note: note.trim() || undefined,
+      });
+      if (!parsed.success) {
+        toast.showErrors(formatZodIssues(parsed.error.issues, t));
+        return;
+      }
+
       await submitVerification(parsed.data);
       toast.showSuccess(
         t('verifyProducer.submitSuccess', {
@@ -80,7 +103,9 @@ export default function VerifyProducerScreen() {
       );
       safeBack(router, '/(tabs)');
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'VERIFICATION_PENDING_EXISTS') {
+      if (err instanceof VerificationDocTooLargeError) {
+        toast.showError(t('verifyIdentity.errors.tooLarge'));
+      } else if (err instanceof ApiError && err.code === 'VERIFICATION_PENDING_EXISTS') {
         toast.showError(t('verifyProducer.errors.pending'), { id: 'verify-pending' });
       } else if (err instanceof ApiError) {
         toast.showServerError(err.message);
@@ -146,7 +171,10 @@ export default function VerifyProducerScreen() {
               <Text variant="label" tone="secondary">
                 {t('verifyProducer.kindLabel')}
               </Text>
-              {VerificationKindValues.map((k) => (
+              {/* Producer kinds only. ON-SET Phase 6 added NATIONAL_ID and
+                  PASSPORT to the enum; those are talent kinds and the server
+                  rejects them here, so they must not be offered. */}
+              {VERIFICATION_PRODUCER_KINDS.map((k) => (
                 <OptionRow
                   key={k}
                   title={t(`verifyProducer.kinds.${k}.title`)}
@@ -159,15 +187,30 @@ export default function VerifyProducerScreen() {
 
             {kind ? (
               <Stack gap={4}>
-                <Input
-                  label={t('verifyProducer.urlLabel')}
-                  placeholder={t(`verifyProducer.kinds.${kind}.placeholder`)}
-                  value={documentUrl}
-                  onChangeText={setDocumentUrl}
-                  autoCapitalize="none"
-                  keyboardType="url"
-                  helper={t('verifyProducer.urlHelper')}
-                />
+                {isLinkKind ? (
+                  <Input
+                    label={t('verifyProducer.urlLabel')}
+                    placeholder={t(`verifyProducer.kinds.${kind}.placeholder`)}
+                    value={documentUrl}
+                    onChangeText={setDocumentUrl}
+                    autoCapitalize="none"
+                    keyboardType="url"
+                    helper={t('verifyProducer.urlHelper')}
+                  />
+                ) : (
+                  // Licence and registry scans are private documents, not
+                  // links. Before Phase 6 this screen asked a producer to
+                  // paste a URL to a document they hosted themselves —
+                  // which meant their licence lived wherever they'd put it,
+                  // usually somewhere public.
+                  <DocumentCapture
+                    label={t('verifyProducer.documentLabel')}
+                    hint={t('verifyProducer.documentHint')}
+                    uri={documentUri}
+                    onPicked={setDocumentUri}
+                    disabled={submitting}
+                  />
+                )}
                 <Input
                   label={t('verifyProducer.noteLabel')}
                   placeholder={t('verifyProducer.notePlaceholder')}
@@ -185,7 +228,10 @@ export default function VerifyProducerScreen() {
               size="lg"
               fullWidth
               loading={submitting}
-              disabled={!kind || documentUrl.trim().length === 0}
+              disabled={
+                !kind ||
+                (isLinkKind ? documentUrl.trim().length === 0 : !documentUri)
+              }
               onPress={onSubmit}
             />
 

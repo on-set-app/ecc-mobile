@@ -57,11 +57,15 @@ export function withdrawApplication(id: string): Promise<ApplicationView> {
 
 export function listProjectApplications(
   projectId: string,
-  query: ListProjectApplicationsQuery = { limit: 20 },
+  query: ListProjectApplicationsQuery = { limit: 20, sort: 'TRUST' },
 ): Promise<ApplicationListResult> {
   const search = new URLSearchParams();
   if (query.folder) search.set('folder', query.folder);
   if (query.cursor) search.set('cursor', query.cursor);
+  // ON-SET Phase 6: always sent explicitly rather than relying on the
+  // server default, so the toggle a producer sees and the order they get
+  // cannot drift apart.
+  search.set('sort', query.sort);
   search.set('limit', String(query.limit));
   return apiRequest<ApplicationListResult>(
     `/projects/${encodeURIComponent(projectId)}/applications?${search.toString()}`,

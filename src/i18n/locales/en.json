@@ -245,7 +245,8 @@
       "idSub": "Photo of the card, front and back",
       "face": "Face match with your photos",
       "soon": "Coming soon",
-      "whyId": "Your ID is seen by our verification team only. Producers see a green badge, never your documents."
+      "whyId": "Your ID is seen by our verification team only. Producers see a green badge, never your documents.",
+      "start": "Start"
     },
     "basics": {
       "title": "Who should producers see?",
@@ -695,7 +696,9 @@
       "url": "Enter a valid public URL.",
       "pending": "You already have a request under review.",
       "generic": "Couldn't submit. Try again."
-    }
+    },
+    "documentLabel": "Licence document",
+    "documentHint": "A clear photo or scan. We delete it once the check is done."
   },
   "verification": {
     "statusUnverifiedLabel": "Trust",
@@ -998,6 +1001,16 @@
     "minor": "Minor",
     "row": {
       "viewBooking": "View booking"
+    },
+    "sort": {
+      "trust": "Fair order",
+      "newest": "Newest",
+      "trustFooter": "Ordered by ID verification, then self-tape, then who applied first. Nobody can pay to move up.",
+      "newestFooter": "Ordered by who applied most recently."
+    },
+    "trust": {
+      "verified": "ID verified",
+      "hasTape": "Tape"
     }
   },
   "bookings": {
@@ -1594,6 +1607,63 @@
       "verified_other": "{{count}} checks verified",
       "credits_one": "{{count}} credit",
       "credits_other": "{{count}} credits"
+    }
+  },
+  "verifyIdentity": {
+    "title": "Verify your identity",
+    "sub": "A person on our team checks it. Producers only ever see a badge.",
+    "kindLabel": "Document type",
+    "kinds": {
+      "NATIONAL_ID": {
+        "title": "National ID",
+        "subtitle": "Front and back of the card"
+      },
+      "PASSPORT": {
+        "title": "Passport",
+        "subtitle": "The photo page"
+      }
+    },
+    "front": "Front",
+    "frontHint": "All four corners in frame, no glare on the photo.",
+    "back": "Back",
+    "takePhoto": "Take a photo",
+    "chooseFromLibrary": "Choose from library",
+    "captured": "Captured",
+    "privacyNote": "Your document is seen by our verification team and nobody else. We delete the image as soon as the check is done — we keep only the result.",
+    "submit": "Send for review",
+    "submitted": "Sent. We'll let you know within a couple of days.",
+    "pendingBody": "We're reviewing your document. You'll get a notification when it's done.",
+    "status": {
+      "pending": "In review",
+      "rejected": "Not verified"
+    },
+    "errors": {
+      "tooLarge": "That file is too large. Try taking a photo instead of attaching a scan.",
+      "upload": "We couldn't upload your document. Check your connection and try again."
+    }
+  },
+  "trust": {
+    "ladder": "Verified {{n}}/{{max}}",
+    "cardTitle": "What we checked",
+    "licence": "Film Syndicate licence #{{number}}",
+    "checkedOn": "Checked {{date}}",
+    "projects_one": "{{count}} published project",
+    "projects_other": "{{count}} published projects",
+    "paidOnTime": "{{pct}}% paid on time",
+    "paidOnTimeDisclaimer": "Reported by talent after completed bookings. We can't see payments ourselves, so this isn't verified by On-Set."
+  },
+  "paidAttestation": {
+    "title": "Payment",
+    "question": "Were you paid on time?",
+    "explainer": "Your answer is added to this producer's record. It's never shown on its own, and they can't see who said what.",
+    "yes": "Yes, on time",
+    "no": "No",
+    "onceOnly": "You can only answer this once.",
+    "thanks": "Thanks — that helps the next person.",
+    "answeredYes": "You said you were paid on time",
+    "answeredNo": "You said you weren't paid on time",
+    "errors": {
+      "failed": "We couldn't record your answer. Try again."
     }
   }
 }

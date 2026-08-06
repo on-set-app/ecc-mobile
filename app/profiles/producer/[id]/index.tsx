@@ -24,6 +24,7 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { safeBack } from '@/src/lib/safe-back';
+import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { ProductionsPanel } from '@/src/screens/ProductionsPanel';
 import { ReportSheet } from '@/src/screens/ReportSheet';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
@@ -250,6 +251,10 @@ function ProfileBody({
           ) : null}
         </Stack>
       </Surface>
+
+      {/* What the platform checked (ON-SET Phase 6). Self-hides when there
+          is nothing verified to show. */}
+      <ProducerTrustCard profile={profile} lang={lang} />
 
       {/* Productions — verified work history */}
       <ProductionsPanel

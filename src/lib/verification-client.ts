@@ -1,8 +1,30 @@
-import type { CreateVerificationInput, VerificationView } from '../shared/dto/verification';
+import { VERIFICATION_DOC_MAX_BYTES } from '../shared/constants/trust';
+import type {
+  CreateVerificationDocUrlInput,
+  CreateVerificationInput,
+  VerificationDocUrlView,
+  VerificationView,
+} from '../shared/dto/verification';
 import { apiRequest } from './api';
 
-// Producer-side verification SDK. Admin endpoints aren't exposed in the
-// mobile client — those are reached via the (eventual) admin web console.
+// =============================================================================
+// Verification SDK.
+// -----------------------------------------------------------------------------
+// Since ON-SET Phase 6 this covers BOTH roles: producers filing licences and
+// talents filing identity documents. Admin review endpoints stay out of the
+// mobile client — those live in the (eventual) admin console.
+//
+// Error codes:
+//   VERIFICATION_PENDING_EXISTS     (409) one request is already in review
+//   VERIFICATION_KIND_NOT_ALLOWED   (403) this account type can't file that kind
+//   VERIFICATION_DOCUMENT_MISMATCH  (409) key isn't under the caller's prefix
+// =============================================================================
+
+export const VERIFICATION_ERROR_CODES = {
+  PendingExists: 'VERIFICATION_PENDING_EXISTS',
+  KindNotAllowed: 'VERIFICATION_KIND_NOT_ALLOWED',
+  DocumentMismatch: 'VERIFICATION_DOCUMENT_MISMATCH',
+} as const satisfies Record<string, string>;
 
 export function submitVerification(
   input: CreateVerificationInput,
@@ -12,4 +34,62 @@ export function submitVerification(
 
 export function listOwnVerifications(): Promise<VerificationView[]> {
   return apiRequest<VerificationView[]>('/verifications/me', { method: 'GET' });
+}
+
+export function getVerificationDocUploadUrl(
+  input: CreateVerificationDocUrlInput,
+): Promise<VerificationDocUrlView> {
+  return apiRequest<VerificationDocUrlView>('/verifications/upload-url', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+/** Thrown when the picked file is too large to upload. */
+export class VerificationDocTooLargeError extends Error {
+  constructor(readonly sizeBytes: number) {
+    super(`Document is ${sizeBytes} bytes, over the ${VERIFICATION_DOC_MAX_BYTES} limit`);
+    this.name = 'VerificationDocTooLargeError';
+  }
+}
+
+/**
+ * Upload one side of an identity document to the private prefix and return
+ * its object KEY.
+ *
+ * Deliberately NOT modelled on uploadThumbnailFromUri, which swallows every
+ * failure and returns null so the caller can carry on without a thumbnail.
+ * There is no degraded path here: a verification without its document is a
+ * request a reviewer can only reject. Failures throw.
+ */
+export async function uploadVerificationDocument(
+  localUri: string,
+  contentType: CreateVerificationDocUrlInput['contentType'] = 'image/jpeg',
+): Promise<string> {
+  const res = await fetch(localUri);
+  if (!res.ok) throw new Error('Could not read the selected file');
+  const blob = await res.blob();
+  if (!Number.isFinite(blob.size) || blob.size <= 0) {
+    throw new Error('The selected file is empty');
+  }
+  // Checked client-side so an 8MB photo fails instantly on the device rather
+  // than after a slow upload over a phone connection.
+  if (blob.size > VERIFICATION_DOC_MAX_BYTES) {
+    throw new VerificationDocTooLargeError(blob.size);
+  }
+
+  const signed = await getVerificationDocUploadUrl({
+    contentType,
+    sizeBytes: blob.size,
+  });
+
+  const putRes = await fetch(signed.uploadUrl, {
+    method: 'PUT',
+    body: blob,
+    headers: signed.headers,
+  });
+  if (!putRes.ok) throw new Error('Upload failed');
+
+  // The KEY, never a URL — the presign response has no public URL to return.
+  return signed.key;
 }

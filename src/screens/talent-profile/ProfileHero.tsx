@@ -13,6 +13,7 @@ import Svg, { Path } from 'react-native-svg';
 import { RatingStars, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, space } from '@/src/design/tokens';
+import { TRUST_LADDER_MAX } from '@/src/shared/constants/trust';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 import {
@@ -163,13 +164,27 @@ export function ProfileHero({ profile, scrollY, creditsTotal = null }: Props) {
           <Text variant="h1" weight="700" style={{ color: '#FFFFFF', flexShrink: 1 }} numberOfLines={2}>
             {profile.displayName}
           </Text>
-          {profile.verified ? (
+          {profile.idVerifiedAt ? (
+            // ON-SET Phase 6: an ID-verified talent gets the plain badge.
+            // `profile.verified` is a different, weaker claim, so it does
+            // not earn this one.
             <Tag
               label={t('explore.verified', { defaultValue: 'Verified' })}
               tone="success"
               size="sm"
             />
           ) : null}
+          {/* The ladder is shown as a fraction rather than a badge because
+              it is a progress reading, not an award — "3/4" tells a talent
+              there is one slot left, which "Verified" never would. */}
+          <Tag
+            label={t('trust.ladder', {
+              n: profile.verifiedCount,
+              max: TRUST_LADDER_MAX,
+            })}
+            tone="neutral"
+            size="sm"
+          />
         </View>
         {metaLine.length > 0 ? (
           <Text

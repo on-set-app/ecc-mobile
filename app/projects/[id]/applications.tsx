@@ -32,7 +32,7 @@ import {
 } from '@/src/lib/application-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import type { ApplicationFolder } from '@/src/shared/enums';
-import type { ApplicationView } from '@/src/shared/dto/application';
+import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
 
 // =============================================================================
 // Producer applications list — Sprint 4 marketplace review surface.
@@ -60,17 +60,21 @@ export default function ProjectApplicationsScreen() {
   const toast = useToast();
 
   const [folder, setFolder] = useState<ApplicationFolder>('to_review');
+  // ON-SET Phase 6 — trust-first by default. A producer can switch back to
+  // recency, but the fair order is the one they see first.
+  const [sort, setSort] = useState<ApplicantSort>('TRUST');
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busyId, setBusyId] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(
-    async (selected: ApplicationFolder) => {
+    async (selected: ApplicationFolder, selectedSort: ApplicantSort) => {
       if (!id) return;
       try {
         const result = await listProjectApplications(id, {
           folder: selected,
           limit: 20,
+          sort: selectedSort,
         });
         setLoad({ status: 'ready', items: result.items, nextCursor: result.nextCursor });
         hasLoadedRef.current = true;
@@ -91,8 +95,8 @@ export default function ProjectApplicationsScreen() {
   // Re-fetch on focus + when the segment changes.
   useFocusEffect(
     useCallback(() => {
-      void refresh(folder);
-    }, [folder, refresh]),
+      void refresh(folder, sort);
+    }, [folder, sort, refresh]),
   );
 
   const onShortlist = async (app: ApplicationView) => {
@@ -100,7 +104,7 @@ export default function ProjectApplicationsScreen() {
     setBusyId(app.id);
     try {
       await shortlistApplication(app.id);
-      await refresh(folder);
+      await refresh(folder, sort);
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError ? err.message : t('applications.errors.shortlistFailed'),
@@ -115,7 +119,7 @@ export default function ProjectApplicationsScreen() {
     setBusyId(app.id);
     try {
       await rejectApplication(app.id);
-      await refresh(folder);
+      await refresh(folder, sort);
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError ? err.message : t('applications.errors.rejectFailed'),
@@ -167,6 +171,14 @@ export default function ProjectApplicationsScreen() {
               label: t(`applications.folder${capitalize(f)}`),
             }))}
           />
+          <Segment<ApplicantSort>
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: 'TRUST', label: t('applications.sort.trust') },
+              { value: 'NEWEST', label: t('applications.sort.newest') },
+            ]}
+          />
         </Stack>
       </View>
 
@@ -210,6 +222,16 @@ export default function ProjectApplicationsScreen() {
                 }
               />
             ))}
+            {/* Naming the ranking inputs is part of the anti-pay-to-win
+                commitment: a producer can only trust the order if they can
+                read what produced it — and see that money isn't in it. */}
+            <Text variant="caption" tone="tertiary" align="center">
+              {t(
+                sort === 'TRUST'
+                  ? 'applications.sort.trustFooter'
+                  : 'applications.sort.newestFooter',
+              )}
+            </Text>
           </Stack>
         )}
       </ScrollView>
@@ -259,9 +281,27 @@ function ApplicationRow({
             size={56}
           />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
-              {talent.displayName}
-            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space[2],
+                flexWrap: 'wrap',
+              }}
+            >
+              <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
+                {talent.displayName}
+              </Text>
+              {/* The two visible ranking inputs, shown on the row that they
+                  ordered. A producer seeing an applicant ranked first should
+                  be able to see why without opening anything. */}
+              {talent.verifiedAt ? (
+                <Tag label={t('applications.trust.verified')} tone="success" size="sm" />
+              ) : null}
+              {app.hasTape ? (
+                <Tag label={t('applications.trust.hasTape')} tone="neutral" size="sm" />
+              ) : null}
+            </View>
             <Text variant="caption" tone="secondary" numberOfLines={1}>
               {meta}
             </Text>
