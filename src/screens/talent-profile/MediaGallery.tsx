@@ -7,6 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Button, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
+import { FRESHNESS_BADGE_MIN_MONTHS, photoAgeMonths } from '@/src/lib/freshness';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 
 import {
@@ -90,6 +91,8 @@ function MediaTile({
   const theme = useTheme();
   const isVideo = item.kind === 'VIDEO';
   const posterUri = isVideo ? item.thumbUrl : item.url;
+  // Freshness v1 (Phase 4): photo age badge at ≥6 months, photos only.
+  const ageMonths = isVideo ? 0 : photoAgeMonths(item.capturedAt, item.createdAt);
 
   return (
     <Pressable
@@ -152,7 +155,42 @@ function MediaTile({
           ) : null}
         </>
       ) : null}
+      {!isVideo && ageMonths >= FRESHNESS_BADGE_MIN_MONTHS ? (
+        <AgeBadge months={ageMonths} />
+      ) : null}
     </Pressable>
+  );
+}
+
+/**
+ * "Nmo" freshness overlay for photo tiles — dark pill at a logical corner
+ * (flips in RTL). Defaults to bottom-start; the GalleryManager passes
+ * other corners where that spot hosts the reorder controls.
+ */
+export function AgeBadge({
+  months,
+  position = { bottom: 4, start: 4 },
+}: {
+  months: number;
+  position?: { top?: number; bottom?: number; start?: number; end?: number };
+}) {
+  const { t } = useTranslation();
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        ...position,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        borderRadius: radius.pill,
+        backgroundColor: 'rgba(0,0,0,0.6)',
+      }}
+    >
+      <Text variant="caption" compact style={{ color: '#FFFFFF', fontSize: 10 }}>
+        {t('profile.gallery.ageBadge', { defaultValue: '{{count}}mo', count: months })}
+      </Text>
+    </View>
   );
 }
 

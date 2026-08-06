@@ -18,15 +18,20 @@ import type { CreditView } from '@/src/shared/dto/credits';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 import { CompCardStats } from './CompCardStats';
+import { CompletenessCard } from './CompletenessCard';
 import {
   HERO_TITLE_FADE_END_RATIO,
   HERO_TITLE_FADE_START_RATIO,
 } from './constants';
+import { ExternalCreditsSection } from './ExternalCreditsSection';
+import { FreshnessBanner } from './FreshnessBanner';
 import { MediaGallery } from './MediaGallery';
 import { MediaViewerModal } from './MediaViewerModal';
 import { ProfileHero, heroHeightFor } from './ProfileHero';
 import { ProfileSections } from './ProfileSections';
+import { ShowreelRow } from './ShowreelRow';
 import { SocialLinksRow } from './SocialLinksRow';
+import { SpecGrid } from './SpecGrid';
 
 // =============================================================================
 // TalentProfileView — the ONE cinematic profile layout, shared by:
@@ -49,6 +54,12 @@ export interface TalentProfileViewProps {
   readonly ownerSlot?: ReactNode;
   /** Rendered last, below the social row (e.g. the quiet sign-out link). */
   readonly footerSlot?: ReactNode;
+  /**
+   * Owner mode: tap target of the completeness card (→ the
+   * complete-profile hub). The card renders only when this is set, the
+   * mode is 'owner', and completeness < 100.
+   */
+  readonly onCompleteProfile?: () => void;
   readonly onBack?: () => void;
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
@@ -61,6 +72,7 @@ export function TalentProfileView({
   topEndAction,
   ownerSlot,
   footerSlot,
+  onCompleteProfile,
   onBack,
   refreshing,
   onRefresh,
@@ -71,6 +83,12 @@ export function TalentProfileView({
   const heroHeight = heroHeightFor(width, height);
 
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+
+  // Phase 4: designated showreel (at most one active VIDEO per talent).
+  // The row opens the shared viewer at this gallery index.
+  const showreelIndex = profile.media.findIndex(
+    (m) => m.kind === 'VIDEO' && m.isShowreel,
+  );
 
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler({
@@ -107,16 +125,41 @@ export function TalentProfileView({
         contentContainerStyle={{ paddingBottom: insets.bottom + space[16] }}
         showsVerticalScrollIndicator={false}
       >
-        <ProfileHero profile={profile} scrollY={scrollY} />
+        <ProfileHero
+          profile={profile}
+          scrollY={scrollY}
+          creditsTotal={credits?.total ?? null}
+        />
 
         <CompCardStats profile={profile} />
 
+        <SpecGrid profile={profile} />
+
         <View style={{ gap: space[6], paddingTop: space[5] }}>
+          {mode === 'owner' && onCompleteProfile && profile.completeness < 100 ? (
+            <View style={{ paddingHorizontal: space[5] }}>
+              <CompletenessCard profile={profile} onPress={onCompleteProfile} />
+            </View>
+          ) : null}
+
           {ownerSlot ? (
             <View style={{ paddingHorizontal: space[5], gap: space[3] }}>{ownerSlot}</View>
           ) : null}
 
           <MediaGallery media={profile.media} onOpen={setViewerIndex} />
+
+          {/* Renders null when no typed-slot photo exists — no wrapper View,
+              so the stack gap never doubles around an empty slot. */}
+          {mode === 'owner' ? <FreshnessBanner media={profile.media} /> : null}
+
+          {showreelIndex >= 0 ? (
+            <View style={{ paddingHorizontal: space[5] }}>
+              <ShowreelRow
+                asset={profile.media[showreelIndex]}
+                onOpen={() => setViewerIndex(showreelIndex)}
+              />
+            </View>
+          ) : null}
 
           <ProfileSections profile={profile} />
 
@@ -129,6 +172,8 @@ export function TalentProfileView({
               />
             </View>
           ) : null}
+
+          <ExternalCreditsSection credits={profile.externalCredits} />
 
           <SocialLinksRow links={profile.socialLinks} />
 

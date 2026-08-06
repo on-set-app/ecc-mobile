@@ -8,6 +8,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { RatingStars, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -42,9 +43,14 @@ export function heroHeightFor(screenWidth: number, screenHeight: number): number
 interface Props {
   readonly profile: TalentPublicView;
   readonly scrollY: SharedValue<number>;
+  /**
+   * Verified-credits total ("N projects") — the viewer screen passes its
+   * credits.total; owner mode has no credits payload and passes null.
+   */
+  readonly creditsTotal?: number | null;
 }
 
-export function ProfileHero({ profile, scrollY }: Props) {
+export function ProfileHero({ profile, scrollY, creditsTotal = null }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -186,6 +192,47 @@ export function ProfileHero({ profile, scrollY }: Props) {
             onMedia
           />
         ) : null}
+        {/* Phase 4 trust row: "N% recommended" (share of ≥4★ ratings, null
+            below the min sample) + "N projects" (verified credits). Same
+            identity block as the stars — social proof, not comp-card data. */}
+        {profile.recommendPct !== null || (creditsTotal !== null && creditsTotal > 0) ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            {profile.recommendPct !== null ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <ThumbsUpGlyph size={13} fill={color.success.dark} />
+                <Text
+                  variant="caption"
+                  weight="600"
+                  compact
+                  style={{ color: color.success.dark }}
+                >
+                  {t('profile.header.recommended', {
+                    defaultValue: '{{n}}% recommended',
+                    n: profile.recommendPct,
+                  })}
+                </Text>
+              </View>
+            ) : null}
+            {profile.recommendPct !== null && creditsTotal !== null && creditsTotal > 0 ? (
+              <Text variant="caption" compact style={{ color: 'rgba(255,255,255,0.6)' }}>
+                ·
+              </Text>
+            ) : null}
+            {creditsTotal !== null && creditsTotal > 0 ? (
+              <Text
+                variant="caption"
+                weight="600"
+                compact
+                style={{ color: 'rgba(255,255,255,0.85)' }}
+              >
+                {t('profile.header.projects', {
+                  defaultValue: '{{count}} projects',
+                  count: creditsTotal,
+                })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </Animated.View>
 
       {/* Hairline separating hero from the stats bar in light theme. */}
@@ -202,6 +249,21 @@ export function ProfileHero({ profile, scrollY }: Props) {
         }}
       />
     </View>
+  );
+}
+
+/**
+ * Solid thumbs-up glyph for the recommendation stat. Symmetric shape —
+ * no RTL mirroring needed (a thumbs-up reads the same in both directions).
+ */
+function ThumbsUpGlyph({ size, fill }: { size: number; fill: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M7 10.4 L10.8 3.2 C11 2.7 11.5 2.4 12 2.4 C13.3 2.4 14.3 3.4 14.3 4.7 L14.3 8.6 L19 8.6 C20.4 8.6 21.4 9.9 21.1 11.2 L19.6 18.6 C19.4 19.7 18.4 20.5 17.3 20.5 L7 20.5 Z M4.8 10.4 L2.6 10.4 L2.6 20.5 L4.8 20.5 Z"
+        fill={fill}
+      />
+    </Svg>
   );
 }
 
