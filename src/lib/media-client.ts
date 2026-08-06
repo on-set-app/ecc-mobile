@@ -46,3 +46,14 @@ export function setPrimaryMedia(id: string): Promise<void> {
     method: 'POST',
   });
 }
+
+/**
+ * Designate a VIDEO asset as the profile showreel (Phase 4). The backend
+ * demotes any other showreel in the same transaction; non-VIDEO assets are
+ * rejected with `media-showreel-invalid-kind`.
+ */
+export function setShowreelMedia(id: string): Promise<void> {
+  return apiRequest<void>(`/media/${encodeURIComponent(id)}/showreel`, {
+    method: 'POST',
+  });
+}

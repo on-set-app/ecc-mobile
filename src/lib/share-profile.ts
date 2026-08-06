@@ -12,7 +12,21 @@ import { Share } from 'react-native';
 
 export const SHARE_PROFILE_BASE_URL = 'https://ecc.app/talents';
 
-export function buildTalentProfileUrl(talentId: string): string {
+// Phase 4: slug-based public URL (GET /v1/public/talents/by-slug/:slug on
+// the backend; onset.app/p/{slug} is the upcoming no-signup web page).
+export const SHARE_PROFILE_SLUG_BASE_URL = 'https://onset.app/p';
+
+/**
+ * Prefer the human-readable slug URL when the profile has one; fall back to
+ * the legacy id-based URL for pre-backfill rows (slug null).
+ */
+export function buildTalentProfileUrl(
+  talentId: string,
+  slug?: string | null,
+): string {
+  if (slug != null && slug.length > 0) {
+    return `${SHARE_PROFILE_SLUG_BASE_URL}/${encodeURIComponent(slug)}`;
+  }
   return `${SHARE_PROFILE_BASE_URL}/${encodeURIComponent(talentId)}`;
 }
 

@@ -1,5 +1,7 @@
 import type {
   CreateTalentProfileInput,
+  ExternalCreditInput,
+  ExternalCreditView,
   TalentPublicView,
   TalentSearchQuery,
   TalentSearchResult,
@@ -17,6 +19,23 @@ export function getOwnTalentProfile(): Promise<TalentPublicView> {
 
 export function updateTalentProfile(input: UpdateTalentProfileInput): Promise<TalentPublicView> {
   return apiRequest<TalentPublicView>('/talents/me', { method: 'PATCH', body: input });
+}
+
+/**
+ * Phase 4 external work — self-added credits, capped at EXTERNAL_CREDITS_MAX
+ * server-side (400 `talent-external-credit-limit` past the cap).
+ */
+export function addExternalCredit(input: ExternalCreditInput): Promise<ExternalCreditView> {
+  return apiRequest<ExternalCreditView>('/talents/me/external-credits', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function deleteExternalCredit(id: string): Promise<void> {
+  return apiRequest<void>(`/talents/me/external-credits/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
 }
 
 /**

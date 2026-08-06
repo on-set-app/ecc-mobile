@@ -92,7 +92,7 @@ export default function ProfileScreen() {
         }}
       >
         <Text variant="label" tone="tertiary">
-          {t('profile.header')}
+          {t('profile.header.title')}
         </Text>
         {/* Language toggle hidden for now — it lives in /settings. The
             handler is kept so future re-enabling is one line. */}
@@ -236,12 +236,12 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
       <TalentProfileView
         profile={load.profile}
         mode="owner"
+        // Phase 4: the server-driven completeness card inside
+        // TalentProfileView (missingItems) routes here — replaces the old
+        // client-side CompletenessHint that lived in this file.
+        onCompleteProfile={() => router.push('/profile-complete' as never)}
         ownerSlot={
           <>
-            <CompletenessHint
-              profile={load.profile}
-              onPress={() => router.push('/profile-edit' as never)}
-            />
             <Button
               label={t('profile.edit')}
               variant="primary"
@@ -261,12 +261,16 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
                 defaultValue: 'Share your profile link',
               })}
               onPress={() =>
+                // Slug URL when backfilled (onset.app/p/{slug}); id URL
+                // otherwise. The caption sells the no-signup web page.
                 void shareTalentProfile(
-                  t('share.talentMessage', {
+                  `${t('share.talentMessage', {
                     defaultValue: 'Check out {{name}} on ECC: {{url}}',
                     name: load.profile.displayName,
-                    url: buildTalentProfileUrl(load.profile.id),
-                  }),
+                    url: buildTalentProfileUrl(load.profile.id, load.profile.slug),
+                  })} — ${t('share.caption', {
+                    defaultValue: 'opens without signing up',
+                  })}`,
                 )
               }
             />
@@ -646,71 +650,6 @@ function VerificationCard({
             </Text>
             <Text variant="caption" tone="secondary" style={{ marginTop: space[1] }}>
               {t('verification.verifyHint')}
-            </Text>
-          </View>
-          <Text
-            variant="h2"
-            tone="accent"
-            weight="700"
-            style={{ color: theme.accent, lineHeight: 24 }}
-          >
-            {arrow}
-          </Text>
-        </View>
-      </Surface>
-    </Pressable>
-  );
-}
-
-// =============================================================================
-// Completeness hint — single tappable card shown only when the profile is
-// not yet 100% complete. Picks the highest-leverage missing field and
-// suggests it. Tap routes to profile-edit. Disappears at 100%.
-// -----------------------------------------------------------------------------
-// Field priority is aligned with the backend's completeness weights
-// (see ecc-backend/src/modules/talent/helpers/completeness.ts):
-//   primary photo (20pts) > bio (10) > skills (10) > height (5)
-// =============================================================================
-type NextStep = 'photo' | 'bio' | 'skills' | 'height';
-
-function pickNextStep(profile: TalentPublicView): NextStep | null {
-  if (!profile.primaryPhotoUrl) return 'photo';
-  if (!profile.bio) return 'bio';
-  if (profile.skills.length < 3) return 'skills';
-  if (profile.heightCm === null) return 'height';
-  return null;
-}
-
-function CompletenessHint({
-  profile,
-  onPress,
-}: {
-  profile: TalentPublicView;
-  onPress: () => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme();
-  // RTL-aware "go to" arrow.
-  const arrow = forwardArrow(i18n.language === 'en' ? 'en' : 'ar');
-  if (profile.completeness >= 100) return null;
-  const next = pickNextStep(profile);
-  if (!next) return null;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={t(`profile.completenessHint.${next}`)}
-    >
-      <Surface padding={4} radiusKey="md" variant="solid">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <View style={{ flex: 1 }}>
-            <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
-              {t('profile.completenessHint.label', { value: profile.completeness }).toUpperCase()}
-            </Text>
-            <View style={{ height: 4 }} />
-            <Text variant="body" tone="primary" weight="600">
-              {t(`profile.completenessHint.${next}`)}
             </Text>
           </View>
           <Text

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -31,6 +31,8 @@ import { safeBack } from '@/src/lib/safe-back';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
+import { ExternalCreditsEditor } from '@/src/screens/profile-edit/ExternalCreditsEditor';
 import { GalleryManager } from '@/src/screens/profile-edit/GalleryManager';
 import {
   SocialLinksEditor,
@@ -38,7 +40,12 @@ import {
   invalidSocialPlatforms,
   type SocialRawMap,
 } from '@/src/screens/profile-edit/SocialLinksEditor';
-import type { SocialLink, TalentPublicView } from '@/src/shared/dto/talent';
+import type {
+  ExternalCreditView,
+  SkillPick,
+  SocialLink,
+  TalentPublicView,
+} from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import { SocialPlatformValues } from '@/src/shared/enums';
 import {
@@ -47,14 +54,15 @@ import {
   type Dialect,
   type TalentCategory,
 } from '@/src/shared/enums';
-import { TalentSkillVocabulary } from '@/src/shared/taxonomy/egypt';
 import { clearSession } from '@/src/store/session';
 
 const CATEGORIES_MAX = 4;
 const BIO_MAX = 500;
-const SKILLS_MAX = 30;
 const HEIGHT_MIN = 100;
 const HEIGHT_MAX = 230;
+// Bounded viewport for the SkillsAccordion (it hosts its own ScrollView +
+// sticky count bar, so it needs a fixed height inside this screen's scroll).
+const SKILLS_ACCORDION_HEIGHT = 440;
 
 interface FormState {
   displayName: string;
@@ -62,7 +70,10 @@ interface FormState {
   heightCm: string;
   openToTravel: boolean;
   categories: TalentCategory[];
-  skills: string[];
+  /** Structured picks [{skill, level?}] — replaces the legacy free-text
+   * skills chips (Phase 4). The server mirrors bare values into `skills`,
+   * so the PATCH sends skillsDetailed ONLY. */
+  skillsDetailed: SkillPick[];
   dialects: Dialect[];
   /** Tracked locally so AvatarPicker reflects newly uploaded photos
    * before the next /talents/me fetch lands. */
@@ -83,7 +94,7 @@ function fromProfile(p: TalentPublicView): FormState {
     heightCm: p.heightCm !== null ? String(p.heightCm) : '',
     openToTravel: p.openToTravel,
     categories: [...p.categories],
-    skills: [...p.skills],
+    skillsDetailed: [...p.skillsDetailed],
     dialects: [...p.dialects],
     photoUrl: p.primaryPhotoUrl,
     socialRaw,
@@ -109,17 +120,24 @@ export default function ProfileEditScreen() {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
+  // `?section=gallery` (freshness banner / reminders deep-link) auto-expands
+  // the Gallery card on mount.
+  const { section } = useLocalSearchParams<{ section?: string }>();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
+  // External credits live outside the PATCH payload — the editor mutates
+  // them through its own endpoints (like the gallery does with /media).
+  const [externalCredits, setExternalCredits] = useState<ExternalCreditView[]>([]);
   const toast = useToast();
 
   const load = useCallback(async () => {
     try {
       const profile = await getOwnTalentProfile();
       setForm(fromProfile(profile));
+      setExternalCredits(profile.externalCredits);
       setLoadError(null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -146,7 +164,9 @@ export default function ProfileEditScreen() {
       heightCm: Number.isFinite(height) ? height : undefined,
       openToTravel: form.openToTravel,
       categories: form.categories,
-      skills: form.skills,
+      // Legacy `skills` intentionally omitted — the server mirrors it from
+      // skillsDetailed on every write.
+      skillsDetailed: form.skillsDetailed,
       dialects: form.dialects,
       // Full-array replace — clearing every row clears the icon row.
       socialLinks: toSocialLinks(form.socialRaw),
@@ -218,16 +238,6 @@ export default function ProfileEditScreen() {
       if (selected) return { ...prev, categories: prev.categories.filter((x) => x !== c) };
       if (prev.categories.length >= CATEGORIES_MAX) return prev;
       return { ...prev, categories: [...prev.categories, c] };
-    });
-  };
-
-  const toggleSkill = (s: string) => {
-    setForm((prev) => {
-      if (!prev) return prev;
-      const selected = prev.skills.includes(s);
-      if (selected) return { ...prev, skills: prev.skills.filter((x) => x !== s) };
-      if (prev.skills.length >= SKILLS_MAX) return prev;
-      return { ...prev, skills: [...prev.skills, s] };
     });
   };
 
@@ -341,6 +351,7 @@ export default function ProfileEditScreen() {
               summary={t('profile.editSections.gallerySummary', {
                 defaultValue: 'Photos and videos on your public profile',
               })}
+              initiallyOpen={section === 'gallery'}
             >
               <GalleryManager
                 onCoverChanged={(url) =>
@@ -409,12 +420,12 @@ export default function ProfileEditScreen() {
               </Stack>
             </ExpandableCard>
 
-            {/* CRAFT — categories + skills */}
+            {/* CRAFT — categories + structured skills */}
             <ExpandableCard
               title={t('profile.editSections.craft')}
               summary={t('profile.editSections.craftSummary', {
                 cats: form.categories.length,
-                skills: form.skills.length,
+                skills: form.skillsDetailed.length,
               })}
             >
               <Stack gap={5}>
@@ -443,16 +454,18 @@ export default function ProfileEditScreen() {
                   <Text variant="label" tone="secondary">
                     {t('wizard.craft.skillsLabel')}
                   </Text>
-                  <View style={styles.chipWrap}>
-                    {TalentSkillVocabulary.map((s) => (
-                      <Chip
-                        key={s}
-                        label={s.replace(/_/g, ' ')}
-                        selected={form.skills.includes(s)}
-                        size="sm"
-                        onPress={() => toggleSkill(s)}
-                      />
-                    ))}
+                  {/* Phase 4: structured skills (SkillsAccordion, adult
+                      mode) writing skillsDetailed. The accordion hosts its
+                      own ScrollView + sticky count bar, so it gets a
+                      bounded viewport inside this screen's scroll. */}
+                  <View style={{ height: SKILLS_ACCORDION_HEIGHT }}>
+                    <SkillsAccordion
+                      mode="adult"
+                      value={form.skillsDetailed}
+                      onChange={(next) =>
+                        setForm((p) => (p ? { ...p, skillsDetailed: next } : p))
+                      }
+                    />
                   </View>
                 </Stack>
                 <Stack gap={2}>
@@ -509,6 +522,22 @@ export default function ProfileEditScreen() {
               />
             </ExpandableCard>
 
+            {/* EXTERNAL WORK — self-added credits, saved through their own
+                endpoints (outside the PATCH form payload, like the gallery). */}
+            <ExpandableCard
+              title={t('profile.external.title')}
+              summary={
+                externalCredits.length === 0
+                  ? t('profile.external.sub')
+                  : t('profile.external.count', { count: externalCredits.length })
+              }
+            >
+              <ExternalCreditsEditor
+                credits={externalCredits}
+                onChanged={setExternalCredits}
+              />
+            </ExpandableCard>
+
             <Button
               label={t('profile.save')}
               variant="primary"
@@ -537,13 +566,16 @@ function ExpandableCard({
   title,
   summary,
   children,
+  initiallyOpen = false,
 }: {
   title: string;
   summary: string;
   children: React.ReactNode;
+  /** Mount expanded (deep-links like `?section=gallery`). */
+  initiallyOpen?: boolean;
 }) {
   const theme = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   // Surface uses variant="solid" — flat ON-SET card inside the form's
   // ScrollView.
   return (

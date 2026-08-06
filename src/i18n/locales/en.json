@@ -357,7 +357,12 @@
     }
   },
   "profile": {
-    "header": "Profile",
+    "header": {
+      "title": "Profile",
+      "recommended": "{{n}}% recommended",
+      "projects_one": "{{count}} project",
+      "projects_other": "{{count}} projects"
+    },
     "edit": "Edit profile",
     "editTitle": "Edit profile",
     "save": "Save changes",
@@ -405,6 +410,7 @@
       "slots": "{{used}} of {{max}} slots used · first items show on your profile",
       "cover": "Cover",
       "setCover": "Set as cover photo",
+      "replace": "Replace {{slot}}",
       "moveEarlier": "Move earlier",
       "moveLater": "Move later",
       "delete": "Remove",
@@ -415,7 +421,18 @@
       "loadFailed": "Could not load your gallery.",
       "uploadFailed": "Upload failed.",
       "limitReached": "Gallery is full ({{max}} items). Remove something first.",
-      "videoTooLong": "Videos can be at most {{seconds}} seconds."
+      "videoTooLong": "Videos can be at most {{seconds}} seconds.",
+      "note": "Ordered to the global standard",
+      "slot": {
+        "HEADSHOT": "Headshot",
+        "FULL_BODY": "Full body",
+        "PROFILE": "Profile",
+        "THREE_QUARTER": "3/4 length",
+        "DIGITALS": "Digitals"
+      },
+      "portfolio": "Portfolio",
+      "ageBadge_one": "{{count}}mo",
+      "ageBadge_other": "{{count}}mo"
     },
     "social": {
       "openA11y": "Open {{platform}} profile",
@@ -486,7 +503,76 @@
     "ageYears_other": "{{count}} years",
     "viewProfile": "View profile",
     "openProducerProfile": "View {{company}}",
-    "openTalentProfile": "View {{name}}"
+    "openTalentProfile": "View {{name}}",
+    "showreel": {
+      "label": "Showreel",
+      "sub": "60 seconds · plays inside the profile",
+      "set": "Set as showreel",
+      "badge": "Showreel",
+      "setFailed": "Could not set the showreel."
+    },
+    "spec": {
+      "height": "Height",
+      "weight": "Weight",
+      "skinTone": "Skin tone",
+      "eyeColor": "Eye colour",
+      "hairColor": "Hair colour",
+      "hairType": "Hair type",
+      "clothing": "Clothing",
+      "shoeSize": "Shoe size",
+      "cm": "{{n}} cm",
+      "kg": "{{n}} kg"
+    },
+    "external": {
+      "title": "External work",
+      "sub": "Links you add yourself — the On-Set entries above are platform-verified",
+      "add": "+ Add external work",
+      "client": "Client",
+      "field": {
+        "title": "Title",
+        "year": "Year",
+        "link": "Link",
+        "note": "Note"
+      },
+      "limit": "You can add up to 10",
+      "count_one": "{{count}} external credit",
+      "count_other": "{{count}} external credits",
+      "saveCta": "Add",
+      "delete": "Remove",
+      "deleteTitle": "Remove this credit?",
+      "deleteBody": "It disappears from your public profile.",
+      "addFailed": "Could not add it.",
+      "deleteFailed": "Could not remove it."
+    },
+    "fresh": {
+      "s0": "Photos up to date — last updated {{n}} months ago",
+      "s1": "Your photos are {{n}} months old — want to refresh them?",
+      "s2": "Time to update your photos — fresher profiles rank higher",
+      "s3": "Photos last updated: over a year ago",
+      "update": "Update now"
+    },
+    "complete": {
+      "headline": "Portfolio is {{n}}% complete",
+      "items": {
+        "headshot": "You're missing a headshot — complete profiles appear first",
+        "full_body": "You're missing a full-body shot — complete profiles appear first",
+        "profile_shot": "You're missing a profile shot — complete profiles appear first",
+        "three_quarter": "You're missing a 3/4 shot — complete profiles appear first",
+        "digitals": "You're missing digitals — complete profiles appear first",
+        "showreel": "You're missing a showreel — complete profiles appear first",
+        "bio": "You're missing a short bio — complete profiles appear first",
+        "skills": "You're missing your skills — complete profiles appear first",
+        "attributes": "You're missing your appearance details — complete profiles appear first",
+        "primary_photo": "You're missing a cover photo — complete profiles appear first",
+        "voice_sample": "You're missing a voice sample — complete profiles appear first",
+        "social_links": "You're missing your social links — complete profiles appear first",
+        "languages": "You're missing your languages — complete profiles appear first",
+        "height": "You're missing your height — complete profiles appear first",
+        "categories": "You're missing your categories — complete profiles appear first",
+        "display_name": "You're missing your display name — complete profiles appear first"
+      },
+      "generic": "Complete your profile — complete profiles appear first"
+    }
   },
   "producerWizard": {
     "role": {
@@ -1234,7 +1320,8 @@
     "openA11y": "Share this profile",
     "ownProfileCta": "Share my profile",
     "ownProfileA11y": "Share your profile link",
-    "talentMessage": "Check out {{name}} on ECC: {{url}}"
+    "talentMessage": "Check out {{name}} on ECC: {{url}}",
+    "caption": "opens without signing up"
   },
   "roles": {
     "errors": {
@@ -1282,5 +1369,151 @@
     "deleteConfirmBody": "Your profile, applications, and conversations will be removed. This cannot be undone.",
     "deleteConfirmCta": "Delete account",
     "deleteDone": "Your account has been deleted."
+  },
+  "reminders": {
+    "title": "Keep your profile current",
+    "sub": "Up-to-date profiles rank higher in search results",
+    "s1": "Needs updating now",
+    "s2": "Coming up soon",
+    "s3": "Up to date",
+    "update": "Update",
+    "ago_one": "{{count}} month ago",
+    "ago_other": "{{count}} months ago",
+    "notAdded": "Not added yet"
+  },
+  "hub": {
+    "title": "Complete your profile",
+    "save": "Save",
+    "note": "All optional — the more you complete, the more opportunities you appear in",
+    "progress": "{{n}} of 22 fields completed",
+    "g1": "Contact & bio",
+    "g2": "Appearance & details",
+    "event": {
+      "title": "Has your look changed?",
+      "body": "If any of these happened, update your photos now",
+      "chip": {
+        "cutHair": "Cut my hair",
+        "beard": "Grew/shaved beard",
+        "weight": "Weight changed",
+        "tattoo": "New tattoo",
+        "braces": "Braces on/off",
+        "dyeHair": "Dyed my hair"
+      }
+    },
+    "opt": {
+      "skinTone": {
+        "FAIR": "Fair",
+        "WHEAT": "Wheat",
+        "TAN": "Tan",
+        "BROWN": "Brown",
+        "DEEP": "Deep"
+      },
+      "hairColor": {
+        "BLACK": "Black",
+        "BROWN": "Brown",
+        "BLONDE": "Blonde",
+        "RED": "Red",
+        "GREY": "Grey"
+      },
+      "hairTexture": {
+        "STRAIGHT": "Straight",
+        "WAVY": "Wavy",
+        "CURLY": "Curly",
+        "COARSE": "Coarse"
+      },
+      "hairLength": {
+        "SHORT": "Short",
+        "MEDIUM": "Medium",
+        "LONG": "Long"
+      },
+      "eyeColor": {
+        "BROWN": "Brown",
+        "HAZEL": "Hazel",
+        "GREEN": "Green",
+        "BLUE": "Blue",
+        "GREY": "Grey"
+      },
+      "eyewear": {
+        "GLASSES": "Glasses",
+        "LENSES": "Lenses",
+        "NONE": "Neither"
+      },
+      "fears": {
+        "0": "Heights",
+        "1": "Water",
+        "2": "Enclosed spaces"
+      },
+      "look": {
+        "0": "Cut hair",
+        "1": "Dye hair",
+        "2": "Shave beard",
+        "3": "Gain/lose weight"
+      },
+      "travelReadiness": {
+        "OWN_GOVERNORATE": "My governorate only",
+        "ALL_EGYPT": "All of Egypt",
+        "INTERNATIONAL": "Outside Egypt"
+      },
+      "maritalStatus": {
+        "SINGLE": "Single",
+        "MARRIED": "Married",
+        "DIVORCED": "Divorced"
+      },
+      "educationLevel": {
+        "STUDENT": "Student",
+        "DIPLOMA": "Diploma",
+        "BACHELORS": "Bachelor's",
+        "POSTGRADUATE": "Postgraduate"
+      },
+      "bloodType": {
+        "A_POS": "A+",
+        "A_NEG": "A−",
+        "B_POS": "B+",
+        "B_NEG": "B−",
+        "AB_POS": "AB+",
+        "AB_NEG": "AB−",
+        "O_POS": "O+",
+        "O_NEG": "O−"
+      },
+      "clothingSize": {
+        "XS": "XS",
+        "S": "S",
+        "M": "M",
+        "L": "L",
+        "XL": "XL",
+        "XXL": "XXL"
+      }
+    },
+    "field": {
+      "bio": "Short bio",
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "other": "Other profile",
+      "skinTone": "Skin tone",
+      "clothingSize": "Clothing size",
+      "shoeSizeEu": "Shoe size (EU)",
+      "hairColor": "Hair colour",
+      "hairTexture": "Hair type",
+      "hairLength": "Hair length",
+      "eyeColor": "Eye colour",
+      "tattooLocation": "Location on body",
+      "lookChanges": "Open to changing my look?",
+      "travelReadiness": "Travel readiness",
+      "allergies": "Allergies or health limits",
+      "eyewear": "Glasses or lenses",
+      "fears": "Fears",
+      "fearsHelper": "Helps us match you safely",
+      "scars": "Scars or distinctive marks",
+      "bloodType": "Blood type",
+      "maritalStatus": "Marital status",
+      "educationLevel": "Education",
+      "tattoo": "Tattoo",
+      "braces": "Dental braces",
+      "union": "Actors' union member",
+      "passport": "Valid passport"
+    },
+    "errors": {
+      "shoeRange": "Shoe size must be between {{min}} and {{max}}"
+    }
   }
 }
