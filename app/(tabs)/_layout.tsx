@@ -78,6 +78,19 @@ export default function TabLayout() {
           ),
         }}
       />
+      {/* ON-SET Phase 5: the self-tape studio gets its own tab. Applications
+          keeps its own segment control; tapes are no longer buried in it. */}
+      <Tabs.Screen
+        name="tapes"
+        options={{
+          title: t('tabs.tapes'),
+          tabBarAccessibilityLabel: t('tabs.tapes'),
+          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={24} name="video.fill" color={color} />
+          ),
+        }}
+      />
       <Tabs.Screen
         name="applications"
         options={{

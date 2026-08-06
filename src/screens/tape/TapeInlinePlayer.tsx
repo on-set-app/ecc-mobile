@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
@@ -27,11 +27,33 @@ interface Props {
   readonly videoUrl: string;
   readonly thumbUrl: string | null;
   readonly durationMs: number | null;
+  /**
+   * ON-SET Phase 5: fired once, on first play. The producer seat passes the
+   * watched-receipt call; the talent seat passes nothing (a talent
+   * reviewing their own tape must not mark it watched).
+   */
+  readonly onFirstPlay?: () => void;
 }
 
-export function TapeInlinePlayer({ videoUrl, thumbUrl, durationMs }: Props) {
+export function TapeInlinePlayer({
+  videoUrl,
+  thumbUrl,
+  durationMs,
+  onFirstPlay,
+}: Props) {
   const { t } = useTranslation();
   const [playing, setPlaying] = useState(false);
+  // Local latch as well as the server's write-once rule: re-rendering this
+  // card must not re-fire the receipt.
+  const firedRef = useRef(false);
+
+  const handlePlay = () => {
+    setPlaying(true);
+    if (!firedRef.current) {
+      firedRef.current = true;
+      onFirstPlay?.();
+    }
+  };
 
   return (
     <View
@@ -48,7 +70,7 @@ export function TapeInlinePlayer({ videoUrl, thumbUrl, durationMs }: Props) {
         <ActiveTape uri={videoUrl} />
       ) : (
         <Pressable
-          onPress={() => setPlaying(true)}
+          onPress={handlePlay}
           accessibilityRole="button"
           accessibilityLabel={t('tape.playA11y')}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}

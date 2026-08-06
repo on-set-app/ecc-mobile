@@ -1313,7 +1313,10 @@
       "declineFailed": "Could not decline the request.",
       "cancelFailed": "Could not cancel the request.",
       "stale": "This request changed — refreshing."
-    }
+    },
+    "recordCta": "Record in studio",
+    "recordA11y": "Open the self-tape studio",
+    "expired": "This tape is no longer available. Tapes are removed 30 days after they're sent."
   },
   "share": {
     "openA11y": "Share this profile",
@@ -1518,6 +1521,79 @@
     "answer": {
       "yes": "Yes",
       "no": "No"
+    }
+  },
+  "tapes": {
+    "title": "Tapes",
+    "record": "Record tape",
+    "due": "Due {{date}}",
+    "seg": {
+      "requested": "Requested",
+      "recorded": "Recorded",
+      "sent": "Sent"
+    },
+    "empty": {
+      "requested": "No tape requests right now. When a producer asks for a self-tape, it lands here.",
+      "recorded": "Nothing recorded yet. Takes you record stay on this phone until you send one.",
+      "sent": "You haven't sent any tapes yet."
+    },
+    "recorded": {
+      "count_one": "{{count}} take ready",
+      "count_other": "{{count}} takes ready",
+      "finish": "Review and send"
+    },
+    "sent": {
+      "watched": "Watched",
+      "notWatched": "Not watched yet"
+    },
+    "studio": {
+      "rec": "REC",
+      "ready": "Ready",
+      "start": "Start recording",
+      "stop": "Stop recording",
+      "flip": "Flip",
+      "done": "Done",
+      "showSides": "Show sides",
+      "hideSides": "Hide sides",
+      "tip": "Head and shoulders in frame, good light on your face, quiet room.",
+      "tooShort_one": "That take was under {{count}} second. Give it another go.",
+      "tooShort_other": "That take was under {{count}} seconds. Give it another go.",
+      "tooLong_one": "That video is longer than {{count}} second.",
+      "tooLong_other": "That video is longer than {{count}} seconds.",
+      "saveFailed": "Couldn't save that take.",
+      "recordFailed": "Recording stopped unexpectedly.",
+      "libraryDenied": "ON-SET needs photo library access to import a video.",
+      "permTitle": "Camera access",
+      "permBody": "ON-SET needs your camera and microphone to record a self-tape. You can also import a video you already filmed.",
+      "permGrant": "Allow access",
+      "importInstead": "Import a video instead"
+    },
+    "review": {
+      "takes_one": "{{count}} take",
+      "takes_other": "{{count}} takes",
+      "takeN": "Take {{n}}",
+      "longPressHint": "Press and hold a take to delete it.",
+      "send": "Send tape",
+      "sending": "Sending…",
+      "sent": "Tape sent.",
+      "newTake": "Record another take",
+      "sendFailed": "Couldn't send that tape. Your takes are still saved.",
+      "stale": "This request changed. Open it again to see where it stands.",
+      "slateNote": "A slate card with your name and details is added automatically when you send.",
+      "deleteTitle": "Delete this take?",
+      "deleteBody": "This take will be removed from your phone.",
+      "emptyTitle": "No takes yet",
+      "emptyBody": "Record a take and it will show up here to review before you send it.",
+      "recordFirst": "Record a take"
+    },
+    "slate": {
+      "previewLabel": "The producer will see",
+      "height": "{{cm}} cm",
+      "age": "{{age}} yrs",
+      "verified_one": "{{count}} check verified",
+      "verified_other": "{{count}} checks verified",
+      "credits_one": "{{count}} credit",
+      "credits_other": "{{count}} credits"
     }
   }
 }

@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
@@ -18,6 +19,7 @@ import {
   cancelTapeRequest,
   declineTape,
   submitTape,
+  markTapeWatched,
   TAPE_ERROR_CODES,
 } from '@/src/lib/tape-client';
 import { formatTapeDate, isTapeOverdue } from '@/src/lib/tape-dates';
@@ -26,6 +28,7 @@ import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import { MEDIA_MAX_VIDEO_DURATION_MS } from '@/src/shared/dto/media';
 import { TapeRequestStatuses } from '@/src/shared/enums';
 
+import { SlateCard } from './studio/SlateCard';
 import { TapeInlinePlayer } from './TapeInlinePlayer';
 import { TapeSidesBlock } from './TapeSidesBlock';
 
@@ -61,6 +64,7 @@ interface Props {
 export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -269,12 +273,33 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
                 {t('tape.submittedBanner')}
               </Text>
             ) : null}
+            {/* ON-SET Phase 5: the slate sits ABOVE the player so the
+                producer reads who this is before pressing play — that is
+                the whole point of replacing spoken slates. */}
+            {request.slate ? <SlateCard slate={request.slate} /> : null}
             {request.videoUrl ? (
               <TapeInlinePlayer
                 videoUrl={request.videoUrl}
                 thumbUrl={request.thumbUrl}
                 durationMs={request.durationMs}
+                onFirstPlay={
+                  viewer === 'PRODUCER'
+                    ? () => {
+                        // Best-effort receipt. A talent's "watched" badge is
+                        // worth less than playback working, so a failure
+                        // here is swallowed rather than surfaced.
+                        void markTapeWatched(request.id).catch(() => {});
+                      }
+                    : undefined
+                }
               />
+            ) : null}
+            {/* Expired tapes keep their row but lose their media. Say so,
+                rather than rendering an empty frame. */}
+            {!request.videoUrl && request.status === TapeRequestStatuses.Submitted ? (
+              <Text variant="bodySm" tone="tertiary">
+                {t('tape.expired')}
+              </Text>
             ) : null}
             {request.submittedAt ? (
               <Text variant="caption" tone="tertiary">
@@ -315,30 +340,49 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
           />
         ) : null}
         {isRequested && viewer === 'TALENT' ? (
-          <Stack direction="row" gap={2}>
-            <View style={{ flex: 1 }}>
-              <Button
-                label={uploading ? t('tape.uploading') : t('tape.submitCta')}
-                variant="primary"
-                size="md"
-                fullWidth
-                disabled={uploading || busy}
-                loading={uploading}
-                onPress={() => void onPickAndSubmit()}
-                accessibilityLabel={t('tape.submitA11y')}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button
-                label={t('tape.declineCta')}
-                variant="ghost"
-                size="md"
-                fullWidth
-                disabled={uploading || busy}
-                onPress={onDecline}
-                accessibilityLabel={t('tape.declineA11y')}
-              />
-            </View>
+          <Stack gap={2}>
+            {/* ON-SET Phase 5: recording in the studio is now the primary
+                path. The library import stays as a secondary route — some
+                talent legitimately tape on a proper camera and transfer. */}
+            <Button
+              label={t('tape.recordCta')}
+              variant="primary"
+              size="md"
+              fullWidth
+              disabled={uploading || busy}
+              onPress={() =>
+                router.push({
+                  pathname: '/tapes/record/[id]',
+                  params: { id: request.id, applicationId: request.applicationId },
+                })
+              }
+              accessibilityLabel={t('tape.recordA11y')}
+            />
+            <Stack direction="row" gap={2}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label={uploading ? t('tape.uploading') : t('tape.submitCta')}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  disabled={uploading || busy}
+                  loading={uploading}
+                  onPress={() => void onPickAndSubmit()}
+                  accessibilityLabel={t('tape.submitA11y')}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label={t('tape.declineCta')}
+                  variant="ghost"
+                  size="md"
+                  fullWidth
+                  disabled={uploading || busy}
+                  onPress={onDecline}
+                  accessibilityLabel={t('tape.declineA11y')}
+                />
+              </View>
+            </Stack>
           </Stack>
         ) : null}
       </Stack>

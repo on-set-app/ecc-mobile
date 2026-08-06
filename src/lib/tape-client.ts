@@ -48,6 +48,18 @@ export function cancelTapeRequest(id: string): Promise<TapeRequestView> {
   );
 }
 
+/**
+ * First-playback receipt (ON-SET Phase 5). Write-once and idempotent
+ * server-side, so callers may fire it on every play without guarding — and
+ * should ignore failures: a missing receipt must never break playback.
+ */
+export function markTapeWatched(id: string): Promise<void> {
+  return apiRequest<void>(
+    `/tape-requests/${encodeURIComponent(id)}/watched`,
+    { method: 'POST' },
+  );
+}
+
 // ----- Shared surface --------------------------------------------------------
 
 /** Full tape-request history for one application, newest first. */

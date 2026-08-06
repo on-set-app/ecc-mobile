@@ -30,19 +30,16 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { listOwnApplications } from '@/src/lib/application-client';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
-import { listMyTapeRequests } from '@/src/lib/tape-client';
-import { TapeRequestCard } from '@/src/screens/tape/TapeRequestCard';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
-import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import { InvitationStatuses } from '@/src/shared/enums';
 
 // =============================================================================
 // Talent "my applications" tab — Sprint 4 polish.
 // -----------------------------------------------------------------------------
-// Triple-duty talent inbox behind a Segment control: Applications (cursor-
-// paginated list), Invitations (invite-to-apply cards), and Tapes (self-tape
-// request cards). Each segment renders its own list body + empty state
+// Dual-duty talent inbox behind a Segment control: Applications (cursor-
+// paginated list) and Invitations (invite-to-apply cards). Self-tapes moved
+// to their own tab in ON-SET Phase 5. Each segment renders its own body
 // inside the single FlatList scroll container.
 //
 // Applications list: everything the talent has applied to, newest first.
@@ -71,11 +68,11 @@ type Load =
 
 // The talent view triple-duty inbox — a Segment control switches the list
 // body between the three slices instead of stacking them all above the
-// fold. Applications keeps its cursor pagination; invitations and tapes
+// fold. Applications keeps its cursor pagination; invitations
 // are small in-memory lists.
-type TalentSection = 'applications' | 'invitations' | 'tapes';
+type TalentSection = 'applications' | 'invitations';
 
-type TalentRow = ApplicationView | InvitationView | TapeRequestView;
+type TalentRow = ApplicationView | InvitationView;
 
 export default function MyApplicationsScreen() {
   const { t, i18n } = useTranslation();
@@ -87,10 +84,6 @@ export default function MyApplicationsScreen() {
   // Pending invites — independent slice so an invitation API hiccup never
   // blocks the applications list (and vice versa).
   const [invites, setInvites] = useState<InvitationView[]>([]);
-  // Sprint 11: open self-tape requests inbox. Same isolation rule. A card
-  // a talent just answered stays in local state (SUBMITTED/DECLINED view)
-  // until the next focus refresh replaces the list with open ones only.
-  const [tapeRequests, setTapeRequests] = useState<TapeRequestView[]>([]);
   const [section, setSection] = useState<TalentSection>('applications');
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -112,18 +105,8 @@ export default function MyApplicationsScreen() {
     }
   }, []);
 
-  const refreshTapeRequests = useCallback(async () => {
-    try {
-      const result = await listMyTapeRequests();
-      setTapeRequests(result.items);
-    } catch {
-      // Silent — keep whatever cards were rendered; pull-to-refresh recovers.
-    }
-  }, []);
-
   const refresh = useCallback(async () => {
     void refreshInvites();
-    void refreshTapeRequests();
     try {
       const result = await listOwnApplications({ limit: PAGE_SIZE });
       setLoad({
@@ -139,7 +122,7 @@ export default function MyApplicationsScreen() {
         setLoad({ status: 'error', message });
       }
     }
-  }, [refreshInvites, refreshTapeRequests, t]);
+  }, [refreshInvites, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -225,12 +208,6 @@ export default function MyApplicationsScreen() {
     [t, toast],
   );
 
-  const onTapeUpdated = useCallback((updated: TapeRequestView) => {
-    setTapeRequests((prev) =>
-      prev.map((row) => (row.id === updated.id ? updated : row)),
-    );
-  }, []);
-
   // One renderItem for all three segments — the section discriminates the
   // union. Casts are safe because `rows` below is sourced per-section.
   const renderRow = useCallback(
@@ -247,16 +224,6 @@ export default function MyApplicationsScreen() {
               } as never)
             }
             onDecline={onDeclineInvite}
-          />
-        );
-      }
-      if (section === 'tapes') {
-        return (
-          <TapeRequestCard
-            request={item as TapeRequestView}
-            viewer="TALENT"
-            onUpdated={onTapeUpdated}
-            onStale={() => void refreshTapeRequests()}
           />
         );
       }
@@ -294,7 +261,7 @@ export default function MyApplicationsScreen() {
         />
       );
     },
-    [section, lang, router, onDeclineInvite, onTapeUpdated, refreshTapeRequests],
+    [section, lang, router, onDeclineInvite],
   );
 
   if (load.status === 'loading' || load.status === 'idle') {
@@ -341,13 +308,9 @@ export default function MyApplicationsScreen() {
   }
 
   // Body rows for the selected segment — applications is the paginated
-  // slice; invitations + tapes are the small in-memory inbox slices.
+  // slice; invitations is the small in-memory inbox slice.
   const rows: TalentRow[] =
-    section === 'applications'
-      ? load.items
-      : section === 'invitations'
-        ? invites
-        : tapeRequests;
+    section === 'applications' ? load.items : invites;
 
   const withCount = (label: string, count: number) =>
     count > 0 ? `${label} (${count})` : label;
@@ -427,13 +390,6 @@ export default function MyApplicationsScreen() {
                     invites.length,
                   ),
                 },
-                {
-                  value: 'tapes',
-                  label: withCount(
-                    t('applications.segmentTapes', { defaultValue: 'Tapes' }),
-                    tapeRequests.length,
-                  ),
-                },
               ]}
             />
           </View>
@@ -456,7 +412,7 @@ export default function MyApplicationsScreen() {
                 />
               </Stack>
             </Surface>
-          ) : section === 'invitations' ? (
+          ) : (
             <Surface padding={5} radiusKey="lg" variant="solid">
               <Stack gap={3} style={{ alignItems: 'center' }}>
                 <Text variant="h3" tone="primary" align="center">
@@ -468,22 +424,6 @@ export default function MyApplicationsScreen() {
                   {t('applications.invitationsEmptyHint', {
                     defaultValue:
                       'When a producer invites you to a role, it appears here.',
-                  })}
-                </Text>
-              </Stack>
-            </Surface>
-          ) : (
-            <Surface padding={5} radiusKey="lg" variant="solid">
-              <Stack gap={3} style={{ alignItems: 'center' }}>
-                <Text variant="h3" tone="primary" align="center">
-                  {t('applications.tapesEmpty', {
-                    defaultValue: 'No tape requests.',
-                  })}
-                </Text>
-                <Text variant="body" tone="secondary" align="center">
-                  {t('applications.tapesEmptyHint', {
-                    defaultValue:
-                      'When a producer requests a self-tape, it lands here.',
                   })}
                 </Text>
               </Stack>
