@@ -43,3 +43,6 @@ app-example
 /ios
 /android
 .superpowers/
+
+# Local screenshot archives (never committed — 4.6MB+ binaries)
+docs/screens/*.zip

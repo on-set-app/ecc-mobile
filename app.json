@@ -40,7 +40,15 @@
         }
       ],
       "expo-localization",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ON-SET uses the camera so you can record self-tapes for casting requests.",
+          "microphonePermission": "ON-SET uses the microphone to record sound with your self-tapes.",
+          "recordAudioAndroid": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
