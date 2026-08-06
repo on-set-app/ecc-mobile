@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Chip, Segment, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -141,19 +141,31 @@ export function EnumSegmentRow<T extends string>({
 }
 
 // -----------------------------------------------------------------------------
-// ToggleRow — label + Switch. `value === null` renders off but uncounted;
-// the first flip makes the field explicit (true OR false both count).
+// ToggleRow — tri-state Yes/No selector.
+// -----------------------------------------------------------------------------
+// Deliberately NOT a Switch: a Switch renders `null` (never answered) and
+// `false` ("no") identically, so a talent with no passport sees a control
+// that already looks correct, moves on, and the field stays uncounted with
+// no cue (review finding). Two exclusive chips make "unanswered" visibly
+// distinct — neither pill is filled — and make "No" a real, counted answer.
 // -----------------------------------------------------------------------------
 export function ToggleRow({
   label,
   value,
   onChange,
+  yesLabel,
+  noLabel,
 }: {
   label: string;
   value: boolean | null;
   onChange: (v: boolean) => void;
+  yesLabel: string;
+  noLabel: string;
 }) {
-  const theme = useTheme();
+  const options: ReadonlyArray<[boolean, string]> = [
+    [true, yesLabel],
+    [false, noLabel],
+  ];
   return (
     <View
       style={{
@@ -166,12 +178,20 @@ export function ToggleRow({
       <Text variant="body" tone="primary" weight="600" style={{ flex: 1 }}>
         {label}
       </Text>
-      <Switch
-        value={value === true}
-        onValueChange={onChange}
-        trackColor={{ false: theme.border, true: theme.accent }}
-        accessibilityLabel={label}
-      />
+      <View style={styles.answerRow}>
+        {options.map(([answer, answerLabel]) => (
+          <Chip
+            key={String(answer)}
+            label={answerLabel}
+            selected={value === answer}
+            size="sm"
+            onPress={() => onChange(answer)}
+            // The visible pill reads just "Yes" — screen readers need the
+            // question it answers.
+            accessibilityLabel={`${label} — ${answerLabel}`}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -221,4 +241,6 @@ export function MultiChipRow<T extends string>({
 
 const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  // `row` flips with the writing direction — no physical margins here.
+  answerRow: { flexDirection: 'row', gap: space[2] },
 });

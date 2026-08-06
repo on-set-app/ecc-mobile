@@ -64,6 +64,9 @@ function isSlotImage(asset: MediaAssetView): boolean {
   return asset.kind === 'IMAGE' && isTypedPhotoSlot(asset.shotType);
 }
 
+/** Result of a refetch — 'superseded' means a newer write won the race. */
+type ReloadOutcome = 'ok' | 'failed' | 'superseded';
+
 interface PendingSlotPick {
   slot: TypedPhotoSlot;
   uri: string;
@@ -91,6 +94,23 @@ export function GalleryManager({ onCoverChanged }: Props) {
     null,
   );
   const reorderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Ids waiting on the reorder debounce — flushed, never dropped, on unmount. */
+  const pendingOrderIds = useRef<string[] | null>(null);
+  /**
+   * Monotonic write token. Every refetch takes a ticket before calling
+   * listMedia(); every local write bumps it. A refetch whose ticket is no
+   * longer current lost the race and its response is discarded, so a slow
+   * listMedia() can never resurrect state that a newer write already replaced.
+   */
+  const reloadSeq = useRef(0);
+
+  // Latest-value refs so `reload` can stay identity-stable (deps: []). A
+  // stable reload is what keeps the mount effect and the unmount cleanup from
+  // being re-run by unrelated re-renders.
+  const tRef = useRef(t);
+  tRef.current = t;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
 
   // Card horizontal chrome: screen padding (5) + Surface padding (4) per side.
   const gap = space[1];
@@ -98,29 +118,85 @@ export function GalleryManager({ onCoverChanged }: Props) {
   const tileWidth = (innerWidth - gap * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
   const tileHeight = tileWidth / TILE_ASPECT;
 
-  const reload = useCallback(async () => {
+  /**
+   * Commit a local write. Bumping the token first invalidates any refetch
+   * already in flight, so an older listMedia() response cannot overwrite what
+   * we just learned (e.g. a portfolio tile registered mid-refetch).
+   */
+  const commitAssets = useCallback(
+    (updater: (prev: MediaAssetView[] | null) => MediaAssetView[] | null) => {
+      reloadSeq.current += 1;
+      setAssets(updater);
+    },
+    [],
+  );
+
+  /**
+   * Refetch the server's truth. `silent` suppresses the generic failure toast
+   * for callers that show a more specific message. The outcome lets a caller
+   * fall back to applying a known result locally instead of keeping stale
+   * state — 'superseded' means a newer write won and nothing was applied.
+   */
+  const reload = useCallback(async (silent = false): Promise<ReloadOutcome> => {
+    const seq = ++reloadSeq.current;
     try {
       const all = await listMedia();
+      if (seq !== reloadSeq.current) return 'superseded';
       setAssets(all.filter((a) => a.kind !== 'AUDIO'));
+      return 'ok';
     } catch {
+      if (seq !== reloadSeq.current) return 'superseded';
       setAssets((prev) => prev ?? []);
-      toast.showError(t('profile.gallery.loadFailed', { defaultValue: 'Could not load your gallery.' }));
+      if (!silent) {
+        toastRef.current.showError(
+          tRef.current('profile.gallery.loadFailed', {
+            defaultValue: 'Could not load your gallery.',
+          }),
+        );
+      }
+      return 'failed';
     }
-  }, [t, toast]);
+  }, []);
 
+  // Mount-only refetch. `reload` is deliberately absent from the deps AND
+  // ref-guarded: an identity flip (a provider that re-creates its context on
+  // every toast, say) must never be able to turn this into a refetch loop.
+  const didLoadRef = useRef(false);
   useEffect(() => {
+    if (didLoadRef.current) return;
+    didLoadRef.current = true;
     void reload();
-    return () => {
-      if (reorderTimer.current) clearTimeout(reorderTimer.current);
-    };
   }, [reload]);
+
+  // Unmount-only. Tying the reorder timer's cleanup to `reload` let any
+  // unrelated re-render cancel a queued PATCH /media/order; and even on a real
+  // unmount the user's move deserves to reach the server rather than be
+  // dropped, so flush instead of discard.
+  useEffect(() => {
+    return () => {
+      if (reorderTimer.current) {
+        clearTimeout(reorderTimer.current);
+        reorderTimer.current = null;
+      }
+      const ids = pendingOrderIds.current;
+      pendingOrderIds.current = null;
+      // Fire-and-forget: there is no state left to reconcile or report into.
+      if (ids !== null && ids.length > 0) void reorderMedia({ ids }).catch(() => undefined);
+    };
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Shared helpers
   // ---------------------------------------------------------------------------
 
-  const totalCount =
-    (assets?.length ?? 0) + uploading + (uploadingSlot !== null ? 1 : 0);
+  // A slot upload only adds to the count when that slot is currently EMPTY.
+  // Replacing a filled slot supersedes server-side (net-zero), and the
+  // outgoing asset is still in `assets` until the refetch lands — counting
+  // both showed a talent at 14/15 a momentary "16 of 15" and hid the add tile.
+  const slotUploadIsNew =
+    uploadingSlot !== null &&
+    !(assets ?? []).some((a) => a.kind === 'IMAGE' && a.shotType === uploadingSlot.slot);
+  const totalCount = (assets?.length ?? 0) + uploading + (slotUploadIsNew ? 1 : 0);
 
   const requireLibraryPermission = async (): Promise<boolean> => {
     // Permission gate — same pattern as AvatarPicker; web auto-grants.
@@ -172,7 +248,7 @@ export function GalleryManager({ onCoverChanged }: Props) {
     setPendingSlot(null);
     setUploadingSlot({ slot, uri });
     try {
-      await uploadImageOptimized({
+      const registered = await uploadImageOptimized({
         uri,
         width: w,
         height: h,
@@ -181,7 +257,22 @@ export function GalleryManager({ onCoverChanged }: Props) {
       });
       // The server supersedes the previous same-slot asset — refetch for
       // its truth instead of guessing which row got soft-deleted.
-      await reload();
+      if ((await reload(true)) === 'failed') {
+        // Refetch failed, but the upload itself succeeded and we KNOW the
+        // outcome: the old same-slot photo is soft-deleted and `registered`
+        // took its place. Applying that beats keeping the pre-upload list,
+        // which would keep rendering a dead asset (stale age badge, count off
+        // by one, and a reorder built from it would 409 on the dead id).
+        commitAssets((prev) => [
+          ...(prev ?? []).filter((a) => !(a.kind === 'IMAGE' && a.shotType === slot)),
+          registered,
+        ]);
+        toastRef.current.showWarning(
+          t('profile.gallery.savedButStale', {
+            defaultValue: 'Photo saved, but we could not refresh your gallery. Pull to reload.',
+          }),
+        );
+      }
     } catch (err) {
       toast.showServerError(
         err instanceof UploadError
@@ -198,10 +289,16 @@ export function GalleryManager({ onCoverChanged }: Props) {
   // ---------------------------------------------------------------------------
 
   const persistOrder = (ordered: MediaAssetView[]) => {
+    const ids = ordered.map((a) => a.id);
+    // Parked where the unmount cleanup can flush it if the screen closes
+    // inside the debounce window.
+    pendingOrderIds.current = ids;
     if (reorderTimer.current) clearTimeout(reorderTimer.current);
     reorderTimer.current = setTimeout(() => {
-      void reorderMedia({ ids: ordered.map((a) => a.id) })
-        .then(setAssets)
+      reorderTimer.current = null;
+      pendingOrderIds.current = null;
+      void reorderMedia({ ids })
+        .then((next) => commitAssets(() => next))
         .catch(() => {
           // Stale set (e.g. a delete raced the reorder) — self-heal by
           // reloading the server's truth.
@@ -210,15 +307,20 @@ export function GalleryManager({ onCoverChanged }: Props) {
     }, REORDER_DEBOUNCE_MS);
   };
 
-  /** Swap the portfolio tile at `portfolioIndex` with its neighbor, inside
-   *  the FULL assets order (the reorder endpoint wants every active id). */
-  const movePortfolio = (portfolioIndex: number, delta: -1 | 1) => {
+  /** Swap the portfolio tile with `assetId` and its neighbor, inside the FULL
+   *  assets order (the reorder endpoint wants every active id). Keyed by id,
+   *  not by the index captured at render: the list can change between paint
+   *  and tap, and an index would then swap the wrong pair AND persist it. */
+  const movePortfolio = (assetId: string, delta: -1 | 1) => {
     setAssets((prev) => {
       if (!prev) return prev;
       const portfolio = prev.filter((a) => !isSlotImage(a));
+      const portfolioIndex = portfolio.findIndex((a) => a.id === assetId);
+      // Gone (deleted, or promoted into a typed slot) since paint — no-op.
+      if (portfolioIndex < 0) return prev;
       const target = portfolioIndex + delta;
       if (target < 0 || target >= portfolio.length) return prev;
-      const fromIdx = prev.findIndex((a) => a.id === portfolio[portfolioIndex].id);
+      const fromIdx = prev.findIndex((a) => a.id === assetId);
       const toIdx = prev.findIndex((a) => a.id === portfolio[target].id);
       if (fromIdx < 0 || toIdx < 0) return prev;
       const next = [...prev];
@@ -231,7 +333,7 @@ export function GalleryManager({ onCoverChanged }: Props) {
   const setCover = async (asset: MediaAssetView) => {
     try {
       await setPrimaryMedia(asset.id);
-      setAssets((prev) =>
+      commitAssets((prev) =>
         prev ? prev.map((a) => ({ ...a, isPrimary: a.id === asset.id })) : prev,
       );
       onCoverChanged?.(asset.url);
@@ -268,7 +370,7 @@ export function GalleryManager({ onCoverChanged }: Props) {
           onPress: () => {
             void deleteMedia(asset.id)
               .then(() =>
-                setAssets((prev) => (prev ? prev.filter((a) => a.id !== asset.id) : prev)),
+                commitAssets((prev) => (prev ? prev.filter((a) => a.id !== asset.id) : prev)),
               )
               .catch(() =>
                 toast.showError(
@@ -323,7 +425,9 @@ export function GalleryManager({ onCoverChanged }: Props) {
             // Phase 4: free portfolio uploads are explicitly untyped.
             shotType: 'OTHER',
           });
-      setAssets((prev) => (prev ? [...prev, view] : [view]));
+      // commit, not setAssets: a slot upload's refetch may still be in flight
+      // and its (older) response would otherwise overwrite this new tile away.
+      commitAssets((prev) => (prev ? [...prev, view] : [view]));
     } catch (err) {
       toast.showServerError(
         err instanceof UploadError
@@ -386,8 +490,8 @@ export function GalleryManager({ onCoverChanged }: Props) {
             height={tileHeight}
             canMoveEarlier={index > 0}
             canMoveLater={index < portfolio.length - 1}
-            onMoveEarlier={() => movePortfolio(index, -1)}
-            onMoveLater={() => movePortfolio(index, 1)}
+            onMoveEarlier={() => movePortfolio(asset.id, -1)}
+            onMoveLater={() => movePortfolio(asset.id, 1)}
             onSetCover={() => void setCover(asset)}
             onSetShowreel={() => void setShowreel(asset)}
             onDelete={() => confirmDelete(asset)}

@@ -28,19 +28,43 @@ import {
 // =============================================================================
 // Complete-profile hub form model (ON-SET Phase 4).
 // -----------------------------------------------------------------------------
-// 22 counted fields — G1: bio + Instagram + TikTok + Other profile (4);
-// G2: 14 selects/texts + 4 toggles. fears / lookChanges chips and
+// Up to 22 counted fields — G1: bio + Instagram + TikTok + Other profile (4);
+// G2: 14 selects/texts + up to 4 toggles. fears / lookChanges chips and
 // tattooLocation render but are NOT counted (prototype parity).
 //
-// Toggles are tri-state `boolean | null`: null = never provided (server
-// NULL and untouched locally). A toggle counts once it is explicitly true
-// OR false — flipping the Switch always sets a boolean, so "touched" is
+// Some rows only render for some talents (union membership is actors-only),
+// so the denominator is DERIVED from the same applicability predicate the
+// screen renders from — never a fixed 22. Otherwise a MODEL fills every
+// visible field and reads "21 of 22" forever (review finding).
+//
+// Toggles are tri-state `boolean | null`: null = never answered (server NULL
+// and untouched locally). A toggle counts once it is explicitly true OR
+// false — the Yes/No selector always sets a boolean, so "answered" is
 // simply `value !== null`.
 // =============================================================================
 
-export const HUB_TOTAL_FIELDS = 22;
+/** Which conditionally-rendered hub rows apply to this talent. */
+export interface HubApplicability {
+  /** Union membership only makes sense for actors (plan §1.1). */
+  unionMember: boolean;
+}
+
+/** Single source of truth for the conditional rows — screen AND counts. */
+export function hubApplicability(p: TalentPublicView): HubApplicability {
+  return { unionMember: p.categories.includes('ACTOR') };
+}
+
 export const HUB_G1_TOTAL = 4;
-export const HUB_G2_TOTAL = 18;
+/** 14 selects/texts + the 3 unconditional toggles (tattoo, braces, passport). */
+const HUB_G2_BASE_TOTAL = 17;
+
+export function hubG2Total(a: HubApplicability): number {
+  return HUB_G2_BASE_TOTAL + (a.unionMember ? 1 : 0);
+}
+
+export function hubTotalFields(a: HubApplicability): number {
+  return HUB_G1_TOTAL + hubG2Total(a);
+}
 
 export const BIO_SOFT_MAX = 150; // UI guidance only — server allows 500
 export const BIO_HARD_MAX = 500;
@@ -128,6 +152,18 @@ export function hubFormFromProfile(p: TalentPublicView): HubFormState {
   };
 }
 
+/** Immutable add/remove of one multi-select chip, canonical order preserved. */
+export function toggleChip<T extends string>(
+  canonical: ReadonlyArray<T>,
+  selected: ReadonlyArray<T>,
+  chip: T,
+): T[] {
+  const next = selected.includes(chip)
+    ? selected.filter((c) => c !== chip)
+    : [...selected, chip];
+  return canonical.filter((c) => next.includes(c));
+}
+
 /** Parsed EU shoe size, or null when empty / not an int / out of range. */
 export function parseShoeSize(raw: string): number | null {
   const trimmed = raw.trim();
@@ -148,7 +184,7 @@ export interface HubFieldCounts {
   total: number;
 }
 
-export function countHubFields(f: HubFormState): HubFieldCounts {
+export function countHubFields(f: HubFormState, a: HubApplicability): HubFieldCounts {
   const g1Checks = [
     f.bio.trim() !== '',
     f.instagram.trim() !== '',
@@ -171,10 +207,11 @@ export function countHubFields(f: HubFormState): HubFieldCounts {
     f.educationLevel !== null,
     f.allergies.trim() !== '',
     f.scars.trim() !== '',
-    // 4 toggles — count once explicitly set true OR false
+    // Toggles — count once explicitly answered Yes OR No. The union row is
+    // counted only when it renders, so the denominator always matches.
     f.hasTattoo !== null,
     f.hasBraces !== null,
-    f.isUnionMember !== null,
+    ...(a.unionMember ? [f.isUnionMember !== null] : []),
     f.hasPassport !== null,
   ];
   const g1 = g1Checks.filter(Boolean).length;
@@ -182,9 +219,28 @@ export function countHubFields(f: HubFormState): HubFieldCounts {
   return { g1, g2, total: g1 + g2 };
 }
 
+/**
+ * i18n key for the hub's OWN label of each social slot. The generic
+ * `profile.social.platform.*` keys name the platform ("Website") — the hub
+ * labels the same input "Other profile", so an error message built from the
+ * platform key names a field the user never saw (review finding).
+ */
+export const HUB_SOCIAL_LABEL_KEYS: Readonly<Record<HubSocialPlatform, string>> = {
+  INSTAGRAM: 'hub.field.instagram',
+  TIKTOK: 'hub.field.tiktok',
+  WEBSITE: 'hub.field.other',
+};
+
+/** EN fallbacks for HUB_SOCIAL_LABEL_KEYS — keep in step with the screen. */
+export const HUB_SOCIAL_LABELS_EN: Readonly<Record<HubSocialPlatform, string>> = {
+  INSTAGRAM: 'Instagram',
+  TIKTOK: 'TikTok',
+  WEBSITE: 'Other profile',
+};
+
 /** Hub social inputs whose non-empty text can't produce a valid link. */
-export function invalidHubSocialPlatforms(f: HubFormState): SocialPlatform[] {
-  const checks: ReadonlyArray<[SocialPlatform, string]> = [
+export function invalidHubSocialPlatforms(f: HubFormState): HubSocialPlatform[] {
+  const checks: ReadonlyArray<[HubSocialPlatform, string]> = [
     ['INSTAGRAM', f.instagram],
     ['TIKTOK', f.tiktok],
     ['WEBSITE', f.other],
@@ -240,32 +296,64 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * Build the PATCH body with ONLY changed fields. Clearing is intentionally
- * not supported (Update schema fields are optional, not nullable) — the hub
- * only ever adds or replaces values; fears/lookChanges are full-array
- * replaces and may go to [].
+ * Emit a nullable text field only when it actually changed. Clearing a
+ * previously-set value sends an explicit `null` (the Update schema fields
+ * are `.nullish()`, and null ERASES server-side); a field that was already
+ * empty stays out of the patch entirely.
+ */
+function textPatch(next: string, previous: string | null): string | null | undefined {
+  const value = next.trim();
+  // Compare trimmed-to-trimmed so an untrimmed stored value never looks like
+  // an edit the user didn't make.
+  if (value === (previous ?? '').trim()) return undefined;
+  return value === '' ? null : value;
+}
+
+/**
+ * Build the PATCH body with ONLY changed fields.
+ *
+ * Clearing IS supported: every clearable text/number field emits an explicit
+ * `null` once a previously-set value is deleted, so the hub never reports
+ * "Profile saved." over a silently discarded edit (review finding). Enum
+ * chips stay select-only (no deselect affordance), so they only ever add or
+ * replace. fears/lookChanges are full-array replaces and may go to [].
  */
 export function buildHubPatch(
   profile: TalentPublicView,
   f: HubFormState,
+  /**
+   * Freshest server socialLinks, re-fetched at save time. Hub slots merge
+   * over THESE so a link added from another screen while the hub was open
+   * survives the save; the rest of the patch still diffs against the
+   * snapshot the user actually edited.
+   */
+  currentSocialLinks: readonly SocialLink[] = profile.socialLinks,
 ): HubPatchResult {
   const initial = hubFormFromProfile(profile);
   const payload: HubPatchPayload = {};
 
+  // `bio` is `.optional()` (not nullish) on the shared schema, so clearing
+  // sends '' — the server writes it verbatim and the view reads back ''.
   const bio = f.bio.trim();
-  if (bio !== '' && bio !== (profile.bio ?? '')) payload.bio = bio;
+  if (bio !== (profile.bio ?? '').trim()) payload.bio = bio;
 
   const socialsChanged = (['instagram', 'tiktok', 'other'] as const).some(
     (k) => f[k].trim() !== initial[k].trim(),
   );
-  if (socialsChanged) payload.socialLinks = mergeHubSocialLinks(profile.socialLinks, f);
+  if (socialsChanged) payload.socialLinks = mergeHubSocialLinks(currentSocialLinks, f);
 
   if (f.skinTone !== null && f.skinTone !== profile.skinTone) payload.skinTone = f.skinTone;
   if (f.clothingSize !== null && f.clothingSize !== profile.clothingSize) {
     payload.clothingSize = f.clothingSize;
   }
+  // Empty clears; a non-empty entry that doesn't parse is left alone (the
+  // screen blocks save on it, so it can never be a deliberate clear).
   const shoe = parseShoeSize(f.shoeSizeEu);
-  if (shoe !== null && shoe !== profile.shoeSizeEu) payload.shoeSizeEu = shoe;
+  if (f.shoeSizeEu.trim() === '') {
+    if (profile.shoeSizeEu !== null) payload.shoeSizeEu = null;
+  } else if (shoe !== null && shoe !== profile.shoeSizeEu) {
+    payload.shoeSizeEu = shoe;
+  }
   if (f.hairColor !== null && f.hairColor !== profile.hairColor) payload.hairColor = f.hairColor;
   if (f.hairTexture !== null && f.hairTexture !== profile.hairTexture) {
     payload.hairTexture = f.hairTexture;
@@ -286,19 +374,17 @@ export function buildHubPatch(
     payload.educationLevel = f.educationLevel;
   }
 
-  const allergies = f.allergies.trim();
-  if (allergies !== '' && allergies !== (profile.allergies ?? '')) payload.allergies = allergies;
-  const scars = f.scars.trim();
-  if (scars !== '' && scars !== (profile.scars ?? '')) payload.scars = scars;
+  const allergies = textPatch(f.allergies, profile.allergies);
+  if (allergies !== undefined) payload.allergies = allergies;
+  const scars = textPatch(f.scars, profile.scars);
+  if (scars !== undefined) payload.scars = scars;
 
   if (f.hasTattoo !== null && f.hasTattoo !== profile.hasTattoo) payload.hasTattoo = f.hasTattoo;
-  const tattooLocation = f.tattooLocation.trim();
-  if (
-    f.hasTattoo === true &&
-    tattooLocation !== '' &&
-    tattooLocation !== (profile.tattooLocation ?? '')
-  ) {
-    payload.tattooLocation = tattooLocation;
+  // Only meaningful alongside hasTattoo = true; answering "No" clears the
+  // location server-side, so the hub never sends it in that case.
+  if (f.hasTattoo === true) {
+    const tattooLocation = textPatch(f.tattooLocation, profile.tattooLocation);
+    if (tattooLocation !== undefined) payload.tattooLocation = tattooLocation;
   }
   if (f.hasBraces !== null && f.hasBraces !== profile.hasBraces) payload.hasBraces = f.hasBraces;
   if (f.isUnionMember !== null && f.isUnionMember !== profile.isUnionMember) {

@@ -139,7 +139,7 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
   return (
     <Stack gap={4}>
       <Text variant="caption" tone="tertiary">
-        {t('profile.external.sub')}
+        {t('profile.external.subEdit')}
       </Text>
 
       {credits.map((credit) => {

@@ -528,7 +528,7 @@ export default function ProfileEditScreen() {
               title={t('profile.external.title')}
               summary={
                 externalCredits.length === 0
-                  ? t('profile.external.sub')
+                  ? t('profile.external.subEdit')
                   : t('profile.external.count', { count: externalCredits.length })
               }
             >

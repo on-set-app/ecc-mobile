@@ -1,3 +1,4 @@
+import type { FearChip, LookChangeChip } from '@/src/shared/taxonomy/attributes';
 import type {
   BloodType,
   EducationLevel,
@@ -93,6 +94,25 @@ export const BLOOD_TYPE_LABELS: Readonly<Record<BloodType, string>> = {
   AB_NEG: 'AB−',
   O_POS: 'O+',
   O_NEG: 'O−',
+};
+
+// -----------------------------------------------------------------------------
+// Chip locale-key segments. Keyed by the canonical Arabic chip value, NOT by
+// its index in shared/taxonomy/attributes.ts — an index key silently
+// mislabels every chip the moment those arrays are reordered (review
+// finding). Resolve as `hub.opt.fears.<segment>` / `hub.opt.look.<segment>`.
+// -----------------------------------------------------------------------------
+export const FEAR_KEY: Readonly<Record<FearChip, string>> = {
+  مرتفعات: 'heights',
+  ماء: 'water',
+  'أماكن مغلقة': 'enclosedSpaces',
+};
+
+export const LOOK_KEY: Readonly<Record<LookChangeChip, string>> = {
+  'قص الشعر': 'cutHair',
+  'صبغ الشعر': 'dyeHair',
+  'حلق الدقن': 'shaveBeard',
+  'زيادة/نقص وزن': 'weightChange',
 };
 
 /** Look-change event card chips — every chip routes to the gallery. */

@@ -16,18 +16,47 @@ export const SHARE_PROFILE_BASE_URL = 'https://ecc.app/talents';
 // the backend; onset.app/p/{slug} is the upcoming no-signup web page).
 export const SHARE_PROFILE_SLUG_BASE_URL = 'https://onset.app/p';
 
+// Unicode bidi isolates. Share messages are a single plain-text string, so
+// there is no markup to carry direction: an Arabic slug URL sits inside an
+// Arabic sentence and its trailing "/" + the copy after it reorder into a
+// mess under the bidi algorithm. LRI…PDI makes the URL one opaque
+// left-to-right run so surrounding Arabic can't bleed into it.
+/** U+2066 LEFT-TO-RIGHT ISOLATE */
+const LTR_ISOLATE = '\u2066';
+/** U+2069 POP DIRECTIONAL ISOLATE */
+const POP_DIRECTIONAL_ISOLATE = '\u2069';
+
 /**
- * Prefer the human-readable slug URL when the profile has one; fall back to
- * the legacy id-based URL for pre-backfill rows (slug null).
+ * The raw public URL — no bidi marks. Use this for anything that consumes
+ * the URL as a URL (deep links, clipboard, tests); use
+ * `buildTalentProfileUrl` for text embedded in a localized sentence.
+ *
+ * Prefers the human-readable slug when the profile has one and falls back
+ * to the legacy id-based URL for pre-backfill rows (slug null). The slug
+ * is NOT percent-encoded: the generator already restricts it to Arabic /
+ * Latin letters, digits and hyphens, and encoding turns the whole point of
+ * a readable Arabic slug (`مريم-a1b2c3`) into `%D9%85…`. The opaque id
+ * fallback keeps its encoding.
+ */
+export function buildTalentProfileUrlRaw(
+  talentId: string,
+  slug?: string | null,
+): string {
+  if (slug != null && slug.length > 0) {
+    return `${SHARE_PROFILE_SLUG_BASE_URL}/${slug}`;
+  }
+  return `${SHARE_PROFILE_BASE_URL}/${encodeURIComponent(talentId)}`;
+}
+
+/**
+ * Share-ready public URL: the raw URL wrapped in bidi isolates so it stays
+ * a self-contained LTR run inside the Arabic share sentence.
  */
 export function buildTalentProfileUrl(
   talentId: string,
   slug?: string | null,
 ): string {
-  if (slug != null && slug.length > 0) {
-    return `${SHARE_PROFILE_SLUG_BASE_URL}/${encodeURIComponent(slug)}`;
-  }
-  return `${SHARE_PROFILE_BASE_URL}/${encodeURIComponent(talentId)}`;
+  return `${LTR_ISOLATE}${buildTalentProfileUrlRaw(talentId, slug)}${POP_DIRECTIONAL_ISOLATE}`;
 }
 
 /**

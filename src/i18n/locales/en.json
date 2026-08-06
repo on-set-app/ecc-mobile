@@ -432,7 +432,8 @@
       },
       "portfolio": "Portfolio",
       "ageBadge_one": "{{count}}mo",
-      "ageBadge_other": "{{count}}mo"
+      "ageBadge_other": "{{count}}mo",
+      "savedButStale": "Photo saved, but we could not refresh your gallery. Pull to reload."
     },
     "social": {
       "openA11y": "Open {{platform}} profile",
@@ -449,13 +450,6 @@
     },
     "showDetails": "Show details",
     "hideDetails": "Hide details",
-    "completenessHint": {
-      "label": "{{value}}% complete",
-      "photo": "Add a headshot",
-      "bio": "Write a short bio",
-      "skills": "List a few skills",
-      "height": "Add your height"
-    },
     "editSections": {
       "identity": "Identity",
       "bio": "Bio",
@@ -526,6 +520,7 @@
     "external": {
       "title": "External work",
       "sub": "Links you add yourself — the On-Set entries above are platform-verified",
+      "subEdit": "Work you add yourself — not verified by On-Set",
       "add": "+ Add external work",
       "client": "Client",
       "field": {
@@ -545,8 +540,12 @@
       "deleteFailed": "Could not remove it."
     },
     "fresh": {
-      "s0": "Photos up to date — last updated {{n}} months ago",
-      "s1": "Your photos are {{n}} months old — want to refresh them?",
+      "s0_zero": "Photos up to date — updated this month",
+      "s0_one": "Photos up to date — last updated {{count}} month ago",
+      "s0_other": "Photos up to date — last updated {{count}} months ago",
+      "s1_zero": "Your photos could use a refresh — want to update them?",
+      "s1_one": "Your photos are {{count}} month old — want to refresh them?",
+      "s1_other": "Your photos are {{count}} months old — want to refresh them?",
       "s2": "Time to update your photos — fresher profiles rank higher",
       "s3": "Photos last updated: over a year ago",
       "update": "Update now"
@@ -1377,6 +1376,7 @@
     "s2": "Coming up soon",
     "s3": "Up to date",
     "update": "Update",
+    "ago_zero": "Less than a month ago",
     "ago_one": "{{count}} month ago",
     "ago_other": "{{count}} months ago",
     "notAdded": "Not added yet"
@@ -1385,7 +1385,7 @@
     "title": "Complete your profile",
     "save": "Save",
     "note": "All optional — the more you complete, the more opportunities you appear in",
-    "progress": "{{n}} of 22 fields completed",
+    "progressCount": "{{n}} of {{total}} fields completed",
     "g1": "Contact & bio",
     "g2": "Appearance & details",
     "event": {
@@ -1439,15 +1439,15 @@
         "NONE": "Neither"
       },
       "fears": {
-        "0": "Heights",
-        "1": "Water",
-        "2": "Enclosed spaces"
+        "heights": "Heights",
+        "water": "Water",
+        "enclosedSpaces": "Enclosed spaces"
       },
       "look": {
-        "0": "Cut hair",
-        "1": "Dye hair",
-        "2": "Shave beard",
-        "3": "Gain/lose weight"
+        "cutHair": "Cut hair",
+        "dyeHair": "Dye hair",
+        "shaveBeard": "Shave beard",
+        "weightChange": "Gain/lose weight"
       },
       "travelReadiness": {
         "OWN_GOVERNORATE": "My governorate only",
@@ -1514,6 +1514,10 @@
     },
     "errors": {
       "shoeRange": "Shoe size must be between {{min}} and {{max}}"
+    },
+    "answer": {
+      "yes": "Yes",
+      "no": "No"
     }
   }
 }

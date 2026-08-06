@@ -66,15 +66,19 @@ import {
   BIO_HARD_MAX,
   BIO_SOFT_MAX,
   HUB_G1_TOTAL,
-  HUB_G2_TOTAL,
-  HUB_TOTAL_FIELDS,
+  HUB_SOCIAL_LABELS_EN,
+  HUB_SOCIAL_LABEL_KEYS,
   SHOE_SIZE_MAX,
   SHOE_SIZE_MIN,
   buildHubPatch,
   countHubFields,
+  hubApplicability,
   hubFormFromProfile,
+  hubG2Total,
+  hubTotalFields,
   invalidHubSocialPlatforms,
   isShoeSizeInvalid,
+  toggleChip,
   type HubFormState,
 } from './hub-form';
 import {
@@ -83,9 +87,11 @@ import {
   EVENT_CHIPS,
   EYE_COLOR_LABELS_EN,
   EYEWEAR_LABELS_EN,
+  FEAR_KEY,
   HAIR_COLOR_LABELS_EN,
   HAIR_LENGTH_LABELS_EN,
   HAIR_TEXTURE_LABELS_EN,
+  LOOK_KEY,
   MARITAL_STATUS_LABELS_EN,
   SKIN_TONE_LABELS_EN,
   TRAVEL_READINESS_LABELS_EN,
@@ -142,10 +148,32 @@ export function ProfileCompleteScreen() {
     [],
   );
 
-  const counts = useMemo(
-    () => (form ? countHubFields(form) : { g1: 0, g2: 0, total: 0 }),
-    [form],
+  /**
+   * Functional variant for values derived from the CURRENT form (chip
+   * multi-selects). Deriving from the closed-over `form` loses the first of
+   * two taps in the same commit window (review finding).
+   */
+  const update = useCallback(
+    (fn: (prev: HubFormState) => HubFormState) => {
+      setForm((prev) => (prev ? fn(prev) : prev));
+    },
+    [],
   );
+
+  // Applicability drives BOTH what renders and what the denominator counts —
+  // one predicate, so a non-actor sees "21 of 21" and not "21 of 22".
+  const applies = useMemo(
+    () => (profile ? hubApplicability(profile) : { unionMember: false }),
+    [profile],
+  );
+
+  const counts = useMemo(
+    () => (form ? countHubFields(form, applies) : { g1: 0, g2: 0, total: 0 }),
+    [form, applies],
+  );
+
+  const yesLabel = t('hub.answer.yes', { defaultValue: 'Yes' });
+  const noLabel = t('hub.answer.no', { defaultValue: 'No' });
 
   const goGallery = useCallback(() => {
     router.push({ pathname: '/profile-edit', params: { section: 'gallery' } } as never);
@@ -158,9 +186,11 @@ export function ProfileCompleteScreen() {
     [t],
   );
 
+  // Chip locale keys use a stable per-chip slug (labels.ts), never the
+  // taxonomy array index — reordering the taxonomy must not relabel chips.
   const fearLabel = useCallback(
     (chip: FearChip) =>
-      t(`hub.opt.fears.${FEAR_CHIPS.indexOf(chip)}`, {
+      t(`hub.opt.fears.${FEAR_KEY[chip]}`, {
         defaultValue: lang === 'en' ? FEAR_CHIP_LABELS_EN[chip] : chip,
       }),
     [t, lang],
@@ -168,7 +198,7 @@ export function ProfileCompleteScreen() {
 
   const lookLabel = useCallback(
     (chip: LookChangeChip) =>
-      t(`hub.opt.look.${LOOK_CHANGE_CHIPS.indexOf(chip)}`, {
+      t(`hub.opt.look.${LOOK_KEY[chip]}`, {
         defaultValue: lang === 'en' ? LOOK_CHANGE_CHIP_LABELS_EN[chip] : chip,
       }),
     [t, lang],
@@ -191,7 +221,11 @@ export function ProfileCompleteScreen() {
       reasons.push(
         t('profile.errors.socialInvalid', {
           defaultValue: '{{platform}}: enter a handle or a valid link.',
-          platform: t(`profile.social.platform.${platform}`, { defaultValue: platform }),
+          // The hub's OWN field label ("Other profile"), not the platform
+          // name ("Website") the user never saw.
+          platform: t(HUB_SOCIAL_LABEL_KEYS[platform], {
+            defaultValue: HUB_SOCIAL_LABELS_EN[platform],
+          }),
         }),
       );
     }
@@ -200,20 +234,23 @@ export function ProfileCompleteScreen() {
       return;
     }
 
-    const { payload, hasChanges } = buildHubPatch(profile, form);
-    if (!hasChanges) {
-      toast.showSuccess(t('profile.saveSuccess', { defaultValue: 'Profile saved.' }));
-      safeBack(router, '/');
-      return;
-    }
-    const parsed = UpdateTalentProfileInput.safeParse(payload);
-    if (!parsed.success) {
-      toast.showErrors(formatZodIssues(parsed.error.issues, t));
-      return;
-    }
-
     setSaving(true);
     try {
+      // Re-read immediately before patching: socialLinks is a full-array
+      // replace, so hub slots must merge over the FRESH list or a link added
+      // from profile-edit meanwhile is deleted on save (review finding).
+      const fresh = await getOwnTalentProfile();
+      const { payload, hasChanges } = buildHubPatch(profile, form, fresh.socialLinks);
+      // Nothing to send — leave without claiming a save happened.
+      if (!hasChanges) {
+        safeBack(router, '/');
+        return;
+      }
+      const parsed = UpdateTalentProfileInput.safeParse(payload);
+      if (!parsed.success) {
+        toast.showErrors(formatZodIssues(parsed.error.issues, t));
+        return;
+      }
       await updateTalentProfile(parsed.data);
       toast.showSuccess(t('profile.saveSuccess', { defaultValue: 'Profile saved.' }));
       safeBack(router, '/');
@@ -262,7 +299,8 @@ export function ProfileCompleteScreen() {
     );
   }
 
-  const isActor = profile.categories.includes('ACTOR');
+  const g2Total = hubG2Total(applies);
+  const totalFields = hubTotalFields(applies);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -336,15 +374,17 @@ export function ProfileCompleteScreen() {
                 </Text>
               </Surface>
 
-              {/* Real n-of-22 progress. */}
+              {/* Real n-of-total progress — the denominator counts only the
+                  rows this talent actually sees. */}
               <Stack gap={2}>
                 <Text variant="label" tone="secondary">
-                  {t('hub.progress', {
-                    defaultValue: '{{n}} of 22 fields completed',
+                  {t('hub.progressCount', {
+                    defaultValue: '{{n}} of {{total}} fields completed',
                     n: counts.total,
+                    total: totalFields,
                   })}
                 </Text>
-                <ProgressBar value={counts.total} max={HUB_TOTAL_FIELDS} height={6} />
+                <ProgressBar value={counts.total} max={totalFields} height={6} />
               </Stack>
 
               {/* G1 — contact & bio. */}
@@ -389,7 +429,7 @@ export function ProfileCompleteScreen() {
               <HubAccordion
                 title={t('hub.g2', { defaultValue: 'Appearance & details' })}
                 filled={counts.g2}
-                total={HUB_G2_TOTAL}
+                total={g2Total}
               >
                 <EnumChipRow
                   label={t('hub.field.skinTone', { defaultValue: 'Skin tone' })}
@@ -457,6 +497,8 @@ export function ProfileCompleteScreen() {
                     label={t('hub.field.tattoo', { defaultValue: 'Tattoo' })}
                     value={form.hasTattoo}
                     onChange={(v) => set('hasTattoo', v)}
+                    yesLabel={yesLabel}
+                    noLabel={noLabel}
                   />
                   {form.hasTattoo === true ? (
                     <Input
@@ -474,12 +516,10 @@ export function ProfileCompleteScreen() {
                   values={LOOK_CHANGE_CHIPS}
                   selected={form.lookChanges}
                   onToggle={(chip) =>
-                    set(
-                      'lookChanges',
-                      form.lookChanges.includes(chip)
-                        ? form.lookChanges.filter((c) => c !== chip)
-                        : [...form.lookChanges, chip],
-                    )
+                    update((prev) => ({
+                      ...prev,
+                      lookChanges: toggleChip(LOOK_CHANGE_CHIPS, prev.lookChanges, chip),
+                    }))
                   }
                   labelFor={lookLabel}
                 />
@@ -502,6 +542,8 @@ export function ProfileCompleteScreen() {
                   label={t('hub.field.braces', { defaultValue: 'Dental braces' })}
                   value={form.hasBraces}
                   onChange={(v) => set('hasBraces', v)}
+                  yesLabel={yesLabel}
+                  noLabel={noLabel}
                 />
                 <EnumSegmentRow
                   label={t('hub.field.eyewear', { defaultValue: 'Glasses or lenses' })}
@@ -510,18 +552,23 @@ export function ProfileCompleteScreen() {
                   onChange={(v) => set('eyewear', v)}
                   labelFor={(v) => opt('eyewear', v, EYEWEAR_LABELS_EN[v])}
                 />
-                {/* Union membership only makes sense for actors (plan §1.1). */}
-                {isActor ? (
+                {/* Union membership only makes sense for actors (plan §1.1) —
+                    `applies` is the same predicate the counts use. */}
+                {applies.unionMember ? (
                   <ToggleRow
                     label={t('hub.field.union', { defaultValue: "Actors' union member" })}
                     value={form.isUnionMember}
                     onChange={(v) => set('isUnionMember', v)}
+                    yesLabel={yesLabel}
+                    noLabel={noLabel}
                   />
                 ) : null}
                 <ToggleRow
                   label={t('hub.field.passport', { defaultValue: 'Valid passport' })}
                   value={form.hasPassport}
                   onChange={(v) => set('hasPassport', v)}
+                  yesLabel={yesLabel}
+                  noLabel={noLabel}
                 />
                 <MultiChipRow
                   label={t('hub.field.fears', { defaultValue: 'Fears' })}
@@ -531,12 +578,10 @@ export function ProfileCompleteScreen() {
                   values={FEAR_CHIPS}
                   selected={form.fears}
                   onToggle={(chip) =>
-                    set(
-                      'fears',
-                      form.fears.includes(chip)
-                        ? form.fears.filter((c) => c !== chip)
-                        : [...form.fears, chip],
-                    )
+                    update((prev) => ({
+                      ...prev,
+                      fears: toggleChip(FEAR_CHIPS, prev.fears, chip),
+                    }))
                   }
                   labelFor={fearLabel}
                 />
@@ -641,5 +686,8 @@ const styles = StyleSheet.create({
     paddingBottom: space[3],
   },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  ltrInput: { writingDirection: 'ltr', textAlign: 'left' },
+  // `writingDirection` alone makes the LTR island (same as the shared Input
+  // "+20" prefix). A physical `textAlign: 'left'` would be rewritten to
+  // `right` by RN's forceRTL swap — the opposite of the intent.
+  ltrInput: { writingDirection: 'ltr' },
 });

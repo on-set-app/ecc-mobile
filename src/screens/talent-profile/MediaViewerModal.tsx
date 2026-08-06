@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FlatList,
@@ -27,6 +27,11 @@ import { PlayGlyph } from './MediaGallery';
 // instantiated for the ACTIVE page (inactive pages render the poster) so
 // swiping through a 15-item gallery never holds more than one Android
 // codec. Swiping away from a video unmounts its player → playback stops.
+//
+// `activeIndex` MUST resync to `initialIndex` on every open: only the
+// <Modal> subtree unmounts on close, this component stays mounted, so a
+// stale index from the previous session would gate the player onto the
+// wrong page (Showreel opens at a non-zero index) and desync the counter.
 // =============================================================================
 
 interface Props {
@@ -42,7 +47,21 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const [activeIndex, setActiveIndex] = useState(initialIndex);
+  const lastIndex = Math.max(media.length - 1, 0);
+  const startIndex = Math.min(Math.max(initialIndex, 0), lastIndex);
+  const [activeIndex, setActiveIndex] = useState(startIndex);
+  const listRef = useRef<FlatList<MediaAssetView>>(null);
+
+  // Every open starts at `initialIndex` — both the gate state and the
+  // pager position. Without this, reopening at a different index kept the
+  // previous session's page active (poster instead of player, wrong "n/N").
+  useEffect(() => {
+    if (!visible) return;
+    setActiveIndex(startIndex);
+    // The list remounts with `initialScrollIndex`, but scroll explicitly so
+    // an already-mounted list (Fast Refresh, platform quirks) also corrects.
+    listRef.current?.scrollToIndex({ index: startIndex, animated: false });
+  }, [visible, startIndex]);
 
   // Track the visible page to gate video-player creation. Kept in a ref
   // callback (FlatList requires a stable identity).
@@ -60,7 +79,15 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
           index === activeIndex ? (
             <ActiveVideo uri={item.url} width={width} height={height} />
           ) : (
-            <VideoPoster item={item} width={width} height={height} />
+            // Tappable: viewability can fail to report (a single-item list
+            // never scrolls), and a showreel stuck on its poster with no
+            // way to start it is a dead end.
+            <VideoPoster
+              item={item}
+              width={width}
+              height={height}
+              onPress={() => setActiveIndex(index)}
+            />
           )
         ) : (
           <Image
@@ -85,12 +112,18 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
     >
       <View style={{ flex: 1, backgroundColor: '#000000' }}>
         <FlatList
+          ref={listRef}
           data={media}
           horizontal
           pagingEnabled
           keyExtractor={(m) => m.id}
           renderItem={renderItem}
-          initialScrollIndex={Math.min(initialIndex, Math.max(media.length - 1, 0))}
+          initialScrollIndex={startIndex}
+          onScrollToIndexFailed={({ index }) => {
+            // getItemLayout makes this near-impossible, but a failed scroll
+            // must never throw over a full-screen viewer.
+            listRef.current?.scrollToOffset({ offset: width * index, animated: false });
+          }}
           getItemLayout={(_, index) => ({
             length: width,
             offset: width * index,
@@ -173,13 +206,21 @@ function VideoPoster({
   item,
   width,
   height,
+  onPress,
 }: {
   item: MediaAssetView;
   width: number;
   height: number;
+  onPress: () => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t('profile.gallery.videoTileA11y', { defaultValue: 'Play video' })}
+      style={{ width, height, alignItems: 'center', justifyContent: 'center' }}
+    >
       {item.thumbUrl ? (
         <Image
           source={{ uri: item.thumbUrl }}
@@ -188,6 +229,6 @@ function VideoPoster({
         />
       ) : null}
       <PlayGlyph size={56} />
-    </View>
+    </Pressable>
   );
 }

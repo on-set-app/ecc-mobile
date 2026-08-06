@@ -30,6 +30,14 @@ import { Toast, type ToastSeverity } from './Toast';
 //
 // Stack: 3 visible, max 5 in queue. Newer = top of stack (closest to thumb).
 // Keyboard-aware: lifts above keyboard when visible.
+//
+// IDENTITY CONTRACT: the object handed to <ToastContext.Provider> is stable for
+// the provider's whole lifetime. Screens legitimately put `toast` in useCallback
+// / useEffect dependency arrays; if the context value flipped on every queue
+// mutation, showing a toast would invalidate those callbacks and re-run their
+// effects — which is how a failing fetch + its error toast became an infinite
+// refetch loop in GalleryManager. Nothing below may depend on `queue` state:
+// reads go through `queueRef`, writes go through `commitQueue`.
 // =============================================================================
 
 const VISIBLE_CAP = 3;
@@ -87,6 +95,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const idCounterRef = useRef(0);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
 
+  // Mirror of `queue` that stable callbacks can read. Kept in lockstep by
+  // `commitQueue` so `enqueue` never needs `queue` in its deps.
+  const queueRef = useRef<ToastInstance[]>([]);
+
+  // Latest `t` without making the API depend on it — a language switch must
+  // not flip the context identity either.
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  /** setQueue + queueRef mirror. The updater stays pure, so a StrictMode
+   *  double-invoke lands on the same value and the mirror stays correct. */
+  const commitQueue = useCallback((updater: (prev: ToastInstance[]) => ToastInstance[]) => {
+    setQueue((prev) => {
+      const next = updater(prev);
+      queueRef.current = next;
+      return next;
+    });
+  }, []);
+
   // Keyboard handling — lift the toast host above the keyboard top edge.
   useEffect(() => {
     const onShow = (e: { endCoordinates: { height: number }; duration?: number }) => {
@@ -113,20 +140,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const dismiss = useCallback((id: string) => {
-    setQueue((prev) => prev.filter((toast) => toast.id !== id));
-    const timer = timersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      timersRef.current.delete(id);
-    }
-  }, []);
+  const dismiss = useCallback(
+    (id: string) => {
+      commitQueue((prev) => prev.filter((toast) => toast.id !== id));
+      const timer = timersRef.current.get(id);
+      if (timer) {
+        clearTimeout(timer);
+        timersRef.current.delete(id);
+      }
+    },
+    [commitQueue],
+  );
 
   const dismissAll = useCallback(() => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current.clear();
-    setQueue([]);
-  }, []);
+    commitQueue(() => []);
+  }, [commitQueue]);
 
   const enqueue = useCallback(
     (message: string, severity: ToastSeverity, options: ShowOptions = {}): string => {
@@ -136,8 +166,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
       // De-dup: if a toast with the same id was shown within 500ms, reset its
       // timer rather than spawning a duplicate (prevents N keystrokes triggering
-      // N identical "invalid format" toasts).
-      const existing = queue.find((toast) => toast.id === id);
+      // N identical "invalid format" toasts). Read the mirror, not the state —
+      // depending on `queue` here is what destabilised the context value.
+      const existing = queueRef.current.find((toast) => toast.id === id);
       if (existing && now - existing.createdAt < DEDUP_WINDOW_MS) {
         const oldTimer = timersRef.current.get(id);
         if (oldTimer) clearTimeout(oldTimer);
@@ -148,7 +179,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         return id;
       }
 
-      setQueue((prev) => {
+      commitQueue((prev) => {
         const filtered = prev.filter((toast) => toast.id !== id);
         // Newest unshifted to index 0 — top of the visual stack.
         const next = [{ id, message, severity, durationMs: duration, createdAt: now }, ...filtered];
@@ -171,7 +202,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       }
       return id;
     },
-    [queue, dismiss],
+    [commitQueue, dismiss],
   );
 
   const api = useMemo<ToastApi>(
@@ -189,7 +220,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         const ids = visible.map((m) => enqueue(m, 'error'));
         if (overflow > 0) {
           ids.push(
-            enqueue(t('common.moreIssues', { count: overflow }), 'error'),
+            enqueue(tRef.current('common.moreIssues', { count: overflow }), 'error'),
           );
         }
         return ids;
@@ -197,7 +228,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       dismiss,
       dismissAll,
     }),
-    [enqueue, dismiss, dismissAll, t],
+    [enqueue, dismiss, dismissAll],
   );
 
   // Visible toasts ordered top-of-stack → bottom-of-stack. The newest

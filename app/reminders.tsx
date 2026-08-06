@@ -324,7 +324,6 @@ function ReminderRowView({
       : t('reminders.ago', {
           defaultValue: '{{count}} months ago',
           count: row.months,
-          n: row.months,
         });
 
   return (

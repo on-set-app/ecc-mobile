@@ -1,4 +1,5 @@
 import {
+  FRESHNESS_UNKNOWN_AGE_MONTHS,
   freshnessState,
   oldestTypedSlotAgeMonths,
   photoAgeMonths,
@@ -16,15 +17,66 @@ describe('photoAgeMonths', () => {
     expect(photoAgeMonths('2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z', NOW)).toBe(0);
   });
 
-  test('ignores day-of-month — late-month capture still counts the month diff', () => {
-    // Feb 28 → Aug 15 is 6 calendar months even though <6×30 days… wait, it
-    // is >180 days; the point is day-of-month never shifts the result.
-    expect(photoAgeMonths('2026-02-28T23:59:59Z', '2026-08-01T00:00:00Z', NOW)).toBe(6);
-    expect(photoAgeMonths('2026-07-31T00:00:00Z', '2026-08-01T00:00:00Z', NOW)).toBe(1);
+  test('is day-aware — a month does not tick until the day-of-month is reached', () => {
+    // Feb 28 → Aug 15: the 28th hasn't come round in August yet, so 5.
+    expect(photoAgeMonths('2026-02-28T23:59:59Z', '2026-08-01T00:00:00Z', NOW)).toBe(5);
+    // Jul 31 → Aug 15: not even one full month.
+    expect(photoAgeMonths('2026-07-31T00:00:00Z', '2026-08-01T00:00:00Z', NOW)).toBe(0);
+    // Same day-of-month → the month counts.
+    expect(photoAgeMonths('2026-02-15T00:00:00Z', '2026-08-01T00:00:00Z', NOW)).toBe(6);
+  });
+
+  test('mid-month createdAt fallback is not over-aged (the Dec-31 case)', () => {
+    // The bug: 2025-12-31 read as 12 months old on 2026-12-01 (really 11m 1d),
+    // jumping to state 3 / triage "now" a whole month early.
+    const dec1 = new Date('2026-12-01T00:00:00Z');
+    expect(photoAgeMonths(null, '2025-12-31T18:00:00Z', dec1)).toBe(11);
+    expect(photoAgeMonths(null, '2025-12-31T18:00:00Z', new Date('2026-12-31T00:00:00Z'))).toBe(12);
+  });
+
+  test('exact threshold boundaries land on the day, not the month', () => {
+    // 6-month badge boundary.
+    expect(photoAgeMonths(null, '2026-02-16T00:00:00Z', NOW)).toBe(5);
+    expect(photoAgeMonths(null, '2026-02-15T00:00:00Z', NOW)).toBe(6);
+    // 9-month "soon" boundary.
+    expect(photoAgeMonths(null, '2025-11-16T00:00:00Z', NOW)).toBe(8);
+    expect(photoAgeMonths(null, '2025-11-15T00:00:00Z', NOW)).toBe(9);
+    // 12-month "now" boundary.
+    expect(photoAgeMonths(null, '2025-08-16T00:00:00Z', NOW)).toBe(11);
+    expect(photoAgeMonths(null, '2025-08-15T00:00:00Z', NOW)).toBe(12);
+  });
+
+  test('first-of-month capturedAt behaves exactly like a pure calendar delta', () => {
+    // capturedAt is stored as the first of the month — day-awareness must
+    // never change these (day 1 <= any "now" day-of-month).
+    for (const [captured, expected] of [
+      ['2026-08-01T00:00:00Z', 0],
+      ['2026-07-01T00:00:00Z', 1],
+      ['2026-02-01T00:00:00Z', 6],
+      ['2025-11-01T00:00:00Z', 9],
+      ['2025-08-01T00:00:00Z', 12],
+    ] as const) {
+      expect(photoAgeMonths(captured, '2026-08-01T00:00:00Z', NOW)).toBe(expected);
+    }
+    // …including when "now" itself is the first of the month.
+    const firstOfMonth = new Date('2026-08-01T00:00:00Z');
+    expect(photoAgeMonths('2026-02-01T00:00:00Z', '2026-08-01T00:00:00Z', firstOfMonth)).toBe(6);
   });
 
   test('falls back to createdAt when capturedAt is null', () => {
     expect(photoAgeMonths(null, '2026-01-10T09:30:00Z', NOW)).toBe(7);
+  });
+
+  test('malformed capturedAt falls back to createdAt instead of reading fresh', () => {
+    expect(photoAgeMonths('not-a-date', '2025-02-01T00:00:00Z', NOW)).toBe(18);
+    expect(photoAgeMonths('', '2026-02-01T00:00:00Z', NOW)).toBe(6);
+  });
+
+  test('two unparseable dates read as stale, never as fresh', () => {
+    const age = photoAgeMonths('not-a-date', 'also-garbage', NOW);
+    expect(age).toBe(FRESHNESS_UNKNOWN_AGE_MONTHS);
+    expect(freshnessState(age)).toBe(3);
+    expect(triageBucket(age)).toBe('now');
   });
 
   test('prefers capturedAt over createdAt when both present', () => {
@@ -112,6 +164,12 @@ describe('oldestTypedSlotAgeMonths', () => {
     expect(
       oldestTypedSlotAgeMonths([item('IMAGE', 'PROFILE', null, '2026-03-01T00:00:00Z')], NOW),
     ).toBe(5);
+  });
+
+  test('a slot photo with unparseable dates surfaces as stale, not as fresh', () => {
+    expect(
+      oldestTypedSlotAgeMonths([item('IMAGE', 'HEADSHOT', 'garbage', 'garbage')], NOW),
+    ).toBe(FRESHNESS_UNKNOWN_AGE_MONTHS);
   });
 
   test('ignores videos even if they somehow carry a slot shotType', () => {

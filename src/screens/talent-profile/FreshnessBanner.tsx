@@ -24,14 +24,16 @@ import type { MediaAssetView } from '@/src/shared/dto/media';
 // owns the "add photos" story).
 // =============================================================================
 
+// `count` (not `n`) so i18next selects the right plural form — state 0
+// covers 0–5 months, so "0 months ago" / "1 months ago" were reachable.
 const STATE_COPY: Record<FreshnessState, { key: string; defaultValue: string }> = {
   0: {
     key: 'profile.fresh.s0',
-    defaultValue: 'Photos up to date — last updated {{n}} months ago',
+    defaultValue: 'Photos up to date — last updated {{count}} months ago',
   },
   1: {
     key: 'profile.fresh.s1',
-    defaultValue: 'Your photos are {{n}} months old — want to refresh them?',
+    defaultValue: 'Your photos are {{count}} months old — want to refresh them?',
   },
   2: {
     key: 'profile.fresh.s2',
@@ -56,6 +58,7 @@ export function FreshnessBanner({ media }: { readonly media: MediaAssetView[] })
   const backgroundColor = fresh ? theme.successSoft : theme.warningSoft;
   const ink = fresh ? theme.successInk : theme.warningInk;
   const copy = STATE_COPY[state];
+  const label = t(copy.key, { defaultValue: copy.defaultValue, count: months });
   const tappable = state >= 1;
   const openReminders = () => router.push('/reminders' as never);
 
@@ -64,7 +67,7 @@ export function FreshnessBanner({ media }: { readonly media: MediaAssetView[] })
       onPress={tappable ? openReminders : undefined}
       disabled={!tappable}
       accessibilityRole={tappable ? 'button' : undefined}
-      accessibilityLabel={t(copy.key, { defaultValue: copy.defaultValue, n: months })}
+      accessibilityLabel={label}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -78,7 +81,7 @@ export function FreshnessBanner({ media }: { readonly media: MediaAssetView[] })
       })}
     >
       <Text variant="bodySm" weight="600" style={{ flex: 1, color: ink }}>
-        {t(copy.key, { defaultValue: copy.defaultValue, n: months })}
+        {label}
       </Text>
       {state >= 2 ? (
         <View

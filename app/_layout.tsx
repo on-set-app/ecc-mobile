@@ -162,6 +162,8 @@ function RootLayoutInner() {
           name="notifications/index"
           options={{ animation: FORWARD_ANIMATION }}
         />
+        <Stack.Screen name="profile-complete" options={{ animation: FORWARD_ANIMATION }} />
+        <Stack.Screen name="reminders" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="settings" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="roles/[id]" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen

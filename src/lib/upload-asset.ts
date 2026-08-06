@@ -79,6 +79,11 @@ export async function uploadAsset(input: UploadAssetInput): Promise<MediaAssetVi
       contentType,
       sizeBytes,
       purpose: 'ASSET',
+      // The typed slot has to reach the presign too: replacing an occupied
+      // comp-card slot supersedes the old photo, so the server exempts it
+      // from the gallery cap — but only if it knows which slot this is.
+      // Without this a talent at 15/15 is refused before the upload starts.
+      ...(input.shotType !== undefined ? { shotType: input.shotType } : {}),
     });
   } catch (err) {
     throw new UploadError(asMessage(err) ?? 'Failed to get upload URL.', 'sign', err);
