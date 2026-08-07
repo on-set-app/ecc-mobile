@@ -2,6 +2,10 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import {
+  ANDROID_CHANNEL_IDS,
+  LEGACY_ANDROID_CHANNEL_ID,
+} from '../shared/constants/notifications';
+import {
   type DeviceBuildType,
   DeviceBuildTypes,
   type DevicePlatform,
@@ -9,6 +13,14 @@ import {
 } from '../shared/enums';
 
 import { registerPushToken } from './device-client';
+
+/**
+ * The ON-SET accent, hard-coded because an Android channel's light colour is
+ * fixed at creation and cannot follow the app's light/dark theme. Kept in
+ * step with `brand.violetLight` in the design tokens by hand — importing the
+ * token here would pull the whole theme module into push registration.
+ */
+const ONSET_ACCENT = '#5A4BF2';
 
 // =============================================================================
 // Push registration helper — Sprint 7.
@@ -51,6 +63,56 @@ function loadNotifications(): NotificationsModule | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The three tiered channels (ON-SET Phase 8), created alongside the legacy
+ * one rather than replacing it.
+ *
+ * Android channels are immutable once created — `setNotificationChannelAsync`
+ * on an existing id is a silent no-op on every device that already has it. So
+ * the legacy `'default'` channel is left exactly as it is (editing it would
+ * change behaviour only on fresh installs, a divergence testing on a new
+ * device could never reveal), and the new ids carry `.v1` from day one so a
+ * future change to a tier can ship as `.v2` instead of being impossible.
+ *
+ * The backend addresses these ids in the push payload; both sides import them
+ * from the mirrored constants because neither can verify the other at compile
+ * time, and a typo would not throw — it would quietly deliver everything
+ * through Android's fallback channel.
+ *
+ * SILENT exists as a channel even though the server sends it no push: a user
+ * who opens Android's per-channel settings should see the same three tiers
+ * the app describes, and the row for the quiet one is the one that explains
+ * the other two.
+ */
+async function createTieredChannels(
+  Notifications: NotificationsModule,
+): Promise<void> {
+  await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_IDS.INSTANT, {
+    name: 'Time-sensitive',
+    description: 'Booking offers, results and shoot-day alerts.',
+    importance: Notifications.AndroidImportance.HIGH,
+    vibrationPattern: [0, 220, 100, 220],
+    lightColor: ONSET_ACCENT,
+  });
+  await Notifications.setNotificationChannelAsync(
+    ANDROID_CHANNEL_IDS.STANDARD,
+    {
+      name: 'Updates',
+      description: 'Messages, invitations, tape requests and reminders.',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      vibrationPattern: [0, 150],
+      lightColor: ONSET_ACCENT,
+    },
+  );
+  await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_IDS.SILENT, {
+    name: 'Quiet',
+    description: 'Matches and nudges. These appear in the app, not on your lock screen.',
+    importance: Notifications.AndroidImportance.LOW,
+    vibrationPattern: null,
+    sound: null,
+  });
 }
 
 if (!IS_EXPO_GO) {
@@ -121,12 +183,16 @@ export async function ensurePushRegistration(): Promise<string | null> {
     // tokens deliver actual sounds/banners. Set it up once with our
     // brand-default sound + the cinematic gold light.
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'Casting updates',
-        importance: Notifications.AndroidImportance.HIGH,
-        vibrationPattern: [0, 220, 100, 220],
-        lightColor: '#D4A552',
-      });
+      await Notifications.setNotificationChannelAsync(
+        LEGACY_ANDROID_CHANNEL_ID,
+        {
+          name: 'Casting updates',
+          importance: Notifications.AndroidImportance.HIGH,
+          vibrationPattern: [0, 220, 100, 220],
+          lightColor: '#D4A552',
+        },
+      );
+      await createTieredChannels(Notifications);
     }
 
     const projectId =

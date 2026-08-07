@@ -176,6 +176,17 @@ export default function SettingsScreen() {
             />
           </Stack>
 
+          {/* Notifications — informational only. See notification-tiers.tsx
+              for why there are no toggles here. */}
+          <Stack gap={3}>
+            <SectionLabel label={t('settings.notifications')} />
+            <SettingsRow
+              label={t('settings.notificationTiers')}
+              tone="primary"
+              onPress={() => router.push('/notification-tiers')}
+            />
+          </Stack>
+
           {/* Account */}
           <Stack gap={3}>
             <SectionLabel label={t('settings.account')} />
@@ -203,19 +214,24 @@ function SectionLabel({ label }: { label: string }) {
 }
 
 // =============================================================================
-// SettingsRow — outlined-card list row (1px border, radius 16). Destructive
-// actions only in this screen, so the label is always danger-toned. Row height
+// SettingsRow — outlined-card list row (1px border, radius 16). Row height
 // clears the 44pt touch target; flexDirection 'row' + logical paddings flip
 // automatically under I18nManager RTL.
+//
+// The label is danger-toned by default because this screen was destructive
+// actions only until Phase 8 added a navigation row; `tone="primary"` opts a
+// row out of the red.
 // =============================================================================
 function SettingsRow({
   label,
   onPress,
   disabled = false,
+  tone = 'danger',
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  tone?: 'danger' | 'primary';
 }) {
   const theme = useTheme();
   return (
@@ -238,7 +254,7 @@ function SettingsRow({
         opacity: disabled ? 0.5 : 1,
       })}
     >
-      <Text variant="label" tone="danger" weight="600" compact>
+      <Text variant="label" tone={tone} weight="600" compact>
         {label}
       </Text>
       <DrillInIcon direction="forward" size={20} tone="secondary" />

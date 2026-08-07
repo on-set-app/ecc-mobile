@@ -48,6 +48,12 @@
           "microphonePermission": "ON-SET uses the microphone to record sound with your self-tapes.",
           "recordAudioAndroid": true
         }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "ON-SET adds shoots you accept to your calendar, so a booked day is blocked everywhere you look."
+        }
       ]
     ],
     "experiments": {

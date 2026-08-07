@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -29,6 +30,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { addShootToDeviceCalendar } from '@/src/lib/device-calendar';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   acceptBooking,
@@ -134,6 +136,57 @@ export default function BookingDetailScreen() {
     }, [refresh]),
   );
 
+  /**
+   * Offer to put the accepted shoot in the talent's own calendar.
+   *
+   * Asked, not assumed: this writes to a real calendar the person shares with
+   * the rest of their life, so it happens behind an explicit yes and never as
+   * a side effect of accepting. A refusal at either step — the prompt or the
+   * OS permission — is a no-op with a quiet toast. The booking is already
+   * accepted and nothing about it depends on this.
+   */
+  const offerCalendarWrite = (booking: BookingView) => {
+    // Named for the embed, not shadowing the actor `role` above it.
+    const shootRole = booking.role;
+    // Captured before the callbacks: narrowing on a property does not
+    // survive into a nested closure, and the closure is where it is read.
+    const startIso = shootRole?.shootStart;
+    if (!shootRole || !startIso) return;
+    Alert.alert(
+      t('bookings.calendar.title'),
+      t('bookings.calendar.body'),
+      [
+        { text: t('bookings.calendar.no'), style: 'cancel' },
+        {
+          text: t('bookings.calendar.yes'),
+          onPress: () => {
+            void (async () => {
+              const result = await addShootToDeviceCalendar({
+                title: t('bookings.calendar.eventTitle', {
+                  role: shootRole.title,
+                  project: shootRole.projectTitle,
+                }),
+                notes: booking.producer?.companyName ?? null,
+                // addressLine is present only once this talent holds the
+                // accepted booking — which, here, they just did.
+                location: shootRole.addressLine ?? shootRole.city,
+                startIso,
+                endIso: shootRole.shootEnd,
+              });
+              if (result.status === 'written') {
+                toast.showSuccess(t('bookings.calendar.added'));
+              } else if (result.status === 'denied') {
+                toast.showInfo(t('bookings.calendar.denied'));
+              } else {
+                toast.showInfo(t('bookings.calendar.failed'));
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
   // Talent: accept
   const onAccept = async () => {
     if (busy || !id) return;
@@ -142,6 +195,7 @@ export default function BookingDetailScreen() {
       const updated = await acceptBooking(id);
       setLoad({ status: 'ready', booking: updated });
       toast.showSuccess(t('bookings.acceptSuccess'));
+      offerCalendarWrite(updated);
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError ? err.message : t('bookings.errors.acceptFailed'),

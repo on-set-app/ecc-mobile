@@ -1097,6 +1097,16 @@
       "declineFailed": "Couldn't decline the booking. Try again.",
       "cancelFailed": "Couldn't cancel the booking. Try again.",
       "completeFailed": "Couldn't mark the booking complete. Try again."
+    },
+    "calendar": {
+      "title": "Add this to your calendar?",
+      "body": "We can put the shoot in your phone calendar so the day is blocked everywhere you look.",
+      "yes": "Add it",
+      "no": "Not now",
+      "eventTitle": "{{role}} — {{project}}",
+      "added": "Added to your calendar.",
+      "denied": "No calendar access. You can turn it on in your phone settings.",
+      "failed": "Could not add it to your calendar."
     }
   },
   "rating": {
@@ -1415,7 +1425,9 @@
     "deleteConfirmTitle": "Delete your account?",
     "deleteConfirmBody": "Your profile, applications, and conversations will be removed. This cannot be undone.",
     "deleteConfirmCta": "Delete account",
-    "deleteDone": "Your account has been deleted."
+    "deleteDone": "Your account has been deleted.",
+    "notifications": "Notifications",
+    "notificationTiers": "How notifications work"
   },
   "reminders": {
     "title": "Keep your profile current",
@@ -1840,5 +1852,25 @@
       "uncheckedBody": "This project has not published its shoot dates yet, so we have nothing to compare.",
       "clearBody": "No clashes with anything in your calendar."
     }
+  },
+  "notifTiers": {
+    "title": "Notifications",
+    "intro": "Every alert falls into one of three tiers. The tier is set by what the alert is about, so nothing important gets buried behind something routine.",
+    "INSTANT": {
+      "name": "Time-sensitive",
+      "what": "Booking offers and results, shoot-day alerts, verification decisions.",
+      "how": "Reaches your phone straight away, with sound."
+    },
+    "STANDARD": {
+      "name": "Updates",
+      "what": "Messages, invitations, tape requests, reminders about calls you saved.",
+      "how": "Reaches your phone normally."
+    },
+    "SILENT": {
+      "name": "Quiet",
+      "what": "New role matches and gentle nudges, like a review you have not left yet.",
+      "how": "Waits for you in the app. No sound, nothing on your lock screen."
+    },
+    "footer": "Everything shows up under the bell inside the app, whichever tier it is. To mute the app entirely, use your phone settings."
   }
 }
