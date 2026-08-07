@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import i18n from '../i18n';
 import {
   ANDROID_CHANNEL_IDS,
   LEGACY_ANDROID_CHANNEL_ID,
@@ -85,13 +86,24 @@ function loadNotifications(): NotificationsModule | null {
  * who opens Android's per-channel settings should see the same three tiers
  * the app describes, and the row for the quiet one is the one that explains
  * the other two.
+ *
+ * Names and descriptions are localized and re-sent on every registration.
+ * Android permits those two fields to be updated on an existing channel (it
+ * is importance, sound and vibration that freeze), so a talent who switches
+ * the app to Arabic sees Arabic tier names in their system settings on the
+ * next launch rather than whatever language they first installed in.
  */
 async function createTieredChannels(
   Notifications: NotificationsModule,
 ): Promise<void> {
+  const name = (tier: 'INSTANT' | 'STANDARD' | 'SILENT'): string =>
+    i18n.t(`notifTiers.${tier}.name`);
+  const description = (tier: 'INSTANT' | 'STANDARD' | 'SILENT'): string =>
+    i18n.t(`notifTiers.${tier}.what`);
+
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_IDS.INSTANT, {
-    name: 'Time-sensitive',
-    description: 'Booking offers, results and shoot-day alerts.',
+    name: name('INSTANT'),
+    description: description('INSTANT'),
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 220, 100, 220],
     lightColor: ONSET_ACCENT,
@@ -99,16 +111,16 @@ async function createTieredChannels(
   await Notifications.setNotificationChannelAsync(
     ANDROID_CHANNEL_IDS.STANDARD,
     {
-      name: 'Updates',
-      description: 'Messages, invitations, tape requests and reminders.',
+      name: name('STANDARD'),
+      description: description('STANDARD'),
       importance: Notifications.AndroidImportance.DEFAULT,
       vibrationPattern: [0, 150],
       lightColor: ONSET_ACCENT,
     },
   );
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_IDS.SILENT, {
-    name: 'Quiet',
-    description: 'Matches and nudges. These appear in the app, not on your lock screen.',
+    name: name('SILENT'),
+    description: description('SILENT'),
     importance: Notifications.AndroidImportance.LOW,
     vibrationPattern: null,
     sound: null,
