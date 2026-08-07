@@ -12,9 +12,9 @@
 // with (see scripts/check-contrast.ts).
 //
 // Migration note (2026-08): this file replaced the "Cinematic Gold — Liquid
-// Glass" system. Token NAMES were kept stable so consumers keep compiling;
-// `glass`, `glassBorder`, `blur`, and `role` tints are deprecated aliases
-// scheduled for removal once their call sites are swept.
+// Glass" system. Token NAMES were kept stable so consumers kept compiling
+// through the migration; the `glass`, `glassBorder`, `blur`, and `role`
+// aliases that bridged it were swept in Phase 9 P0 and are gone.
 // =============================================================================
 
 const brand = {
@@ -49,21 +49,6 @@ export const color = {
   chip: {
     light: '#F1F2F7',
     dark: '#20242E',
-  },
-
-  // ==========================================================================
-  // DEPRECATED — Liquid Glass aliases
-  // -----------------------------------------------------------------------
-  // ON-SET is flat: glass resolves to opaque surface, glassBorder to border.
-  // Kept only so Glass/GlassBar call sites render flat until swept away.
-  // ==========================================================================
-  glass: {
-    light: '#FFFFFF',
-    dark: '#181B23',
-  },
-  glassBorder: {
-    light: '#E8EAF0',
-    dark: '#252936',
   },
 
   // ==========================================================================
@@ -214,20 +199,6 @@ export const color = {
     lg: { light: 'rgba(20, 22, 28, 0.12)', dark: 'rgba(0, 0, 0, 0.55)' },
   },
 
-  // ==========================================================================
-  // DEPRECATED — role-mode tinting
-  // -----------------------------------------------------------------------
-  // ON-SET has zero role differentiation; one violet carries both roles.
-  // Neutralized to a faint accent wash to keep call sites compiling.
-  // ==========================================================================
-  role: {
-    talent: {
-      tint: { light: 'rgba(90, 75, 242, 0.03)', dark: 'rgba(105, 92, 247, 0.05)' },
-    },
-    producer: {
-      tint: { light: 'rgba(90, 75, 242, 0.03)', dark: 'rgba(105, 92, 247, 0.05)' },
-    },
-  },
 } as const;
 
 // =============================================================================
@@ -308,8 +279,6 @@ export const radius = { xs: 8, sm: 12, md: 16, lg: 20, xl: 22, pill: 999 } as co
 // DEPRECATED — ON-SET is flat; blur survives only on the camera-recorder
 // overlay pill, which owns its own constant. Zeroed so remaining BlurView
 // call sites render as plain views until swept.
-export const blur = { sm: 0, md: 0, lg: 0 } as const;
-
 export const motion = {
   // `instant` is for press-feedback (press-in scale/opacity) where anything
   // slower reads as lag rather than response.

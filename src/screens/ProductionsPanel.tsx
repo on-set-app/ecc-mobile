@@ -24,7 +24,7 @@ export function ProductionsPanel({ productions, total }: ProductionsPanelProps) 
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
 
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Stack gap={3}>
         <View
           style={{

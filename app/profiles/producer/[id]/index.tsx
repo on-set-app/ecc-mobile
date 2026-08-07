@@ -234,7 +234,7 @@ function ProfileBody({
       </Stack>
 
       {/* About / company type */}
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <Stack gap={2}>
           <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
             {t('profile.about', { defaultValue: 'ABOUT' }).toUpperCase()}

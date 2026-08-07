@@ -368,7 +368,7 @@ function ReviewStep({ form }: { form: FormState }) {
         title={t('producerWizard.review.title')}
         subtitle={t('producerWizard.review.subtitle')}
       />
-      <Surface padding={5} radiusKey="lg" variant="solid">
+      <Surface padding={5} radiusKey="lg" variant="outlined">
         <Stack gap={3}>
           <Row label={t('producerWizard.review.role')} value={roleLabel} />
           <Row label={t('producerWizard.review.companyName')} value={form.companyName || '—'} />

@@ -43,7 +43,7 @@ export function PaidAttestationCard({ booking, onAnswered }: PaidAttestationCard
 
   if (booking.paidOnTime !== null) {
     return (
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <Stack gap={2}>
           <Text variant="caption" tone="tertiary" weight="600">
             {t('paidAttestation.title').toUpperCase()}
@@ -78,7 +78,7 @@ export function PaidAttestationCard({ booking, onAnswered }: PaidAttestationCard
   };
 
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Stack gap={3}>
         <Text variant="h3" tone="primary">
           {t('paidAttestation.question')}

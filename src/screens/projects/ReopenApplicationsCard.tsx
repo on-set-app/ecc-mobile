@@ -63,7 +63,7 @@ export function ReopenApplicationsCard({
   };
 
   return (
-    <Surface padding={4} radiusKey="md" variant="solid">
+    <Surface padding={4} radiusKey="md" variant="outlined">
       <Stack gap={3}>
         <Text
           variant="caption"

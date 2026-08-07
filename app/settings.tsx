@@ -5,7 +5,7 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import {
   DrillInIcon,
-  GlassBackdrop,
+  ScreenShell,
   Segment,
   Stack,
   Text,
@@ -113,7 +113,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <GlassBackdrop intensity="none">
+    <ScreenShell>
       {/* Header — back affordance, consistent with other detail screens. */}
       <View
         style={{
@@ -201,7 +201,7 @@ export default function SettingsScreen() {
           </Stack>
         </Stack>
       </ScrollView>
-    </GlassBackdrop>
+    </ScreenShell>
   );
 }
 

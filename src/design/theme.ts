@@ -34,11 +34,6 @@ export interface ShadowTheme {
   lg: string;
 }
 
-export interface RoleTheme {
-  talent: { tint: string };
-  producer: { tint: string };
-}
-
 export interface Theme {
   scheme: Scheme;
 
@@ -47,10 +42,6 @@ export interface Theme {
   surface: string;
   /** Third neutral surface (segment tracks, meta chips, disabled buttons). */
   chip: string;
-  /** @deprecated ON-SET is flat — resolves to `surface`. Use `surface`. */
-  glass: string;
-  /** @deprecated resolves to `border`. Use `border`. */
-  glassBorder: string;
   border: string;
 
   // Brand accent
@@ -75,9 +66,7 @@ export interface Theme {
   seasonHighlight: string;
   booking: BookingTheme;
 
-  // Shadows + role tints
   shadow: ShadowTheme;
-  role: RoleTheme;
 
   // Text hierarchy
   text: {
@@ -166,8 +155,6 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       bg: color.bg[scheme],
       surface: color.surface[scheme],
       chip: color.chip[scheme],
-      glass: color.glass[scheme],
-      glassBorder: color.glassBorder[scheme],
       border: color.border[scheme],
 
       accent: color.accent[scheme],
@@ -197,10 +184,6 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
         sm: color.shadow.sm[scheme],
         md: color.shadow.md[scheme],
         lg: color.shadow.lg[scheme],
-      },
-      role: {
-        talent: { tint: color.role.talent.tint[scheme] },
-        producer: { tint: color.role.producer.tint[scheme] },
       },
 
       text: {

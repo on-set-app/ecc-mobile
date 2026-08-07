@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { TFunction } from 'i18next';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -11,12 +11,12 @@ import {
   RefreshControl,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   DrillInIcon,
   NotificationBell,
+  ScreenShell,
   Segment,
   Stack,
   Surface,
@@ -397,7 +397,7 @@ export default function MyApplicationsScreen() {
         }
         ListEmptyComponent={
           section === 'applications' ? (
-            <Surface padding={5} radiusKey="lg" variant="solid">
+            <Surface padding={5} radiusKey="lg" variant="outlined">
               <Stack gap={3} style={{ alignItems: 'center' }}>
                 <Text variant="h3" tone="primary" align="center">
                   {t('applications.myEmpty')}
@@ -414,7 +414,7 @@ export default function MyApplicationsScreen() {
               </Stack>
             </Surface>
           ) : (
-            <Surface padding={5} radiusKey="lg" variant="solid">
+            <Surface padding={5} radiusKey="lg" variant="outlined">
               <Stack gap={3} style={{ alignItems: 'center' }}>
                 <Text variant="h3" tone="primary" align="center">
                   {t('applications.invitationsEmpty', {
@@ -440,17 +440,6 @@ export default function MyApplicationsScreen() {
         }
       />
     </ScreenShell>
-  );
-}
-
-// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
-// Replaces the glass-era GlassBackdrop gradient wash.
-function ScreenShell({ children }: { children?: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
-    </View>
   );
 }
 
@@ -483,7 +472,7 @@ function InvitationCard({
   if (!role) return null;
 
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Stack gap={3}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Text variant="caption" tone="secondary" weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -610,7 +599,7 @@ function ApplicationRow({
 
   return (
     <Pressable onPress={onPress} hitSlop={4}>
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1, gap: 4 }}>
             <Text

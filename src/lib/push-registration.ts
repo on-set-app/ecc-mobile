@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { color } from '../design/tokens';
 import i18n from '../i18n';
 import {
   ANDROID_CHANNEL_IDS,
@@ -16,12 +17,12 @@ import {
 import { registerPushToken } from './device-client';
 
 /**
- * The ON-SET accent, hard-coded because an Android channel's light colour is
- * fixed at creation and cannot follow the app's light/dark theme. Kept in
- * step with `brand.violetLight` in the design tokens by hand — importing the
- * token here would pull the whole theme module into push registration.
+ * An Android channel's light colour is fixed at creation and cannot follow
+ * the app's light/dark theme, so the light-scheme accent is the one that
+ * ships. Read from the tokens rather than copied: `tokens.ts` is a leaf
+ * module with no imports of its own, so this pulls in no theme machinery.
  */
-const ONSET_ACCENT = '#5A4BF2';
+const ONSET_ACCENT = color.accent.light;
 
 // =============================================================================
 // Push registration helper — Sprint 7.
@@ -193,7 +194,7 @@ export async function ensurePushRegistration(): Promise<string | null> {
 
     // Android requires a notification channel to be configured before
     // tokens deliver actual sounds/banners. Set it up once with our
-    // brand-default sound + the cinematic gold light.
+    // brand-default sound + the ON-SET accent light.
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(
         LEGACY_ANDROID_CHANNEL_ID,
@@ -201,7 +202,10 @@ export async function ensurePushRegistration(): Promise<string | null> {
           name: 'Casting updates',
           importance: Notifications.AndroidImportance.HIGH,
           vibrationPattern: [0, 220, 100, 220],
-          lightColor: '#D4A552',
+          // Gold was retired in Phase 1. Existing installs keep whatever
+          // colour their channel froze with — Android ignores writes to a
+          // live channel's light — so this only reaches fresh installs.
+          lightColor: ONSET_ACCENT,
         },
       );
       await createTieredChannels(Notifications);

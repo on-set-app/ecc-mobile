@@ -193,13 +193,13 @@ export default function ProjectApplicationsScreen() {
             <ActivityIndicator color={theme.accent} />
           </View>
         ) : load.status === 'error' ? (
-          <Surface padding={4} radiusKey="md" variant="solid">
+          <Surface padding={4} radiusKey="md" variant="outlined">
             <Text variant="body" tone="primary">
               {load.message}
             </Text>
           </Surface>
         ) : load.items.length === 0 ? (
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface padding={5} radiusKey="lg" variant="outlined">
             <Text variant="body" tone="primary" align="center">
               {t('applications.emptyForProducer')}
             </Text>
@@ -273,7 +273,7 @@ function ApplicationRow({
 
   return (
     <Pressable onPress={onPress} hitSlop={4}>
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <Avatar
             photoUrl={talent.primaryPhotoUrl}

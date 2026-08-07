@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button, Stack, Surface, Text, useToast } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { submitTape, TAPE_ERROR_CODES } from '@/src/lib/tape-client';
@@ -31,6 +32,7 @@ export default function ReviewTakeScreen() {
     applicationId?: string;
   }>();
   const { t } = useTranslation();
+  const theme = useTheme();
   const router = useRouter();
   const toast = useToast();
 
@@ -154,7 +156,11 @@ export default function ReviewTakeScreen() {
                     accessibilityLabel={t('tapes.review.takeN', { n: index + 1 })}
                     onPress={() => setSelectedId(take.id)}
                     onLongPress={() => onDelete(take.id)}
-                    style={[styles.take, isSelected && styles.takeSelected]}
+                    style={[
+                      styles.take,
+                      { borderColor: theme.border },
+                      isSelected && { borderColor: theme.accent, borderWidth: 2 },
+                    ]}
                   >
                     <Text variant="label">
                       {t('tapes.review.takeN', { n: index + 1 })}
@@ -218,9 +224,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[2],
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(127,127,127,0.35)',
     minWidth: 84,
   },
-  takeSelected: { borderColor: '#5A4BF2', borderWidth: 2 },
   slateNote: { padding: space[3], borderRadius: radius.md },
 });

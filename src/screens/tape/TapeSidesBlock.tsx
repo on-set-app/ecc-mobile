@@ -26,7 +26,7 @@ export function TapeSidesBlock({ sides }: Props) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <Surface padding={3} radiusKey="md" variant="solid">
+    <Surface padding={3} radiusKey="md" variant="outlined">
       <Stack gap={2}>
         <Text
           variant="caption"

@@ -55,7 +55,7 @@ function ExternalCreditCard({ credit }: { readonly credit: ExternalCreditView })
   const host = url !== null ? hostOf(url) : null;
 
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Stack gap={1}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Text variant="body" tone="primary" weight="700" style={{ flex: 1 }} numberOfLines={2}>

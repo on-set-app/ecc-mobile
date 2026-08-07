@@ -400,7 +400,7 @@ function ExpandableCard({
   // Solid Surface — see profile-edit.tsx ExpandableCard rationale: live
   // BlurView inside a ScrollView re-renders per scroll frame on iOS.
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Pressable onPress={() => setOpen((s) => !s)} hitSlop={4}>
         <View
           style={{

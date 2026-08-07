@@ -124,7 +124,7 @@ export function ReportSheet({
           <Surface
             padding={5}
             radiusKey="lg"
-            variant="solid"
+            variant="outlined"
             bordered={false}
             style={{
               borderBottomLeftRadius: 0,

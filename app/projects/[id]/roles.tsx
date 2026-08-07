@@ -249,7 +249,7 @@ export default function RolesScreen() {
           ) : null}
 
           {roles.length === 0 ? (
-            <Surface padding={5} radiusKey="lg" variant="solid">
+            <Surface padding={5} radiusKey="lg" variant="outlined">
               <Stack gap={3} style={{ alignItems: 'center' }}>
                 <Text variant="h2" tone="primary" weight="700" align="center">
                   {t('projects.roles.empty.title')}
@@ -340,7 +340,7 @@ export default function RolesScreen() {
             }}
           />
           <View style={{ minWidth: 280 }}>
-            <Surface padding={5} radiusKey="lg" variant="solid">
+            <Surface padding={5} radiusKey="lg" variant="outlined">
               <Stack gap={4}>
                 <Stack gap={1}>
                   <Text variant="h3" tone="primary" weight="600">
@@ -401,7 +401,7 @@ function RoleRow({
     .join(' · ');
 
   return (
-    <Surface padding={4} radiusKey="md" variant="solid">
+    <Surface padding={4} radiusKey="md" variant="outlined">
       <Stack gap={2}>
         <View
           style={{

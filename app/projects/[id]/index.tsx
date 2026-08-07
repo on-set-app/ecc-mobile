@@ -213,7 +213,7 @@ export default function ProjectDetailScreen() {
               producer can patch (which auto-bumps to DRAFT server-side).
               The rejection metadata clears on the next save. */}
           {project.status === 'REJECTED' ? (
-            <Surface padding={4} radiusKey="md" variant="solid">
+            <Surface padding={4} radiusKey="md" variant="outlined">
               <Stack gap={3}>
                 <Text
                   variant="caption"
@@ -246,7 +246,7 @@ export default function ProjectDetailScreen() {
 
           {/* PENDING_REVIEW notice — read-only status indicator. */}
           {project.status === 'PENDING_REVIEW' ? (
-            <Surface padding={4} radiusKey="md" variant="solid">
+            <Surface padding={4} radiusKey="md" variant="outlined">
               <Stack gap={2}>
                 <Text
                   variant="caption"
@@ -267,7 +267,7 @@ export default function ProjectDetailScreen() {
               producer knows talent search is now available, and give a one-tap
               path into the applications review surface. */}
           {project.status === 'PUBLISHED' ? (
-            <Surface padding={4} radiusKey="md" variant="solid">
+            <Surface padding={4} radiusKey="md" variant="outlined">
               <Stack gap={3}>
                 <Text
                   variant="caption"
@@ -309,7 +309,7 @@ export default function ProjectDetailScreen() {
               row to jump directly to the matching step. The Submit CTA
               only appears when every step is checked. */}
           {project.status === 'DRAFT' ? (
-            <Surface padding={4} radiusKey="lg" variant="solid">
+            <Surface padding={4} radiusKey="lg" variant="outlined">
               <Stack gap={4}>
                 <View
                   style={{
@@ -405,7 +405,7 @@ export default function ProjectDetailScreen() {
               }).toUpperCase()}
             </Text>
             {project.roles.length === 0 ? (
-              <Surface padding={4} radiusKey="md" variant="solid">
+              <Surface padding={4} radiusKey="md" variant="outlined">
                 <Stack gap={2}>
                   <Text variant="body" tone="primary" weight="600">
                     {t('projects.detail.noRolesTitle')}
@@ -431,7 +431,7 @@ export default function ProjectDetailScreen() {
             ) : (
               <Stack gap={2}>
                 {project.roles.map((r) => (
-                  <Surface key={r.id} padding={4} radiusKey="md" variant="solid">
+                  <Surface key={r.id} padding={4} radiusKey="md" variant="outlined">
                     <Stack gap={2}>
                       <View
                         style={{
@@ -504,7 +504,7 @@ export default function ProjectDetailScreen() {
                   defaultValue: 'DESCRIPTION',
                 }).toUpperCase()}
               </Text>
-              <Surface padding={5} radiusKey="lg" variant="solid">
+              <Surface padding={5} radiusKey="lg" variant="outlined">
                 <Text variant="body" tone="primary">
                   {project.description}
                 </Text>

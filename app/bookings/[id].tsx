@@ -416,7 +416,7 @@ export default function BookingDetailScreen() {
 
           {/* Counterparty */}
           {counterparty ? (
-            <Surface padding={4} radiusKey="lg" variant="solid">
+            <Surface padding={4} radiusKey="lg" variant="outlined">
               <View
                 style={{
                   flexDirection: 'row',
@@ -462,7 +462,7 @@ export default function BookingDetailScreen() {
                 defaultValue: 'Contract terms',
               }).toUpperCase()}
             </Text>
-            <Surface padding={4} radiusKey="lg" variant="solid">
+            <Surface padding={4} radiusKey="lg" variant="outlined">
               <Stack gap={3}>
                 <KeyValueRow
                   label={t('bookings.payLabel', { defaultValue: 'Pay' })}
@@ -511,7 +511,7 @@ export default function BookingDetailScreen() {
                   defaultValue: 'Note from producer',
                 }).toUpperCase()}
               </Text>
-              <Surface padding={4} radiusKey="lg" variant="solid">
+              <Surface padding={4} radiusKey="lg" variant="outlined">
                 <Text variant="body" tone="primary">
                   {booking.note}
                 </Text>
@@ -527,7 +527,7 @@ export default function BookingDetailScreen() {
                   defaultValue: 'Decline reason',
                 }).toUpperCase()}
               </Text>
-              <Surface padding={4} radiusKey="lg" variant="solid">
+              <Surface padding={4} radiusKey="lg" variant="outlined">
                 <Text variant="body" tone="primary">
                   {booking.declineReason}
                 </Text>
@@ -543,7 +543,7 @@ export default function BookingDetailScreen() {
                   defaultValue: 'Cancellation reason',
                 }).toUpperCase()}
               </Text>
-              <Surface padding={4} radiusKey="lg" variant="solid">
+              <Surface padding={4} radiusKey="lg" variant="outlined">
                 <Text variant="body" tone="primary">
                   {booking.cancellationReason}
                 </Text>
@@ -619,7 +619,7 @@ function BookingActionBar({
 
   const terminalBanner = (key: string, defaultValue: string) => (
     <BarShell>
-      <Surface padding={3} radiusKey="md" variant="solid">
+      <Surface padding={3} radiusKey="md" variant="outlined">
         <Text variant="label" tone="secondary" align="center">
           {t(key, { defaultValue })}
         </Text>
@@ -809,7 +809,7 @@ function ReasonSheet({
           <Surface
             padding={5}
             radiusKey="lg"
-            variant="solid"
+            variant="outlined"
             bordered={false}
             style={{
               borderBottomLeftRadius: 0,
@@ -894,7 +894,7 @@ function RatingSection({
       <Text variant="caption" tone="tertiary" weight="600">
         {t('rating.sectionLabel').toUpperCase()}
       </Text>
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <Stack gap={5}>
           {ratings.mine ? (
             <RatingReadBlock

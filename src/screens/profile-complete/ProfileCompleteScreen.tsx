@@ -341,7 +341,7 @@ export function ProfileCompleteScreen() {
           >
             <Stack gap={4}>
               {/* Look-change event card — every chip routes to the gallery. */}
-              <Surface padding={4} radiusKey="lg" variant="solid">
+              <Surface padding={4} radiusKey="lg" variant="outlined">
                 <Stack gap={2}>
                   <Text variant="body" tone="primary" weight="700">
                     {t('hub.event.title', { defaultValue: 'Has your look changed?' })}
@@ -365,7 +365,7 @@ export function ProfileCompleteScreen() {
               </Surface>
 
               {/* Info note. */}
-              <Surface padding={3} radiusKey="md" variant="solid">
+              <Surface padding={3} radiusKey="md" variant="outlined">
                 <Text variant="caption" tone="secondary">
                   {t('hub.note', {
                     defaultValue:

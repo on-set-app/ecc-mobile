@@ -34,7 +34,7 @@ export function HubAccordion({
   const [open, setOpen] = useState(initiallyOpen);
   const complete = filled >= total;
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Pressable
         onPress={() => setOpen((s) => !s)}
         hitSlop={4}

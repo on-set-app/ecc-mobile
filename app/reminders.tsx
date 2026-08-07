@@ -221,7 +221,7 @@ function RemindersBody({
           >
             {t('reminders.s1', { defaultValue: 'Needs updating now' }).toUpperCase()}
           </Text>
-          <Surface padding={0} radiusKey="lg" variant="solid">
+          <Surface padding={0} radiusKey="lg" variant="outlined">
             {now.map((row, index) => (
               <ReminderRowView
                 key={row.id}
@@ -245,7 +245,7 @@ function RemindersBody({
           >
             {t('reminders.s2', { defaultValue: 'Coming up soon' }).toUpperCase()}
           </Text>
-          <Surface padding={0} radiusKey="lg" variant="solid">
+          <Surface padding={0} radiusKey="lg" variant="outlined">
             {soon.map((row, index) => (
               <ReminderRowView
                 key={row.id}
@@ -291,7 +291,7 @@ function UpToDateSection({ rows }: { rows: ReminderRow[] }) {
         </Text>
       </Pressable>
       {expanded ? (
-        <Surface padding={0} radiusKey="lg" variant="solid">
+        <Surface padding={0} radiusKey="lg" variant="outlined">
           {rows.map((row, index) => (
             <ReminderRowView
               key={row.id}

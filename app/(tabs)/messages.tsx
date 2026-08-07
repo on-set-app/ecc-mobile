@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -9,19 +9,19 @@ import {
   RefreshControl,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   Button,
   DrillInIcon,
   NotificationBell,
+  ScreenShell,
   Segment,
   Stack,
   Surface,
   Tag,
-  type TagTone,
   Text,
+  type TagTone,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -334,7 +334,7 @@ export default function MessagesTab() {
           </View>
         }
         ListEmptyComponent={
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface padding={5} radiusKey="lg" variant="outlined">
             <Stack gap={2} style={{ alignItems: 'center' }}>
               <Text variant="h3" tone="primary" align="center">
                 {t('messaging.empty', {
@@ -363,17 +363,6 @@ export default function MessagesTab() {
         }
       />
     </ScreenShell>
-  );
-}
-
-// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
-// Replaces the glass-era GlassBackdrop gradient wash.
-function ScreenShell({ children }: { children?: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
-    </View>
   );
 }
 
@@ -411,7 +400,7 @@ function ThreadRow({
         name: thread.counterparty.displayName,
       })}
     >
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View>
             <Avatar

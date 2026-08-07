@@ -184,7 +184,7 @@ export default function TalentCreditsScreen() {
               {t('profile.credits.title', { defaultValue: 'Credits' })}
             </Text>
             {load.items.length === 0 ? (
-              <Surface padding={5} radiusKey="lg" variant="solid">
+              <Surface padding={5} radiusKey="lg" variant="outlined">
                 <Text variant="body" tone="primary" align="center">
                   {t('profile.credits.empty', {
                     defaultValue:
@@ -241,7 +241,7 @@ function CreditCard({ credit, lang }: { credit: CreditView; lang: 'en' | 'ar' })
         company: credit.producerCompanyName,
       })}
     >
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <Stack gap={2}>
           <View
             style={{

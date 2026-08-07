@@ -35,7 +35,7 @@ import type { NotificationView } from '@/src/shared/dto/notification';
 // Merged feed for both talent + producer (the API filters by userId server-
 // side). Tapping a row marks it read + deep-links to the row's actionRoute
 // (/applications/:id, /bookings/:id, etc.). The read flip is optimistic so
-// the gold dot disappears immediately.
+// the unread dot disappears immediately.
 //
 // "Mark all as read" lives in the header next to the back button — only
 // renders when there's at least one unread row.
@@ -244,7 +244,7 @@ export default function NotificationsScreen() {
             </Stack>
 
             {load.items.length === 0 ? (
-              <Surface padding={5} radiusKey="lg" variant="solid">
+              <Surface padding={5} radiusKey="lg" variant="outlined">
                 <Stack gap={2} style={{ alignItems: 'center' }}>
                   <Text variant="h3" tone="primary" align="center">
                     {t('notifications.empty', {
@@ -280,7 +280,7 @@ export default function NotificationsScreen() {
 }
 
 // =============================================================================
-// NotificationRow — single feed row. Unread rows carry a gold dot + heavier
+// NotificationRow — single feed row. Unread rows carry an accent dot + heavier
 // title weight so the eye lands on them first.
 // =============================================================================
 function NotificationRow({
@@ -301,7 +301,7 @@ function NotificationRow({
       onPress={onPress}
       hitSlop={4}
       accessibilityRole="button"
-      // The unread state is only conveyed visually (gold dot + weight), so
+      // The unread state is only conveyed visually (accent dot + weight), so
       // surface it to screen readers through the label.
       accessibilityLabel={
         isUnread
@@ -309,7 +309,7 @@ function NotificationRow({
           : undefined
       }
     >
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           {/* Unread dot — only the dot tells the user "new", title weight
               already shifts to 600 below for additional emphasis. */}

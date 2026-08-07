@@ -22,7 +22,7 @@ export function ProfileSections({ profile }: { profile: TalentPublicView }) {
     <Stack gap={5} style={{ paddingHorizontal: space[5] }}>
       {profile.bio ? (
         <Section title={t('profile.sections.about', { defaultValue: 'About' })}>
-          <Surface padding={4} radiusKey="lg" variant="solid">
+          <Surface padding={4} radiusKey="lg" variant="outlined">
             <Text variant="body" tone="primary">
               {profile.bio}
             </Text>

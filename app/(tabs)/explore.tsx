@@ -578,7 +578,7 @@ export default function SearchScreen() {
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface padding={5} radiusKey="lg" variant="outlined">
             <Stack gap={3} style={{ alignItems: 'center' }}>
               <Text variant="h3" tone="primary" align="center">
                 {tab === 'drafts'

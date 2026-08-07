@@ -65,7 +65,7 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
 
   return (
     <Pressable onPress={onPress} hitSlop={4}>
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1, gap: 4, opacity: isClosed ? 0.55 : 1 }}>
             <Text

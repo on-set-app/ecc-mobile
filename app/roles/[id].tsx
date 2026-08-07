@@ -315,7 +315,7 @@ export default function RoleDetailScreen() {
             </View>
           ) : null}
 
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface padding={5} radiusKey="lg" variant="outlined">
             <Text variant="body" tone="primary">
               {role.description}
             </Text>
@@ -342,7 +342,7 @@ export default function RoleDetailScreen() {
             insetInlineEnd: space[5],
           }}
         >
-          <Surface padding={4} radiusKey="lg" variant="solid">
+          <Surface padding={4} radiusKey="lg" variant="outlined">
             <View
               style={{
                 flexDirection: 'row',

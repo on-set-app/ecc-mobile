@@ -289,7 +289,7 @@ export default function LogisticsScreen() {
               >
                 {t('projects.logistics.locationHeader').toUpperCase()}
               </Text>
-              <Surface padding={4} radiusKey="md" variant="solid">
+              <Surface padding={4} radiusKey="md" variant="outlined">
                 <Text variant="body" tone="primary" weight="500">
                   {locationLabel}
                 </Text>

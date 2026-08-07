@@ -30,7 +30,7 @@ export function CreditsPanel({ talentId, credits, total }: CreditsPanelProps) {
   const showAll = total > PANEL_LIMIT;
 
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Stack gap={3}>
         <View
           style={{

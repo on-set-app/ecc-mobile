@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -9,12 +9,13 @@ import {
   ScrollView,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   Button,
   CompletenessAvatar,
+  ScreenShell,
   Stack,
   Surface,
   Text,
@@ -112,17 +113,6 @@ export default function ProfileScreen() {
 // =============================================================================
 // Screen chrome
 // =============================================================================
-
-// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
-// Replaces the glass-era GlassBackdrop gradient wash.
-function ScreenShell({ children }: { children?: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
-    </View>
-  );
-}
 
 // 44px circular settings entry. Inline in the producer header row; floated
 // over the full-bleed talent hero (safe-area aware, trailing edge — `end`
@@ -437,7 +427,7 @@ function ProducerBody({
       </Pressable>
 
       {showDetails ? (
-        <Surface padding={5} radiusKey="lg" variant="solid">
+        <Surface padding={5} radiusKey="lg" variant="outlined">
           <Stack gap={4}>
             {profile.website ? (
               <DetailRow label={t('profile.producer.website')} value={profile.website} />
@@ -522,7 +512,7 @@ function HeroBlock({
 // an optional photoUrl and render the headshot when present, falling back
 // to deep-ink initials over saturated brass when not.
 
-// Small inline gold-emerald dot signaling verified status — fits next to
+// Small inline theme.verified dot signaling verified status — fits next to
 // the meta line without adding a chip. Becomes high-leverage once producer
 // verification ships (see Sprint 2C).
 function VerifiedDot({ label }: { label: string }) {
@@ -574,7 +564,7 @@ function VerificationCard({
   // Pending: show status, not actionable (admin must act).
   if (latest?.status === 'PENDING') {
     return (
-      <Surface padding={4} radiusKey="md" variant="solid">
+      <Surface padding={4} radiusKey="md" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
             <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
@@ -598,7 +588,7 @@ function VerificationCard({
         accessibilityRole="button"
         accessibilityLabel={t('verification.tryAgain')}
       >
-        <Surface padding={4} radiusKey="md" variant="solid">
+        <Surface padding={4} radiusKey="md" variant="outlined">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
             <View style={{ flex: 1 }}>
               <Text variant="caption" tone="danger" weight="600" style={{ letterSpacing: 0.6 }}>
@@ -638,7 +628,7 @@ function VerificationCard({
       accessibilityRole="button"
       accessibilityLabel={t('verification.verifyCta')}
     >
-      <Surface padding={4} radiusKey="md" variant="solid">
+      <Surface padding={4} radiusKey="md" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
             <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>

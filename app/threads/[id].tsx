@@ -79,7 +79,7 @@ type ReasonMode = 'decline' | 'cancel' | null;
 // messages. Mark-as-read fires on focus + when new messages land while
 // the user is looking at them.
 //
-// Sender's bubbles: right-aligned, gold accent. Counterparty bubbles:
+// Sender's bubbles: right-aligned, accent fill. Counterparty bubbles:
 // left-aligned, neutral surface. SYSTEM messages: full-width centered
 // pill with italic text.
 //
@@ -1341,7 +1341,7 @@ function BookingReasonSheet({
           <Surface
             padding={5}
             radiusKey="lg"
-            variant="solid"
+            variant="outlined"
             bordered={false}
             style={{
               borderBottomLeftRadius: 0,
@@ -1459,7 +1459,7 @@ function SendOfferSheet({
           <Surface
             padding={5}
             radiusKey="lg"
-            variant="solid"
+            variant="outlined"
             bordered={false}
             style={{
               borderBottomLeftRadius: 0,

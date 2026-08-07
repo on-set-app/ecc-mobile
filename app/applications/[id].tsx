@@ -49,14 +49,14 @@ import { TapeRequestStatuses, type ApplicationStatus } from '@/src/shared/enums'
 // reads the talent's full preview + cover note, then drives the application
 // through its state machine via the sticky bottom action bar:
 //
-//   SUBMITTED    → [Shortlist (primary, gold)]  [Reject (ghost)]
-//   SHORTLISTED  → [Book talent (primary, gold)] [Reject (ghost)]
+//   SUBMITTED    → [Shortlist (primary)]   [Reject (ghost)]
+//   SHORTLISTED  → [Book talent (primary)] [Reject (ghost)]
 //   BOOKED       → "Booked. Tap to view contract." → /bookings/:id
 //   REJECTED     → "You passed on this candidate." (no actions)
 //   WITHDRAWN    → "Talent withdrew." (no actions)
 //
 // Booking is gated behind a small confirmation sheet so a fat-finger on the
-// gold CTA doesn't accidentally fire a notification + lock the SHORTLISTED
+// primary CTA doesn't accidentally fire a notification + lock the SHORTLISTED
 // app into ISSUED. Producer types an optional note (shoot-date confirmation,
 // pickup details) and confirms.
 // =============================================================================
@@ -404,7 +404,7 @@ export default function ProducerApplicationDetailScreen() {
                   defaultValue: 'Cover note',
                 }).toUpperCase()}
               </Text>
-              <Surface padding={4} radiusKey="lg" variant="solid">
+              <Surface padding={4} radiusKey="lg" variant="outlined">
                 <Text variant="body" tone="primary">
                   {app.note}
                 </Text>
@@ -420,7 +420,7 @@ export default function ProducerApplicationDetailScreen() {
                   defaultValue: 'Attachments',
                 }).toUpperCase()}
               </Text>
-              <Surface padding={4} radiusKey="lg" variant="solid">
+              <Surface padding={4} radiusKey="lg" variant="outlined">
                 <Text variant="body" tone="secondary">
                   {t('applications.attachmentsCount', {
                     defaultValue: '{{count}} files attached',
@@ -540,7 +540,7 @@ function ProducerActionBar({
   if (app.status === 'REJECTED' || app.status === 'WITHDRAWN') {
     return (
       <BarShell>
-        <Surface padding={3} radiusKey="md" variant="solid">
+        <Surface padding={3} radiusKey="md" variant="outlined">
           <Text variant="label" tone="secondary" align="center">
             {app.status === 'REJECTED'
               ? t('applications.rejectedBanner', {
@@ -696,7 +696,7 @@ function BookConfirmSheet({
           <Surface
             padding={5}
             radiusKey="lg"
-            variant="solid"
+            variant="outlined"
             bordered={false}
             style={{
               borderBottomLeftRadius: 0,

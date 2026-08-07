@@ -42,7 +42,7 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
   if (badge.tone === 'clear') {
     if (!showClear) return null;
     return (
-      <Surface padding={4} radiusKey="md" variant="solid">
+      <Surface padding={4} radiusKey="md" variant="outlined">
         <Text variant="bodySm" tone="secondary">
           {t('schedule.notice.clearBody')}
         </Text>
@@ -52,7 +52,7 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
 
   if (badge.tone === 'unchecked') {
     return (
-      <Surface padding={4} radiusKey="md" variant="solid">
+      <Surface padding={4} radiusKey="md" variant="outlined">
         <Stack gap={1}>
           <Text variant="h3">{t('schedule.notice.uncheckedTitle')}</Text>
           <Text variant="bodySm" tone="tertiary">

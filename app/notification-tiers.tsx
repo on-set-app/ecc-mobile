@@ -88,7 +88,7 @@ export default function NotificationTiersScreen() {
             </Stack>
 
             {TIERS.map((tier) => (
-              <Surface key={tier} padding={4} radiusKey="lg" variant="solid">
+              <Surface key={tier} padding={4} radiusKey="lg" variant="outlined">
                 <Stack gap={2}>
                   <View style={{ flexDirection: 'row' }}>
                     <Tag

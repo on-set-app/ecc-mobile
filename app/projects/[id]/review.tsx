@@ -343,7 +343,7 @@ function ReviewSection({
       >
         {title.toUpperCase()}
       </Text>
-      <Surface padding={5} radiusKey="lg" variant="solid">
+      <Surface padding={5} radiusKey="lg" variant="outlined">
         {children}
       </Surface>
     </Stack>

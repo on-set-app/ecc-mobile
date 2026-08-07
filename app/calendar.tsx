@@ -341,7 +341,7 @@ export default function CalendarScreen() {
 
             <MonthLegend />
 
-            <Surface padding={4} radiusKey="md" variant="solid">
+            <Surface padding={4} radiusKey="md" variant="outlined">
               <Stack gap={2}>
                 <Text variant="h3">
                   {rangeMode

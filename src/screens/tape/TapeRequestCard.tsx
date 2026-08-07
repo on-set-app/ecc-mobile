@@ -189,7 +189,7 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
   // ----- Render --------------------------------------------------------------
 
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Stack gap={3}>
         {/* Header: context line + status tag. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>

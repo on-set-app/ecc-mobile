@@ -1,7 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   type ReactElement,
-  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -17,13 +16,13 @@ import {
   RefreshControl,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   Button,
   DrillInIcon,
   NotificationBell,
+  ScreenShell,
   Stack,
   Surface,
   Tag,
@@ -232,7 +231,7 @@ export default function DiscoverScreen() {
             paddingHorizontal: space[5],
           }}
         >
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface padding={5} radiusKey="lg" variant="outlined">
             <Stack gap={3} style={{ alignItems: 'center' }}>
               <Text variant="h3" tone="primary" align="center">
                 {t('discover.locked.title', {
@@ -379,7 +378,7 @@ export default function DiscoverScreen() {
           </Stack>
         }
         ListEmptyComponent={
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface padding={5} radiusKey="lg" variant="outlined">
             <Stack gap={3} style={{ alignItems: 'center' }}>
               <Text variant="h3" tone="primary" align="center">
                 {activeFilterCount(filters) > 0
@@ -431,17 +430,6 @@ export default function DiscoverScreen() {
 }
 
 // =============================================================================
-
-// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
-// Replaces the glass-era GlassBackdrop gradient wash.
-function ScreenShell({ children }: { children?: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
-    </View>
-  );
-}
 
 // Row separator — reproduces the Stack gap={3} spacing the pre-FlatList
 // layout used between cards.
@@ -592,7 +580,7 @@ function TalentRowCard({
         name: row.displayName,
       })}
     >
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <Avatar name={row.displayName} photoUrl={row.primaryPhotoUrl} size={56} />
           <View style={{ flex: 1, gap: 2 }}>

@@ -9,12 +9,12 @@ import { useTheme } from '../theme';
 //   elevated — theme.surface fill, radius 20–22, soft shadow, NO border.
 //   outlined — theme.surface fill, 1px theme.border, radius 12–18, NO shadow.
 //
-// Legacy variant names are kept as aliases so screens keep compiling:
-//   'glass' → elevated (the old Liquid Glass card look, now flat)
-//   'solid' → outlined
+// There is no third family, and no aliases. The Liquid-Glass-era names
+// ('glass', 'solid') were swept in Phase 9 P0 — a variant union with two
+// spellings per family is a variant union nobody can grep.
 // =============================================================================
 
-type SurfaceVariant = 'elevated' | 'outlined' | 'glass' | 'solid';
+type SurfaceVariant = 'elevated' | 'outlined';
 
 interface Props extends ViewProps {
   padding?: keyof typeof space;
@@ -29,17 +29,15 @@ export function Surface({
   padding = 4,
   radiusKey,
   bordered = true,
-  variant = 'glass',
+  variant = 'elevated',
   style,
   children,
   ...rest
 }: Props) {
   const theme = useTheme();
-  const family: 'elevated' | 'outlined' =
-    variant === 'solid' || variant === 'outlined' ? 'outlined' : 'elevated';
-  const r = radius[radiusKey ?? (family === 'elevated' ? 'lg' : 'md')];
+  const r = radius[radiusKey ?? (variant === 'elevated' ? 'lg' : 'md')];
 
-  if (family === 'outlined') {
+  if (variant === 'outlined') {
     return (
       <View
         {...rest}

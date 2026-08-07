@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -8,7 +8,6 @@ import {
   ScrollView,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
@@ -16,6 +15,7 @@ import {
   Button,
   DrillInIcon,
   NotificationBell,
+  ScreenShell,
   Segment,
   Stack,
   Surface,
@@ -76,17 +76,6 @@ export default function BookingsTab() {
     <ScreenShell>
       <ProducerBookingsList />
     </ScreenShell>
-  );
-}
-
-// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
-// Replaces the glass-era GlassBackdrop gradient wash.
-function ScreenShell({ children }: { children?: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
-    </View>
   );
 }
 
@@ -190,7 +179,7 @@ function ProducerBookingsList() {
             <ActivityIndicator color={theme.accent} />
           </View>
         ) : load.status === 'error' ? (
-          <Surface padding={4} radiusKey="md" variant="solid">
+          <Surface padding={4} radiusKey="md" variant="outlined">
             <Stack gap={3} style={{ alignItems: 'center' }}>
               <Text variant="body" tone="primary" align="center">
                 {load.message}
@@ -207,7 +196,7 @@ function ProducerBookingsList() {
             </Stack>
           </Surface>
         ) : load.items.length === 0 ? (
-          <Surface padding={5} radiusKey="lg" variant="solid">
+          <Surface padding={5} radiusKey="lg" variant="outlined">
             <Stack gap={2} style={{ alignItems: 'center' }}>
               <Text variant="h3" tone="primary" align="center">
                 {t(`bookings.emptyForProducer.${folder}`, {
@@ -281,7 +270,7 @@ function BookingRow({
 
   return (
     <Pressable onPress={onPress} hitSlop={4}>
-      <Surface padding={4} radiusKey="lg" variant="solid">
+      <Surface padding={4} radiusKey="lg" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <Avatar
             photoUrl={talent.primaryPhotoUrl}

@@ -249,7 +249,7 @@ export default function HubScreen() {
             <ActivityIndicator color={theme.accent} />
           </View>
         ) : load.status === 'error' ? (
-          <Surface padding={4} radiusKey="md" variant="solid">
+          <Surface padding={4} radiusKey="md" variant="outlined">
             <Stack gap={3} style={{ alignItems: 'center' }}>
               <Text variant="body" align="center">
                 {load.message}

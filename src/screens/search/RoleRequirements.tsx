@@ -95,7 +95,7 @@ export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
   });
 
   return (
-    <Surface padding={5} radiusKey="lg" variant="solid">
+    <Surface padding={5} radiusKey="lg" variant="outlined">
       <Stack gap={4}>
         <Text
           variant="caption"

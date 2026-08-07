@@ -160,7 +160,7 @@ export function DeadlineCard({
 
   if (!deadline) {
     return (
-      <Surface padding={4} radiusKey="md" variant="solid">
+      <Surface padding={4} radiusKey="md" variant="outlined">
         <Stack gap={2}>
           <Text variant="h3">{t('home.deadline.emptyTitle')}</Text>
           <Text variant="bodySm" tone="tertiary">
@@ -181,7 +181,7 @@ export function DeadlineCard({
 
   return (
     <Pressable onPress={() => onPress(deadline.roleId)} hitSlop={4}>
-      <Surface padding={4} radiusKey="md" variant="solid">
+      <Surface padding={4} radiusKey="md" variant="outlined">
         <Stack gap={2}>
           <View
             style={{
@@ -223,7 +223,7 @@ export function InvitationCard({
 }) {
   return (
     <Pressable onPress={() => onPress(invitation)} hitSlop={4}>
-      <Surface padding={4} radiusKey="md" variant="solid">
+      <Surface padding={4} radiusKey="md" variant="outlined">
         <View
           style={{
             flexDirection: 'row',
@@ -253,7 +253,7 @@ export function InvitationCard({
 export function InvitationsEmpty({ onBrowse }: { onBrowse: () => void }) {
   const { t } = useTranslation();
   return (
-    <Surface padding={4} radiusKey="md" variant="solid">
+    <Surface padding={4} radiusKey="md" variant="outlined">
       <Stack gap={2}>
         <Text variant="h3">{t('home.invites.emptyTitle')}</Text>
         <Text variant="bodySm" tone="tertiary">
@@ -299,7 +299,7 @@ export function CounterGrid({ tiles }: { tiles: CounterTile[] }) {
     >
       {tiles.map((tile) => {
         const body = (
-          <Surface padding={4} radiusKey="md" variant="solid">
+          <Surface padding={4} radiusKey="md" variant="outlined">
             <Stack gap={1}>
               <Text variant="displayLg">{String(tile.value)}</Text>
               <Text variant="bodySm" tone="tertiary">

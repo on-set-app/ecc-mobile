@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -9,12 +9,13 @@ import {
   ScrollView,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
   NotificationBell,
   ProjectStatusBadge,
+  ScreenShell,
   Stack,
   Surface,
   Text,
@@ -78,17 +79,6 @@ export default function ProjectsTab() {
           titles. RTL-safe via I18nManager.isRTL switch on left/right. */}
       <NewProjectFab onPress={onCreate} />
     </ScreenShell>
-  );
-}
-
-// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
-// Replaces the glass-era GlassBackdrop gradient wash.
-function ScreenShell({ children }: { children?: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
-    </View>
   );
 }
 
@@ -258,7 +248,7 @@ function ProjectListItem({ project }: { project: ProjectView }) {
     .filter(Boolean)
     .join(' · ');
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Stack gap={2}>
         <View
           style={{
@@ -284,7 +274,7 @@ function ProjectListItem({ project }: { project: ProjectView }) {
 function EmptyState({ onCreate }: { onCreate: () => void }) {
   const { t } = useTranslation();
   return (
-    <Surface padding={5} radiusKey="lg" variant="solid">
+    <Surface padding={5} radiusKey="lg" variant="outlined">
       <Stack gap={3} style={{ alignItems: 'center' }}>
         <Text variant="h2" tone="primary" weight="700" align="center">
           {t('projects.empty.title')}

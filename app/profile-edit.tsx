@@ -576,10 +576,10 @@ function ExpandableCard({
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(initiallyOpen);
-  // Surface uses variant="solid" — flat ON-SET card inside the form's
+  // Surface uses variant="outlined" — flat ON-SET card inside the form's
   // ScrollView.
   return (
-    <Surface padding={4} radiusKey="lg" variant="solid">
+    <Surface padding={4} radiusKey="lg" variant="outlined">
       <Pressable onPress={() => setOpen((s) => !s)} hitSlop={4}>
         <View
           style={{
