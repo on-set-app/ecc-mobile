@@ -63,6 +63,14 @@ export class ApiError extends Error {
     public readonly code: string | undefined,
     message: string,
     public readonly detail?: string,
+    /**
+     * Structured detail the server attached to the failure — e.g. the
+     * bookings blocking a project close. The server has always sent this;
+     * the client threw it away until Phase 9 needed to name what was in the
+     * way instead of saying "something is". Untyped here on purpose: each
+     * call site narrows the shape it knows how to render.
+     */
+    public readonly params?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -84,6 +92,7 @@ type ErrorEnvelope = {
   status?: number;
   title?: string;
   detail?: string;
+  params?: Record<string, unknown>;
 };
 
 let pendingRefresh: Promise<TokenPair | null> | null = null;
@@ -152,6 +161,7 @@ export async function apiRequest<T>(
       env.code,
       env.title ?? `Request failed (${response.status})`,
       env.detail,
+      env.params,
     );
   }
 

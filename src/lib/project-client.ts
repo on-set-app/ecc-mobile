@@ -10,6 +10,8 @@ import { apiRequest } from './api';
 // Producer-side project SDK. Admin endpoints stay off the mobile client —
 // moderation will live on a future admin web console / CLI.
 
+export { PROJECT_ERROR_CODES, type ProjectErrorCode } from './project-error-codes';
+
 export function createProject(input: CreateProjectInput): Promise<ProjectView> {
   return apiRequest<ProjectView>('/projects', { method: 'POST', body: input });
 }
@@ -65,4 +67,20 @@ export function reopenApplications(
     `/projects/${encodeURIComponent(id)}/reopen-applications`,
     { method: 'POST', body: input },
   );
+}
+
+/**
+ * ON-SET Phase 9 — wrap a published project.
+ *
+ * Close never cancels a booking. If any is ISSUED or ACCEPTED the server
+ * refuses with 409 PROJECT_HAS_LIVE_BOOKINGS and names them in the error's
+ * `params`; run that through `parseLiveBookingBlockers` to render the list.
+ * Other errors:
+ *   - 409 PROJECT_INVALID_TRANSITION → the project is not PUBLISHED
+ *   - 404                            → not the caller's project
+ */
+export function closeProject(id: string): Promise<ProjectView> {
+  return apiRequest<ProjectView>(`/projects/${encodeURIComponent(id)}/close`, {
+    method: 'POST',
+  });
 }

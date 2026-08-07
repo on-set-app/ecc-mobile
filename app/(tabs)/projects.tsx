@@ -1,8 +1,9 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Alert,
   I18nManager,
   Pressable,
   RefreshControl,
@@ -16,14 +17,24 @@ import {
   NotificationBell,
   ProjectStatusBadge,
   ScreenShell,
+  Segment,
   Stack,
   Surface,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { listOwnProjects } from '@/src/lib/project-client';
+import { parseCloseBlockers, unnamedBlockerCount } from '@/src/lib/close-blockers';
+import { closeProject, listOwnProjects } from '@/src/lib/project-client';
+import {
+  DEFAULT_PROJECT_SEGMENT,
+  isClosable,
+  partitionProjects,
+  PROJECT_SEGMENTS,
+  type ProjectSegment,
+} from '@/src/lib/project-segments';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
@@ -134,8 +145,11 @@ function ProjectsList({
   accent: string;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
+  const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
+  const [closingId, setClosingId] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -164,6 +178,64 @@ function ProjectsList({
     await refresh();
     setRefreshing(false);
   }, [refresh]);
+
+  const projects = load.status === 'ready' ? load.projects : null;
+  const shelves = useMemo(() => partitionProjects(projects ?? []), [projects]);
+
+  // Close is a two-step: confirm, then handle the server's refusal by NAMING
+  // the bookings in the way. A bare "couldn't close" would leave the producer
+  // guessing which of a dozen bookings to deal with.
+  const onClose = useCallback(
+    (project: ProjectView) => {
+      Alert.alert(
+        t('projects.close.confirmTitle'),
+        t('projects.close.confirmBody', { title: project.title }),
+        [
+          { text: t('common.cancel'), style: 'cancel' },
+          {
+            text: t('projects.close.confirmCta'),
+            style: 'destructive',
+            onPress: async () => {
+              setClosingId(project.id);
+              try {
+                await closeProject(project.id);
+                await refresh();
+                // Land the producer where the project just went, so the
+                // card does not appear to have vanished.
+                setSegment('finished');
+                toast.showSuccess(t('projects.close.done'));
+              } catch (err) {
+                const blockers = parseCloseBlockers(err);
+                if (blockers) {
+                  const extra = unnamedBlockerCount(blockers);
+                  const lines = blockers.named.map((b) =>
+                    t('projects.close.blockerLine', {
+                      talent: b.talentDisplayName,
+                      role: b.roleTitle,
+                    }),
+                  );
+                  if (extra > 0) {
+                    lines.push(t('projects.close.blockerMore', { count: extra }));
+                  }
+                  Alert.alert(
+                    t('projects.close.blockedTitle', { count: blockers.total }),
+                    `${t('projects.close.blockedBody')}\n\n${lines.join('\n')}`,
+                  );
+                } else {
+                  toast.showError(
+                    err instanceof ApiError ? err.message : t('common.errorGeneric'),
+                  );
+                }
+              } finally {
+                setClosingId(null);
+              }
+            },
+          },
+        ],
+      );
+    },
+    [refresh, t, toast],
+  );
 
   if (load.status === 'loading') {
     return (
@@ -224,12 +296,32 @@ function ProjectsList({
         {load.projects.length === 0 ? (
           <EmptyState onCreate={onCreate} />
         ) : (
-          <Stack gap={3}>
-            {load.projects.map((p) => (
-              <Pressable key={p.id} onPress={() => onOpen(p.id)}>
-                <ProjectListItem project={p} />
-              </Pressable>
-            ))}
+          <Stack gap={4}>
+            {/* Counts live on the tabs so an empty shelf reads as "nothing
+                here yet" rather than "the list failed to load". */}
+            <Segment
+              value={segment}
+              onChange={setSegment}
+              options={PROJECT_SEGMENTS.map((key) => ({
+                value: key,
+                label: `${t(`projects.segments.${key}`)} ${shelves[key].length}`,
+              }))}
+            />
+            {shelves[segment].length === 0 ? (
+              <SegmentEmpty segment={segment} />
+            ) : (
+              <Stack gap={3}>
+                {shelves[segment].map((p) => (
+                  <Pressable key={p.id} onPress={() => onOpen(p.id)}>
+                    <ProjectListItem
+                      project={p}
+                      onClose={isClosable(p) ? () => onClose(p) : undefined}
+                      closing={closingId === p.id}
+                    />
+                  </Pressable>
+                ))}
+              </Stack>
+            )}
           </Stack>
         )}
       </Stack>
@@ -237,7 +329,30 @@ function ProjectsList({
   );
 }
 
-function ProjectListItem({ project }: { project: ProjectView }) {
+// A shelf with nothing on it. Distinct from the whole-dashboard empty state
+// above: that one sells posting a first project, this one just says the
+// producer has nothing at this stage right now.
+function SegmentEmpty({ segment }: { segment: ProjectSegment }) {
+  const { t } = useTranslation();
+  return (
+    <Surface padding={5} radiusKey="lg" variant="outlined">
+      <Text variant="body" tone="secondary" align="center">
+        {t(`projects.segmentEmpty.${segment}`)}
+      </Text>
+    </Surface>
+  );
+}
+
+function ProjectListItem({
+  project,
+  onClose,
+  closing = false,
+}: {
+  project: ProjectView;
+  /** Omitted when the project is not closable — the server enforces this too. */
+  onClose?: () => void;
+  closing?: boolean;
+}) {
   const { t } = useTranslation();
   const meta = [
     project.city ? `${project.city}, ${project.governorate}` : project.governorate,
@@ -266,6 +381,19 @@ function ProjectListItem({ project }: { project: ProjectView }) {
         <Text variant="caption" tone="secondary" numberOfLines={1}>
           {meta}
         </Text>
+        {onClose ? (
+          // Secondary, and never the whole card's tap target — the card
+          // opens the project; wrapping it is a deliberate, separate press.
+          <View style={{ alignSelf: 'flex-start', paddingTop: space[1] }}>
+            <Button
+              label={closing ? t('projects.close.working') : t('projects.close.cta')}
+              variant="ghost"
+              size="sm"
+              disabled={closing}
+              onPress={onClose}
+            />
+          </View>
+        ) : null}
       </Stack>
     </Surface>
   );

@@ -1009,6 +1009,38 @@
       "success_many": "{{count}} دور بقوا بيستقبلوا تقديمات تاني.",
       "success_other": "{{count}} دور بقوا بيستقبلوا تقديمات تاني.",
       "error": "ماقدرناش نفتح التقديم تاني. جرّب تاني."
+    },
+    "segments": {
+      "live": "شغّالة",
+      "drafts": "مسودات",
+      "finished": "خلصت"
+    },
+    "segmentEmpty": {
+      "live": "مفيش إعلانات كاستنج شغّالة دلوقتي.",
+      "drafts": "مفيش حاجة تحت التجهيز. ابدأ مشروع وهيظهر هنا.",
+      "finished": "المشاريع اللي بتخلّصها هتلاقيها هنا."
+    },
+    "close": {
+      "cta": "إنهاء",
+      "working": "بننهي…",
+      "confirmTitle": "تنهي المشروع ده؟",
+      "confirmBody": "«{{title}}» هينتقل لـ«خلصت». أدواره هتبطّل تستقبل تقديمات وأي طلبات تصوير ذاتي مفتوحة هتتلغي.",
+      "confirmCta": "إنهاء",
+      "done": "المشروع خلص.",
+      "blockedTitle_zero": "مفيش حجوزات شغّالة",
+      "blockedTitle_one": "فيه حجز لسه شغّال",
+      "blockedTitle_two": "فيه حجزين لسه شغّالين",
+      "blockedTitle_few": "فيه {{count}} حجوزات لسه شغّالة",
+      "blockedTitle_many": "فيه {{count}} حجز لسه شغّال",
+      "blockedTitle_other": "فيه {{count}} حجوزات لسه شغّالة",
+      "blockedBody": "ألغيها أو خلّصها الأول — في ناس حاجزة الأيام دي عشانك.",
+      "blockerLine": "· {{talent}} — {{role}}",
+      "blockerMore_zero": "· ومفيش غيرهم",
+      "blockerMore_one": "· وواحد كمان",
+      "blockerMore_two": "· واتنين كمان",
+      "blockerMore_few": "· و{{count}} كمان",
+      "blockerMore_many": "· و{{count}} كمان",
+      "blockerMore_other": "· و{{count}} كمان"
     }
   },
   "applications": {

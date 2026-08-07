@@ -963,6 +963,30 @@
       "success_one": "1 role is accepting applications again.",
       "success_other": "{{count}} roles are accepting applications again.",
       "error": "Could not reopen applications. Try again."
+    },
+    "segments": {
+      "live": "Live",
+      "drafts": "Drafts",
+      "finished": "Finished"
+    },
+    "segmentEmpty": {
+      "live": "No casting calls are out right now.",
+      "drafts": "Nothing in the works. Start a project and it lands here.",
+      "finished": "Projects you wrap show up here."
+    },
+    "close": {
+      "cta": "Wrap up",
+      "working": "Wrapping…",
+      "confirmTitle": "Wrap up this project?",
+      "confirmBody": "“{{title}}” moves to Finished. Its roles stop taking applications and any open self-tape requests are cancelled.",
+      "confirmCta": "Wrap up",
+      "done": "Project wrapped.",
+      "blockedTitle_one": "1 booking is still live",
+      "blockedTitle_other": "{{count}} bookings are still live",
+      "blockedBody": "Cancel or complete these before wrapping up — talent has these days held for you.",
+      "blockerLine": "· {{talent}} — {{role}}",
+      "blockerMore_one": "· and 1 more",
+      "blockerMore_other": "· and {{count}} more"
     }
   },
   "applications": {
