@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
+  DateField,
   DateRangeField,
   ProgressBar,
   Stack,
@@ -55,6 +56,9 @@ interface FormState {
   // Zod's .datetime() accepts this shape — no conversion needed.
   shootStart: string | null;
   shootEnd: string | null;
+  // ON-SET Phase 7 — when applications stop being accepted. Optional; null
+  // means the casting call stays open until the producer closes it.
+  applyDeadline: string | null;
 }
 
 export default function LogisticsScreen() {
@@ -64,7 +68,11 @@ export default function LogisticsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [form, setForm] = useState<FormState>({ shootStart: null, shootEnd: null });
+  const [form, setForm] = useState<FormState>({
+    shootStart: null,
+    shootEnd: null,
+    applyDeadline: null,
+  });
   const [submitting, setSubmitting] = useState(false);
   const hasLoadedRef = useRef(false);
   const toast = useToast();
@@ -80,6 +88,7 @@ export default function LogisticsScreen() {
         setForm({
           shootStart: project.shootStart,
           shootEnd: project.shootEnd,
+          applyDeadline: project.applyDeadline,
         });
         hasLoadedRef.current = true;
       }
@@ -105,6 +114,7 @@ export default function LogisticsScreen() {
     const patch = {
       shootStart: form.shootStart ?? null,
       shootEnd: form.shootEnd ?? null,
+      applyDeadline: form.applyDeadline ?? null,
     };
     const parsed = UpdateProjectInput.safeParse(patch);
     if (!parsed.success) {
@@ -243,10 +253,26 @@ export default function LogisticsScreen() {
                 start={form.shootStart}
                 end={form.shootEnd}
                 onChange={({ start, end }) =>
-                  setForm({ shootStart: start, shootEnd: end })
+                  setForm((p) => ({ ...p, shootStart: start, shootEnd: end }))
                 }
                 placeholder={t('common.pickRange')}
                 helper={t('projects.logistics.datesHint')}
+              />
+              {/* ON-SET Phase 7. Optional on purpose: a producer who does
+                  not know when they will stop reading applications should
+                  not be forced to invent a date. Bounded above by
+                  shootStart — applications closing after the shoot has
+                  begun is not a state anyone wants. The past-date check
+                  runs at submit, not here, so a draft can sit for weeks
+                  without the form fighting the producer over a stale date. */}
+              <DateField
+                label={t('projects.logistics.applyDeadlineLabel')}
+                helper={t('projects.logistics.applyDeadlineHint')}
+                value={form.applyDeadline}
+                onChange={(iso) => setForm((p) => ({ ...p, applyDeadline: iso }))}
+                minDate={new Date()}
+                maxDate={form.shootStart ? new Date(form.shootStart) : undefined}
+                placeholder={t('common.pickDate')}
               />
             </Stack>
 

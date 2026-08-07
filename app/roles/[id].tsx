@@ -27,8 +27,13 @@ import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, color, radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { applyToRole } from '@/src/lib/application-client';
+import { deadlineStateOf, matchTierOf } from '@/src/lib/discover-chips';
+import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
+import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { safeBack } from '@/src/lib/safe-back';
-import { getOpenRole } from '@/src/lib/discovery-client';
+import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
+import { RoleRequirements } from '@/src/screens/search/RoleRequirements';
+import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 // =============================================================================
@@ -66,6 +71,13 @@ export default function RoleDetailScreen() {
   const toast = useToast();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
+  // ON-SET Phase 7: the trust card is fetched separately rather than
+  // widened into DiscoverRoleProducer. Embedding six trust fields in the
+  // feed row would ship them on every card of an infinite scroll where
+  // none of them render; one extra request on a screen the user
+  // deliberately opened is the cheaper trade.
+  const [producer, setProducer] = useState<ProducerPublicProfile | null>(null);
+  const [saving, setSaving] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -83,6 +95,11 @@ export default function RoleDetailScreen() {
       const role = await getOpenRole(id);
       setLoad({ status: 'ready', role });
       hasLoadedRef.current = true;
+      // Best-effort: a producer profile that fails to load hides the trust
+      // card. It must never block the role the talent came here to read.
+      void getProducerPublicProfile(role.project.producer.id)
+        .then(setProducer)
+        .catch(() => setProducer(null));
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
@@ -97,6 +114,36 @@ export default function RoleDetailScreen() {
       void refresh();
     }, [refresh]),
   );
+
+  /**
+   * Optimistic bookmark toggle — the label flips before the request lands
+   * and reverts with a toast if the server disagrees. A save that waits on
+   * a round-trip reads as a dead button.
+   */
+  const onToggleSave = async () => {
+    if (load.status !== 'ready' || saving) return;
+    const next = !load.role.savedByMe;
+    setSaving(true);
+    setLoad((prev) =>
+      prev.status === 'ready'
+        ? { ...prev, role: { ...prev.role, savedByMe: next } }
+        : prev,
+    );
+    try {
+      await (next ? saveRole(load.role.id) : unsaveRole(load.role.id));
+    } catch (err) {
+      setLoad((prev) =>
+        prev.status === 'ready'
+          ? { ...prev, role: { ...prev.role, savedByMe: !next } }
+          : prev,
+      );
+      toast.showError(
+        err instanceof ApiError ? err.message : t('search.saved.error'),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const onSubmit = async () => {
     if (!id || submitting) return;
@@ -169,6 +216,8 @@ export default function RoleDetailScreen() {
 
   const { role } = load;
   const project = role.project;
+  const matchTier = matchTierOf(role.matchPct);
+  const deadline = deadlineStateOf(project.applyDeadline);
   // The discovery endpoint already filters to PUBLISHED + open, so any
   // role we successfully fetched here IS open. We keep the variable as
   // documentation for the sticky-CTA branch — and as a defensive check
@@ -234,11 +283,37 @@ export default function RoleDetailScreen() {
             </Text>
           </Stack>
 
+          {/* Match + deadline chips. Chip order is the reading order of
+              the decision: is this for me, then how long have I got. */}
+          {matchTier !== 'NONE' || deadline?.urgent || deadline?.expired ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+              {matchTier === 'STRONG' ? (
+                <Tag label={t('search.match.strong')} tone="success" />
+              ) : matchTier === 'GOOD' ? (
+                <Tag label={t('search.match.good')} tone="accent" />
+              ) : null}
+              {deadline?.expired ? (
+                <Tag label={t('search.deadline.closing')} tone="warning" />
+              ) : deadline?.urgent ? (
+                <Tag
+                  label={t('search.deadline.daysLeft', { count: deadline.days })}
+                  tone="warning"
+                />
+              ) : null}
+            </View>
+          ) : null}
+
           <Surface padding={5} radiusKey="lg" variant="solid">
             <Text variant="body" tone="primary">
               {role.description}
             </Text>
           </Surface>
+
+          <RoleRequirements role={role} lang={lang} />
+
+          {/* Renders nothing when the platform has verified nothing about
+              this producer — an empty trust card reads as a finding. */}
+          {producer ? <ProducerTrustCard profile={producer} lang={lang} /> : null}
         </Stack>
       </ScrollView>
 
@@ -290,15 +365,32 @@ export default function RoleDetailScreen() {
             bottom: space[5],
             insetInlineStart: space[5],
             insetInlineEnd: space[5],
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space[3],
           }}
         >
+          {/* Save sits beside Apply, not inside a menu. "Not right now, but
+              don't lose it" is a real answer to a casting call, and burying
+              it makes the only visible answer "apply or leave". */}
           <Button
-            label={t('applications.applyCta')}
-            variant="primary"
+            label={
+              role.savedByMe ? t('search.saved.savedCta') : t('search.saved.saveCta')
+            }
+            variant="secondary"
             size="lg"
-            fullWidth
-            onPress={() => setSheetOpen(true)}
+            disabled={saving}
+            onPress={() => void onToggleSave()}
           />
+          <View style={{ flex: 1 }}>
+            <Button
+              label={t('applications.applyCta')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => setSheetOpen(true)}
+            />
+          </View>
         </View>
       ) : null}
 

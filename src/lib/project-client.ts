@@ -2,6 +2,7 @@ import type {
   CreateProjectInput,
   ListMyProjectsQuery,
   ProjectView,
+  ReopenApplicationsInput,
   UpdateProjectInput,
 } from '../shared/dto/project';
 import { apiRequest } from './api';
@@ -44,4 +45,24 @@ export function submitProject(id: string): Promise<ProjectView> {
   return apiRequest<ProjectView>(`/projects/${encodeURIComponent(id)}/submit`, {
     method: 'POST',
   });
+}
+
+/**
+ * ON-SET Phase 7 — bring back the roles the apply-deadline sweep closed.
+ *
+ * A separate call rather than a PATCH because PATCH is DRAFT-only
+ * server-side, and extending a deadline is by definition something you do
+ * to a live casting call. Errors:
+ *   - 409 PROJECT_DEADLINE_PASSED     → the new date is not in the future
+ *   - 409 PROJECT_NOTHING_TO_REOPEN   → nothing was closed by the deadline
+ *   - 409 PROJECT_INVALID_TRANSITION  → project is not PUBLISHED
+ */
+export function reopenApplications(
+  id: string,
+  input: ReopenApplicationsInput,
+): Promise<ProjectView> {
+  return apiRequest<ProjectView>(
+    `/projects/${encodeURIComponent(id)}/reopen-applications`,
+    { method: 'POST', body: input },
+  );
 }

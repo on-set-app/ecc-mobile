@@ -6,10 +6,18 @@ import type {
 import { apiRequest } from './api';
 
 // =============================================================================
-// Discovery client SDK (Sprint 5).
+// Discovery client SDK.
 // -----------------------------------------------------------------------------
 // Talent-only: requires a TALENT access token. The backend gate
 // (@Roles('TALENT') on DiscoveryController) enforces this server-side.
+//
+// ⚠️ Query strings are built field by field from an explicit Partial, never
+// derived from the DTO schema. `DiscoverRolesQuery.sort` carries a
+// `.default('MATCH')`, and this tree runs zod v4 where `.partial()`
+// PRESERVES defaults (backend runs v3, where it does not). Deriving a
+// request shape from the schema here would silently inject `sort=MATCH`
+// into calls that meant to leave it unset. Same landmine that has bitten
+// this codebase twice; the manual builder below is the fix.
 // =============================================================================
 
 /**
@@ -23,17 +31,58 @@ export function getOpenRole(id: string): Promise<DiscoverRoleView> {
   );
 }
 
-export function listOpenRoles(
-  query: Partial<DiscoverRolesQuery> = {},
-): Promise<DiscoverRolesResult> {
+function buildQuery(query: Partial<DiscoverRolesQuery>): string {
   const search = new URLSearchParams();
   if (query.category) search.set('category', query.category);
   if (query.gender) search.set('gender', query.gender);
   if (query.governorate) search.set('governorate', query.governorate);
+  if (query.q) search.set('q', query.q);
+  if (query.payStatus) search.set('payStatus', query.payStatus);
+  if (query.projectType) search.set('projectType', query.projectType);
+  if (query.sort) search.set('sort', query.sort);
   if (query.cursor) search.set('cursor', query.cursor);
   search.set('limit', String(query.limit ?? 20));
+  return search.toString();
+}
+
+export function listOpenRoles(
+  query: Partial<DiscoverRolesQuery> = {},
+): Promise<DiscoverRolesResult> {
   return apiRequest<DiscoverRolesResult>(
-    `/discover/roles?${search.toString()}`,
+    `/discover/roles?${buildQuery(query)}`,
     { method: 'GET' },
   );
+}
+
+/**
+ * ON-SET Phase 7 — the talent's saved casting calls, newest save first.
+ *
+ * Unlike the feed this includes roles that have since closed, each carrying
+ * a non-null `closedAt`. Render those as closed rather than filtering them
+ * out: a saved item that disappears without explanation reads as a bug.
+ */
+export function listSavedRoles(
+  query: Pick<Partial<DiscoverRolesQuery>, 'cursor' | 'limit'> = {},
+): Promise<DiscoverRolesResult> {
+  return apiRequest<DiscoverRolesResult>(
+    `/discover/saved?${buildQuery(query)}`,
+    { method: 'GET' },
+  );
+}
+
+/**
+ * Save a role to drafts. Idempotent server-side — a double tap is not an
+ * error. 404 if the role is no longer open.
+ */
+export function saveRole(id: string): Promise<void> {
+  return apiRequest<void>(`/discover/roles/${encodeURIComponent(id)}/save`, {
+    method: 'POST',
+  });
+}
+
+/** Remove a role from drafts. Idempotent, and works on closed roles. */
+export function unsaveRole(id: string): Promise<void> {
+  return apiRequest<void>(`/discover/roles/${encodeURIComponent(id)}/save`, {
+    method: 'DELETE',
+  });
 }

@@ -47,13 +47,21 @@ export default function TabLayout() {
           RTL via I18nManager.isRTL so we don't reverse manually here.
           The non-active tab is hidden by setting tabBarItemStyle.display
           rather than unmounted, so direct deep-links keep working. */}
+      {/* ON-SET Phase 7: the talent feed is now Search — role-fit ranking,
+          free text, filters, drafts. The ROUTE stays `explore` on purpose:
+          persisted Notification.actionRoute values point at /(tabs)/explore
+          and renaming the file would break every one of them. Phase 8 owns
+          the nav restructure together with the deep-link aliases that make
+          the rename safe. */}
       <Tabs.Screen
         name="explore"
         options={{
-          title: t('tabs.explore'),
-          tabBarAccessibilityLabel: t('tabs.explore'),
+          title: t('tabs.search'),
+          tabBarAccessibilityLabel: t('tabs.search'),
           tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
-          tabBarIcon: ({ color }) => <IconSymbol size={24} name="paperplane.fill" color={color} />,
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={24} name="magnifyingglass" color={color} />
+          ),
         }}
       />
       <Tabs.Screen

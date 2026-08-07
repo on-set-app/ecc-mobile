@@ -184,8 +184,17 @@ export const ProjectTypeValues = [
 ] as const;
 export type ProjectType = (typeof ProjectTypeValues)[number];
 
-export const PayStatusValues = ['PAID', 'UNPAID', 'DEFERRED'] as const;
+// ON-SET Phase 7 adds BARTER (goods/services in lieu of cash). Every rule
+// that keys off "is this paid" tests `!== 'PAID'`, so BARTER inherits the
+// correct behaviour: payAmountEgp must be null.
+export const PayStatusValues = ['PAID', 'UNPAID', 'DEFERRED', 'BARTER'] as const;
 export type PayStatus = (typeof PayStatusValues)[number];
+
+// ON-SET Phase 7 — discover feed ordering. MATCH ranks by role fit, NEWEST
+// is the chronological feed. There is deliberately no pay-ordered option:
+// the platform does not sell position.
+export const DiscoverSortValues = ['MATCH', 'NEWEST'] as const;
+export type DiscoverSort = (typeof DiscoverSortValues)[number];
 
 // Application enums (Sprint 4). Mirror backend src/shared/enums.
 export const ApplicationStatusValues = [
@@ -256,6 +265,8 @@ export const NotificationTypeValues = [
   // ON-SET Phase 6: a human reviewer decided an identity / licence check.
   'VERIFICATION_APPROVED',
   'VERIFICATION_REJECTED',
+  // ON-SET Phase 7: a role the talent saved to drafts closes today.
+  'SAVED_ROLE_DEADLINE',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -278,6 +289,7 @@ export const NotificationTypes = {
   TapeCancelled: 'TAPE_CANCELLED',
   VerificationApproved: 'VERIFICATION_APPROVED',
   VerificationRejected: 'VERIFICATION_REJECTED',
+  SavedRoleDeadline: 'SAVED_ROLE_DEADLINE',
 } as const satisfies Record<string, NotificationType>;
 
 export const NotificationSubjectTypeValues = [
@@ -288,6 +300,8 @@ export const NotificationSubjectTypeValues = [
   'invitation',
   // ON-SET Phase 6 — identity / licence review decision.
   'verification',
+  // ON-SET Phase 7 — a saved casting call (deep-links to the role detail).
+  'role',
 ] as const;
 export type NotificationSubjectType = (typeof NotificationSubjectTypeValues)[number];
 

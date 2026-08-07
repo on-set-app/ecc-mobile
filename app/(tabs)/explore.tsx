@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -7,83 +7,146 @@ import {
   type ListRenderItemInfo,
   Pressable,
   RefreshControl,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import {
-  Avatar,
   Button,
-  DrillInIcon,
+  Chip,
   NotificationBell,
+  Segment,
   Stack,
   Surface,
-  Tag,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
-import { rangeSeparator } from '@/src/i18n/glyphs';
+import { cairoFontByWeight, radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { listOpenRoles } from '@/src/lib/discovery-client';
+import {
+  listOpenRoles,
+  listSavedRoles,
+  saveRole,
+  unsaveRole,
+} from '@/src/lib/discovery-client';
+import { RoleCard } from '@/src/screens/search/RoleCard';
+import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
+import type { DiscoverSort } from '@/src/shared/enums';
 
 // =============================================================================
-// Talent discovery feed (Sprint 5).
+// Talent Search tab (ON-SET Phase 7).
 // -----------------------------------------------------------------------------
-// Replaces the "Discovery, soon" placeholder. Renders the talent's open-role
-// feed (PUBLISHED projects, role.closedAt = null), newest first. Pull-to-
-// refresh + tap-to-detail. The detail screen at /roles/[id] takes the
-// projectId via route param so the talent can apply without producer-only
-// access to the full project endpoint.
+// Was the chronological "Explore" feed. Now: role-fit ranking with a
+// Best match / Newest toggle, free-text search, a filter sheet, bookmark
+// toggles, and a Drafts segment.
+//
+// The route file is still `explore.tsx` on purpose. Persisted
+// `Notification.actionRoute` values point at /(tabs)/explore, and renaming
+// the file would break every one of them. Phase 8 owns the nav restructure
+// (Home / Tapes / Search / Chat / Me) together with the deep-link aliases
+// that make the rename safe — they are the same change and belong in the
+// same phase. Only the visible label moves now.
 // =============================================================================
 
-// Cursor pagination — first page seeds the feed, onEndReached appends.
 const PAGE_SIZE = 20;
-// FlatList virtualization tuning — start paginating well before the user
-// hits the bottom, and keep the mounted window small.
 const END_REACHED_THRESHOLD = 0.4;
 const INITIAL_NUM_TO_RENDER = 8;
 const WINDOW_SIZE = 7;
+/**
+ * How long to wait after the last keystroke before searching. Long enough
+ * that typing "commercial" is one request rather than ten; short enough
+ * that it still feels like the list is reacting to you.
+ */
+const SEARCH_DEBOUNCE_MS = 400;
+/** The server rejects anything shorter, so don't spend a request on it. */
+const SEARCH_MIN_LENGTH = 2;
+
+type Tab = 'open' | 'drafts';
 
 type Load =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; items: DiscoverRoleView[]; nextCursor: string | null };
+  | {
+      status: 'ready';
+      items: DiscoverRoleView[];
+      nextCursor: string | null;
+      truncated: boolean;
+    };
 
-export default function ExploreScreen() {
+export default function SearchScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
+  const toast = useToast();
+
+  const [tab, setTab] = useState<Tab>('open');
+  const [sort, setSort] = useState<DiscoverSort>('MATCH');
+  const [queryText, setQueryText] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
+  const [filters, setFilters] = useState<RoleFilters>({});
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
-  // Synchronous in-flight guard for pagination — useState read in
-  // onEndReached is subject to stale closures, so the lock lives in a ref.
+  // Synchronous in-flight guard — useState read inside onEndReached is
+  // subject to stale closures, so the lock lives in a ref.
   const loadingMoreRef = useRef(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * Monotonic request id. Every fetch stamps it and drops its own result if
+   * a newer one started meanwhile — without this, a slow request for "act"
+   * can land after a fast one for "actor" and repaint the stale list.
+   */
+  const requestSeq = useRef(0);
+
+  const filterCount = Object.values(filters).filter((v) => v !== undefined).length;
+
+  const fetchPage = useCallback(
+    (cursor?: string) => {
+      if (tab === 'drafts') {
+        return listSavedRoles({ limit: PAGE_SIZE, cursor });
+      }
+      return listOpenRoles({
+        limit: PAGE_SIZE,
+        cursor,
+        sort,
+        ...(appliedQuery.length >= SEARCH_MIN_LENGTH ? { q: appliedQuery } : {}),
+        ...filters,
+      });
+    },
+    [tab, sort, appliedQuery, filters],
+  );
 
   const refresh = useCallback(async () => {
+    const seq = ++requestSeq.current;
     try {
-      const result = await listOpenRoles({ limit: PAGE_SIZE });
+      const result = await fetchPage();
+      if (seq !== requestSeq.current) return;
       setLoad({
         status: 'ready',
         items: result.items,
         nextCursor: result.nextCursor,
+        truncated: result.truncated,
       });
       hasLoadedRef.current = true;
     } catch (err) {
-      // First-load error → show error state. Subsequent errors during
-      // pull-to-refresh keep the existing data and silently fail (the
-      // ActivityIndicator hides; the user can pull again).
+      if (seq !== requestSeq.current) return;
+      // First-load errors surface; later ones keep the list on screen and
+      // let the user pull again.
       if (!hasLoadedRef.current) {
         const message = err instanceof ApiError ? err.message : t('explore.errorLoad');
         setLoad({ status: 'error', message });
       }
     }
-  }, [t]);
+  }, [fetchPage, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -105,35 +168,93 @@ export default function ExploreScreen() {
     setLoadingMore(true);
     const cursor = load.nextCursor;
     try {
-      const result = await listOpenRoles({ cursor, limit: PAGE_SIZE });
+      const result = await fetchPage(cursor);
       setLoad((prev) => {
         // Drop the page if a refresh replaced the list while in flight.
         if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
-        // Append + dedupe by id — a refresh racing a page fetch (or a role
-        // shifting pages as new ones publish) must not double-render.
+        // Append + dedupe by id: a refresh racing a page fetch, or a role
+        // shifting position as new ones publish, must not double-render.
         const seen = new Set(prev.items.map((item) => item.id));
         return {
           status: 'ready',
-          items: [
-            ...prev.items,
-            ...result.items.filter((item) => !seen.has(item.id)),
-          ],
+          items: [...prev.items, ...result.items.filter((i) => !seen.has(i.id))],
           nextCursor: result.nextCursor,
+          truncated: result.truncated,
         };
       });
     } catch {
-      // Silent — user can pull-to-refresh to recover.
+      // Silent — pull-to-refresh recovers.
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load]);
+  }, [load, fetchPage]);
 
-  const renderRoleRow = useCallback(
+  /** Re-run the query from scratch after any control changes. */
+  const restart = useCallback(() => {
+    hasLoadedRef.current = false;
+    setLoad({ status: 'loading' });
+  }, []);
+
+  const onChangeQuery = (value: string) => {
+    setQueryText(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      const trimmed = value.trim();
+      // Clearing the box must reset the feed, so an empty string is a real
+      // state change even though it never reaches the server as `q`.
+      if (trimmed.length >= SEARCH_MIN_LENGTH || trimmed.length === 0) {
+        setAppliedQuery(trimmed);
+        restart();
+      }
+    }, SEARCH_DEBOUNCE_MS);
+  };
+
+  /**
+   * Optimistic bookmark toggle. The list repaints before the request lands
+   * — a bookmark that waits on a round-trip feels broken — and reverts with
+   * a toast if the server disagrees.
+   */
+  const onToggleSave = useCallback(
+    async (role: DiscoverRoleView) => {
+      const next = !role.savedByMe;
+      setLoad((prev) =>
+        prev.status === 'ready'
+          ? {
+              ...prev,
+              items: prev.items.map((i) =>
+                i.id === role.id ? { ...i, savedByMe: next } : i,
+              ),
+            }
+          : prev,
+      );
+      try {
+        await (next ? saveRole(role.id) : unsaveRole(role.id));
+      } catch (err) {
+        setLoad((prev) =>
+          prev.status === 'ready'
+            ? {
+                ...prev,
+                items: prev.items.map((i) =>
+                  i.id === role.id ? { ...i, savedByMe: !next } : i,
+                ),
+              }
+            : prev,
+        );
+        toast.showError(
+          err instanceof ApiError ? err.message : t('search.saved.error'),
+        );
+      }
+    },
+    [toast, t],
+  );
+
+  const renderRow = useCallback(
     ({ item }: ListRenderItemInfo<DiscoverRoleView>) => (
-      <DiscoverRoleCard
+      <RoleCard
         role={item}
         lang={lang}
+        onToggleSave={onToggleSave}
         onPress={() =>
           router.push({
             pathname: '/roles/[id]',
@@ -142,7 +263,143 @@ export default function ExploreScreen() {
         }
       />
     ),
-    [lang, router],
+    [lang, router, onToggleSave],
+  );
+
+  const header = useMemo(
+    () => (
+      <Stack gap={4} style={{ marginBottom: space[4] }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: space[3],
+          }}
+        >
+          <Stack gap={2} style={{ flex: 1 }}>
+            <Text variant="display" tone="primary">
+              {t('search.title')}
+            </Text>
+            <Text variant="body" tone="secondary">
+              {t('search.subtitle')}
+            </Text>
+          </Stack>
+          <View style={{ paddingTop: space[2] }}>
+            <NotificationBell />
+          </View>
+        </View>
+
+        <Segment
+          options={[
+            { value: 'open', label: t('search.tabs.open') },
+            { value: 'drafts', label: t('search.tabs.drafts') },
+          ]}
+          value={tab}
+          onChange={(v) => {
+            setTab(v as Tab);
+            restart();
+          }}
+        />
+
+        {tab === 'open' ? (
+          <Stack gap={3}>
+            <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space[2],
+                  backgroundColor: theme.surface,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  borderRadius: radius.pill,
+                  paddingHorizontal: space[4],
+                  height: 44,
+                }}
+              >
+                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+                  <Path
+                    d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
+                    stroke={theme.text.tertiary}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                  />
+                </Svg>
+                <TextInput
+                  value={queryText}
+                  onChangeText={onChangeQuery}
+                  placeholder={t('search.placeholder')}
+                  placeholderTextColor={theme.text.tertiary}
+                  returnKeyType="search"
+                  autoCorrect={false}
+                  style={{
+                    flex: 1,
+                    color: theme.text.primary,
+                    fontFamily: cairoFontByWeight['400'],
+                    fontSize: typography.scale.body.size,
+                    // Cairo's tall line box clips inside a fixed-height
+                    // pill without an explicit padding reset.
+                    paddingVertical: 0,
+                  }}
+                  accessibilityLabel={t('search.placeholder')}
+                />
+              </View>
+              <Pressable
+                onPress={() => setFiltersOpen(true)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('search.filters.title')}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: radius.pill,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: filterCount > 0 ? theme.accent : theme.surface,
+                  borderWidth: 1,
+                  borderColor: filterCount > 0 ? theme.accent : theme.border,
+                }}
+              >
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                  <Path
+                    d="M3 5h18M6 12h12M10 19h4"
+                    stroke={filterCount > 0 ? theme.accentContrast : theme.text.secondary}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                  />
+                </Svg>
+              </Pressable>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
+              <Chip
+                label={t('search.sort.match')}
+                selected={sort === 'MATCH'}
+                size="sm"
+                onPress={() => {
+                  if (sort === 'MATCH') return;
+                  setSort('MATCH');
+                  restart();
+                }}
+              />
+              <Chip
+                label={t('search.sort.newest')}
+                selected={sort === 'NEWEST'}
+                size="sm"
+                onPress={() => {
+                  if (sort === 'NEWEST') return;
+                  setSort('NEWEST');
+                  restart();
+                }}
+              />
+            </View>
+          </Stack>
+        ) : null}
+      </Stack>
+    ),
+    [t, tab, sort, queryText, filterCount, theme, restart],
   );
 
   if (load.status === 'loading' || load.status === 'idle') {
@@ -188,12 +445,16 @@ export default function ExploreScreen() {
     );
   }
 
+  const isFiltered =
+    tab === 'open' && (filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH);
+
   return (
     <ScreenShell>
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
-        renderItem={renderRoleRow}
+        renderItem={renderRow}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: space[5],
           paddingTop: space[3],
@@ -211,71 +472,76 @@ export default function ExploreScreen() {
         initialNumToRender={INITIAL_NUM_TO_RENDER}
         windowSize={WINDOW_SIZE}
         ItemSeparatorComponent={RowGap}
-        ListHeaderComponent={
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: space[3],
-              marginBottom: space[5],
-            }}
-          >
-            <Stack gap={2} style={{ flex: 1 }}>
-              <Text variant="display" tone="primary">
-                {t('explore.title')}
-              </Text>
-              <Text variant="body" tone="secondary">
-                {t('explore.subtitle')}
-              </Text>
-            </Stack>
-            <View style={{ paddingTop: space[2] }}>
-              <NotificationBell />
-            </View>
-          </View>
-        }
+        ListHeaderComponent={header}
         ListEmptyComponent={
           <Surface padding={5} radiusKey="lg" variant="solid">
             <Stack gap={3} style={{ alignItems: 'center' }}>
               <Text variant="h3" tone="primary" align="center">
-                {t('explore.empty')}
+                {tab === 'drafts'
+                  ? t('search.emptyDrafts')
+                  : isFiltered
+                    ? t('search.emptyFiltered')
+                    : t('explore.empty')}
               </Text>
               <Text variant="body" tone="secondary" align="center">
-                {t('explore.emptyHint', {
-                  defaultValue:
-                    'New casting calls land here as producers publish them.',
-                })}
+                {tab === 'drafts'
+                  ? t('search.emptyDraftsHint')
+                  : isFiltered
+                    ? t('search.emptyFilteredHint')
+                    : t('explore.emptyHint')}
               </Text>
-              <Button
-                label={t('explore.emptyRefresh', { defaultValue: 'Refresh' })}
-                variant="primary"
-                size="md"
-                onPress={() => {
-                  // Reset the first-load flag so a failed refetch surfaces
-                  // the error state (with its retry) instead of a spinner
-                  // that never resolves.
-                  hasLoadedRef.current = false;
-                  setLoad({ status: 'loading' });
-                  void refresh();
-                }}
-              />
+              {isFiltered ? (
+                <Button
+                  label={t('search.clearFilters')}
+                  variant="secondary"
+                  size="md"
+                  onPress={() => {
+                    setFilters({});
+                    setQueryText('');
+                    setAppliedQuery('');
+                    restart();
+                  }}
+                />
+              ) : null}
             </Stack>
           </Surface>
         }
         ListFooterComponent={
-          loadingMore ? (
-            <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
-              <ActivityIndicator color={theme.accent} />
-            </View>
-          ) : null
+          <>
+            {loadingMore ? (
+              <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
+                <ActivityIndicator color={theme.accent} />
+              </View>
+            ) : null}
+            {/* Best match ranks within a bounded window. Saying so beats
+                letting the end of the window read as the end of the feed —
+                there ARE older open roles, they just weren't scored. */}
+            {!loadingMore && load.truncated && !load.nextCursor ? (
+              <View style={{ paddingVertical: space[5], paddingHorizontal: space[2] }}>
+                <Text variant="caption" tone="tertiary" align="center">
+                  {t('search.truncated')}
+                </Text>
+              </View>
+            ) : null}
+          </>
         }
+      />
+
+      <RoleFilterSheet
+        visible={filtersOpen}
+        initial={filters}
+        onCancel={() => setFiltersOpen(false)}
+        onApply={(next) => {
+          setFiltersOpen(false);
+          setFilters(next);
+          restart();
+        }}
       />
     </ScreenShell>
   );
 }
 
 // ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
-// Replaces the glass-era GlassBackdrop gradient wash.
 function ScreenShell({ children }: { children?: ReactNode }) {
   const theme = useTheme();
   return (
@@ -285,194 +551,6 @@ function ScreenShell({ children }: { children?: ReactNode }) {
   );
 }
 
-// Row separator — reproduces the Stack gap={3} spacing the pre-FlatList
-// layout used between cards.
 function RowGap() {
   return <View style={{ height: space[3] }} />;
-}
-
-// =============================================================================
-// DiscoverRoleCard — single feed row.
-// Visually mirrors the Sprint 3 ProjectStatusBadge / role-row pattern: gold
-// pay pill on PAID roles, neutral pill otherwise; meta row with category /
-// gender / age range / location separated by '·'; small project-context
-// caption above the role title so the talent reads "FILM in CAIRO" before
-// the role's own headline.
-// =============================================================================
-function DiscoverRoleCard({
-  role,
-  lang,
-  onPress,
-}: {
-  role: DiscoverRoleView;
-  lang: 'en' | 'ar';
-  onPress: () => void;
-}) {
-  const { t } = useTranslation();
-  const theme = useTheme(lang);
-  const router = useRouter();
-  const ageRange =
-    role.ageMin !== null && role.ageMax !== null
-      ? `${role.ageMin}–${role.ageMax}`
-      : null;
-  const meta = [
-    t(`projects.role.categoryOptions.${role.category}`, {
-      defaultValue: role.category,
-    }),
-    role.gender
-      ? t(`projects.role.genderOptions.${role.gender}`, {
-          defaultValue: role.gender,
-        })
-      : null,
-    ageRange,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const projectCaption = [
-    t(`projects.types.${role.project.type}`, { defaultValue: role.project.type }),
-    `${role.project.city}, ${role.project.governorate}`,
-  ].join(' · ');
-
-  const producer = role.project.producer;
-
-  return (
-    <Pressable onPress={onPress} hitSlop={4}>
-      <Surface padding={4} radiusKey="lg" variant="solid">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text
-              variant="caption"
-              tone="tertiary"
-              weight="600"
-              style={{ letterSpacing: 0.6 }}
-              numberOfLines={1}
-            >
-              {projectCaption.toUpperCase()}
-            </Text>
-            {/* Producer + verified-trust signal — the entire row is
-                tappable to drill into the producer's public profile
-                (Productions panel). The chevron is the affordance. */}
-            <Pressable
-              onPress={(e) => {
-                // RN's responder system grants control to the deepest
-                // Pressable, so the outer card's role-detail nav doesn't
-                // also fire. stopPropagation kept for parity with web.
-                e.stopPropagation?.();
-                router.push({
-                  pathname: '/profiles/producer/[id]',
-                  params: { id: producer.id },
-                } as never);
-              }}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={t('profile.openProducerProfile', {
-                defaultValue: 'View {{company}}',
-                company: producer.companyName,
-              })}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space[2],
-                marginTop: 2,
-                marginBottom: 2,
-              }}
-            >
-              {/* Producer logo placeholder — initials disc until logo
-                  upload lands. Backstage / Casting Networks both surface
-                  the company logo on listings; the brass-initials disc
-                  makes the producer feel real even pre-upload. */}
-              <Avatar name={producer.companyName} size={28} />
-              <Text
-                variant="caption"
-                tone="secondary"
-                weight="600"
-                numberOfLines={1}
-                style={{ flexShrink: 1 }}
-              >
-                {producer.companyName}
-              </Text>
-              {producer.verified ? (
-                <Tag label={t('explore.verified', { defaultValue: 'Verified' })} tone="success" />
-              ) : null}
-              <DrillInIcon direction="forward" size={12} tone="accent" />
-            </Pressable>
-            <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
-              {role.title}
-            </Text>
-            <Text variant="caption" tone="secondary" numberOfLines={1}>
-              {meta}
-            </Text>
-            {/* Pay + project shoot-window row */}
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: space[2],
-                marginTop: 4,
-                alignItems: 'center',
-              }}
-            >
-              {role.payStatus === 'PAID' ? (
-                <Tag
-                  label={
-                    role.payAmountEgp !== null
-                      ? new Intl.NumberFormat('en-EG', {
-                          style: 'currency',
-                          currency: 'EGP',
-                          maximumFractionDigits: 0,
-                        }).format(role.payAmountEgp)
-                      : 'PAID'
-                  }
-                  tone="accent"
-                />
-              ) : (
-                <Tag
-                  label={t(`projects.role.payStatus.${role.payStatus}`, {
-                    defaultValue: role.payStatus,
-                  })}
-                />
-              )}
-              {role.project.shootStart || role.project.shootEnd ? (
-                <Tag
-                  label={formatShootWindow(
-                    role.project.shootStart,
-                    role.project.shootEnd,
-                    lang,
-                  )}
-                />
-              ) : null}
-            </View>
-          </View>
-          <DrillInIcon direction="forward" size={24} />
-        </View>
-      </Surface>
-    </Pressable>
-  );
-}
-
-// PayPill / NeutralPill removed — replaced by the universal `<Tag>` design
-// primitive (src/design/components/Tag.tsx), which solves the Cairo-line-
-// height-vs-pill-centering issue once for the whole app.
-
-function formatShootWindow(
-  start: string | null,
-  end: string | null,
-  lang: 'en' | 'ar',
-): string {
-  const arrow = rangeSeparator(lang);
-  const fmt = (iso: string) => {
-    const ymd = iso.slice(0, 10);
-    const [y, m, d] = ymd.split('-').map(Number);
-    if (!y || !m || !d) return ymd;
-    const date = new Date(Date.UTC(y, m - 1, d));
-    return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    });
-  };
-  if (start && end) return `${fmt(start)} ${arrow} ${fmt(end)}`;
-  if (start) return `${fmt(start)} ${arrow}`;
-  if (end) return `${arrow} ${fmt(end)}`;
-  return '';
 }

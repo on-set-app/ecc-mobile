@@ -26,6 +26,7 @@ import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import { safeBack } from '@/src/lib/safe-back';
+import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
@@ -294,6 +295,13 @@ export default function ProjectDetailScreen() {
               </Stack>
             </Surface>
           ) : null}
+
+          {/* ON-SET Phase 7 — renders only when the apply-deadline sweep
+              actually closed roles on this project. */}
+          <ReopenApplicationsCard
+            project={project}
+            onReopened={(updated) => setLoad({ status: 'ready', project: updated })}
+          />
 
           {/* DRAFT explicit checklist (P2.3, Airbnb pattern).
               Replaces the previous progress bar with tappable rows that

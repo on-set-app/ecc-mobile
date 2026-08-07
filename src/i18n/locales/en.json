@@ -641,7 +641,8 @@
     "applications": "Apps",
     "messages": "Chat",
     "bookings": "Bookings",
-    "tapes": "Tapes"
+    "tapes": "Tapes",
+    "search": "Search"
   },
   "explore": {
     "title": "Open castings",
@@ -795,7 +796,9 @@
         "shootDates": "Shoot end must be on or after shoot start.",
         "dateFormat": "Date format must be YYYY-MM-DD.",
         "save": "Couldn't save the schedule. Try again."
-      }
+      },
+      "applyDeadlineLabel": "Application deadline",
+      "applyDeadlineHint": "Optional. Applications close automatically on this date. Leave empty to keep the call open until you close it yourself."
     },
     "roles": {
       "title": "Who are you casting?",
@@ -874,14 +877,15 @@
       "payStatusLabel": "Pay status",
       "payStatus": {
         "PAID": "Paid",
-        "UNPAID": "Unpaid",
-        "DEFERRED": "Deferred"
+        "UNPAID": "Volunteer",
+        "DEFERRED": "Deferred",
+        "BARTER": "Barter"
       },
       "payAmountLabel": "Amount (EGP)",
       "payAmountHelper": "Total per person.",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "What you're looking for: appearance, experience, anything that matters.",
-      "unpaidPill": "Unpaid",
+      "unpaidPill": "Volunteer",
       "deferredPill": "Deferred",
       "paidPill": "{{amount}} EGP",
       "headcountInline": "{{count}} people",
@@ -945,6 +949,17 @@
         "alreadySubmitted": "This project has already been submitted.",
         "missingDates": "Set shoot dates before submitting."
       }
+    },
+    "reopen": {
+      "label": "Applications closed",
+      "body_one": "1 role stopped accepting applications when your deadline passed. Pick a new date to reopen it.",
+      "body_other": "{{count}} roles stopped accepting applications when your deadline passed. Pick a new date to reopen them.",
+      "newDeadlineLabel": "New deadline",
+      "newDeadlineHint": "Must be in the future, and on or before your shoot start.",
+      "cta": "Reopen applications",
+      "success_one": "1 role is accepting applications again.",
+      "success_other": "{{count}} roles are accepting applications again.",
+      "error": "Could not reopen applications. Try again."
     }
   },
   "applications": {
@@ -1226,7 +1241,7 @@
     "shootDates": "Shoot: {{start}} – {{end}}",
     "payAmount": "{{amount}} EGP",
     "payStatus": {
-      "unpaid": "Unpaid role",
+      "unpaid": "Volunteer role",
       "deferred": "Deferred payment"
     },
     "accept": "Accept offer",
@@ -1342,6 +1357,20 @@
     "errors": {
       "title": "Role unavailable",
       "body": "This role may have closed or been withdrawn. Check Explore for open roles."
+    },
+    "req": {
+      "title": "The details",
+      "lookingFor": "Looking for",
+      "location": "Location",
+      "shootWindow": "Shoot dates",
+      "compensation": "Compensation",
+      "perPerson": "per person",
+      "applyBefore": "Apply before",
+      "slots": "Casting",
+      "slotsCount_one": "1 person",
+      "slotsCount_other": "{{count}} people",
+      "ageFrom": "{{age}} and up",
+      "ageUpTo": "up to {{age}}"
     }
   },
   "talent": {
@@ -1664,6 +1693,53 @@
     "answeredNo": "You said you weren't paid on time",
     "errors": {
       "failed": "We couldn't record your answer. Try again."
+    }
+  },
+  "search": {
+    "title": "Find work",
+    "subtitle": "Casting calls ranked by how well they fit your profile.",
+    "placeholder": "Search roles, projects…",
+    "tabs": {
+      "open": "Open calls",
+      "drafts": "Drafts"
+    },
+    "sort": {
+      "match": "Best match",
+      "newest": "Newest"
+    },
+    "match": {
+      "strong": "Strong match",
+      "good": "Good match"
+    },
+    "deadline": {
+      "daysLeft_one": "1 day left",
+      "daysLeft_other": "{{count}} days left",
+      "closing": "Closing now"
+    },
+    "closed": "Closed",
+    "saved": {
+      "add": "Save to drafts",
+      "remove": "Remove from drafts",
+      "saveCta": "Save",
+      "savedCta": "Saved",
+      "error": "Could not update your drafts. Try again."
+    },
+    "truncated": "That's the end of your best matches. Switch to Newest to see older calls.",
+    "emptyDrafts": "No saved calls yet",
+    "emptyDraftsHint": "Tap the bookmark on any casting call to keep it here. We'll remind you before it closes.",
+    "emptyFiltered": "Nothing matches those filters",
+    "emptyFilteredHint": "Try widening the search or clearing a filter or two.",
+    "clearFilters": "Clear filters",
+    "filters": {
+      "title": "Filters",
+      "closeA11y": "Close filters",
+      "reset": "Reset",
+      "showResults": "Show results",
+      "category": "Category",
+      "projectType": "Project type",
+      "pay": "Compensation",
+      "gender": "Gender",
+      "governorate": "Governorate"
     }
   }
 }
