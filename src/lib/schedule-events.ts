@@ -75,15 +75,25 @@ export interface ScheduleSources {
   blockedDays: readonly string[];
 }
 
-/** Statuses that make a booking a real commitment. Mirrors ConflictService. */
+/**
+ * Statuses that put a shoot on the calendar.
+ *
+ * The server's conflict check counts ACCEPTED only, because a finished job
+ * cannot clash with anything — it is in the past. The calendar adds COMPLETED
+ * so the months behind you are not blank, which changes nothing about what
+ * warns: a past window can never overlap a future candidate.
+ */
 const COMMITTED_BOOKING_STATUSES = new Set(['ACCEPTED', 'COMPLETED']);
 
-/** Application statuses still in play. A rejected call is not a plan. */
-const LIVE_APPLICATION_STATUSES = new Set([
-  'SUBMITTED',
-  'VIEWED',
-  'SHORTLISTED',
-]);
+/**
+ * Application statuses still in play, from ApplicationStatusValues. A rejected
+ * or withdrawn call is not a plan.
+ *
+ * BOOKED is excluded on purpose rather than forgotten: once an application
+ * becomes a booking, the booking carries the day, and counting both would
+ * draw two dots for one job.
+ */
+const LIVE_APPLICATION_STATUSES = new Set(['SUBMITTED', 'SHORTLISTED']);
 
 /**
  * The days a project window covers, in platform time.

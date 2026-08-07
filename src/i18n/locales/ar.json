@@ -1903,12 +1903,12 @@
       "booked": "يتعارض مع {{title}}، {{when}}",
       "blocked": "أنت محدد {{when}} إنك مش متاح",
       "anotherJob": "شغل تاني",
-      "more_zero": "{{label}} +{{n}}",
-      "more_one": "{{label}} +{{n}}",
-      "more_two": "{{label}} +{{n}}",
-      "more_few": "{{label}} +{{n}}",
-      "more_many": "{{label}} +{{n}}",
-      "more_other": "{{label}} +{{n}}"
+      "more_zero": "{{label}} +{{count}}",
+      "more_one": "{{label}} +{{count}}",
+      "more_two": "{{label}} +{{count}}",
+      "more_few": "{{label}} +{{count}}",
+      "more_many": "{{label}} +{{count}}",
+      "more_other": "{{label}} +{{count}}"
     },
     "title": "أجندتي",
     "prevMonth": "الشهر اللي فات",

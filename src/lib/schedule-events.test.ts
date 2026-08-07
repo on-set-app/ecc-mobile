@@ -135,6 +135,14 @@ describe('buildScheduleIndex — applications', () => {
     );
     expect(index.size).toBe(0);
   });
+
+  it('ignores a BOOKED application — its booking already carries the day', () => {
+    // Counting both would draw two dots for one job.
+    const index = buildScheduleIndex(
+      sources({ applications: [application('BOOKED', '2026-09-20T09:00:00Z')] }),
+    );
+    expect(index.size).toBe(0);
+  });
 });
 
 describe('buildScheduleIndex — deadlines and blocked days', () => {

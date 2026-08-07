@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -68,7 +68,6 @@ export default function HubScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
-  const hasLoadedRef = useRef(false);
 
   const fetchHub = useCallback(async () => {
     try {
@@ -86,8 +85,6 @@ export default function HubScreen() {
         status: 'error',
         message: err instanceof ApiError ? err.message : t('common.errorGeneric'),
       });
-    } finally {
-      hasLoadedRef.current = true;
     }
   }, [router, t]);
 
@@ -247,7 +244,7 @@ export default function HubScreen() {
           </View>
         </View>
 
-        {load.status === 'loading' && !hasLoadedRef.current ? (
+        {load.status === 'loading' ? (
           <View style={{ paddingVertical: space[10], alignItems: 'center' }}>
             <ActivityIndicator color={theme.accent} />
           </View>

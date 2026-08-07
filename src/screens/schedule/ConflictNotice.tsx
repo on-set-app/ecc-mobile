@@ -75,7 +75,12 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
     >
       <Stack gap={2}>
         <Text variant="h3" style={{ color: theme.warningInk }}>
-          {t('schedule.notice.clashTitle', { count: items.length })}
+          {/* An empty list violates the contract (CONFLICT implies at least
+              one item), but "clashes with 0 things" is a worse way to say so
+              than the unnumbered phrasing. */}
+          {items.length === 0
+            ? t('schedule.conflict.generic')
+            : t('schedule.notice.clashTitle', { count: items.length })}
         </Text>
         <Stack gap={1}>
           {items.map((item, i) => (

@@ -180,18 +180,6 @@ export default function SearchScreen() {
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
 
-  // Deep-link into a segment: `/(tabs)/explore?tab=drafts` from the Hub's
-  // Drafts counter. Applied on focus and then cleared, because a tab screen
-  // stays mounted — a param left in place would drag the user back to Drafts
-  // every time they returned to Search, overriding the segment they chose.
-  useFocusEffect(
-    useCallback(() => {
-      if (tabParam !== 'drafts' && tabParam !== 'open') return;
-      setTab(tabParam);
-      router.setParams({ tab: '' });
-    }, [tabParam, router]),
-  );
-
   // Fires on focus, and once per `restart()`. Nothing else.
   //
   // reloadKey is read here purely so exhaustive-deps sees a real use. It IS
@@ -250,6 +238,26 @@ export default function SearchScreen() {
     setLoad({ status: 'loading' });
     setReloadKey((k) => k + 1);
   }, []);
+
+  // Deep-link into a segment: `/(tabs)/explore?tab=drafts` from the Hub's
+  // Drafts counter.
+  //
+  // Applied on focus and then cleared: a tab screen stays mounted, and a param
+  // left in place would drag the user back to Drafts every time they returned
+  // to Search, overriding the segment they picked by hand.
+  //
+  // `restart()` is not optional here. Switching the segment by hand does
+  // setTab + restart together; setting the tab alone would show the Drafts
+  // segment over the open-roles list, because the focus refresh above closes
+  // over the tab value from before this update.
+  useFocusEffect(
+    useCallback(() => {
+      if (tabParam !== 'drafts' && tabParam !== 'open') return;
+      setTab(tabParam);
+      router.setParams({ tab: '' });
+      restart();
+    }, [tabParam, router, restart]),
+  );
 
   const onChangeQuery = useCallback(
     (value: string) => {

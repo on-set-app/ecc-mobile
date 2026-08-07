@@ -59,6 +59,9 @@ import { MonthGrid, MonthLegend } from '@/src/screens/schedule/MonthGrid';
 /** How many months of blocked days to fetch around the visible one. */
 const PREFETCH_MONTHS = 1;
 
+/** How far back the month stepper will go. Past months are read-only. */
+const MONTHS_OF_HISTORY = 12;
+
 export default function CalendarScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
@@ -68,6 +71,12 @@ export default function CalendarScreen() {
 
   const today = useMemo(() => todayCalendarDay(), []);
   const horizon = useMemo(() => horizonDay(today), [today]);
+  // Blocking is future-only, but looking is not: finished shoots are on this
+  // calendar and a year of history is worth being able to scroll back to.
+  const earliestMonth = useMemo(
+    () => addMonths(startOfMonth(today), -MONTHS_OF_HISTORY),
+    [today],
+  );
 
   const [anchor, setAnchor] = useState(() => startOfMonth(today));
   const [subjects, setSubjects] = useState<ScheduleSources>({
@@ -158,18 +167,19 @@ export default function CalendarScreen() {
     }
   }, []);
 
+  // The subject lists are small per talent and are fetched once. The blocked
+  // days are fetched per visible window — that set is unbounded in principle
+  // and the API requires an explicit range.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      await Promise.all([loadSubjects(), loadBlocked(anchor)]);
+      await loadSubjects();
       if (!cancelled) setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-    // Only on mount: month changes are handled by the effect below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadSubjects]);
 
   useEffect(() => {
     void loadBlocked(anchor);
@@ -293,7 +303,7 @@ export default function CalendarScreen() {
             >
               <Pressable
                 onPress={() => setAnchor((prev) => addMonths(prev, -1))}
-                disabled={anchor <= startOfMonth(today)}
+                disabled={anchor <= earliestMonth}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={t('schedule.prevMonth')}

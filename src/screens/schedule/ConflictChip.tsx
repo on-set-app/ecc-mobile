@@ -67,7 +67,14 @@ export function ConflictChip({
 
   return (
     <Tag
-      label={count > 1 ? t('schedule.conflict.more', { label, n: count - 1 }) : label}
+      label={
+        count > 1
+          ? // `count` by name, not `n`: i18next selects the plural form from a
+            // variable called exactly `count`. Under any other name the lookup
+            // misses every `_one`/`_other` key and renders the key path itself.
+            t('schedule.conflict.more', { label, count: count - 1 })
+          : label
+      }
       tone="warning"
       size={size}
     />

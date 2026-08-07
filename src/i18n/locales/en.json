@@ -1802,8 +1802,8 @@
       "booked": "Clashes with {{title}}, {{when}}",
       "blocked": "You marked {{when}} unavailable",
       "anotherJob": "another job",
-      "more_one": "{{label}} +{{n}} more",
-      "more_other": "{{label}} +{{n}} more"
+      "more_one": "{{label}} +{{count}} more",
+      "more_other": "{{label}} +{{count}} more"
     },
     "title": "My calendar",
     "prevMonth": "Previous month",
