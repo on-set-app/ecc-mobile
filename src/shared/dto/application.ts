@@ -31,6 +31,10 @@ export type ApplicantSort = (typeof ApplicantSortValues)[number];
 
 export const ListProjectApplicationsQuery = z.object({
   folder: z.enum(['to_review', 'shortlist', 'booked', 'no']).optional(),
+  // ON-SET Phase 9 — narrow to one role. The dashboard's per-role rows
+  // ("3 new · 2 with tapes") land here; a row that opened the whole
+  // project's applicants would make its own numbers unfindable.
+  roleId: z.string().trim().min(1).optional(),
   // ON-SET Phase 6 — anti-pay-to-win ordering. TRUST (the server default)
   // ranks by identity verification, then self-tape, then oldest-first.
   // NEWEST restores the pre-Phase-6 recency order.

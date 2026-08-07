@@ -27,7 +27,11 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { parseCloseBlockers, unnamedBlockerCount } from '@/src/lib/close-blockers';
-import { closeProject, listOwnProjects } from '@/src/lib/project-client';
+import {
+  closeProject,
+  listOwnProjects,
+  listOwnProjectStats,
+} from '@/src/lib/project-client';
 import {
   DEFAULT_PROJECT_SEGMENT,
   isClosable,
@@ -35,6 +39,14 @@ import {
   PROJECT_SEGMENTS,
   type ProjectSegment,
 } from '@/src/lib/project-segments';
+import {
+  hasAnyCount,
+  indexStats,
+  statsByProjectId,
+  toCardCounters,
+  type CardCounters,
+  type StatsIndex,
+} from '@/src/lib/project-stats';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
@@ -150,12 +162,20 @@ function ProjectsList({
   const [refreshing, setRefreshing] = useState(false);
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
   const [closingId, setClosingId] = useState<string | null>(null);
+  const [stats, setStats] = useState<StatsIndex | null>(null);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
-      const projects = await listOwnProjects();
+      // Counts are decoration on a list that must render without them. The
+      // list is awaited; the stats settle alongside and a failure there
+      // leaves the cards countless rather than taking the screen down.
+      const [projects, statRows] = await Promise.all([
+        listOwnProjects(),
+        listOwnProjectStats().catch(() => null),
+      ]);
       setLoad({ status: 'ready', projects });
+      if (statRows) setStats(indexStats(statRows));
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -315,6 +335,7 @@ function ProjectsList({
                   <Pressable key={p.id} onPress={() => onOpen(p.id)}>
                     <ProjectListItem
                       project={p}
+                      counters={toCardCounters(statsByProjectId(stats, p.id))}
                       onClose={isClosable(p) ? () => onClose(p) : undefined}
                       closing={closingId === p.id}
                     />
@@ -345,15 +366,18 @@ function SegmentEmpty({ segment }: { segment: ProjectSegment }) {
 
 function ProjectListItem({
   project,
+  counters,
   onClose,
   closing = false,
 }: {
   project: ProjectView;
+  counters: CardCounters;
   /** Omitted when the project is not closable — the server enforces this too. */
   onClose?: () => void;
   closing?: boolean;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const meta = [
     project.city ? `${project.city}, ${project.governorate}` : project.governorate,
     project.roles.length === 0
@@ -376,11 +400,38 @@ function ProjectListItem({
           <Text variant="h3" tone="primary" weight="600" numberOfLines={1} style={{ flex: 1 }}>
             {project.title}
           </Text>
+          {counters.newCount > 0 ? (
+            // Unseen applicants are the one number worth interrupting for —
+            // a badge, beside the status, not buried in the meta line.
+            <View
+              style={{
+                minWidth: 22,
+                paddingHorizontal: space[2],
+                paddingVertical: 2,
+                borderRadius: 11,
+                backgroundColor: theme.accent,
+              }}
+              accessibilityLabel={t('projects.counts.newA11y', { count: counters.newCount })}
+            >
+              <Text variant="caption" tone="onAccent" weight="700" align="center">
+                {counters.newCount}
+              </Text>
+            </View>
+          ) : null}
           <ProjectStatusBadge status={project.status} />
         </View>
         <Text variant="caption" tone="secondary" numberOfLines={1}>
           {meta}
         </Text>
+        {hasAnyCount(counters) ? (
+          <Text variant="caption" tone="tertiary" numberOfLines={1}>
+            {[
+              t('projects.counts.applied', { count: counters.applied }),
+              t('projects.counts.shortlisted', { count: counters.shortlisted }),
+              t('projects.counts.booked', { count: counters.booked }),
+            ].join(' · ')}
+          </Text>
+        ) : null}
         {onClose ? (
           // Secondary, and never the whole card's tap target — the card
           // opens the project; wrapping it is a deliberate, separate press.

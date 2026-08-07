@@ -219,6 +219,19 @@ export const ApplicationStatusValues = [
 ] as const;
 export type ApplicationStatus = (typeof ApplicationStatusValues)[number];
 
+/**
+ * Named lookup for the same values. There is no VIEWED — a Phase 8 smoke run
+ * lost a probe to that phantom, and a named map is how you find that out at
+ * compile time instead of from Postgres.
+ */
+export const ApplicationStatuses = {
+  SUBMITTED: 'SUBMITTED',
+  SHORTLISTED: 'SHORTLISTED',
+  REJECTED: 'REJECTED',
+  BOOKED: 'BOOKED',
+  WITHDRAWN: 'WITHDRAWN',
+} as const satisfies Record<string, ApplicationStatus>;
+
 // Producer-side folder mnemonics for the application list view.
 export const ApplicationFolderValues = [
   'to_review',

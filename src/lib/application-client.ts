@@ -59,8 +59,13 @@ export function listProjectApplications(
   projectId: string,
   query: ListProjectApplicationsQuery = { limit: 20, sort: 'TRUST' },
 ): Promise<ApplicationListResult> {
+  // Built field by field rather than from an object: the backend is on zod
+  // v3 and this tree on v4, where `.partial()` keeps `.default()`. Serialising
+  // a parsed query wholesale has bitten three times now.
   const search = new URLSearchParams();
   if (query.folder) search.set('folder', query.folder);
+  // ON-SET Phase 9 — narrow to one role, from a dashboard row.
+  if (query.roleId) search.set('roleId', query.roleId);
   if (query.cursor) search.set('cursor', query.cursor);
   // ON-SET Phase 6: always sent explicitly rather than relying on the
   // server default, so the toggle a producer sees and the order they get

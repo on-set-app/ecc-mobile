@@ -1,6 +1,9 @@
 import type {
   CreateProjectInput,
   ListMyProjectsQuery,
+  MarkApplicationsSeenInput,
+  MarkApplicationsSeenResult,
+  ProjectStats,
   ProjectView,
   ReopenApplicationsInput,
   UpdateProjectInput,
@@ -83,4 +86,39 @@ export function closeProject(id: string): Promise<ProjectView> {
   return apiRequest<ProjectView>(`/projects/${encodeURIComponent(id)}/close`, {
     method: 'POST',
   });
+}
+
+/**
+ * ON-SET Phase 9 — every dashboard number for every project the caller owns.
+ *
+ * One round trip for the whole tab. Projects with no roles are ABSENT from
+ * the result rather than zero-filled — treat a missing entry as all-zeroes,
+ * which is what `statsByProjectId` does.
+ */
+export function listOwnProjectStats(): Promise<ProjectStats[]> {
+  return apiRequest<ProjectStats[]>('/projects/me/stats', { method: 'GET' });
+}
+
+/** The same numbers for one project. 404 when the caller does not own it. */
+export function getProjectStats(id: string): Promise<ProjectStats> {
+  return apiRequest<ProjectStats>(`/projects/${encodeURIComponent(id)}/stats`, {
+    method: 'GET',
+  });
+}
+
+/**
+ * Clear "N new" for a project, or one role on it.
+ *
+ * Call this when the applicants have actually reached the screen — the
+ * server deliberately does not clear the counter on a GET, because only the
+ * client knows whether they were seen. Idempotent.
+ */
+export function markApplicationsSeen(
+  id: string,
+  input: MarkApplicationsSeenInput = {},
+): Promise<MarkApplicationsSeenResult> {
+  return apiRequest<MarkApplicationsSeenResult>(
+    `/projects/${encodeURIComponent(id)}/applications/seen`,
+    { method: 'POST', body: input },
+  );
 }

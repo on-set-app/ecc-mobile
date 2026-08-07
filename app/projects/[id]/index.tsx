@@ -24,10 +24,12 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
-import { getProject } from '@/src/lib/project-client';
+import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
+import { emptyStats } from '@/src/lib/project-stats';
 import { safeBack } from '@/src/lib/safe-back';
+import { ProjectDashboardCard } from '@/src/screens/projects/ProjectDashboardCard';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
-import type { ProjectView } from '@/src/shared/dto/project';
+import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
 // Project detail — read view + DRAFT re-entry hub.
@@ -87,13 +89,20 @@ export default function ProjectDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [stats, setStats] = useState<ProjectStats | null>(null);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
     if (!id) return;
     try {
-      const project = await getProject(id);
+      // The project is the screen; the counts are furniture on it. A stats
+      // failure leaves the tiles blank rather than taking the screen down.
+      const [project, statRows] = await Promise.all([
+        getProject(id),
+        getProjectStats(id).catch(() => null),
+      ]);
       setLoad({ status: 'ready', project });
+      if (statRows) setStats(statRows);
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -108,6 +117,20 @@ export default function ProjectDetailScreen() {
     useCallback(() => {
       void refresh();
     }, [refresh]),
+  );
+
+  // The applicants screen owns marking them seen — it is the thing that
+  // knows whether they reached the screen. All this does is carry the role
+  // filter across so a dashboard row lands on that role's applicants.
+  const openApplicants = useCallback(
+    (roleId?: string) => {
+      if (!id) return;
+      router.push({
+        pathname: '/projects/[id]/applications',
+        params: roleId ? { id, roleId } : { id },
+      } as never);
+    },
+    [id, router],
   );
 
   if (load.status === 'loading') {
@@ -295,6 +318,15 @@ export default function ProjectDetailScreen() {
               </Stack>
             </Surface>
           ) : null}
+
+          {/* ON-SET Phase 9 — where the casting actually stands. Renders
+              nothing until the project has roles. */}
+          <ProjectDashboardCard
+            stats={stats ?? emptyStats(project.id)}
+            loading={stats === null}
+            onOpenAll={() => openApplicants()}
+            onOpenRole={(roleId) => openApplicants(roleId)}
+          />
 
           {/* ON-SET Phase 7 — renders only when the apply-deadline sweep
               actually closed roles on this project. */}

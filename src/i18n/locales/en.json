@@ -16,7 +16,8 @@
     "pickEnd": "Now pick an end date",
     "retry": "Try again",
     "errorGeneric": "Something went wrong.",
-    "delete": "Delete"
+    "delete": "Delete",
+    "loading": "Loading…"
   },
   "validation": {
     "generic": {
@@ -987,6 +988,27 @@
       "blockerLine": "· {{talent}} — {{role}}",
       "blockerMore_one": "· and 1 more",
       "blockerMore_other": "· and {{count}} more"
+    },
+    "counts": {
+      "applied": "{{count}} applied",
+      "shortlisted": "{{count}} shortlisted",
+      "booked": "{{count}} booked",
+      "newA11y_one": "1 new applicant",
+      "newA11y_other": "{{count}} new applicants"
+    },
+    "dashboard": {
+      "title": "Casting",
+      "viewAll": "All applicants",
+      "applied": "Applied",
+      "shortlisted": "Shortlisted",
+      "booked": "Booked",
+      "roleNew_one": "1 new",
+      "roleNew_other": "{{count}} new",
+      "roleTapes_one": "1 with tape",
+      "roleTapes_other": "{{count}} with tapes",
+      "roleApplied_zero": "No applicants",
+      "roleApplied_one": "1 applicant",
+      "roleApplied_other": "{{count}} applicants"
     }
   },
   "applications": {
@@ -1053,7 +1075,8 @@
     "trust": {
       "verified": "ID verified",
       "hasTape": "Tape"
-    }
+    },
+    "loadMore": "Show more applicants"
   },
   "bookings": {
     "tabTitle": "Bookings",

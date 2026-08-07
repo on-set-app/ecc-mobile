@@ -20,7 +20,8 @@
     "pickEnd": "كده اختار تاريخ النهاية",
     "retry": "حاول مرة أخرى",
     "errorGeneric": "حصل خطأ ما.",
-    "delete": "حذف"
+    "delete": "حذف",
+    "loading": "بنحمّل…"
   },
   "validation": {
     "generic": {
@@ -1041,6 +1042,42 @@
       "blockerMore_few": "· و{{count}} كمان",
       "blockerMore_many": "· و{{count}} كمان",
       "blockerMore_other": "· و{{count}} كمان"
+    },
+    "counts": {
+      "applied": "{{count}} تقديم",
+      "shortlisted": "{{count}} في القائمة المختصرة",
+      "booked": "{{count}} محجوز",
+      "newA11y_zero": "مفيش تقديمات جديدة",
+      "newA11y_one": "تقديم جديد",
+      "newA11y_two": "تقديمين جداد",
+      "newA11y_few": "{{count}} تقديمات جديدة",
+      "newA11y_many": "{{count}} تقديم جديد",
+      "newA11y_other": "{{count}} تقديمات جديدة"
+    },
+    "dashboard": {
+      "title": "الكاستنج",
+      "viewAll": "كل المقدمين",
+      "applied": "قدّموا",
+      "shortlisted": "القائمة المختصرة",
+      "booked": "محجوزين",
+      "roleNew_zero": "مفيش جديد",
+      "roleNew_one": "واحد جديد",
+      "roleNew_two": "اتنين جداد",
+      "roleNew_few": "{{count}} جداد",
+      "roleNew_many": "{{count}} جديد",
+      "roleNew_other": "{{count}} جداد",
+      "roleTapes_zero": "مفيش فيديوهات",
+      "roleTapes_one": "واحد معاه فيديو",
+      "roleTapes_two": "اتنين معاهم فيديو",
+      "roleTapes_few": "{{count}} معاهم فيديو",
+      "roleTapes_many": "{{count}} معاه فيديو",
+      "roleTapes_other": "{{count}} معاهم فيديو",
+      "roleApplied_zero": "مفيش مقدمين",
+      "roleApplied_one": "مقدم واحد",
+      "roleApplied_two": "مقدمين",
+      "roleApplied_few": "{{count}} مقدمين",
+      "roleApplied_many": "{{count}} مقدم",
+      "roleApplied_other": "{{count}} مقدمين"
     }
   },
   "applications": {
@@ -1107,7 +1144,8 @@
     "trust": {
       "verified": "هوية موثّقة",
       "hasTape": "سيلف تيب"
-    }
+    },
+    "loadMore": "اعرض مقدمين أكتر"
   },
   "bookings": {
     "tabTitle": "الحجوزات",

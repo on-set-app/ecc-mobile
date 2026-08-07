@@ -1,13 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -30,6 +24,7 @@ import {
   rejectApplication,
   shortlistApplication,
 } from '@/src/lib/application-client';
+import { markApplicationsSeen } from '@/src/lib/project-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import type { ApplicationFolder } from '@/src/shared/enums';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
@@ -51,12 +46,17 @@ type Load =
 
 const FOLDER_OPTIONS: ApplicationFolder[] = ['to_review', 'shortlist', 'booked', 'no'];
 
+/** Server caps this at 50; 20 is a screenful with room to page. */
+const PAGE_SIZE = 20;
+
 export default function ProjectApplicationsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // roleId arrives from a project-dashboard row ("3 new · 2 with tapes") so
+  // the list opens on the role whose numbers the producer just tapped.
+  const { id, roleId } = useLocalSearchParams<{ id: string; roleId?: string }>();
   const toast = useToast();
 
   const [folder, setFolder] = useState<ApplicationFolder>('to_review');
@@ -65,6 +65,7 @@ export default function ProjectApplicationsScreen() {
   const [sort, setSort] = useState<ApplicantSort>('TRUST');
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(
@@ -73,8 +74,9 @@ export default function ProjectApplicationsScreen() {
       try {
         const result = await listProjectApplications(id, {
           folder: selected,
-          limit: 20,
+          limit: PAGE_SIZE,
           sort: selectedSort,
+          ...(roleId ? { roleId } : {}),
         });
         setLoad({ status: 'ready', items: result.items, nextCursor: result.nextCursor });
         hasLoadedRef.current = true;
@@ -89,8 +91,41 @@ export default function ProjectApplicationsScreen() {
         );
       }
     },
-    [id, t, toast],
+    [id, roleId, t, toast],
   );
+
+  /**
+   * Next page.
+   *
+   * The screen has always stored `nextCursor` and never read it, so a project
+   * with more than PAGE_SIZE applicants silently lost the rest — the server
+   * has paginated since Sprint 4. Appends rather than replaces, so a
+   * producer's scroll position survives.
+   */
+  const loadMore = useCallback(async () => {
+    if (!id || load.status !== 'ready' || !load.nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const result = await listProjectApplications(id, {
+        folder,
+        limit: PAGE_SIZE,
+        sort,
+        cursor: load.nextCursor,
+        ...(roleId ? { roleId } : {}),
+      });
+      setLoad((prev) =>
+        prev.status === 'ready'
+          ? { ...prev, items: [...prev.items, ...result.items], nextCursor: result.nextCursor }
+          : prev,
+      );
+    } catch (err) {
+      toast.showServerError(
+        err instanceof ApiError ? err.message : t('applications.errors.load'),
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [id, roleId, folder, sort, load, loadingMore, t, toast]);
 
   // Re-fetch on focus + when the segment changes.
   useFocusEffect(
@@ -98,6 +133,19 @@ export default function ProjectApplicationsScreen() {
       void refresh(folder, sort);
     }, [folder, sort, refresh]),
   );
+
+  // Mark seen once the applicants have actually landed — the one thing the
+  // server cannot know, and why it refuses to clear the counter on a GET.
+  //
+  // Fire-and-forget, and driven off `load` rather than a one-shot ref: the
+  // screen refetches on every focus, so applicants that arrive while the
+  // producer is elsewhere get marked when they come back. The call is
+  // idempotent, so repeating it costs one no-op write.
+  useEffect(() => {
+    if (!id || load.status !== 'ready' || load.items.length === 0) return;
+    // A failure costs a stale badge, not the screen.
+    void markApplicationsSeen(id, roleId ? { roleId } : {}).catch(() => undefined);
+  }, [id, roleId, load]);
 
   const onShortlist = async (app: ApplicationView) => {
     if (busyId) return;
@@ -222,6 +270,16 @@ export default function ProjectApplicationsScreen() {
                 }
               />
             ))}
+            {load.nextCursor ? (
+              <Button
+                label={loadingMore ? t('common.loading') : t('applications.loadMore')}
+                variant="secondary"
+                size="md"
+                fullWidth
+                disabled={loadingMore}
+                onPress={loadMore}
+              />
+            ) : null}
             {/* Naming the ranking inputs is part of the anti-pay-to-win
                 commitment: a producer can only trust the order if they can
                 read what produced it — and see that money isn't in it. */}
