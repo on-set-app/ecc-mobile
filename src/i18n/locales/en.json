@@ -1771,7 +1771,9 @@
       "title": "Invitations",
       "emptyTitle": "No invitations right now",
       "emptyBody": "Producers invite talent they find in search. A complete profile gets found more often.",
-      "emptyCta": "Browse calls"
+      "emptyCta": "Browse calls",
+      "clashTitle": "This clashes with your schedule",
+      "clashBody": "It overlaps {{title}}, {{when}}. You can still take a look."
     },
     "counter": {
       "pendingApplications": "Applications pending",
@@ -1827,6 +1829,16 @@
       "closeA11y": "Close day"
     },
     "undated_one": "{{count}} job has no shoot dates yet, so it is not on the calendar.",
-    "undated_other": "{{count}} jobs have no shoot dates yet, so they are not on the calendar."
+    "undated_other": "{{count}} jobs have no shoot dates yet, so they are not on the calendar.",
+    "notice": {
+      "clashTitle_one": "Clashes with something you already have",
+      "clashTitle_other": "Clashes with {{count}} things you already have",
+      "clashBody": "You can go ahead anyway — we just did not want you to find out later.",
+      "itemBooked": "{{title}} · {{when}}",
+      "itemBlocked": "You marked yourself unavailable · {{when}}",
+      "uncheckedTitle": "We could not check your schedule",
+      "uncheckedBody": "This project has not published its shoot dates yet, so we have nothing to compare.",
+      "clearBody": "No clashes with anything in your calendar."
+    }
   }
 }

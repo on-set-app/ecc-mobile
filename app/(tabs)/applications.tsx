@@ -30,6 +30,7 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { listOwnApplications } from '@/src/lib/application-client';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
+import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
 import { InvitationStatuses } from '@/src/shared/enums';
@@ -521,6 +522,14 @@ function InvitationCard({
             })}
           </Text>
         ) : null}
+
+        {/* Whether this collides with something the talent already holds —
+            computed by the server on the talent's list read, so a null here
+            means it could not be computed and the chip says so rather than
+            staying quiet. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
+          <ConflictChip conflict={invite.conflict} />
+        </View>
 
         <View style={{ flexDirection: 'row', gap: space[2] }}>
           <View style={{ flex: 1 }}>

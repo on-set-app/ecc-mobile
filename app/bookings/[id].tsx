@@ -44,6 +44,7 @@ import {
   submitRating,
 } from '@/src/lib/rating-client';
 import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
+import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import type { BookingView } from '@/src/shared/dto/booking';
 import {
   RATING_COMMENT_MAX_LENGTH,
@@ -351,6 +352,13 @@ export default function BookingDetailScreen() {
             </Text>
             <BookingStatusBadge status={booking.status} />
           </Stack>
+
+          {/* The schedule check, at full size because this screen is where
+              the talent commits. The server only computes it on the talent's
+              read of an ISSUED offer, so it is null everywhere else and this
+              renders nothing. Accept stays enabled either way — a clash is
+              information, not a veto. */}
+          <ConflictNotice conflict={booking.conflict} />
 
           {/* Counterparty */}
           {counterparty ? (

@@ -32,7 +32,10 @@ import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
+import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
+import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import { RoleRequirements } from '@/src/screens/search/RoleRequirements';
+import type { ConflictInfo } from '@/src/shared/dto/availability';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
@@ -303,6 +306,15 @@ export default function RoleDetailScreen() {
             </View>
           ) : null}
 
+          {/* Schedule check. Rendered only when the server actually ran one —
+              `conflict` is null for a caller with no talent profile, and a
+              chip there would be answering a question nobody asked. */}
+          {role.conflict ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+              <ConflictChip conflict={role.conflict} size="md" />
+            </View>
+          ) : null}
+
           <Surface padding={5} radiusKey="lg" variant="solid">
             <Text variant="body" tone="primary">
               {role.description}
@@ -402,6 +414,7 @@ export default function RoleDetailScreen() {
         onNoteChange={setNote}
         submitting={submitting}
         onSubmit={onSubmit}
+        conflict={role.conflict}
       />
       </SafeAreaView>
     </View>
@@ -418,6 +431,7 @@ function ApplySheet({
   onNoteChange,
   submitting,
   onSubmit,
+  conflict,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -425,6 +439,7 @@ function ApplySheet({
   onNoteChange: (next: string) => void;
   submitting: boolean;
   onSubmit: () => void;
+  conflict: ConflictInfo | null;
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -507,6 +522,11 @@ function ApplySheet({
                   <Text variant="body" tone="secondary">
                     {t('applications.applySubtitle')}
                   </Text>
+                  {/* The clash is shown here, one step before the commit,
+                      rather than as a second dialog on top of this one. The
+                      Apply button below stays enabled: this warns, never
+                      blocks. */}
+                  <ConflictNotice conflict={conflict} />
                   <View style={{ gap: space[2] }}>
                     <Text variant="label" tone="secondary">
                       {t('applications.noteLabel')}

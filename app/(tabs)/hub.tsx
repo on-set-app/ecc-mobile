@@ -1,15 +1,32 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Button, NotificationBell, Stack, Surface, Text } from '@/src/design/components';
+import {
+  Button,
+  NotificationBell,
+  Stack,
+  Surface,
+  Text,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { formatDayRange } from '@/src/lib/calendar-days';
+import { hasConflict } from '@/src/lib/conflict';
 import { getHub } from '@/src/lib/hub-client';
+import { declineInvitation } from '@/src/lib/invitation-client';
 import {
   CounterGrid,
   DeadlineCard,
@@ -43,9 +60,11 @@ type Load =
   | { status: 'ready'; hub: HubView };
 
 export default function HubScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const theme = useTheme();
   const router = useRouter();
+  const toast = useToast();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -87,14 +106,83 @@ export default function HubScreen() {
     setRefreshing(false);
   }, [fetchHub]);
 
-  const openInvitation = useCallback(
-    (invitation: HubInvitation) => {
-      router.push({
-        pathname: '/roles/[id]',
-        params: { id: invitation.roleId },
-      });
+  const viewRole = useCallback(
+    (roleId: string) => {
+      router.push({ pathname: '/roles/[id]', params: { id: roleId } });
     },
     [router],
+  );
+
+  const declineInvite = useCallback(
+    async (invitation: HubInvitation) => {
+      // Optimistic: the card goes now. A decline that waits on a round-trip
+      // reads as a dead button, and the list is re-fetched on next focus.
+      setLoad((prev) =>
+        prev.status === 'ready'
+          ? {
+              ...prev,
+              hub: {
+                ...prev.hub,
+                invitations: prev.hub.invitations.filter(
+                  (row) => row.id !== invitation.id,
+                ),
+              },
+            }
+          : prev,
+      );
+      try {
+        await declineInvitation(invitation.id);
+        toast.showSuccess(t('invitations.declineSuccess'));
+      } catch (err) {
+        toast.showError(
+          err instanceof ApiError ? err.message : t('common.errorGeneric'),
+        );
+        void fetchHub();
+      }
+    },
+    [fetchHub, t, toast],
+  );
+
+  /**
+   * C5 — the polite exit from an invitation that collides.
+   *
+   * The platform does NOT auto-decline. A talent who wants both jobs may
+   * have a reason we cannot see, and declining on their behalf would
+   * contradict everything else in this feature, which warns and never
+   * blocks. What the collision buys them is one fewer tap to say no: the
+   * choice is offered here instead of three screens deeper. An invitation
+   * with no clash opens the role directly — no dialog, no friction.
+   */
+  const openInvitation = useCallback(
+    (invitation: HubInvitation) => {
+      if (!hasConflict(invitation.conflict)) {
+        viewRole(invitation.roleId);
+        return;
+      }
+      const clash = invitation.conflict?.items[0] ?? null;
+      Alert.alert(
+        t('home.invites.clashTitle'),
+        clash
+          ? t('home.invites.clashBody', {
+              title: clash.projectTitle ?? t('schedule.conflict.anotherJob'),
+              when: formatDayRange(clash.start, clash.end, lang),
+            })
+          : t('schedule.conflict.generic'),
+        [
+          { text: t('common.cancel'), style: 'cancel' },
+          {
+            text: t('invitations.declineCta'),
+            style: 'destructive',
+            onPress: () => void declineInvite(invitation),
+          },
+          {
+            text: t('invitations.viewRoleCta'),
+            onPress: () => viewRole(invitation.roleId),
+          },
+        ],
+      );
+    },
+    [declineInvite, lang, t, viewRole],
   );
 
   const counters = (hub: HubView): CounterTile[] => [
