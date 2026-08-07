@@ -1,5 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -93,6 +100,21 @@ export default function SearchScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [load, setLoad] = useState<Load>({ status: 'idle' });
+  /**
+   * Bumped by `restart()`. This — not the identity of `refresh` — is what
+   * drives a reload, so exactly one request fires per control change.
+   *
+   * Deriving it from `refresh`'s identity instead fires twice (once for the
+   * changed filter, once for the 'loading' state restart sets); keying only
+   * off `load.status` strands the spinner forever when a control is
+   * re-selected with the value it already had, because nothing downstream
+   * changes to trigger the fetch.
+   */
+  const [reloadKey, setReloadKey] = useState(0);
+  // Drafts badge. Seeded from the drafts read's `total`, then kept in step
+  // locally as bookmarks toggle — a badge that only updates when you open
+  // the tab it describes is worse than no badge.
+  const [savedCount, setSavedCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -136,6 +158,8 @@ export default function SearchScreen() {
         nextCursor: result.nextCursor,
         truncated: result.truncated,
       });
+      // `total` is non-null only on the drafts read — see the DTO.
+      if (result.total !== null) setSavedCount(result.total);
       hasLoadedRef.current = true;
     } catch (err) {
       if (seq !== requestSeq.current) return;
@@ -148,11 +172,23 @@ export default function SearchScreen() {
     }
   }, [fetchPage, t]);
 
+  // Held in a ref so the focus effect can call the CURRENT refresh without
+  // taking a dependency on its identity — which is what caused the double
+  // fetch when both it and `load.status` were dependencies.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+
+  // Fires on focus, and once per `restart()`. Nothing else.
+  //
+  // reloadKey is read here purely so exhaustive-deps sees a real use. It IS
+  // the trigger: dropping it from the deps (which the rule would otherwise
+  // demand) turns every restart() into a spinner that never resolves.
+  const reloadSignal = reloadKey;
   useFocusEffect(
     useCallback(() => {
-      if (load.status === 'idle') setLoad({ status: 'loading' });
-      void refresh();
-    }, [load.status, refresh]),
+      void reloadSignal;
+      void refreshRef.current();
+    }, [reloadSignal]),
   );
 
   const onRefresh = async () => {
@@ -190,25 +226,63 @@ export default function SearchScreen() {
     }
   }, [load, fetchPage]);
 
-  /** Re-run the query from scratch after any control changes. */
+  /**
+   * Re-run the query from scratch. Safe to call when nothing actually
+   * changed — the reloadKey bump guarantees the fetch that clears the
+   * spinner this sets.
+   */
   const restart = useCallback(() => {
     hasLoadedRef.current = false;
     setLoad({ status: 'loading' });
+    setReloadKey((k) => k + 1);
   }, []);
 
-  const onChangeQuery = (value: string) => {
-    setQueryText(value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      const trimmed = value.trim();
-      // Clearing the box must reset the feed, so an empty string is a real
-      // state change even though it never reaches the server as `q`.
-      if (trimmed.length >= SEARCH_MIN_LENGTH || trimmed.length === 0) {
-        setAppliedQuery(trimmed);
-        restart();
-      }
-    }, SEARCH_DEBOUNCE_MS);
-  };
+  const onChangeQuery = useCallback(
+    (value: string) => {
+      setQueryText(value);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        const trimmed = value.trim();
+        // Clearing the box must reset the feed, so an empty string is a real
+        // state change even though it never reaches the server as `q`.
+        if (trimmed.length >= SEARCH_MIN_LENGTH || trimmed.length === 0) {
+          setAppliedQuery(trimmed);
+          restart();
+        }
+      }, SEARCH_DEBOUNCE_MS);
+    },
+    [restart],
+  );
+
+  /**
+   * Seed the Drafts badge once per session.
+   *
+   * Without this the badge only appears after you have already opened
+   * Drafts — which defeats the point of a badge whose whole job is to pull
+   * you in there. One `limit=1` request buys the count; every later change
+   * is tracked locally by the bookmark toggle.
+   */
+  useEffect(() => {
+    if (savedCount !== null) return;
+    let cancelled = false;
+    void listSavedRoles({ limit: 1 })
+      .then((r) => {
+        if (!cancelled && r.total !== null) setSavedCount(r.total);
+      })
+      // A badge is not worth an error state. Staying null hides it.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [savedCount]);
+
+  // A pending debounce must not fire into an unmounted screen.
+  useEffect(
+    () => () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    },
+    [],
+  );
 
   /**
    * Optimistic bookmark toggle. The list repaints before the request lands
@@ -218,6 +292,7 @@ export default function SearchScreen() {
   const onToggleSave = useCallback(
     async (role: DiscoverRoleView) => {
       const next = !role.savedByMe;
+      setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? 1 : -1))));
       setLoad((prev) =>
         prev.status === 'ready'
           ? {
@@ -231,6 +306,7 @@ export default function SearchScreen() {
       try {
         await (next ? saveRole(role.id) : unsaveRole(role.id));
       } catch (err) {
+        setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? -1 : 1))));
         setLoad((prev) =>
           prev.status === 'ready'
             ? {
@@ -293,7 +369,13 @@ export default function SearchScreen() {
         <Segment
           options={[
             { value: 'open', label: t('search.tabs.open') },
-            { value: 'drafts', label: t('search.tabs.drafts') },
+            {
+              value: 'drafts',
+              label:
+                savedCount !== null && savedCount > 0
+                  ? `${t('search.tabs.drafts')} · ${savedCount}`
+                  : t('search.tabs.drafts'),
+            },
           ]}
           value={tab}
           onChange={(v) => {
@@ -399,7 +481,7 @@ export default function SearchScreen() {
         ) : null}
       </Stack>
     ),
-    [t, tab, sort, queryText, filterCount, theme, restart],
+    [t, tab, sort, queryText, filterCount, theme, restart, savedCount, onChangeQuery],
   );
 
   if (load.status === 'loading' || load.status === 'idle') {
