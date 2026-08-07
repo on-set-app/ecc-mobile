@@ -1122,7 +1122,8 @@
       "withdrawFailed": "تعذّر سحب التقديم. حاول تاني.",
       "shortlistFailed": "تعذّر ضمّ التقديم للقائمة.",
       "rejectFailed": "تعذّر رفض التقديم.",
-      "load": "تعذّر تحميل التقديمات."
+      "load": "تعذّر تحميل التقديمات.",
+      "unshortlistFailed": "مقدرناش نشيله من القائمة المختصرة."
     },
     "shortlistSuccess": "تم ضمّ المتقدم للقائمة المختصرة.",
     "rejectSuccess": "تم رفض التقديم.",
@@ -1145,7 +1146,14 @@
       "verified": "هوية موثّقة",
       "hasTape": "سيلف تيب"
     },
-    "loadMore": "اعرض مقدمين أكتر"
+    "loadMore": "اعرض مقدمين أكتر",
+    "unshortlistCta": "شيله من القائمة المختصرة",
+    "unshortlistSuccess": "رجع لـ«للمراجعة».",
+    "pager": {
+      "position": "{{index}} من {{count}}",
+      "previous": "المقدم السابق",
+      "next": "المقدم التالي"
+    }
   },
   "bookings": {
     "tabTitle": "الحجوزات",

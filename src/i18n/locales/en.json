@@ -1053,7 +1053,8 @@
       "withdrawFailed": "Couldn't withdraw your application. Try again.",
       "shortlistFailed": "Couldn't shortlist this application.",
       "rejectFailed": "Couldn't reject this application.",
-      "load": "Couldn't load applications."
+      "load": "Couldn't load applications.",
+      "unshortlistFailed": "Couldn't remove from the shortlist."
     },
     "shortlistSuccess": "Talent shortlisted.",
     "rejectSuccess": "Application rejected.",
@@ -1076,7 +1077,14 @@
       "verified": "ID verified",
       "hasTape": "Tape"
     },
-    "loadMore": "Show more applicants"
+    "loadMore": "Show more applicants",
+    "unshortlistCta": "Remove from shortlist",
+    "unshortlistSuccess": "Moved back to To review.",
+    "pager": {
+      "position": "{{index}} of {{count}}",
+      "previous": "Previous applicant",
+      "next": "Next applicant"
+    }
   },
   "bookings": {
     "tabTitle": "Bookings",

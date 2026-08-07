@@ -1,4 +1,5 @@
-import type { ProjectStats, RoleStats } from '../shared/dto/project';
+import type { ApplicationFolder } from '../shared/enums';
+import type { FunnelCounts, ProjectStats, RoleStats } from '../shared/dto/project';
 
 // =============================================================================
 // Project stats — turning the aggregate into things a screen can render.
@@ -12,7 +13,15 @@ import type { ProjectStats, RoleStats } from '../shared/dto/project';
 
 /** All-zeroes. What a project with no roles, or no stats yet, shows. */
 export function emptyStats(projectId: string): ProjectStats {
-  return { projectId, applied: 0, shortlisted: 0, booked: 0, newCount: 0, roles: [] };
+  return {
+    projectId,
+    submitted: 0,
+    shortlisted: 0,
+    booked: 0,
+    rejected: 0,
+    newCount: 0,
+    roles: [],
+  };
 }
 
 export type StatsIndex = Map<string, ProjectStats>;
@@ -44,6 +53,7 @@ export function statsByProjectId(
  * away from it.
  */
 export interface CardCounters {
+  /** SUBMITTED only — a shortlisted application is counted under `shortlisted`. */
   applied: number;
   shortlisted: number;
   booked: number;
@@ -53,10 +63,37 @@ export interface CardCounters {
 
 export function toCardCounters(stats: ProjectStats): CardCounters {
   return {
-    applied: stats.applied,
+    applied: stats.submitted,
     shortlisted: stats.shortlisted,
     booked: stats.booked,
     newCount: stats.newCount,
+  };
+}
+
+/**
+ * Live applications on a role — the ones still waiting on someone.
+ *
+ * Derived rather than sent, because the wire shape is the partitioned funnel
+ * and "live" is a view of it. Sending both would let them disagree.
+ */
+export function liveOnRole(role: RoleStats): number {
+  return role.submitted + role.shortlisted;
+}
+
+/**
+ * Counts for the applicant folder segments, from the same aggregate the
+ * dashboard uses.
+ *
+ * Takes either a project row or one role's row — the applicant list is
+ * scoped to a role when it was opened from a dashboard row, and a segment
+ * labelled "Shortlist 12" above a list of 3 is worse than no number at all.
+ */
+export function folderCounts(counts: FunnelCounts): Record<ApplicationFolder, number> {
+  return {
+    to_review: counts.submitted,
+    shortlist: counts.shortlisted,
+    booked: counts.booked,
+    no: counts.rejected,
   };
 }
 

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { orderRolesByAttention } from '@/src/lib/project-stats';
+import { liveOnRole, orderRolesByAttention } from '@/src/lib/project-stats';
 import type { ProjectStats, RoleStats } from '@/src/shared/dto/project';
 
 // =============================================================================
@@ -64,7 +64,7 @@ export function ProjectDashboardCard({
         </View>
 
         <View style={{ flexDirection: 'row', gap: space[2] }}>
-          <StatTile label={t('projects.dashboard.applied')} value={stats.applied} loading={loading} />
+          <StatTile label={t('projects.dashboard.applied')} value={stats.submitted} loading={loading} />
           <StatTile
             label={t('projects.dashboard.shortlisted')}
             value={stats.shortlisted}
@@ -130,7 +130,7 @@ function RoleAttentionRow({ role, onPress }: { role: RoleStats; onPress: () => v
   const detail =
     parts.length > 0
       ? parts.join(' · ')
-      : t('projects.dashboard.roleApplied', { count: role.applied });
+      : t('projects.dashboard.roleApplied', { count: liveOnRole(role) });
 
   return (
     <Pressable

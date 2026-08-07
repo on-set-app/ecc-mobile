@@ -33,7 +33,15 @@ import {
   getApplication,
   rejectApplication,
   shortlistApplication,
+  unshortlistApplication,
 } from '@/src/lib/application-client';
+import {
+  getApplicantQueue,
+  leavesFolder,
+  positionOf,
+  removeFromQueue,
+  type QueuePosition,
+} from '@/src/lib/applicant-queue';
 import { issueBooking } from '@/src/lib/booking-client';
 import { listApplicationTapeRequests } from '@/src/lib/tape-client';
 import { TapeRequestCard } from '@/src/screens/tape/TapeRequestCard';
@@ -89,6 +97,50 @@ export default function ProducerApplicationDetailScreen() {
   // application detail (and vice versa).
   const [tapes, setTapes] = useState<TapeRequestView[]>([]);
   const [tapeSheetOpen, setTapeSheetOpen] = useState(false);
+  // Where this applicant sits in the list the producer is walking. Null when
+  // they did not arrive from one — a producer following a push notification
+  // is not reviewing a queue, and "Applicant 1 of 24" would be a fiction.
+  const [position, setPosition] = useState<QueuePosition | null>(null);
+
+  useEffect(() => {
+    setPosition(id ? positionOf(getApplicantQueue(), id) : null);
+  }, [id]);
+
+  /**
+   * Move to the next/previous applicant.
+   *
+   * `replace`, not `push`: twenty applicants reviewed in a row would
+   * otherwise be twenty entries deep in the back stack, and Back should
+   * return to the list, not walk the queue in reverse.
+   */
+  const goTo = useCallback(
+    (applicationId: string) => {
+      router.replace({
+        pathname: '/applications/[id]',
+        params: { id: applicationId },
+      } as never);
+    },
+    [router],
+  );
+
+  /**
+   * Keep the queue honest after an action.
+   *
+   * If the new status moves this applicant out of the folder being walked,
+   * drop them so Next never lands on someone who is no longer in the list.
+   * The pager itself STAYS, holding the neighbours it already had — removing
+   * the current item does not change who came before or after it, and losing
+   * the arrows mid-review is the thing that sends a producer back to the
+   * list they were trying to work through.
+   */
+  const reconcileQueue = useCallback((applicationId: string, status: ApplicationStatus) => {
+    const queue = getApplicantQueue();
+    if (!queue || !leavesFolder(queue.folder, status)) return;
+    removeFromQueue(applicationId);
+    setPosition((prev) =>
+      prev ? { ...prev, total: Math.max(0, prev.total - 1) } : prev,
+    );
+  }, []);
 
   const refreshTapes = useCallback(async () => {
     if (!id) return;
@@ -124,6 +176,7 @@ export default function ProducerApplicationDetailScreen() {
     try {
       const updated = await shortlistApplication(id);
       setLoad({ status: 'ready', app: updated });
+      reconcileQueue(id, updated.status);
       toast.showSuccess(t('applications.shortlistSuccess'));
     } catch (err) {
       toast.showServerError(
@@ -136,12 +189,39 @@ export default function ProducerApplicationDetailScreen() {
     }
   };
 
+  /**
+   * Take them back off the shortlist.
+   *
+   * Shortlist used to be a one-way door, so the only correction for a
+   * mis-tapped row was Reject — which tells a talent they are out of a job
+   * they were never considered for. The server notifies nobody for this.
+   */
+  const onUnshortlist = async () => {
+    if (busy || !id) return;
+    setBusy(true);
+    try {
+      const updated = await unshortlistApplication(id);
+      setLoad({ status: 'ready', app: updated });
+      reconcileQueue(id, updated.status);
+      toast.showInfo(t('applications.unshortlistSuccess'));
+    } catch (err) {
+      toast.showServerError(
+        err instanceof ApiError
+          ? err.message
+          : t('applications.errors.unshortlistFailed'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const onReject = async () => {
     if (busy || !id) return;
     setBusy(true);
     try {
       const updated = await rejectApplication(id);
       setLoad({ status: 'ready', app: updated });
+      reconcileQueue(id, updated.status);
       toast.showInfo(t('applications.rejectSuccess'));
     } catch (err) {
       toast.showServerError(
@@ -263,6 +343,8 @@ export default function ProducerApplicationDetailScreen() {
           paddingHorizontal: space[5],
           paddingTop: space[2],
           paddingBottom: space[3],
+          justifyContent: 'space-between',
+          gap: space[3],
         }}
       >
         <Pressable
@@ -277,6 +359,9 @@ export default function ProducerApplicationDetailScreen() {
             {t('common.back')}
           </Text>
         </Pressable>
+        {/* Renders only when the producer arrived from an applicant list —
+            see the null case in positionOf. */}
+        <ApplicantPager position={position} busy={busy} onGo={goTo} />
       </View>
 
       <ScrollView
@@ -458,6 +543,7 @@ export default function ProducerApplicationDetailScreen() {
         canRequestTape={canRequestTape}
         onRequestTape={() => setTapeSheetOpen(true)}
         onShortlist={onShortlist}
+        onUnshortlist={onUnshortlist}
         onReject={onReject}
         onBook={() => setBookSheetOpen(true)}
       />
@@ -498,6 +584,7 @@ function ProducerActionBar({
   canRequestTape,
   onRequestTape,
   onShortlist,
+  onUnshortlist,
   onReject,
   onBook,
 }: {
@@ -507,6 +594,7 @@ function ProducerActionBar({
   canRequestTape: boolean;
   onRequestTape: () => void;
   onShortlist: () => void;
+  onUnshortlist: () => void;
   onReject: () => void;
   onBook: () => void;
 }) {
@@ -559,6 +647,7 @@ function ProducerActionBar({
   // shortlist/book + reject row so the producer's actions read as a single
   // cluster instead of a lone button buried mid-scroll.
   const isSubmitted = app.status === 'SUBMITTED';
+
   return (
     <BarShell>
       <Stack gap={2}>
@@ -570,6 +659,19 @@ function ProducerActionBar({
             fullWidth
             disabled={busy}
             onPress={onRequestTape}
+          />
+        ) : null}
+        {!isSubmitted ? (
+          // Only from SHORTLISTED, and quietly: this is the correction for a
+          // mis-tapped row. A producer who has actually changed their mind
+          // rejects, which tells the talent honestly.
+          <Button
+            label={t('applications.unshortlistCta')}
+            variant="ghost"
+            size="sm"
+            fullWidth
+            disabled={busy}
+            onPress={onUnshortlist}
           />
         ) : null}
         <Stack direction="row" gap={2}>
@@ -761,5 +863,85 @@ function BookConfirmSheet({
         </KeyboardAvoidingView>
       </View>
     </Modal>
+  );
+}
+
+
+// =============================================================================
+// ApplicantPager — "3 of 24", with arrows.
+// -----------------------------------------------------------------------------
+// A producer reviewing a shortlist works through it in order; making them
+// back out to the list between every applicant is the difference between
+// triaging twenty people and giving up after five.
+//
+// The total is the FOLDER total, not the loaded page, so it does not jump
+// when more load. When the queue holds fewer than the total, Next simply
+// stops at the end of what is loaded rather than pretending the list ended —
+// the producer goes back and loads more, which is where that control lives.
+// =============================================================================
+function ApplicantPager({
+  position,
+  busy,
+  onGo,
+}: {
+  position: QueuePosition | null;
+  busy: boolean;
+  onGo: (applicationId: string) => void;
+}) {
+  const { t } = useTranslation();
+
+  // No queue means the producer did not arrive from a list — a deep link or
+  // a push notification. Inventing a position for them would be a fiction.
+  if (!position) return null;
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+      <PagerArrow
+        direction="back"
+        disabled={busy || !position.prevId}
+        label={t('applications.pager.previous')}
+        onPress={() => position.prevId && onGo(position.prevId)}
+      />
+      <Text variant="caption" tone="secondary" weight="600">
+        {t('applications.pager.position', {
+          index: position.index,
+          count: position.total,
+        })}
+      </Text>
+      <PagerArrow
+        direction="forward"
+        disabled={busy || !position.nextId}
+        label={t('applications.pager.next')}
+        onPress={() => position.nextId && onGo(position.nextId)}
+      />
+    </View>
+  );
+}
+
+function PagerArrow({
+  direction,
+  disabled,
+  label,
+  onPress,
+}: {
+  direction: 'back' | 'forward';
+  disabled: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={{ opacity: disabled ? 0.3 : 1 }}
+    >
+      {/* DrillInIcon already mirrors itself in RTL, so "back" stays "toward
+          the previous one" in both directions. */}
+      <DrillInIcon direction={direction} size={20} tone="secondary" />
+    </Pressable>
   );
 }

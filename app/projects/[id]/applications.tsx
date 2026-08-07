@@ -24,7 +24,9 @@ import {
   rejectApplication,
   shortlistApplication,
 } from '@/src/lib/application-client';
-import { markApplicationsSeen } from '@/src/lib/project-client';
+import { getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
+import { folderCounts as toFolderCounts } from '@/src/lib/project-stats';
+import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import type { ApplicationFolder } from '@/src/shared/enums';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
@@ -66,7 +68,25 @@ export default function ProjectApplicationsScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  // Folder counts come from the same aggregate the dashboard uses, scoped to
+  // the role when the list is. A segment labelled "Shortlist 12" above a list
+  // of 3 is worse than a segment with no number at all.
+  const [counts, setCounts] = useState<Record<ApplicationFolder, number> | null>(null);
   const hasLoadedRef = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      void getProjectStats(id)
+        .then((stats) => {
+          const scope = roleId ? stats.roles.find((r) => r.roleId === roleId) : stats;
+          // A roleId with no matching row means the role was deleted out from
+          // under this screen. No counts beats wrong counts.
+          setCounts(scope ? toFolderCounts(scope) : null);
+        })
+        .catch(() => setCounts(null));
+    }, [id, roleId]),
+  );
 
   const refresh = useCallback(
     async (selected: ApplicationFolder, selectedSort: ApplicantSort) => {
@@ -133,6 +153,22 @@ export default function ProjectApplicationsScreen() {
       void refresh(folder, sort);
     }, [folder, sort, refresh]),
   );
+
+  // Hand the ordered ids to the applicant detail screen so it can offer
+  // "Applicant 3 of 24" and next/prev. Republished on every list change, so
+  // the queue always describes what the producer is actually looking at.
+  useEffect(() => {
+    if (!id || load.status !== 'ready') return;
+    setApplicantQueue({
+      projectId: id,
+      roleId: roleId ?? null,
+      folder,
+      ids: load.items.map((app) => app.id),
+      // The folder total, which may exceed what has been loaded. The pager
+      // shows both honestly rather than pretending the page is the list.
+      total: counts?.[folder] ?? load.items.length,
+    });
+  }, [id, roleId, folder, load, counts]);
 
   // Mark seen once the applicants have actually landed — the one thing the
   // server cannot know, and why it refuses to clear the counter on a GET.
@@ -216,7 +252,9 @@ export default function ProjectApplicationsScreen() {
             onChange={setFolder}
             options={FOLDER_OPTIONS.map((f) => ({
               value: f,
-              label: t(`applications.folder${capitalize(f)}`),
+              label: counts
+                ? `${t(`applications.folder${capitalize(f)}`)} ${counts[f]}`
+                : t(`applications.folder${capitalize(f)}`),
             }))}
           />
           <Segment<ApplicantSort>

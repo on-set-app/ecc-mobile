@@ -1,7 +1,9 @@
 import {
   emptyStats,
+  folderCounts,
   hasAnyCount,
   indexStats,
+  liveOnRole,
   orderRolesByAttention,
   statsByProjectId,
   toCardCounters,
@@ -11,9 +13,10 @@ import type { ProjectStats, RoleStats } from '../shared/dto/project';
 function makeStats(overrides: Partial<ProjectStats> = {}): ProjectStats {
   return {
     projectId: 'pr1',
-    applied: 0,
+    submitted: 0,
     shortlisted: 0,
     booked: 0,
+    rejected: 0,
     newCount: 0,
     roles: [],
     ...overrides,
@@ -21,14 +24,24 @@ function makeStats(overrides: Partial<ProjectStats> = {}): ProjectStats {
 }
 
 function makeRole(overrides: Partial<RoleStats> = {}): RoleStats {
-  return { roleId: 'r1', title: 'بطل أول', applied: 0, newCount: 0, withTape: 0, ...overrides };
+  return {
+    roleId: 'r1',
+    title: 'بطل أول',
+    submitted: 0,
+    shortlisted: 0,
+    booked: 0,
+    rejected: 0,
+    newCount: 0,
+    withTape: 0,
+    ...overrides,
+  };
 }
 
 describe('statsByProjectId', () => {
   it('finds a project in the index', () => {
-    const index = indexStats([makeStats({ projectId: 'pr1', applied: 4 })]);
+    const index = indexStats([makeStats({ projectId: 'pr1', submitted: 4 })]);
 
-    expect(statsByProjectId(index, 'pr1').applied).toBe(4);
+    expect(statsByProjectId(index, 'pr1').submitted).toBe(4);
   });
 
   it('returns zeroes for a project the server omitted', () => {
@@ -50,7 +63,7 @@ describe('hasAnyCount', () => {
   });
 
   it.each([
-    ['applied', { applied: 1 }],
+    ['applied', { submitted: 1 }],
     ['shortlisted', { shortlisted: 1 }],
     ['booked', { booked: 1 }],
     ['newCount', { newCount: 1 }],
@@ -100,5 +113,32 @@ describe('orderRolesByAttention', () => {
 
   it('handles a project with no roles', () => {
     expect(orderRolesByAttention([])).toEqual([]);
+  });
+});
+
+describe('liveOnRole', () => {
+  it('counts the applications still waiting on someone', () => {
+    expect(liveOnRole(makeRole({ submitted: 4, shortlisted: 2, booked: 1, rejected: 9 }))).toBe(6);
+  });
+
+  it('is zero on a role whose applicants have all been dealt with', () => {
+    expect(liveOnRole(makeRole({ booked: 1, rejected: 3 }))).toBe(0);
+  });
+});
+
+describe('folderCounts', () => {
+  it('maps the funnel onto the four applicant folders', () => {
+    expect(
+      folderCounts({ submitted: 4, shortlisted: 2, booked: 1, rejected: 9 }),
+    ).toEqual({ to_review: 4, shortlist: 2, booked: 1, no: 9 });
+  });
+
+  it('reads a single role as happily as a whole project', () => {
+    // The applicant list is role-scoped when opened from a dashboard row,
+    // and a segment labelled "Shortlist 12" above a list of 3 is worse than
+    // no number at all.
+    const role = makeRole({ submitted: 1, shortlisted: 1, booked: 0, rejected: 2 });
+
+    expect(folderCounts(role)).toEqual({ to_review: 1, shortlist: 1, booked: 0, no: 2 });
   });
 });

@@ -98,3 +98,20 @@ export function rejectApplication(id: string): Promise<ApplicationView> {
     { method: 'POST' },
   );
 }
+
+/**
+ * ON-SET Phase 9 — take an applicant back off the shortlist.
+ *
+ * SHORTLISTED → SUBMITTED, and the server deliberately notifies nobody: this
+ * is a correction tool for a mis-tapped row, and a talent already told they
+ * were shortlisted is better served by silence than by a retraction. A
+ * producer who has genuinely changed their mind rejects instead.
+ *
+ * 409 APPLICATION_NOT_ALLOWED when the application is not SHORTLISTED.
+ */
+export function unshortlistApplication(id: string): Promise<ApplicationView> {
+  return apiRequest<ApplicationView>(
+    `/applications/${encodeURIComponent(id)}/unshortlist`,
+    { method: 'POST' },
+  );
+}
