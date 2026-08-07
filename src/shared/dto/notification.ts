@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  NotificationPriorityValues,
   NotificationSubjectTypeValues,
   NotificationTypeValues,
 } from '../enums';
@@ -41,6 +42,10 @@ export const NotificationView = z.object({
   body: z.string(),
   subjectType: z.enum(NotificationSubjectTypeValues),
   subjectId: z.string(),
+  // ON-SET Phase 8 — the tier this row was delivered at, decided server-side
+  // at write time. The feed styles by it; it is the only place a user can see
+  // that something arrived without a push. Pre-Phase-8 rows are STANDARD.
+  priority: z.enum(NotificationPriorityValues),
   // Deep-link target. When null the mobile client falls back to the
   // canonical list (applications or bookings) for the subject type.
   actionRoute: z.string().nullable(),

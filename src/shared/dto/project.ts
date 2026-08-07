@@ -24,6 +24,12 @@ const Description = z.string().trim().min(10).max(5000);
 const City = z.string().trim().min(1).max(80);
 const Governorate = z.string().trim().min(1).max(80);
 
+// ON-SET Phase 8 — the shoot's street address. The one project field that is
+// NOT public: it is where a named person will physically be on a known date.
+// Absent from every public and discovery read; revealed to a talent only
+// once they hold an ACCEPTED booking (see BookingRolePreview.addressLine).
+const AddressLine = z.string().trim().min(1).max(300);
+
 export const CreateProjectInput = z
   .object({
     title: Title,
@@ -31,6 +37,7 @@ export const CreateProjectInput = z
     description: Description,
     city: City,
     governorate: Governorate,
+    addressLine: AddressLine.optional(),
     shootStart: z.string().datetime().optional(),
     shootEnd: z.string().datetime().optional(),
     // ON-SET Phase 7 — applications close here. Optional; NULL = open until
@@ -63,6 +70,7 @@ export const UpdateProjectInput = z
     description: Description.optional(),
     city: City.optional(),
     governorate: Governorate.optional(),
+    addressLine: AddressLine.nullable().optional(),
     shootStart: z.string().datetime().nullable().optional(),
     shootEnd: z.string().datetime().nullable().optional(),
     applyDeadline: z.string().datetime().nullable().optional(),
@@ -208,6 +216,9 @@ export const ProjectView = z.object({
   description: z.string(),
   city: z.string(),
   governorate: z.string(),
+  // ON-SET Phase 8. ProjectView is producer-owned and admin-visible only —
+  // both already know where their own shoot is — so it is unconditional here.
+  addressLine: z.string().nullable(),
   shootStart: z.string().datetime().nullable(),
   shootEnd: z.string().datetime().nullable(),
   // ON-SET Phase 7 — null means applications never close on a timer.

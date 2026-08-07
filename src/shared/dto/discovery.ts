@@ -13,6 +13,7 @@ import {
   TalentCategoryValues,
 } from '../enums';
 
+import { ConflictInfo } from './availability';
 import { TalentCategoryField } from './category';
 
 // =============================================================================
@@ -121,6 +122,15 @@ export const DiscoverRoleView = z.object({
    * one struck through reads as information.
    */
   closedAt: z.string().datetime().nullable(),
+
+  // --- ON-SET Phase 8 ---------------------------------------------------
+  /**
+   * What applying to this role would collide with. Null when the caller has
+   * no talent profile. Otherwise always present, including
+   * `{status: 'UNKNOWN'}` for a project with no published shoot dates —
+   * which must not be rendered as "no conflict".
+   */
+  conflict: ConflictInfo.nullable(),
 });
 export type DiscoverRoleView = z.infer<typeof DiscoverRoleView>;
 

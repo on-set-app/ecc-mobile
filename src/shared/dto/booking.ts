@@ -5,6 +5,8 @@ import {
   PayStatusValues,
 } from '../enums';
 
+import { ConflictInfo } from './availability';
+
 // =============================================================================
 // Booking — Sprint 5 aggregate.
 // -----------------------------------------------------------------------------
@@ -112,6 +114,15 @@ export const BookingRolePreview = z.object({
   category: z.string(),
   city: z.string(),
   governorate: z.string(),
+  /**
+   * ON-SET Phase 8 — the shoot's street address, revealed conditionally.
+   *
+   * Null unless this booking is ACCEPTED or COMPLETED, and always null on a
+   * producer-side read. Null is ambiguous BY DESIGN — it means "not yours to
+   * see yet" or "not filled in", and the UI must never render the difference,
+   * because distinguishing them would leak that an address exists.
+   */
+  addressLine: z.string().nullable(),
   shootStart: z.string().datetime().nullable(),
   shootEnd: z.string().datetime().nullable(),
 });
@@ -167,6 +178,13 @@ export const BookingView = z.object({
   // "went unpaid". No screen may render it as an accusation.
   paidOnTime: z.boolean().nullable(),
   paidOnTimeAt: z.string().datetime().nullable(),
+  /**
+   * ON-SET Phase 8 — what accepting this offer would collide with. Populated
+   * only on a talent-side read of an ISSUED booking. **Null means not
+   * computed**, which differs from `{status: 'NONE'}` ("nothing clashes"):
+   * render nothing for null, a reassurance for NONE.
+   */
+  conflict: ConflictInfo.nullable(),
 });
 export type BookingView = z.infer<typeof BookingView>;
 

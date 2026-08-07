@@ -267,6 +267,11 @@ export const NotificationTypeValues = [
   'VERIFICATION_REJECTED',
   // ON-SET Phase 7: a role the talent saved to drafts closes today.
   'SAVED_ROLE_DEADLINE',
+  // ON-SET Phase 8: the scheduled-notification family — written by a cron
+  // rather than a user action.
+  'SHOOT_REMINDER', // T-2 days before a confirmed shoot
+  'SHOOT_TODAY', // shoot-day morning, carries the address
+  'RATING_REMINDER', // nudge to review a counterparty after completion
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -290,7 +295,60 @@ export const NotificationTypes = {
   VerificationApproved: 'VERIFICATION_APPROVED',
   VerificationRejected: 'VERIFICATION_REJECTED',
   SavedRoleDeadline: 'SAVED_ROLE_DEADLINE',
+  ShootReminder: 'SHOOT_REMINDER',
+  ShootToday: 'SHOOT_TODAY',
+  RatingReminder: 'RATING_REMINDER',
 } as const satisfies Record<string, NotificationType>;
+
+// --- ON-SET Phase 8: notification priority. Mirror backend shared/enums ----
+// How urgently a notification reaches the phone, decided server-side at write
+// time. The client never derives it — it renders the tier it was given and
+// creates one Android channel per tier (see constants/notifications.ts).
+//
+//   INSTANT   push with sound, high-importance channel
+//   STANDARD  push with the default sound — the safe default
+//   SILENT    bell row only, NO push
+export const NotificationPriorityValues = [
+  'INSTANT',
+  'STANDARD',
+  'SILENT',
+] as const;
+export type NotificationPriority = (typeof NotificationPriorityValues)[number];
+
+export const NotificationPriorities = {
+  Instant: 'INSTANT',
+  Standard: 'STANDARD',
+  Silent: 'SILENT',
+} as const satisfies Record<string, NotificationPriority>;
+
+// --- ON-SET Phase 8: schedule conflicts. Mirror backend shared/enums -------
+export const ConflictKindValues = ['BOOKING', 'BLOCKED_DAY'] as const;
+export type ConflictKind = (typeof ConflictKindValues)[number];
+
+export const ConflictKinds = {
+  Booking: 'BOOKING',
+  BlockedDay: 'BLOCKED_DAY',
+} as const satisfies Record<string, ConflictKind>;
+
+/**
+ * Three states, not a boolean.
+ *
+ *   NONE     checked against a real window, nothing collides
+ *   CONFLICT checked, something collides
+ *   UNKNOWN  **could not check** — the project has no shoot dates
+ *
+ * The UI must render UNKNOWN differently from NONE. Showing a reassurance for
+ * a check that never ran is the one failure of this feature that costs a
+ * talent a double-booked day.
+ */
+export const ConflictCheckValues = ['NONE', 'CONFLICT', 'UNKNOWN'] as const;
+export type ConflictCheck = (typeof ConflictCheckValues)[number];
+
+export const ConflictChecks = {
+  None: 'NONE',
+  Conflict: 'CONFLICT',
+  Unknown: 'UNKNOWN',
+} as const satisfies Record<string, ConflictCheck>;
 
 export const NotificationSubjectTypeValues = [
   'application',
