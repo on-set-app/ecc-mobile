@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   type ReactNode,
   useCallback,
@@ -92,6 +92,8 @@ export default function SearchScreen() {
   const router = useRouter();
   const toast = useToast();
 
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+
   const [tab, setTab] = useState<Tab>('open');
   const [sort, setSort] = useState<DiscoverSort>('MATCH');
   const [queryText, setQueryText] = useState('');
@@ -177,6 +179,18 @@ export default function SearchScreen() {
   // fetch when both it and `load.status` were dependencies.
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
+
+  // Deep-link into a segment: `/(tabs)/explore?tab=drafts` from the Hub's
+  // Drafts counter. Applied on focus and then cleared, because a tab screen
+  // stays mounted — a param left in place would drag the user back to Drafts
+  // every time they returned to Search, overriding the segment they chose.
+  useFocusEffect(
+    useCallback(() => {
+      if (tabParam !== 'drafts' && tabParam !== 'open') return;
+      setTab(tabParam);
+      router.setParams({ tab: '' });
+    }, [tabParam, router]),
+  );
 
   // Fires on focus, and once per `restart()`. Nothing else.
   //

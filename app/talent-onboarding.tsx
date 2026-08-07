@@ -60,7 +60,9 @@ export default function TalentOnboardingScreen() {
   // checklist doesn't leave stale pre-auth state behind.
   const skipToTabs = async () => {
     await clearFunnel();
-    router.replace('/(tabs)');
+    // Home, not Me: Phase 8 made the Hub the talent's landing screen, and a
+    // new profile is exactly the case its empty states were designed for.
+    router.replace('/(tabs)/hub');
   };
 
   return (

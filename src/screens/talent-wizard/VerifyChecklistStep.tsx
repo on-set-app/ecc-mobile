@@ -37,7 +37,8 @@ export function VerifyChecklistStep() {
       // Profile + consent + media are all persisted by now — the funnel
       // store has served its purpose.
       await clearFunnel();
-      router.replace('/(tabs)');
+      // Talent-only wizard, so this exits to Home rather than to Me.
+      router.replace('/(tabs)/hub');
     } finally {
       setFinishing(false);
     }

@@ -174,6 +174,48 @@ export function horizonDay(today: string): string {
   return addDays(today, UNAVAILABLE_DAY_HORIZON_DAYS);
 }
 
+// ---------------------------------------------------------------------------
+// Formatting
+// ---------------------------------------------------------------------------
+
+/**
+ * A calendar day as short localized text ("12 Sep" / "١٢ سبتمبر").
+ *
+ * Formatted in UTC on purpose. `new Date('2026-09-12').toLocaleDateString()`
+ * — the obvious line, and the one used elsewhere for real instants — renders
+ * the 11th on any device west of Greenwich, because the string parses as
+ * midnight UTC and then gets shifted into local time. A calendar day has no
+ * timezone and must not acquire one on the way to the screen.
+ */
+export function formatCalendarDay(
+  day: string,
+  lang: 'en' | 'ar',
+  options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' },
+): string {
+  return new Date(toUtcMidnight(day)).toLocaleDateString(
+    lang === 'ar' ? 'ar-EG' : 'en-GB',
+    { ...options, timeZone: 'UTC' },
+  );
+}
+
+/**
+ * A day window as one phrase: "12 Sep" for a single day, "12–14 Sep" for a
+ * range. The dash is an en dash, which reads correctly in both scripts —
+ * RTL layout mirrors the whole run, so the ends stay in reading order.
+ */
+export function formatDayRange(
+  start: string,
+  end: string,
+  lang: 'en' | 'ar',
+): string {
+  if (start === end) return formatCalendarDay(start, lang);
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  const from = sameMonth
+    ? formatCalendarDay(start, lang, { day: 'numeric' })
+    : formatCalendarDay(start, lang);
+  return `${from}–${formatCalendarDay(end, lang)}`;
+}
+
 /**
  * Split a selection into request-sized batches.
  *

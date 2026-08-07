@@ -42,17 +42,48 @@ export default function TabLayout() {
         },
       }}
     >
-      {/* Tab order, LTR: [Explore | Applications | Profile] for talent,
-          [Projects | Profile] for producer. RN auto-flips the order in
-          RTL via I18nManager.isRTL so we don't reverse manually here.
-          The non-active tab is hidden by setting tabBarItemStyle.display
-          rather than unmounted, so direct deep-links keep working. */}
+      {/* Tab order, LTR: [Home | Tapes | Search | Chat | Me] for talent,
+          [Projects | Search | Bookings | Chat | Me] for producer. RN
+          auto-flips the order in RTL via I18nManager.isRTL so we don't
+          reverse manually here.
+
+          Nothing is ever unmounted to hide it — a hidden tab is hidden with
+          tabBarItemStyle.display so the route stays REGISTERED and every
+          persisted Notification.actionRoute keeps resolving. Phase 8 retires
+          the Applications tab from the talent's bar this way rather than by
+          renaming the file: production rows point at /(tabs)/applications,
+          and the screen is still reachable from the Home counter, from
+          notifications, and from role screens. */}
+
+      {/* ON-SET Phase 8: Home — the talent's landing screen. `app/index.tsx`
+          redirects talents here; producers keep landing on Me. */}
+      <Tabs.Screen
+        name="hub"
+        options={{
+          title: t('tabs.home'),
+          tabBarAccessibilityLabel: t('tabs.home'),
+          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={24} name="house" color={color} />
+          ),
+        }}
+      />
+      {/* ON-SET Phase 5: the self-tape studio gets its own tab. */}
+      <Tabs.Screen
+        name="tapes"
+        options={{
+          title: t('tabs.tapes'),
+          tabBarAccessibilityLabel: t('tabs.tapes'),
+          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={24} name="video.fill" color={color} />
+          ),
+        }}
+      />
       {/* ON-SET Phase 7: the talent feed is now Search — role-fit ranking,
           free text, filters, drafts. The ROUTE stays `explore` on purpose:
           persisted Notification.actionRoute values point at /(tabs)/explore
-          and renaming the file would break every one of them. Phase 8 owns
-          the nav restructure together with the deep-link aliases that make
-          the rename safe. */}
+          and renaming the file would break every one of them. */}
       <Tabs.Screen
         name="explore"
         options={{
@@ -86,25 +117,16 @@ export default function TabLayout() {
           ),
         }}
       />
-      {/* ON-SET Phase 5: the self-tape studio gets its own tab. Applications
-          keeps its own segment control; tapes are no longer buried in it. */}
-      <Tabs.Screen
-        name="tapes"
-        options={{
-          title: t('tabs.tapes'),
-          tabBarAccessibilityLabel: t('tabs.tapes'),
-          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={24} name="video.fill" color={color} />
-          ),
-        }}
-      />
+      {/* Applications: registered, never shown in the bar. Retired from the
+          talent's five tabs by Phase 8 (Home carries the counter that opens
+          it), and it was never a producer tab. Do NOT rename or delete this
+          file — stored notification routes point at it. */}
       <Tabs.Screen
         name="applications"
         options={{
           title: t('tabs.applications'),
           tabBarAccessibilityLabel: t('tabs.applications'),
-          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
+          tabBarItemStyle: { display: 'none' },
           tabBarIcon: ({ color }) => (
             <IconSymbol size={24} name="checkmark.seal.fill" color={color} />
           ),

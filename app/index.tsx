@@ -23,5 +23,11 @@ export default function Index() {
       return <Redirect href={'/producer-onboarding' as never} />;
     }
   }
+  // ON-SET Phase 8: a talent lands on Home, not on their own profile. The
+  // producer keeps landing on /(tabs) (Me) — Phase 9 owns their home screen,
+  // and Home is a talent-only route. Sending everyone to /(tabs)/hub via
+  // initialRouteName was the alternative and would have dropped producers on
+  // a screen that 403s.
+  if (pair.user.role === Roles.TALENT) return <Redirect href="/(tabs)/hub" />;
   return <Redirect href="/(tabs)" />;
 }

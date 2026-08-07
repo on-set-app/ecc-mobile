@@ -14,7 +14,9 @@
     "pickRange": "Pick a date range",
     "pickStart": "Pick a start date",
     "pickEnd": "Now pick an end date",
-    "retry": "Try again"
+    "retry": "Try again",
+    "errorGeneric": "Something went wrong.",
+    "delete": "Delete"
   },
   "validation": {
     "generic": {
@@ -642,7 +644,8 @@
     "messages": "Chat",
     "bookings": "Bookings",
     "tapes": "Tapes",
-    "search": "Search"
+    "search": "Search",
+    "home": "Home"
   },
   "explore": {
     "title": "Open castings",
@@ -1741,5 +1744,89 @@
       "gender": "Gender",
       "governorate": "Governorate"
     }
+  },
+  "home": {
+    "title": "Home",
+    "calendar": "My calendar",
+    "when": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "past": "Started",
+      "inDays_one": "In {{count}} day",
+      "inDays_other": "In {{count}} days"
+    },
+    "shoot": {
+      "label": "Next shoot",
+      "emptyTitle": "No confirmed shoots yet",
+      "emptyBody": "When a producer books you, the details show up here.",
+      "emptyCta": "Find work"
+    },
+    "deadline": {
+      "label": "Closing soon",
+      "emptyTitle": "Nothing saved yet",
+      "emptyBody": "Save a call you like and we will remind you before it closes.",
+      "emptyCta": "Browse calls"
+    },
+    "invites": {
+      "title": "Invitations",
+      "emptyTitle": "No invitations right now",
+      "emptyBody": "Producers invite talent they find in search. A complete profile gets found more often.",
+      "emptyCta": "Browse calls"
+    },
+    "counter": {
+      "pendingApplications": "Applications pending",
+      "savedDrafts": "Saved calls",
+      "tapesRequested": "Tapes requested",
+      "completedThisMonth": "Completed this month"
+    }
+  },
+  "schedule": {
+    "conflict": {
+      "clear": "No clashes",
+      "unchecked": "Shoot dates not published",
+      "generic": "Clashes with another commitment",
+      "booked": "Clashes with {{title}}, {{when}}",
+      "blocked": "You marked {{when}} unavailable",
+      "anotherJob": "another job",
+      "more_one": "{{label}} +{{n}} more",
+      "more_other": "{{label}} +{{n}} more"
+    },
+    "title": "My calendar",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "weekday": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    },
+    "legend": {
+      "shoot": "Confirmed shoot",
+      "application": "Applied",
+      "deadline": "Closing",
+      "blocked": "Unavailable"
+    },
+    "block": {
+      "title": "Mark days unavailable",
+      "body": "Producers still see your profile. We warn you when a call clashes with a day you blocked.",
+      "cta": "Block a range"
+    },
+    "range": {
+      "pickStart": "Tap the first day",
+      "pickEnd": "Now tap the last day"
+    },
+    "day": {
+      "blocked": "Marked unavailable",
+      "empty": "Nothing on this day.",
+      "block": "Mark unavailable",
+      "unblock": "Mark available",
+      "notBlockable": "Only days from today up to a year ahead can be blocked.",
+      "closeA11y": "Close day"
+    },
+    "undated_one": "{{count}} job has no shoot dates yet, so it is not on the calendar.",
+    "undated_other": "{{count}} jobs have no shoot dates yet, so they are not on the calendar."
   }
 }

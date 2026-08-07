@@ -5,6 +5,8 @@ import {
   daysBetween,
   endOfMonth,
   expandRange,
+  formatCalendarDay,
+  formatDayRange,
   horizonDay,
   isBlockable,
   isCalendarDay,
@@ -198,6 +200,34 @@ describe('chunkDays', () => {
 
   it('returns nothing for an empty selection', () => {
     expect(chunkDays([])).toEqual([]);
+  });
+});
+
+describe('formatCalendarDay', () => {
+  it('renders the day it was given, not the day before', () => {
+    // The bug this exists to prevent: toLocaleDateString on a parsed
+    // 'YYYY-MM-DD' shifts midnight UTC into local time and shows the 11th.
+    expect(formatCalendarDay('2026-09-12', 'en')).toBe('12 Sept');
+  });
+
+  it('localizes to Arabic', () => {
+    expect(formatCalendarDay('2026-09-12', 'ar')).toContain('١٢');
+  });
+});
+
+describe('formatDayRange', () => {
+  it('drops the repeated month inside one month', () => {
+    expect(formatDayRange('2026-09-12', '2026-09-14', 'en')).toBe('12–14 Sept');
+  });
+
+  it('keeps both months when the range crosses one', () => {
+    expect(formatDayRange('2026-09-29', '2026-10-02', 'en')).toBe(
+      '29 Sept–2 Oct',
+    );
+  });
+
+  it('collapses a single day to one date', () => {
+    expect(formatDayRange('2026-09-12', '2026-09-12', 'en')).toBe('12 Sept');
   });
 });
 

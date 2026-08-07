@@ -1,0 +1,224 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Button, NotificationBell, Stack, Surface, Text } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
+import { space } from '@/src/design/tokens';
+import { ApiError } from '@/src/lib/api';
+import { getHub } from '@/src/lib/hub-client';
+import {
+  CounterGrid,
+  DeadlineCard,
+  InvitationCard,
+  InvitationsEmpty,
+  NextShootCard,
+  type CounterTile,
+} from '@/src/screens/hub/HubCards';
+import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
+
+// =============================================================================
+// Home (ON-SET Phase 8) — the talent's landing screen.
+// -----------------------------------------------------------------------------
+// One request answers the whole screen. `GET /talents/me/hub` returns the next
+// shoot, the next saved deadline, pending invitations and four counters
+// together, because a home screen that paints in five stages reads as a
+// broken app rather than a fast one.
+//
+// Nothing here paginates. Every card is a summary that deep-links to the
+// surface that owns the full list — this screen answers "what needs me
+// today", and the tabs answer everything else.
+//
+// The route is `hub` rather than `index`: `index` is the profile ("Me") and
+// persisted Notification.actionRoute rows point at the tab paths that already
+// exist. Nothing was renamed. `app/index.tsx` sends talents here on launch.
+// =============================================================================
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; hub: HubView };
+
+export default function HubScreen() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const router = useRouter();
+
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
+
+  const fetchHub = useCallback(async () => {
+    try {
+      const hub = await getHub();
+      setLoad({ status: 'ready', hub });
+    } catch (err) {
+      // A talent with no profile yet gets a 404 here. That is a first-run
+      // state, not a failure: send them to the wizard rather than showing
+      // an error they cannot act on.
+      if (err instanceof ApiError && err.status === 404) {
+        router.replace('/talent-onboarding');
+        return;
+      }
+      setLoad({
+        status: 'error',
+        message: err instanceof ApiError ? err.message : t('common.errorGeneric'),
+      });
+    } finally {
+      hasLoadedRef.current = true;
+    }
+  }, [router, t]);
+
+  // Refetch on every focus. The counters move whenever the user acts on any
+  // other tab — applying, saving a role, sending a tape — and a stale home
+  // screen is the one that gets tapped.
+  useFocusEffect(
+    useCallback(() => {
+      void fetchHub();
+    }, [fetchHub]),
+  );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await fetchHub();
+    setRefreshing(false);
+  }, [fetchHub]);
+
+  const openInvitation = useCallback(
+    (invitation: HubInvitation) => {
+      router.push({
+        pathname: '/roles/[id]',
+        params: { id: invitation.roleId },
+      });
+    },
+    [router],
+  );
+
+  const counters = (hub: HubView): CounterTile[] => [
+    {
+      key: 'pendingApplications',
+      label: t('home.counter.pendingApplications'),
+      value: hub.counters.pendingApplications,
+      onPress: () => router.push('/(tabs)/applications'),
+    },
+    {
+      key: 'savedDrafts',
+      label: t('home.counter.savedDrafts'),
+      value: hub.counters.savedDrafts,
+      onPress: () =>
+        router.push({ pathname: '/(tabs)/explore', params: { tab: 'drafts' } }),
+    },
+    {
+      key: 'tapesRequested',
+      label: t('home.counter.tapesRequested'),
+      value: hub.counters.tapesRequested,
+      onPress: () => router.push('/(tabs)/tapes'),
+    },
+    {
+      key: 'completedThisMonth',
+      label: t('home.counter.completedThisMonth'),
+      value: hub.counters.completedThisMonth,
+      // No destination on purpose: this is a "how am I doing this month"
+      // statistic, and there is no surface that answers it. Linking it
+      // somewhere approximate would be worse than leaving it inert.
+    },
+  ];
+
+  return (
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{ padding: space[4], gap: space[4] }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
+        }
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: space[3],
+          }}
+        >
+          <Text variant="displayLg" style={{ flex: 1 }}>
+            {t('home.title')}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <Pressable
+              onPress={() => router.push('/calendar')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('home.calendar')}
+            >
+              <IconSymbol size={24} name="calendar" color={theme.text.secondary} />
+            </Pressable>
+            <NotificationBell />
+          </View>
+        </View>
+
+        {load.status === 'loading' && !hasLoadedRef.current ? (
+          <View style={{ paddingVertical: space[10], alignItems: 'center' }}>
+            <ActivityIndicator color={theme.accent} />
+          </View>
+        ) : load.status === 'error' ? (
+          <Surface padding={4} radiusKey="md" variant="solid">
+            <Stack gap={3} style={{ alignItems: 'center' }}>
+              <Text variant="body" align="center">
+                {load.message}
+              </Text>
+              <Button
+                label={t('common.retry')}
+                variant="secondary"
+                size="md"
+                onPress={() => {
+                  setLoad({ status: 'loading' });
+                  void fetchHub();
+                }}
+              />
+            </Stack>
+          </Surface>
+        ) : load.status === 'ready' ? (
+          <>
+            <NextShootCard
+              shoot={load.hub.nextShoot}
+              onPress={(bookingId) =>
+                router.push({ pathname: '/bookings/[id]', params: { id: bookingId } })
+              }
+              onFindWork={() => router.push('/(tabs)/explore')}
+            />
+
+            <Stack gap={3}>
+              <Text variant="h3" tone="secondary">
+                {t('home.invites.title')}
+              </Text>
+              {load.hub.invitations.length === 0 ? (
+                <InvitationsEmpty onBrowse={() => router.push('/(tabs)/explore')} />
+              ) : (
+                load.hub.invitations.map((invitation) => (
+                  <InvitationCard
+                    key={invitation.id}
+                    invitation={invitation}
+                    onPress={openInvitation}
+                  />
+                ))
+              )}
+            </Stack>
+
+            <DeadlineCard
+              deadline={load.hub.nextDeadline}
+              onPress={(roleId) =>
+                router.push({ pathname: '/roles/[id]', params: { id: roleId } })
+              }
+              onBrowse={() => router.push('/(tabs)/explore')}
+            />
+
+            <CounterGrid tiles={counters(load.hub)} />
+          </>
+        ) : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

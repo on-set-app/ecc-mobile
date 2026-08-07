@@ -1,0 +1,75 @@
+import { useTranslation } from 'react-i18next';
+
+import { Tag } from '@/src/design/components';
+import { formatDayRange } from '@/src/lib/calendar-days';
+import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
+import type { ConflictInfo } from '@/src/shared/dto/availability';
+
+// =============================================================================
+// ConflictChip — the one place a conflict result becomes pixels.
+// -----------------------------------------------------------------------------
+// Used on the Hub's invitation cards, the role card in Search, the booking
+// offer, and the accept dialog. One component so the three states stay
+// visually distinct everywhere:
+//
+//   clash     warning tone, names what it clashes with and when
+//   unchecked neutral tone, says the dates aren't published — never a tick
+//   clear     nothing at all
+//
+// "Clear" renders nothing on purpose. A green "no conflicts" badge on every
+// card is noise that trains the eye to skip the row, which is exactly the row
+// the warning will one day appear in. Surfaces that want an explicit
+// all-clear (the accept dialog) pass `showClear`.
+// =============================================================================
+
+export interface ConflictChipProps {
+  conflict: ConflictInfo | null | undefined;
+  /** Render a quiet confirmation for a clean check instead of nothing. */
+  showClear?: boolean;
+  size?: 'sm' | 'md';
+}
+
+export function ConflictChip({
+  conflict,
+  showClear = false,
+  size = 'sm',
+}: ConflictChipProps) {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
+  const badge = toConflictBadge(conflict);
+
+  if (badge.tone === 'clear') {
+    if (!showClear) return null;
+    return <Tag label={t('schedule.conflict.clear')} tone="success" size={size} />;
+  }
+
+  if (badge.tone === 'unchecked') {
+    // Deliberately neutral, never success: the check did not run. The copy
+    // says why, so the talent knows the silence is missing information
+    // rather than an all-clear.
+    return (
+      <Tag label={t('schedule.conflict.unchecked')} tone="neutral" size={size} />
+    );
+  }
+
+  const { primary, count } = badge;
+  if (!primary) {
+    return <Tag label={t('schedule.conflict.generic')} tone="warning" size={size} />;
+  }
+
+  const when = formatDayRange(primary.start, primary.end, lang);
+  const label = isSelfBlocked(primary)
+    ? t('schedule.conflict.blocked', { when })
+    : t('schedule.conflict.booked', {
+        title: primary.projectTitle ?? t('schedule.conflict.anotherJob'),
+        when,
+      });
+
+  return (
+    <Tag
+      label={count > 1 ? t('schedule.conflict.more', { label, n: count - 1 }) : label}
+      tone="warning"
+      size={size}
+    />
+  );
+}
