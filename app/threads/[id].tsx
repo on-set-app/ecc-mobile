@@ -41,6 +41,7 @@ import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
+import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   acceptBooking,
@@ -347,6 +348,26 @@ export default function ThreadDetailScreen() {
   // The viewer is whichever side the counterparty is NOT.
   const viewerRole: 'TALENT' | 'PRODUCER' =
     thread.counterparty.role === 'PRODUCER' ? 'TALENT' : 'PRODUCER';
+
+  // ON-SET Phase 9 — inputs to the quick bar, both read off messages we
+  // already have rather than a new request.
+  //
+  // "Has the viewer written anything" is what retires the canned openers.
+  // A USER message whose sender label is NOT the counterparty is ours —
+  // the same test MessageBubble uses to decide alignment.
+  const viewerHasSpoken = messages.some(
+    (m) =>
+      m.kind === 'USER' &&
+      m.fromDisplayName !== null &&
+      m.fromDisplayName !== thread.counterparty.displayName,
+  );
+  // A tape request is outstanding when the last tape narration in the
+  // thread is the ask itself. Submitted / declined / cancelled all close it.
+  const hasOpenTapeRequest =
+    [...messages]
+      .reverse()
+      .find((m) => m.systemEventType?.startsWith('tape_request.'))
+      ?.systemEventType === 'tape_request.created';
   // ON-SET Phase 2: archived threads are read-only — the composer gives
   // way to a single lock bar. `conversationStatus` is the canonical
   // signal; state/closedAt keep pre-Phase-2 closed threads locked too
@@ -559,6 +580,41 @@ export default function ThreadDetailScreen() {
               onPress={() => setOfferSheetOpen(true)}
             />
           </View>
+        ) : null}
+
+        {/* ON-SET Phase 9 — openers for whoever is waiting, shortcuts for
+            whoever can act. A quick reply FILLS the composer; it never
+            sends, so the sender reads their own words first. */}
+        {!isArchived ? (
+          <ChatQuickBar
+            replyContext={{
+              viewerRole,
+              conversationStatus: thread.conversationStatus,
+              viewerHasSpoken: viewerHasSpoken,
+            }}
+            actionContext={{
+              viewerRole,
+              conversationStatus: thread.conversationStatus,
+              hasLiveBooking: !canSendOffer && thread.booking != null,
+              hasOpenTapeRequest: hasOpenTapeRequest,
+            }}
+            onPickReply={(text) => {
+              setBody(text);
+              composerRef.current?.focus();
+            }}
+            onPickAction={(key) => {
+              if (key === 'sendOffer') {
+                setOfferSheetOpen(true);
+                return;
+              }
+              // The tape request lives on the applicant screen — send the
+              // producer there rather than duplicating the whole flow here.
+              router.push({
+                pathname: '/applications/[id]',
+                params: { id: thread.context.applicationId },
+              } as never);
+            }}
+          />
         ) : null}
 
         {isArchived ? (
@@ -879,6 +935,9 @@ function MessageBubble({
     // phone numbers unlock) gets a phone glyph so the moment reads at a
     // glance. Other system events keep the plain pill.
     const isContactReveal = message.systemEventType === 'contact.revealed';
+    // ON-SET Phase 9 — tape narration gets its own mark so a producer
+    // scrolling back can find the ask without reading every pill.
+    const isTape = message.systemEventType?.startsWith('tape_request.') === true;
     return (
       <Animated.View
         style={[
@@ -905,6 +964,7 @@ function MessageBubble({
           {isContactReveal ? (
             <PhoneGlyph color={theme.successInk} size={12} />
           ) : null}
+          {isTape ? <TapeGlyph color={theme.accent} size={12} /> : null}
           <Text
             variant="caption"
             tone="tertiary"
@@ -989,17 +1049,16 @@ function MessageBubble({
           {message.body}
         </Text>
       </View>
-      {message._localSanitization &&
-      message._localSanitization.detected.length > 0 ? (
-        <Text
-          variant="caption"
-          tone="tertiary"
-          style={{
-            marginTop: 4,
-            paddingHorizontal: space[2],
-            textAlign: lang === 'ar' ? 'left' : 'right',
-          }}
-        >
+      {/* Sanitization feedback, in two flavours.
+          FRESH send: we know exactly what was removed, so name it.
+          HISTORY: `flagged` survives a reload but the detected kinds do
+          not, so the line is general. Showing nothing on reload was the
+          bug — the DTO has always promised the sender a footnote, and a
+          sender who scrolled back found their message quietly shortened
+          with no explanation. Only ever shown to the SENDER: pointing the
+          recipient at the gap just draws attention to it. */}
+      {message._localSanitization && message._localSanitization.detected.length > 0 ? (
+        <SanitizationNote lang={lang}>
           {t('messaging.sanitizationFootnote', {
             defaultValue:
               'We removed {{kinds}} — share them off-platform once booked.',
@@ -1011,7 +1070,11 @@ function MessageBubble({
               )
               .join(', '),
           })}
-        </Text>
+        </SanitizationNote>
+      ) : message.flagged && isMine ? (
+        <SanitizationNote lang={lang}>
+          {t('messaging.sanitizationFootnoteGeneric')}
+        </SanitizationNote>
       ) : null}
     </Animated.View>
   );
@@ -1084,6 +1147,53 @@ function LockGlyph({ color, size }: { color: string; size: number }) {
 }
 
 // Classic handset outline — marks the contact-reveal SYSTEM narration.
+/** ON-SET Phase 9 — a clapperboard, for self-tape narration. */
+function TapeGlyph({ color, size }: { color: string; size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M3 8.5h18v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M3.6 8.5 5.9 3.6l3.5 1.6L7.1 8.5M9.4 5.2l3.5 1.6-2.3 1.7"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/**
+ * The one-line note under a sanitized bubble. Hugs the sender's edge —
+ * which is the far edge in LTR and the near one in Arabic.
+ */
+function SanitizationNote({
+  lang,
+  children,
+}: {
+  lang: 'en' | 'ar';
+  children: React.ReactNode;
+}) {
+  return (
+    <Text
+      variant="caption"
+      tone="tertiary"
+      style={{
+        marginTop: 4,
+        paddingHorizontal: space[2],
+        textAlign: lang === 'ar' ? 'left' : 'right',
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
+
 function PhoneGlyph({ color, size }: { color: string; size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

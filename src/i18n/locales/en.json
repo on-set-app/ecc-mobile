@@ -1300,6 +1300,41 @@
       "loadInbox": "Couldn't load messages.",
       "loadThread": "Couldn't load conversation.",
       "sendFailed": "Couldn't send message."
+    },
+    "sanitizationFootnoteGeneric": "We removed contact details from this message — share them off-platform once the booking is confirmed.",
+    "quickReply": {
+      "interested": {
+        "chip": "I'm interested",
+        "text": "Hi — I'm interested in this role and available for the dates listed."
+      },
+      "askSchedule": {
+        "chip": "Ask about dates",
+        "text": "Could you tell me more about the shoot dates and how many days you'd need me?"
+      },
+      "askLocation": {
+        "chip": "Ask about location",
+        "text": "Where is the shoot taking place?"
+      },
+      "sendingTape": {
+        "chip": "Sending a tape",
+        "text": "I'll send my self-tape shortly."
+      },
+      "shareDetails": {
+        "chip": "Share details",
+        "text": "Thanks for applying. Here are the details for this role:"
+      },
+      "askAvailability": {
+        "chip": "Ask availability",
+        "text": "Are you free on the shoot dates listed?"
+      },
+      "thanksWillUpdate": {
+        "chip": "Will update you",
+        "text": "Thanks — we're still casting this role and I'll update you soon."
+      }
+    },
+    "quickAction": {
+      "requestTape": "Ask for a self-tape",
+      "sendOffer": "Send an offer"
     }
   },
   "discover": {
