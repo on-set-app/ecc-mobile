@@ -377,7 +377,51 @@
       "website": "Website",
       "status": "Status",
       "verifiedBody": "Your account is verified. You can reach talent directly.",
-      "pendingBody": "Your first project will be reviewed by our team. Once approved, you can reach talent directly."
+      "pendingBody": "Your first project will be reviewed by our team. Once approved, you can reach talent directly.",
+      "foundedSince": "Since {{year}}",
+      "foundedYearLabel": "Year founded",
+      "foundedYearPlaceholder": "e.g. 2018",
+      "foundedYearHelper": "Optional. Leave blank to keep it off your profile.",
+      "logo": {
+        "empty": "Logo",
+        "add": "Add a logo",
+        "replace": "Replace logo",
+        "remove": "Remove logo",
+        "uploadFailed": "Couldn't upload that logo. Try again.",
+        "removeFailed": "Couldn't remove the logo. Try again."
+      },
+      "lifetime": {
+        "label": "Your work so far",
+        "projectsPublished": "Projects published",
+        "rolesCast": "Roles cast",
+        "talentBooked": "Talent booked",
+        "applicationsReceived": "Applications received"
+      },
+      "trust": {
+        "label": "What talent sees",
+        "licence": "Licence",
+        "licenceChecked": "#{{number}} · checked {{date}}",
+        "licenceNone": "Not recorded",
+        "projects": "Projects published",
+        "paidOnTime": "Paid on time",
+        "paidOnTimeValue": "{{pct}}%",
+        "paidOnTimeNone": "Not enough answers yet",
+        "selfReportedNote": "Paid-on-time comes from talent you've worked with, not from us. It stays hidden until enough people have answered for no single answer to be identifiable."
+      },
+      "plan": {
+        "label": "Plan",
+        "name": "ECC Pro",
+        "previewTag": "Preview",
+        "price": "{{amount}} EGP / month",
+        "priceUnset": "Pricing isn't final yet.",
+        "noPurchaseNote": "Nothing to buy yet — this is a preview of what's coming.",
+        "features": {
+          "unlimitedProjects": "Unlimited projects",
+          "prioritySupport": "Priority support",
+          "advancedSearch": "Advanced talent search",
+          "teamSeats": "Seats for your team"
+        }
+      }
     },
     "errors": {
       "title": "Something went wrong",

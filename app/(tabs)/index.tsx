@@ -25,12 +25,24 @@ import { space } from '@/src/design/tokens';
 import { applyRtlAndMaybeReload, type AppLocale } from '@/src/i18n';
 import { forwardArrow } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
-import { getOwnProducerProfile } from '@/src/lib/producer-client';
+import {
+  getOwnProducerProfile,
+  getProducerLifetimeStats,
+  getProducerPlan,
+} from '@/src/lib/producer-client';
 import { buildTalentProfileUrl, shareTalentProfile } from '@/src/lib/share-profile';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { listOwnVerifications } from '@/src/lib/verification-client';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
-import type { ProducerPublicView } from '@/src/shared/dto/producer';
+import type {
+  ProducerLifetimeStats,
+  ProducerOwnView,
+  ProducerPlanView,
+} from '@/src/shared/dto/producer';
+import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
+import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
+import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
+import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { VerificationView } from '@/src/shared/dto/verification';
 import { Roles } from '@/src/shared/enums';
@@ -44,7 +56,7 @@ type TalentLoad =
 type ProducerLoad =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; profile: ProducerPublicView };
+  | { status: 'ready'; profile: ProducerOwnView };
 
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
@@ -299,16 +311,26 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
   // Latest verification state — independent fetch so a verification API
   // hiccup never blocks rendering the profile.
   const [latestVerification, setLatestVerification] = useState<VerificationView | null>(null);
+  // ON-SET Phase 9 — lifetime numbers and the plan preview. Both are
+  // independent fetches that fall back to null: neither is worth blocking
+  // the account screen over, and the tiles render an em dash rather than a
+  // zero while they are missing.
+  const [stats, setStats] = useState<ProducerLifetimeStats | null>(null);
+  const [plan, setPlan] = useState<ProducerPlanView | null>(null);
   const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
     try {
-      const [profile, verifications] = await Promise.all([
+      const [profile, verifications, lifetime, planView] = await Promise.all([
         getOwnProducerProfile(),
         listOwnVerifications().catch(() => [] as VerificationView[]),
+        getProducerLifetimeStats().catch(() => null),
+        getProducerPlan().catch(() => null),
       ]);
       setLoad({ status: 'ready', profile });
       setLatestVerification(verifications[0] ?? null);
+      setStats(lifetime);
+      setPlan(planView);
       hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -360,6 +382,10 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
       <ProducerBody
         profile={load.profile}
         latestVerification={latestVerification}
+        stats={stats}
+        plan={plan}
+        lang={lang}
+        onLogoChanged={(updated) => setLoad({ status: 'ready', profile: updated })}
         onEdit={() => router.push('/producer-profile-edit' as never)}
         onVerify={() => router.push('/verify-producer' as never)}
         onSignOut={onSignOut}
@@ -371,12 +397,20 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
 function ProducerBody({
   profile,
   latestVerification,
+  stats,
+  plan,
+  lang,
+  onLogoChanged,
   onEdit,
   onVerify,
   onSignOut,
 }: {
-  profile: ProducerPublicView;
+  profile: ProducerOwnView;
   latestVerification: VerificationView | null;
+  stats: ProducerLifetimeStats | null;
+  plan: ProducerPlanView | null;
+  lang: 'en' | 'ar';
+  onLogoChanged: (updated: ProducerOwnView) => void;
   onEdit: () => void;
   onVerify: () => void;
   onSignOut: () => void;
@@ -391,7 +425,14 @@ function ProducerBody({
   const meta = [
     t(`producerWizard.role.options.${profile.companyType}.title`),
     locationLabel,
-  ].join(' · ');
+    // ON-SET Phase 9. Absent when the producer never said — "since —" reads
+    // worse than saying nothing.
+    profile.foundedYear !== null
+      ? t('profile.producer.foundedSince', { year: profile.foundedYear })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Stack gap={6}>
@@ -402,11 +443,19 @@ function ProducerBody({
         verifiedLabel={t('profile.verified')}
       />
 
+      <ProducerLogoRow logoUrl={profile.logoUrl} onChanged={onLogoChanged} />
+
       <VerificationCard
         verified={profile.verified}
         latest={latestVerification}
         onPress={onVerify}
       />
+
+      {/* ON-SET Phase 9 — work that happened, then what the platform
+          checked, then the plan preview. */}
+      <ProducerLifetimeTiles stats={stats} />
+      <ProducerTrustCard profile={profile} lang={lang} />
+      <ProducerPlanCard plan={plan} />
 
       <Pressable onPress={() => setShowDetails((s) => !s)} hitSlop={4}>
         <View

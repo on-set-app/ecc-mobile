@@ -1,0 +1,153 @@
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+
+import { Stack, Text, useToast } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
+import { radius, space } from '@/src/design/tokens';
+import { updateProducerProfile } from '@/src/lib/producer-client';
+import { UploadError } from '@/src/lib/upload-asset';
+import { uploadProducerLogo } from '@/src/lib/upload-logo';
+import type { ProducerOwnView } from '@/src/shared/dto/producer';
+
+// =============================================================================
+// ProducerLogoRow — the company mark, and the two ways to change it.
+// -----------------------------------------------------------------------------
+// A logo has no review gate: unlike a project cover it is not the thing a
+// talent browses a feed of, and it changes with a rebrand rather than per
+// casting call. It is still uploaded through the producer's own presign
+// prefix and stored from the key, never from a client-supplied URL.
+// =============================================================================
+
+const LOGO_SIZE = 72;
+const PICKER_QUALITY = 0.9;
+
+export interface ProducerLogoRowProps {
+  logoUrl: string | null;
+  onChanged: (updated: ProducerOwnView) => void;
+}
+
+export function ProducerLogoRow({ logoUrl, onChanged }: ProducerLogoRowProps) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  const shown = preview ?? logoUrl;
+
+  const pick = async () => {
+    if (busy) return;
+    const perms = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (perms.status !== 'granted') {
+      toast.showError(t('avatar.permissionDenied'));
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: PICKER_QUALITY,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (result.canceled || result.assets.length === 0) return;
+
+    const uri = result.assets[0].uri;
+    setPreview(uri);
+    setBusy(true);
+    try {
+      onChanged(await uploadProducerLogo(uri));
+    } catch (err) {
+      // Drop the optimistic preview — leaving it up would say "saved".
+      setPreview(null);
+      toast.showError(
+        err instanceof UploadError ? err.message : t('profile.producer.logo.uploadFailed'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const updated = await updateProducerProfile({ logoKey: null });
+      setPreview(null);
+      onChanged(updated);
+    } catch {
+      toast.showError(t('profile.producer.logo.removeFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Stack direction="row" gap={4} align="center">
+      <Pressable
+        onPress={pick}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={
+          shown ? t('profile.producer.logo.replace') : t('profile.producer.logo.add')
+        }
+        style={{
+          width: LOGO_SIZE,
+          height: LOGO_SIZE,
+          borderRadius: radius.md,
+          overflow: 'hidden',
+          backgroundColor: theme.chip,
+          borderWidth: shown ? 0 : 1,
+          borderColor: theme.border,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {shown ? (
+          <Image
+            source={{ uri: shown }}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+        ) : (
+          <Text variant="caption" tone="tertiary">
+            {t('profile.producer.logo.empty')}
+          </Text>
+        )}
+        {busy ? (
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(0,0,0,0.35)',
+            }}
+          >
+            <ActivityIndicator color={theme.accent} />
+          </View>
+        ) : null}
+      </Pressable>
+
+      <View style={{ flex: 1, gap: space[1] }}>
+        <Pressable onPress={pick} disabled={busy} hitSlop={6}>
+          <Text variant="label" tone="accent" weight="600">
+            {shown ? t('profile.producer.logo.replace') : t('profile.producer.logo.add')}
+          </Text>
+        </Pressable>
+        {shown ? (
+          <Pressable onPress={remove} disabled={busy} hitSlop={6}>
+            <Text variant="caption" tone="tertiary">
+              {t('profile.producer.logo.remove')}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </Stack>
+  );
+}

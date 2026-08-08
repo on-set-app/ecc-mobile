@@ -389,7 +389,51 @@
       "website": "الموقع الإلكتروني",
       "status": "الحالة",
       "verifiedBody": "حسابك موثّق. يمكنك التواصل مع المواهب مباشرة.",
-      "pendingBody": "سيتم مراجعة أول مشروع من قبل فريقنا. بعد الاعتماد، يمكنك التواصل مع المواهب مباشرة."
+      "pendingBody": "سيتم مراجعة أول مشروع من قبل فريقنا. بعد الاعتماد، يمكنك التواصل مع المواهب مباشرة.",
+      "foundedSince": "من سنة {{year}}",
+      "foundedYearLabel": "سنة التأسيس",
+      "foundedYearPlaceholder": "مثال: ٢٠١٨",
+      "foundedYearHelper": "اختياري. سيبها فاضية لو مش عايزها تظهر.",
+      "logo": {
+        "empty": "لوجو",
+        "add": "ضيف لوجو",
+        "replace": "غيّر اللوجو",
+        "remove": "شيل اللوجو",
+        "uploadFailed": "مقدرناش نرفع اللوجو. جرّب تاني.",
+        "removeFailed": "مقدرناش نشيل اللوجو. جرّب تاني."
+      },
+      "lifetime": {
+        "label": "شغلك لحد دلوقتي",
+        "projectsPublished": "مشاريع منشورة",
+        "rolesCast": "أدوار اتعملت كاست",
+        "talentBooked": "مواهب اتحجزت",
+        "applicationsReceived": "طلبات وصلتك"
+      },
+      "trust": {
+        "label": "اللي الموهبة بتشوفه",
+        "licence": "الرخصة",
+        "licenceChecked": "رقم {{number}} · اتراجعت {{date}}",
+        "licenceNone": "مش مسجّلة",
+        "projects": "مشاريع منشورة",
+        "paidOnTime": "الدفع في ميعاده",
+        "paidOnTimeValue": "{{pct}}%",
+        "paidOnTimeNone": "الإجابات لسه قليلة",
+        "selfReportedNote": "«الدفع في ميعاده» جاي من المواهب اللي اشتغلت معاك، مش مننا. وبيفضل مخفي لحد ما عدد كافي يجاوب، علشان محدش يبان مين قال إيه."
+      },
+      "plan": {
+        "label": "الباقة",
+        "name": "ECC Pro",
+        "previewTag": "معاينة",
+        "price": "{{amount}} جنيه / شهر",
+        "priceUnset": "السعر لسه مش نهائي.",
+        "noPurchaseNote": "مفيش حاجة تتشترى دلوقتي — دي معاينة للي جاي.",
+        "features": {
+          "unlimitedProjects": "مشاريع بلا حدود",
+          "prioritySupport": "دعم بأولوية",
+          "advancedSearch": "بحث متقدّم عن المواهب",
+          "teamSeats": "مقاعد لفريقك"
+        }
+      }
     },
     "errors": {
       "title": "حدث خطأ",

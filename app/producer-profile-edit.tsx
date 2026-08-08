@@ -28,7 +28,7 @@ import { ApiError } from '@/src/lib/api';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
-import type { ProducerPublicView } from '@/src/shared/dto/producer';
+import type { ProducerOwnView } from '@/src/shared/dto/producer';
 import { UpdateProducerProfileInput } from '@/src/shared/dto/producer';
 import {
   ProducerCompanyTypeValues,
@@ -55,15 +55,18 @@ interface FormState {
   governorate: EgyptGovernorate;
   city: string;
   website: string;
+  /** Empty string = "did not say", which is not the same as a year. */
+  foundedYear: string;
 }
 
-function fromProfile(p: ProducerPublicView): FormState {
+function fromProfile(p: ProducerOwnView): FormState {
   return {
     companyName: p.companyName,
     companyType: p.companyType,
     governorate: p.governorate as EgyptGovernorate,
-    city: p.city ?? '',
+    city: p.city,
     website: p.website ?? '',
+    foundedYear: p.foundedYear !== null ? String(p.foundedYear) : '',
   };
 }
 
@@ -103,12 +106,17 @@ export default function ProducerProfileEditScreen() {
   const patch = useMemo(() => {
     if (!form) return null;
     const website = form.website.trim();
+    const founded = form.foundedYear.trim();
     const raw = {
       companyName: form.companyName.trim(),
       companyType: form.companyType,
       governorate: form.governorate,
       city: form.city.trim(),
       website: website.length > 0 ? website : undefined,
+      // Cleared explicitly rather than omitted: a producer who deletes the
+      // year means "I no longer want this shown", and omitting would leave
+      // the old value in place.
+      foundedYear: founded.length > 0 ? Number.parseInt(founded, 10) : null,
     };
     return UpdateProducerProfileInput.safeParse(raw);
   }, [form]);
@@ -277,6 +285,18 @@ export default function ProducerProfileEditScreen() {
                   governorate={form.governorate}
                   selected={form.city}
                   onChange={(c) => setForm((p) => (p ? { ...p, city: c } : p))}
+                />
+                <Input
+                  label={t('profile.producer.foundedYearLabel')}
+                  value={form.foundedYear}
+                  onChangeText={(v) =>
+                    setForm((p) =>
+                      p ? { ...p, foundedYear: v.replace(/[^\d]/g, '').slice(0, 4) } : p,
+                    )
+                  }
+                  keyboardType="numeric"
+                  placeholder={t('profile.producer.foundedYearPlaceholder')}
+                  helper={t('profile.producer.foundedYearHelper')}
                 />
                 <Input
                   label={t('producerWizard.presence.website')}

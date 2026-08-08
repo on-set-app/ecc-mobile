@@ -1,5 +1,39 @@
 import { z } from 'zod';
 import { ProducerCompanyTypeValues } from '../enums';
+import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
+
+/**
+ * ON-SET Phase 9 — company logo. Same key discipline as the project cover:
+ * the presign mints the key, the client hands the KEY back, and the server
+ * is the only thing that turns a key into a stored URL.
+ */
+export const CreateProducerLogoUrlInput = z.object({
+  contentType: z.enum(MEDIA_ALLOWED_IMAGE_TYPES),
+  sizeBytes: z.number().int().positive().max(MEDIA_MAX_IMAGE_BYTES),
+});
+export type CreateProducerLogoUrlInput = z.infer<typeof CreateProducerLogoUrlInput>;
+
+export const ProducerLogoUrlView = z.object({
+  key: z.string(),
+  uploadUrl: z.string().url(),
+  // zod v4 needs both key and value types; the backend's v3 mirror writes
+  // z.record(z.string()). Shape parity, not byte parity.
+  headers: z.record(z.string(), z.string()),
+  expiresAt: z.string().datetime(),
+});
+export type ProducerLogoUrlView = z.infer<typeof ProducerLogoUrlView>;
+
+export const PRODUCER_FOUNDED_YEAR_MIN = 1900;
+
+// Bounded at parse time, not at module load — a max frozen at boot starts
+// rejecting the current year on the first of January.
+const FoundedYear = z
+  .number()
+  .int()
+  .min(PRODUCER_FOUNDED_YEAR_MIN)
+  .refine((year) => year <= new Date().getUTCFullYear(), {
+    message: 'foundedYear cannot be in the future',
+  });
 
 export const CreateProducerProfileInput = z.object({
   companyName: z.string().trim().min(2).max(120),
@@ -7,20 +41,28 @@ export const CreateProducerProfileInput = z.object({
   city: z.string().trim().min(1),
   governorate: z.string().trim().min(1),
   website: z.string().url().optional(),
+  foundedYear: FoundedYear.optional(),
 });
 export type CreateProducerProfileInput = z.infer<typeof CreateProducerProfileInput>;
 
-export const UpdateProducerProfileInput = CreateProducerProfileInput.partial();
+export const UpdateProducerProfileInput = CreateProducerProfileInput.partial().extend({
+  // Null clears each of these. `logoKey` is the key from the logo presign.
+  website: z.string().url().nullable().optional(),
+  foundedYear: FoundedYear.nullable().optional(),
+  logoKey: z.string().trim().min(1).max(300).nullable().optional(),
+});
 export type UpdateProducerProfileInput = z.infer<typeof UpdateProducerProfileInput>;
 
 export const ProducerPublicView = z.object({
   id: z.string(),
   companyName: z.string(),
   companyType: z.enum(ProducerCompanyTypeValues),
-  city: z.string().nullable(),
   governorate: z.string(),
   website: z.string().url().nullable(),
   verified: z.boolean(),
+  // ON-SET Phase 9. Both null for a producer who never said.
+  logoUrl: z.string().url().nullable(),
+  foundedYear: z.number().int().nullable(),
   // Cached reputation. Null avg until the first rating lands (count 0)
   // so clients can hide the stars instead of showing a fake 0.0.
   ratingAvg: z.number().nullable(),
@@ -37,3 +79,43 @@ export const ProducerPublicView = z.object({
   paidOnTimePct: z.number().int().min(0).max(100).nullable(),
 });
 export type ProducerPublicView = z.infer<typeof ProducerPublicView>;
+
+/**
+ * What the producer sees of their OWN account (ON-SET Phase 9).
+ *
+ * `city` is absent from ProducerPublicView on purpose — light contexts like
+ * the Explore card should not pay for it — but the account screen and its
+ * edit form both need it. Reading the public shape here is what left the
+ * edit form with an empty city and a permanently disabled Save button.
+ */
+export const ProducerOwnView = ProducerPublicView.extend({
+  city: z.string(),
+  memberSince: z.string().datetime(),
+});
+export type ProducerOwnView = z.infer<typeof ProducerOwnView>;
+
+/**
+ * Lifetime numbers for the producer's own account screen. Everything here
+ * is work that happened: a project once published, a booking once
+ * completed. Nothing moves by drafting, spending or intending.
+ */
+export const ProducerLifetimeStats = z.object({
+  projectsPublished: z.number().int(),
+  rolesCast: z.number().int(),
+  /** Distinct people, not jobs. */
+  talentBooked: z.number().int(),
+  applicationsReceived: z.number().int(),
+});
+export type ProducerLifetimeStats = z.infer<typeof ProducerLifetimeStats>;
+
+/**
+ * Plan preview. Nothing here starts a payment, and `priceEgpPerMonth` is
+ * null until a deployment configures one — the screen says pricing is not
+ * final rather than rendering a figure nobody approved.
+ */
+export const ProducerPlanView = z.object({
+  id: z.literal('PRO'),
+  priceEgpPerMonth: z.number().int().positive().nullable(),
+  featureKeys: z.array(z.string()),
+});
+export type ProducerPlanView = z.infer<typeof ProducerPlanView>;

@@ -1,14 +1,30 @@
 import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
 
 import { Stack, Surface, Text } from '@/src/design/components';
-import type { ProducerPublicView } from '@/src/shared/dto/producer';
+import { useTheme } from '@/src/design/theme';
+import { space } from '@/src/design/tokens';
+import type { ProducerOwnView } from '@/src/shared/dto/producer';
 
-/**
- * "12 Jun 2026" — with the year, unlike formatTapeDate. A verification check
- * from four years ago and one from last month say very different things about
- * a producer, and dropping the year hides the difference.
- */
-function formatCheckedDate(iso: string, lang: 'en' | 'ar'): string {
+// =============================================================================
+// ProducerTrustCard — what the platform checked, shown to the producer.
+// -----------------------------------------------------------------------------
+// The same facts a talent sees on the public profile, so a producer can tell
+// how they look before deciding whether to fix anything. That symmetry is
+// the point: a trust surface a producer cannot inspect is one they cannot
+// correct.
+//
+// paidOnTimePct is TALENT-REPORTED, not verified, and null below the minimum
+// sample. The copy says both. Rendering 0% for "nobody has answered yet"
+// would be a fabricated accusation.
+// =============================================================================
+
+export interface ProducerTrustCardProps {
+  profile: ProducerOwnView;
+  lang: 'en' | 'ar';
+}
+
+function formatDate(iso: string, lang: 'en' | 'ar'): string {
   return new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
     day: 'numeric',
     month: 'short',
@@ -16,73 +32,80 @@ function formatCheckedDate(iso: string, lang: 'en' | 'ar'): string {
   });
 }
 
-// =============================================================================
-// ProducerTrustCard (ON-SET Phase 6) — what the platform actually checked.
-// -----------------------------------------------------------------------------
-// Every line here is either a fact the platform verified itself (licence
-// number, check date, published project count) or is explicitly labelled as
-// talent-reported (paid-on-time). Mixing the two without saying which is
-// which would let a self-reported number borrow the platform's credibility.
-//
-// Renders nothing when there is nothing verified to show. An empty trust
-// card that says "no information" is worse than no card: it reads as a
-// finding rather than an absence.
-// =============================================================================
-
-export interface ProducerTrustCardProps {
-  readonly profile: ProducerPublicView;
-  readonly lang: 'en' | 'ar';
-}
-
 export function ProducerTrustCard({ profile, lang }: ProducerTrustCardProps) {
   const { t } = useTranslation();
+  const theme = useTheme(lang);
 
-  const hasLicence = Boolean(profile.referenceNumber && profile.verifiedAt);
-  const hasProjects = profile.projectsCount > 0;
-  const hasPaidSignal = profile.paidOnTimePct !== null;
+  const rows: { key: string; label: string; value: string; muted?: boolean }[] = [];
 
-  if (!hasLicence && !hasProjects && !hasPaidSignal) return null;
+  rows.push({
+    key: 'licence',
+    label: t('profile.producer.trust.licence'),
+    value: profile.referenceNumber
+      ? profile.verifiedAt
+        ? t('profile.producer.trust.licenceChecked', {
+            number: profile.referenceNumber,
+            date: formatDate(profile.verifiedAt, lang),
+          })
+        : profile.referenceNumber
+      : t('profile.producer.trust.licenceNone'),
+    muted: !profile.referenceNumber,
+  });
+
+  rows.push({
+    key: 'projects',
+    label: t('profile.producer.trust.projects'),
+    value: String(profile.projectsCount),
+  });
+
+  rows.push({
+    key: 'paidOnTime',
+    label: t('profile.producer.trust.paidOnTime'),
+    value:
+      profile.paidOnTimePct === null
+        ? t('profile.producer.trust.paidOnTimeNone')
+        : t('profile.producer.trust.paidOnTimeValue', { pct: profile.paidOnTimePct }),
+    muted: profile.paidOnTimePct === null,
+  });
 
   return (
     <Surface padding={4} radiusKey="lg" variant="outlined">
       <Stack gap={3}>
         <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-          {t('trust.cardTitle').toUpperCase()}
+          {t('profile.producer.trust.label').toUpperCase()}
         </Text>
-
-        {hasLicence && profile.verifiedAt ? (
-          <Stack gap={1}>
-            <Text variant="body" tone="primary">
-              {t('trust.licence', { number: profile.referenceNumber })}
-            </Text>
-            <Text variant="caption" tone="tertiary">
-              {t('trust.checkedOn', {
-                date: formatCheckedDate(profile.verifiedAt, lang),
-              })}
-            </Text>
-          </Stack>
-        ) : null}
-
-        {hasProjects ? (
-          <Text variant="body" tone="primary">
-            {t('trust.projects', { count: profile.projectsCount })}
-          </Text>
-        ) : null}
-
-        {hasPaidSignal ? (
-          <Stack gap={1}>
-            <Text variant="body" tone="primary">
-              {t('trust.paidOnTime', { pct: profile.paidOnTimePct })}
-            </Text>
-            {/* Not optional fine print. The platform cannot see a bank
-                transfer, so this number is only as good as what talent
-                reported — and saying so is the difference between a signal
-                and a claim. */}
-            <Text variant="caption" tone="tertiary">
-              {t('trust.paidOnTimeDisclaimer')}
-            </Text>
-          </Stack>
-        ) : null}
+        <Stack gap={3}>
+          {rows.map((row) => (
+            <View
+              key={row.key}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: space[3],
+              }}
+            >
+              <Text variant="label" tone="secondary" style={{ flexShrink: 1 }}>
+                {row.label}
+              </Text>
+              <Text
+                variant="label"
+                tone={row.muted ? 'tertiary' : 'primary'}
+                weight={row.muted ? '400' : '600'}
+                // No textAlign: RN's 'right' is absolute and would pin the
+                // value to the wrong edge in Arabic. The row's
+                // space-between already puts it at the end, and flexDirection
+                // 'row' flips with the layout direction.
+                style={{ flexShrink: 1 }}
+              >
+                {row.value}
+              </Text>
+            </View>
+          ))}
+        </Stack>
+        <Text variant="caption" tone="tertiary" style={{ color: theme.text.tertiary }}>
+          {t('profile.producer.trust.selfReportedNote')}
+        </Text>
       </Stack>
     </Surface>
   );
