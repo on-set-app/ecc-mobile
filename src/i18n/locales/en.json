@@ -927,6 +927,16 @@
         "notEditable": "You can't edit this right now."
       }
     },
+    "cover": {
+      "label": "Cover image",
+      "empty": "No cover yet",
+      "add": "Add a cover",
+      "replace": "Replace cover",
+      "remove": "Remove",
+      "lockedHint": "The cover is locked once a project goes for review — it was approved with this image. Ask support if it has to change.",
+      "uploadFailed": "Couldn't upload that image. Try again.",
+      "removeFailed": "Couldn't remove the cover. Try again."
+    },
     "detail": {
       "rejectedLabel": "Action needed",
       "shootDatesLabel": "Shoot dates",

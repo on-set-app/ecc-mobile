@@ -11,6 +11,7 @@ import {
 } from '../enums';
 
 import { TalentCategoryField } from './category';
+import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
 
 // Mirrors ecc-backend/src/shared/dto/project.ts. Manual sync; only the
 // surfaces the mobile actually consumes (CreateProjectInput on the wizard,
@@ -30,6 +31,32 @@ const Governorate = z.string().trim().min(1).max(80);
 // Absent from every public and discovery read; revealed to a talent only
 // once they hold an ACCEPTED booking (see BookingRolePreview.addressLine).
 const AddressLine = z.string().trim().min(1).max(300);
+
+// =============================================================================
+// Cover image (ON-SET Phase 9). No queue of its own: `coverKey` rides
+// UpdateProjectInput, which the server gates to DRAFT/REJECTED, so a cover
+// can only be set on a project that has not been approved yet — the admin
+// who approves it is looking at that image. A PUBLISHED project's cover is
+// frozen for the same reason its roles are.
+//
+// The client hands back the KEY it was given, never a URL. The response
+// carries no publicUrl and must never gain one.
+// =============================================================================
+export const CreateProjectCoverUrlInput = z.object({
+  contentType: z.enum(MEDIA_ALLOWED_IMAGE_TYPES),
+  sizeBytes: z.number().int().positive().max(MEDIA_MAX_IMAGE_BYTES),
+});
+export type CreateProjectCoverUrlInput = z.infer<typeof CreateProjectCoverUrlInput>;
+
+export const ProjectCoverUrlView = z.object({
+  key: z.string(),
+  uploadUrl: z.string().url(),
+  // zod v4 needs both key and value types here; the backend's v3 mirror
+  // writes z.record(z.string()). Shape parity, not byte parity.
+  headers: z.record(z.string(), z.string()),
+  expiresAt: z.string().datetime(),
+});
+export type ProjectCoverUrlView = z.infer<typeof ProjectCoverUrlView>;
 
 export const CreateProjectInput = z
   .object({
@@ -72,6 +99,8 @@ export const UpdateProjectInput = z
     city: City.optional(),
     governorate: Governorate.optional(),
     addressLine: AddressLine.nullable().optional(),
+    // The key from POST /projects/:id/cover-url. Null clears the cover.
+    coverKey: z.string().trim().min(1).max(300).nullable().optional(),
     shootStart: z.string().datetime().nullable().optional(),
     shootEnd: z.string().datetime().nullable().optional(),
     applyDeadline: z.string().datetime().nullable().optional(),
@@ -254,6 +283,9 @@ export const ProjectView = z.object({
   // ON-SET Phase 8. ProjectView is producer-owned and admin-visible only —
   // both already know where their own shoot is — so it is unconditional here.
   addressLine: z.string().nullable(),
+  // ON-SET Phase 9 — public once the project is. Null on everything that
+  // never got one.
+  coverUrl: z.string().url().nullable(),
   shootStart: z.string().datetime().nullable(),
   shootEnd: z.string().datetime().nullable(),
   // ON-SET Phase 7 — null means applications never close on a timer.

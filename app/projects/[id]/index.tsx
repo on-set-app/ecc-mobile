@@ -27,6 +27,7 @@ import { ApiError } from '@/src/lib/api';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
 import { emptyStats } from '@/src/lib/project-stats';
 import { safeBack } from '@/src/lib/safe-back';
+import { ProjectCoverCard } from '@/src/screens/projects/ProjectCoverCard';
 import { ProjectDashboardCard } from '@/src/screens/projects/ProjectDashboardCard';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
@@ -318,6 +319,14 @@ export default function ProjectDetailScreen() {
               </Stack>
             </Surface>
           ) : null}
+
+          {/* ON-SET Phase 9 — the cover. Editable only while DRAFT or
+              REJECTED, which is what makes it moderated: the admin who
+              approves the project is looking at this image. */}
+          <ProjectCoverCard
+            project={project}
+            onChanged={(updated) => setLoad({ status: 'ready', project: updated })}
+          />
 
           {/* ON-SET Phase 9 — where the casting actually stands. Renders
               nothing until the project has roles. */}

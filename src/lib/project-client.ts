@@ -1,4 +1,6 @@
 import type {
+  CreateProjectCoverUrlInput,
+  ProjectCoverUrlView,
   CreateProjectInput,
   ListMyProjectsQuery,
   MarkApplicationsSeenInput,
@@ -28,6 +30,23 @@ export function listOwnProjects(query: ListMyProjectsQuery = {}): Promise<Projec
 
 export function getProject(id: string): Promise<ProjectView> {
   return apiRequest<ProjectView>(`/projects/${encodeURIComponent(id)}`, { method: 'GET' });
+}
+
+/**
+ * ON-SET Phase 9 — one-shot upload URL for this project's cover.
+ *
+ * Returns no public URL by design: upload to `uploadUrl`, then send `key`
+ * back through updateProject({ coverKey }). The server is the only thing
+ * that turns a key into a stored link.
+ */
+export function createProjectCoverUrl(
+  id: string,
+  input: CreateProjectCoverUrlInput,
+): Promise<ProjectCoverUrlView> {
+  return apiRequest<ProjectCoverUrlView>(
+    `/projects/${encodeURIComponent(id)}/cover-url`,
+    { method: 'POST', body: input },
+  );
 }
 
 export function updateProject(id: string, input: UpdateProjectInput): Promise<ProjectView> {
