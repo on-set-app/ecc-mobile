@@ -11,6 +11,9 @@
     "ios": {
       "supportsTablet": true
     },
+    "locales": {
+      "ar": "./assets/locales/ar.json"
+    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -47,6 +50,12 @@
           "cameraPermission": "ON-SET uses the camera so you can record self-tapes for casting requests.",
           "microphonePermission": "ON-SET uses the microphone to record sound with your self-tapes.",
           "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ON-SET accesses your photos so you can pick images and video for your profile."
         }
       ],
       [
