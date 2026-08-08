@@ -2,6 +2,7 @@ import type {
   DiscoverRoleView,
   DiscoverRolesQuery,
   DiscoverRolesResult,
+  SavedRolesQuery,
 } from '../shared/dto/discovery';
 import { apiRequest } from './api';
 
@@ -62,7 +63,7 @@ export function listOpenRoles(
  * out: a saved item that disappears without explanation reads as a bug.
  */
 export function listSavedRoles(
-  query: Pick<Partial<DiscoverRolesQuery>, 'cursor' | 'limit'> = {},
+  query: Partial<SavedRolesQuery> = {},
 ): Promise<DiscoverRolesResult> {
   return apiRequest<DiscoverRolesResult>(
     `/discover/saved?${buildQuery(query)}`,
