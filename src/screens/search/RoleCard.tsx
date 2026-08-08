@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -5,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Avatar, DrillInIcon, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { deadlineStateOf, matchTierOf } from '@/src/lib/discover-chips';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
@@ -66,6 +67,28 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
   return (
     <Pressable onPress={onPress} hitSlop={4}>
       <Surface padding={4} radiusKey="lg" variant="outlined">
+        {/* ON-SET Phase 9 — the project's cover, when it has one. Cards
+            without one keep exactly the layout they had: a placeholder
+            frame on every coverless row would make the feed look broken
+            rather than plain. */}
+        {role.project.coverUrl ? (
+          <Image
+            source={{ uri: role.project.coverUrl }}
+            style={{
+              width: '100%',
+              aspectRatio: 16 / 9,
+              borderRadius: radius.md,
+              marginBottom: space[3],
+              opacity: isClosed ? 0.55 : 1,
+            }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            // Decorative: the title and project name right below carry the
+            // same information to a screen reader.
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+        ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1, gap: 4, opacity: isClosed ? 0.55 : 1 }}>
             <Text
