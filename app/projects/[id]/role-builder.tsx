@@ -27,6 +27,10 @@ import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
 import { safeBack } from '@/src/lib/safe-back';
 import {
+  RoleSkillPicker,
+  type RoleSkillSlot,
+} from '@/src/screens/projects/RoleSkillPicker';
+import {
   AddRoleInput,
   UpdateRoleInput,
   type RoleView,
@@ -41,6 +45,7 @@ import {
   type PayStatus,
   type TalentCategory,
 } from '@/src/shared/enums';
+import { skillLabel } from '@/src/shared/taxonomy/skills';
 
 // =============================================================================
 // RoleBuilderForm — full-screen modal route. Two modes:
@@ -66,7 +71,11 @@ interface FormState {
   ageMax: string;
   category: TalentCategory | null;
   requiredSkills: string[];
-  skillDraft: string; // staging buffer for the chip-input
+  preferredSkills: string[];
+  // ON-SET Phase 9. Null means the producer did not say — which is what
+  // every role written before the composer holds, and is not the same as
+  // ADULT. KID is not selectable here; see the radio below.
+  ageGroup: 'ADULT' | null;
   dialects: Set<Dialect>;
   payStatus: PayStatus;
   payAmountEgp: string;
@@ -85,7 +94,8 @@ const makeInitialForm = (): FormState => ({
   ageMax: '',
   category: null,
   requiredSkills: [],
-  skillDraft: '',
+  preferredSkills: [],
+  ageGroup: null,
   dialects: new Set(),
   payStatus: 'PAID',
   payAmountEgp: '',
@@ -101,7 +111,11 @@ function roleViewToForm(role: RoleView): FormState {
     ageMax: role.ageMax !== null ? String(role.ageMax) : '',
     category: role.category,
     requiredSkills: [...role.requiredSkills],
-    skillDraft: '',
+    preferredSkills: [...role.preferredSkills],
+    // KID rows exist in the database but cannot be edited back through this
+    // form, so a KID role seeds as "not said" rather than silently becoming
+    // ADULT on the next save. Nothing publishes KID today.
+    ageGroup: role.ageGroup === 'ADULT' ? 'ADULT' : null,
     dialects: new Set(role.dialects),
     payStatus: role.payStatus,
     payAmountEgp: role.payAmountEgp !== null ? String(role.payAmountEgp) : '',
@@ -112,7 +126,8 @@ function roleViewToForm(role: RoleView): FormState {
 type FieldErrors = Partial<Record<keyof FormState | 'general', string>>;
 
 export default function RoleBuilderScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
   const router = useRouter();
   const { id, roleId } = useLocalSearchParams<{ id: string; roleId?: string }>();
@@ -175,25 +190,27 @@ export default function RoleBuilderScreen() {
     });
   }, []);
 
-  const addSkill = useCallback(() => {
-    setForm((prev) => {
-      const trimmed = prev.skillDraft.trim();
-      if (!trimmed) return prev;
-      if (prev.requiredSkills.length >= 20) return prev;
-      if (prev.requiredSkills.includes(trimmed)) return { ...prev, skillDraft: '' };
-      return {
-        ...prev,
-        requiredSkills: [...prev.requiredSkills, trimmed.slice(0, 60)],
-        skillDraft: '',
-      };
-    });
-  }, []);
+  // The picker is a modal over one slot at a time; null means closed.
+  const [openSlot, setOpenSlot] = useState<RoleSkillSlot | null>(null);
 
-  const removeSkill = useCallback((skill: string) => {
-    setForm((prev) => ({
-      ...prev,
-      requiredSkills: prev.requiredSkills.filter((s) => s !== skill),
-    }));
+  const commitSkills = useCallback(
+    (slot: RoleSkillSlot, next: readonly string[]) => {
+      setForm((prev) =>
+        slot === 'required'
+          ? { ...prev, requiredSkills: [...next] }
+          : { ...prev, preferredSkills: [...next] },
+      );
+      setOpenSlot(null);
+    },
+    [],
+  );
+
+  const removeSkill = useCallback((slot: RoleSkillSlot, skill: string) => {
+    setForm((prev) =>
+      slot === 'required'
+        ? { ...prev, requiredSkills: prev.requiredSkills.filter((s) => s !== skill) }
+        : { ...prev, preferredSkills: prev.preferredSkills.filter((s) => s !== skill) },
+    );
   }, []);
 
   // ---------------------------------------------------------------------------
@@ -256,6 +273,12 @@ export default function RoleBuilderScreen() {
       // safe — guarded above
       category: form.category as TalentCategory,
       requiredSkills: form.requiredSkills,
+      preferredSkills: form.preferredSkills,
+      // Only ever SENT as ADULT. A null here means "the producer did not
+      // say", and patching that null would clear whatever the row holds —
+      // including the KID value this form cannot show. Omitting leaves it
+      // alone, which is the honest behaviour for a field the UI can't edit.
+      ageGroup: form.ageGroup === 'ADULT' ? 'ADULT' : undefined,
       dialects: Array.from(form.dialects),
       payStatus: form.payStatus,
       payAmountEgp: form.payStatus === 'PAID' ? (payAmountEgp ?? undefined) : undefined,
@@ -429,6 +452,32 @@ export default function RoleBuilderScreen() {
                 </View>
               </Stack>
 
+              {/* Adult / Kid. KID exists in the schema and is refused at
+                  every input boundary until kid accounts ship — a casting
+                  call for minors that nothing downstream is built to protect
+                  is worse than none, so the option is visible and locked
+                  rather than hidden and forgotten. */}
+              <Stack gap={2}>
+                <Text variant="label" tone="secondary">
+                  {t('projects.role.ageGroupLabel')}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                  <Chip
+                    label={t('projects.role.ageGroupOptions.ADULT')}
+                    selected={form.ageGroup === 'ADULT'}
+                    onPress={() => setField('ageGroup', 'ADULT')}
+                  />
+                  <Chip
+                    label={t('projects.role.ageGroupOptions.KID')}
+                    selected={false}
+                    disabled
+                  />
+                </View>
+                <Text variant="caption" tone="tertiary">
+                  {t('projects.role.ageGroupKidHelper')}
+                </Text>
+              </Stack>
+
               <Stack gap={2}>
                 <Text variant="label" tone="secondary">
                   {t('projects.role.ageLabel')}
@@ -484,42 +533,27 @@ export default function RoleBuilderScreen() {
             {/* SECTION 3 — skills + dialects ------------------------------- */}
             <SectionHeader label={t('projects.role.section.skillsDialects')} />
             <Stack gap={4}>
-              <Stack gap={2}>
-                <Text variant="label" tone="secondary">
-                  {t('projects.role.skillsLabel')}
-                </Text>
-                <Stack direction="row" gap={2} align="flex-end">
-                  <View style={{ flex: 1 }}>
-                    <Input
-                      placeholder={t('projects.role.skillsPlaceholder')}
-                      value={form.skillDraft}
-                      onChangeText={(v) => setField('skillDraft', v.slice(0, 60))}
-                      onSubmitEditing={addSkill}
-                      returnKeyType="done"
-                      blurOnSubmit={false}
-                    />
-                  </View>
-                  <Button
-                    label={t('projects.role.skillsAdd')}
-                    variant="secondary"
-                    size="md"
-                    onPress={addSkill}
-                    disabled={!form.skillDraft.trim() || form.requiredSkills.length >= 20}
-                  />
-                </Stack>
-                {form.requiredSkills.length > 0 ? (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                    {form.requiredSkills.map((s) => (
-                      <Pressable key={s} onPress={() => removeSkill(s)} hitSlop={4}>
-                        <Chip label={`${s}  ✕`} selected size="sm" />
-                      </Pressable>
-                    ))}
-                  </View>
-                ) : null}
-                <Text variant="caption" tone="tertiary">
-                  {t('projects.role.skillsHelper')}
-                </Text>
-              </Stack>
+              <SkillSlotField
+                label={t('projects.role.skills.requiredLabel')}
+                helper={t('projects.role.skills.requiredHelper')}
+                skills={form.requiredSkills}
+                lang={lang}
+                onEdit={() => setOpenSlot('required')}
+                onRemove={(s) => removeSkill('required', s)}
+                editLabel={t('projects.role.skills.choose')}
+                emptyLabel={t('projects.role.skills.none')}
+              />
+
+              <SkillSlotField
+                label={t('projects.role.skills.preferredLabel')}
+                helper={t('projects.role.skills.preferredHelper')}
+                skills={form.preferredSkills}
+                lang={lang}
+                onEdit={() => setOpenSlot('preferred')}
+                onRemove={(s) => removeSkill('preferred', s)}
+                editLabel={t('projects.role.skills.choose')}
+                emptyLabel={t('projects.role.skills.none')}
+              />
 
               <Stack gap={2}>
                 <Text variant="label" tone="secondary">
@@ -616,7 +650,76 @@ export default function RoleBuilderScreen() {
         />
       </View>
       </SafeAreaView>
+
+      {/* Keyed on the slot so reopening always stages from the committed
+          list — a Modal that keeps its state would hand the producer back
+          the draft they just cancelled. */}
+      {openSlot ? (
+        <RoleSkillPicker
+          key={openSlot}
+          visible
+          slot={openSlot}
+          value={openSlot === 'required' ? form.requiredSkills : form.preferredSkills}
+          otherList={openSlot === 'required' ? form.preferredSkills : form.requiredSkills}
+          onClose={() => setOpenSlot(null)}
+          onDone={(next) => commitSkills(openSlot, next)}
+        />
+      ) : null}
     </View>
+  );
+}
+
+// =============================================================================
+// One skill slot: the chips already chosen (each removable in place) plus the
+// button that opens the picker. Values a producer typed as free text before
+// the composer existed render here through skillLabel's fallback — they are
+// removable but not re-addable, which is the only way to keep them from
+// vanishing on the first edit of an old role.
+// =============================================================================
+function SkillSlotField({
+  label,
+  helper,
+  skills,
+  lang,
+  editLabel,
+  emptyLabel,
+  onEdit,
+  onRemove,
+}: {
+  label: string;
+  helper: string;
+  skills: readonly string[];
+  lang: 'ar' | 'en';
+  editLabel: string;
+  emptyLabel: string;
+  onEdit: () => void;
+  onRemove: (skill: string) => void;
+}) {
+  return (
+    <Stack gap={2}>
+      <Text variant="label" tone="secondary">
+        {label}
+      </Text>
+      {skills.length > 0 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          {skills.map((s) => (
+            <Pressable key={s} onPress={() => onRemove(s)} hitSlop={4}>
+              <Chip label={`${skillLabel(s, lang)}  ✕`} selected size="sm" />
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <Text variant="caption" tone="tertiary">
+          {emptyLabel}
+        </Text>
+      )}
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Button label={editLabel} variant="secondary" size="md" onPress={onEdit} />
+      </View>
+      <Text variant="caption" tone="tertiary">
+        {helper}
+      </Text>
+    </Stack>
   );
 }
 

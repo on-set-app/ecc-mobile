@@ -88,6 +88,20 @@ export const ApplicationRolePreview = z.object({
 });
 export type ApplicationRolePreview = z.infer<typeof ApplicationRolePreview>;
 
+/**
+ * How much of the role's brief this applicant lists (ON-SET Phase 9).
+ *
+ * Totals travel with the hits because "2" is unreadable on its own — the row
+ * renders "2 of 5". Producer-side only; null on the talent's own view.
+ */
+export const ApplicationSkillMatch = z.object({
+  requiredHits: z.number().int().nonnegative(),
+  requiredTotal: z.number().int().nonnegative(),
+  preferredHits: z.number().int().nonnegative(),
+  preferredTotal: z.number().int().nonnegative(),
+});
+export type ApplicationSkillMatch = z.infer<typeof ApplicationSkillMatch>;
+
 export const ApplicationView = z.object({
   id: z.string(),
   roleId: z.string(),
@@ -114,6 +128,9 @@ export const ApplicationView = z.object({
   // ON-SET Phase 6: has this applicant submitted a self-tape? Also the
   // secondary key of the trust-first sort.
   hasTape: z.boolean(),
+  // ON-SET Phase 9 — null on the talent's own view and on the bare write
+  // response.
+  skillMatch: ApplicationSkillMatch.nullable(),
 });
 export type ApplicationView = z.infer<typeof ApplicationView>;
 

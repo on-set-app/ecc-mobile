@@ -27,6 +27,7 @@ import {
 import { getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
 import { folderCounts as toFolderCounts } from '@/src/lib/project-stats';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
+import { skillMatchTags } from '@/src/lib/skill-match';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import type { ApplicationFolder } from '@/src/shared/enums';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
@@ -397,6 +398,20 @@ function ApplicationRow({
               {app.hasTape ? (
                 <Tag label={t('applications.trust.hasTape')} tone="neutral" size="sm" />
               ) : null}
+              {/* The other two ranking inputs. Absent entirely when the role
+                  asked for no skills — a tag reading "0 of 0" would look
+                  like something the applicant failed to do. */}
+              {skillMatchTags(app.skillMatch).map((tag) => (
+                <Tag
+                  key={tag.kind}
+                  label={t(`applications.trust.${tag.kind}Skills`, {
+                    hits: tag.hits,
+                    total: tag.total,
+                  })}
+                  tone={tag.complete ? 'success' : 'neutral'}
+                  size="sm"
+                />
+              ))}
             </View>
             <Text variant="caption" tone="secondary" numberOfLines={1}>
               {meta}

@@ -883,7 +883,13 @@
         "FEMALE": "أنثى",
         "OTHER": "غير ذلك"
       },
-      "ageLabel": "الفئة العمرية",
+      "ageGroupLabel": "الفئة العمرية",
+      "ageGroupOptions": {
+        "ADULT": "كبار",
+        "KID": "أطفال"
+      },
+      "ageGroupKidHelper": "كاست الأطفال لسه مش مفتوح — حسابات الأطفال والحماية بتاعتها الأول.",
+      "ageLabel": "السن (من – إلى)",
       "ageMinPlaceholder": "من",
       "ageMaxPlaceholder": "إلى",
       "categoryLabel": "الفئة",
@@ -899,10 +905,16 @@
         "PRESENTER": "مقدم",
         "PROMOTER": "مروج"
       },
-      "skillsLabel": "المهارات المطلوبة (اختياري)",
-      "skillsHelper": "اضغط enter بعد كل مهارة. حد أقصى ٢٠.",
-      "skillsPlaceholder": "مثال: ركوب خيل، رقص شرقي…",
-      "skillsAdd": "ضيف",
+      "skills": {
+        "requiredLabel": "لازم يكون عنده",
+        "requiredHelper": "اللي عنده المهارات دي بيظهر أعلى في الترتيب. محدش ممنوع من التقديم.",
+        "preferredLabel": "يُفضَّل",
+        "preferredHelper": "نفس الفكرة بس أخف — ترتيبها بعد \"لازم يكون عنده\".",
+        "choose": "اختار المهارات",
+        "none": "مفيش مهارات مختارة",
+        "lockedHint": "موجودة في القايمة التانية",
+        "selectedCount": "اخترت {{picked}} من {{max}}"
+      },
       "dialectsLabel": "اللهجات",
       "dialectsHelper": "اختر اللهجات المطلوبة. حد أقصى ٥.",
       "dialectOptions": {
@@ -1139,12 +1151,14 @@
     "sort": {
       "trust": "الترتيب العادل",
       "newest": "الأحدث",
-      "trustFooter": "مرتّب حسب توثيق الهوية، بعدين السيلف تيب، بعدين الأسبق في التقديم. محدش يقدر يدفع علشان يتقدم.",
+      "trustFooter": "مرتّب حسب توثيق الهوية، بعدين السيلف تيب، بعدين قد إيه مهاراته قريبة من اللي طلبته، بعدين الأسبق في التقديم. محدش يقدر يدفع علشان يتقدم.",
       "newestFooter": "مرتّب حسب الأحدث تقديمًا."
     },
     "trust": {
       "verified": "هوية موثّقة",
-      "hasTape": "سيلف تيب"
+      "hasTape": "سيلف تيب",
+      "requiredSkills": "{{hits}}/{{total}} أساسية",
+      "preferredSkills": "{{hits}}/{{total}} مفضّلة"
     },
     "loadMore": "اعرض مقدمين أكتر",
     "unshortlistCta": "شيله من القائمة المختصرة",

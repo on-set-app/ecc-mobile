@@ -1,0 +1,79 @@
+import {
+  ROLE_SKILLS_MAX,
+  hasSkillOverlap,
+  partitionRoleSkills,
+  roleSkillBlock,
+  toggleRoleSkill,
+} from './role-skills';
+
+// Canonical taxonomy values (Arabic is the stored form).
+const DRIVES_AUTO = 'سيارة أوتوماتيك';
+const DRIVES_MANUAL = 'سيارة مانيوال';
+const MOTORCYCLE = 'موتوسيكل';
+
+describe('roleSkillBlock', () => {
+  it('blocks a skill the other list already holds', () => {
+    expect(roleSkillBlock(DRIVES_AUTO, [], [DRIVES_AUTO])).toBe('inOtherList');
+  });
+
+  it('blocks a new skill once the list is at the cap', () => {
+    const full = Array.from({ length: ROLE_SKILLS_MAX }, (_, i) => `skill-${i}`);
+    expect(roleSkillBlock(DRIVES_AUTO, full, [])).toBe('atCap');
+  });
+
+  it('never blocks a skill already picked — un-picking from a full list must work', () => {
+    const full = Array.from({ length: ROLE_SKILLS_MAX - 1 }, (_, i) => `skill-${i}`);
+    expect(roleSkillBlock(DRIVES_AUTO, [...full, DRIVES_AUTO], [])).toBeNull();
+  });
+
+  it('allows an unpicked skill below the cap', () => {
+    expect(roleSkillBlock(DRIVES_AUTO, [DRIVES_MANUAL], [MOTORCYCLE])).toBeNull();
+  });
+});
+
+describe('toggleRoleSkill', () => {
+  it('appends at the end so the picked order is the order shown', () => {
+    expect(toggleRoleSkill(MOTORCYCLE, [DRIVES_AUTO], [])).toEqual([
+      DRIVES_AUTO,
+      MOTORCYCLE,
+    ]);
+  });
+
+  it('removes a picked skill', () => {
+    expect(toggleRoleSkill(DRIVES_AUTO, [DRIVES_AUTO, MOTORCYCLE], [])).toEqual([
+      MOTORCYCLE,
+    ]);
+  });
+
+  it('returns the same reference when the add is refused', () => {
+    const list = [DRIVES_MANUAL];
+    expect(toggleRoleSkill(DRIVES_AUTO, list, [DRIVES_AUTO])).toBe(list);
+  });
+
+  it('removes free text the picker cannot show', () => {
+    // The only way a legacy value leaves a list is a deliberate tap.
+    expect(toggleRoleSkill('ركوب خيل بالسرج', ['ركوب خيل بالسرج'], [])).toEqual([]);
+  });
+});
+
+describe('partitionRoleSkills', () => {
+  it('keeps free text a producer typed before the composer existed', () => {
+    const { known, legacy } = partitionRoleSkills([
+      DRIVES_AUTO,
+      'حاجة اتكتبت بالإيد',
+      MOTORCYCLE,
+    ]);
+    expect(known).toEqual([DRIVES_AUTO, MOTORCYCLE]);
+    expect(legacy).toEqual(['حاجة اتكتبت بالإيد']);
+  });
+});
+
+describe('hasSkillOverlap', () => {
+  it('is true when the same skill sits in both lists', () => {
+    expect(hasSkillOverlap([DRIVES_AUTO], [MOTORCYCLE, DRIVES_AUTO])).toBe(true);
+  });
+
+  it('is false for disjoint lists', () => {
+    expect(hasSkillOverlap([DRIVES_AUTO], [MOTORCYCLE])).toBe(false);
+  });
+});

@@ -849,6 +849,12 @@
         "FEMALE": "Female",
         "OTHER": "Other"
       },
+      "ageGroupLabel": "Age group",
+      "ageGroupOptions": {
+        "ADULT": "Adults",
+        "KID": "Kids"
+      },
+      "ageGroupKidHelper": "Casting kids isn't open yet — kid accounts and the protections around them come first.",
       "ageLabel": "Age range",
       "ageMinPlaceholder": "From",
       "ageMaxPlaceholder": "To",
@@ -865,10 +871,16 @@
         "PRESENTER": "Presenter",
         "PROMOTER": "Promoter"
       },
-      "skillsLabel": "Required skills (optional)",
-      "skillsHelper": "Press enter after each skill. Max 20.",
-      "skillsPlaceholder": "e.g. Horseback riding, belly dance…",
-      "skillsAdd": "Add",
+      "skills": {
+        "requiredLabel": "Must have",
+        "requiredHelper": "Applicants who have these rank higher. Nobody is blocked from applying.",
+        "preferredLabel": "Nice to have",
+        "preferredHelper": "A lighter version of the same thing — it ranks below Must have.",
+        "choose": "Choose skills",
+        "none": "None chosen",
+        "lockedHint": "Already in the other list",
+        "selectedCount": "{{picked}} of {{max}} chosen"
+      },
       "dialectsLabel": "Dialects",
       "dialectsHelper": "Pick the required dialects. Max 5.",
       "dialectOptions": {
@@ -1070,12 +1082,14 @@
     "sort": {
       "trust": "Fair order",
       "newest": "Newest",
-      "trustFooter": "Ordered by ID verification, then self-tape, then who applied first. Nobody can pay to move up.",
+      "trustFooter": "Ordered by ID verification, then self-tape, then how much of your brief they match, then who applied first. Nobody can pay to move up.",
       "newestFooter": "Ordered by who applied most recently."
     },
     "trust": {
       "verified": "ID verified",
-      "hasTape": "Tape"
+      "hasTape": "Tape",
+      "requiredSkills": "{{hits}}/{{total}} must-have",
+      "preferredSkills": "{{hits}}/{{total}} nice-to-have"
     },
     "loadMore": "Show more applicants",
     "unshortlistCta": "Remove from shortlist",

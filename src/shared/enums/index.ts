@@ -568,6 +568,16 @@ export type SkinTone = (typeof SkinToneValues)[number];
 export const RoleAgeGroupValues = ['ADULT', 'KID'] as const;
 export type RoleAgeGroup = (typeof RoleAgeGroupValues)[number];
 
+/**
+ * KID is in the database and is deliberately NOT writable through any input
+ * schema until kid accounts ship (Phase 10). A casting call for minors that
+ * nothing downstream is built to protect is worse than none.
+ */
+export const RoleAgeGroups = {
+  ADULT: 'ADULT',
+  KID: 'KID',
+} as const satisfies Record<string, RoleAgeGroup>;
+
 // --- ON-SET Phase 2: legal consent. Mirror backend ----------------------
 export const ConsentDocValues = ['TERMS', 'PRIVACY'] as const;
 export type ConsentDoc = (typeof ConsentDocValues)[number];
