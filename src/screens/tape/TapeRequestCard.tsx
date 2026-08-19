@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   Button,
@@ -11,6 +11,7 @@ import {
   Tag,
   Text,
   useToast,
+  useConfirmSheet,
 } from '@/src/design/components';
 import { tapeStatusTone } from '@/src/design/status-tones';
 import { space } from '@/src/design/tokens';
@@ -66,6 +67,7 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -84,14 +86,14 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
   // ----- Producer: cancel ----------------------------------------------------
 
   const onCancelRequest = () => {
-    Alert.alert(
-      t('tape.cancelConfirmTitle'),
-      t('tape.cancelConfirmBody'),
-      [
-        { text: t('tape.keepCta'), style: 'cancel' },
+    confirmSheet.show({
+      title: t('tape.cancelConfirmTitle'),
+      message: t('tape.cancelConfirmBody'),
+      cancelLabel: t('tape.keepCta'),
+      actions: [
         {
-          text: t('tape.cancelCta'),
-          style: 'destructive',
+          label: t('tape.cancelCta'),
+          variant: 'destructive',
           onPress: () => {
             void (async () => {
               if (busy) return;
@@ -107,20 +109,20 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
           },
         },
       ],
-    );
+    });
   };
 
   // ----- Talent: decline -----------------------------------------------------
 
   const onDecline = () => {
-    Alert.alert(
-      t('tape.declineConfirmTitle'),
-      t('tape.declineConfirmBody'),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
+    confirmSheet.show({
+      title: t('tape.declineConfirmTitle'),
+      message: t('tape.declineConfirmBody'),
+      cancelLabel: t('common.cancel'),
+      actions: [
         {
-          text: t('tape.declineCta'),
-          style: 'destructive',
+          label: t('tape.declineCta'),
+          variant: 'destructive',
           onPress: () => {
             void (async () => {
               if (busy) return;
@@ -136,7 +138,7 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
           },
         },
       ],
-    );
+    });
   };
 
   // ----- Talent: pick → upload → submit --------------------------------------

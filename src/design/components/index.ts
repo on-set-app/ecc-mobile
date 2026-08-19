@@ -33,6 +33,13 @@ export { Surface } from './Surface';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';
 export { Text } from './Text';
 export { Toast, type ToastSeverity } from './Toast';
+export {
+  ConfirmSheetProvider,
+  useConfirmSheet,
+  type ConfirmSheetAction,
+  type ConfirmSheetApi,
+  type ConfirmSheetOptions,
+} from './ConfirmSheetProvider';
 export { ToastProvider, useToast, type ToastApi, type ShowOptions } from './ToastProvider';
 export { VoiceSamplePlayer } from './VoiceSamplePlayer';
 export { VoiceSampleRecorder } from './VoiceSampleRecorder';

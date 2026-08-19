@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button, Chip, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 
 // =============================================================================
-// MonthField — small self-contained month+year picker modal.
+// MonthField — small self-contained month+year picker bottom sheet.
 // -----------------------------------------------------------------------------
 // Used by the photo wizard to ask "when was this photo taken?" BEFORE the
 // upload starts. Year stepper + 12 month chips; future months are not
-// selectable (a photo can't be taken next month). Deliberately NOT built on
+// selectable (a photo can't be taken next month). Rises as a bottom sheet —
+// the ON-SET language has no centered dialogs. Deliberately NOT built on
 // the 936-line DateField — day precision is meaningless here and the modal
 // flow (pick photo → ask month → upload) needs an imperative open/close.
 //
@@ -106,26 +107,36 @@ export function MonthField({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable
-        onPress={onCancel}
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(10, 12, 16, 0.45)',
-          justifyContent: 'center',
-          paddingHorizontal: space[5],
-        }}
-      >
-        {/* Stop backdrop-tap from closing when tapping the sheet itself. */}
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        {/* Scrim — tapping outside the sheet dismisses. */}
         <Pressable
-          onPress={(e) => e.stopPropagation()}
+          onPress={onCancel}
+          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+        />
+        <View
           style={{
-            borderRadius: radius.lg,
+            borderTopLeftRadius: radius.lg,
+            borderTopRightRadius: radius.lg,
             backgroundColor: theme.surface,
             padding: space[5],
+            paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             gap: space[4],
           }}
         >
+          {/* Grabber */}
+          <View style={{ alignItems: 'center' }}>
+            <View
+              style={{
+                width: 36,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: theme.border,
+              }}
+            />
+          </View>
           <View style={{ gap: space[1] }}>
             <Text variant="h2" tone="primary">
               {title}
@@ -199,8 +210,8 @@ export function MonthField({
               onPress={onCancel}
             />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

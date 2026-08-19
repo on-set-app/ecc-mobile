@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import {
   DrillInIcon,
@@ -10,6 +10,7 @@ import {
   Stack,
   Text,
   useToast,
+  useConfirmSheet,
 } from '@/src/design/components';
 import { useTheme, useThemePreference } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
@@ -44,6 +45,7 @@ export default function SettingsScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   const { preference, setPreference } = useThemePreference();
   const [deleting, setDeleting] = useState(false);
 
@@ -62,13 +64,18 @@ export default function SettingsScreen() {
     if (next === lang) return;
     // ar ↔ en always flips direction, so the switch always reloads the app —
     // warn before doing it.
-    Alert.alert(t('settings.rtlRestartTitle'), t('settings.rtlRestartBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('settings.rtlRestartConfirm'),
-        onPress: () => void switchLocale(next),
-      },
-    ]);
+    confirmSheet.show({
+      title: t('settings.rtlRestartTitle'),
+      message: t('settings.rtlRestartBody'),
+      cancelLabel: t('common.cancel'),
+      actions: [
+        {
+          label: t('settings.rtlRestartConfirm'),
+          variant: 'primary',
+          onPress: () => void switchLocale(next),
+        },
+      ],
+    });
   };
 
   // ---------------------------------------------------------------------------
@@ -102,14 +109,18 @@ export default function SettingsScreen() {
   };
 
   const onDeleteAccount = () => {
-    Alert.alert(t('settings.deleteConfirmTitle'), t('settings.deleteConfirmBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('settings.deleteConfirmCta'),
-        style: 'destructive',
-        onPress: () => void deleteAccount(),
-      },
-    ]);
+    confirmSheet.show({
+      title: t('settings.deleteConfirmTitle'),
+      message: t('settings.deleteConfirmBody'),
+      cancelLabel: t('common.cancel'),
+      actions: [
+        {
+          label: t('settings.deleteConfirmCta'),
+          variant: 'destructive',
+          onPress: () => void deleteAccount(),
+        },
+      ],
+    });
   };
 
   return (

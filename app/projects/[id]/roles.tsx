@@ -3,7 +3,6 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   View,
@@ -18,9 +17,10 @@ import {
   Surface,
   Text,
   useToast,
+  useConfirmSheet,
 } from '@/src/design/components';
 import { useTheme, type Theme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
@@ -52,10 +52,10 @@ export default function RolesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [pendingDelete, setPendingDelete] = useState<RoleView | null>(null);
   const [deleting, setDeleting] = useState(false);
   const hasLoadedRef = useRef(false);
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -93,23 +93,43 @@ export default function RolesScreen() {
     [id, router],
   );
 
-  const onConfirmDelete = useCallback(async () => {
-    if (!pendingDelete) return;
-    setDeleting(true);
-    try {
-      await deleteRole(pendingDelete.id);
-      setPendingDelete(null);
-      await refresh();
-    } catch (err) {
-      if (err instanceof ApiError) {
-        toast.showServerError(err.message);
-      } else {
-        toast.showError(t('projects.role.errors.delete'));
+  const performDelete = useCallback(
+    async (role: RoleView) => {
+      if (deleting) return;
+      setDeleting(true);
+      try {
+        await deleteRole(role.id);
+        await refresh();
+      } catch (err) {
+        if (err instanceof ApiError) {
+          toast.showServerError(err.message);
+        } else {
+          toast.showError(t('projects.role.errors.delete'));
+        }
+      } finally {
+        setDeleting(false);
       }
-    } finally {
-      setDeleting(false);
-    }
-  }, [pendingDelete, refresh, t, toast]);
+    },
+    [deleting, refresh, t, toast],
+  );
+
+  const onDeleteRequest = useCallback(
+    (role: RoleView) => {
+      confirmSheet.show({
+        title: t('projects.roles.delete.title', { name: role.title }),
+        message: t('projects.roles.delete.subtitle'),
+        cancelLabel: t('projects.roles.delete.cancel'),
+        actions: [
+          {
+            label: t('projects.roles.delete.confirm'),
+            variant: 'destructive',
+            onPress: () => void performDelete(role),
+          },
+        ],
+      });
+    },
+    [confirmSheet, performDelete, t],
+  );
 
   const onSubmitTapped = useCallback(() => {
     if (!id) return;
@@ -273,7 +293,7 @@ export default function RolesScreen() {
                 <Pressable
                   key={r.id}
                   onPress={() => (isDraft ? onEditRole(r) : null)}
-                  onLongPress={() => (isDraft ? setPendingDelete(r) : null)}
+                  onLongPress={() => (isDraft ? onDeleteRequest(r) : null)}
                   delayLongPress={350}
                 >
                   <RoleRow role={r} theme={theme} t={t} />
@@ -308,71 +328,6 @@ export default function RolesScreen() {
         </View>
       ) : null}
 
-      {/* Delete confirmation overlay.
-          RN Pressable doesn't bubble like the DOM, so the safe pattern is
-          to keep the backdrop and the card as siblings inside an absolute
-          stack rather than nesting card-inside-backdrop with stopPropagation
-          (which is unreliable on Android). The backdrop fills behind, the
-          card sits on top via z-order. Only backdrop taps trigger dismiss. */}
-      <Modal
-        visible={pendingDelete !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPendingDelete(null)}
-      >
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-          }}
-        >
-          <Pressable
-            onPress={() => (deleting ? null : setPendingDelete(null))}
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-              backgroundColor: color.scrim.strong,
-            }}
-          />
-          <View style={{ minWidth: 280 }}>
-            <Surface padding={5} radiusKey="lg" variant="outlined">
-              <Stack gap={4}>
-                <Stack gap={1}>
-                  <Text variant="h3" tone="primary" weight="600">
-                    {t('projects.roles.delete.title', {
-                      name: pendingDelete?.title ?? '',
-                    })}
-                  </Text>
-                  <Text variant="body" tone="secondary">
-                    {t('projects.roles.delete.subtitle')}
-                  </Text>
-                </Stack>
-                <Stack direction="row" gap={3} justify="flex-end">
-                  <Button
-                    label={t('projects.roles.delete.cancel')}
-                    variant="ghost"
-                    size="md"
-                    onPress={() => setPendingDelete(null)}
-                    disabled={deleting}
-                  />
-                  <Button
-                    label={t('projects.roles.delete.confirm')}
-                    variant="destructive"
-                    size="md"
-                    loading={deleting}
-                    onPress={onConfirmDelete}
-                  />
-                </Stack>
-              </Stack>
-            </Surface>
-          </View>
-        </View>
-      </Modal>
       </SafeAreaView>
     </View>
   );

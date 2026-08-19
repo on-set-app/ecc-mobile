@@ -4,7 +4,6 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   type ListRenderItemInfo,
   Pressable,
@@ -23,6 +22,7 @@ import {
   Tag,
   Text,
   useToast,
+  useConfirmSheet,
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
@@ -81,6 +81,7 @@ export default function MyApplicationsScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   // Pending invites — independent slice so an invitation API hiccup never
   // blocks the applications list (and vice versa).
@@ -171,16 +172,16 @@ export default function MyApplicationsScreen() {
 
   const onDeclineInvite = useCallback(
     (invite: InvitationView) => {
-      Alert.alert(
-        t('invitations.declineConfirmTitle', { defaultValue: 'Decline this invitation?' }),
-        t('invitations.declineConfirmBody', {
+      confirmSheet.show({
+        title: t('invitations.declineConfirmTitle', { defaultValue: 'Decline this invitation?' }),
+        message: t('invitations.declineConfirmBody', {
           defaultValue: "The producer won't be able to invite you to this role again.",
         }),
-        [
-          { text: t('common.cancel'), style: 'cancel' },
+        cancelLabel: t('common.cancel'),
+        actions: [
           {
-            text: t('invitations.declineCta', { defaultValue: 'Decline' }),
-            style: 'destructive',
+            label: t('invitations.declineCta', { defaultValue: 'Decline' }),
+            variant: 'destructive',
             onPress: () => {
               void (async () => {
                 try {
@@ -204,9 +205,9 @@ export default function MyApplicationsScreen() {
             },
           },
         ],
-      );
+      });
     },
-    [t, toast],
+    [confirmSheet, t, toast],
   );
 
   // One renderItem for all three segments — the section discriminates the

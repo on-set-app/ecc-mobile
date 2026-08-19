@@ -3,7 +3,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Alert,
   I18nManager,
   Pressable,
   RefreshControl,
@@ -22,6 +21,7 @@ import {
   Surface,
   Text,
   useToast,
+  useConfirmSheet,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -158,6 +158,7 @@ function ProjectsList({
 }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
@@ -207,14 +208,14 @@ function ProjectsList({
   // guessing which of a dozen bookings to deal with.
   const onClose = useCallback(
     (project: ProjectView) => {
-      Alert.alert(
-        t('projects.close.confirmTitle'),
-        t('projects.close.confirmBody', { title: project.title }),
-        [
-          { text: t('common.cancel'), style: 'cancel' },
+      confirmSheet.show({
+        title: t('projects.close.confirmTitle'),
+        message: t('projects.close.confirmBody', { title: project.title }),
+        cancelLabel: t('common.cancel'),
+        actions: [
           {
-            text: t('projects.close.confirmCta'),
-            style: 'destructive',
+            label: t('projects.close.confirmCta'),
+            variant: 'destructive',
             onPress: async () => {
               setClosingId(project.id);
               try {
@@ -237,10 +238,11 @@ function ProjectsList({
                   if (extra > 0) {
                     lines.push(t('projects.close.blockerMore', { count: extra }));
                   }
-                  Alert.alert(
-                    t('projects.close.blockedTitle', { count: blockers.total }),
-                    `${t('projects.close.blockedBody')}\n\n${lines.join('\n')}`,
-                  );
+                  confirmSheet.show({
+                    title: t('projects.close.blockedTitle', { count: blockers.total }),
+                    message: `${t('projects.close.blockedBody')}\n\n${lines.join('\n')}`,
+                    actions: [{ label: t('common.ok'), variant: 'secondary' }],
+                  });
                 } else {
                   toast.showError(
                     err instanceof ApiError ? err.message : t('common.errorGeneric'),
@@ -252,9 +254,9 @@ function ProjectsList({
             },
           },
         ],
-      );
+      });
     },
-    [refresh, t, toast],
+    [confirmSheet, refresh, t, toast],
   );
 
   if (load.status === 'loading') {

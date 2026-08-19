@@ -3,7 +3,6 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -19,6 +18,7 @@ import {
   Surface,
   Text,
   useToast,
+  useConfirmSheet,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -65,6 +65,7 @@ export default function HubScreen() {
   const theme = useTheme();
   const router = useRouter();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -157,29 +158,30 @@ export default function HubScreen() {
         return;
       }
       const clash = invitation.conflict?.items[0] ?? null;
-      Alert.alert(
-        t('home.invites.clashTitle'),
-        clash
+      confirmSheet.show({
+        title: t('home.invites.clashTitle'),
+        message: clash
           ? t('home.invites.clashBody', {
               title: clash.projectTitle ?? t('schedule.conflict.anotherJob'),
               when: formatDayRange(clash.start, clash.end, lang),
             })
           : t('schedule.conflict.generic'),
-        [
-          { text: t('common.cancel'), style: 'cancel' },
+        cancelLabel: t('common.cancel'),
+        actions: [
           {
-            text: t('invitations.declineCta'),
-            style: 'destructive',
-            onPress: () => void declineInvite(invitation),
-          },
-          {
-            text: t('invitations.viewRoleCta'),
+            label: t('invitations.viewRoleCta'),
+            variant: 'primary',
             onPress: () => viewRole(invitation.roleId),
           },
+          {
+            label: t('invitations.declineCta'),
+            variant: 'destructive',
+            onPress: () => void declineInvite(invitation),
+          },
         ],
-      );
+      });
     },
-    [declineInvite, lang, t, viewRole],
+    [confirmSheet, declineInvite, lang, t, viewRole],
   );
 
   const counters = (hub: HubView): CounterTile[] => [

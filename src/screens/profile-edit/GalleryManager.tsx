@@ -2,10 +2,10 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, View, useWindowDimensions } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { Text, useToast } from '@/src/design/components';
+import { Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import {
@@ -83,6 +83,7 @@ export function GalleryManager({ onCoverChanged }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   const { width } = useWindowDimensions();
 
   const [assets, setAssets] = useState<MediaAssetView[] | null>(null);
@@ -357,16 +358,16 @@ export function GalleryManager({ onCoverChanged }: Props) {
   };
 
   const confirmDelete = (asset: MediaAssetView) => {
-    Alert.alert(
-      t('profile.gallery.deleteTitle', { defaultValue: 'Remove from gallery?' }),
-      t('profile.gallery.deleteBody', {
+    confirmSheet.show({
+      title: t('profile.gallery.deleteTitle', { defaultValue: 'Remove from gallery?' }),
+      message: t('profile.gallery.deleteBody', {
         defaultValue: 'This removes it from your public profile.',
       }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
+      cancelLabel: t('common.cancel'),
+      actions: [
         {
-          text: t('profile.gallery.delete', { defaultValue: 'Remove' }),
-          style: 'destructive',
+          label: t('profile.gallery.delete', { defaultValue: 'Remove' }),
+          variant: 'destructive',
           onPress: () => {
             void deleteMedia(asset.id)
               .then(() =>
@@ -380,7 +381,7 @@ export function GalleryManager({ onCoverChanged }: Props) {
           },
         },
       ],
-    );
+    });
   };
 
   const addPortfolioMedia = async () => {

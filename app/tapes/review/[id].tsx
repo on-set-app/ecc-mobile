@@ -2,9 +2,9 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Stack, Surface, Text, useToast } from '@/src/design/components';
+import { Button, Stack, Surface, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -35,6 +35,7 @@ export default function ReviewTakeScreen() {
   const theme = useTheme();
   const router = useRouter();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   const [takes, setTakes] = useState<Take[]>(() => listTakes(id));
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -64,19 +65,23 @@ export default function ReviewTakeScreen() {
 
   const onDelete = useCallback(
     (takeId: string) => {
-      Alert.alert(t('tapes.review.deleteTitle'), t('tapes.review.deleteBody'), [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('common.delete'),
-          style: 'destructive',
-          onPress: () => {
-            deleteTake(id, takeId);
-            refresh();
+      confirmSheet.show({
+        title: t('tapes.review.deleteTitle'),
+        message: t('tapes.review.deleteBody'),
+        cancelLabel: t('common.cancel'),
+        actions: [
+          {
+            label: t('common.delete'),
+            variant: 'destructive',
+            onPress: () => {
+              deleteTake(id, takeId);
+              refresh();
+            },
           },
-        },
-      ]);
+        ],
+      });
     },
-    [id, refresh, t],
+    [confirmSheet, id, refresh, t],
   );
 
   const onSend = useCallback(async () => {

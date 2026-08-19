@@ -15,7 +15,7 @@ import { I18nManager, View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ToastProvider } from '@/src/design/components';
+import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color } from '@/src/design/tokens';
 import { ensurePushRegistration } from '@/src/lib/push-registration';
@@ -119,6 +119,7 @@ function RootLayoutInner() {
     <SafeAreaProvider>
     <ThemeProvider value={navTheme}>
       <ToastProvider>
+      <ConfirmSheetProvider>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -172,6 +173,7 @@ function RootLayoutInner() {
         />
         <Stack.Screen name="(tabs)" />
       </Stack>
+      </ConfirmSheetProvider>
       </ToastProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>

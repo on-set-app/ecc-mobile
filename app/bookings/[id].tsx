@@ -3,7 +3,6 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -26,6 +25,7 @@ import {
   Surface,
   Text,
   useToast,
+  useConfirmSheet,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
@@ -90,6 +90,7 @@ export default function BookingDetailScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useSession();
 
@@ -152,13 +153,14 @@ export default function BookingDetailScreen() {
     // survive into a nested closure, and the closure is where it is read.
     const startIso = shootRole?.shootStart;
     if (!shootRole || !startIso) return;
-    Alert.alert(
-      t('bookings.calendar.title'),
-      t('bookings.calendar.body'),
-      [
-        { text: t('bookings.calendar.no'), style: 'cancel' },
+    confirmSheet.show({
+      title: t('bookings.calendar.title'),
+      message: t('bookings.calendar.body'),
+      cancelLabel: t('bookings.calendar.no'),
+      actions: [
         {
-          text: t('bookings.calendar.yes'),
+          label: t('bookings.calendar.yes'),
+          variant: 'primary',
           onPress: () => {
             void (async () => {
               const result = await addShootToDeviceCalendar({
@@ -184,7 +186,7 @@ export default function BookingDetailScreen() {
           },
         },
       ],
-    );
+    });
   };
 
   // Talent: accept

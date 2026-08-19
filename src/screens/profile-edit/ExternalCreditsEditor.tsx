@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Button, Input, Stack, Text, useToast } from '@/src/design/components';
+import { Button, Input, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -56,6 +56,7 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
   const { t } = useTranslation();
   const theme = useTheme();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState<DraftState>(EMPTY_DRAFT);
@@ -107,18 +108,18 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
   };
 
   const onDeletePress = (credit: ExternalCreditView) => {
-    Alert.alert(
-      t('profile.external.deleteTitle'),
-      t('profile.external.deleteBody'),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
+    confirmSheet.show({
+      title: t('profile.external.deleteTitle'),
+      message: t('profile.external.deleteBody'),
+      cancelLabel: t('common.cancel'),
+      actions: [
         {
-          text: t('profile.external.delete'),
-          style: 'destructive',
+          label: t('profile.external.delete'),
+          variant: 'destructive',
           onPress: () => void onDeleteConfirmed(credit.id),
         },
       ],
-    );
+    });
   };
 
   const onDeleteConfirmed = async (id: string) => {
