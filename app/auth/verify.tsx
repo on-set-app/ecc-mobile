@@ -28,7 +28,7 @@ import { safeBack } from '@/src/lib/safe-back';
 import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import type { OtpVerifyInput } from '@/src/shared/dto/auth';
 import { Roles } from '@/src/shared/enums';
-import { getFunnel } from '@/src/store/funnel';
+import { clearFunnel, getFunnel } from '@/src/store/funnel';
 import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
 import { markRoleConfirmed, setSession } from '@/src/store/session';
 
@@ -140,6 +140,24 @@ export default function VerifyScreen() {
       const input = await buildVerifyInput(value);
       const pair = await verifyOtp(input);
       await setSession(pair);
+
+      // Q2.4 (P-12, T-31): a signup attempt against an already-registered
+      // phone upserts into the EXISTING account rather than creating a new
+      // one — the typed name, chosen role card and consent are silently
+      // ignored server-side. `isNewAccount === false` is the only signal
+      // that happened; tell the user plainly and continue as a login.
+      // `undefined` (any other endpoint, or an older server) is treated as
+      // unknown — never assumed true or false.
+      if (mode === 'signup' && pair.isNewAccount === false) {
+        toast.showInfo(t('auth.verify.alreadyRegistered'), {
+          id: 'otp-existing-account',
+        });
+      }
+      // Clear the pending funnel after EVERY successful verify — login,
+      // fresh signup, and signup-into-existing-account alike. A stale
+      // funnel otherwise survives in AsyncStorage and resurfaces on the
+      // next signup attempt from this device.
+      await clearFunnel();
 
       // Auto-confirm role if the user picked one on the welcome screen. This
       // skips the redundant /role screen for the common path. If setRole

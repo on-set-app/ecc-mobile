@@ -66,6 +66,12 @@ export const TokenPair = z.object({
     roleConfirmed: z.boolean(),
     locale: z.string(),
   }),
+  // Only on POST /auth/otp/verify: true when THIS call created the account.
+  // Q2.4 (P-12, T-31) — used to tell the signup funnel apart from a silent
+  // login into an already-registered number. `undefined` means unknown
+  // (e.g. any other endpoint that returns a TokenPair) and must be treated
+  // the same as "don't know", never coerced to true or false.
+  isNewAccount: z.boolean().optional(),
 });
 export type TokenPair = z.infer<typeof TokenPair>;
 

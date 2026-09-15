@@ -180,7 +180,8 @@
       "continue": "Confirm",
       "invalid": "Incorrect code. Try again.",
       "expired": "Code expired. Request a new one.",
-      "locked": "This account was deleted and is locked. Contact support to restore it."
+      "locked": "This account was deleted and is locked. Contact support to restore it.",
+      "alreadyRegistered": "This number already has an account. We've logged you in instead."
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
