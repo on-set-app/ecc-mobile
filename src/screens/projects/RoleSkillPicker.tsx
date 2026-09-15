@@ -318,6 +318,8 @@ function PickerRow({
       disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityState={{ checked, disabled }}
+      aria-checked={checked}
+      aria-disabled={disabled}
       accessibilityLabel={hint ? `${label} — ${hint}` : label}
       style={{
         flexDirection: 'row',

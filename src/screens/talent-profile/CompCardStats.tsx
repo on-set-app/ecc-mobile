@@ -8,10 +8,15 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 // =============================================================================
 // CompCardStats — the model comp-card "stats strip" directly under the
-// hero: height · age · languages · governorate · open-to-travel. Pure
-// display; empty stats simply don't render. Each stat is a quiet
-// label-over-value cell so a casting director can scan the essentials in
-// one sweep without reading prose.
+// hero: age · languages · governorate · open-to-travel. Pure display;
+// empty stats simply don't render. Each stat is a quiet label-over-value
+// cell so a casting director can scan the essentials in one sweep without
+// reading prose.
+//
+// Height deliberately lives in SpecGrid, immediately below, and not here —
+// it used to render in both, so every talent's comp card printed
+// "HEIGHT 168 cm" twice. SpecGrid keeps it because that is where it pairs
+// with weight and the rest of the physical spec.
 // =============================================================================
 
 interface Stat {
@@ -25,13 +30,6 @@ export function CompCardStats({ profile }: { profile: TalentPublicView }) {
   const theme = useTheme();
 
   const stats: Stat[] = [];
-  if (profile.heightCm !== null) {
-    stats.push({
-      key: 'height',
-      label: t('profile.stats.height', { defaultValue: 'Height' }),
-      value: t('profile.heightCm', { value: profile.heightCm, defaultValue: '{{value}} cm' }),
-    });
-  }
   const ageValue = profile.age !== null ? String(profile.age) : profile.ageBucket;
   if (ageValue) {
     stats.push({

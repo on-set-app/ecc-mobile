@@ -300,6 +300,7 @@ function SkillRow({
           onPress={onToggle}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: picked }}
+          aria-checked={picked}
           accessibilityLabel={label}
           style={{
             flexDirection: 'row',

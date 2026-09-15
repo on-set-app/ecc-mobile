@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { usePathname } from 'expo-router';
 import { Keyboard, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,6 +50,14 @@ const DEFAULT_DURATIONS: Record<ToastSeverity, number> = {
   success: 4000,
 };
 const DEDUP_WINDOW_MS = 500;
+
+// Severities cleared when the route changes. An error or a warning describes
+// the state of the screen that raised it — a producer who fails validation in
+// onboarding and then signs out should not still be told to "Choose a profile
+// type." on the welcome screen. Success and info toasts survive: several
+// screens deliberately confirm and then navigate (save profile → back), and
+// clearing those would swallow the confirmation.
+const SEVERITIES_CLEARED_ON_NAVIGATION: readonly ToastSeverity[] = ['error', 'warning'];
 
 interface ToastInstance {
   id: string;
@@ -157,6 +166,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     timersRef.current.clear();
     commitQueue(() => []);
   }, [commitQueue]);
+
+  const dismissSeverities = useCallback(
+    (severities: readonly ToastSeverity[]) => {
+      // Timers are cleared before the commit so the updater handed to
+      // commitQueue stays pure — see the IDENTITY CONTRACT note above.
+      for (const toast of queueRef.current) {
+        if (!severities.includes(toast.severity)) continue;
+        const timer = timersRef.current.get(toast.id);
+        if (timer) clearTimeout(timer);
+        timersRef.current.delete(toast.id);
+      }
+      commitQueue((prev) => prev.filter((toast) => !severities.includes(toast.severity)));
+    },
+    [commitQueue],
+  );
+
+  // Clear screen-scoped toasts on navigation. The first render is not a
+  // navigation, so the ref starts at the current path rather than null.
+  const pathname = usePathname();
+  const lastPathnameRef = useRef(pathname);
+  useEffect(() => {
+    if (lastPathnameRef.current === pathname) return;
+    lastPathnameRef.current = pathname;
+    dismissSeverities(SEVERITIES_CLEARED_ON_NAVIGATION);
+  }, [pathname, dismissSeverities]);
 
   const enqueue = useCallback(
     (message: string, severity: ToastSeverity, options: ShowOptions = {}): string => {

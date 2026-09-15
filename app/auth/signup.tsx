@@ -228,6 +228,7 @@ export default function SignupScreen() {
                 hitSlop={10}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: consented }}
+                aria-checked={consented}
                 style={{
                   width: 24,
                   height: 24,

@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -49,11 +50,23 @@ interface Props {
    * credits.total; owner mode has no credits payload and passes null.
    */
   readonly creditsTotal?: number | null;
+  /**
+   * Owner mode makes the verification-ladder pill a link into
+   * /verify-identity. A viewer looking at someone else's profile has
+   * nothing to do there, so it stays plain text for them.
+   */
+  readonly mode?: 'owner' | 'viewer';
 }
 
-export function ProfileHero({ profile, scrollY, creditsTotal = null }: Props) {
+export function ProfileHero({
+  profile,
+  scrollY,
+  creditsTotal = null,
+  mode = 'viewer',
+}: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const heroHeight = heroHeightFor(width, height);
@@ -174,16 +187,16 @@ export function ProfileHero({ profile, scrollY, creditsTotal = null }: Props) {
               size="sm"
             />
           ) : null}
-          {/* The ladder is shown as a fraction rather than a badge because
-              it is a progress reading, not an award — "3/4" tells a talent
-              there is one slot left, which "Verified" never would. */}
-          <Tag
-            label={t('trust.ladder', {
-              n: profile.verifiedCount,
-              max: TRUST_LADDER_MAX,
-            })}
-            tone="neutral"
-            size="sm"
+          {/* The ladder is a progress reading, not an award: "2 of 4
+              verified" tells a talent there are two steps left, which a
+              "Verified 2/4" badge read as a green tick at a glance. In
+              owner mode it is also the way into the verification screen —
+              a progress signal you cannot act on is just noise. */}
+          <TrustLadderPill
+            count={profile.verifiedCount}
+            onPress={
+              mode === 'owner' ? () => router.push('/verify-identity') : undefined
+            }
           />
         </View>
         {metaLine.length > 0 ? (
@@ -279,6 +292,38 @@ function ThumbsUpGlyph({ size, fill }: { size: number; fill: string }) {
         fill={fill}
       />
     </Svg>
+  );
+}
+
+/**
+ * Verification progress, and — for the profile's owner — the way into the
+ * screen that moves it. Rendered as a Tag either way so the two modes look
+ * identical; only the tap target differs.
+ */
+function TrustLadderPill({
+  count,
+  onPress,
+}: {
+  count: number;
+  onPress?: () => void;
+}) {
+  const { t } = useTranslation();
+  const label = t('trust.ladder', { n: count, max: TRUST_LADDER_MAX });
+
+  if (!onPress) return <Tag label={label} tone="neutral" size="sm" />;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={t('trust.ladderA11y', {
+        n: count,
+        max: TRUST_LADDER_MAX,
+      })}
+    >
+      <Tag label={label} tone="neutral" size="sm" />
+    </Pressable>
   );
 }
 

@@ -129,6 +129,7 @@ export function TalentProfileView({
           profile={profile}
           scrollY={scrollY}
           creditsTotal={credits?.total ?? null}
+          mode={mode}
         />
 
         <CompCardStats profile={profile} />

@@ -165,6 +165,7 @@ function CategoryCard({
       onPress={onPress}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
+      aria-checked={selected}
       accessibilityLabel={label}
       style={({ pressed }) => ({
         flexDirection: 'row',

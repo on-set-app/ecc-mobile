@@ -1862,14 +1862,15 @@
     }
   },
   "trust": {
-    "ladder": "Verified {{n}}/{{max}}",
+    "ladder": "{{n}} of {{max}} verified",
     "cardTitle": "What we checked",
     "licence": "Film Syndicate licence #{{number}}",
     "checkedOn": "Checked {{date}}",
     "projects_one": "{{count}} published project",
     "projects_other": "{{count}} published projects",
     "paidOnTime": "{{pct}}% paid on time",
-    "paidOnTimeDisclaimer": "Reported by talent after completed bookings. We can't see payments ourselves, so this isn't verified by On-Set."
+    "paidOnTimeDisclaimer": "Reported by talent after completed bookings. We can't see payments ourselves, so this isn't verified by On-Set.",
+    "ladderA11y": "Verification progress: {{n}} of {{max}} steps done. Opens verification."
   },
   "paidAttestation": {
     "title": "Payment",
