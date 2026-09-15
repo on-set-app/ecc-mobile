@@ -20,13 +20,14 @@ import {
   Surface,
   Tag,
   Text,
+  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, color, radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { applyToRole } from '@/src/lib/application-client';
+import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
 import { deadlineStateOf, matchTierOf } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
@@ -56,6 +57,10 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 const NOTE_MAX = 500;
 
+// Only a live application can be withdrawn — BOOKED is a commitment and
+// REJECTED/WITHDRAWN are already terminal.
+const WITHDRAWABLE_STATUSES: readonly string[] = ['SUBMITTED', 'SHORTLISTED'];
+
 type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -70,8 +75,16 @@ export default function RoleDetailScreen() {
   // server-side and returns it inside DiscoverRoleView. Kept the route
   // accepting it (for backward-compat with deep links from the old flow)
   // but ignored at the screen level.
-  const { id } = useLocalSearchParams<{ id: string; projectId?: string }>();
+  // `applicationId` is passed by the talent's applications list so this
+  // screen can double as the application detail (withdraw lives here — the
+  // discovery payload carries the status but not the application's own id).
+  const { id, applicationId } = useLocalSearchParams<{
+    id: string;
+    projectId?: string;
+    applicationId?: string;
+  }>();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   // ON-SET Phase 7: the trust card is fetched separately rather than
@@ -84,6 +97,7 @@ export default function RoleDetailScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -175,6 +189,43 @@ export default function RoleDetailScreen() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  // T-21 — withdrawing is destructive and irreversible (the unique
+  // (role, talent) pair blocks a re-apply), so it goes through the ON-SET
+  // confirm sheet rather than firing on the first tap.
+  const onWithdraw = () => {
+    if (!applicationId || withdrawing) return;
+    confirmSheet.show({
+      title: t('applications.withdrawConfirmTitle'),
+      message: t('applications.withdrawConfirmBody'),
+      cancelLabel: t('common.cancel'),
+      actions: [
+        {
+          label: t('applications.withdrawCta'),
+          variant: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setWithdrawing(true);
+              try {
+                await withdrawApplication(applicationId);
+                toast.showSuccess(t('applications.withdrawSuccess'));
+                // Back to the applications list, which refetches on focus.
+                safeBack(router, '/(tabs)/applications');
+              } catch (err) {
+                toast.showError(
+                  err instanceof ApiError
+                    ? err.message
+                    : t('applications.errors.withdrawFailed'),
+                );
+              } finally {
+                setWithdrawing(false);
+              }
+            })();
+          },
+        },
+      ],
+    });
   };
 
   if (load.status === 'loading') {
@@ -369,6 +420,17 @@ export default function RoleDetailScreen() {
                   />
                 </View>
               </View>
+              {/* T-21 — withdraw is only offered while the application is
+                  still live and only when the list handed us its id. */}
+              {applicationId && WITHDRAWABLE_STATUSES.includes(role.myApplicationStatus) ? (
+                <Button
+                  label={t('applications.withdrawCta')}
+                  variant="ghost"
+                  size="md"
+                  disabled={withdrawing}
+                  onPress={onWithdraw}
+                />
+              ) : null}
             </View>
           </Surface>
         </View>

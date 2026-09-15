@@ -257,6 +257,9 @@ export default function MyApplicationsScreen() {
                 params: {
                   id: app.role.id,
                   projectId: app.role.projectId,
+                  // T-21 — the role screen doubles as the application
+                  // detail; it needs the application id to offer Withdraw.
+                  applicationId: app.id,
                 },
               } as never);
             }

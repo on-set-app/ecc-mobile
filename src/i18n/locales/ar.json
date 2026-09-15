@@ -1248,7 +1248,11 @@
       "position": "{{index}} من {{count}}",
       "previous": "المقدم السابق",
       "next": "المقدم التالي"
-    }
+    },
+    "withdrawCta": "اسحب التقديم",
+    "withdrawConfirmTitle": "تسحب التقديم ده؟",
+    "withdrawConfirmBody": "المنتج مش هيشوفك في الدور ده تاني، ومش هتقدر تقدّم عليه مرة كمان.",
+    "withdrawSuccess": "تم سحب التقديم."
   },
   "bookings": {
     "tabTitle": "الحجوزات",

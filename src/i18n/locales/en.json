@@ -1167,7 +1167,11 @@
       "position": "{{index}} of {{count}}",
       "previous": "Previous applicant",
       "next": "Next applicant"
-    }
+    },
+    "withdrawCta": "Withdraw application",
+    "withdrawConfirmTitle": "Withdraw this application?",
+    "withdrawConfirmBody": "The producer stops seeing you for this role, and you cannot apply to it again.",
+    "withdrawSuccess": "Application withdrawn."
   },
   "bookings": {
     "tabTitle": "Bookings",
