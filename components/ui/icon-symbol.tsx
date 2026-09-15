@@ -32,6 +32,8 @@ const MAPPING = {
   // ON-SET Phase 8: the talent Home tab and the availability calendar.
   'house': 'home',
   'calendar': 'calendar-today',
+  // ON-SET Phase 8: the talent Tapes tab.
+  'video.fill': 'videocam',
 } as IconMapping;
 
 /**

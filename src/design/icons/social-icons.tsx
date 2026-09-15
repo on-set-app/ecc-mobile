@@ -32,7 +32,8 @@ export function SocialIcon({ platform, size = 18, color }: SocialIconProps) {
   return (
     <FontAwesome6
       name={FA6_BRAND_ICON_BY_PLATFORM[platform] as never}
-      iconStyle={SOLID_PLATFORMS.has(platform) ? 'solid' : 'brand'}
+      solid={SOLID_PLATFORMS.has(platform)}
+      brand={!SOLID_PLATFORMS.has(platform)}
       size={size}
       color={color}
     />

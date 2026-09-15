@@ -373,7 +373,7 @@ function RoleSummary({ role }: { role: RoleView }) {
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     role.payStatus === 'PAID' && role.payAmountEgp !== null
       ? `EGP ${role.payAmountEgp.toLocaleString('en-EG')}`
-      : t(`projects.role.payOptions.${role.payStatus}`, {
+      : t(`projects.role.payStatus.${role.payStatus}`, {
           defaultValue: role.payStatus,
         }),
   ]

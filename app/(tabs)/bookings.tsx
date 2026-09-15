@@ -264,7 +264,7 @@ function BookingRow({
           currency: 'EGP',
           maximumFractionDigits: 0,
         }).format(booking.agreedPayAmountEgp)
-      : t(`projects.role.payOptions.${booking.agreedPayStatus}`, {
+      : t(`projects.role.payStatus.${booking.agreedPayStatus}`, {
           defaultValue: booking.agreedPayStatus,
         });
 

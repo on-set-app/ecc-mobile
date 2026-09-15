@@ -72,7 +72,7 @@ export function RatingStars({ value, count, size = 'md', onMedia = false }: Prop
           <FontAwesome6
             key={i}
             name={(glyph === 'half' ? 'star-half-stroke' : 'star') as never}
-            iconStyle={glyph === 'empty' ? 'regular' : 'solid'}
+            solid={glyph !== 'empty'}
             size={px}
             color={glyph === 'empty' ? emptyColor : filledColor}
             // The half-star glyph fills its left half; mirror it in RTL so

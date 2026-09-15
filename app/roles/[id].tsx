@@ -277,7 +277,7 @@ export default function RoleDetailScreen() {
                 role.ageMin && role.ageMax ? `${role.ageMin}–${role.ageMax}` : null,
                 role.payStatus === 'PAID' && role.payAmountEgp !== null
                   ? `EGP ${role.payAmountEgp.toLocaleString('en-EG')}`
-                  : t(`projects.role.payOptions.${role.payStatus}`, {
+                  : t(`projects.role.payStatus.${role.payStatus}`, {
                       defaultValue: role.payStatus,
                     }),
               ]

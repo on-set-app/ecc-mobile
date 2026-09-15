@@ -97,7 +97,7 @@ export default function RecordTakeScreen() {
   const persistTake = useCallback(
     (uri: string, durationMs: number): boolean => {
       if (isTakeTooShort(durationMs)) {
-        toast.showError(t('tapes.studio.tooShort', { seconds: TAPE_MIN_TAKE_SEC }));
+        toast.showError(t('tapes.studio.tooShort', { count: TAPE_MIN_TAKE_SEC }));
         return false;
       }
       try {
@@ -173,7 +173,7 @@ export default function RecordTakeScreen() {
     // advisory on some platforms, and a too-long file would only fail at
     // upload time.
     if (durationMs > Math.min(limitSec * 1000, MEDIA_MAX_VIDEO_DURATION_MS)) {
-      toast.showError(t('tapes.studio.tooLong', { seconds: limitSec }));
+      toast.showError(t('tapes.studio.tooLong', { count: limitSec }));
       return;
     }
     if (persistTake(asset.uri, durationMs)) {

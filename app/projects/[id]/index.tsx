@@ -506,7 +506,7 @@ export default function ProjectDetailScreen() {
                           />
                         ) : (
                           <Tag
-                            label={t(`projects.role.payOptions.${r.payStatus}`, {
+                            label={t(`projects.role.payStatus.${r.payStatus}`, {
                               defaultValue: r.payStatus,
                             })}
                           />

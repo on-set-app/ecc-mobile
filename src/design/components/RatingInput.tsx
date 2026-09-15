@@ -56,7 +56,7 @@ export function RatingInput({ value, onChange, disabled = false }: Props) {
           >
             <FontAwesome6
               name={'star' as never}
-              iconStyle={filled ? 'solid' : 'regular'}
+              solid={filled}
               size={STAR_ICON_SIZE}
               color={filled ? theme.accent : theme.text.tertiary}
             />

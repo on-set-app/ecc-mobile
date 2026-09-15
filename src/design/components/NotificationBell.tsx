@@ -1,3 +1,4 @@
+import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,8 +6,6 @@ import { Pressable, View } from 'react-native';
 
 import { useTheme } from '../theme';
 import { space } from '../tokens';
-
-import { Text } from './Text';
 
 import { ApiError } from '@/src/lib/api';
 import { getUnreadNotificationCount } from '@/src/lib/notification-client';
@@ -21,6 +20,7 @@ import { getUnreadNotificationCount } from '@/src/lib/notification-client';
 // =============================================================================
 
 const POLL_MS = 60_000;
+const BELL_ICON_SIZE = 22;
 
 export function NotificationBell() {
   const router = useRouter();
@@ -64,17 +64,15 @@ export function NotificationBell() {
       }}
     >
       <View>
-        {/* Original text glyph kept — just bumped up from h3 (18pt) to a
-            custom 28pt fontSize so it reads at a glance from across the
-            screen without dominating the header like the SVG bell did. */}
-        <Text
-          variant="h3"
-          tone="primary"
-          weight="600"
-          style={{ fontSize: 28, lineHeight: 32 }}
-        >
-          ⌁
-        </Text>
+        {/* Real bell glyph from the FontAwesome6 set the design system already
+            uses (RatingStars, SocialIcon). Sized to match the header settings
+            gear so the two header affordances read as a pair. */}
+        <FontAwesome6
+          name={'bell' as never}
+          solid={unread > 0}
+          size={BELL_ICON_SIZE}
+          color={theme.text.primary}
+        />
         {unread > 0 ? (
           <View
             style={{
