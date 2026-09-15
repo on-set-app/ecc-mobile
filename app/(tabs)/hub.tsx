@@ -297,10 +297,12 @@ export default function HubScreen() {
 
             <DeadlineCard
               deadline={load.hub.nextDeadline}
+              savedCount={load.hub.counters.savedDrafts}
               onPress={(roleId) =>
                 router.push({ pathname: '/roles/[id]', params: { id: roleId } })
               }
               onBrowse={() => router.push('/(tabs)/explore')}
+              onViewSaved={() => router.push('/(tabs)/explore?tab=drafts' as never)}
             />
 
             <CounterGrid tiles={counters(load.hub)} />

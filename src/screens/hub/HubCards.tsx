@@ -148,29 +148,44 @@ export function NextShootCard({
 
 export function DeadlineCard({
   deadline,
+  savedCount,
   onPress,
   onBrowse,
+  onViewSaved,
 }: {
   deadline: HubNextDeadline | null;
+  /** How many calls the talent has saved, from the same HubView. */
+  savedCount: number;
   onPress: (roleId: string) => void;
   onBrowse: () => void;
+  onViewSaved: () => void;
 }) {
   const { t } = useTranslation();
   const countdown = useCountdown();
 
   if (!deadline) {
+    // Q2.8 (T-24): "Nothing saved yet" directly above a tile reading "1 Saved
+    // calls" was the app arguing with itself. There IS something saved — it
+    // just has no deadline left to count down to (the call closed, or its
+    // dates are already past). Say that, and point at the saved list rather
+    // than at search.
+    const hasSaved = savedCount > 0;
     return (
       <Surface padding={4} radiusKey="md" variant="outlined">
         <Stack gap={2}>
-          <Text variant="h3">{t('home.deadline.emptyTitle')}</Text>
+          <Text variant="h3">
+            {hasSaved ? t('home.deadline.noneUpcomingTitle') : t('home.deadline.emptyTitle')}
+          </Text>
           <Text variant="bodySm" tone="tertiary">
-            {t('home.deadline.emptyBody')}
+            {hasSaved ? t('home.deadline.noneUpcomingBody') : t('home.deadline.emptyBody')}
           </Text>
           <Button
-            label={t('home.deadline.emptyCta')}
+            label={
+              hasSaved ? t('home.deadline.noneUpcomingCta') : t('home.deadline.emptyCta')
+            }
             variant="secondary"
             size="md"
-            onPress={onBrowse}
+            onPress={hasSaved ? onViewSaved : onBrowse}
           />
         </Stack>
       </Surface>

@@ -81,6 +81,39 @@ export function liveOnRole(role: RoleStats): number {
 }
 
 /**
+ * Q2.8 (P-06) — what one dashboard role row says about itself.
+ *
+ * The row used to fall back to `liveOnRole`, which counts SUBMITTED +
+ * SHORTLISTED only. A role whose applicants have all been booked has zero
+ * live ones, so it printed "No applicants" directly under a CASTING card
+ * reading "Booked 2" — two numbers about the same role contradicting each
+ * other on one screen. Booked is the fallback's fallback: the row says
+ * "No applicants" only when there genuinely have never been any.
+ *
+ * Returns parts rather than a string so the copy layer keeps the separator
+ * and i18next keeps `count` under that exact name.
+ */
+export type RoleAttentionPart =
+  | { kind: 'new'; count: number }
+  | { kind: 'tapes'; count: number }
+  | { kind: 'applied'; count: number }
+  | { kind: 'booked'; count: number };
+
+export function roleAttentionParts(role: RoleStats): RoleAttentionPart[] {
+  const parts: RoleAttentionPart[] = [];
+  // Both are dropped when zero rather than printed as "0 new", which reads
+  // as a problem instead of as nothing to do.
+  if (role.newCount > 0) parts.push({ kind: 'new', count: role.newCount });
+  if (role.withTape > 0) parts.push({ kind: 'tapes', count: role.withTape });
+  if (parts.length > 0) return parts;
+
+  const live = liveOnRole(role);
+  if (live > 0) return [{ kind: 'applied', count: live }];
+  if (role.booked > 0) return [{ kind: 'booked', count: role.booked }];
+  return [{ kind: 'applied', count: 0 }];
+}
+
+/**
  * Counts for the applicant folder segments, from the same aggregate the
  * dashboard uses.
  *

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { liveOnRole, orderRolesByAttention } from '@/src/lib/project-stats';
+import { orderRolesByAttention, roleAttentionParts } from '@/src/lib/project-stats';
 import type { ProjectStats, RoleStats } from '@/src/shared/dto/project';
 
 // =============================================================================
@@ -121,16 +121,23 @@ function RoleAttentionRow({ role, onPress }: { role: RoleStats; onPress: () => v
   const { t } = useTranslation();
   const theme = useTheme();
 
-  // "3 new · 2 with tapes" — the two facts that decide whether this role is
-  // worth opening right now. Both are dropped when zero rather than printed
-  // as "0 new", which reads as a problem instead of as nothing to do.
-  const parts: string[] = [];
-  if (role.newCount > 0) parts.push(t('projects.dashboard.roleNew', { count: role.newCount }));
-  if (role.withTape > 0) parts.push(t('projects.dashboard.roleTapes', { count: role.withTape }));
-  const detail =
-    parts.length > 0
-      ? parts.join(' · ')
-      : t('projects.dashboard.roleApplied', { count: liveOnRole(role) });
+  // "3 new · 2 with tapes" — the facts that decide whether this role is worth
+  // opening right now. Which ones those are is `roleAttentionParts`; this
+  // only turns them into copy.
+  const detail = roleAttentionParts(role)
+    .map((part) => {
+      switch (part.kind) {
+        case 'new':
+          return t('projects.dashboard.roleNew', { count: part.count });
+        case 'tapes':
+          return t('projects.dashboard.roleTapes', { count: part.count });
+        case 'booked':
+          return t('projects.dashboard.roleBooked', { count: part.count });
+        case 'applied':
+          return t('projects.dashboard.roleApplied', { count: part.count });
+      }
+    })
+    .join(' · ');
 
   return (
     <Pressable

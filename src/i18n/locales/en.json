@@ -1110,7 +1110,9 @@
       "roleTapes_other": "{{count}} with tapes",
       "roleApplied_zero": "No applicants",
       "roleApplied_one": "1 applicant",
-      "roleApplied_other": "{{count}} applicants"
+      "roleApplied_other": "{{count}} applicants",
+      "roleBooked_one": "1 booked",
+      "roleBooked_other": "{{count}} booked"
     }
   },
   "applications": {
@@ -1953,6 +1955,8 @@
       "closeA11y": "Close filters",
       "reset": "Reset",
       "showResults": "Show results",
+      "applyFilters_one": "Apply 1 filter",
+      "applyFilters_other": "Apply {{count}} filters",
       "category": "Category",
       "projectType": "Project type",
       "pay": "Compensation",
@@ -1980,7 +1984,10 @@
       "label": "Closing soon",
       "emptyTitle": "Nothing saved yet",
       "emptyBody": "Save a call you like and we will remind you before it closes.",
-      "emptyCta": "Browse calls"
+      "emptyCta": "Browse calls",
+      "noneUpcomingTitle": "No deadlines coming up",
+      "noneUpcomingBody": "Nothing you've saved is still taking applications. Take another look, or find new calls.",
+      "noneUpcomingCta": "View saved calls"
     },
     "invites": {
       "title": "Invitations",

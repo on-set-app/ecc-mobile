@@ -1191,7 +1191,13 @@
       "roleApplied_two": "مقدمين",
       "roleApplied_few": "{{count}} مقدمين",
       "roleApplied_many": "{{count}} مقدم",
-      "roleApplied_other": "{{count}} مقدمين"
+      "roleApplied_other": "{{count}} مقدمين",
+      "roleBooked_zero": "مفيش محجوزين",
+      "roleBooked_one": "واحد محجوز",
+      "roleBooked_two": "اتنين محجوزين",
+      "roleBooked_few": "{{count}} محجوزين",
+      "roleBooked_many": "{{count}} محجوز",
+      "roleBooked_other": "{{count}} محجوزين"
     }
   },
   "applications": {
@@ -2085,6 +2091,12 @@
       "closeA11y": "إغلاق الفلاتر",
       "reset": "إعادة تعيين",
       "showResults": "اعرض النتايج",
+      "applyFilters_zero": "طبّق الفلاتر",
+      "applyFilters_one": "طبّق فلتر واحد",
+      "applyFilters_two": "طبّق فلترين",
+      "applyFilters_few": "طبّق {{count}} فلاتر",
+      "applyFilters_many": "طبّق {{count}} فلتر",
+      "applyFilters_other": "طبّق {{count}} فلاتر",
       "category": "الفئة",
       "projectType": "نوع المشروع",
       "pay": "المقابل",
@@ -2116,7 +2128,10 @@
       "label": "قرب يقفل",
       "emptyTitle": "مافيش حاجة محفوظة",
       "emptyBody": "احفظ الإعلان اللي عاجبك وإحنا هنفكّرك قبل ما يقفل.",
-      "emptyCta": "تصفّح الإعلانات"
+      "emptyCta": "تصفّح الإعلانات",
+      "noneUpcomingTitle": "مفيش مواعيد قرّبت",
+      "noneUpcomingBody": "مفيش حاجة من اللي حفظتها لسه بتستقبل تقديمات. بصّ عليها تاني أو دوّر على إعلانات جديدة.",
+      "noneUpcomingCta": "شوف المحفوظات"
     },
     "invites": {
       "title": "الدعوات",

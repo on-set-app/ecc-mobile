@@ -268,10 +268,15 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
                 borderTopColor: theme.border,
               }}
             >
+              {/* Q2.8 (T-15): this used to read "Show results · 3", where 3
+                  was the number of SELECTED FILTERS — and here led to zero
+                  results. There is no count endpoint to ask for the real
+                  number before applying, so the button names what it
+                  actually knows. */}
               <Button
                 label={
                   draftCount > 0
-                    ? `${t('search.filters.showResults')} · ${draftCount}`
+                    ? t('search.filters.applyFilters', { count: draftCount })
                     : t('search.filters.showResults')
                 }
                 variant="primary"

@@ -5,6 +5,7 @@ import {
   indexStats,
   liveOnRole,
   orderRolesByAttention,
+  roleAttentionParts,
   statsByProjectId,
   toCardCounters,
 } from './project-stats';
@@ -140,5 +141,56 @@ describe('folderCounts', () => {
     const role = makeRole({ submitted: 1, shortlisted: 1, booked: 0, rejected: 2 });
 
     expect(folderCounts(role)).toEqual({ to_review: 1, shortlist: 1, booked: 0, no: 2 });
+  });
+});
+
+describe('roleAttentionParts', () => {
+  const role = (over: Partial<RoleStats> = {}): RoleStats => ({
+    roleId: 'r1',
+    title: 'Lead',
+    submitted: 0,
+    shortlisted: 0,
+    booked: 0,
+    rejected: 0,
+    newCount: 0,
+    withTape: 0,
+    ...over,
+  });
+
+  it('leads with unseen applicants and tapes when there are any', () => {
+    expect(roleAttentionParts(role({ newCount: 3, withTape: 2, submitted: 9 }))).toEqual([
+      { kind: 'new', count: 3 },
+      { kind: 'tapes', count: 2 },
+    ]);
+  });
+
+  it('drops a zero rather than printing "0 new"', () => {
+    expect(roleAttentionParts(role({ newCount: 3, submitted: 3 }))).toEqual([
+      { kind: 'new', count: 3 },
+    ]);
+  });
+
+  it('falls back to live applicants — submitted plus shortlisted', () => {
+    expect(roleAttentionParts(role({ submitted: 4, shortlisted: 2 }))).toEqual([
+      { kind: 'applied', count: 6 },
+    ]);
+  });
+
+  it('says "booked" instead of "No applicants" once everyone live is booked (P-06)', () => {
+    // The exact contradiction from the report: the CASTING card read
+    // "Booked 2" while both role rows read "No applicants".
+    expect(roleAttentionParts(role({ booked: 2 }))).toEqual([{ kind: 'booked', count: 2 }]);
+  });
+
+  it('prefers live applicants over bookings when both exist', () => {
+    // Live ones are the ones still waiting on the producer.
+    expect(roleAttentionParts(role({ submitted: 1, booked: 2 }))).toEqual([
+      { kind: 'applied', count: 1 },
+    ]);
+  });
+
+  it('says "No applicants" only when there have genuinely never been any', () => {
+    expect(roleAttentionParts(role({ rejected: 5 }))).toEqual([{ kind: 'applied', count: 0 }]);
+    expect(roleAttentionParts(role())).toEqual([{ kind: 'applied', count: 0 }]);
   });
 });

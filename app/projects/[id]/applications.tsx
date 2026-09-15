@@ -76,18 +76,28 @@ function ProjectApplicationsScreen() {
   const [counts, setCounts] = useState<Record<ApplicationFolder, number> | null>(null);
   const hasLoadedRef = useRef(false);
 
+  // Q2.8 (P-25): its own callback, not an inline focus effect, because the
+  // counts go stale the moment the producer shortlists or passes from THIS
+  // screen — no navigation happens, so no focus event fires, and the tabs sat
+  // at "To review 17 · Shortlist 2" over a Shortlist folder listing 3 rows.
+  // Every mutation now refreshes the list and the counts together.
+  const refreshCounts = useCallback(async () => {
+    if (!id) return;
+    try {
+      const stats = await getProjectStats(id);
+      const scope = roleId ? stats.roles.find((r) => r.roleId === roleId) : stats;
+      // A roleId with no matching row means the role was deleted out from
+      // under this screen. No counts beats wrong counts.
+      setCounts(scope ? toFolderCounts(scope) : null);
+    } catch {
+      setCounts(null);
+    }
+  }, [id, roleId]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!id) return;
-      void getProjectStats(id)
-        .then((stats) => {
-          const scope = roleId ? stats.roles.find((r) => r.roleId === roleId) : stats;
-          // A roleId with no matching row means the role was deleted out from
-          // under this screen. No counts beats wrong counts.
-          setCounts(scope ? toFolderCounts(scope) : null);
-        })
-        .catch(() => setCounts(null));
-    }, [id, roleId]),
+      void refreshCounts();
+    }, [refreshCounts]),
   );
 
   const refresh = useCallback(
@@ -190,7 +200,7 @@ function ProjectApplicationsScreen() {
     setBusyId(app.id);
     try {
       await shortlistApplication(app.id);
-      await refresh(folder, sort);
+      await Promise.all([refresh(folder, sort), refreshCounts()]);
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError ? err.message : t('applications.errors.shortlistFailed'),
@@ -205,7 +215,7 @@ function ProjectApplicationsScreen() {
     setBusyId(app.id);
     try {
       await rejectApplication(app.id);
-      await refresh(folder, sort);
+      await Promise.all([refresh(folder, sort), refreshCounts()]);
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError ? err.message : t('applications.errors.rejectFailed'),
