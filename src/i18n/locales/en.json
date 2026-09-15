@@ -172,7 +172,8 @@
       "change": "Change number",
       "continue": "Confirm",
       "invalid": "Incorrect code. Try again.",
-      "expired": "Code expired. Request a new one."
+      "expired": "Code expired. Request a new one.",
+      "locked": "This account was deleted and is locked. Contact support to restore it."
     },
     "errors": {
       "generic": "Something went wrong. Try again.",

@@ -176,6 +176,8 @@ export default function VerifyScreen() {
       if (err instanceof ApiError) {
         if (err.code === 'OTP_EXPIRED') message = t('auth.verify.expired');
         else if (err.code === 'OTP_INVALID') message = t('auth.verify.invalid');
+        // Decision H: a deleted account is locked, restorable through support.
+        else if (err.code === 'ACCOUNT_LOCKED') message = t('auth.verify.locked');
         // ThrottlerGuard returns 429 without our error envelope; the
         // OTP service emits OTP_TOO_MANY_ATTEMPTS for its own counter.
         // Both share the "rate limited" toast.
