@@ -33,6 +33,7 @@ import { ApiError } from '@/src/lib/api';
 import { formatDayRange } from '@/src/lib/calendar-days';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { addShootToDeviceCalendar } from '@/src/lib/device-calendar';
+import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   acceptBooking,
@@ -87,7 +88,7 @@ type Load =
 
 type ReasonSheetMode = 'decline' | 'cancel' | null;
 
-export default function BookingDetailScreen() {
+function BookingDetailScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -1050,3 +1051,5 @@ function formatDate(iso: string, lang: 'en' | 'ar'): string {
   });
 }
 
+
+export default withAuthRoute(BookingDetailScreen);

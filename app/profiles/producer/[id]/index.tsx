@@ -23,6 +23,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
+import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { ProductionsPanel } from '@/src/screens/ProductionsPanel';
@@ -42,7 +43,7 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: ProducerPublicProfile };
 
-export default function ProducerPublicProfileScreen() {
+function ProducerPublicProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -275,3 +276,5 @@ function formatYear(iso: string, lang: 'en' | 'ar'): string {
     year: 'numeric',
   });
 }
+
+export default withAuthRoute(ProducerPublicProfileScreen);

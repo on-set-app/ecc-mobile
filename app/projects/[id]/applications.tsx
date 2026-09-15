@@ -18,6 +18,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   listProjectApplications,
@@ -52,7 +53,7 @@ const FOLDER_OPTIONS: ApplicationFolder[] = ['to_review', 'shortlist', 'booked',
 /** Server caps this at 50; 20 is a screenful with room to page. */
 const PAGE_SIZE = 20;
 
-export default function ProjectApplicationsScreen() {
+function ProjectApplicationsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -476,3 +477,5 @@ function capitalize(s: string): string {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join('');
 }
+
+export default withProducerRoute(ProjectApplicationsScreen);

@@ -17,6 +17,7 @@ import {
   TYPED_PHOTO_SLOTS,
   type TriageBucket,
 } from '@/src/lib/freshness';
+import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import type { MediaAssetView } from '@/src/shared/dto/media';
@@ -78,7 +79,7 @@ function buildRows(
   return rows;
 }
 
-export default function RemindersScreen() {
+function RemindersScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -403,3 +404,5 @@ function CheckGlyph({ color }: { color: string }) {
     </Svg>
   );
 }
+
+export default withAuthRoute(RemindersScreen);

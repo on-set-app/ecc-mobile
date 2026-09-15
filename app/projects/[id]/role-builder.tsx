@@ -25,6 +25,7 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   RoleSkillPicker,
@@ -125,7 +126,7 @@ function roleViewToForm(role: RoleView): FormState {
 
 type FieldErrors = Partial<Record<keyof FormState | 'general', string>>;
 
-export default function RoleBuilderScreen() {
+function RoleBuilderScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
@@ -735,3 +736,5 @@ function SectionHeader({ label }: { label: string }) {
     </Text>
   );
 }
+
+export default withProducerRoute(RoleBuilderScreen);

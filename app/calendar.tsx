@@ -35,11 +35,10 @@ import {
   type ScheduleEvent,
   type ScheduleSources,
 } from '@/src/lib/schedule-events';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { DaySheet } from '@/src/screens/schedule/DaySheet';
 import { MonthGrid, MonthLegend } from '@/src/screens/schedule/MonthGrid';
-import { Roles } from '@/src/shared/enums';
-import { useSession } from '@/src/store/session';
 
 // =============================================================================
 // Availability calendar (ON-SET Phase 8).
@@ -64,27 +63,17 @@ const PREFETCH_MONTHS = 1;
 /** How far back the month stepper will go. Past months are read-only. */
 const MONTHS_OF_HISTORY = 12;
 
-// Q2.6 (P-05): this screen is entirely talent-shaped — own bookings, saved
-// roles, applications, self-blocked days. There is no tab or Me-row that
-// links a producer here (the Home tab itself is hidden for producers), but
-// the route stays registered so a direct /calendar visit used to render a
-// broken shell that fired four talent-only 403s. Redirect to the producer's
-// own home instead. Kept as an outer wrapper — never a conditional early
-// return inside CalendarBody — so CalendarBody's own hooks are always
-// called in the same order once it mounts.
-export default function CalendarScreen() {
-  const router = useRouter();
-  const session = useSession();
-  const isProducer =
-    session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
-
-  useEffect(() => {
-    if (isProducer) router.replace('/(tabs)/projects' as never);
-  }, [isProducer, router]);
-
-  if (isProducer) return null;
-  return <CalendarBody />;
-}
+// Q2.6 (P-05) / Q2.5 (T-11, V-08): this screen is entirely talent-shaped —
+// own bookings, saved roles, applications, self-blocked days. There is no tab
+// or Me-row that links a producer here (the Home tab itself is hidden for
+// producers), but the route stays registered, so a direct /calendar visit used
+// to render a broken shell that fired four talent-only 403s — and a
+// signed-out one rendered "Missing access token".
+//
+// The shared guard now owns both cases. It stays an outer wrapper — never a
+// conditional early return inside CalendarBody — so CalendarBody's own hooks
+// are always called in the same order once it mounts.
+export default withTalentRoute(CalendarBody, { wrongRoleHref: '/(tabs)/projects' });
 
 function CalendarBody() {
   const { t, i18n } = useTranslation();

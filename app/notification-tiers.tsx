@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrillInIcon, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   NotificationPriorities,
@@ -42,7 +43,7 @@ const TONE_BY_TIER = {
   SILENT: 'neutral',
 } as const satisfies Record<NotificationPriority, 'accent' | 'neutral'>;
 
-export default function NotificationTiersScreen() {
+function NotificationTiersScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -116,3 +117,5 @@ export default function NotificationTiersScreen() {
     </View>
   );
 }
+
+export default withAuthRoute(NotificationTiersScreen);

@@ -25,6 +25,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject, updateProject } from '@/src/lib/project-client';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
@@ -61,7 +62,7 @@ interface FormState {
   applyDeadline: string | null;
 }
 
-export default function LogisticsScreen() {
+function LogisticsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -322,3 +323,5 @@ export default function LogisticsScreen() {
     </View>
   );
 }
+
+export default withProducerRoute(LogisticsScreen);

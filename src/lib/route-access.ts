@@ -1,0 +1,82 @@
+import { Roles, type UserRole } from '../shared/enums';
+
+// =============================================================================
+// Route access — the decision half of the deep-link guard (Q2.5, T-11, V-08).
+// -----------------------------------------------------------------------------
+// Every authed screen used to assume it was reached from inside the app. A
+// cold deep link (shared URL, universal link, push tap, browser refresh) went
+// straight to the screen body, which fired its own fetch and rendered the raw
+// server string — "Missing access token" when signed out (T-11), "Insufficient
+// role" when the screen belonged to the other role (V-08).
+//
+// This module is the pure decision: given the session and what the screen
+// requires, do we wait, render, or redirect — and where to. It is deliberately
+// free of React and expo-router so the table of cases is testable; the hook in
+// route-guard.tsx does the navigating.
+// =============================================================================
+
+export type RouteAccessReason = 'signed-out' | 'role-unconfirmed' | 'wrong-role';
+
+export type RouteAccess =
+  /** Session (or profile) still resolving — render nothing, decide later. */
+  | { kind: 'wait' }
+  /** The screen may render its body. */
+  | { kind: 'allow' }
+  | { kind: 'redirect'; href: string; reason: RouteAccessReason };
+
+export interface RouteAccessInput {
+  /** Mirrors `useSession().status`. */
+  status: 'loading' | 'signed-out' | 'signed-in';
+  /** The signed-in user's role; ignored unless `status` is 'signed-in'. */
+  role?: UserRole | null;
+  /** `pair.user.roleConfirmed` — false while the account type is unpicked. */
+  roleConfirmed?: boolean;
+  /** Role this screen belongs to. Omit for "any signed-in user". */
+  requiredRole?: UserRole | null;
+  /**
+   * Where to send a signed-in user who is on the wrong role's screen. Defaults
+   * to that user's own home. Screens override it when they have a closer
+   * equivalent (the talent calendar sends producers to their projects list).
+   */
+  wrongRoleHref?: string | null;
+}
+
+/** Signed-out landing. Hero + account-type cards, with Log in underneath. */
+export const SIGNED_OUT_HREF = '/welcome';
+
+/** Account-type picker, for a session whose role was never confirmed. */
+export const ROLE_PICKER_HREF = '/role';
+
+/** Where `app/index.tsx` drops each role once every gate is satisfied. */
+export function homeHrefForRole(role: UserRole | null | undefined): string {
+  // Home is a talent-only route; the producer's landing tab is Me. Keeping
+  // this in one place means a guard redirect and the post-login redirect can
+  // never disagree about where a role lives.
+  return role === Roles.TALENT ? '/(tabs)/hub' : '/(tabs)';
+}
+
+export function resolveRouteAccess(input: RouteAccessInput): RouteAccess {
+  if (input.status === 'loading') return { kind: 'wait' };
+
+  if (input.status === 'signed-out') {
+    return { kind: 'redirect', href: SIGNED_OUT_HREF, reason: 'signed-out' };
+  }
+
+  // A session whose account type was never confirmed has no role-shaped home
+  // to land on, so every authed screen defers to the picker — the same gate
+  // `app/index.tsx` applies, now also in front of deep links that skip it.
+  if (input.roleConfirmed === false) {
+    return { kind: 'redirect', href: ROLE_PICKER_HREF, reason: 'role-unconfirmed' };
+  }
+
+  const required = input.requiredRole;
+  if (required && input.role !== required) {
+    return {
+      kind: 'redirect',
+      href: input.wrongRoleHref ?? homeHrefForRole(input.role),
+      reason: 'wrong-role',
+    };
+  }
+
+  return { kind: 'allow' };
+}

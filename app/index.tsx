@@ -1,10 +1,18 @@
 import { Redirect } from 'expo-router';
+import { useRef } from 'react';
 
+import { takeReturnPath } from '@/src/lib/return-path';
+import { homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
 export default function Index() {
   const session = useSession();
+  // Q2.5 (T-11): where the user was heading before the route guard bounced
+  // them to /welcome. Read lazily — `undefined` means "not looked yet" — so
+  // the one-shot consume survives the re-renders this screen goes through
+  // while the session and profile resolve.
+  const returnPath = useRef<string | null | undefined>(undefined);
 
   if (session.status === 'loading') return null;
   if (session.status === 'signed-out') {
@@ -23,11 +31,17 @@ export default function Index() {
       return <Redirect href={'/producer-onboarding' as never} />;
     }
   }
+
+  // Only now, with the account type confirmed and a profile in place, is the
+  // user actually able to open the screen they deep-linked to. Consuming it
+  // any earlier would fire the redirect mid-onboarding and lose it.
+  if (returnPath.current === undefined) returnPath.current = takeReturnPath();
+  if (returnPath.current) return <Redirect href={returnPath.current as never} />;
+
   // ON-SET Phase 8: a talent lands on Home, not on their own profile. The
   // producer keeps landing on /(tabs) (Me) — Phase 9 owns their home screen,
   // and Home is a talent-only route. Sending everyone to /(tabs)/hub via
   // initialRouteName was the alternative and would have dropped producers on
   // a screen that 403s.
-  if (pair.user.role === Roles.TALENT) return <Redirect href="/(tabs)/hub" />;
-  return <Redirect href="/(tabs)" />;
+  return <Redirect href={homeHrefForRole(pair.user.role) as never} />;
 }

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import { ApiError, apiRequest } from '../lib/api';
+import { clearReturnPath } from '../lib/return-path';
 import type { TokenPair } from '../shared/dto/auth';
 import { Roles, type UserRole } from '../shared/enums';
 import { clearFunnel } from './funnel';
@@ -72,6 +73,9 @@ export async function setSession(pair: TokenPair): Promise<void> {
 export async function clearSession(options: { resetOnboarding?: boolean } = {}): Promise<void> {
   await AsyncStorage.removeItem(TOKEN_KEY);
   await clearPrelaunchRole();
+  // Q2.5: a pending deep-link destination belongs to the session that was
+  // bounced to /welcome, not to whoever signs in on this device next.
+  clearReturnPath();
   // Phase 3: stale funnel selections (account type, categories, skills,
   // identity) must never leak into the next user's signup on this device.
   await clearFunnel();

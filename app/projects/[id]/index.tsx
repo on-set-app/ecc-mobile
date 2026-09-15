@@ -26,6 +26,7 @@ import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
 import { emptyStats } from '@/src/lib/project-stats';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProjectCoverCard } from '@/src/screens/projects/ProjectCoverCard';
 import { ProjectDashboardCard } from '@/src/screens/projects/ProjectDashboardCard';
@@ -84,7 +85,7 @@ function formatDateRange(
   return `${arrow} ${fmt(end!)}`;
 }
 
-export default function ProjectDetailScreen() {
+function ProjectDetailScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -659,3 +660,5 @@ function formatAgeRange(min: number | null, max: number | null): string | null {
   if (min !== null) return `${min}+`;
   return `≤ ${max}`;
 }
+
+export default withProducerRoute(ProjectDetailScreen);

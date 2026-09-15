@@ -8,6 +8,7 @@ import { Button, OptionRow, Stack, Surface, Tag, Text, useToast } from '@/src/de
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   listOwnVerifications,
@@ -38,7 +39,7 @@ import {
 
 type Stage = 'idle' | 'uploading' | 'submitting';
 
-export default function VerifyIdentityScreen() {
+function VerifyIdentityScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -216,3 +217,5 @@ export default function VerifyIdentityScreen() {
     </SafeAreaView>
   );
 }
+
+export default withTalentRoute(VerifyIdentityScreen);

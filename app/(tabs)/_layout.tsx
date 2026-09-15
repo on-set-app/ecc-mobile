@@ -5,6 +5,7 @@ import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight } from '@/src/design/tokens';
+import { useRouteGuard } from '@/src/lib/route-guard';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -12,8 +13,15 @@ export default function TabLayout() {
   const theme = useTheme();
   const { t } = useTranslation();
   const session = useSession();
+  // Q2.5 (T-11): the tab shell is the widest authed surface in the app, so
+  // the guard sits on the layout rather than on five screens. A signed-out
+  // /hub or /settings used to render the shell and then show the raw
+  // "Missing access token" the first tab fetch came back with.
+  const access = useRouteGuard();
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
+
+  if (access.kind !== 'allow') return null;
 
   return (
     <Tabs

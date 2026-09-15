@@ -9,6 +9,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
+import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { buildTalentProfileUrl, shareTalentProfile } from '@/src/lib/share-profile';
 import { InviteToApplySheet } from '@/src/screens/InviteToApplySheet';
@@ -32,7 +33,7 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: TalentPublicProfile };
 
-export default function TalentPublicProfileScreen() {
+function TalentPublicProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -239,3 +240,5 @@ function ShareGlyph() {
     </Svg>
   );
 }
+
+export default withAuthRoute(TalentPublicProfileScreen);

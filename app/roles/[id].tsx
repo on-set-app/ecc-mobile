@@ -31,6 +31,7 @@ import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
 import { deadlineStateOf, matchTierOf } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
@@ -66,7 +67,7 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; role: DiscoverRoleView };
 
-export default function RoleDetailScreen() {
+function RoleDetailScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -648,3 +649,5 @@ function ApplySheet({
     </Modal>
   );
 }
+
+export default withTalentRoute(RoleDetailScreen);

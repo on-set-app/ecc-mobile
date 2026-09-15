@@ -21,6 +21,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { listTalentCredits } from '@/src/lib/profile-client';
+import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import type { CreditView } from '@/src/shared/dto/credits';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
@@ -40,7 +41,7 @@ type Load =
 
 const PAGE_SIZE = 20;
 
-export default function TalentCreditsScreen() {
+function TalentCreditsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -304,3 +305,5 @@ function formatMonthYear(iso: string, lang: 'en' | 'ar'): string {
     year: 'numeric',
   });
 }
+
+export default withAuthRoute(TalentCreditsScreen);

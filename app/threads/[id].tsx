@@ -42,6 +42,7 @@ import { color, radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
+import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   acceptBooking,
@@ -105,7 +106,7 @@ interface MessageItem extends MessageView {
   _localSanitization?: SanitizationReport;
 }
 
-export default function ThreadDetailScreen() {
+function ThreadDetailScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -1641,3 +1642,5 @@ function SendOfferSheet({
     </Modal>
   );
 }
+
+export default withAuthRoute(ThreadDetailScreen);

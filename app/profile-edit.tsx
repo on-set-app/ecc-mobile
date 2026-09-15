@@ -27,6 +27,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
@@ -115,7 +116,7 @@ function toSocialLinks(raw: SocialRawMap): SocialLink[] {
   return links;
 }
 
-export default function ProfileEditScreen() {
+function ProfileEditScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -641,3 +642,5 @@ function truncate(value: string, max: number): string {
 const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });
+
+export default withTalentRoute(ProfileEditScreen);

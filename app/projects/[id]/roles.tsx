@@ -22,6 +22,7 @@ import {
 import { useTheme, type Theme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
 import { deleteRole } from '@/src/lib/role-client';
@@ -46,7 +47,7 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; project: ProjectView };
 
-export default function RolesScreen() {
+function RolesScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -457,3 +458,5 @@ function formatAgeRange(
   // case was guarded above), so the non-null assertion is safe.
   return t('projects.role.ageInlineMaxOnly', { max: ageMax as number });
 }
+
+export default withProducerRoute(RolesScreen);

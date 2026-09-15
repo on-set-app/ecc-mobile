@@ -26,6 +26,7 @@ import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { getProject, submitProject } from '@/src/lib/project-client';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   PROJECT_WIZARD_STEPS,
@@ -83,7 +84,7 @@ function formatDateRange(
   return `${arrow} ${fmt(end!)}`;
 }
 
-export default function ReviewScreen() {
+function ReviewScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -461,3 +462,5 @@ function RoleSummary({ role }: { role: RoleView }) {
 // Suppress unused-import warning when radius is not used directly here.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _radius = radius;
+
+export default withProducerRoute(ReviewScreen);

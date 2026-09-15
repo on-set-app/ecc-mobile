@@ -16,6 +16,7 @@ import { useTheme, useThemePreference } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { applyRtlAndMaybeReload, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
+import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { THEME_PREFERENCES } from '@/src/lib/theme-preference';
 import { clearSession } from '@/src/store/session';
@@ -39,7 +40,7 @@ import { clearSession } from '@/src/store/session';
 /** Backend account resource — DELETE removes the signed-in user. */
 const ME_PATH = '/me';
 
-export default function SettingsScreen() {
+function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const lang: AppLocale = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -272,3 +273,5 @@ function SettingsRow({
     </Pressable>
   );
 }
+
+export default withAuthRoute(SettingsScreen);

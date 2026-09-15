@@ -23,6 +23,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { createProject } from '@/src/lib/project-client';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
@@ -67,7 +68,7 @@ const INITIAL: FormState = {
 // (identity / logistics / roles / review) stay in lockstep.
 const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
-export default function NewProjectScreen() {
+function NewProjectScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
@@ -257,3 +258,5 @@ export default function NewProjectScreen() {
     </View>
   );
 }
+
+export default withProducerRoute(NewProjectScreen);

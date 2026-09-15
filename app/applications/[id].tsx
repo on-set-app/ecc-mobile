@@ -28,6 +28,7 @@ import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   getApplication,
@@ -82,7 +83,7 @@ const TAPEABLE_STATUSES: readonly ApplicationStatus[] = [
   'SHORTLISTED',
 ];
 
-export default function ProducerApplicationDetailScreen() {
+function ProducerApplicationDetailScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -946,3 +947,5 @@ function PagerArrow({
     </Pressable>
   );
 }
+
+export default withProducerRoute(ProducerApplicationDetailScreen);
