@@ -5,10 +5,9 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, Stack, Surface, Text } from '@/src/design/components';
+import { Button, DrillInIcon, Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { backArrow } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import {
   photoAgeMonths,
@@ -126,14 +125,19 @@ function RemindersScreen() {
             paddingBottom: space[3],
           }}
         >
+          {/* V-16: this screen used a bare → glyph on the leading edge
+              while every other screen in the app uses the chevron + "Back"
+              control. One back affordance, everywhere. */}
           <Pressable
             onPress={() => safeBack(router, '/(tabs)' as never)}
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
           >
-            <Text variant="h2" tone="primary" compact>
-              {backArrow(lang)}
+            <DrillInIcon direction="back" size={20} tone="secondary" />
+            <Text variant="label" tone="secondary">
+              {t('common.back')}
             </Text>
           </Pressable>
           <Text variant="h2" tone="primary" weight="700" style={{ flex: 1 }} numberOfLines={1}>

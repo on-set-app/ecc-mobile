@@ -6,8 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Stack, Surface, Text, useToast } from '@/src/design/components';
+import { Button, DrillInIcon, Stack, Surface, Text, useToast } from '@/src/design/components';
 import { radius, space } from '@/src/design/tokens';
+import { safeBack } from '@/src/lib/safe-back';
 import { listApplicationTapeRequests } from '@/src/lib/tape-client';
 import { saveTake } from '@/src/lib/take-store';
 import {
@@ -185,22 +186,52 @@ export default function RecordTakeScreen() {
     router.replace({ pathname: '/tapes/review/[id]', params: { id, applicationId } });
   }, [applicationId, id, router]);
 
+  // Q2.10 (T-27): the only way off this screen used to be the browser's
+  // back button — every control on the permission view was part of the
+  // flow. Leaving is a real answer to "may we use your camera".
+  const leave = () => safeBack(router, '/(tabs)/tapes');
+
   // ---- Permission gate ---------------------------------------------------
   const needsPermission = !cameraPermission?.granted || !micPermission?.granted;
   if (needsPermission) {
+    // T-27: a denied prompt returned silently, so "Allow access" looked
+    // broken. A permission the OS or browser will not ask for again cannot
+    // be fixed from in here — say where it can be.
+    const requestPermissions = async () => {
+      const [camera, mic] = await Promise.all([
+        requestCameraPermission(),
+        requestMicPermission(),
+      ]);
+      if (camera.granted && mic.granted) return;
+      const blocked =
+        (!camera.granted && !camera.canAskAgain) || (!mic.granted && !mic.canAskAgain);
+      toast.showWarning(
+        blocked ? t('tapes.studio.permBlocked') : t('tapes.studio.permDenied'),
+      );
+    };
+
     return (
       <SafeAreaView style={styles.permissionRoot}>
         <Stack gap={4} style={styles.permissionBody}>
+          <Pressable
+            onPress={leave}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
+          >
+            <DrillInIcon direction="back" size={20} tone="secondary" />
+            <Text variant="label" tone="secondary">
+              {t('common.back')}
+            </Text>
+          </Pressable>
           <Text variant="h1">{t('tapes.studio.permTitle')}</Text>
           <Text variant="body" tone="tertiary">
             {t('tapes.studio.permBody')}
           </Text>
           <Button
             label={t('tapes.studio.permGrant')}
-            onPress={() => {
-              void requestCameraPermission();
-              void requestMicPermission();
-            }}
+            onPress={() => void requestPermissions()}
           />
           <Button
             label={t('tapes.studio.importInstead')}
@@ -227,6 +258,20 @@ export default function RecordTakeScreen() {
       <SafeAreaView style={styles.overlay}>
         {/* Top: status pill + clock */}
         <View style={styles.topRow}>
+          {/* T-27: an exit from the camera too — but never mid-take, where
+              it would sit next to the shutter and lose the recording. */}
+          {isRecording ? null : (
+            <Pressable
+              onPress={leave}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.back')}
+            >
+              <Surface style={styles.pill}>
+                <Text variant="label">{t('common.back')}</Text>
+              </Surface>
+            </Pressable>
+          )}
           <Surface style={styles.pill}>
             <View
               style={[styles.dot, isRecording ? styles.dotLive : styles.dotIdle]}

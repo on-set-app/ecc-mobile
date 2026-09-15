@@ -1833,6 +1833,8 @@
       "permTitle": "Camera access",
       "permBody": "ON-SET needs your camera and microphone to record a self-tape. You can also import a video you already filmed.",
       "permGrant": "Allow access",
+      "permDenied": "Camera and microphone access was turned down. You can import a video instead.",
+      "permBlocked": "Camera and microphone are blocked for this app. Turn them on in your device or browser settings, or import a video instead.",
       "importInstead": "Import a video instead"
     },
     "review": {

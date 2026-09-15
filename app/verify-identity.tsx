@@ -1,10 +1,19 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, OptionRow, Stack, Surface, Tag, Text, useToast } from '@/src/design/components';
+import {
+  Button,
+  DrillInIcon,
+  OptionRow,
+  Stack,
+  Surface,
+  Tag,
+  Text,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -131,6 +140,33 @@ function VerifyIdentityScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+      {/* T-35: the screen had no way out at all. Every pressable on it was
+          part of the form — including a box labelled "Back" that is the
+          ID's reverse side, not navigation — so anyone who opened it from
+          the onboarding checklist was stuck with the browser's back button.
+          Same chevron + "Back" control as the rest of the app. */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: space[5],
+          paddingTop: space[2],
+          paddingBottom: space[1],
+        }}
+      >
+        <Pressable
+          onPress={() => safeBack(router, '/(tabs)')}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
+        >
+          <DrillInIcon direction="back" size={20} tone="secondary" />
+          <Text variant="label" tone="secondary">
+            {t('common.back')}
+          </Text>
+        </Pressable>
+      </View>
       <ScrollView
         contentContainerStyle={{ padding: space[5], gap: space[5], paddingBottom: space[6] }}
       >
