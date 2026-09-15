@@ -68,3 +68,29 @@ export function deadlineStateOf(
     urgent: msLeft > 0 && days <= DEADLINE_WARN_DAYS,
   };
 }
+
+/**
+ * Q1 (T-18) — has this call's shoot already happened?
+ *
+ * The backend's "open" filter is `closedAt: null` and nothing else, so a
+ * call whose shoot ran in June is still listed in September with an Apply
+ * button on it. Nobody is casting for a shoot that is over; applying to one
+ * wastes the talent's time and puts a dead row in the producer's inbox.
+ *
+ * A shoot counts as over only once the day AFTER `shootEnd` has begun.
+ * `shootEnd` is stored as an instant, and a shoot ending "20 July" is
+ * usually midnight on the 20th — comparing against that instant would mark
+ * the call ended on the morning of its own last day.
+ *
+ * `false` for a call with no end date: a producer who never filled the
+ * field has not told us the shoot is over.
+ */
+export function hasShootEnded(
+  shootEnd: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!shootEnd) return false;
+  const end = new Date(shootEnd).getTime();
+  if (Number.isNaN(end)) return false;
+  return now.getTime() >= end + 24 * 60 * 60 * 1000;
+}

@@ -1,0 +1,40 @@
+import { TALENT_CATEGORIES_MAX, TALENT_CATEGORIES_MIN } from './talent';
+import { CreateTalentProfileInput } from '../dto/talent';
+import { TalentCategoryInputValues } from '../enums';
+
+// The constant exists so screens stop inventing their own cap (T-10). It is
+// only worth anything if it still matches what the API will accept, so these
+// assert against the DTO rather than restating the number.
+
+const base = {
+  displayName: 'Salma',
+  dob: '1995-04-02T00:00:00.000Z',
+  gender: 'FEMALE',
+  governorate: 'Cairo',
+  city: 'Nasr City',
+};
+
+function withCategories(count: number) {
+  return CreateTalentProfileInput.safeParse({
+    ...base,
+    // The RAW input list (legacy values included) — the canonical one is
+    // exactly TALENT_CATEGORIES_MAX long, so it cannot express "one too
+    // many", which is the case that matters here.
+    categories: TalentCategoryInputValues.slice(0, count),
+  });
+}
+
+describe('TALENT_CATEGORIES_MAX', () => {
+  it('is exactly the number of categories the DTO accepts', () => {
+    expect(withCategories(TALENT_CATEGORIES_MAX).success).toBe(true);
+  });
+
+  it('is the point past which the DTO refuses', () => {
+    expect(withCategories(TALENT_CATEGORIES_MAX + 1).success).toBe(false);
+  });
+
+  it('matches the DTO floor too — a profile with none cannot be searched for', () => {
+    expect(withCategories(TALENT_CATEGORIES_MIN).success).toBe(true);
+    expect(withCategories(0).success).toBe(false);
+  });
+});

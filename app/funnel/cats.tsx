@@ -10,6 +10,7 @@ import { Button, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { safeBack } from '@/src/lib/safe-back';
+import { TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
 import { CATEGORY_META, categoryLabel } from '@/src/shared/taxonomy/categories';
 import type { TalentCategory } from '@/src/shared/enums';
 import { getFunnel, patchFunnel } from '@/src/store/funnel';
@@ -124,7 +125,7 @@ export default function FunnelCatsScreen() {
             style={{ color: canContinue ? theme.text.tertiary : theme.warningInk }}
           >
             {canContinue
-              ? t('funnel.cats.count', { n: selected.length })
+              ? t('funnel.cats.count', { n: selected.length, max: TALENT_CATEGORIES_MAX })
               : t('funnel.cats.hintPick')}
           </Text>
           <Button

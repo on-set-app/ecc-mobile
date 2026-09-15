@@ -27,6 +27,7 @@ import {
 } from '@/src/lib/application-client';
 import { getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
 import { folderCounts as toFolderCounts } from '@/src/lib/project-stats';
+import { isMinorApplicant } from '@/src/lib/role-fit';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import { skillMatchTags } from '@/src/lib/skill-match';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -408,6 +409,17 @@ function ApplicationRow({
               ) : null}
               {app.hasTape ? (
                 <Tag label={t('applications.trust.hasTape')} tone="neutral" size="sm" />
+              ) : null}
+              {/* Q1 (P-27): a 16-year-old was sitting unbadged in an 18–54
+                  role's inbox. Kid accounts are not live, so a minor here is
+                  something the producer has to see before they open the row,
+                  not a filter to apply afterwards. */}
+              {isMinorApplicant(talent) ? (
+                <Tag
+                  label={t('applications.minor', { defaultValue: 'Minor' })}
+                  tone="warning"
+                  size="sm"
+                />
               ) : null}
               {/* The other two ranking inputs. Absent entirely when the role
                   asked for no skills — a tag reading "0 of 0" would look

@@ -28,9 +28,12 @@ import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, color, radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
-import { deadlineStateOf, matchTierOf } from '@/src/lib/discover-chips';
+import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
+import { roleFitMismatches, type RoleFitMismatch } from '@/src/lib/role-fit';
+import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
@@ -99,6 +102,11 @@ function RoleDetailScreen() {
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  // Q1 (T-20): the talent's own facts, so the app can say "this role asked
+  // for something you are not" BEFORE the apply sheet. Best-effort and
+  // nullable — a profile that fails to load costs a warning, never the
+  // Apply button.
+  const [ownProfile, setOwnProfile] = useState<TalentPublicView | null>(null);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -118,6 +126,9 @@ function RoleDetailScreen() {
       void getProducerPublicProfile(role.project.producer.id)
         .then(setProducer)
         .catch(() => setProducer(null));
+      void getOwnTalentProfile()
+        .then(setOwnProfile)
+        .catch(() => setOwnProfile(null));
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
@@ -163,6 +174,60 @@ function RoleDetailScreen() {
     }
   };
 
+  // Q1 (T-20): a talent could apply to a role whose stated requirements they
+  // do not meet in two taps — "Female, 31" into a role written "Male, 20–50"
+  // — with no warning and no mismatch chip, even though the search list
+  // computes a match score. This is a speed bump, not a gate: the producer
+  // wrote a brief, not a rule, and casting against the brief is normal.
+  //
+  // The talent's gender is deliberately passed as null: no read available to
+  // this client carries it (TalentPublicView has `age` but no `gender`), so
+  // only the age half of the brief can be checked today. `roleFitMismatches`
+  // already handles both, so exposing gender is a one-line change here.
+  const mismatches: RoleFitMismatch[] =
+    load.status === 'ready' && ownProfile
+      ? roleFitMismatches(
+          { gender: null, age: ownProfile.age },
+          {
+            gender: load.role.gender,
+            ageMin: load.role.ageMin,
+            ageMax: load.role.ageMax,
+          },
+        )
+      : [];
+
+  const describeMismatch = (m: RoleFitMismatch): string => {
+    if (m.kind === 'gender') {
+      return t('applications.fit.gender', {
+        gender: t(`projects.role.genderOptions.${m.required}`, {
+          defaultValue: m.required,
+        }),
+      });
+    }
+    return m.kind === 'ageBelow'
+      ? t('applications.fit.ageBelow', { bound: m.bound, age: m.age })
+      : t('applications.fit.ageAbove', { bound: m.bound, age: m.age });
+  };
+
+  const onApplyPressed = () => {
+    if (mismatches.length === 0) {
+      setSheetOpen(true);
+      return;
+    }
+    confirmSheet.show({
+      title: t('applications.fit.title'),
+      message: mismatches.map(describeMismatch).join('\n'),
+      actions: [
+        {
+          label: t('applications.fit.applyAnyway'),
+          variant: 'primary',
+          onPress: () => setSheetOpen(true),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
   const onSubmit = async () => {
     if (!id || submitting) return;
     setSubmitting(true);
@@ -173,6 +238,9 @@ function RoleDetailScreen() {
       });
       setSheetOpen(false);
       setNote('');
+      // T-20: applying used to drop the talent on /applications with no
+      // acknowledgement at all, which reads as a screen that lost the tap.
+      toast.showSuccess(t('applications.applySuccess'));
       // Route to "my applications" so talent sees their newly-submitted app.
       router.replace('/(tabs)/applications' as never);
     } catch (err) {
@@ -273,11 +341,14 @@ function RoleDetailScreen() {
   const project = role.project;
   const matchTier = matchTierOf(role.matchPct);
   const deadline = deadlineStateOf(project.applyDeadline);
-  // The discovery endpoint already filters to PUBLISHED + open, so any
-  // role we successfully fetched here IS open. We keep the variable as
-  // documentation for the sticky-CTA branch — and as a defensive check
-  // in case future server-side changes return non-open rows.
-  const isOpen = true;
+  // Q1 (T-18): the discovery endpoint's "open" filter is `closedAt: null`
+  // and nothing else, so a call whose shoot finished in June is still
+  // served in September — and used to be served with "Apply for this role"
+  // under it. Applying to a shoot that has happened wastes the talent's
+  // time and puts a dead row in the producer's inbox. Anything else the
+  // server considers non-open would also land here.
+  const hasEnded = hasShootEnded(project.shootEnd);
+  const isOpen = !hasEnded;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -435,6 +506,28 @@ function RoleDetailScreen() {
             </View>
           </Surface>
         </View>
+      ) : hasEnded ? (
+        // Not a disabled Apply button: a greyed CTA invites tapping to find
+        // out why. The bar says what happened instead.
+        <View
+          style={{
+            position: 'absolute',
+            bottom: space[5],
+            insetInlineStart: space[5],
+            insetInlineEnd: space[5],
+          }}
+        >
+          <Surface padding={4} radiusKey="lg" variant="outlined">
+            <Stack gap={1}>
+              <Text variant="body" tone="primary" weight="600">
+                {t('search.endedTitle')}
+              </Text>
+              <Text variant="caption" tone="secondary">
+                {t('search.endedBody')}
+              </Text>
+            </Stack>
+          </Surface>
+        </View>
       ) : isOpen ? (
         <View
           style={{
@@ -465,7 +558,7 @@ function RoleDetailScreen() {
               variant="primary"
               size="lg"
               fullWidth
-              onPress={() => setSheetOpen(true)}
+              onPress={onApplyPressed}
             />
           </View>
         </View>

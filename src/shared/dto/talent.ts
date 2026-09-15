@@ -229,6 +229,13 @@ export const ExternalCreditView = z.object({
 });
 export type ExternalCreditView = z.infer<typeof ExternalCreditView>;
 
+/**
+ * The platform's adult floor. Mirrors the backend constant of the same name;
+ * the backend also refuses a younger `dob` outright (ported in full with the
+ * rest of the date refinements).
+ */
+export const TALENT_MIN_AGE_YEARS = 18;
+
 export const CreateTalentProfileInput = z.object({
   displayName: z.string().trim().min(2).max(80),
   // Phase 3 funnel: stage name collected at signup, distinct from the

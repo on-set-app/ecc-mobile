@@ -215,7 +215,7 @@
       "title": "What do you do?",
       "sub": "Pick everything that applies — at least one. Producers search by it.",
       "hintPick": "Pick at least one to continue",
-      "count": "{{n}} of 6 selected"
+      "count": "{{n}} of {{max}} selected"
     },
     "skills": {
       "title": "Your skills",
@@ -285,7 +285,7 @@
     },
     "categories": {
       "title": "What do you do?",
-      "subtitle": "Pick up to 4 categories.",
+      "subtitle": "Pick up to {{max}} categories.",
       "limit": "Max {{max}} selected",
       "options": {
         "ACTOR": "Actor",
@@ -1194,7 +1194,15 @@
     "withdrawCta": "Withdraw application",
     "withdrawConfirmTitle": "Withdraw this application?",
     "withdrawConfirmBody": "The producer stops seeing you for this role, and you cannot apply to it again.",
-    "withdrawSuccess": "Application withdrawn."
+    "withdrawSuccess": "Application withdrawn.",
+    "applySuccess": "Application sent.",
+    "fit": {
+      "title": "This role asks for something else",
+      "gender": "The producer wrote this role for {{gender}} talent.",
+      "ageBelow": "The producer wrote this role for ages {{bound}} and up. You're {{age}}.",
+      "ageAbove": "The producer wrote this role for ages up to {{bound}}. You're {{age}}.",
+      "applyAnyway": "Apply anyway"
+    }
   },
   "bookings": {
     "tabTitle": "Bookings",
@@ -1229,6 +1237,11 @@
     "cancelSheetTitle": "Cancel this booking?",
     "completeCta": "Mark complete",
     "completeSuccess": "Booking marked complete.",
+    "completeConfirm": {
+      "title": "Mark this booking complete?",
+      "message": "This unlocks ratings for both of you and counts towards the producer's paid-on-time record. It can't be undone.",
+      "cta": "Mark complete"
+    },
     "reasonPlaceholder": "Optional reason",
     "bookedBanner": "Talent is booked",
     "bookedHint": "Tap the bookings tab to manage this contract.",
@@ -1262,7 +1275,8 @@
       "acceptFailed": "Couldn't accept the booking. Try again.",
       "declineFailed": "Couldn't decline the booking. Try again.",
       "cancelFailed": "Couldn't cancel the booking. Try again.",
-      "completeFailed": "Couldn't mark the booking complete. Try again."
+      "completeFailed": "Couldn't mark the booking complete. Try again.",
+      "completeTooEarly": "You can mark this complete after the shoot ends on {{date}}."
     },
     "calendar": {
       "title": "Add this to your calendar?",
@@ -1332,20 +1346,13 @@
     "composerPlaceholder": "Type a message…",
     "sendCta": "Send",
     "closedComposerHint": "This conversation is closed.",
-    "contactUnlockHint": "Contact details are shared automatically once a booking is confirmed.",
-    "sanitizedToast": "We removed contact details — share them after the booking is accepted.",
-    "sanitizationFootnote": "We removed {{kinds}} — share them off-platform once booked.",
-    "leakageKind": {
-      "PHONE": "phone number",
-      "EMAIL": "email",
-      "URL": "link"
-    },
+    "contactRedactionRule": "Contact details are hidden until a booking is confirmed.",
+    "contactSharingOpen": "Booking confirmed — you can share contact details here.",
     "errors": {
       "loadInbox": "Couldn't load messages.",
       "loadThread": "Couldn't load conversation.",
       "sendFailed": "Couldn't send message."
     },
-    "sanitizationFootnoteGeneric": "We removed contact details from this message — share them off-platform once the booking is confirmed.",
     "quickReply": {
       "interested": {
         "chip": "I'm interested",
@@ -1936,6 +1943,9 @@
       "closing": "Closing now"
     },
     "closed": "Closed",
+    "ended": "Ended",
+    "endedTitle": "This shoot has already happened",
+    "endedBody": "The dates on this call have passed, so it is no longer taking applications.",
     "saved": {
       "add": "Save to drafts",
       "remove": "Remove from drafts",

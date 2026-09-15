@@ -48,6 +48,7 @@ import type {
   TalentPublicView,
 } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
+import { TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
 import { SocialPlatformValues } from '@/src/shared/enums';
 import {
   DialectValues,
@@ -57,7 +58,7 @@ import {
 } from '@/src/shared/enums';
 import { clearSession } from '@/src/store/session';
 
-const CATEGORIES_MAX = 4;
+
 const BIO_MAX = 500;
 const HEIGHT_MIN = 100;
 const HEIGHT_MAX = 230;
@@ -237,7 +238,7 @@ function ProfileEditScreen() {
       if (!prev) return prev;
       const selected = prev.categories.includes(c);
       if (selected) return { ...prev, categories: prev.categories.filter((x) => x !== c) };
-      if (prev.categories.length >= CATEGORIES_MAX) return prev;
+      if (prev.categories.length >= TALENT_CATEGORIES_MAX) return prev;
       return { ...prev, categories: [...prev.categories, c] };
     });
   };
@@ -436,7 +437,7 @@ function ProfileEditScreen() {
                       {t('wizard.craft.categoriesLabel')}
                     </Text>
                     <Text variant="caption" tone="tertiary">
-                      {t('wizard.categories.limit', { max: CATEGORIES_MAX })}
+                      {t('wizard.categories.limit', { max: TALENT_CATEGORIES_MAX })}
                     </Text>
                   </View>
                   <View style={styles.chipWrap}>

@@ -35,6 +35,7 @@ import {
   Surface,
   Tag,
   Text,
+  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -57,7 +58,9 @@ import {
   markThreadRead,
   sendThreadMessage,
 } from '@/src/lib/messaging-client';
+import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import { BookingStatuses } from '@/src/shared/enums';
 import type {
   MessageView,
   SanitizationReport,
@@ -112,6 +115,7 @@ function ThreadDetailScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [threadLoad, setThreadLoad] = useState<ThreadLoad>({ status: 'loading' });
@@ -271,12 +275,12 @@ function ThreadDetailScreen() {
       knownIds.current.add(newMsg.id);
       setBody('');
       if (result.sanitization && result.sanitization.detected.length > 0) {
-        toast.showInfo(
-          t('messaging.sanitizedToast', {
-            defaultValue:
-              'We removed contact details — share them after the booking is accepted.',
-          }),
-        );
+        // Q1 (P-31, T-23): one sentence for the whole policy. This used to
+        // be three differently-worded notices at once — toast "after the
+        // booking is accepted", inline "off-platform once booked", footer
+        // "shared automatically once a booking is confirmed" — the last of
+        // which contradicted the other two outright.
+        toast.showInfo(t('messaging.contactRedactionRule'));
       }
     } catch (err) {
       toast.showServerError(
@@ -398,9 +402,24 @@ function ThreadDetailScreen() {
       setReasonMode(null);
       await loadInitial();
     } catch (err) {
-      toast.showServerError(
-        err instanceof ApiError ? err.message : t(errorKey),
-      );
+      // The early-complete refusal is a BOOKING_INVALID_TRANSITION like any
+      // other; only `params.shootEnd` tells it apart, and only that turns it
+      // into something the producer can act on.
+      const tooEarly = parseCompleteTooEarly(err);
+      if (tooEarly) {
+        toast.showError(
+          t('bookings.errors.completeTooEarly', {
+            date: new Date(tooEarly).toLocaleDateString(
+              lang === 'ar' ? AR_INTL_LOCALE : 'en-GB',
+              { day: 'numeric', month: 'short', year: 'numeric' },
+            ),
+          }),
+        );
+      } else {
+        toast.showServerError(
+          err instanceof ApiError ? err.message : t(errorKey),
+        );
+      }
     } finally {
       setBusyAction(null);
     }
@@ -412,12 +431,27 @@ function ThreadDetailScreen() {
       (bookingId) => acceptBooking(bookingId),
       'bookings.errors.acceptFailed',
     );
+  // Q1 (P-34): the same confirm + same "you can do this after <date>" as the
+  // booking detail screen. Completing from the chat card was the faster of
+  // the two mis-taps, and it unlocks ratings and paid-on-time either way.
   const handleComplete = () =>
-    runBookingAction(
-      'complete',
-      (bookingId) => completeBooking(bookingId),
-      'bookings.errors.completeFailed',
-    );
+    confirmSheet.show({
+      title: t('bookings.completeConfirm.title'),
+      message: t('bookings.completeConfirm.message'),
+      actions: [
+        {
+          label: t('bookings.completeConfirm.cta'),
+          variant: 'primary',
+          onPress: () =>
+            void runBookingAction(
+              'complete',
+              (bookingId) => completeBooking(bookingId),
+              'bookings.errors.completeFailed',
+            ),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
   const handleDeclineConfirm = (reason: string) =>
     runBookingAction(
       'decline',
@@ -437,6 +471,14 @@ function ThreadDetailScreen() {
     setBody(t('offerCard.requestChangesPrefill'));
     composerRef.current?.focus();
   };
+
+  // Q1 (P-37): redaction lifts with the booking, so the footer has to know.
+  // ACCEPTED and COMPLETED are both "this shoot is really happening"; ISSUED
+  // is still an offer nobody has taken.
+  const contactSharingOpen =
+    thread.booking != null &&
+    (thread.booking.status === BookingStatuses.ACCEPTED ||
+      thread.booking.status === BookingStatuses.COMPLETED);
 
   // The producer may send (or re-send) a booking offer while the
   // application is shortlisted and there is no live offer — i.e. no
@@ -635,13 +677,21 @@ function ThreadDetailScreen() {
           />
         )}
 
-        {/* Persistent, upfront framing of the contact-masking policy —
-            replaces the after-the-fact sanitization surprise with a clear
-            promise that details unlock on a confirmed booking. */}
+        {/* Persistent, upfront framing of the contact-masking policy — the
+            same sentence the toast and the inline note use, so the thread
+            states the rule once.
+
+            Q1 (P-37): it used to promise that "contact details are shared
+            automatically once a booking is confirmed", and still said so
+            after the booking WAS confirmed. Nothing is shared automatically;
+            the two of them have to type. Once the booking is accepted the
+            footer says the masking has lifted instead. */}
         {!isArchived ? (
           <View style={{ paddingHorizontal: space[5], paddingBottom: space[2] }}>
             <Text variant="caption" tone="tertiary" align="center">
-              {t('messaging.contactUnlockHint')}
+              {contactSharingOpen
+                ? t('messaging.contactSharingOpen')
+                : t('messaging.contactRedactionRule')}
             </Text>
           </View>
         ) : null}
@@ -1051,31 +1101,17 @@ function MessageBubble({
           {message.body}
         </Text>
       </View>
-      {/* Sanitization feedback, in two flavours.
-          FRESH send: we know exactly what was removed, so name it.
-          HISTORY: `flagged` survives a reload but the detected kinds do
-          not, so the line is general. Showing nothing on reload was the
-          bug — the DTO has always promised the sender a footnote, and a
-          sender who scrolled back found their message quietly shortened
-          with no explanation. Only ever shown to the SENDER: pointing the
-          recipient at the gap just draws attention to it. */}
-      {message._localSanitization && message._localSanitization.detected.length > 0 ? (
+      {/* Sanitization feedback. Only ever shown to the SENDER: pointing the
+          recipient at the gap just draws attention to it. A fresh send knows
+          which kinds were removed and a reloaded one does not — Q1 (P-31,
+          T-23) drops that distinction along with the two extra wordings.
+          Naming "phone number, email" told the sender what they could see
+          for themselves, and bought a second sentence that disagreed with
+          the footer. */}
+      {isMine &&
+      ((message._localSanitization?.detected.length ?? 0) > 0 || message.flagged) ? (
         <SanitizationNote lang={lang}>
-          {t('messaging.sanitizationFootnote', {
-            defaultValue:
-              'We removed {{kinds}} — share them off-platform once booked.',
-            kinds: message._localSanitization.detected
-              .map((k) =>
-                t(`messaging.leakageKind.${k}`, {
-                  defaultValue: k.toLowerCase(),
-                }),
-              )
-              .join(', '),
-          })}
-        </SanitizationNote>
-      ) : message.flagged && isMine ? (
-        <SanitizationNote lang={lang}>
-          {t('messaging.sanitizationFootnoteGeneric')}
+          {t('messaging.contactRedactionRule')}
         </SanitizationNote>
       ) : null}
     </Animated.View>

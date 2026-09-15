@@ -30,6 +30,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { formatDayRange } from '@/src/lib/calendar-days';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { addShootToDeviceCalendar } from '@/src/lib/device-calendar';
@@ -281,9 +282,16 @@ function BookingDetailScreen() {
     }
   };
 
-  // Producer: complete
-  const onComplete = async () => {
-    if (busy || !id) return;
+  // Producer: complete.
+  //
+  // Q1 (P-34): completing used to fire on the first tap. It unlocks ratings
+  // and feeds paid-on-time, so a mis-tap corrupts trust stats for both
+  // sides and there is no undo — hence the confirm sheet. The server's own
+  // guard (no completing before the shoot ends) comes back as a bare
+  // BOOKING_INVALID_TRANSITION; the date rides in `params.shootEnd`, so the
+  // producer is told when they CAN do it rather than that they can't.
+  const runComplete = async () => {
+    if (!id) return;
     setBusy(true);
     try {
       const updated = await completeBooking(id);
@@ -291,14 +299,37 @@ function BookingDetailScreen() {
       toast.showSuccess(t('bookings.completeSuccess'));
       if (updated.status === 'COMPLETED') void refreshRatings(id);
     } catch (err) {
-      toast.showServerError(
-        err instanceof ApiError
-          ? err.message
-          : t('bookings.errors.completeFailed'),
-      );
+      const tooEarly = parseCompleteTooEarly(err);
+      if (tooEarly) {
+        toast.showError(
+          t('bookings.errors.completeTooEarly', { date: formatDate(tooEarly, lang) }),
+        );
+      } else {
+        toast.showServerError(
+          err instanceof ApiError
+            ? err.message
+            : t('bookings.errors.completeFailed'),
+        );
+      }
     } finally {
       setBusy(false);
     }
+  };
+
+  const onComplete = () => {
+    if (busy || !id) return;
+    confirmSheet.show({
+      title: t('bookings.completeConfirm.title'),
+      message: t('bookings.completeConfirm.message'),
+      actions: [
+        {
+          label: t('bookings.completeConfirm.cta'),
+          variant: 'primary',
+          onPress: () => void runComplete(),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
   };
 
   if (load.status === 'loading') {

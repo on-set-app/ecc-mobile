@@ -29,6 +29,7 @@ import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { isMinorApplicant } from '@/src/lib/role-fit';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   getApplication,
@@ -428,7 +429,9 @@ function ProducerApplicationDetailScreen() {
                 })}
                 tone={applicationStatusTone(app.status)}
               />
-              {talent.isMinor ? (
+              {/* Q1 (P-27): `isMinor` alone left a talent shown as "16" with
+                  no badge, so the age is a fallback. Same rule as the list. */}
+              {isMinorApplicant(talent) ? (
                 <Tag
                   label={t('applications.minor', { defaultValue: 'Minor' })}
                   tone="warning"
