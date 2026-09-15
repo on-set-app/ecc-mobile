@@ -25,6 +25,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -263,7 +264,7 @@ export default function ProducerProfileEditScreen() {
               title={t('profile.editSections.profile')}
               summary={[
                 form.companyName,
-                form.city ? `${form.city}, ${form.governorate}` : form.governorate,
+                locationLabel(form.city, form.governorate, lang),
                 form.website || null,
               ]
                 .filter(Boolean)
@@ -337,7 +338,8 @@ function GovernorateChips({
   selected: EgyptGovernorate;
   onChange: (g: EgyptGovernorate) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [showAll, setShowAll] = useState(false);
   // If the current selection isn't in the popular set, expand by default
   // so the chip is visible without forcing the user to hunt for it.
@@ -355,7 +357,7 @@ function GovernorateChips({
       </Text>
       <View style={styles.chipWrap}>
         {visible.map((g) => (
-          <Chip key={g} label={g} selected={selected === g} size="sm" onPress={() => onChange(g)} />
+          <Chip key={g} label={governorateLabel(g, lang)} selected={selected === g} size="sm" onPress={() => onChange(g)} />
         ))}
         {showAllVisible ? (
           <Chip
@@ -379,7 +381,8 @@ function CityChips({
   selected: string;
   onChange: (c: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const cities = MajorCities[governorate];
   return (
     <Stack gap={2}>
@@ -390,7 +393,7 @@ function CityChips({
         {cities.map((c) => (
           <Chip
             key={c}
-            label={c}
+            label={cityLabel(c, lang)}
             selected={selected === c}
             size="sm"
             onPress={() => onChange(c)}

@@ -23,7 +23,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { isEgyptGovernorate } from '@/src/lib/governorates';
+import { cityLabel, governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
 import { createProject, getProject, updateProject } from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -79,6 +79,7 @@ const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
 function NewProjectScreen() {
   const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -288,7 +289,7 @@ function NewProjectScreen() {
                 {visibleGovernorates.map((g) => (
                   <Chip
                     key={g}
-                    label={g}
+                    label={governorateLabel(g, lang)}
                     selected={form.governorate === g}
                     onPress={() => setForm((p) => ({ ...p, governorate: g, city: null }))}
                   />
@@ -312,7 +313,7 @@ function NewProjectScreen() {
                   {cities.map((c) => (
                     <Chip
                       key={c}
-                      label={c}
+                      label={cityLabel(c, lang)}
                       selected={form.city === c}
                       onPress={() => setForm((p) => ({ ...p, city: c }))}
                     />

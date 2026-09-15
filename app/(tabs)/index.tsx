@@ -30,6 +30,7 @@ import {
   getProducerLifetimeStats,
   getProducerPlan,
 } from '@/src/lib/producer-client';
+import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { buildTalentProfileUrl, shareTalentProfile } from '@/src/lib/share-profile';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { listOwnVerifications } from '@/src/lib/verification-client';
@@ -419,13 +420,13 @@ function ProducerBody({
   const { t } = useTranslation();
   const [showDetails, setShowDetails] = useState(false);
 
-  const locationLabel = profile.city
-    ? `${profile.city}, ${profile.governorate}`
-    : profile.governorate;
+  const locationText = profile.city
+    ? locationLabel(profile.city, profile.governorate, lang)
+    : governorateLabel(profile.governorate, lang);
 
   const meta = [
     t(`producerWizard.role.options.${profile.companyType}.title`),
-    locationLabel,
+    locationText,
     // ON-SET Phase 9. Absent when the producer never said — "since —" reads
     // worse than saying nothing.
     profile.foundedYear !== null

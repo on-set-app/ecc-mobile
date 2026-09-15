@@ -11,6 +11,7 @@ import { rangeSeparator } from '@/src/i18n/glyphs';
 import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import { locationLabel } from '@/src/lib/location-labels';
 
 // =============================================================================
 // RoleCard (ON-SET Phase 7) — one row of the talent's Search feed and of
@@ -55,7 +56,7 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
     .join(' · ');
   const projectCaption = [
     t(`projects.types.${role.project.type}`, { defaultValue: role.project.type }),
-    `${role.project.city}, ${role.project.governorate}`,
+    locationLabel(role.project.city, role.project.governorate, lang),
   ].join(' · ');
 
   const producer = role.project.producer;

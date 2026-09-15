@@ -22,6 +22,7 @@ import {
   type Gender,
   type TalentCategory,
 } from '@/src/shared/enums';
+import { governorateLabel } from '@/src/lib/location-labels';
 
 // =============================================================================
 // TalentSearchFilterSheet — modal filter UI for the Discover screen.
@@ -56,7 +57,8 @@ interface Props {
 }
 
 export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
   const [filters, setFilters] = useState<TalentSearchFilters>(initial);
   const [ageMinStr, setAgeMinStr] = useState('');
@@ -253,7 +255,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
                   {EgyptGovernorates.map((g) => (
                     <Chip
                       key={g}
-                      label={g}
+                      label={governorateLabel(g, lang)}
                       selected={filters.governorate === g}
                       size="sm"
                       onPress={() =>

@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+
+import { locationLabel } from '@/src/lib/location-labels';
 import { View } from 'react-native';
 
 import { Text } from '@/src/design/components';
@@ -26,7 +28,8 @@ interface Stat {
 }
 
 export function CompCardStats({ profile }: { profile: TalentPublicView }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
 
   const stats: Stat[] = [];
@@ -48,7 +51,10 @@ export function CompCardStats({ profile }: { profile: TalentPublicView }) {
   stats.push({
     key: 'location',
     label: t('profile.stats.location', { defaultValue: 'Based in' }),
-    value: profile.city ?? profile.governorate,
+    // T-07: signup stores city as '', and `??` only falls back on nullish
+    // — so the empty string won and "BASED IN" was blank for every talent
+    // created through the funnel. `locationLabel` treats blank as absent.
+    value: locationLabel(profile.city, profile.governorate, lang),
   });
   if (profile.openToTravel) {
     stats.push({

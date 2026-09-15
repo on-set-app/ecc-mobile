@@ -24,6 +24,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
+import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { getProject, submitProject } from '@/src/lib/project-client';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
@@ -216,9 +217,9 @@ function ReviewScreen() {
   }
 
   const { project } = load;
-  const locationLabel = project.city
-    ? `${project.city}, ${project.governorate}`
-    : project.governorate;
+  const locationText = project.city
+    ? locationLabel(project.city, project.governorate, lang)
+    : governorateLabel(project.governorate, lang);
   const dateRange = formatDateRange(project.shootStart, project.shootEnd, lang);
   const canSubmit = project.roles.length > 0 && !submitting;
 
@@ -303,7 +304,7 @@ function ReviewScreen() {
                 label={t('projects.logistics.locationHeader', {
                   defaultValue: 'Location',
                 })}
-                value={locationLabel}
+                value={locationText}
               />
             </Stack>
           </ReviewSection>

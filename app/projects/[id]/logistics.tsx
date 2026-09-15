@@ -24,6 +24,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { locationLabel } from '@/src/lib/location-labels';
 import { getProject, updateProject } from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -63,7 +64,8 @@ interface FormState {
 }
 
 function LogisticsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -178,9 +180,7 @@ function LogisticsScreen() {
   }
 
   const { project } = load;
-  const locationLabel = project.city
-    ? `${project.city}, ${project.governorate}`
-    : project.governorate;
+  const locationText = locationLabel(project.city, project.governorate, lang);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -296,7 +296,7 @@ function LogisticsScreen() {
                   router.push({ pathname: '/projects/new', params: { id } } as never)
                 }
                 accessibilityRole="button"
-                accessibilityLabel={`${t('projects.logistics.locationHeader')}: ${locationLabel}. ${t('projects.logistics.changeLocation')}`}
+                accessibilityLabel={`${t('projects.logistics.locationHeader')}: ${locationText}. ${t('projects.logistics.changeLocation')}`}
               >
                 <Surface padding={4} radiusKey="md" variant="outlined">
                   <View
@@ -308,7 +308,7 @@ function LogisticsScreen() {
                     }}
                   >
                     <Text variant="body" tone="primary" weight="500" style={{ flexShrink: 1 }}>
-                      {locationLabel}
+                      {locationText}
                     </Text>
                     <Text variant="label" tone="accent" weight="600">
                       {t('projects.logistics.changeLocation')}

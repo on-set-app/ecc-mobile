@@ -7,6 +7,7 @@ import { Button, Chip, DateField, Input, Stack, Text, useToast } from '@/src/des
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { governorateLabel } from '@/src/lib/location-labels';
 import { createTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
@@ -260,7 +261,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
               {visibleGovernorates.map((g) => (
                 <Chip
                   key={g}
-                  label={g}
+                  label={governorateLabel(g, lang)}
                   selected={governorate === g}
                   onPress={() => setGovernorate(g)}
                 />

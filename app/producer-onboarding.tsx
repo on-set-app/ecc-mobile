@@ -24,6 +24,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { createProducerProfile } from '@/src/lib/producer-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { CreateProducerProfileInput } from '@/src/shared/dto/producer';
@@ -266,7 +267,8 @@ function RoleStep({ form, patch }: { form: FormState; patch: PatchFn }) {
 // One step, three related fields: name + where + optional link.
 // =============================================================================
 function ProfileStep({ form, patch }: { form: FormState; patch: PatchFn }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [showAllGovernorates, setShowAllGovernorates] = useState(false);
 
   const isFreelance = form.companyType === ProducerCompanyTypes.FREELANCE;
@@ -304,7 +306,7 @@ function ProfileStep({ form, patch }: { form: FormState; patch: PatchFn }) {
           {visibleGovernorates.map((g) => (
             <Chip
               key={g}
-              label={g}
+              label={governorateLabel(g, lang)}
               selected={form.governorate === g}
               onPress={() => {
                 patch('governorate', g);
@@ -331,7 +333,7 @@ function ProfileStep({ form, patch }: { form: FormState; patch: PatchFn }) {
             {cities.map((c) => (
               <Chip
                 key={c}
-                label={c}
+                label={cityLabel(c, lang)}
                 selected={form.city === c}
                 onPress={() => patch('city', c)}
               />
@@ -357,11 +359,13 @@ function ProfileStep({ form, patch }: { form: FormState; patch: PatchFn }) {
 // Step 3 — Review.
 // =============================================================================
 function ReviewStep({ form }: { form: FormState }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const roleLabel = form.companyType
     ? t(`producerWizard.role.options.${form.companyType}.title`)
     : '—';
-  const location = form.city && form.governorate ? `${form.city}, ${form.governorate}` : '—';
+  const location =
+    form.governorate === null ? '—' : locationLabel(form.city, form.governorate, lang);
   return (
     <Stack gap={5}>
       <StepHeader

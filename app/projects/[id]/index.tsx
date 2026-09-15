@@ -33,6 +33,7 @@ import {
   markApplicationsSeen,
   PROJECT_ERROR_CODES,
 } from '@/src/lib/project-client';
+import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { emptyStats } from '@/src/lib/project-stats';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -232,9 +233,9 @@ function ProjectDetailScreen() {
   }
 
   const { project } = load;
-  const locationLabel = project.city
-    ? `${project.city}, ${project.governorate}`
-    : project.governorate;
+  const locationText = project.city
+    ? locationLabel(project.city, project.governorate, lang)
+    : governorateLabel(project.governorate, lang);
   const dateRange = formatDateRange(project.shootStart, project.shootEnd, lang);
 
   // DRAFT completion checklist — one line per major section. Used to drive
@@ -285,7 +286,7 @@ function ProjectDetailScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
               <ProjectStatusBadge status={project.status} size="md" />
               <Tag label={t(`projects.types.${project.type}`)} />
-              <Tag label={locationLabel} icon="📍" />
+              <Tag label={locationText} icon="📍" />
               {dateRange ? <Tag label={dateRange} icon="📅" /> : null}
             </View>
           </Stack>

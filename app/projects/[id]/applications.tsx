@@ -18,6 +18,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { locationLabel } from '@/src/lib/location-labels';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -28,6 +29,7 @@ import {
 import { getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
 import { folderCounts as toFolderCounts } from '@/src/lib/project-stats';
 import { isMinorApplicant } from '@/src/lib/role-fit';
+import { skillLabel } from '@/src/shared/taxonomy/skills';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import { skillMatchTags } from '@/src/lib/skill-match';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -375,7 +377,7 @@ function ApplicationRow({
   const meta = [
     talent.gender ? t(`projects.role.genderOptions.${talent.gender}`, { defaultValue: talent.gender }) : null,
     talent.ageYears !== null ? `${talent.ageYears}` : null,
-    `${talent.city}, ${talent.governorate}`,
+    locationLabel(talent.city, talent.governorate, lang),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -449,7 +451,7 @@ function ApplicationRow({
                 }}
               >
                 {talent.highlightSkills.map((s) => (
-                  <Tag key={s} label={s.replace(/_/g, ' ')} />
+                  <Tag key={s} label={skillLabel(s, lang)} />
                 ))}
               </View>
             ) : null}

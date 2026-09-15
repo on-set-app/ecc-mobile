@@ -31,6 +31,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { locationLabel } from '@/src/lib/location-labels';
 import { searchTalent } from '@/src/lib/talent-client';
 import {
   TalentSearchFilterSheet,
@@ -545,7 +546,7 @@ function formatRatingSummary(avg: number, count: number): string {
 
 function TalentRowCard({
   row,
-  lang: _lang,
+  lang,
   onPress,
 }: {
   row: TalentSearchRow;
@@ -559,7 +560,7 @@ function TalentRowCard({
       .slice(0, 2)
       .join(' · '),
     row.ageBucket,
-    row.city ?? row.governorate,
+    locationLabel(row.city, row.governorate, lang),
     row.heightCm !== null
       ? t('profile.heightCm', { value: row.heightCm })
       : null,

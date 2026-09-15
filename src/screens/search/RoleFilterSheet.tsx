@@ -25,6 +25,7 @@ import {
   type TalentCategory,
 } from '@/src/shared/enums';
 import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
+import { governorateLabel } from '@/src/lib/location-labels';
 
 // =============================================================================
 // RoleFilterSheet (ON-SET Phase 7) — filters for the talent's Search tab.
@@ -59,7 +60,8 @@ interface Props {
 }
 
 export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
   const [filters, setFilters] = useState<RoleFilters>(initial);
 
@@ -245,7 +247,7 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
                   {EgyptGovernorates.map((g) => (
                     <Chip
                       key={g}
-                      label={g}
+                      label={governorateLabel(g, lang)}
                       selected={filters.governorate === g}
                       size="sm"
                       onPress={() =>

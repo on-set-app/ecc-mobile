@@ -28,8 +28,10 @@ import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { locationLabel } from '@/src/lib/location-labels';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { isMinorApplicant } from '@/src/lib/role-fit';
+import { skillLabel } from '@/src/shared/taxonomy/skills';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   getApplication,
@@ -330,7 +332,7 @@ function ProducerApplicationDetailScreen() {
         })
       : null,
     talent.ageYears !== null ? `${talent.ageYears}` : null,
-    `${talent.city}, ${talent.governorate}`,
+    locationLabel(talent.city, talent.governorate, lang),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -480,7 +482,7 @@ function ProducerApplicationDetailScreen() {
                 }}
               >
                 {talent.highlightSkills.map((s) => (
-                  <Tag key={s} label={s.replace(/_/g, ' ')} />
+                  <Tag key={s} label={skillLabel(s, lang)} />
                 ))}
               </View>
             </Stack>

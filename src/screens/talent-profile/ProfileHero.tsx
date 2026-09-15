@@ -2,6 +2,8 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+
+import { locationLabel } from '@/src/lib/location-labels';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, {
   interpolate,
@@ -64,7 +66,8 @@ export function ProfileHero({
   creditsTotal = null,
   mode = 'viewer',
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -108,7 +111,7 @@ export function ProfileHero({
           defaultValue: profile.categories[0],
         })
       : null,
-    profile.city ?? profile.governorate,
+    locationLabel(profile.city, profile.governorate, lang),
     profile.age !== null ? String(profile.age) : profile.ageBucket,
   ]
     .filter(Boolean)

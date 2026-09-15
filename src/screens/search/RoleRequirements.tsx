@@ -8,6 +8,7 @@ import { rangeSeparator } from '@/src/i18n/glyphs';
 import { deadlineStateOf } from '@/src/lib/discover-chips';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import { locationLabel } from '@/src/lib/location-labels';
 
 // =============================================================================
 // RoleRequirements (ON-SET Phase 7) — the key/value table on role detail.
@@ -57,7 +58,7 @@ export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
 
   rows.push({
     label: t('roles.req.location'),
-    value: `${project.city}, ${project.governorate}`,
+    value: locationLabel(project.city, project.governorate, lang),
   });
 
   const shoot = formatDateRange(project.shootStart, project.shootEnd, lang);

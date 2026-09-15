@@ -27,6 +27,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { parseCloseBlockers, unnamedBlockerCount } from '@/src/lib/close-blockers';
+import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
   closeProject,
@@ -428,10 +429,11 @@ function ProjectListItem({
   onClose?: () => void;
   closing?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
   const meta = [
-    project.city ? `${project.city}, ${project.governorate}` : project.governorate,
+    locationLabel(project.city, project.governorate, lang),
     project.roles.length === 0
       ? t('projects.list.noRoles')
       : t('projects.list.roleCount', { count: project.roles.length }),
