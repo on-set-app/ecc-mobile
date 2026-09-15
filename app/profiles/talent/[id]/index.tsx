@@ -17,6 +17,7 @@ import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileVie
 import type { TalentPublicProfile } from '@/src/shared/dto/credits';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Public talent profile screen — the canonical "view a talent" surface.
@@ -83,7 +84,7 @@ export default function TalentPublicProfileScreen() {
     void shareTalentProfile(
       t('share.talentMessage', {
         defaultValue: 'Check out {{name}} on ON-SET: {{url}}',
-        name: load.data.displayName,
+        name: isolate(load.data.displayName),
         // Readable slug URL when the row is backfilled (onset.app/p/{slug});
         // id URL otherwise — same rule as the own-profile tab.
         url: buildTalentProfileUrl(id, load.data.slug),

@@ -34,6 +34,7 @@ import {
   Roles,
 } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Messages inbox tab — Sprint 6.
@@ -409,7 +410,7 @@ function ThreadRow({
       accessibilityRole="button"
       accessibilityLabel={t('messaging.openThreadA11y', {
         defaultValue: 'Open conversation with {{name}}',
-        name: thread.counterparty.displayName,
+        name: isolate(thread.counterparty.displayName),
       })}
     >
       <Surface padding={4} radiusKey="lg" variant="outlined">

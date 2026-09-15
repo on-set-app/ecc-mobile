@@ -39,6 +39,7 @@ import {
 import type { TalentSearchRow } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Discover — producer-side talent browse (Talent Search Sprint, Phase 3).
@@ -577,7 +578,7 @@ function TalentRowCard({
       accessibilityRole="button"
       accessibilityLabel={t('profile.openTalentProfile', {
         defaultValue: 'View {{name}}',
-        name: row.displayName,
+        name: isolate(row.displayName),
       })}
     >
       <Surface padding={4} radiusKey="lg" variant="outlined">

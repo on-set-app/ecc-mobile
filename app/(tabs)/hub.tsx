@@ -36,6 +36,7 @@ import {
   type CounterTile,
 } from '@/src/screens/hub/HubCards';
 import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Home (ON-SET Phase 8) — the talent's landing screen.
@@ -162,7 +163,7 @@ export default function HubScreen() {
         title: t('home.invites.clashTitle'),
         message: clash
           ? t('home.invites.clashBody', {
-              title: clash.projectTitle ?? t('schedule.conflict.anotherJob'),
+              title: isolate(clash.projectTitle ?? t('schedule.conflict.anotherJob')),
               when: formatDayRange(clash.start, clash.end, lang),
             })
           : t('schedule.conflict.generic'),

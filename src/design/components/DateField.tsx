@@ -46,13 +46,18 @@ import { color, radius, space } from '../tokens';
 import { Button } from './Button';
 import { Stack } from './Stack';
 import { Text } from './Text';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // -----------------------------------------------------------------------------
 // Locale registration — Egyptian Arabic. We register once at module load so
 // every Calendar render picks it up. RN-calendars expects month + day-name
 // arrays in two granularities (full + short).
+//
+// This is react-native-calendars' own registry key, not an Intl locale tag —
+// it must NOT carry the `-u-nu-latn` extension that AR_INTL_LOCALE does.
 // -----------------------------------------------------------------------------
-LocaleConfig.locales['ar-EG'] = {
+const CALENDAR_AR_LOCALE = 'ar-EG';
+LocaleConfig.locales[CALENDAR_AR_LOCALE] = {
   monthNames: [
     'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
@@ -96,7 +101,7 @@ function dateToYmd(d: Date): string {
 function formatDisplay(iso: string | null | undefined, locale: 'en' | 'ar'): string {
   if (!iso) return '';
   const d = ymdToDate(iso.slice(0, 10));
-  return d.toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+  return d.toLocaleDateString(locale === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -432,7 +437,7 @@ function MonthYearOverlay({
   // Month labels respect locale — Arabic gets Cairo's Arabic month names
   // automatically because LocaleConfig is registered (see top of file).
   const monthLabels = useMemo(() => {
-    const cfg = LocaleConfig.locales[lang === 'ar' ? 'ar-EG' : 'en'];
+    const cfg = LocaleConfig.locales[lang === 'ar' ? CALENDAR_AR_LOCALE : 'en'];
     return cfg.monthNamesShort ?? cfg.monthNames ?? [];
   }, [lang]);
 
@@ -581,7 +586,7 @@ function JumpHeaderTitle({
 }) {
   const theme = useTheme();
   const date = new Date(ymd);
-  const label = date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+  const label = date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-US', {
     month: 'long',
     year: 'numeric',
   });

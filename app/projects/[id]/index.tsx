@@ -31,6 +31,7 @@ import { ProjectCoverCard } from '@/src/screens/projects/ProjectCoverCard';
 import { ProjectDashboardCard } from '@/src/screens/projects/ProjectDashboardCard';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // Project detail — read view + DRAFT re-entry hub.
@@ -68,7 +69,7 @@ function formatDateRange(
     const [y, m, d] = ymd.split('-').map(Number);
     if (!y || !m || !d) return ymd;
     const date = new Date(Date.UTC(y, m - 1, d));
-    return date.toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+    return date.toLocaleDateString(locale === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',

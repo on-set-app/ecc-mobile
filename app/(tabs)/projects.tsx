@@ -50,6 +50,7 @@ import {
 import type { ProjectView } from '@/src/shared/dto/project';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Producer's projects dashboard. Talents who navigate to /(tabs)/projects
@@ -210,7 +211,7 @@ function ProjectsList({
     (project: ProjectView) => {
       confirmSheet.show({
         title: t('projects.close.confirmTitle'),
-        message: t('projects.close.confirmBody', { title: project.title }),
+        message: t('projects.close.confirmBody', { title: isolate(project.title) }),
         cancelLabel: t('common.cancel'),
         actions: [
           {

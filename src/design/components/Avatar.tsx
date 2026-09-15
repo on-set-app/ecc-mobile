@@ -148,11 +148,28 @@ export function CompletenessAvatar({
   );
 }
 
+// Arabic definite article. Skipped when picking a letter, because almost
+// every Egyptian company name attaches it to the second word: "استوديو
+// النيل" and "استوديو الأهرام" both initial as "اا" otherwise — two
+// identical alefs that read as a pause glyph, not as a name.
+const ARABIC_DEFINITE_ARTICLE = 'ال';
+
+function firstLetterOf(token: string): string {
+  const stripped =
+    token.startsWith(ARABIC_DEFINITE_ARTICLE) &&
+    token.length > ARABIC_DEFINITE_ARTICLE.length
+      ? token.slice(ARABIC_DEFINITE_ARTICLE.length)
+      : token;
+  return stripped.charAt(0).toUpperCase();
+}
+
 export function pickInitials(name: string): string {
   const initials = name
+    .trim()
     .split(/\s+/)
+    .filter((part) => part.length > 0)
     .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
+    .map(firstLetterOf)
     .join('');
   return initials || '·';
 }

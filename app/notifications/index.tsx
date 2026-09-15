@@ -30,6 +30,7 @@ import {
 import type { NotificationView } from '@/src/shared/dto/notification';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // Notifications screen — Sprint 5.
@@ -371,7 +372,7 @@ function formatRelative(iso: string, lang: 'en' | 'ar'): string {
   const day = Math.floor(hr / 24);
   if (day < 7) return lang === 'ar' ? `قبل ${day} يوم` : `${day}d ago`;
   const date = new Date(iso);
-  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     day: 'numeric',
     month: 'short',
   });

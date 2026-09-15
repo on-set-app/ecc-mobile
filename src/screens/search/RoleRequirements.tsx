@@ -7,6 +7,7 @@ import { space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { deadlineStateOf } from '@/src/lib/discover-chips';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // RoleRequirements (ON-SET Phase 7) — the key/value table on role detail.
@@ -66,7 +67,7 @@ export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
     label: t('roles.req.compensation'),
     value:
       role.payStatus === 'PAID' && role.payAmountEgp !== null
-        ? `${new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-EG', {
+        ? `${new Intl.NumberFormat(lang === 'ar' ? AR_INTL_LOCALE : 'en-EG', {
             style: 'currency',
             currency: 'EGP',
             maximumFractionDigits: 0,
@@ -154,7 +155,7 @@ function formatAgeRange(
 }
 
 function formatDate(iso: string, lang: 'en' | 'ar'): string {
-  return new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return new Date(iso).toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

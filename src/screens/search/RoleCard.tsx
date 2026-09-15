@@ -10,6 +10,7 @@ import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { deadlineStateOf, matchTierOf } from '@/src/lib/discover-chips';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // RoleCard (ON-SET Phase 7) — one row of the talent's Search feed and of
@@ -268,20 +269,36 @@ function BookmarkButton({
   );
 }
 
+/**
+ * Day + month is enough for a shoot inside the current year, and the card is
+ * tight. It stops being enough the moment a window leaves this year: "18 Nov
+ * → 23 Jan" hides the fact that the end is in the next one, and "15 May →
+ * 15 May" reads as two months away when it is fourteen. So the year appears
+ * whenever any end of the window falls outside the current year, or the two
+ * ends fall in different years — and stays off the common case.
+ */
 function formatShootWindow(
   start: string | null,
   end: string | null,
   lang: 'en' | 'ar',
 ): string {
   const arrow = rangeSeparator(lang);
+  const years = [start, end]
+    .filter((iso): iso is string => iso !== null)
+    .map((iso) => Number(iso.slice(0, 4)))
+    .filter((y) => Number.isFinite(y) && y > 0);
+  const currentYear = new Date().getUTCFullYear();
+  const showYear =
+    years.some((y) => y !== currentYear) || new Set(years).size > 1;
   const fmt = (iso: string) => {
     const ymd = iso.slice(0, 10);
     const [y, m, d] = ymd.split('-').map(Number);
     if (!y || !m || !d) return ymd;
     const date = new Date(Date.UTC(y, m - 1, d));
-    return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+    return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
       day: 'numeric',
       month: 'short',
+      year: showYear ? 'numeric' : undefined,
       timeZone: 'UTC',
     });
   };

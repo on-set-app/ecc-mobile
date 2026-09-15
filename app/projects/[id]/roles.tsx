@@ -27,6 +27,7 @@ import { getProject } from '@/src/lib/project-client';
 import { deleteRole } from '@/src/lib/role-client';
 import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Wizard step 3 — Roles list. Producers add/edit/delete roles for the DRAFT
@@ -116,7 +117,7 @@ export default function RolesScreen() {
   const onDeleteRequest = useCallback(
     (role: RoleView) => {
       confirmSheet.show({
-        title: t('projects.roles.delete.title', { name: role.title }),
+        title: t('projects.roles.delete.title', { name: isolate(role.title) }),
         message: t('projects.roles.delete.subtitle'),
         cancelLabel: t('projects.roles.delete.cancel'),
         actions: [
@@ -401,7 +402,10 @@ function PayPill({
   let dotColor: string;
   if (role.payStatus === 'PAID') {
     label = t('projects.role.paidPill', {
-      amount: role.payAmountEgp !== null ? role.payAmountEgp.toLocaleString() : '—',
+      // Pinned to en-EG: a bare toLocaleString() follows the device locale
+      // and would print Arabic-Indic digits next to Western ones elsewhere
+      // on the same screen. See src/lib/intl-locale.ts.
+      amount: role.payAmountEgp !== null ? role.payAmountEgp.toLocaleString('en-EG') : '—',
     });
     dotColor = theme.accent;
   } else if (role.payStatus === 'DEFERRED') {

@@ -23,6 +23,8 @@ import { ApiError } from '@/src/lib/api';
 import { listTalentCredits } from '@/src/lib/profile-client';
 import { safeBack } from '@/src/lib/safe-back';
 import type { CreditView } from '@/src/shared/dto/credits';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Talent credits drilldown — paginated full work history.
@@ -238,7 +240,7 @@ function CreditCard({ credit, lang }: { credit: CreditView; lang: 'en' | 'ar' })
       accessibilityRole="button"
       accessibilityLabel={t('profile.credits.viewProducer', {
         defaultValue: 'View {{company}}',
-        company: credit.producerCompanyName,
+        company: isolate(credit.producerCompanyName),
       })}
     >
       <Surface padding={4} radiusKey="lg" variant="outlined">
@@ -297,7 +299,7 @@ function CreditCard({ credit, lang }: { credit: CreditView; lang: 'en' | 'ar' })
 function formatMonthYear(iso: string, lang: 'en' | 'ar'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     month: 'short',
     year: 'numeric',
   });

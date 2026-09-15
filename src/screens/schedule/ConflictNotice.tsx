@@ -7,6 +7,7 @@ import { radius, space } from '@/src/design/tokens';
 import { formatDayRange } from '@/src/lib/calendar-days';
 import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // ConflictNotice — the full-size warning, for the moment of committing.
@@ -94,7 +95,7 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
                     when: formatDayRange(item.start, item.end, lang),
                   })
                 : t('schedule.notice.itemBooked', {
-                    title: item.projectTitle ?? t('schedule.conflict.anotherJob'),
+                    title: isolate(item.projectTitle ?? t('schedule.conflict.anotherJob')),
                     when: formatDayRange(item.start, item.end, lang),
                   })}
             </Text>

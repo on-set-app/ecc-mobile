@@ -4,6 +4,7 @@ import {
   UNAVAILABLE_DAYS_MAX_PER_REQUEST,
   UNAVAILABLE_DAY_HORIZON_DAYS,
 } from '../shared/constants/schedule';
+import { AR_INTL_LOCALE } from './intl-locale';
 
 // =============================================================================
 // Calendar-day arithmetic (ON-SET Phase 8).
@@ -193,7 +194,7 @@ export function formatCalendarDay(
   options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' },
 ): string {
   return new Date(toUtcMidnight(day)).toLocaleDateString(
-    lang === 'ar' ? 'ar-EG' : 'en-GB',
+    lang === 'ar' ? AR_INTL_LOCALE : 'en-GB',
     { ...options, timeZone: 'UTC' },
   );
 }

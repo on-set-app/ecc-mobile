@@ -28,6 +28,7 @@ import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { ProductionsPanel } from '@/src/screens/ProductionsPanel';
 import { ReportSheet } from '@/src/screens/ReportSheet';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // Public producer profile screen — Phase 2 of the Credits/Productions refactor.
@@ -270,7 +271,7 @@ function ProfileBody({
 function formatYear(iso: string, lang: 'en' | 'ar'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     year: 'numeric',
   });
 }

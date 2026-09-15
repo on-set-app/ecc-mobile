@@ -7,6 +7,7 @@ import { Button } from './Button';
 import { Stack } from './Stack';
 import { Surface } from './Surface';
 import { Text } from './Text';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // BookingOfferCard — interactive booking offer rendered inside a chat thread.
@@ -33,7 +34,7 @@ export interface BookingOfferCardProps {
 
 function formatShootDate(iso: string, lang: 'en' | 'ar'): string {
   const date = new Date(iso);
-  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

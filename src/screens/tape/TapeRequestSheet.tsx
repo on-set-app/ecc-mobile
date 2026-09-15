@@ -26,6 +26,7 @@ import {
   TAPE_INSTRUCTIONS_MAX_LENGTH,
   TAPE_SIDES_MAX_LENGTH,
 } from '@/src/shared/dto/tape-request';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // TapeRequestSheet — producer asks an applicant for a self-tape.
@@ -95,7 +96,7 @@ export function TapeRequestSheet({
         ...(trimmedSides ? { sides: trimmedSides } : {}),
         ...(dueAt !== undefined ? { dueAt } : {}),
       });
-      toast.showSuccess(t('tape.sendSuccess', { name: talentName }));
+      toast.showSuccess(t('tape.sendSuccess', { name: isolate(talentName) }));
       onCreated(created);
       onClose();
     } catch (err) {
@@ -194,7 +195,7 @@ export function TapeRequestSheet({
             >
               <Stack gap={5}>
                 <Text variant="body" tone="secondary">
-                  {t('tape.sheetSubtitle', { name: talentName })}
+                  {t('tape.sheetSubtitle', { name: isolate(talentName) })}
                 </Text>
 
                 <Stack gap={2}>

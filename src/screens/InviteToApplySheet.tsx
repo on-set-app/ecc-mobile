@@ -20,6 +20,7 @@ import { createInvitation, INVITATION_ERROR_CODES } from '@/src/lib/invitation-c
 import { listOwnProjects } from '@/src/lib/project-client';
 import { INVITATION_NOTE_MAX_LENGTH } from '@/src/shared/dto/invitation';
 import type { ProjectStatus } from '@/src/shared/enums';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // InviteToApplySheet — producer invites a talent to apply to one of their
@@ -108,7 +109,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, onClose }: P
       toast.showSuccess(
         t('invitations.sendSuccess', {
           defaultValue: 'Invitation sent. {{name}} will be notified.',
-          name: talentName,
+          name: isolate(talentName),
         }),
       );
       onClose();
@@ -117,7 +118,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, onClose }: P
         toast.showWarning(
           t('invitations.alreadyInvited', {
             defaultValue: 'You already invited {{name}} to this role.',
-            name: talentName,
+            name: isolate(talentName),
           }),
         );
         onClose();
@@ -222,7 +223,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, onClose }: P
                 <Text variant="body" tone="secondary">
                   {t('invitations.sheetSubtitle', {
                     defaultValue: 'Pick the role you want {{name}} to apply for.',
-                    name: talentName,
+                    name: isolate(talentName),
                   })}
                 </Text>
 

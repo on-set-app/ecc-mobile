@@ -56,6 +56,7 @@ import {
   markThreadRead,
   sendThreadMessage,
 } from '@/src/lib/messaging-client';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import type {
   MessageView,
   SanitizationReport,
@@ -815,7 +816,7 @@ function formatShootRange(
     const [y, m, d] = ymd.split('-').map(Number);
     if (!y || !m || !d) return ymd;
     return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(
-      lang === 'ar' ? 'ar-EG' : 'en-GB',
+      lang === 'ar' ? AR_INTL_LOCALE : 'en-GB',
       { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
     );
   };

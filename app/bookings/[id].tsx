@@ -55,6 +55,7 @@ import {
   type RatingView,
 } from '@/src/shared/dto/rating';
 import { useSession } from '@/src/store/session';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // Booking detail screen — Sprint 5.
@@ -1006,7 +1007,7 @@ function KeyValueRow({ label, value }: { label: string; value: string }) {
 
 function formatDate(iso: string, lang: 'en' | 'ar'): string {
   const date = new Date(iso);
-  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

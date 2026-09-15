@@ -4,6 +4,7 @@ import { Tag } from '@/src/design/components';
 import { formatDayRange } from '@/src/lib/calendar-days';
 import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // ConflictChip — the one place a conflict result becomes pixels.
@@ -61,7 +62,7 @@ export function ConflictChip({
   const label = isSelfBlocked(primary)
     ? t('schedule.conflict.blocked', { when })
     : t('schedule.conflict.booked', {
-        title: primary.projectTitle ?? t('schedule.conflict.anotherJob'),
+        title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
         when,
       });
 

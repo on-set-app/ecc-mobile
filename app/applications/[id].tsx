@@ -49,6 +49,7 @@ import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import { TapeRequestStatuses, type ApplicationStatus } from '@/src/shared/enums';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Producer application detail — Sprint 5.
@@ -402,7 +403,7 @@ export default function ProducerApplicationDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={t('profile.openTalentProfile', {
                   defaultValue: 'View {{name}}',
-                  name: talent.displayName,
+                  name: isolate(talent.displayName),
                 })}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
               >
@@ -819,7 +820,7 @@ function BookConfirmSheet({
                     {t('bookings.confirmBody', {
                       defaultValue:
                         '{{name}} will be notified and can accept or decline. Pay terms snapshot from the role.',
-                      name: talentName,
+                      name: isolate(talentName),
                     })}
                   </Text>
                 </Stack>

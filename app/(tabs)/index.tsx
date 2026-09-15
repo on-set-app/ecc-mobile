@@ -47,6 +47,7 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { VerificationView } from '@/src/shared/dto/verification';
 import { Roles } from '@/src/shared/enums';
 import { clearSession, useSession } from '@/src/store/session';
+import { isolate } from '@/src/lib/bidi';
 
 type TalentLoad =
   | { status: 'loading' }
@@ -268,7 +269,7 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
                 void shareTalentProfile(
                   `${t('share.talentMessage', {
                     defaultValue: 'Check out {{name}} on ON-SET: {{url}}',
-                    name: load.profile.displayName,
+                    name: isolate(load.profile.displayName),
                     url: buildTalentProfileUrl(load.profile.id, load.profile.slug),
                   })} — ${t('share.caption', {
                     defaultValue: 'opens without signing up',

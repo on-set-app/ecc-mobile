@@ -34,6 +34,7 @@ import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
 import { InvitationStatuses } from '@/src/shared/enums';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // Talent "my applications" tab — Sprint 4 polish.
@@ -572,7 +573,7 @@ function formatInviteRelative(
   if (day < 7)
     return t('time.daysAgo', { defaultValue: '{{count}}d ago', count: day });
   const date = new Date(iso);
-  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     day: 'numeric',
     month: 'short',
   });

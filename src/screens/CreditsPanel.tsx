@@ -6,6 +6,7 @@ import { DrillInIcon, Stack, Surface, Tag, Text } from '@/src/design/components'
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import type { CreditView } from '@/src/shared/dto/credits';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // CreditsPanel — talent's verified work history.
@@ -188,7 +189,7 @@ function CreditRow({
 function formatMonthYear(iso: string, lang: 'en' | 'ar'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     month: 'short',
     year: 'numeric',
   });

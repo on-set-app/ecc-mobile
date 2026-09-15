@@ -10,7 +10,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { RatingStars, Tag, Text } from '@/src/design/components';
+import { RatingStars, Tag, Text, pickInitials } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, space } from '@/src/design/tokens';
 import { TRUST_LADDER_MAX } from '@/src/shared/constants/trust';
@@ -285,12 +285,9 @@ function ThumbsUpGlyph({ size, fill }: { size: number; fill: string }) {
 /** Letterform fallback when the talent has no photo yet. */
 function InitialsFallback({ name }: { name: string }) {
   const theme = useTheme();
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0))
-    .join('')
-    .toUpperCase();
+  // Shared with Avatar so the hero and every list row agree — including
+  // skipping the Arabic definite article.
+  const initials = pickInitials(name);
   return (
     <View
       style={{

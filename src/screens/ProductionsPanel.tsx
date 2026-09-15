@@ -5,6 +5,7 @@ import { Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import type { ProductionView } from '@/src/shared/dto/credits';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // ProductionsPanel — producer's verified portfolio.
@@ -137,7 +138,7 @@ function ProductionRow({
 function formatMonthYear(iso: string, lang: 'en' | 'ar'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     month: 'short',
     year: 'numeric',
   });

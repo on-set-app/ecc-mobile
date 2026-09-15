@@ -210,8 +210,13 @@ describe('formatCalendarDay', () => {
     expect(formatCalendarDay('2026-09-12', 'en')).toBe('12 Sept');
   });
 
-  it('localizes to Arabic', () => {
-    expect(formatCalendarDay('2026-09-12', 'ar')).toContain('١٢');
+  it('localizes month names to Arabic but keeps Western digits', () => {
+    // One digit policy app-wide (see src/lib/intl-locale.ts): Arabic month
+    // names, Latin numerals, so a screen never mixes ١٢ with 12.
+    const label = formatCalendarDay('2026-09-12', 'ar');
+    expect(label).toContain('سبتمبر');
+    expect(label).toContain('12');
+    expect(label).not.toContain('١٢');
   });
 });
 

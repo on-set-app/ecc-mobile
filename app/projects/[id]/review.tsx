@@ -30,6 +30,7 @@ import {
   PROJECT_WIZARD_STEPS_TOTAL,
 } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // Wizard step 4 — Review & submit (Sprint 3).
@@ -67,7 +68,7 @@ function formatDateRange(
     const [y, m, d] = ymd.split('-').map(Number);
     if (!y || !m || !d) return ymd;
     const date = new Date(Date.UTC(y, m - 1, d));
-    return date.toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+    return date.toLocaleDateString(locale === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',

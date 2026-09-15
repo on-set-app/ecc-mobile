@@ -5,6 +5,7 @@ import { Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import type { ProducerOwnView } from '@/src/shared/dto/producer';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // ProducerTrustCard — what the platform checked about a producer.
@@ -32,7 +33,7 @@ export interface ProducerTrustCardProps {
 }
 
 function formatDate(iso: string, lang: 'en' | 'ar'): string {
-  return new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+  return new Date(iso).toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
