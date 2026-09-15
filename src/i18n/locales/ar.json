@@ -1311,6 +1311,7 @@
     "noteFromProducer": "ملاحظة من المنتج",
     "declineReasonLabel": "سبب الرفض",
     "cancellationReasonLabel": "سبب الإلغاء",
+    "shootDatesLabel": "تواريخ التصوير",
     "status": {
       "issued": "تم إرسال العرض",
       "accepted": "مؤكد",

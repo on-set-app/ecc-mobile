@@ -1230,6 +1230,7 @@
     "noteFromProducer": "Note from producer",
     "declineReasonLabel": "Decline reason",
     "cancellationReasonLabel": "Cancellation reason",
+    "shootDatesLabel": "Shoot dates",
     "status": {
       "issued": "Offer sent",
       "accepted": "Confirmed",

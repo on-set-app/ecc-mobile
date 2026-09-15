@@ -30,6 +30,8 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { formatDayRange } from '@/src/lib/calendar-days';
+import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { addShootToDeviceCalendar } from '@/src/lib/device-calendar';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -410,12 +412,46 @@ export default function BookingDetailScreen() {
             <BookingStatusBadge status={booking.status} />
           </Stack>
 
-          {/* The schedule check, at full size because this screen is where
-              the talent commits. The server only computes it on the talent's
-              read of an ISSUED offer, so it is null everywhere else and this
-              renders nothing. Accept stays enabled either way — a clash is
-              information, not a veto. */}
-          <ConflictNotice conflict={booking.conflict} />
+          {/* Q2.3 (P-07, P-33, T-22): the schedule check, at full size
+              because this screen is where the talent commits. The server
+              only computes `conflict` on the talent's read of an ISSUED
+              offer — everywhere else it is null BY DESIGN, not because the
+              check failed. `shouldShowScheduleCheck` gates the render so an
+              ACCEPTED/COMPLETED/CANCELLED booking (or a producer's read)
+              never shows the misleading "this project has not published
+              its shoot dates yet" notice for a project that plainly has.
+              Accept stays enabled either way — a clash is information, not
+              a veto. */}
+          {shouldShowScheduleCheck(booking.status, role) ? (
+            <ConflictNotice conflict={booking.conflict} />
+          ) : null}
+
+          {/* The shoot dates themselves, read straight off the role — not
+              derived from the (mostly null) conflict field. This is the
+              actual fix for "no shoot dates" reading on every booking: the
+              dates were always on booking.role.shootStart/shootEnd, the
+              screen just never showed them. */}
+          {booking.role?.shootStart ? (
+            <Surface padding={4} radiusKey="lg" variant="outlined">
+              <Stack gap={1}>
+                <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
+                  {t('bookings.shootDatesLabel').toUpperCase()}
+                </Text>
+                <Text variant="body" tone="primary" weight="500">
+                  {formatDayRange(
+                    booking.role.shootStart.slice(0, 10),
+                    (booking.role.shootEnd ?? booking.role.shootStart).slice(0, 10),
+                    lang,
+                  )}
+                </Text>
+                {booking.role.addressLine ? (
+                  <Text variant="bodySm" tone="secondary">
+                    {booking.role.addressLine}
+                  </Text>
+                ) : null}
+              </Stack>
+            </Surface>
+          ) : null}
 
           {/* Counterparty */}
           {counterparty ? (

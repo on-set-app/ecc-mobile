@@ -1,5 +1,6 @@
 import type { ConflictInfo, ConflictItem } from '../shared/dto/availability';
-import { ConflictChecks, ConflictKinds } from '../shared/enums';
+import type { BookingStatus, UserRole } from '../shared/enums';
+import { ConflictChecks, ConflictKinds, Roles } from '../shared/enums';
 import { expandRange } from './calendar-days';
 
 // =============================================================================
@@ -104,6 +105,28 @@ export function conflictSpan(item: ConflictItem): {
   single: boolean;
 } {
   return { start: item.start, end: item.end, single: item.start === item.end };
+}
+
+/**
+ * Whether the booking-detail schedule check is meaningful to show at all
+ * (Q2.3 / P-07, P-33, T-22).
+ *
+ * `BookingView.conflict` is, by contract, populated ONLY on a talent-side
+ * read of an ISSUED offer — every other combination of status/viewer is
+ * null by design, not a checking failure. The booking screen used to render
+ * `<ConflictNotice conflict={booking.conflict} />` unconditionally, so on
+ * every ACCEPTED/COMPLETED/CANCELLED booking, and on every producer-side
+ * read, `toConflictBadge` fell through to `unchecked` and showed "We could
+ * not check your schedule — this project has not published its shoot
+ * dates yet" — even when the shoot dates were right there on
+ * `booking.role.shootStart/shootEnd`. That copy is only honest at the one
+ * moment it describes: the talent deciding whether to accept an offer.
+ */
+export function shouldShowScheduleCheck(
+  status: BookingStatus,
+  viewerRole: UserRole,
+): boolean {
+  return viewerRole === Roles.TALENT && status === 'ISSUED';
 }
 
 /**

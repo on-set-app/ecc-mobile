@@ -4,6 +4,7 @@ import {
   conflictSpan,
   hasConflict,
   isSelfBlocked,
+  shouldShowScheduleCheck,
   toConflictBadge,
 } from './conflict';
 
@@ -128,6 +129,33 @@ describe('conflictSpan', () => {
       end: '2026-09-14',
       single: false,
     });
+  });
+});
+
+describe('shouldShowScheduleCheck', () => {
+  // Q2.3 (P-07, P-33, T-22): the check is only meaningful for a talent
+  // deciding whether to accept a pending offer. Everywhere else `conflict`
+  // is null by contract, not by failure, so showing the "unchecked" notice
+  // there falsely reads as "this project has no shoot dates".
+  it('shows for a talent looking at an ISSUED offer', () => {
+    expect(shouldShowScheduleCheck('ISSUED', 'TALENT')).toBe(true);
+  });
+
+  it('hides once the talent has accepted, declined, or the booking ended', () => {
+    expect(shouldShowScheduleCheck('ACCEPTED', 'TALENT')).toBe(false);
+    expect(shouldShowScheduleCheck('DECLINED', 'TALENT')).toBe(false);
+    expect(shouldShowScheduleCheck('CANCELLED', 'TALENT')).toBe(false);
+    expect(shouldShowScheduleCheck('COMPLETED', 'TALENT')).toBe(false);
+  });
+
+  it('hides for a producer at every status — the server never computes it for them', () => {
+    expect(shouldShowScheduleCheck('ISSUED', 'PRODUCER')).toBe(false);
+    expect(shouldShowScheduleCheck('ACCEPTED', 'PRODUCER')).toBe(false);
+    expect(shouldShowScheduleCheck('COMPLETED', 'PRODUCER')).toBe(false);
+  });
+
+  it('hides for an admin viewer', () => {
+    expect(shouldShowScheduleCheck('ISSUED', 'ADMIN')).toBe(false);
   });
 });
 
