@@ -254,7 +254,7 @@ function ProfileBody({
 
       {/* What the platform checked (ON-SET Phase 6). Self-hides when there
           is nothing verified to show. */}
-      <ProducerTrustCard profile={profile} lang={lang} />
+      <ProducerTrustCard profile={profile} lang={lang} audience="viewer" />
 
       {/* Productions — verified work history */}
       <ProductionsPanel

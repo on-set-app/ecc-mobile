@@ -325,7 +325,9 @@ export default function RoleDetailScreen() {
 
           {/* Renders nothing when the platform has verified nothing about
               this producer — an empty trust card reads as a finding. */}
-          {producer ? <ProducerTrustCard profile={producer} lang={lang} /> : null}
+          {producer ? (
+            <ProducerTrustCard profile={producer} lang={lang} audience="viewer" />
+          ) : null}
         </Stack>
       </ScrollView>
 

@@ -31,7 +31,9 @@ import type { ThreadView } from '@/src/shared/dto/messaging';
 import {
   type ConversationStatus,
   ConversationStatusValues,
+  Roles,
 } from '@/src/shared/enums';
+import { useSession } from '@/src/store/session';
 
 // =============================================================================
 // Messages inbox tab — Sprint 6.
@@ -98,6 +100,12 @@ export default function MessagesTab() {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
+  // The inbox is shared by both roles, so the empty state has to know who is
+  // looking — the talent copy ("when a producer shortlists you…") is wrong
+  // advice for a producer.
+  const session = useSession();
+  const isProducer =
+    session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -342,13 +350,17 @@ export default function MessagesTab() {
                 })}
               </Text>
               <Text variant="body" tone="secondary" align="center">
-                {statusFilter === 'ALL'
-                  ? t('messaging.emptyHint', {
+                {statusFilter !== 'ALL'
+                  ? t('messaging.emptyFiltered', {
+                      defaultValue: 'No conversations match this filter.',
+                    })
+                  : isProducer
+                  ? t('messaging.emptyHintProducer', {
+                      defaultValue: 'Shortlist an applicant to start a conversation.',
+                    })
+                  : t('messaging.emptyHint', {
                       defaultValue:
                         'When a producer shortlists you, the conversation lands here.',
-                    })
-                  : t('messaging.emptyFiltered', {
-                      defaultValue: 'No conversations match this filter.',
                     })}
               </Text>
             </Stack>

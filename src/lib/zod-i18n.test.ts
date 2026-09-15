@@ -155,6 +155,34 @@ describe('formatZodIssue', () => {
     expect(formatZodIssue(ageIssue, t)).toBe('AGE_MAX_AFTER_MIN');
   });
 
+  it('maps an enum mismatch (invalid_value) to invalidChoice, never the raw option list', () => {
+    const schema = z.object({ type: z.enum(['FILM', 'TV', 'COMMERCIAL']) });
+    const issue = firstIssue(() => schema.parse({ type: undefined }));
+    const t = makeT({ 'validation.type.invalidChoice': 'Pick a project type.' });
+
+    expect(issue.code).toBe('invalid_value');
+    expect(formatZodIssue(issue, t)).toBe('Pick a project type.');
+  });
+
+  it('falls back to the generic invalidChoice for an enum field with no override', () => {
+    const schema = z.object({ gender: z.enum(['MALE', 'FEMALE']) });
+    const issue = firstIssue(() => schema.parse({ gender: 'OTHER' }));
+    const t = makeT({ 'validation.generic.invalidChoice': 'Pick one of the available options' });
+
+    expect(formatZodIssue(issue, t)).toBe('Pick one of the available options');
+  });
+
+  it('rewrites the foundedYear refine instead of leaking the field name', () => {
+    const t = makeT({ 'validation.foundedYear.notFuture': "Year founded can't be in the future." });
+    const issue = {
+      code: 'custom',
+      path: ['foundedYear'],
+      message: 'foundedYear cannot be in the future',
+    } as unknown as z.ZodIssue;
+
+    expect(formatZodIssue(issue, t)).toBe("Year founded can't be in the future.");
+  });
+
   it('returns issue.message verbatim for unrecognized custom messages', () => {
     const issue = {
       code: 'custom',

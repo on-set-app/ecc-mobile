@@ -26,7 +26,8 @@ import type { ZodIssue } from 'zod';
 
 // Zod 4 issue shape (incremental fields not surfaced on the base type union).
 // Code list: 'too_small' | 'too_big' | 'invalid_format' | 'invalid_type' |
-//            'custom' | 'not_multiple_of' | 'unrecognized_keys' | ...
+//            'invalid_value' | 'custom' | 'not_multiple_of' |
+//            'unrecognized_keys' | ...
 // Discriminators we care about:
 //   too_small / too_big — `origin: 'string' | 'array' | 'number' | ...`
 //                         + `minimum` / `maximum`
@@ -61,6 +62,10 @@ function problemKey(issue: ZodIssueWithExtras): string | null {
     return 'invalidFormat';
   }
   if (code === 'invalid_type') return 'required';
+  // Zod 4 reports an enum/literal mismatch as `invalid_value`, with a raw
+  // message that spells out every allowed value ("Invalid option: expected
+  // one of \"FILM\"|\"TV\"|…"). Never show that to a user.
+  if (code === 'invalid_value') return 'invalidChoice';
   return null;
 }
 
@@ -78,6 +83,9 @@ function rewriteCustomMessage(message: string, t: TFunction): string | null {
   }
   if (message.includes('payAmountEgp') && message.includes('cleared')) {
     return t('validation.payAmount.notPaid', { defaultValue: message });
+  }
+  if (message.includes('foundedYear') && message.includes('future')) {
+    return t('validation.foundedYear.notFuture', { defaultValue: message });
   }
   return null;
 }

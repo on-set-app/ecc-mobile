@@ -22,7 +22,8 @@
     "retry": "حاول مرة أخرى",
     "errorGeneric": "حصل خطأ ما.",
     "delete": "حذف",
-    "loading": "بنحمّل…"
+    "loading": "بنحمّل…",
+    "currencyEgp": "ج.م"
   },
   "validation": {
     "generic": {
@@ -105,6 +106,12 @@
     },
     "payAmount": {
       "notPaid": "المبلغ بيتحط بس لما الدور يكون مدفوع"
+    },
+    "type": {
+      "invalidChoice": "اختار نوع المشروع."
+    },
+    "foundedYear": {
+      "notFuture": "سنة التأسيس ماينفعش تكون في المستقبل."
     }
   },
   "locale": {
@@ -137,7 +144,7 @@
       "soon": "حسابات الأطفال جاية قريب"
     },
     "agent": {
-      "title": "Agent / Client",
+      "title": "وكيل / عميل",
       "sub": "وكيل فنانين، شركة إنتاج، أو مخرج كاستنج"
     }
   },
@@ -420,7 +427,10 @@
         "paidOnTime": "الدفع في ميعاده",
         "paidOnTimeValue": "{{pct}}%",
         "paidOnTimeNone": "الإجابات لسه قليلة",
-        "selfReportedNote": "«الدفع في ميعاده» جاي من المواهب اللي اشتغلت معاك، مش مننا. وبيفضل مخفي لحد ما عدد كافي يجاوب، علشان محدش يبان مين قال إيه."
+        "selfReportedNote": "«الدفع في ميعاده» جاي من المواهب اللي اشتغلت معاك، مش مننا. وبيفضل مخفي لحد ما عدد كافي يجاوب، علشان محدش يبان مين قال إيه.",
+        "labelViewer": "عن المنتج ده",
+        "selfReportedNoteViewer": "«الدفع في ميعاده» جاي من المواهب اللي اشتغلت معاه، وإحنا مابنتحققش منه. وبيفضل مخفي لحد ما عدد كافي يجاوب، علشان محدش يبان مين قال إيه.",
+        "licenceCheckedNoNumber": "اتراجعت {{date}}"
       },
       "plan": {
         "label": "الباقة",
@@ -528,13 +538,18 @@
       "photoChange": "اضغط للتغيير",
       "voice": "العينات الصوتية",
       "voiceEmpty": "سجّل عينة لكل لهجة بتأديها.",
-      "voiceCount": "{{count}} عينة",
       "voiceNoDialects": "اختار لهجة من قسم الحرفة الأول.",
       "gallery": "المعرض",
       "gallerySummary": "الصور والفيديوهات على ملفك العام",
       "social": "حسابات التواصل",
       "socialEmpty": "اربط إنستغرام وتيك توك ويوتيوب…",
-      "socialCount": "{{count}} مرتبط"
+      "socialCount": "{{count}} مرتبط",
+      "voiceCount_zero": "مفيش عينات",
+      "voiceCount_one": "عينة واحدة",
+      "voiceCount_two": "عينتين",
+      "voiceCount_few": "{{count}} عينات",
+      "voiceCount_many": "{{count}} عينة",
+      "voiceCount_other": "{{count}} عينة"
     },
     "about": "نبذة",
     "memberSince": "عضو منذ {{year}}",
@@ -829,7 +844,12 @@
     },
     "list": {
       "noRoles": "لا توجد أدوار بعد",
-      "roleCount": "{{count}} دور"
+      "roleCount_zero": "مفيش أدوار",
+      "roleCount_one": "دور واحد",
+      "roleCount_two": "دورين",
+      "roleCount_few": "{{count}} أدوار",
+      "roleCount_many": "{{count}} دور",
+      "roleCount_other": "{{count}} دور"
     },
     "empty": {
       "title": "انشر أول مشروع",
@@ -984,7 +1004,6 @@
       "unpaidPill": "تطوعي",
       "deferredPill": "مؤجل",
       "paidPill": "{{amount}} ج.م",
-      "headcountInline": "{{count}} نفر",
       "ageInline": "{{min}}-{{max}} سنة",
       "ageInlineMinOnly": "من {{min}} سنة",
       "ageInlineMaxOnly": "حتى {{max}} سنة",
@@ -1005,7 +1024,13 @@
         "generic": "حصلت مشكلة. حاول تاني.",
         "notFound": "الدور ده مش موجود.",
         "notEditable": "مش هتقدر تعدّله دلوقتي."
-      }
+      },
+      "headcountInline_zero": "مفيش أفراد",
+      "headcountInline_one": "فرد واحد",
+      "headcountInline_two": "فردين",
+      "headcountInline_few": "{{count}} أفراد",
+      "headcountInline_many": "{{count}} فرد",
+      "headcountInline_other": "{{count}} فرد"
     },
     "cover": {
       "label": "صورة الغلاف",
@@ -1333,7 +1358,8 @@
     "errors": {
       "load": "تعذّر تحميل الإشعارات.",
       "markAllFailed": "تعذّر تعليم الكل كمقروء."
-    }
+    },
+    "emptyHintProducer": "كل تحديثات مشاريعك والمتقدمين والحجوزات هتلاقيها هنا."
   },
   "messaging": {
     "title": "الرسائل",
@@ -1406,7 +1432,8 @@
     "quickAction": {
       "requestTape": "اطلب سيلف تيب",
       "sendOffer": "ابعت عرض"
-    }
+    },
+    "emptyHintProducer": "ضيف متقدّم للقائمة المختصرة عشان تبدأ محادثة."
   },
   "discover": {
     "title": "استكشف",

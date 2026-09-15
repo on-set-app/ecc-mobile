@@ -18,7 +18,8 @@
     "retry": "Try again",
     "errorGeneric": "Something went wrong.",
     "delete": "Delete",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "currencyEgp": "EGP"
   },
   "validation": {
     "generic": {
@@ -101,6 +102,12 @@
     },
     "payAmount": {
       "notPaid": "Pay amount only applies when role is paid"
+    },
+    "type": {
+      "invalidChoice": "Pick a project type."
+    },
+    "foundedYear": {
+      "notFuture": "Year founded can't be in the future."
     }
   },
   "locale": {
@@ -408,7 +415,10 @@
         "paidOnTime": "Paid on time",
         "paidOnTimeValue": "{{pct}}%",
         "paidOnTimeNone": "Not enough answers yet",
-        "selfReportedNote": "Paid-on-time comes from talent you've worked with, not from us. It stays hidden until enough people have answered for no single answer to be identifiable."
+        "selfReportedNote": "Paid-on-time comes from talent you've worked with, not from us. It stays hidden until enough people have answered for no single answer to be identifiable.",
+        "labelViewer": "About this producer",
+        "selfReportedNoteViewer": "Paid-on-time is reported by talent who worked with them, not verified by us. It stays hidden until enough people have answered for no single answer to be identifiable.",
+        "licenceCheckedNoNumber": "Checked {{date}}"
       },
       "plan": {
         "label": "Plan",
@@ -512,13 +522,14 @@
       "photoChange": "Tap to change",
       "voice": "Voice samples",
       "voiceEmpty": "Add a sample for each dialect you perform.",
-      "voiceCount": "{{count}} sample(s)",
       "voiceNoDialects": "Pick at least one dialect under Craft first.",
       "gallery": "Gallery",
       "gallerySummary": "Photos and videos on your public profile",
       "social": "Social links",
       "socialEmpty": "Link Instagram, TikTok, YouTube…",
-      "socialCount": "{{count}} linked"
+      "socialCount": "{{count}} linked",
+      "voiceCount_one": "{{count}} sample",
+      "voiceCount_other": "{{count}} samples"
     },
     "about": "About",
     "memberSince": "Member since {{year}}",
@@ -795,7 +806,8 @@
     },
     "list": {
       "noRoles": "No roles yet",
-      "roleCount": "{{count}} role(s)"
+      "roleCount_one": "{{count}} role",
+      "roleCount_other": "{{count}} roles"
     },
     "empty": {
       "title": "Post your first project",
@@ -815,7 +827,7 @@
       "subtitle": "You can refine this anytime before submitting.",
       "stepLabel": "Step {{current}} of {{total}}",
       "titleLabel": "Project title",
-      "titlePlaceholder": "مثال: مسلسل رمضان ٢٠٢٧",
+      "titlePlaceholder": "e.g. Ramadan series 2027",
       "typeLabel": "Project type",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Brief description, concept, shooting style…",
@@ -950,7 +962,6 @@
       "unpaidPill": "Volunteer",
       "deferredPill": "Deferred",
       "paidPill": "{{amount}} EGP",
-      "headcountInline": "{{count}} people",
       "ageInline": "{{min}}-{{max}} yrs",
       "ageInlineMinOnly": "{{min}}+ yrs",
       "ageInlineMaxOnly": "up to {{max}} yrs",
@@ -971,7 +982,9 @@
         "generic": "Something went wrong. Try again.",
         "notFound": "This role no longer exists.",
         "notEditable": "You can't edit this right now."
-      }
+      },
+      "headcountInline_one": "{{count}} person",
+      "headcountInline_other": "{{count}} people"
     },
     "cover": {
       "label": "Cover image",
@@ -1264,7 +1277,8 @@
     "errors": {
       "load": "Couldn't load notifications.",
       "markAllFailed": "Couldn't mark all as read."
-    }
+    },
+    "emptyHintProducer": "Updates on your projects, applicants and bookings will show up here."
   },
   "messaging": {
     "title": "Messages",
@@ -1337,7 +1351,8 @@
     "quickAction": {
       "requestTape": "Ask for a self-tape",
       "sendOffer": "Send an offer"
-    }
+    },
+    "emptyHintProducer": "Shortlist an applicant to start a conversation."
   },
   "discover": {
     "title": "Discover",

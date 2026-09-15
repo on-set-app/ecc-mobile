@@ -600,7 +600,7 @@ export default function RoleBuilderScreen() {
               {form.payStatus === 'PAID' ? (
                 <Input
                   label={t('projects.role.payAmountLabel')}
-                  prefix="ج.م"
+                  prefix={t('common.currencyEgp')}
                   value={form.payAmountEgp}
                   onChangeText={(v) =>
                     setField('payAmountEgp', v.replace(/[^\d]/g, '').slice(0, 8))

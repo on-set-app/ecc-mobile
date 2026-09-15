@@ -94,7 +94,10 @@ export default function NewProjectScreen() {
       issues.push(...formatZodIssues(parsed.error.issues, t));
     }
     if (issues.length > 0) {
-      toast.showErrors(issues);
+      // The manual checks above and the schema can both object to the same
+      // field (an unpicked type fails `!form.type` and Zod's enum), so
+      // de-duplicate before the toast stack renders one reason twice.
+      toast.showErrors([...new Set(issues)]);
       return;
     }
     if (!parsed.success) return; // for tsc — guarded above

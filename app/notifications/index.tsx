@@ -28,6 +28,8 @@ import {
   markNotificationAsRead,
 } from '@/src/lib/notification-client';
 import type { NotificationView } from '@/src/shared/dto/notification';
+import { Roles } from '@/src/shared/enums';
+import { useSession } from '@/src/store/session';
 
 // =============================================================================
 // Notifications screen — Sprint 5.
@@ -52,6 +54,11 @@ export default function NotificationsScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
+  // One merged feed for both roles, so the empty state has to know who is
+  // looking — "your applications" is talent wording.
+  const session = useSession();
+  const isProducer =
+    session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -252,10 +259,15 @@ export default function NotificationsScreen() {
                     })}
                   </Text>
                   <Text variant="body" tone="secondary" align="center">
-                    {t('notifications.emptyHint', {
-                      defaultValue:
-                        'Updates on your applications and bookings will show up here.',
-                    })}
+                    {isProducer
+                      ? t('notifications.emptyHintProducer', {
+                          defaultValue:
+                            'Updates on your projects, applicants and bookings will show up here.',
+                        })
+                      : t('notifications.emptyHint', {
+                          defaultValue:
+                            'Updates on your applications and bookings will show up here.',
+                        })}
                   </Text>
                 </Stack>
               </Surface>

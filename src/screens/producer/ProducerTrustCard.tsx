@@ -7,21 +7,28 @@ import { space } from '@/src/design/tokens';
 import type { ProducerOwnView } from '@/src/shared/dto/producer';
 
 // =============================================================================
-// ProducerTrustCard — what the platform checked, shown to the producer.
+// ProducerTrustCard — what the platform checked about a producer.
 // -----------------------------------------------------------------------------
-// The same facts a talent sees on the public profile, so a producer can tell
-// how they look before deciding whether to fix anything. That symmetry is
-// the point: a trust surface a producer cannot inspect is one they cannot
-// correct.
+// The same facts in both directions, so a producer can tell how they look
+// before deciding whether to fix anything. That symmetry is the point: a
+// trust surface a producer cannot inspect is one they cannot correct.
+//
+// `audience` picks whose side the copy speaks from. 'owner' is the producer
+// looking at their own card ("What talent sees", "talent you've worked
+// with"); 'viewer' is a talent reading it on a public profile or a role
+// screen, where that wording describes the wrong person.
 //
 // paidOnTimePct is TALENT-REPORTED, not verified, and null below the minimum
 // sample. The copy says both. Rendering 0% for "nobody has answered yet"
 // would be a fabricated accusation.
 // =============================================================================
 
+export type TrustCardAudience = 'owner' | 'viewer';
+
 export interface ProducerTrustCardProps {
   profile: ProducerOwnView;
   lang: 'en' | 'ar';
+  audience?: TrustCardAudience;
 }
 
 function formatDate(iso: string, lang: 'en' | 'ar'): string {
@@ -32,9 +39,14 @@ function formatDate(iso: string, lang: 'en' | 'ar'): string {
   });
 }
 
-export function ProducerTrustCard({ profile, lang }: ProducerTrustCardProps) {
+export function ProducerTrustCard({
+  profile,
+  lang,
+  audience = 'owner',
+}: ProducerTrustCardProps) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
+  const isOwner = audience === 'owner';
 
   const rows: { key: string; label: string; value: string; muted?: boolean }[] = [];
 
@@ -48,8 +60,15 @@ export function ProducerTrustCard({ profile, lang }: ProducerTrustCardProps) {
             date: formatDate(profile.verifiedAt, lang),
           })
         : profile.referenceNumber
-      : t('profile.producer.trust.licenceNone'),
-    muted: !profile.referenceNumber,
+      : // Verified with no reference number on file: say it was checked
+        // rather than "Not recorded", which contradicts the Verified badge
+        // the same producer carries everywhere else.
+        profile.verifiedAt
+        ? t('profile.producer.trust.licenceCheckedNoNumber', {
+            date: formatDate(profile.verifiedAt, lang),
+          })
+        : t('profile.producer.trust.licenceNone'),
+    muted: !profile.referenceNumber && !profile.verifiedAt,
   });
 
   rows.push({
@@ -72,7 +91,11 @@ export function ProducerTrustCard({ profile, lang }: ProducerTrustCardProps) {
     <Surface padding={4} radiusKey="lg" variant="outlined">
       <Stack gap={3}>
         <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-          {t('profile.producer.trust.label').toUpperCase()}
+          {t(
+            isOwner
+              ? 'profile.producer.trust.label'
+              : 'profile.producer.trust.labelViewer',
+          ).toUpperCase()}
         </Text>
         <Stack gap={3}>
           {rows.map((row) => (
@@ -104,7 +127,11 @@ export function ProducerTrustCard({ profile, lang }: ProducerTrustCardProps) {
           ))}
         </Stack>
         <Text variant="caption" tone="tertiary" style={{ color: theme.text.tertiary }}>
-          {t('profile.producer.trust.selfReportedNote')}
+          {t(
+            isOwner
+              ? 'profile.producer.trust.selfReportedNote'
+              : 'profile.producer.trust.selfReportedNoteViewer',
+          )}
         </Text>
       </Stack>
     </Surface>
