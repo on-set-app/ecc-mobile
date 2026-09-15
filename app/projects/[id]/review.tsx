@@ -17,6 +17,7 @@ import {
   Stack,
   Surface,
   Text,
+  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -24,6 +25,7 @@ import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { getProject, submitProject } from '@/src/lib/project-client';
+import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   PROJECT_WIZARD_STEPS,
@@ -90,14 +92,23 @@ export default function ReviewScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [submitting, setSubmitting] = useState(false);
+  // Q2.2 (P-17): the review step is the last stop before Submit — show the
+  // verification requirement here too, not only as a post-refusal toast.
+  // `null` = unknown yet (still loading / fetch failed) and renders nothing.
+  const [verified, setVerified] = useState<boolean | null>(null);
   const hasLoadedRef = useRef(false);
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   const refresh = useCallback(async () => {
     if (!id) return;
     try {
-      const project = await getProject(id);
+      const [project, profile] = await Promise.all([
+        getProject(id),
+        getOwnProducerProfile().catch(() => null),
+      ]);
       setLoad({ status: 'ready', project });
+      if (profile) setVerified(profile.verified);
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -128,8 +139,21 @@ export default function ReviewScreen() {
         // Map known server-side error codes to localized copy. Unknown codes
         // fall through to the generic submit error.
         if (err.code === 'PRODUCER_NOT_VERIFIED') {
-          toast.showError(t('projects.review.errors.notVerified'), {
-            id: 'submit-not-verified',
+          // Q2.2 (P-17): a toast alone left the producer stuck on this
+          // screen with no path forward. Offer the CTA to /verify-producer
+          // right in the refusal.
+          setVerified(false);
+          confirmSheet.show({
+            title: t('projects.verifyBanner.title'),
+            message: t('projects.review.errors.notVerified'),
+            cancelLabel: t('common.cancel'),
+            actions: [
+              {
+                label: t('projects.review.errors.notVerifiedCta'),
+                variant: 'primary',
+                onPress: () => router.push('/verify-producer' as never),
+              },
+            ],
           });
         } else if (err.code === 'PROJECT_INVALID_TRANSITION') {
           toast.showError(t('projects.review.errors.alreadySubmitted'), {
@@ -148,7 +172,7 @@ export default function ReviewScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [id, load, router, submitting, t, toast]);
+  }, [confirmSheet, id, load, router, submitting, t, toast]);
 
   if (load.status === 'loading') {
     return (
@@ -301,6 +325,32 @@ export default function ReviewScreen() {
               </Stack>
             )}
           </ReviewSection>
+
+          {/* Q2.2 (P-17): say up front, before the tap, that Submit will be
+              refused until the account is verified. */}
+          {verified === false ? (
+            <Pressable
+              onPress={() => router.push('/verify-producer' as never)}
+              accessibilityRole="button"
+              accessibilityLabel={t('projects.verifyBanner.cta')}
+            >
+              <Surface padding={4} radiusKey="lg" variant="outlined">
+                <Stack gap={1}>
+                  <Text variant="body" tone="primary" weight="600">
+                    {t('projects.verifyBanner.title')}
+                  </Text>
+                  <Text variant="caption" tone="secondary">
+                    {t('projects.verifyBanner.body')}
+                  </Text>
+                  <View style={{ paddingTop: space[2] }}>
+                    <Text variant="label" tone="accent" weight="700">
+                      {t('projects.verifyBanner.cta')}
+                    </Text>
+                  </View>
+                </Stack>
+              </Surface>
+            </Pressable>
+          ) : null}
 
           {/* CTA */}
           <Button

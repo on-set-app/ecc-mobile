@@ -27,6 +27,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { parseCloseBlockers, unnamedBlockerCount } from '@/src/lib/close-blockers';
+import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
   closeProject,
   listOwnProjects,
@@ -95,6 +96,7 @@ export default function ProjectsTab() {
       <ProjectsList
         onCreate={onCreate}
         onOpen={(id) => router.push({ pathname: '/projects/[id]', params: { id } } as never)}
+        onVerify={() => router.push('/verify-producer' as never)}
         accent={theme.accent}
       />
       {/* Sprint 6 polish: persistent accent FAB anchored to the trailing
@@ -151,10 +153,12 @@ function NewProjectFab({ onPress }: { onPress: () => void }) {
 function ProjectsList({
   onCreate,
   onOpen,
+  onVerify,
   accent,
 }: {
   onCreate: () => void;
   onOpen: (id: string) => void;
+  onVerify: () => void;
   accent: string;
 }) {
   const { t } = useTranslation();
@@ -165,6 +169,11 @@ function ProjectsList({
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
   const [closingId, setClosingId] = useState<string | null>(null);
   const [stats, setStats] = useState<StatsIndex | null>(null);
+  // Q2.2 (P-17): whether the producer's own account is verified yet. Kept
+  // separate from `load` — a failure to fetch it must not block the list,
+  // and `null` (still loading / unknown) intentionally renders no banner
+  // rather than flashing an incorrect "verify" prompt.
+  const [verified, setVerified] = useState<boolean | null>(null);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -172,12 +181,14 @@ function ProjectsList({
       // Counts are decoration on a list that must render without them. The
       // list is awaited; the stats settle alongside and a failure there
       // leaves the cards countless rather than taking the screen down.
-      const [projects, statRows] = await Promise.all([
+      const [projects, statRows, profile] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
+        getOwnProducerProfile().catch(() => null),
       ]);
       setLoad({ status: 'ready', projects });
       if (statRows) setStats(indexStats(statRows));
+      if (profile) setVerified(profile.verified);
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -316,6 +327,13 @@ function ProjectsList({
           </View>
         </View>
 
+        {/* Q2.2 (P-17): say up front that verification gates publishing,
+            before a producer walks the whole wizard and gets refused at
+            Submit. Only rendered once we know for sure the account is
+            unverified (verified === false), never during the initial
+            fetch. */}
+        {verified === false ? <VerifyBanner onPress={onVerify} /> : null}
+
         {load.projects.length === 0 ? (
           <EmptyState onCreate={onCreate} />
         ) : (
@@ -350,6 +368,37 @@ function ProjectsList({
         )}
       </Stack>
     </ScrollView>
+  );
+}
+
+// Q2.2 (P-17): unverified producers previously discovered the verification
+// requirement only after walking the full 4-step wizard and getting a 403
+// at Submit. This banner says it up front, on the tab they land on first.
+function VerifyBanner({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t('projects.verifyBanner.cta')}
+    >
+      <Surface padding={4} radiusKey="lg" variant="outlined">
+        <Stack gap={1}>
+          <Text variant="body" tone="primary" weight="600">
+            {t('projects.verifyBanner.title')}
+          </Text>
+          <Text variant="caption" tone="secondary">
+            {t('projects.verifyBanner.body')}
+          </Text>
+          <View style={{ paddingTop: space[2] }}>
+            <Text variant="label" tone="accent" weight="700" style={{ color: theme.accent }}>
+              {t('projects.verifyBanner.cta')}
+            </Text>
+          </View>
+        </Stack>
+      </Surface>
+    </Pressable>
   );
 }
 

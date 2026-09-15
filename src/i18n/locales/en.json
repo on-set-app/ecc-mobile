@@ -813,6 +813,11 @@
       "title": "Post your first project",
       "subtitle": "Talent finds work through the projects you publish here."
     },
+    "verifyBanner": {
+      "title": "Verify your account to publish",
+      "body": "Casting calls only go live after our team verifies your producer account.",
+      "cta": "Verify your account"
+    },
     "errors": {
       "title": "Could not load",
       "load": "We couldn't load your projects.",
@@ -1031,6 +1036,7 @@
         "submit": "Couldn't submit your project. Try again.",
         "minOneRole": "Add at least one role before submitting.",
         "notVerified": "Your producer account isn't verified yet.",
+        "notVerifiedCta": "Verify your account",
         "alreadySubmitted": "This project has already been submitted.",
         "missingDates": "Set shoot dates before submitting."
       }
