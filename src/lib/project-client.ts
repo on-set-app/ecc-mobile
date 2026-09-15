@@ -57,6 +57,21 @@ export function updateProject(id: string, input: UpdateProjectInput): Promise<Pr
 }
 
 /**
+ * Q2.7 (P-24) — discard a draft for good.
+ *
+ * The server only allows it while the project is DRAFT or REJECTED: once a
+ * call has been published, talent have seen it and may have applied, so the
+ * way out is Close, not Delete. Anything else comes back 409
+ * PROJECT_NOT_EDITABLE, which the caller should render as "this call is
+ * live — close it instead" rather than a generic failure.
+ *
+ * Resolves with nothing (204).
+ */
+export function deleteProject(id: string): Promise<void> {
+  return apiRequest<void>(`/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/**
  * Submit a DRAFT project for moderation. Server-side guards: producer must
  * be verified, project must have ≥1 role, status must be DRAFT.
  *

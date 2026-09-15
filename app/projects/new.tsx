@@ -1,7 +1,8 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -22,7 +23,8 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { createProject } from '@/src/lib/project-client';
+import { isEgyptGovernorate } from '@/src/lib/governorates';
+import { createProject, getProject, updateProject } from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -32,6 +34,13 @@ import { ProjectTypeValues, type ProjectType } from '@/src/shared/enums';
 import { EgyptGovernorates, MajorCities, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 
 // =============================================================================
+// Q2.7 (P-03): this screen is step 1 of the wizard AND the edit form for a
+// project's identity. Passing `?id=` loads that project, prefills, and PATCHes
+// instead of creating — which is what makes step 2's location tappable.
+// Before this, step 2 told the producer to "discard this draft and start a new
+// project" to change a city, because routing back here would have minted a
+// second orphaned DRAFT.
+//
 // New project — Sprint 1 = step 1 only (Identity). Saves a DRAFT and routes
 // the producer to /projects/[id] where they can continue editing or come
 // back to add roles in Sprint 2.
@@ -72,11 +81,58 @@ function NewProjectScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const editingId = typeof id === 'string' && id.length > 0 ? id : null;
 
   const [form, setForm] = useState<FormState>(INITIAL);
   const [showAllGovernorates, setShowAllGovernorates] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Only an edit has anything to wait for; a fresh project renders at once.
+  const [prefilling, setPrefilling] = useState(editingId !== null);
   const toast = useToast();
+
+  useEffect(() => {
+    if (!editingId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const project = await getProject(editingId);
+        if (cancelled) return;
+        setForm({
+          title: project.title,
+          type: project.type,
+          description: project.description,
+          // A governorate stored before the taxonomy landed (or by an older
+          // client) would not match any chip. Dropping it to null makes the
+          // producer re-pick rather than silently PATCHing a value the
+          // server now rejects.
+          governorate: isEgyptGovernorate(project.governorate)
+            ? project.governorate
+            : null,
+          city: project.city,
+        });
+        // A city outside the popular four means the chip row has to be
+        // expanded or the producer's own governorate is invisible.
+        if (!POPULAR_GOVERNORATES.includes(project.governorate as EgyptGovernorate)) {
+          setShowAllGovernorates(true);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        toast.showServerError(
+          err instanceof ApiError ? err.message : t('projects.errors.load'),
+        );
+        safeBack(router, '/(tabs)/projects');
+      } finally {
+        if (!cancelled) setPrefilling(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Load once per project id; `toast`/`router`/`t` are stable enough that
+    // re-running on their identity would refetch and clobber a mid-edit form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId]);
 
   const onSubmit = async () => {
     // Collect every issue at once so the toast stack can surface all of them
@@ -104,6 +160,14 @@ function NewProjectScreen() {
     if (!parsed.success) return; // for tsc — guarded above
     setSubmitting(true);
     try {
+      if (editingId) {
+        await updateProject(editingId, parsed.data);
+        // Back to whatever sent us here — step 2 in the wizard case. That
+        // screen refetches on focus, so the location it shows is the one
+        // just saved.
+        safeBack(router, `/projects/${editingId}/logistics`);
+        return;
+      }
       const created = await createProject(parsed.data);
       // Step 1 → Step 2 (Logistics). The detail view ([id]/index.tsx) is no
       // longer the wizard exit; it's the read view + DRAFT re-entry hub.
@@ -128,7 +192,12 @@ function NewProjectScreen() {
           {/* Cancel (not back) — abandons the wizard, so the visible label
               and the a11y label both say Cancel. */}
           <Pressable
-            onPress={() => safeBack(router, '/(tabs)/projects')}
+            onPress={() =>
+              safeBack(
+                router,
+                editingId ? `/projects/${editingId}/logistics` : '/(tabs)/projects',
+              )
+            }
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel={t('common.cancel')}
@@ -137,13 +206,24 @@ function NewProjectScreen() {
               {t('common.cancel')}
             </Text>
           </Pressable>
-          <Text variant="caption" tone="tertiary">
-            {t('projects.new.stepLabel', { current: 1, total: STEPS_TOTAL })}
-          </Text>
+          {/* Editing an existing project's identity is not "step 1 of 4" —
+              the producer came sideways from step 2, not forward through the
+              wizard, and a progress bar that reads 1/4 would suggest they
+              had lost the work behind them. */}
+          {editingId ? null : (
+            <Text variant="caption" tone="tertiary">
+              {t('projects.new.stepLabel', { current: 1, total: STEPS_TOTAL })}
+            </Text>
+          )}
         </View>
-        <ProgressBar value={1} max={STEPS_TOTAL} />
+        {editingId ? null : <ProgressBar value={1} max={STEPS_TOTAL} />}
       </View>
 
+      {prefilling ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={theme.accent} />
+        </View>
+      ) : (
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -160,10 +240,10 @@ function NewProjectScreen() {
           <Stack gap={6}>
             <Stack gap={2}>
               <Text variant="display" tone="primary">
-                {t('projects.new.title')}
+                {editingId ? t('projects.new.editTitle') : t('projects.new.title')}
               </Text>
               <Text variant="body" tone="secondary">
-                {t('projects.new.subtitle')}
+                {editingId ? t('projects.new.editSubtitle') : t('projects.new.subtitle')}
               </Text>
             </Stack>
 
@@ -243,14 +323,20 @@ function NewProjectScreen() {
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
+      )}
 
       <View style={{ paddingHorizontal: space[5], paddingBottom: space[6], paddingTop: space[3] }}>
         <Button
-          label={t('projects.new.saveAndContinue')}
+          label={
+            editingId
+              ? t('projects.new.saveChanges')
+              : t('projects.new.saveAndContinue')
+          }
           variant="primary"
           size="lg"
           fullWidth
           loading={submitting}
+          disabled={prefilling}
           onPress={onSubmit}
         />
       </View>

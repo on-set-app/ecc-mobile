@@ -12,6 +12,8 @@ export const PROJECT_ERROR_CODES = {
   NothingToReopen: 'PROJECT_NOTHING_TO_REOPEN',
   InvalidTransition: 'PROJECT_INVALID_TRANSITION',
   HasLiveBookings: 'PROJECT_HAS_LIVE_BOOKINGS',
+  /** DELETE /projects/:id on anything past DRAFT/REJECTED. */
+  NotEditable: 'PROJECT_NOT_EDITABLE',
 } as const satisfies Record<string, string>;
 
 export type ProjectErrorCode =

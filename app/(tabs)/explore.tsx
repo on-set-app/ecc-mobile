@@ -310,41 +310,60 @@ export default function SearchScreen() {
    * Optimistic bookmark toggle. The list repaints before the request lands
    * — a bookmark that waits on a round-trip feels broken — and reverts with
    * a toast if the server disagrees.
+   *
+   * Q2.7 (T-33): on the Drafts tab an unsave REMOVES the card instead of
+   * flipping its bookmark. The Drafts tab is the list of saved roles, so a
+   * card that stays put under a decremented badge reads as a failed tap.
+   * The row is put back at the index it came from if the server refuses —
+   * appending it would silently reorder the list.
    */
   const onToggleSave = useCallback(
     async (role: DiscoverRoleView) => {
       const next = !role.savedByMe;
+      const removeFromList = !next && tab === 'drafts';
+      let removedAt = -1;
+
       setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? 1 : -1))));
-      setLoad((prev) =>
-        prev.status === 'ready'
-          ? {
-              ...prev,
-              items: prev.items.map((i) =>
-                i.id === role.id ? { ...i, savedByMe: next } : i,
-              ),
-            }
-          : prev,
-      );
+      setLoad((prev) => {
+        if (prev.status !== 'ready') return prev;
+        if (removeFromList) {
+          removedAt = prev.items.findIndex((i) => i.id === role.id);
+          return { ...prev, items: prev.items.filter((i) => i.id !== role.id) };
+        }
+        return {
+          ...prev,
+          items: prev.items.map((i) =>
+            i.id === role.id ? { ...i, savedByMe: next } : i,
+          ),
+        };
+      });
+
       try {
         await (next ? saveRole(role.id) : unsaveRole(role.id));
+        if (removeFromList) toast.showSuccess(t('search.saved.removed'));
       } catch (err) {
         setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? -1 : 1))));
-        setLoad((prev) =>
-          prev.status === 'ready'
-            ? {
-                ...prev,
-                items: prev.items.map((i) =>
-                  i.id === role.id ? { ...i, savedByMe: !next } : i,
-                ),
-              }
-            : prev,
-        );
+        setLoad((prev) => {
+          if (prev.status !== 'ready') return prev;
+          if (removeFromList) {
+            if (prev.items.some((i) => i.id === role.id)) return prev;
+            const items = [...prev.items];
+            items.splice(removedAt < 0 ? items.length : removedAt, 0, role);
+            return { ...prev, items };
+          }
+          return {
+            ...prev,
+            items: prev.items.map((i) =>
+              i.id === role.id ? { ...i, savedByMe: !next } : i,
+            ),
+          };
+        });
         toast.showError(
           err instanceof ApiError ? err.message : t('search.saved.error'),
         );
       }
     },
-    [toast, t],
+    [tab, toast, t],
   );
 
   const renderRow = useCallback(

@@ -840,6 +840,9 @@
       "governorateLabel": "Governorate",
       "cityLabel": "City",
       "saveAndContinue": "Save draft & continue",
+      "saveChanges": "Save changes",
+      "editTitle": "Project details",
+      "editSubtitle": "Change the title, type, description or location. The rest of the call stays as it is.",
       "errors": {
         "type": "Pick a project type.",
         "location": "Pick a governorate and city.",
@@ -857,7 +860,7 @@
       "endBeforeStart": "End date is before start. We'll flag this on save.",
       "locationHeader": "Location",
       "changeLocation": "Change",
-      "locationLockedHint": "Location is set on the identity step. If you need to change it, discard this draft and start a new project.",
+      "locationEditHint": "Tap to change the governorate or city.",
       "saveAndContinue": "Save & continue",
       "dateFormatHint": "Format YYYY-MM-DD",
       "errors": {
@@ -1021,6 +1024,17 @@
       "draftReentry": {
         "editLogistics": "Edit shoot dates",
         "manageRoles": "Manage roles"
+      },
+      "deleteDraft": {
+        "cta": "Delete draft",
+        "confirmTitle": "Delete this draft?",
+        "confirmMessage": "\u201c{{title}}\u201d and everything in it will be gone for good. This can't be undone.",
+        "confirmCta": "Delete draft",
+        "done": "Draft deleted.",
+        "errors": {
+          "notDraft": "This call is already live, so it can't be deleted. Close it instead.",
+          "generic": "Couldn't delete the draft. Try again."
+        }
       }
     },
     "review": {
@@ -1925,6 +1939,7 @@
       "remove": "Remove from drafts",
       "saveCta": "Save",
       "savedCta": "Saved",
+      "removed": "Removed from drafts.",
       "error": "Could not update your drafts. Try again."
     },
     "truncated": "That's the end of your best matches. Switch to Newest to see older calls.",

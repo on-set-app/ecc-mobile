@@ -19,12 +19,20 @@ import {
   Surface,
   Tag,
   Text,
+  useConfirmSheet,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
-import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
+import {
+  deleteProject,
+  getProject,
+  getProjectStats,
+  markApplicationsSeen,
+  PROJECT_ERROR_CODES,
+} from '@/src/lib/project-client';
 import { emptyStats } from '@/src/lib/project-stats';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -93,7 +101,10 @@ function ProjectDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [stats, setStats] = useState<ProjectStats | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const hasLoadedRef = useRef(false);
+  const confirmSheet = useConfirmSheet();
+  const toast = useToast();
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -135,6 +146,51 @@ function ProjectDetailScreen() {
     },
     [id, router],
   );
+
+  // Q2.7 (P-24): drafts had no way out. They piled up — the seeded producer
+  // carried four identical "Smoke — dateless" drafts — and step 2 told the
+  // producer to "discard this draft" to change a city, an instruction the app
+  // could not carry out. Delete is confirmed (nothing here is recoverable)
+  // and then leaves the screen; the projects tab refetches on focus, so the
+  // card is gone by the time the producer sees the list.
+  const onDeleteDraft = (projectId: string, title: string) => {
+    confirmSheet.show({
+      title: t('projects.detail.deleteDraft.confirmTitle'),
+      message: t('projects.detail.deleteDraft.confirmMessage', { title }),
+      actions: [
+        {
+          label: t('projects.detail.deleteDraft.confirmCta'),
+          variant: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setDeleting(true);
+              try {
+                await deleteProject(projectId);
+                toast.showSuccess(t('projects.detail.deleteDraft.done'));
+                router.replace('/(tabs)/projects' as never);
+              } catch (err) {
+                // The one refusal worth naming: the call went live between
+                // this screen loading and the tap. Delete is not the move
+                // for a published call — Close is.
+                if (
+                  err instanceof ApiError &&
+                  err.code === PROJECT_ERROR_CODES.NotEditable
+                ) {
+                  toast.showError(t('projects.detail.deleteDraft.errors.notDraft'));
+                } else if (err instanceof ApiError) {
+                  toast.showServerError(err.message);
+                } else {
+                  toast.showError(t('projects.detail.deleteDraft.errors.generic'));
+                }
+                setDeleting(false);
+              }
+            })();
+          },
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
 
   if (load.status === 'loading') {
     return (
@@ -433,6 +489,22 @@ function ProjectDetailScreen() {
                 </Stack>
               </Stack>
             </Surface>
+          ) : null}
+
+          {/* Q2.7 (P-24): the way out of a draft. Ghost, below the wizard
+              card and above the roles, so it reads as the last resort it is
+              rather than competing with Submit. REJECTED is offered the same
+              exit — the server allows it, and a rejected call the producer
+              has given up on is exactly the thing that piles up. */}
+          {project.status === 'DRAFT' || project.status === 'REJECTED' ? (
+            <Button
+              label={t('projects.detail.deleteDraft.cta')}
+              variant="ghost"
+              size="md"
+              fullWidth
+              loading={deleting}
+              onPress={() => onDeleteDraft(project.id, project.title)}
+            />
           ) : null}
 
           {/* ROLES — rich rows + empty state. */}

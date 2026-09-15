@@ -277,10 +277,11 @@ function LogisticsScreen() {
               />
             </Stack>
 
-            {/* Location section — read-only. The "Change" affordance was
-                cut for Sprint 2: routing back to /projects/new would create
-                an orphaned DRAFT (the new screen always creates, never
-                edits). A dedicated edit-identity flow lands in Sprint 4. */}
+            {/* Q2.7 (P-03): the location row is a way back to step 1, not a
+                dead end. It used to be read-only under "discard this draft
+                and start a new project" — the only instruction the app could
+                not carry out. /projects/new now takes an `id` and edits in
+                place, so the row is simply tappable. */}
             <Stack gap={3}>
               <Text
                 variant="caption"
@@ -290,13 +291,33 @@ function LogisticsScreen() {
               >
                 {t('projects.logistics.locationHeader').toUpperCase()}
               </Text>
-              <Surface padding={4} radiusKey="md" variant="outlined">
-                <Text variant="body" tone="primary" weight="500">
-                  {locationLabel}
-                </Text>
-              </Surface>
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: '/projects/new', params: { id } } as never)
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`${t('projects.logistics.locationHeader')}: ${locationLabel}. ${t('projects.logistics.changeLocation')}`}
+              >
+                <Surface padding={4} radiusKey="md" variant="outlined">
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: space[3],
+                    }}
+                  >
+                    <Text variant="body" tone="primary" weight="500" style={{ flexShrink: 1 }}>
+                      {locationLabel}
+                    </Text>
+                    <Text variant="label" tone="accent" weight="600">
+                      {t('projects.logistics.changeLocation')}
+                    </Text>
+                  </View>
+                </Surface>
+              </Pressable>
               <Text variant="caption" tone="tertiary">
-                {t('projects.logistics.locationLockedHint')}
+                {t('projects.logistics.locationEditHint')}
               </Text>
             </Stack>
           </Stack>
