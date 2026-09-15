@@ -412,7 +412,7 @@
       },
       "plan": {
         "label": "Plan",
-        "name": "ECC Pro",
+        "name": "ON-SET Pro",
         "previewTag": "Preview",
         "price": "{{amount}} EGP / month",
         "priceUnset": "Pricing isn't final yet.",
@@ -531,15 +531,15 @@
     "credits": {
       "title": "Credits",
       "totalCount": "{{count}}",
-      "empty": "No credits yet — first ECC booking will appear here.",
+      "empty": "No credits yet — first ON-SET booking will appear here.",
       "showAll": "Show all {{count}}",
       "showAllA11y": "Show all credits",
       "viewProducer": "View {{company}}"
     },
     "productions": {
       "title": "Productions",
-      "totalCount": "{{count}} through ECC",
-      "empty": "New on ECC — no productions yet.",
+      "totalCount": "{{count}} through ON-SET",
+      "empty": "New on ON-SET — no productions yet.",
       "talentCount_one": "{{count}} talent booked",
       "talentCount_other": "{{count}} talents booked"
     },
@@ -1341,13 +1341,13 @@
   },
   "discover": {
     "title": "Discover",
-    "subtitle": "Browse talents on ECC.",
+    "subtitle": "Browse talents on ON-SET.",
     "empty": {
       "noResults": "No talents match these filters.",
       "hint": "Try removing one to widen the pool.",
       "clearFilters": "Clear filters",
       "noTalents": "No talent profiles yet.",
-      "checkBack": "Check back as new talents join ECC."
+      "checkBack": "Check back as new talents join ON-SET."
     },
     "locked": {
       "title": "Talent search opens after your first project",
@@ -1523,7 +1523,7 @@
     "openA11y": "Share this profile",
     "ownProfileCta": "Share my profile",
     "ownProfileA11y": "Share your profile link",
-    "talentMessage": "Check out {{name}} on ECC: {{url}}",
+    "talentMessage": "Check out {{name}} on ON-SET: {{url}}",
     "caption": "opens without signing up"
   },
   "roles": {

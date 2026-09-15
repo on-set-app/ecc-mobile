@@ -82,7 +82,7 @@ export default function TalentPublicProfileScreen() {
     if (load.status !== 'ready' || !id) return;
     void shareTalentProfile(
       t('share.talentMessage', {
-        defaultValue: 'Check out {{name}} on ECC: {{url}}',
+        defaultValue: 'Check out {{name}} on ON-SET: {{url}}',
         name: load.data.displayName,
         // Readable slug URL when the row is backfilled (onset.app/p/{slug});
         // id URL otherwise — same rule as the own-profile tab.

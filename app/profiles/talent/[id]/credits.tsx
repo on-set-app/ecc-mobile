@@ -188,7 +188,7 @@ export default function TalentCreditsScreen() {
                 <Text variant="body" tone="primary" align="center">
                   {t('profile.credits.empty', {
                     defaultValue:
-                      'No credits yet — first ECC booking will appear here.',
+                      'No credits yet — first ON-SET booking will appear here.',
                   })}
                 </Text>
               </Surface>

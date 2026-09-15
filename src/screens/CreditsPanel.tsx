@@ -55,7 +55,7 @@ export function CreditsPanel({ talentId, credits, total }: CreditsPanelProps) {
         {credits.length === 0 ? (
           <Text variant="body" tone="secondary">
             {t('profile.credits.empty', {
-              defaultValue: 'No credits yet — first ECC booking will appear here.',
+              defaultValue: 'No credits yet — first ON-SET booking will appear here.',
             })}
           </Text>
         ) : (

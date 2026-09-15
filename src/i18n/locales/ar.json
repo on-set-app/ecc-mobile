@@ -424,7 +424,7 @@
       },
       "plan": {
         "label": "الباقة",
-        "name": "ECC Pro",
+        "name": "ON-SET Pro",
         "previewTag": "معاينة",
         "price": "{{amount}} جنيه / شهر",
         "priceUnset": "السعر لسه مش نهائي.",
@@ -547,14 +547,14 @@
     "credits": {
       "title": "الأعمال",
       "totalCount": "{{count}}",
-      "empty": "لا توجد أعمال بعد — أول حجز عبر ECC سيظهر هنا.",
+      "empty": "لا توجد أعمال بعد — أول حجز عبر ON-SET سيظهر هنا.",
       "showAll": "عرض الكل ({{count}})",
       "showAllA11y": "عرض كل الأعمال",
       "viewProducer": "عرض {{company}}"
     },
     "productions": {
       "title": "الإنتاجات",
-      "totalCount": "{{count}} عبر ECC",
+      "totalCount": "{{count}} عبر ON-SET",
       "empty": "حساب جديد — لا توجد إنتاجات بعد.",
       "talentCount_one": "موهبة واحدة محجوزة",
       "talentCount_other": "{{count}} مواهب محجوزة",
@@ -1410,13 +1410,13 @@
   },
   "discover": {
     "title": "استكشف",
-    "subtitle": "تصفّح المواهب على ECC.",
+    "subtitle": "تصفّح المواهب على ON-SET.",
     "empty": {
       "noResults": "لا توجد مواهب تطابق هذه الفلاتر.",
       "hint": "جرّب إزالة فلتر لتوسيع نطاق البحث.",
       "clearFilters": "مسح الفلاتر",
       "noTalents": "لا توجد ملفات مواهب بعد.",
-      "checkBack": "تابع لاحقًا مع انضمام مواهب جديدة لـ ECC."
+      "checkBack": "تابع لاحقًا مع انضمام مواهب جديدة لـ ON-SET."
     },
     "locked": {
       "title": "يفتح بحث المواهب بعد نشر أول مشروع",
@@ -1592,7 +1592,7 @@
     "openA11y": "شارك الملف الشخصي ده",
     "ownProfileCta": "شارك ملفي الشخصي",
     "ownProfileA11y": "شارك لينك ملفك الشخصي",
-    "talentMessage": "شوف {{name}} على ECC: {{url}}",
+    "talentMessage": "شوف {{name}} على ON-SET: {{url}}",
     "caption": "يتفتح من غير تسجيل"
   },
   "roles": {

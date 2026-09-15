@@ -9,7 +9,7 @@ import type { ProductionView } from '@/src/shared/dto/credits';
 // =============================================================================
 // ProductionsPanel — producer's verified portfolio.
 // -----------------------------------------------------------------------------
-// One row per Project the producer has run through ECC, summing distinct
+// One row per Project the producer has run through ON-SET, summing distinct
 // booked talents within each project. Replaces the "4.8 ★ (12)" rating
 // signal with concrete projects ("Crossroads · Feature · 4 talents booked").
 // =============================================================================
@@ -39,7 +39,7 @@ export function ProductionsPanel({ productions, total }: ProductionsPanelProps) 
           {total > 0 ? (
             <Text variant="caption" tone="tertiary">
               {t('profile.productions.totalCount', {
-                defaultValue: '{{count}} through ECC',
+                defaultValue: '{{count}} through ON-SET',
                 count: total,
               })}
             </Text>
@@ -49,7 +49,7 @@ export function ProductionsPanel({ productions, total }: ProductionsPanelProps) 
         {productions.length === 0 ? (
           <Text variant="body" tone="secondary">
             {t('profile.productions.empty', {
-              defaultValue: 'New on ECC — no productions yet.',
+              defaultValue: 'New on ON-SET — no productions yet.',
             })}
           </Text>
         ) : (

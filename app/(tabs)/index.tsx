@@ -267,7 +267,7 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
                 // otherwise. The caption sells the no-signup web page.
                 void shareTalentProfile(
                   `${t('share.talentMessage', {
-                    defaultValue: 'Check out {{name}} on ECC: {{url}}',
+                    defaultValue: 'Check out {{name}} on ON-SET: {{url}}',
                     name: load.profile.displayName,
                     url: buildTalentProfileUrl(load.profile.id, load.profile.slug),
                   })} — ${t('share.caption', {

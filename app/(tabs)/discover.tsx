@@ -334,7 +334,7 @@ export default function DiscoverScreen() {
                 </Text>
                 <Text variant="body" tone="secondary">
                   {t('discover.subtitle', {
-                    defaultValue: 'Browse talents on ECC.',
+                    defaultValue: 'Browse talents on ON-SET.',
                   })}
                 </Text>
               </Stack>
@@ -395,7 +395,7 @@ export default function DiscoverScreen() {
                       defaultValue: 'Try removing one to widen the pool.',
                     })
                   : t('discover.empty.checkBack', {
-                      defaultValue: 'Check back as new talents join ECC.',
+                      defaultValue: 'Check back as new talents join ON-SET.',
                     })}
               </Text>
               {activeFilterCount(filters) > 0 ? (
