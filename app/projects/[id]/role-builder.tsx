@@ -126,6 +126,13 @@ function roleViewToForm(role: RoleView): FormState {
 
 type FieldErrors = Partial<Record<keyof FormState | 'general', string>>;
 
+/**
+ * Statuses whose roles the server still lets a producer touch. PUBLISHED is
+ * in the list on purpose (decision G: adding a role to a live call does not
+ * send it back to review); PENDING_REVIEW and CLOSED are not.
+ */
+const ROLE_EDITABLE_STATUSES: readonly string[] = ['DRAFT', 'REJECTED', 'PUBLISHED'];
+
 function RoleBuilderScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
@@ -135,7 +142,11 @@ function RoleBuilderScreen() {
   const isEdit = Boolean(roleId);
 
   const [form, setForm] = useState<FormState>(makeInitialForm);
-  const [loading, setLoading] = useState(isEdit);
+  // P-44: the role builder opened a blank "NEW ROLE" form for a project
+  // sitting in moderation, where the server refuses every write. The check
+  // needs the project, so the screen loads it in both modes now, not only
+  // when editing an existing role.
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const seededRef = useRef(false);
@@ -143,16 +154,27 @@ function RoleBuilderScreen() {
 
   // Load existing role on edit mode (find within the project's roles array).
   const seedFromServer = useCallback(async () => {
-    if (!isEdit || !id || !roleId || seededRef.current) return;
+    if (!id || seededRef.current) return;
     try {
       const project = await getProject(id);
-      const role = project.roles.find((r) => r.id === roleId);
-      if (!role) {
-        toast.showError(t('projects.role.errors.notFound'), { id: 'role-not-found' });
-        setLoading(false);
+      // P-44 / decision G: roles can be added to a live call and edited on a
+      // draft, but a project in moderation is frozen — an admin is reading
+      // exactly these rows. Say so and leave, rather than let the producer
+      // fill a form the server will refuse.
+      if (!ROLE_EDITABLE_STATUSES.includes(project.status)) {
+        toast.showError(t('projects.role.errors.frozen'), { id: 'role-frozen' });
+        safeBack(router, `/projects/${id}`);
         return;
       }
-      setForm(roleViewToForm(role));
+      if (isEdit && roleId) {
+        const role = project.roles.find((r) => r.id === roleId);
+        if (!role) {
+          toast.showError(t('projects.role.errors.notFound'), { id: 'role-not-found' });
+          setLoading(false);
+          return;
+        }
+        setForm(roleViewToForm(role));
+      }
       seededRef.current = true;
     } catch (err) {
       toast.showError(
@@ -162,7 +184,7 @@ function RoleBuilderScreen() {
     } finally {
       setLoading(false);
     }
-  }, [id, roleId, isEdit, t, toast]);
+  }, [id, roleId, isEdit, router, t, toast]);
 
   useFocusEffect(
     useCallback(() => {

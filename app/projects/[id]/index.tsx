@@ -379,6 +379,70 @@ function ProjectDetailScreen() {
             </Surface>
           ) : null}
 
+          {/* P-44 / decision G — editing a live casting call. Before this,
+              nothing about a project could be changed after submit: a typo, a
+              deadline, a moved shoot date or one more role all meant starting
+              a new project and losing every applicant.
+
+              Three doors, because the server treats them differently and the
+              producer should know which is which BEFORE they tap. Title and
+              description are what an admin approved, so changing them sends
+              the call back to review; dates, deadline, address and new roles
+              apply at once. The note says so. */}
+          {project.status === 'PUBLISHED' ? (
+            <Surface padding={4} radiusKey="md" variant="outlined">
+              <Stack gap={3}>
+                <Text
+                  variant="caption"
+                  tone="tertiary"
+                  weight="600"
+                  style={{ letterSpacing: 0.6 }}
+                >
+                  {t('projects.detail.editLive.label').toUpperCase()}
+                </Text>
+                <Button
+                  label={t('projects.detail.editLive.details')}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onPress={() =>
+                    router.push({
+                      pathname: '/projects/new',
+                      params: { id: project.id },
+                    } as never)
+                  }
+                />
+                <Text variant="caption" tone="tertiary">
+                  {t('projects.detail.editLive.reviewNote')}
+                </Text>
+                <Button
+                  label={t('projects.detail.editLive.schedule')}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onPress={() =>
+                    router.push({
+                      pathname: '/projects/[id]/logistics',
+                      params: { id: project.id, mode: 'edit' },
+                    } as never)
+                  }
+                />
+                <Button
+                  label={t('projects.detail.editLive.addRole')}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onPress={() =>
+                    router.push({
+                      pathname: '/projects/[id]/role-builder',
+                      params: { id: project.id },
+                    } as never)
+                  }
+                />
+              </Stack>
+            </Surface>
+          ) : null}
+
           {/* ON-SET Phase 9 — the cover. Editable only while DRAFT or
               REJECTED, which is what makes it moderated: the admin who
               approves the project is looking at this image. */}

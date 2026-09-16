@@ -852,10 +852,12 @@
       "saveChanges": "Save changes",
       "editTitle": "Project details",
       "editSubtitle": "Change the title, type, description or location. The rest of the call stays as it is.",
+      "backToReview": "Sent back to review — talent won't see the changes until a moderator approves them.",
       "errors": {
         "type": "Pick a project type.",
         "location": "Pick a governorate and city.",
-        "generic": "Couldn't save the draft. Try again."
+        "generic": "Couldn't save the draft. Try again.",
+        "notEditable": "This call can't be edited right now — it's either in review or closed."
       }
     },
     "logistics": {
@@ -870,12 +872,18 @@
       "locationHeader": "Location",
       "changeLocation": "Change",
       "locationEditHint": "Tap to change the governorate or city.",
+      "addressLabel": "Shoot address",
+      "addressHint": "Only shared with talent once you confirm their booking.",
+      "addressPlaceholder": "Street, building, floor…",
+      "saveChanges": "Save changes",
+      "savedChanges": "Changes saved.",
       "saveAndContinue": "Save & continue",
       "dateFormatHint": "Format YYYY-MM-DD",
       "errors": {
         "shootDates": "Shoot end must be on or after shoot start.",
         "dateFormat": "Date format must be YYYY-MM-DD.",
-        "save": "Couldn't save the schedule. Try again."
+        "save": "Couldn't save the schedule. Try again.",
+        "notEditable": "This call can't be edited right now — it's either in review or closed."
       },
       "applyDeadlineLabel": "Application deadline",
       "applyDeadlineHint": "Optional. Applications close automatically on this date. Leave empty to keep the call open until you close it yourself."
@@ -985,6 +993,7 @@
       "ageInlineMaxOnly": "up to {{max}} yrs",
       "ageInlineUnset": "Any age",
       "errors": {
+        "frozen": "This call is with our moderators, so its roles are locked until they're done.",
         "fixFields_one": "One field needs fixing — it's marked below.",
         "fixFields_other": "{{count}} fields need fixing — they're marked below.",
         "title": "Role title must be 2-120 characters.",
@@ -1035,6 +1044,13 @@
       "draftReentry": {
         "editLogistics": "Edit shoot dates",
         "manageRoles": "Manage roles"
+      },
+      "editLive": {
+        "label": "Edit this call",
+        "details": "Title, type, description & location",
+        "reviewNote": "Changing the title or description sends the call back to review. Dates, address and new roles go live straight away.",
+        "schedule": "Dates, deadline & address",
+        "addRole": "Add a role"
       },
       "deleteDraft": {
         "cta": "Delete draft",

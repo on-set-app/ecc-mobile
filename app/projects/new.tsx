@@ -24,7 +24,12 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { cityLabel, governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
-import { createProject, getProject, updateProject } from '@/src/lib/project-client';
+import {
+  createProject,
+  getProject,
+  PROJECT_ERROR_CODES,
+  updateProject,
+} from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -90,6 +95,9 @@ function NewProjectScreen() {
   const [submitting, setSubmitting] = useState(false);
   // Only an edit has anything to wait for; a fresh project renders at once.
   const [prefilling, setPrefilling] = useState(editingId !== null);
+  // Whether this project was live when the form opened — the difference
+  // between "your call went back to review" and "your draft saved".
+  const [wasPublished, setWasPublished] = useState(false);
   const toast = useToast();
 
   useEffect(() => {
@@ -99,6 +107,7 @@ function NewProjectScreen() {
       try {
         const project = await getProject(editingId);
         if (cancelled) return;
+        setWasPublished(project.status === 'PUBLISHED');
         setForm({
           title: project.title,
           type: project.type,
@@ -162,11 +171,17 @@ function NewProjectScreen() {
     setSubmitting(true);
     try {
       if (editingId) {
-        await updateProject(editingId, parsed.data);
-        // Back to whatever sent us here — step 2 in the wizard case. That
-        // screen refetches on focus, so the location it shows is the one
-        // just saved.
-        safeBack(router, `/projects/${editingId}/logistics`);
+        const updated = await updateProject(editingId, parsed.data);
+        // P-44 / decision G: a title or description change on a live call
+        // sends it back to moderation, so the producer is told — the detail
+        // screen they land on will show PENDING_REVIEW and they should know
+        // why before they see it.
+        if (updated.status === 'PENDING_REVIEW' && wasPublished) {
+          toast.showInfo(t('projects.new.backToReview'));
+        }
+        // Back to whatever sent us here — step 2 from the wizard, the
+        // project itself from a live edit. Both refetch on focus.
+        safeBack(router, `/projects/${editingId}`);
         return;
       }
       const created = await createProject(parsed.data);
@@ -174,9 +189,16 @@ function NewProjectScreen() {
       // longer the wizard exit; it's the read view + DRAFT re-entry hub.
       router.replace({ pathname: '/projects/[id]/logistics', params: { id: created.id } } as never);
     } catch (err) {
-      toast.showServerError(
-        err instanceof ApiError ? err.message : t('projects.new.errors.generic'),
-      );
+      // The one refusal worth naming: the call moved into moderation (or was
+      // closed) between this screen loading and Save. "Couldn't save the
+      // draft" would be both wrong and unhelpful.
+      if (err instanceof ApiError && err.code === PROJECT_ERROR_CODES.NotEditable) {
+        toast.showError(t('projects.new.errors.notEditable'));
+      } else {
+        toast.showServerError(
+          err instanceof ApiError ? err.message : t('projects.new.errors.generic'),
+        );
+      }
     } finally {
       setSubmitting(false);
     }

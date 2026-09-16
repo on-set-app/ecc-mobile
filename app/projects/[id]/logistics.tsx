@@ -15,6 +15,7 @@ import {
   Button,
   DateField,
   DateRangeField,
+  Input,
   ProgressBar,
   Stack,
   Surface,
@@ -25,7 +26,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { locationLabel } from '@/src/lib/location-labels';
-import { getProject, updateProject } from '@/src/lib/project-client';
+import { getProject, PROJECT_ERROR_CODES, updateProject } from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -61,6 +62,9 @@ interface FormState {
   // ON-SET Phase 7 — when applications stop being accepted. Optional; null
   // means the casting call stays open until the producer closes it.
   applyDeadline: string | null;
+  // The street address of the shoot. Empty string = not set; the patch maps
+  // it to null. Never public — revealed only to an accepted booking.
+  addressLine: string;
 }
 
 function LogisticsScreen() {
@@ -68,13 +72,20 @@ function LogisticsScreen() {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // P-44 / decision G: this screen is wizard step 2 AND the edit form for a
+  // live call's schedule. `?mode=edit` is the second: no wizard chrome, and
+  // Save returns to the project rather than pushing on to Roles. The dates,
+  // deadline and address all apply at once on a PUBLISHED project — only a
+  // title or description change sends it back to review.
+  const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
+  const isEditMode = mode === 'edit';
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [form, setForm] = useState<FormState>({
     shootStart: null,
     shootEnd: null,
     applyDeadline: null,
+    addressLine: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -92,6 +103,7 @@ function LogisticsScreen() {
           shootStart: project.shootStart,
           shootEnd: project.shootEnd,
           applyDeadline: project.applyDeadline,
+          addressLine: project.addressLine ?? '',
         });
         hasLoadedRef.current = true;
       }
@@ -118,6 +130,10 @@ function LogisticsScreen() {
       shootStart: form.shootStart ?? null,
       shootEnd: form.shootEnd ?? null,
       applyDeadline: form.applyDeadline ?? null,
+      // The one project field that is never public: it is where a named
+      // person will physically be on a known date. Cleared as null, not '',
+      // so "I removed it" and "I never set it" are the same state.
+      addressLine: form.addressLine.trim() === '' ? null : form.addressLine.trim(),
     };
     const parsed = UpdateProjectInput.safeParse(patch);
     if (!parsed.success) {
@@ -128,9 +144,18 @@ function LogisticsScreen() {
     setSubmitting(true);
     try {
       await updateProject(id, parsed.data);
+      if (isEditMode) {
+        toast.showSuccess(t('projects.logistics.savedChanges'));
+        safeBack(router, `/projects/${id}`);
+        return;
+      }
       router.push({ pathname: '/projects/[id]/roles', params: { id } } as never);
     } catch (err) {
-      if (err instanceof ApiError) {
+      // P-44: the call may have moved into moderation (or been closed)
+      // between this screen loading and Save.
+      if (err instanceof ApiError && err.code === PROJECT_ERROR_CODES.NotEditable) {
+        toast.showError(t('projects.logistics.errors.notEditable'));
+      } else if (err instanceof ApiError) {
         toast.showServerError(err.message);
       } else {
         toast.showError(t('projects.logistics.errors.save'));
@@ -196,7 +221,9 @@ function LogisticsScreen() {
           {/* Cancel (not back) — abandons this wizard step, so the visible
               label and the a11y label both say Cancel. */}
           <Pressable
-            onPress={() => safeBack(router, '/(tabs)/projects')}
+            onPress={() =>
+              safeBack(router, isEditMode ? `/projects/${id}` : '/(tabs)/projects')
+            }
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel={t('common.cancel')}
@@ -205,11 +232,13 @@ function LogisticsScreen() {
               {t('common.cancel')}
             </Text>
           </Pressable>
-          <Text variant="caption" tone="tertiary">
-            {t('projects.new.stepLabel', { current: 2, total: STEPS_TOTAL })}
-          </Text>
+          {isEditMode ? null : (
+            <Text variant="caption" tone="tertiary">
+              {t('projects.new.stepLabel', { current: 2, total: STEPS_TOTAL })}
+            </Text>
+          )}
         </View>
-        <ProgressBar value={2} max={STEPS_TOTAL} />
+        {isEditMode ? null : <ProgressBar value={2} max={STEPS_TOTAL} />}
       </View>
 
       <KeyboardAvoidingView
@@ -319,6 +348,17 @@ function LogisticsScreen() {
               <Text variant="caption" tone="tertiary">
                 {t('projects.logistics.locationEditHint')}
               </Text>
+              {/* P-44: the shoot address had no editor anywhere in the app.
+                  It applies immediately, on a live call too — it is not part
+                  of what an admin approved. */}
+              <Input
+                label={t('projects.logistics.addressLabel')}
+                helper={t('projects.logistics.addressHint')}
+                placeholder={t('projects.logistics.addressPlaceholder')}
+                value={form.addressLine}
+                onChangeText={(v) => setForm((p) => ({ ...p, addressLine: v }))}
+                maxLength={300}
+              />
             </Stack>
           </Stack>
         </ScrollView>
@@ -332,7 +372,11 @@ function LogisticsScreen() {
         }}
       >
         <Button
-          label={t('projects.logistics.saveAndContinue')}
+          label={
+            isEditMode
+              ? t('projects.logistics.saveChanges')
+              : t('projects.logistics.saveAndContinue')
+          }
           variant="primary"
           size="lg"
           fullWidth
