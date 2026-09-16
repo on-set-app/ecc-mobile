@@ -31,6 +31,7 @@ import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
 import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
+import { APPLICATION_ERROR_CODES } from '@/src/lib/application-error-codes';
 import { roleFitMismatches, type RoleFitMismatch } from '@/src/lib/role-fit';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -245,9 +246,9 @@ function RoleDetailScreen() {
       router.replace('/(tabs)/applications' as never);
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.code === 'APPLICATION_EXISTS') {
+        if (err.code === APPLICATION_ERROR_CODES.Exists) {
           toast.showError(t('applications.errors.alreadyApplied'));
-        } else if (err.code === 'APPLICATION_NOT_ALLOWED') {
+        } else if (err.code === APPLICATION_ERROR_CODES.NotAllowed) {
           toast.showError(t('applications.errors.notAllowed'));
         } else {
           toast.showServerError(err.message);

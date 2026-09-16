@@ -15,7 +15,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Button, Chip, Input, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
-import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
+import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import {
   GenderValues,
   TalentCategoryValues,
@@ -43,7 +43,7 @@ import { governorateLabel } from '@/src/lib/location-labels';
 export interface TalentSearchFilters {
   category?: TalentCategory;
   gender?: Gender;
-  governorate?: string;
+  governorate?: EgyptGovernorate;
   ageMin?: number;
   ageMax?: number;
   openToTravel?: boolean;

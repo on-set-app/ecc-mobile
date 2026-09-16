@@ -24,7 +24,7 @@ import {
   type ProjectType,
   type TalentCategory,
 } from '@/src/shared/enums';
-import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
+import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { governorateLabel } from '@/src/lib/location-labels';
 
 // =============================================================================
@@ -47,7 +47,7 @@ import { governorateLabel } from '@/src/lib/location-labels';
 export interface RoleFilters {
   category?: TalentCategory;
   gender?: Gender;
-  governorate?: string;
+  governorate?: EgyptGovernorate;
   payStatus?: PayStatus;
   projectType?: ProjectType;
 }

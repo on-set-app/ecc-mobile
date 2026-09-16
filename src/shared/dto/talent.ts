@@ -23,6 +23,7 @@ import {
   type SocialPlatform,
 } from '../enums';
 
+import { EgyptGovernorates } from '../taxonomy/egypt';
 import { FEAR_CHIPS, LOOK_CHANGE_CHIPS } from '../taxonomy/attributes';
 import { SKILL_LEVELS, skillMeta } from '../taxonomy/skills';
 import { TalentCategoryField } from './category';
@@ -229,23 +230,37 @@ export const ExternalCreditView = z.object({
 });
 export type ExternalCreditView = z.infer<typeof ExternalCreditView>;
 
-/**
- * The platform's adult floor. Mirrors the backend constant of the same name;
- * the backend also refuses a younger `dob` outright (ported in full with the
- * rest of the date refinements).
- */
+// Q1.9 (QA F-04): the marketplace is adult-only until kid accounts ship —
+// a 12-year-old profile was accepted and then silently invisible. Enforced
+// at the boundary, like KID_TALENT is refused in SetRoleInput.
 export const TALENT_MIN_AGE_YEARS = 18;
+export const TALENT_MAX_AGE_YEARS = 100;
+export function isAdultDob(iso: string, now: Date = new Date()): boolean {
+  const dob = new Date(iso);
+  if (Number.isNaN(dob.getTime())) return false;
+  const cutoff = new Date(now);
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - TALENT_MIN_AGE_YEARS);
+  const oldest = new Date(now);
+  oldest.setUTCFullYear(oldest.getUTCFullYear() - TALENT_MAX_AGE_YEARS);
+  return dob <= cutoff && dob >= oldest;
+}
 
 export const CreateTalentProfileInput = z.object({
   displayName: z.string().trim().min(2).max(80),
   // Phase 3 funnel: stage name collected at signup, distinct from the
   // User.fullName legal name.
   stageName: SafeNameField(2, 80).optional(),
-  dob: z.string().datetime(),
+  dob: z
+    .string()
+    .datetime()
+    .refine((iso) => isAdultDob(iso), {
+      message: `Talent must be at least ${TALENT_MIN_AGE_YEARS} years old`,
+    }),
   gender: z.enum(GenderValues),
   // Phase 3 wizard asks governorate only; city optional (stored as '').
   city: z.string().trim().min(1).optional(),
-  governorate: z.string().trim().min(1),
+  // Q2.9: taxonomy key, localised client-side.
+  governorate: z.enum(EgyptGovernorates),
   // Accepts legacy category values; always canonical after parse
   // (min/max bound the RAW input — normalization may dedupe). Max 6 =
   // the full ON-SET taxonomy.
@@ -279,6 +294,13 @@ export type CreateTalentProfileInput = z.infer<typeof CreateTalentProfileInput>;
 // contract looked fine in isolation. Re-declaring the four defaulted
 // fields as plain optionals makes absence mean absence in both majors.
 export const UpdateTalentProfileInput = CreateTalentProfileInput.partial().extend({
+  // Q1.9 (QA F-08): date of birth is set once. A PATCH that carried it used
+  // to answer 200 and drop the field, so the client believed the edit saved.
+  // zod 4 treats a bare z.undefined() field as REQUIRED (the backend's zod 3
+  // does not), which would force every PATCH to carry `dob: undefined`.
+  // `.optional()` keeps the behaviour the contract intends: absent is fine,
+  // present-and-undefined is fine, any actual value is refused.
+  dob: z.undefined({ error: 'dob is immutable' }).optional(),
   languages: z.array(z.string()).optional(),
   dialects: z.array(z.enum(DialectValues)).optional(),
   skills: z.array(z.string()).max(30).optional(),
@@ -307,7 +329,7 @@ export const TalentSearchQuery = z
   .object({
     category: TalentCategoryField.optional(),
     gender: z.enum(GenderValues).optional(),
-    governorate: z.string().trim().min(1).max(80).optional(),
+    governorate: z.enum(EgyptGovernorates).optional(),
     ageMin: z.coerce.number().int().min(13).max(99).optional(),
     ageMax: z.coerce.number().int().min(13).max(99).optional(),
     openToTravel: z.coerce.boolean().optional(),

@@ -15,6 +15,7 @@ import {
 
 import { ConflictInfo } from './availability';
 import { TalentCategoryField } from './category';
+import { EgyptGovernorates } from '../taxonomy/egypt';
 
 // =============================================================================
 // Discovery — Sprint 5 talent-side role browse.
@@ -29,7 +30,8 @@ export const DiscoverRolesQuery = z.object({
   // Accepts legacy values from shipped clients; normalized to canonical.
   category: TalentCategoryField.optional(),
   gender: z.enum(GenderValues).optional(),
-  governorate: z.string().trim().min(1).max(80).optional(),
+  // Q2.9: taxonomy key, localised client-side.
+  governorate: z.enum(EgyptGovernorates).optional(),
   // --- ON-SET Phase 7 -------------------------------------------------
   // Free text across role title, role description and project title.
   q: z

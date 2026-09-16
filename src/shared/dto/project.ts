@@ -12,6 +12,7 @@ import {
 
 import { TalentCategoryField } from './category';
 import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
+import { EgyptGovernorates } from '../taxonomy/egypt';
 
 // Mirrors ecc-backend/src/shared/dto/project.ts. Manual sync; only the
 // surfaces the mobile actually consumes (CreateProjectInput on the wizard,
@@ -24,7 +25,9 @@ import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
 const Title = z.string().trim().min(2).max(120);
 const Description = z.string().trim().min(10).max(5000);
 const City = z.string().trim().min(1).max(80);
-const Governorate = z.string().trim().min(1).max(80);
+// Q2.9: taxonomy key, localised client-side. A free string here let a
+// legacy or hand-typed value reach the column that every filter matches on.
+const Governorate = z.enum(EgyptGovernorates);
 
 // ON-SET Phase 8 — the shoot's street address. The one project field that is
 // NOT public: it is where a named person will physically be on a known date.
@@ -58,6 +61,40 @@ export const ProjectCoverUrlView = z.object({
 });
 export type ProjectCoverUrlView = z.infer<typeof ProjectCoverUrlView>;
 
+// =============================================================================
+// Schedule dates cannot be in the past.
+// -----------------------------------------------------------------------------
+// One day of slack, so a date typed as local midnight in Cairo (UTC+2/+3) is
+// never rejected as "yesterday" by a UTC server.
+// =============================================================================
+export const SCHEDULE_PAST_GRACE_MS = 24 * 60 * 60 * 1000;
+
+export function isNotInThePast(iso: string, now: number = Date.now()): boolean {
+  return new Date(iso).getTime() >= now - SCHEDULE_PAST_GRACE_MS;
+}
+
+const SCHEDULE_FIELDS = ['shootStart', 'shootEnd', 'applyDeadline'] as const;
+
+function refineScheduleNotPast(
+  d: {
+    shootStart?: string | null;
+    shootEnd?: string | null;
+    applyDeadline?: string | null;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  for (const field of SCHEDULE_FIELDS) {
+    const value = d[field];
+    if (typeof value === 'string' && !isNotInThePast(value)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [field],
+        message: `${field} cannot be in the past`,
+      });
+    }
+  }
+}
+
 export const CreateProjectInput = z
   .object({
     title: Title,
@@ -88,7 +125,8 @@ export const CreateProjectInput = z
       path: ['applyDeadline'],
       message: 'applyDeadline must be on or before shootStart',
     },
-  );
+  )
+  .superRefine(refineScheduleNotPast);
 export type CreateProjectInput = z.infer<typeof CreateProjectInput>;
 
 export const UpdateProjectInput = z
@@ -128,7 +166,8 @@ export const UpdateProjectInput = z
       path: ['applyDeadline'],
       message: 'applyDeadline must be on or before shootStart',
     },
-  );
+  )
+  .superRefine(refineScheduleNotPast);
 export type UpdateProjectInput = z.infer<typeof UpdateProjectInput>;
 
 /**

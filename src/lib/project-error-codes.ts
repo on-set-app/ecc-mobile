@@ -12,8 +12,16 @@ export const PROJECT_ERROR_CODES = {
   NothingToReopen: 'PROJECT_NOTHING_TO_REOPEN',
   InvalidTransition: 'PROJECT_INVALID_TRANSITION',
   HasLiveBookings: 'PROJECT_HAS_LIVE_BOOKINGS',
-  /** DELETE /projects/:id on anything past DRAFT/REJECTED. */
+  /** DELETE or PATCH on anything past DRAFT/REJECTED. */
   NotEditable: 'PROJECT_NOT_EDITABLE',
+  /** Submit on a project with no roles attached. */
+  RequiresRole: 'PROJECT_REQUIRES_ROLE',
+  /** Submit before the producer's own account is verified. */
+  ProducerNotVerified: 'PRODUCER_NOT_VERIFIED',
+  /** A live project's roles cannot be restructured. */
+  RolesFrozen: 'PROJECT_ROLES_FROZEN',
+  /** Shoot dates are required for the action being attempted. */
+  ShootDatesRequired: 'PROJECT_SHOOT_DATES_REQUIRED',
 } as const satisfies Record<string, string>;
 
 export type ProjectErrorCode =

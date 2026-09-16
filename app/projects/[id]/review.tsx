@@ -25,7 +25,7 @@ import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
-import { getProject, submitProject } from '@/src/lib/project-client';
+import { PROJECT_ERROR_CODES, getProject, submitProject } from '@/src/lib/project-client';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -140,7 +140,7 @@ function ReviewScreen() {
       if (err instanceof ApiError) {
         // Map known server-side error codes to localized copy. Unknown codes
         // fall through to the generic submit error.
-        if (err.code === 'PRODUCER_NOT_VERIFIED') {
+        if (err.code === PROJECT_ERROR_CODES.ProducerNotVerified) {
           // Q2.2 (P-17): a toast alone left the producer stuck on this
           // screen with no path forward. Offer the CTA to /verify-producer
           // right in the refusal.
@@ -161,7 +161,7 @@ function ReviewScreen() {
           toast.showError(t('projects.review.errors.alreadySubmitted'), {
             id: 'submit-already',
           });
-        } else if (err.code === 'PROJECT_REQUIRES_ROLE') {
+        } else if (err.code === PROJECT_ERROR_CODES.RequiresRole) {
           toast.showError(t('projects.review.errors.minOneRole'), {
             id: 'submit-no-role',
           });

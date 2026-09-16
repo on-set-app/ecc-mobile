@@ -1,0 +1,114 @@
+import { CreateProjectInput, UpdateProjectInput, isNotInThePast } from './project';
+import { CreateTapeRequestInput } from './tape-request';
+import { CreateTalentProfileInput, UpdateTalentProfileInput, isAdultDob } from './talent';
+import { CreateUploadUrlResponse } from './media';
+
+// These mirror the backend's own spec files. They exist because the mobile
+// copy is a hand-ported zod 4 translation of a zod 3 source: the shapes can
+// drift silently, and a refinement that quietly stopped firing would let the
+// app send a payload the server answers with a 400 it has no copy for.
+
+const DAY = 24 * 60 * 60 * 1000;
+const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
+
+const projectBase = {
+  title: 'Ramadan series',
+  type: 'TV' as const,
+  description: 'A drama set in Cairo over one summer.',
+  city: 'Nasr City',
+  governorate: 'Cairo',
+};
+
+describe('project schedule dates', () => {
+  it('allows a day of slack, so local midnight in Cairo is not "yesterday"', () => {
+    expect(isNotInThePast(iso(-DAY + 60_000))).toBe(true);
+    expect(isNotInThePast(iso(-DAY - 60_000))).toBe(false);
+  });
+
+  it('refuses a shoot that already happened', () => {
+    const result = CreateProjectInput.safeParse({ ...projectBase, shootStart: iso(-30 * DAY) });
+    expect(result.success).toBe(false);
+    expect(result.success === false && result.error.issues[0]?.path).toEqual(['shootStart']);
+  });
+
+  it('refuses a past deadline on a PATCH too', () => {
+    const result = UpdateProjectInput.safeParse({ applyDeadline: iso(-30 * DAY) });
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts future dates', () => {
+    expect(
+      CreateProjectInput.safeParse({
+        ...projectBase,
+        applyDeadline: iso(10 * DAY),
+        shootStart: iso(20 * DAY),
+        shootEnd: iso(25 * DAY),
+      }).success,
+    ).toBe(true);
+  });
+
+  it('refuses a governorate that is not a taxonomy key', () => {
+    // The app submits keys; a free string reached the column every filter
+    // matches on, and nothing matched it afterwards.
+    expect(CreateProjectInput.safeParse({ ...projectBase, governorate: 'CAIRO' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('tape request dueAt', () => {
+  const base = { instructions: 'Two takes, head and shoulders.' };
+
+  it('refuses a request that is overdue on arrival', () => {
+    expect(CreateTapeRequestInput.safeParse({ ...base, dueAt: iso(-DAY) }).success).toBe(false);
+  });
+
+  it('accepts a future one, and no date at all', () => {
+    expect(CreateTapeRequestInput.safeParse({ ...base, dueAt: iso(DAY) }).success).toBe(true);
+    expect(CreateTapeRequestInput.safeParse(base).success).toBe(true);
+  });
+});
+
+describe('talent date of birth', () => {
+  const YEAR = 365.25 * DAY;
+  const talentBase = {
+    displayName: 'Salma',
+    gender: 'FEMALE' as const,
+    governorate: 'Aswan',
+    categories: ['ACTOR'],
+  };
+
+  it('refuses anyone under eighteen — the marketplace is adult-only', () => {
+    expect(isAdultDob(iso(-16 * YEAR))).toBe(false);
+    expect(
+      CreateTalentProfileInput.safeParse({ ...talentBase, dob: iso(-16 * YEAR) }).success,
+    ).toBe(false);
+  });
+
+  it('accepts an adult, and refuses an impossible age', () => {
+    expect(isAdultDob(iso(-30 * YEAR))).toBe(true);
+    expect(isAdultDob(iso(-140 * YEAR))).toBe(false);
+    expect(isAdultDob('not a date')).toBe(false);
+  });
+
+  it('refuses a dob on a PATCH — it is set once', () => {
+    expect(UpdateTalentProfileInput.safeParse({ dob: iso(-30 * YEAR) }).success).toBe(false);
+  });
+
+  it('still accepts a PATCH that simply omits it', () => {
+    expect(UpdateTalentProfileInput.safeParse({ bio: 'Hello' }).success).toBe(true);
+  });
+});
+
+describe('CreateUploadUrlResponse', () => {
+  it('accepts a presign with no public URL — TAPE uploads have none', () => {
+    expect(
+      CreateUploadUrlResponse.safeParse({
+        key: 'talent/t1/tape/abc.mp4',
+        uploadUrl: 'https://example.com/put',
+        expiresAt: new Date().toISOString(),
+        headers: {},
+      }).success,
+    ).toBe(true);
+  });
+});
