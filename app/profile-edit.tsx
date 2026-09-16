@@ -22,6 +22,7 @@ import {
   Stack,
   Surface,
   Text,
+  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -48,7 +49,7 @@ import type {
   TalentPublicView,
 } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
-import { TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
+import { TALENT_BIO_MAX, TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
 import { SocialPlatformValues } from '@/src/shared/enums';
 import {
   DialectValues,
@@ -59,7 +60,6 @@ import {
 import { clearSession } from '@/src/store/session';
 
 
-const BIO_MAX = 500;
 const HEIGHT_MIN = 100;
 const HEIGHT_MAX = 230;
 // Bounded viewport for the SkillsAccordion (it hosts its own ScrollView +
@@ -130,15 +130,23 @@ function ProfileEditScreen() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
+  // Q2.11 (T-09): what the form looked like when it loaded, so Cancel can
+  // tell "nothing to lose" from "about to throw away five minutes of
+  // typing". A deep compare of the serialised form is cheap on a screen
+  // this size and needs no per-field bookkeeping.
+  const [pristine, setPristine] = useState<string | null>(null);
   // External credits live outside the PATCH payload — the editor mutates
   // them through its own endpoints (like the gallery does with /media).
   const [externalCredits, setExternalCredits] = useState<ExternalCreditView[]>([]);
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   const load = useCallback(async () => {
     try {
       const profile = await getOwnTalentProfile();
-      setForm(fromProfile(profile));
+      const initial = fromProfile(profile);
+      setForm(initial);
+      setPristine(JSON.stringify(initial));
       setExternalCredits(profile.externalCredits);
       setLoadError(null);
     } catch (err) {
@@ -156,6 +164,27 @@ function ProfileEditScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const isDirty = form !== null && pristine !== null && JSON.stringify(form) !== pristine;
+
+  const onCancel = () => {
+    if (!isDirty) {
+      safeBack(router, '/(tabs)');
+      return;
+    }
+    confirmSheet.show({
+      title: t('profile.discard.title'),
+      message: t('profile.discard.body'),
+      actions: [
+        {
+          label: t('profile.discard.confirm'),
+          variant: 'destructive',
+          onPress: () => safeBack(router, '/(tabs)'),
+        },
+      ],
+      cancelLabel: t('profile.discard.keepEditing'),
+    });
+  };
 
   const patch = useMemo(() => {
     if (!form) return null;
@@ -299,9 +328,10 @@ function ProfileEditScreen() {
         }}
       >
         {/* Cancel (not back) — discards unsaved edits, so the visible label
-            and the a11y label both say Cancel. */}
+            and the a11y label both say Cancel. T-09: it used to discard them
+            without asking. */}
         <Pressable
-          onPress={() => safeBack(router, '/(tabs)')}
+          onPress={onCancel}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.cancel')}
@@ -414,10 +444,10 @@ function ProfileEditScreen() {
               <Stack gap={2}>
                 <BioInput
                   value={form.bio}
-                  onChange={(v) => setForm((p) => (p ? { ...p, bio: v.slice(0, BIO_MAX) } : p))}
+                  onChange={(v) => setForm((p) => (p ? { ...p, bio: v.slice(0, TALENT_BIO_MAX) } : p))}
                 />
                 <Text variant="caption" tone="tertiary" align="right">
-                  {t('wizard.bio.counter', { current: form.bio.length, max: BIO_MAX })}
+                  {t('wizard.bio.counter', { current: form.bio.length, max: TALENT_BIO_MAX })}
                 </Text>
               </Stack>
             </ExpandableCard>

@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { takeReturnPath } from '@/src/lib/return-path';
 import { homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
+import { getTalentOnboarding } from '@/src/store/onboarding';
 import { useSession } from '@/src/store/session';
 
 export default function Index() {
@@ -30,6 +31,16 @@ export default function Index() {
     if (pair.user.role === Roles.PRODUCER) {
       return <Redirect href={'/producer-onboarding' as never} />;
     }
+  }
+
+  // T-05: a refresh (or the OS reclaiming the app) part-way through the
+  // talent wizard used to land here, see a profile, and drop the user on
+  // Home — silently skipping photos and verification with nothing offering
+  // to resume. Step 0 is Basics, which creating the profile already got
+  // past, so only a later step is worth going back for.
+  const onboarding = getTalentOnboarding();
+  if (pair.user.role === Roles.TALENT && onboarding !== null && onboarding.step > 0) {
+    return <Redirect href={'/talent-onboarding' as never} />;
   }
 
   // Only now, with the account type confirmed and a profile in place, is the

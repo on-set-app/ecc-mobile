@@ -224,6 +224,7 @@
       "selected": "Selected",
       "warnTip": "This skill is checked at booking. Declaring it falsely leads to account suspension.",
       "skip": "Skip for now",
+      "capReached": "You can pick up to {{max}} skills.",
       "count_one": "1 skill",
       "count_other": "{{count}} skills"
     }
@@ -379,6 +380,12 @@
     },
     "edit": "Edit profile",
     "editTitle": "Edit profile",
+    "discard": {
+      "title": "Discard your changes?",
+      "body": "What you've edited here hasn't been saved yet.",
+      "confirm": "Discard changes",
+      "keepEditing": "Keep editing"
+    },
     "save": "Save changes",
     "saveSuccess": "Profile saved.",
     "verified": "Verified",
@@ -582,7 +589,7 @@
     "external": {
       "title": "External work",
       "sub": "Links you add yourself — the On-Set entries above are platform-verified",
-      "subEdit": "Work you add yourself — not verified by On-Set",
+      "subEdit": "Work you add yourself — not verified by On-Set. Entries here save as soon as you add them.",
       "add": "+ Add external work",
       "client": "Client",
       "field": {
@@ -598,6 +605,8 @@
       "delete": "Remove",
       "deleteTitle": "Remove this credit?",
       "deleteBody": "It disappears from your public profile.",
+      "added": "Credit added.",
+      "futureYear": "Pick a year that has already happened.",
       "addFailed": "Could not add it.",
       "deleteFailed": "Could not remove it."
     },
@@ -976,6 +985,8 @@
       "ageInlineMaxOnly": "up to {{max}} yrs",
       "ageInlineUnset": "Any age",
       "errors": {
+        "fixFields_one": "One field needs fixing — it's marked below.",
+        "fixFields_other": "{{count}} fields need fixing — they're marked below.",
         "title": "Role title must be 2-120 characters.",
         "headcount": "Headcount must be 1-99.",
         "ageRange": "Max age must be ≥ min age.",

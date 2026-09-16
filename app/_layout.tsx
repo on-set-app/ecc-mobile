@@ -21,6 +21,7 @@ import { color } from '@/src/design/tokens';
 import { ensurePushRegistration } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { setUserLocale } from '@/src/lib/users-client';
+import { hydrateTalentOnboarding } from '@/src/store/onboarding';
 import { hydrateSession, useSession } from '@/src/store/session';
 import '@/src/i18n';
 
@@ -70,7 +71,12 @@ function RootLayoutInner() {
   });
 
   useEffect(() => {
-    hydrateSession().finally(() => setSessionReady(true));
+    // T-05: onboarding progress is read here, not in the screen that needs
+    // it — `app/index.tsx` decides where to send the user during render and
+    // cannot await a promise.
+    Promise.all([hydrateSession(), hydrateTalentOnboarding()]).finally(() =>
+      setSessionReady(true),
+    );
   }, []);
 
   // Sprint 6 polish: sync the user's app-language to the backend so

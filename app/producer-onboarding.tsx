@@ -145,7 +145,10 @@ export default function ProducerOnboardingScreen() {
     try {
       await createProducerProfile(parsed.data);
       markProfilePresent();
-      router.replace('/(tabs)');
+      // Q2.11 (P-15): a brand-new casting director wants to post a call, not
+      // to admire their own profile. The Me tab was where the generic
+      // post-signup redirect happened to land.
+      router.replace('/(tabs)/projects' as never);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'PRODUCER_PROFILE_EXISTS') {
         // Returning user with profile somehow ended up here. Mark present

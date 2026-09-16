@@ -318,6 +318,29 @@ function Sheet({ visible, onClose, title, canConfirm, onConfirm, children }: She
 // Calendar theme — derived from our design tokens so every Calendar instance
 // inherits the ON-SET palette automatically.
 // =============================================================================
+/**
+ * Which month the calendar opens on (T-02).
+ *
+ * It used to open on today, always. On the talent wizard's date of birth
+ * field — where maxDate is today minus eighteen years — that meant every
+ * single day on the first screen was out of range: taps did nothing, the
+ * sheet stayed open, and the only way forward was to discover the year
+ * dropdown in the header. Opening on the nearest month the user is actually
+ * allowed to pick puts a valid day under their thumb.
+ */
+function initialVisibleYmd(
+  value: string | null | undefined,
+  minDate?: Date,
+  maxDate?: Date,
+): string {
+  const seeded = isoToYmd(value);
+  if (seeded) return seeded;
+  const today = new Date();
+  if (maxDate && today.getTime() > maxDate.getTime()) return dateToYmd(maxDate);
+  if (minDate && today.getTime() < minDate.getTime()) return dateToYmd(minDate);
+  return dateToYmd(today);
+}
+
 function useCalendarTheme() {
   const theme = useTheme();
   return useMemo(
@@ -656,8 +679,8 @@ export function DateField({
   // Calendar's controlled "current" month (what's displayed). Distinct from
   // `draft` (the user's selected day) so the user can browse without losing
   // their selection.
-  const [current, setCurrent] = useState<string>(
-    isoToYmd(value) ?? dateToYmd(new Date()),
+  const [current, setCurrent] = useState<string>(() =>
+    initialVisibleYmd(value, minDate, maxDate),
   );
   const [jumperOpen, setJumperOpen] = useState(false);
 
@@ -692,7 +715,7 @@ export function DateField({
         onPress={() => {
           const seed = isoToYmd(value);
           setDraft(seed);
-          setCurrent(seed ?? dateToYmd(new Date()));
+          setCurrent(initialVisibleYmd(value, minDate, maxDate));
           setJumperOpen(false);
           setOpen(true);
         }}
@@ -781,8 +804,8 @@ export function DateRangeField({
   const [open, setOpen] = useState(false);
   const [draftStart, setDraftStart] = useState<string | undefined>(isoToYmd(start));
   const [draftEnd, setDraftEnd] = useState<string | undefined>(isoToYmd(end));
-  const [current, setCurrent] = useState<string>(
-    isoToYmd(start) ?? dateToYmd(new Date()),
+  const [current, setCurrent] = useState<string>(() =>
+    initialVisibleYmd(start, minDate, maxDate),
   );
   const [jumperOpen, setJumperOpen] = useState(false);
 

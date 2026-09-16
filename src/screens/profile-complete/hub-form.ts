@@ -66,8 +66,6 @@ export function hubTotalFields(a: HubApplicability): number {
   return HUB_G1_TOTAL + hubG2Total(a);
 }
 
-export const BIO_SOFT_MAX = 150; // UI guidance only — server allows 500
-export const BIO_HARD_MAX = 500;
 export const SHOE_SIZE_MIN = 20;
 export const SHOE_SIZE_MAX = 60;
 

@@ -62,9 +62,8 @@ import {
   MultiChipRow,
   ToggleRow,
 } from './HubFields';
+import { TALENT_BIO_MAX } from '@/src/shared/constants/talent';
 import {
-  BIO_HARD_MAX,
-  BIO_SOFT_MAX,
   HUB_G1_TOTAL,
   HUB_SOCIAL_LABELS_EN,
   HUB_SOCIAL_LABEL_KEYS,
@@ -626,14 +625,15 @@ export function ProfileCompleteScreen() {
 }
 
 // -----------------------------------------------------------------------------
-// BioField — textarea with the live LTR "N / 150" counter at the logical
-// end of the label row. 150 is UI guidance only; typing is allowed up to
-// the server max of 500.
+// BioField — textarea with the live LTR "N / 500" counter at the logical
+// end of the label row. T-12: the counter used to measure against a soft
+// 150 that nothing enforced, so a saved 379-character bio rendered in red
+// as "379 / 150" with no error and saved anyway.
 // -----------------------------------------------------------------------------
 function BioField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
-  const over = value.length > BIO_SOFT_MAX;
+  const over = value.length >= TALENT_BIO_MAX;
   return (
     <View style={{ gap: space[2] }}>
       <View
@@ -652,16 +652,16 @@ function BioField({ value, onChange }: { value: string; onChange: (v: string) =>
           tone={over ? 'danger' : 'tertiary'}
           style={{ writingDirection: 'ltr' }}
         >
-          {`${value.length} / ${BIO_SOFT_MAX}`}
+          {`${value.length} / ${TALENT_BIO_MAX}`}
         </Text>
       </View>
       <TextInput
         value={value}
-        onChangeText={(v) => onChange(v.slice(0, BIO_HARD_MAX))}
+        onChangeText={(v) => onChange(v.slice(0, TALENT_BIO_MAX))}
         placeholder={t('wizard.bio.placeholder')}
         placeholderTextColor={theme.text.tertiary}
         multiline
-        maxLength={BIO_HARD_MAX}
+        maxLength={TALENT_BIO_MAX}
         textAlignVertical="top"
         style={{
           minHeight: 120,

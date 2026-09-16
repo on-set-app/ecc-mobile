@@ -1,4 +1,4 @@
-import { Pressable, type PressableProps } from 'react-native';
+import { Pressable, StyleSheet, type PressableProps } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -35,7 +35,13 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
   const height = size === 'sm' ? 32 : 38;
   const paddingHorizontal = size === 'sm' ? space[3] : space[4];
 
-  const bg = selected && !disabled ? theme.accent : theme.chip;
+  // Q2.11 (T-04): a disabled chip used to differ from a live one only in
+  // ink (tertiary vs secondary) on the same chip fill, so the future months
+  // in the photo-date sheet read as ordinary options — a tap that did
+  // nothing looked like a broken sheet. A disabled chip now sits on the
+  // screen background with a hairline outline: a shape, not a button. No
+  // opacity fade — flat surfaces never go translucent (see Button).
+  const bg = disabled ? theme.bg : selected ? theme.accent : theme.chip;
   const ink = disabled
     ? theme.text.tertiary
     : selected
@@ -61,6 +67,8 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
           paddingHorizontal,
           borderRadius: radius.pill,
           backgroundColor: bg,
+          borderWidth: disabled ? StyleSheet.hairlineWidth : 0,
+          borderColor: theme.border,
           alignItems: 'center',
           justifyContent: 'center',
         }}

@@ -1,5 +1,5 @@
-import { TALENT_CATEGORIES_MAX, TALENT_CATEGORIES_MIN } from './talent';
-import { CreateTalentProfileInput } from '../dto/talent';
+import { TALENT_BIO_MAX, TALENT_CATEGORIES_MAX, TALENT_CATEGORIES_MIN } from './talent';
+import { CreateTalentProfileInput, UpdateTalentProfileInput } from '../dto/talent';
 import { TalentCategoryInputValues } from '../enums';
 
 // The constant exists so screens stop inventing their own cap (T-10). It is
@@ -36,5 +36,19 @@ describe('TALENT_CATEGORIES_MAX', () => {
   it('matches the DTO floor too — a profile with none cannot be searched for', () => {
     expect(withCategories(TALENT_CATEGORIES_MIN).success).toBe(true);
     expect(withCategories(0).success).toBe(false);
+  });
+});
+
+describe('TALENT_BIO_MAX', () => {
+  it('is exactly the bio length the DTO accepts (T-12)', () => {
+    expect(UpdateTalentProfileInput.safeParse({ bio: 'x'.repeat(TALENT_BIO_MAX) }).success).toBe(
+      true,
+    );
+  });
+
+  it('is the point past which the DTO refuses', () => {
+    expect(
+      UpdateTalentProfileInput.safeParse({ bio: 'x'.repeat(TALENT_BIO_MAX + 1) }).success,
+    ).toBe(false);
   });
 });

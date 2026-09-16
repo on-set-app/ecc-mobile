@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Chip, Text } from '@/src/design/components';
+import { Chip, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import type { SkillPick } from '@/src/shared/dto/talent';
@@ -70,6 +70,7 @@ export function SkillsAccordion({ mode, value, onChange }: SkillsAccordionProps)
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  const toast = useToast();
 
   const groups = useMemo(() => visibleGroupsForMode(mode), [mode]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -100,7 +101,16 @@ export function SkillsAccordion({ mode, value, onChange }: SkillsAccordionProps)
     // Shared-contract cap: SkillsDetailedInput.max(40). The taxonomy offers
     // more selectable skills than the cap, so gate here instead of letting
     // the wizard submit fail two screens later (review finding).
-    if (value.length >= TALENT_SKILLS_DETAILED_MAX) return;
+    //
+    // Q2.11 (T-01): the gate used to return in silence, so the 41st through
+    // 45th taps did nothing at all and the counter just sat at 40 — the
+    // checkbox looked broken. Say the cap out loud instead.
+    if (value.length >= TALENT_SKILLS_DETAILED_MAX) {
+      toast.showWarning(
+        t('funnel.skills.capReached', { max: TALENT_SKILLS_DETAILED_MAX }),
+      );
+      return;
+    }
     // Leveled subgroup → default to the FIRST canonical Arabic level.
     const level = sub.levels ? SKILL_LEVELS[sub.levels].ar[0] : undefined;
     onChange([...value, level !== undefined ? { skill: skillValue, level } : { skill: skillValue }]);

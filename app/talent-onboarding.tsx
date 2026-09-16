@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +15,12 @@ import {
 } from '@/src/screens/talent-wizard/PhotosStep';
 import { VerifyChecklistStep } from '@/src/screens/talent-wizard/VerifyChecklistStep';
 import { clearFunnel } from '@/src/store/funnel';
+import { useSession } from '@/src/store/session';
+import {
+  clearTalentOnboarding,
+  getTalentOnboarding,
+  saveTalentOnboarding,
+} from '@/src/store/onboarding';
 
 // =============================================================================
 // Talent onboarding — ON-SET Phase 3 rebuild (funnel step 4/4).
@@ -40,7 +46,25 @@ export default function TalentOnboardingScreen() {
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
 
-  const [stepIdx, setStepIdx] = useState(0);
+  // Q2.11 (T-05): resume where the user actually was. The store is hydrated
+  // before the first frame (see app/_layout.tsx), so this is a plain read
+  // rather than a loading state in front of the wizard.
+  const session = useSession();
+  // T-05 (c): a talent who already has a profile must not be shown Basics
+  // again — it asks for everything a second time and then throws it away,
+  // because creating a second profile is a 409. Storage usually answers
+  // this; the session is the backstop for a device whose storage was
+  // cleared between steps.
+  const profileExists = session.status === 'signed-in' && session.profileStatus === 'present';
+  const [stepIdx, setStepIdx] = useState(() =>
+    Math.max(getTalentOnboarding()?.step ?? 0, profileExists ? 1 : 0),
+  );
+
+  // Persist every step change, so a refresh on Photos comes back to Photos
+  // instead of to Home with the rest of onboarding silently skipped.
+  useEffect(() => {
+    saveTalentOnboarding({ step: stepIdx });
+  }, [stepIdx]);
   // Owned here (not in PhotosStep) so uploads survive back-then-forward.
   const [photoSlots, setPhotoSlots] = useState<PhotoSlots>(EMPTY_PHOTO_SLOTS);
   const step: Step = STEPS[stepIdx];
@@ -51,7 +75,9 @@ export default function TalentOnboardingScreen() {
       return;
     }
     // No in-wizard previous step: return to the welcome funnel, keeping
-    // the session intact (see header comment).
+    // the session intact (see header comment). Leaving from the first step
+    // is leaving, so the saved progress goes with it.
+    clearTalentOnboarding();
     router.replace('/welcome');
   };
 
@@ -60,6 +86,9 @@ export default function TalentOnboardingScreen() {
   // checklist doesn't leave stale pre-auth state behind.
   const skipToTabs = async () => {
     await clearFunnel();
+    // Nothing left to resume — without this, `app/index.tsx` would keep
+    // pulling the user back into the wizard they just chose to leave.
+    clearTalentOnboarding();
     // Home, not Me: Phase 8 made the Hub the talent's landing screen, and a
     // new profile is exactly the case its empty states were designed for.
     router.replace('/(tabs)/hub');
@@ -106,7 +135,7 @@ export default function TalentOnboardingScreen() {
               onSkip={() => void skipToTabs()}
             />
           ) : null}
-          {step === 'verify' ? <VerifyChecklistStep /> : null}
+          {step === 'verify' ? <VerifyChecklistStep onDone={clearTalentOnboarding} /> : null}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>

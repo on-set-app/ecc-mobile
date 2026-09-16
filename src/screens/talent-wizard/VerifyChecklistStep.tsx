@@ -23,7 +23,7 @@ import { clearFunnel } from '@/src/store/funnel';
 
 const CIRCLE_SIZE = 28;
 
-export function VerifyChecklistStep() {
+export function VerifyChecklistStep({ onDone }: { onDone: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -37,6 +37,9 @@ export function VerifyChecklistStep() {
       // Profile + consent + media are all persisted by now — the funnel
       // store has served its purpose.
       await clearFunnel();
+      // T-05: the wizard is finished — drop the saved progress so
+      // `app/index.tsx` stops offering to resume it.
+      onDone();
       // Talent-only wizard, so this exits to Home rather than to Me.
       router.replace('/(tabs)/hub');
     } finally {

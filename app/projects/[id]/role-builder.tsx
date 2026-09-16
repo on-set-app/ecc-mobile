@@ -295,10 +295,16 @@ function RoleBuilderScreen() {
     const built = buildPatch();
     if (!built.ok) {
       setFieldErrors(built.errors);
-      // Surface every Zod issue at once via the toast stack — the inline
-      // Input.error props mark "where", the toasts give the producer a
-      // scrollable, keyboard-immune list of "what".
-      toast.showErrors(Object.values(built.errors).filter(Boolean) as string[]);
+      // Q2.11 (P-20): this used to fan every Zod issue out into its own
+      // toast as well. An empty save produced four of them, stacked over
+      // the form and covering the Save button, and they stayed there after
+      // the fields were fixed because a toast has no idea the form changed.
+      // The inline errors already say both where and what, and they clear
+      // on edit; one summary line says how many are left to look for.
+      const count = Object.values(built.errors).filter(Boolean).length;
+      toast.showError(t('projects.role.errors.fixFields', { count }), {
+        id: 'role-builder-validation',
+      });
       return;
     }
 

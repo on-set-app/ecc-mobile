@@ -18,3 +18,12 @@ export const TALENT_CATEGORIES_MAX = 6;
 
 /** At least one — a profile with no category cannot be searched for. */
 export const TALENT_CATEGORIES_MIN = 1;
+
+/**
+ * Bio length. Q1 (T-12): Edit profile capped at 500 with a 0/500 counter
+ * while Complete profile counted the same text against 150 — so a 379-
+ * character bio rendered as "379 / 150" in red, showed no error, and saved.
+ * A soft guidance number that nothing enforces is just a screen calling the
+ * user wrong. One limit, and it is the one the server keeps.
+ */
+export const TALENT_BIO_MAX = 500;

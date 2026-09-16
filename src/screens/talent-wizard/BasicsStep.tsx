@@ -7,9 +7,11 @@ import { Button, Chip, DateField, Input, Stack, Text, useToast } from '@/src/des
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { governorateLabel } from '@/src/lib/location-labels';
+import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
+import { EMPTY_BASICS_DRAFT } from '@/src/lib/onboarding-progress';
 import { createTalentProfile } from '@/src/lib/talent-client';
-import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { formatZodIssue } from '@/src/lib/zod-i18n';
+import { getTalentOnboarding, saveTalentOnboarding } from '@/src/store/onboarding';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import type { Gender } from '@/src/shared/enums';
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
@@ -47,6 +49,21 @@ export interface BasicsStepProps {
   onDone: () => void;
 }
 
+const BASICS_FIELDS = [
+  'displayName',
+  'dob',
+  'gender',
+  'governorate',
+  'heightCm',
+  'weightKg',
+] as const;
+
+type BasicsField = (typeof BASICS_FIELDS)[number];
+
+function isBasicsField(value: string): value is BasicsField {
+  return (BASICS_FIELDS as readonly string[]).includes(value);
+}
+
 export function BasicsStep({ onDone }: BasicsStepProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
@@ -55,14 +72,44 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   const toast = useToast();
 
   const [funnel, setFunnel] = useState<FunnelState | null>(null);
-  const [dob, setDob] = useState('');
-  const [gender, setGender] = useState<Gender | null>(null);
-  const [governorate, setGovernorate] = useState<EgyptGovernorate | null>(null);
-  const [showAllGovernorates, setShowAllGovernorates] = useState(false);
-  const [typedName, setTypedName] = useState('');
-  const [heightCm, setHeightCm] = useState('');
-  const [weightKg, setWeightKg] = useState('');
+  // Q2.11 (T-05): seeded from the saved draft, so a refresh (or the OS
+  // reclaiming the app) no longer wipes a date of birth the user had to
+  // scroll two decades to find.
+  const saved = getTalentOnboarding()?.basics ?? EMPTY_BASICS_DRAFT;
+  const [dob, setDob] = useState(saved.dob);
+  const [gender, setGender] = useState<Gender | null>(saved.gender as Gender | null);
+  const [governorate, setGovernorate] = useState<EgyptGovernorate | null>(
+    isEgyptGovernorate(saved.governorate) ? saved.governorate : null,
+  );
+  const [showAllGovernorates, setShowAllGovernorates] = useState(
+    // A saved governorate outside the popular four would otherwise be
+    // invisible under a collapsed chip row.
+    isEgyptGovernorate(saved.governorate) &&
+      !POPULAR_GOVERNORATES.includes(saved.governorate),
+  );
+  const [typedName, setTypedName] = useState(saved.typedName);
+  const [heightCm, setHeightCm] = useState(saved.heightCm);
+  const [weightKg, setWeightKg] = useState(saved.weightKg);
   const [submitting, setSubmitting] = useState(false);
+  // Q2.11 (T-03): validation used to be toast-only and one error at a time
+  // — DOB, then gender, then governorate — with range messages ("Must be at
+  // most 230") that never named the field they came from, and two stacked
+  // toasts covering the Weight field and the Skip row. Errors belong under
+  // the field that caused them, all at once, where the label says which
+  // field it is.
+  const [errors, setErrors] = useState<Partial<Record<BasicsField, string>>>({});
+
+  const clearError = (field: BasicsField) =>
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+
+  // One write per committed change, not per keystroke — React batches the
+  // render, and the draft is a handful of short strings.
+  useEffect(() => {
+    saveTalentOnboarding({
+      step: 0,
+      basics: { dob, gender, governorate, typedName, heightCm, weightKg },
+    });
+  }, [dob, gender, governorate, typedName, heightCm, weightKg]);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,23 +131,28 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
 
   const visibleGovernorates = showAllGovernorates ? EgyptGovernorates : POPULAR_GOVERNORATES;
 
-  const validate = (): string | null => {
-    if (needsTypedName && typedName.trim().length < 2) return t('wizard.errors.displayName');
-    if (!isValidDob(dob)) return t('wizard.errors.dob');
-    if (isUnderage(dob)) return t('wizard.errors.dobUnderage');
-    if (!gender) return t('wizard.errors.gender');
-    if (!governorate) return t('wizard.errors.location');
-    return null;
+  /** Every required field that is missing or wrong — not just the first. */
+  const validate = (): Partial<Record<BasicsField, string>> => {
+    const next: Partial<Record<BasicsField, string>> = {};
+    if (needsTypedName && typedName.trim().length < 2) {
+      next.displayName = t('wizard.errors.displayName');
+    }
+    if (!isValidDob(dob)) next.dob = t('wizard.errors.dob');
+    else if (isUnderage(dob)) next.dob = t('wizard.errors.dobUnderage');
+    if (!gender) next.gender = t('wizard.errors.gender');
+    if (!governorate) next.governorate = t('wizard.errors.location');
+    return next;
   };
 
   const submit = async () => {
     if (submitting || funnel === null) return;
 
-    const error = validate();
-    if (error) {
-      toast.showError(error, { id: 'wizard-basics' });
+    const found = validate();
+    if (Object.keys(found).length > 0) {
+      setErrors(found);
       return;
     }
+    setErrors({});
 
     // Categories come from the pre-auth funnel; an empty set means the
     // funnel was skipped/cleared — send the user back to the picker
@@ -129,7 +181,21 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
       dialects: ['EGYPTIAN'],
     });
     if (!parsed.success) {
-      toast.showErrors(formatZodIssues(parsed.error.issues, t));
+      // The optional numeric fields are the ones that reach here — the
+      // required four are caught above — so every issue has a field to sit
+      // under. Anything unmapped still gets a toast rather than vanishing.
+      const next: Partial<Record<BasicsField, string>> = {};
+      const orphans: string[] = [];
+      for (const issue of parsed.error.issues) {
+        const field = String(issue.path[0] ?? '');
+        if (isBasicsField(field)) {
+          if (!next[field]) next[field] = formatZodIssue(issue, t);
+        } else {
+          orphans.push(formatZodIssue(issue, t));
+        }
+      }
+      setErrors(next);
+      if (orphans.length > 0) toast.showErrors(orphans);
       return;
     }
 
@@ -207,7 +273,11 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
               label={t('wizard.basics.displayName')}
               placeholder={t('wizard.basics.displayNamePlaceholder')}
               value={typedName}
-              onChangeText={setTypedName}
+              onChangeText={(v) => {
+                setTypedName(v);
+                clearError('displayName');
+              }}
+              error={errors.displayName}
               maxLength={80}
               autoCapitalize="words"
             />
@@ -220,8 +290,12 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
             label={t('wizard.basics.dob')}
             placeholder={t('wizard.basics.dobPlaceholder')}
             value={dob ? `${dob}T00:00:00.000Z` : null}
-            onChange={(iso) => setDob(iso.slice(0, 10))}
+            onChange={(iso) => {
+              setDob(iso.slice(0, 10));
+              clearError('dob');
+            }}
             helper={t('wizard.basics.dobHelper')}
+            error={errors.dob}
             maxDate={(() => {
               // Derived from the same UTC calendar ageInYears() checks, so
               // the picker cap and the validator agree on 18th birthdays
@@ -247,10 +321,14 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
                   key={g}
                   label={t(`wizard.basics.genderOptions.${g}`)}
                   selected={gender === g}
-                  onPress={() => setGender(g)}
+                  onPress={() => {
+                    setGender(g);
+                    clearError('gender');
+                  }}
                 />
               ))}
             </View>
+            <FieldError message={errors.gender} />
           </View>
 
           <View style={{ gap: space[2] }}>
@@ -263,7 +341,10 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
                   key={g}
                   label={governorateLabel(g, lang)}
                   selected={governorate === g}
-                  onPress={() => setGovernorate(g)}
+                  onPress={() => {
+                    setGovernorate(g);
+                    clearError('governorate');
+                  }}
                 />
               ))}
               {!showAllGovernorates ? (
@@ -274,6 +355,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
                 />
               ) : null}
             </View>
+            <FieldError message={errors.governorate} />
           </View>
         </View>
 
@@ -294,7 +376,11 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
             label={t('wizard.craft.height')}
             placeholder={t('wizard.craft.heightPlaceholder')}
             value={heightCm}
-            onChangeText={(v) => setHeightCm(v.replace(/\D/g, '').slice(0, 3))}
+            onChangeText={(v) => {
+              setHeightCm(v.replace(/\D/g, '').slice(0, 3));
+              clearError('heightCm');
+            }}
+            error={errors.heightCm}
             keyboardType="number-pad"
             maxLength={3}
           />
@@ -303,7 +389,11 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
               defaultValue: lang === 'ar' ? 'الوزن (كجم)' : 'Weight (kg)',
             })}
             value={weightKg}
-            onChangeText={(v) => setWeightKg(v.replace(/\D/g, '').slice(0, 3))}
+            onChangeText={(v) => {
+              setWeightKg(v.replace(/\D/g, '').slice(0, 3));
+              clearError('weightKg');
+            }}
+            error={errors.weightKg}
             keyboardType="number-pad"
             maxLength={3}
           />
@@ -367,4 +457,14 @@ function ageInYears(value: string): number | null {
 function isUnderage(value: string): boolean {
   const age = ageInYears(value);
   return age !== null && age < MIN_ADULT_AGE;
+}
+
+/** Inline error under a chip group — Input and DateField render their own. */
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <Text variant="caption" tone="danger">
+      {message}
+    </Text>
+  );
 }

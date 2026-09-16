@@ -79,6 +79,15 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
 
   const onSubmit = async () => {
     if (submitting) return;
+    // Q2.11 (T-36): a credit for work that has not happened yet is not a
+    // credit. The shared schema bounds the year loosely (it has to accept
+    // the whole of a career), so "this year, at the latest" is a client
+    // rule and belongs next to the field it marks.
+    const year = draft.year.trim();
+    if (year !== '' && Number.parseInt(year, 10) > new Date().getFullYear()) {
+      setErrors({ year: t('profile.external.futureYear') });
+      return;
+    }
     const parsed = ExternalCreditInput.safeParse(toInput(draft));
     if (!parsed.success) {
       const next: Partial<Record<FieldKey, string>> = {};
@@ -98,6 +107,10 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
       setDraft(EMPTY_DRAFT);
       setErrors({});
       setFormOpen(false);
+      // T-36: this section writes straight through, like the gallery and
+      // unlike every field above it — so Cancel will not take it back. Say
+      // so rather than leaving the producer to find out later.
+      toast.showSuccess(t('profile.external.added'));
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError ? err.message : t('profile.external.addFailed'),
