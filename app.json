@@ -57,6 +57,12 @@
         }
       ],
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ON-SET uses your location to drop a pin for where your shoot takes place."
+        }
+      ],
+      [
         "expo-calendar",
         {
           "calendarPermission": "ON-SET adds shoots you accept to your calendar, so a booked day is blocked everywhere you look."
