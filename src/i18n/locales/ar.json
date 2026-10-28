@@ -1503,7 +1503,13 @@
       "requestTape": "اطلب سيلف تيب",
       "sendOffer": "ابعت عرض"
     },
-    "emptyHintProducer": "ضيف متقدّم للقائمة المختصرة عشان تبدأ محادثة."
+    "emptyHintProducer": "ضيف متقدّم للقائمة المختصرة عشان تبدأ محادثة.",
+    "emptyThreadHintProducer": "عرّفه بالدور، اسأله عن مواعيده، أو اطلب منه سيلف تيب.",
+    "emptyThreadHintTalent": "اتضمّيت للقائمة المختصرة. سلّم أو اسأل عن التصوير.",
+    "today": "النهارده",
+    "yesterday": "امبارح",
+    "openApplicantA11y": "افتح تقديم {{name}}",
+    "openRoleA11y": "افتح دور {{role}}"
   },
   "discover": {
     "title": "استكشف",

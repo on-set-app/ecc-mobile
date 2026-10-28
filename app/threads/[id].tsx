@@ -3,10 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  FlatList,
-  KeyboardAvoidingView,
+  I18nManager,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,18 +29,29 @@ import {
   Button,
   DrillInIcon,
   Input,
+  KeyboardAvoider,
   Stack,
   Surface,
   Tag,
   Text,
   useConfirmSheet,
+  useKeyboardVisible,
+  useSheetBottomPadding,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
+import { isolate } from '@/src/lib/bidi';
+import {
+  dayBucket,
+  formatMessageTime,
+  withDaySeparators,
+  type ChatListEntry,
+} from '@/src/lib/chat-time';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
+import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -61,12 +70,12 @@ import {
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import { BookingStatuses } from '@/src/shared/enums';
+import { useSession } from '@/src/store/session';
 import type {
   MessageView,
   SanitizationReport,
   ThreadContextPreview,
   ThreadDetailView,
-  ThreadView,
 } from '@/src/shared/dto/messaging';
 
 // Which booking mutation is currently in flight — drives the offer card's
@@ -85,9 +94,11 @@ type ReasonMode = 'decline' | 'cancel' | null;
 // messages. Mark-as-read fires on focus + when new messages land while
 // the user is looking at them.
 //
-// Sender's bubbles: right-aligned, accent fill. Counterparty bubbles:
-// left-aligned, neutral surface. SYSTEM messages: full-width centered
-// pill with italic text.
+// Sender's bubbles: end-aligned (right in LTR, left in RTL), accent fill.
+// Counterparty bubbles: start-aligned, neutral surface. SYSTEM messages:
+// centered pill. "Mine" is decided by message.fromId === the session
+// user's id — never by comparing display names. Every bubble carries its
+// clock time; a separator marks each local calendar day.
 //
 // Sanitization footnote: when a sent message returns a sanitization
 // report, render a one-line caption below that bubble explaining what
@@ -131,11 +142,22 @@ function ThreadDetailScreen() {
   // Producer "send booking offer" sheet.
   const [offerSheetOpen, setOfferSheetOpen] = useState(false);
   const [sendingOffer, setSendingOffer] = useState(false);
+  // Producer "Ask for a self-tape" quick action opens the request sheet in
+  // place (production round 1) instead of bouncing to the applicant screen.
+  const [tapeSheetOpen, setTapeSheetOpen] = useState(false);
+  // The signed-in user's id — the ONLY reliable "is this bubble mine" test.
+  // MessageView.fromId is the sender's user id (null for SYSTEM).
+  const session = useSession();
+  const myUserId = session.status === 'signed-in' ? session.pair.user.id : null;
+  // While typing, the quick bar + policy caption fold away so the message
+  // list keeps its height on small phones.
+  const keyboardVisible = useKeyboardVisible();
+  const entries = useMemo(() => withDaySeparators(messages), [messages]);
   const composerRef = useRef<TextInput>(null);
   const knownIds = useRef<Set<string>>(new Set());
-  // Sticky-header fade trigger. Driven by the FlatList's scroll handler
-  // and consumed by ThreadHeader to fade in a hairline + soft shadow
-  // once the user has scrolled past the topmost (= newest) bubble.
+  // Header hairline trigger. Driven by the FlatList's scroll handler and
+  // consumed by ThreadHeader to fade in a hairline once the user has
+  // scrolled away from the newest bubble.
   const scrollY = useSharedValue(0);
   const onScrollAnim = useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -337,19 +359,8 @@ function ThreadDetailScreen() {
   }
 
   const { thread } = threadLoad;
-  // Resolve "is this MY message" — both sides need to right-align their
-  // own bubbles. We do this by checking the message's fromId against
-  // counterparty.role: if message.fromId is the counterparty's user,
-  // the bubble is theirs. We don't have my own userId in this scope,
-  // but the thread.counterparty.role tells us: if a USER message's
-  // fromDisplayName matches counterparty.displayName → counterparty.
-  //
-  // Simpler approach: a message is "mine" when its fromId is NOT the
-  // counterparty's user-shape. We don't carry counterparty.userId yet,
-  // so use a heuristic: if message.fromDisplayName === counterparty
-  // displayName, it's theirs. Edge cases (same name) are vanishingly
-  // rare — fix in a future polish pass.
-  const counterpartyName = thread.counterparty.displayName;
+  const isMine = (m: MessageView) =>
+    m.kind === 'USER' && myUserId !== null && m.fromId === myUserId;
 
   // The viewer is whichever side the counterparty is NOT.
   const viewerRole: 'TALENT' | 'PRODUCER' =
@@ -358,15 +369,9 @@ function ThreadDetailScreen() {
   // ON-SET Phase 9 — inputs to the quick bar, both read off messages we
   // already have rather than a new request.
   //
-  // "Has the viewer written anything" is what retires the canned openers.
-  // A USER message whose sender label is NOT the counterparty is ours —
-  // the same test MessageBubble uses to decide alignment.
-  const viewerHasSpoken = messages.some(
-    (m) =>
-      m.kind === 'USER' &&
-      m.fromDisplayName !== null &&
-      m.fromDisplayName !== thread.counterparty.displayName,
-  );
+  // "Has the viewer written anything" is what retires the canned openers —
+  // the same fromId test MessageBubble uses to decide alignment.
+  const viewerHasSpoken = messages.some(isMine);
   // A tape request is outstanding when the last tape narration in the
   // thread is the ask itself. Submitted / declined / cancelled all close it.
   const hasOpenTapeRequest =
@@ -491,6 +496,23 @@ function ThreadDetailScreen() {
       thread.booking.status === 'DECLINED' ||
       thread.booking.status === 'CANCELLED');
 
+  // Tapping the header name/avatar opens the other side's context: the
+  // producer gets the applicant (profile, tapes, actions); the talent gets
+  // the role they applied to.
+  const openCounterparty = () => {
+    if (viewerRole === 'PRODUCER') {
+      router.push({
+        pathname: '/applications/[id]',
+        params: { id: thread.context.applicationId },
+      } as never);
+    } else {
+      router.push({
+        pathname: '/roles/[id]',
+        params: { id: thread.context.roleId },
+      } as never);
+    }
+  };
+
   const handleSendOffer = async (note: string) => {
     if (sendingOffer) return;
     setSendingOffer(true);
@@ -515,22 +537,30 @@ function ThreadDetailScreen() {
       <ThreadHeader
         thread={thread}
         lang={lang}
+        viewerRole={viewerRole}
         onBack={() => safeBack(router, '/(tabs)/messages')}
+        onOpenCounterparty={openCounterparty}
         scrollY={scrollY}
       />
 
       <ThreadContextStrip context={thread.context} lang={lang} />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
-        style={{ flex: 1 }}
-      >
+      {/* One keyboard strategy for both platforms — see KeyboardAvoider.
+          The offset is measured, not guessed; the SafeAreaView's bottom
+          inset sits under the keyboard while it is open, so there is no
+          double gap above the composer. */}
+      <KeyboardAvoider>
         <Animated.FlatList
-          data={messages}
+          data={entries}
           inverted
-          keyExtractor={(m: MessageItem) => m.id}
-          renderItem={({ item }: { item: MessageItem }) => {
+          keyExtractor={(entry: ChatListEntry<MessageItem>) => entry.key}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          renderItem={({ item: entry }: { item: ChatListEntry<MessageItem> }) => {
+            if (entry.type === 'day') {
+              return <DaySeparator iso={entry.iso} lang={lang} />;
+            }
+            const item = entry.message;
             // The issued-booking narration for the CURRENTLY-embedded
             // booking renders as an interactive offer card. Older or
             // superseded booking narrations fall through to the normal
@@ -561,7 +591,7 @@ function ThreadDetailScreen() {
             return (
               <MessageBubble
                 message={item}
-                counterpartyName={counterpartyName}
+                isMine={isMine(item)}
                 theme={theme}
                 lang={lang}
                 animateOnMount={!initialIdsRef.current.has(item.id)}
@@ -592,12 +622,19 @@ function ThreadDetailScreen() {
                 transform: [{ scaleY: -1 }],
               }}
             >
-              <Text variant="body" tone="tertiary" align="center">
-                {t('messaging.emptyThread', {
-                  defaultValue:
-                    'No messages yet. Say hello and get the conversation going.',
-                })}
-              </Text>
+              <Stack gap={2} style={{ alignItems: 'center' }}>
+                <Text variant="body" tone="tertiary" align="center">
+                  {t('messaging.emptyThread', {
+                    defaultValue:
+                      'No messages yet. Say hello and get the conversation going.',
+                  })}
+                </Text>
+                <Text variant="bodySm" tone="tertiary" align="center">
+                  {viewerRole === 'PRODUCER'
+                    ? t('messaging.emptyThreadHintProducer')
+                    : t('messaging.emptyThreadHintTalent')}
+                </Text>
+              </Stack>
             </View>
           }
           ListFooterComponent={
@@ -629,7 +666,7 @@ function ThreadDetailScreen() {
         {/* ON-SET Phase 9 — openers for whoever is waiting, shortcuts for
             whoever can act. A quick reply FILLS the composer; it never
             sends, so the sender reads their own words first. */}
-        {!isArchived ? (
+        {!isArchived && !keyboardVisible ? (
           <ChatQuickBar
             replyContext={{
               viewerRole,
@@ -651,12 +688,10 @@ function ThreadDetailScreen() {
                 setOfferSheetOpen(true);
                 return;
               }
-              // The tape request lives on the applicant screen — send the
-              // producer there rather than duplicating the whole flow here.
-              router.push({
-                pathname: '/applications/[id]',
-                params: { id: thread.context.applicationId },
-              } as never);
+              // Same sheet as the applicant screen, same per-application
+              // draft — so a brief started in either place is waiting in
+              // the other.
+              setTapeSheetOpen(true);
             }}
           />
         ) : null}
@@ -686,7 +721,7 @@ function ThreadDetailScreen() {
             after the booking WAS confirmed. Nothing is shared automatically;
             the two of them have to type. Once the booking is accepted the
             footer says the masking has lifted instead. */}
-        {!isArchived ? (
+        {!isArchived && !keyboardVisible ? (
           <View style={{ paddingHorizontal: space[5], paddingBottom: space[2] }}>
             <Text variant="caption" tone="tertiary" align="center">
               {contactSharingOpen
@@ -695,7 +730,7 @@ function ThreadDetailScreen() {
             </Text>
           </View>
         ) : null}
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
 
       <BookingReasonSheet
         mode={reasonMode}
@@ -716,6 +751,20 @@ function ThreadDetailScreen() {
         onClose={() => setOfferSheetOpen(false)}
         onConfirm={handleSendOffer}
       />
+
+      {viewerRole === 'PRODUCER' ? (
+        <TapeRequestSheet
+          visible={tapeSheetOpen}
+          applicationId={thread.context.applicationId}
+          talentName={thread.counterparty.displayName}
+          roleId={thread.context.roleId}
+          onClose={() => setTapeSheetOpen(false)}
+          // The tape_request.created narration arrives on the next poll and
+          // retires the chip; pull it now so the thread updates at once.
+          onCreated={() => void pollNewMessages()}
+          onAlreadyExists={() => void pollNewMessages()}
+        />
+      ) : null}
       </SafeAreaView>
     </View>
   );
@@ -726,66 +775,54 @@ function ThreadDetailScreen() {
 // =============================================================================
 function ThreadHeader({
   thread,
-  lang: _lang,
+  lang,
+  viewerRole,
   onBack,
+  onOpenCounterparty,
   scrollY,
 }: {
-  thread: ThreadView;
+  thread: ThreadDetailView;
   lang: 'en' | 'ar';
+  viewerRole: 'TALENT' | 'PRODUCER';
   onBack: () => void;
+  onOpenCounterparty: () => void;
   scrollY: ReturnType<typeof useSharedValue<number>>;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  // Fade in a hairline border + soft shadow as the user scrolls past
-  // the topmost (= newest) bubble. 0–24pt scroll range maps to 0–1
-  // intensity. Inverted FlatList convention: positive contentOffset.y
-  // means "scrolled up away from the newest bubble".
-  // No-op style retained for shape consistency — the only visible
-  // scroll affordance is now the absolute-positioned hairline below.
-  // We dropped the header shadow because it was visually bound to the
-  // solid background rectangle, which was removed.
-  const fadeStyle = useAnimatedStyle(() => {
-    'worklet';
-    void scrollY.value;
-    return {};
-  });
-  // Separate animated style for the fade-in hairline line. Keeps the
-  // header itself static and gives us a clean opacity anim that works
-  // identically on iOS + Android.
+  // Hairline fades in over the first 24pt of scroll. Inverted FlatList:
+  // positive contentOffset.y = scrolled up away from the newest bubble.
   const lineStyle = useAnimatedStyle(() => ({
     opacity: interpolate(scrollY.value, [0, 24], [0, 1], 'clamp'),
   }));
+  // Uppercase + tracking is a Latin small-caps idiom; letterSpacing breaks
+  // Arabic letter joining, so Arabic keeps the role title as typed.
+  const roleTitle =
+    lang === 'ar' ? thread.context.roleTitle : thread.context.roleTitle.toUpperCase();
+  const name = thread.counterparty.displayName;
 
   return (
-    <Animated.View
-      style={[
-        {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space[3],
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-          // No solid background — the flat theme.bg canvas shows
-          // through, keeping the header tonally aligned with the
-          // rest of the screen instead of stamping a hard rectangle.
-          // The fade-in hairline below is enough to separate it from
-          // the chat list when scrolled.
-        },
-        fadeStyle,
-      ]}
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        paddingHorizontal: space[5],
+        paddingTop: space[2],
+        paddingBottom: space[3],
+        // Solid canvas: bubbles scrolling under the header must not show
+        // through it.
+        backgroundColor: theme.bg,
+        zIndex: 1,
+      }}
     >
-      {/* Animated hairline that fades in as the user scrolls — sits
-          flush at the bottom of the header so the chat list dives
-          beneath it cleanly. */}
       <Animated.View
         pointerEvents="none"
         style={[
           {
             position: 'absolute',
-            left: 0,
-            right: 0,
+            start: 0,
+            end: 0,
             bottom: 0,
             height: StyleSheet.hairlineWidth,
             backgroundColor: theme.border,
@@ -801,47 +838,60 @@ function ThreadHeader({
       >
         <DrillInIcon direction="back" size={22} tone="secondary" />
       </Pressable>
-      <Avatar
-        photoUrl={thread.counterparty.avatarUrl}
-        name={thread.counterparty.displayName}
-        size={40}
-      />
-      <View style={{ flex: 1 }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: space[2],
-          }}
-        >
+      <Pressable
+        onPress={onOpenCounterparty}
+        accessibilityRole="button"
+        accessibilityLabel={
+          viewerRole === 'PRODUCER'
+            ? t('messaging.openApplicantA11y', { name: isolate(name) })
+            : t('messaging.openRoleA11y', { role: isolate(thread.context.roleTitle) })
+        }
+        style={({ pressed }) => ({
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Avatar photoUrl={thread.counterparty.avatarUrl} name={name} size={40} />
+        <View style={{ flex: 1 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space[2],
+            }}
+          >
+            <Text
+              variant="label"
+              tone="primary"
+              weight="600"
+              numberOfLines={1}
+              style={{ flexShrink: 1 }}
+            >
+              {isolate(name)}
+            </Text>
+            {thread.counterparty.verified ? (
+              <Tag
+                label={t('explore.verified', { defaultValue: 'Verified' })}
+                tone="success"
+                size="sm"
+              />
+            ) : null}
+          </View>
           <Text
-            variant="label"
-            tone="primary"
+            variant="caption"
+            tone="tertiary"
             weight="600"
             numberOfLines={1}
-            style={{ flex: 1 }}
+            style={lang === 'ar' ? undefined : { letterSpacing: 0.6 }}
           >
-            {thread.counterparty.displayName}
+            {`${isolate(roleTitle)} · ${isolate(thread.context.projectTitle)}`}
           </Text>
-          {thread.counterparty.verified ? (
-            <Tag
-              label={t('explore.verified', { defaultValue: 'Verified' })}
-              tone="success"
-              size="sm"
-            />
-          ) : null}
         </View>
-        <Text
-          variant="caption"
-          tone="tertiary"
-          weight="600"
-          numberOfLines={1}
-          style={{ letterSpacing: 0.6 }}
-        >
-          {thread.context.roleTitle.toUpperCase()} · {thread.context.projectTitle}
-        </Text>
-      </View>
-    </Animated.View>
+      </Pressable>
+    </View>
   );
 }
 
@@ -945,13 +995,13 @@ const SPRING_CONFIG = {
 
 function MessageBubble({
   message,
-  counterpartyName,
+  isMine,
   theme,
   lang,
   animateOnMount,
 }: {
   message: MessageItem;
-  counterpartyName: string;
+  isMine: boolean;
   theme: ReturnType<typeof useTheme>;
   lang: 'en' | 'ar';
   animateOnMount: boolean;
@@ -981,6 +1031,8 @@ function MessageBubble({
       { scale: 0.92 + spring.value * 0.08 },
     ],
   }));
+
+  const time = formatMessageTime(message.createdAt, lang);
 
   if (message.kind === 'SYSTEM') {
     // ON-SET Phase 2: the contact-reveal narration (booking accepted →
@@ -1017,12 +1069,13 @@ function MessageBubble({
             <PhoneGlyph color={theme.successInk} size={12} />
           ) : null}
           {isTape ? <TapeGlyph color={theme.accent} size={12} /> : null}
+          {/* Not `compact`: a collapsed line box clips Arabic marks and
+              descenders, and long narrations must be free to wrap. */}
           <Text
             variant="caption"
             tone="tertiary"
             weight="500"
             align="center"
-            compact
             style={{ flexShrink: 1 }}
           >
             {message.body}
@@ -1039,25 +1092,22 @@ function MessageBubble({
             borderRadius: 0.5,
           }}
         />
+        {time ? (
+          <Text variant="caption" tone="tertiary" style={{ marginTop: 4 }}>
+            {time}
+          </Text>
+        ) : null}
       </Animated.View>
     );
   }
 
-  const isMine =
-    message.fromDisplayName !== null &&
-    message.fromDisplayName !== counterpartyName;
-
   // Asymmetric corners — the "tail" corner clips to radius.xs to give the
-  // bubble personality and direction. RTL-aware: flip which corner is
-  // tightened based on writing direction so the tail always sits on the
-  // talker's side.
+  // bubble personality and direction. Logical start/end corners follow the
+  // layout direction (I18nManager), so the tail sits on the talker's side
+  // in both LTR and RTL without a language check.
   const tightCornerStyle = isMine
-    ? lang === 'ar'
-      ? { borderBottomLeftRadius: radius.xs }
-      : { borderBottomRightRadius: radius.xs }
-    : lang === 'ar'
-    ? { borderBottomRightRadius: radius.xs }
-    : { borderBottomLeftRadius: radius.xs };
+    ? { borderBottomEndRadius: radius.xs }
+    : { borderBottomStartRadius: radius.xs };
 
   return (
     <Animated.View
@@ -1101,6 +1151,15 @@ function MessageBubble({
           {message.body}
         </Text>
       </View>
+      {time ? (
+        <Text
+          variant="caption"
+          tone="tertiary"
+          style={{ marginTop: 2, paddingHorizontal: space[1] }}
+        >
+          {time}
+        </Text>
+      ) : null}
       {/* Sanitization feedback. Only ever shown to the SENDER: pointing the
           recipient at the gap just draws attention to it. A fresh send knows
           which kinds were removed and a reloaded one does not — Q1 (P-31,
@@ -1110,11 +1169,34 @@ function MessageBubble({
           the footer. */}
       {isMine &&
       ((message._localSanitization?.detected.length ?? 0) > 0 || message.flagged) ? (
-        <SanitizationNote lang={lang}>
+        <SanitizationNote>
           {t('messaging.contactRedactionRule')}
         </SanitizationNote>
       ) : null}
     </Animated.View>
+  );
+}
+
+// =============================================================================
+// DaySeparator — "Today" / "Yesterday" / weekday / date between days.
+// =============================================================================
+
+function DaySeparator({ iso, lang }: { iso: string; lang: 'en' | 'ar' }) {
+  const { t } = useTranslation();
+  const bucket = dayBucket(iso, lang);
+  const label =
+    bucket.kind === 'today'
+      ? t('messaging.today')
+      : bucket.kind === 'yesterday'
+      ? t('messaging.yesterday')
+      : bucket.text;
+  if (!label) return null;
+  return (
+    <View style={{ alignItems: 'center', marginVertical: space[3] }}>
+      <Text variant="caption" tone="tertiary" weight="600">
+        {label}
+      </Text>
+    </View>
   );
 }
 
@@ -1207,16 +1289,11 @@ function TapeGlyph({ color, size }: { color: string; size: number }) {
 }
 
 /**
- * The one-line note under a sanitized bubble. Hugs the sender's edge —
- * which is the far edge in LTR and the near one in Arabic.
+ * The one-line note under a sanitized bubble. Hugs the sender's (end)
+ * edge. React Native swaps textAlign left/right under I18nManager RTL, so
+ * 'right' already means "end" in both directions.
  */
-function SanitizationNote({
-  lang,
-  children,
-}: {
-  lang: 'en' | 'ar';
-  children: React.ReactNode;
-}) {
+function SanitizationNote({ children }: { children: React.ReactNode }) {
   return (
     <Text
       variant="caption"
@@ -1224,7 +1301,7 @@ function SanitizationNote({
       style={{
         marginTop: 4,
         paddingHorizontal: space[2],
-        textAlign: lang === 'ar' ? 'left' : 'right',
+        textAlign: 'right',
       }}
     >
       {children}
@@ -1343,10 +1420,10 @@ function SendButton({
   sending: boolean;
 }) {
   const theme = useTheme();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   // Mirror the paper-plane in RTL so it points in the sending direction —
-  // same scaleX-flip pattern as DrillInIcon.
-  const isRtl = i18n.language === 'ar';
+  // same scaleX-flip pattern as DrillInIcon, keyed off the layout direction.
+  const isRtl = I18nManager.isRTL;
   // ON-SET disabled state: chip fill + tertiary ink (no opacity dimming).
   const bgColor = canSend ? theme.accent : theme.chip;
   const iconColor = canSend ? theme.accentContrast : theme.text.tertiary;
@@ -1403,10 +1480,6 @@ function SendButton({
   );
 }
 
-// Suppress unused import warning when useMemo isn't currently called —
-// it's reserved for upcoming sticky-header scroll fade work.
-void useMemo;
-
 // Shared ON-SET sheet grabber — 36×4 pill in the hairline color, centered
 // above the sheet content.
 function SheetGrabber() {
@@ -1446,6 +1519,7 @@ function BookingReasonSheet({
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
+  const bottomPadding = useSheetBottomPadding();
 
   const visible = mode !== null;
   const titleKey =
@@ -1462,14 +1536,11 @@ function BookingReasonSheet({
       visible={visible}
       animationType="slide"
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <View
-        style={{
-          flex: 1,
-          justifyContent: 'flex-end',
-        }}
-      >
+      <View style={{ flex: 1 }}>
         {/* Scrim — tapping outside the sheet dismisses it (standard
             bottom-sheet behavior). Blocked while a mutation is in
             flight so the sheet can't vanish mid-request. */}
@@ -1483,9 +1554,7 @@ function BookingReasonSheet({
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
         />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
+        <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
           <Surface
             padding={5}
             radiusKey="lg"
@@ -1494,7 +1563,7 @@ function BookingReasonSheet({
             style={{
               borderBottomLeftRadius: 0,
               borderBottomRightRadius: 0,
-              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+              paddingBottom: space[3] + bottomPadding,
             }}
           >
             <SheetGrabber />
@@ -1544,7 +1613,7 @@ function BookingReasonSheet({
               </Stack>
             </ScrollView>
           </Surface>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </View>
     </Modal>
   );
@@ -1576,20 +1645,18 @@ function SendOfferSheet({
 }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
+  const bottomPadding = useSheetBottomPadding();
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <View
-        style={{
-          flex: 1,
-          justifyContent: 'flex-end',
-        }}
-      >
+      <View style={{ flex: 1 }}>
         {/* Scrim — tap outside to dismiss, blocked while sending. */}
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
@@ -1601,9 +1668,7 @@ function SendOfferSheet({
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
         />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
+        <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
           <Surface
             padding={5}
             radiusKey="lg"
@@ -1612,7 +1677,7 @@ function SendOfferSheet({
             style={{
               borderBottomLeftRadius: 0,
               borderBottomRightRadius: 0,
-              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+              paddingBottom: space[3] + bottomPadding,
             }}
           >
             <SheetGrabber />
@@ -1673,7 +1738,7 @@ function SendOfferSheet({
               </Stack>
             </ScrollView>
           </Surface>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </View>
     </Modal>
   );

@@ -1414,7 +1414,13 @@
       "requestTape": "Ask for a self-tape",
       "sendOffer": "Send an offer"
     },
-    "emptyHintProducer": "Shortlist an applicant to start a conversation."
+    "emptyHintProducer": "Shortlist an applicant to start a conversation.",
+    "emptyThreadHintProducer": "Introduce the role, check their availability, or ask for a self-tape.",
+    "emptyThreadHintTalent": "You've been shortlisted. Say hello or ask about the shoot.",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "openApplicantA11y": "Open {{name}}'s application",
+    "openRoleA11y": "Open the role {{role}}"
   },
   "discover": {
     "title": "Discover",
