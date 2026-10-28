@@ -35,6 +35,7 @@ import {
 } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import { isolate } from '@/src/lib/bidi';
+import { inboxStamp } from '@/src/lib/chat-time';
 
 // =============================================================================
 // Messages inbox tab — Sprint 6.
@@ -44,11 +45,17 @@ import { isolate } from '@/src/lib/bidi';
 //   - Counterparty display name
 //   - Role · Project context line
 //   - Last message excerpt (with "system" tone for system messages)
-//   - Unread dot when caller has unseen messages
+//   - Relative stamp (time today, then yesterday / weekday / date)
+//   - Unread: bold name + bold preview + accent dot (logical `end`, RTL-safe)
 //
-// No segments / folders for v1 — simple newest-first list. Closed
-// threads are filtered server-side (state='open' default); a future
-// "archive" screen can show state='all'.
+// The title + status Segment are pinned ABOVE the list so the filter is
+// always reachable, and stay mounted through loading and error states —
+// a failed refetch never takes the filter away. Closed threads are
+// filtered server-side (state='open' default).
+//
+// Not done: a "You: " prefix on the preview. ThreadView carries no sender
+// for the last message (lastMessageBody/Kind only), so the client cannot
+// tell whose it was without a contract change.
 // =============================================================================
 
 // Cursor pagination — first page seeds the inbox, onEndReached appends.
@@ -164,11 +171,16 @@ export default function MessagesTab() {
     [statusFilter],
   );
 
+  // Runs on focus and whenever `refresh` changes identity (= the filter
+  // changed) — exactly one request each time. It used to depend on
+  // `load.status` too, so setting 'loading' re-ran the effect and every
+  // first focus fired two requests; the functional update reads the status
+  // without making it a dependency.
   useFocusEffect(
     useCallback(() => {
-      if (load.status === 'idle') setLoad({ status: 'loading' });
+      setLoad((prev) => (prev.status === 'idle' ? { status: 'loading' } : prev));
       void refresh();
-    }, [load.status, refresh]),
+    }, [refresh]),
   );
 
   const onRefresh = async () => {
@@ -231,9 +243,59 @@ export default function MessagesTab() {
     [lang, router],
   );
 
+  const header = (
+    <View
+      style={{
+        paddingHorizontal: space[5],
+        paddingTop: space[5],
+        paddingBottom: space[4],
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: space[3],
+          marginBottom: space[4],
+        }}
+      >
+        <Stack gap={2} style={{ flex: 1 }}>
+          <Text variant="display" tone="primary">
+            {t('messaging.title', { defaultValue: 'Messages' })}
+          </Text>
+          {load.status === 'ready' && load.totalUnreadCount > 0 ? (
+            <Text variant="body" tone="secondary">
+              {t('messaging.unreadSubtitle', {
+                defaultValue: '{{count}} unread',
+                count: load.totalUnreadCount,
+              })}
+            </Text>
+          ) : null}
+        </Stack>
+        <View style={{ paddingTop: space[2] }}>
+          <NotificationBell />
+        </View>
+      </View>
+      {/* ON-SET Phase 2: conversation-status filter. 'ALL' drops the
+          ?status= param; the rest pass through verbatim. */}
+      <Segment<InboxFilter>
+        value={statusFilter}
+        onChange={onFilterChange}
+        options={INBOX_FILTERS.map((value) => ({
+          value,
+          label: t(`messaging.filter.${value}`, {
+            defaultValue: FILTER_LABEL_FALLBACK[value],
+          }),
+        }))}
+      />
+    </View>
+  );
+
   if (load.status === 'loading' || load.status === 'idle') {
     return (
       <ScreenShell>
+        {header}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.accent} />
         </View>
@@ -244,6 +306,7 @@ export default function MessagesTab() {
   if (load.status === 'error') {
     return (
       <ScreenShell>
+        {header}
         <View
           style={{
             flex: 1,
@@ -278,13 +341,14 @@ export default function MessagesTab() {
 
   return (
     <ScreenShell>
+      {header}
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
         renderItem={renderThreadRow}
         contentContainerStyle={{
           paddingHorizontal: space[5],
-          paddingTop: space[5],
+          paddingTop: space[1],
           paddingBottom: space[16],
           flexGrow: 1,
         }}
@@ -300,48 +364,6 @@ export default function MessagesTab() {
         initialNumToRender={INITIAL_NUM_TO_RENDER}
         windowSize={WINDOW_SIZE}
         ItemSeparatorComponent={RowGap}
-        ListHeaderComponent={
-          <View style={{ marginBottom: space[5] }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: space[3],
-                marginBottom: space[4],
-              }}
-            >
-              <Stack gap={2} style={{ flex: 1 }}>
-                <Text variant="display" tone="primary">
-                  {t('messaging.title', { defaultValue: 'Messages' })}
-                </Text>
-                {load.totalUnreadCount > 0 ? (
-                  <Text variant="body" tone="secondary">
-                    {t('messaging.unreadSubtitle', {
-                      defaultValue: '{{count}} unread',
-                      count: load.totalUnreadCount,
-                    })}
-                  </Text>
-                ) : null}
-              </Stack>
-              <View style={{ paddingTop: space[2] }}>
-                <NotificationBell />
-              </View>
-            </View>
-            {/* ON-SET Phase 2: conversation-status filter. 'ALL' drops
-                the ?status= param; the rest pass through verbatim. */}
-            <Segment<InboxFilter>
-              value={statusFilter}
-              onChange={onFilterChange}
-              options={INBOX_FILTERS.map((value) => ({
-                value,
-                label: t(`messaging.filter.${value}`, {
-                  defaultValue: FILTER_LABEL_FALLBACK[value],
-                }),
-              }))}
-            />
-          </View>
-        }
         ListEmptyComponent={
           <Surface padding={5} radiusKey="lg" variant="outlined">
             <Stack gap={2} style={{ alignItems: 'center' }}>
@@ -402,16 +424,33 @@ function ThreadRow({
   const isUnread = thread.unreadCount > 0;
   const lastMessage = thread.lastMessageBody ?? '';
   const isSystem = thread.lastMessageKind === 'SYSTEM';
+  const stamp = inboxStamp(thread.lastMessageAt, lang);
+  const stampText =
+    stamp.kind === 'yesterday'
+      ? t('messaging.yesterday')
+      : stamp.kind === 'today'
+      ? t('messaging.today')
+      : stamp.text;
+  // Latin small-caps idiom only — letterSpacing breaks Arabic joining.
+  const roleTitle =
+    lang === 'ar' ? thread.context.roleTitle : thread.context.roleTitle.toUpperCase();
 
   return (
     <Pressable
       onPress={onPress}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={t('messaging.openThreadA11y', {
-        defaultValue: 'Open conversation with {{name}}',
-        name: isolate(thread.counterparty.displayName),
-      })}
+      accessibilityLabel={[
+        t('messaging.openThreadA11y', {
+          defaultValue: 'Open conversation with {{name}}',
+          name: isolate(thread.counterparty.displayName),
+        }),
+        isUnread
+          ? t('messaging.unreadSubtitle', { count: thread.unreadCount })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}
     >
       <Surface padding={4} radiusKey="lg" variant="outlined">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
@@ -425,7 +464,9 @@ function ThreadRow({
               <View
                 style={{
                   position: 'absolute',
-                  right: 0,
+                  // Logical edge: top-end corner of the avatar in both
+                  // directions.
+                  end: 0,
                   top: 0,
                   width: 14,
                   height: 14,
@@ -448,12 +489,22 @@ function ThreadRow({
               <Text
                 variant="h3"
                 tone="primary"
-                weight={isUnread ? '600' : '400'}
+                weight={isUnread ? '700' : '400'}
                 numberOfLines={1}
                 style={{ flex: 1 }}
               >
-                {thread.counterparty.displayName}
+                {isolate(thread.counterparty.displayName)}
               </Text>
+              {stampText ? (
+                <Text
+                  variant="caption"
+                  tone={isUnread ? 'accent' : 'tertiary'}
+                  weight={isUnread ? '600' : '400'}
+                  numberOfLines={1}
+                >
+                  {stampText}
+                </Text>
+              ) : null}
               {thread.counterparty.verified ? (
                 <Tag
                   label={t('explore.verified', { defaultValue: 'Verified' })}
@@ -478,14 +529,15 @@ function ThreadRow({
               tone="tertiary"
               weight="600"
               numberOfLines={1}
-              style={{ letterSpacing: 0.6 }}
+              style={lang === 'ar' ? undefined : { letterSpacing: 0.6 }}
             >
-              {thread.context.roleTitle.toUpperCase()} · {thread.context.projectTitle}
+              {`${isolate(roleTitle)} · ${isolate(thread.context.projectTitle)}`}
             </Text>
             {lastMessage ? (
               <Text
                 variant="body"
-                tone={isSystem ? 'tertiary' : 'secondary'}
+                tone={isUnread ? 'primary' : isSystem ? 'tertiary' : 'secondary'}
+                weight={isUnread ? '600' : '400'}
                 numberOfLines={2}
                 style={{
                   marginTop: 2,
