@@ -6,6 +6,7 @@ import {
   LeakageKindValues,
   MessageKindValues,
   ThreadStateValues,
+  ShootModeValues,
 } from '../enums';
 
 import { BookingView } from './booking';
@@ -97,6 +98,10 @@ export const ThreadContextPreview = z.object({
   // All nullable — projects may not have dates/city set yet.
   shootStart: z.string().datetime().nullable(),
   shootEnd: z.string().datetime().nullable(),
+  // Production round 1 — DAYS: the shoot is exactly shootDays (YYYY-MM-DD);
+  // RANGE: every day in shootStart..shootEnd, shootDays [].
+  shootMode: z.enum(ShootModeValues),
+  shootDays: z.array(z.string()),
   projectCity: z.string().nullable(),
 });
 export type ThreadContextPreview = z.infer<typeof ThreadContextPreview>;

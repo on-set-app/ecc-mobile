@@ -7,7 +7,12 @@ import {
   ProjectStatusValues,
   ProjectTypeValues,
   RoleAgeGroupValues,
+  RoleGenderValues,
+  RolePayStatusValues,
+  ShootModeValues,
+  ShootModes,
   TalentCategoryValues,
+  type ShootMode,
 } from '../enums';
 
 import { TalentCategoryField } from './category';
@@ -95,6 +100,107 @@ function refineScheduleNotPast(
   }
 }
 
+// =============================================================================
+// Shoot days + map pin (production round 1, decisions 2 and 3). Mirrors the
+// backend. RANGE: every day shootStart..shootEnd, shootDays empty. DAYS: the
+// shoot is exactly `shootDays` (YYYY-MM-DD) and shootStart/shootEnd are
+// DERIVED = first/last day at T00:00:00.000Z (the DateField encoding) — the
+// client may omit them, and parsing fills them in. lat/lng are the map pin,
+// private exactly like addressLine.
+// =============================================================================
+export const SHOOT_DAYS_MAX = 60;
+const SHOOT_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A real calendar day in `YYYY-MM-DD` form (rejects 2026-02-30). */
+export function isShootDay(value: string): boolean {
+  if (!SHOOT_DAY_PATTERN.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/** The instant a derived shootStart/shootEnd is stored at for `day`. */
+export function shootDayToIso(day: string): string {
+  return `${day}T00:00:00.000Z`;
+}
+
+/** Sorted, de-duplicated copy — the canonical stored form. */
+export function normalizeShootDays(days: readonly string[]): string[] {
+  return [...new Set(days)].sort();
+}
+
+const ShootDay = z
+  .string()
+  .refine(isShootDay, { message: 'shootDays entries must be YYYY-MM-DD dates' });
+const ShootDays = z
+  .array(ShootDay)
+  .max(SHOOT_DAYS_MAX)
+  .refine((days) => new Set(days).size === days.length, {
+    message: 'shootDays must not repeat a day',
+  });
+const Latitude = z.number().min(-90).max(90);
+const Longitude = z.number().min(-180).max(180);
+
+interface ShootScheduleFields {
+  shootMode?: ShootMode;
+  shootDays?: string[];
+  shootStart?: string | null;
+  shootEnd?: string | null;
+}
+
+/** DAYS: sort the days and derive shootStart/shootEnd. Pure, idempotent. */
+export function deriveShootWindow<T extends ShootScheduleFields>(input: T): T {
+  if (input.shootMode !== ShootModes.Days || !input.shootDays?.length) return input;
+  const days = normalizeShootDays(input.shootDays);
+  return {
+    ...input,
+    shootDays: days,
+    shootStart: shootDayToIso(days[0]),
+    shootEnd: shootDayToIso(days[days.length - 1]),
+  };
+}
+
+function refineShootMode(d: ShootScheduleFields, ctx: z.RefinementCtx): void {
+  if (d.shootDays !== undefined && d.shootMode === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['shootMode'],
+      message: 'shootMode is required when shootDays is sent',
+    });
+  }
+  if (d.shootMode === ShootModes.Days && !d.shootDays?.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['shootDays'],
+      message: 'shootDays is required when shootMode is DAYS',
+    });
+  }
+  if (d.shootMode === ShootModes.Range && (d.shootDays?.length ?? 0) > 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['shootDays'],
+      message: 'shootDays must be empty when shootMode is RANGE',
+    });
+  }
+}
+
+/** lat and lng travel together: both set, both null, or both omitted. */
+function refineLatLngPair(
+  d: { lat?: number | null; lng?: number | null },
+  ctx: z.RefinementCtx,
+): void {
+  const state = (v: number | null | undefined) =>
+    v === undefined ? 'absent' : v === null ? 'null' : 'set';
+  const latState = state(d.lat);
+  if (latState !== state(d.lng)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [latState === 'absent' ? 'lat' : 'lng'],
+      message: 'lat and lng must be sent together',
+    });
+  }
+}
+
 export const CreateProjectInput = z
   .object({
     title: Title,
@@ -103,12 +209,21 @@ export const CreateProjectInput = z
     city: City,
     governorate: Governorate,
     addressLine: AddressLine.optional(),
+    // Omitted = RANGE. Plain optionals — no .default() (zod v4 keeps defaults
+    // through .partial()).
+    shootMode: z.enum(ShootModeValues).optional(),
+    shootDays: ShootDays.optional(),
     shootStart: z.string().datetime().optional(),
     shootEnd: z.string().datetime().optional(),
     // ON-SET Phase 7 — applications close here. Optional; NULL = open until
     // the producer closes the role by hand.
     applyDeadline: z.string().datetime().optional(),
+    lat: Latitude.optional(),
+    lng: Longitude.optional(),
   })
+  .superRefine(refineShootMode)
+  .superRefine(refineLatLngPair)
+  .transform((d) => deriveShootWindow(d))
   .refine(
     (d) =>
       d.shootStart === undefined ||
@@ -139,10 +254,19 @@ export const UpdateProjectInput = z
     addressLine: AddressLine.nullable().optional(),
     // The key from POST /projects/:id/cover-url. Null clears the cover.
     coverKey: z.string().trim().min(1).max(300).nullable().optional(),
+    // shootMode and shootDays travel together; RANGE clears the stored days.
+    shootMode: z.enum(ShootModeValues).optional(),
+    shootDays: ShootDays.optional(),
     shootStart: z.string().datetime().nullable().optional(),
     shootEnd: z.string().datetime().nullable().optional(),
     applyDeadline: z.string().datetime().nullable().optional(),
+    // Null clears the pin; lat and lng move together.
+    lat: Latitude.nullable().optional(),
+    lng: Longitude.nullable().optional(),
   })
+  .superRefine(refineShootMode)
+  .superRefine(refineLatLngPair)
+  .transform((d) => deriveShootWindow(d))
   .refine(
     (d) => {
       const hasStart = d.shootStart !== undefined && d.shootStart !== null;
@@ -192,7 +316,8 @@ export const AddRoleInput = z
   .object({
     title: Title,
     headcount: z.number().int().positive().max(99).default(1),
-    gender: z.enum(GenderValues).optional(),
+    // Production round 1 (decision 4): required, men or women only.
+    gender: z.enum(RoleGenderValues),
     ageMin: z.number().int().min(0).max(120).optional(),
     ageMax: z.number().int().min(0).max(120).optional(),
     // Accepts legacy values; stored canonical.
@@ -206,7 +331,9 @@ export const AddRoleInput = z
     // casting call for minors that nothing downstream is built to protect.
     ageGroup: z.literal('ADULT').optional(),
     dialects: z.array(z.enum(DialectValues)).max(5).default([]),
-    payStatus: z.enum(PayStatusValues),
+    // Production round 1 (decision 6): PAID or UNPAID only on write. The
+    // amount stays optional even when PAID.
+    payStatus: z.enum(RolePayStatusValues),
     payAmountEgp: z.number().int().nonnegative().max(10_000_000).optional(),
     description: Description,
   })
@@ -233,7 +360,8 @@ export const UpdateRoleInput = z
   .object({
     title: Title.optional(),
     headcount: z.number().int().positive().max(99).optional(),
-    gender: z.enum(GenderValues).nullable().optional(),
+    // Production round 1: a role always has a gender — no null.
+    gender: z.enum(RoleGenderValues).optional(),
     ageMin: z.number().int().min(0).max(120).nullable().optional(),
     ageMax: z.number().int().min(0).max(120).nullable().optional(),
     category: TalentCategoryField.optional(),
@@ -241,7 +369,7 @@ export const UpdateRoleInput = z
     preferredSkills: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
     ageGroup: z.literal('ADULT').nullable().optional(),
     dialects: z.array(z.enum(DialectValues)).max(5).optional(),
-    payStatus: z.enum(PayStatusValues).optional(),
+    payStatus: z.enum(RolePayStatusValues).optional(),
     payAmountEgp: z.number().int().nonnegative().max(10_000_000).nullable().optional(),
     description: Description.optional(),
   })
@@ -327,8 +455,15 @@ export const ProjectView = z.object({
   coverUrl: z.string().url().nullable(),
   shootStart: z.string().datetime().nullable(),
   shootEnd: z.string().datetime().nullable(),
+  // Production round 1. DAYS: the shoot is exactly shootDays and
+  // shootStart/shootEnd are its first/last day. RANGE: shootDays is [].
+  shootMode: z.enum(ShootModeValues),
+  shootDays: z.array(z.string()),
   // ON-SET Phase 7 — null means applications never close on a timer.
   applyDeadline: z.string().datetime().nullable(),
+  // Production round 1 — the map pin; owner/admin view, like addressLine.
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
   status: z.enum(ProjectStatusValues),
   rolesFrozen: z.boolean(),
   moderatedAt: z.string().datetime().nullable(),

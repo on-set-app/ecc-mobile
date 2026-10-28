@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   BookingStatusValues,
   PayStatusValues,
+  ShootModeValues,
 } from '../enums';
 
 import { ConflictInfo } from './availability';
@@ -123,8 +124,16 @@ export const BookingRolePreview = z.object({
    * because distinguishing them would leak that an address exists.
    */
   addressLine: z.string().nullable(),
+  // Production round 1 — the map pin. Same reveal rule as addressLine:
+  // null unless the booking is ACCEPTED.
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
   shootStart: z.string().datetime().nullable(),
   shootEnd: z.string().datetime().nullable(),
+  // Production round 1 — DAYS: the shoot is exactly shootDays (YYYY-MM-DD);
+  // RANGE: every day in shootStart..shootEnd, shootDays [].
+  shootMode: z.enum(ShootModeValues),
+  shootDays: z.array(z.string()),
 });
 export type BookingRolePreview = z.infer<typeof BookingRolePreview>;
 

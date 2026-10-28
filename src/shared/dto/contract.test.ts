@@ -1,4 +1,10 @@
-import { CreateProjectInput, UpdateProjectInput, isNotInThePast } from './project';
+import {
+  AddRoleInput,
+  CreateProjectInput,
+  UpdateProjectInput,
+  UpdateRoleInput,
+  isNotInThePast,
+} from './project';
 import { CreateTapeRequestInput } from './tape-request';
 import { CreateTalentProfileInput, UpdateTalentProfileInput, isAdultDob } from './talent';
 import { CreateUploadUrlResponse } from './media';
@@ -110,5 +116,64 @@ describe('CreateUploadUrlResponse', () => {
         headers: {},
       }).success,
     ).toBe(true);
+  });
+});
+
+// Production round 1 — mirrors ecc-backend/src/shared/dto/project.shoot-days.spec.ts.
+describe('shoot days, pin and role writes (production round 1)', () => {
+  const day = (offsetDays: number) => iso(offsetDays * DAY).slice(0, 10);
+
+  it('DAYS derives shootStart/shootEnd from the sorted days', () => {
+    const parsed = CreateProjectInput.parse({
+      ...projectBase,
+      shootMode: 'DAYS',
+      shootDays: [day(20), day(10)],
+    });
+    expect(parsed.shootDays).toEqual([day(10), day(20)]);
+    expect(parsed.shootStart).toBe(`${day(10)}T00:00:00.000Z`);
+    expect(parsed.shootEnd).toBe(`${day(20)}T00:00:00.000Z`);
+  });
+
+  it('DAYS needs days, RANGE refuses them, duplicates refused', () => {
+    expect(CreateProjectInput.safeParse({ ...projectBase, shootMode: 'DAYS' }).success).toBe(false);
+    expect(
+      CreateProjectInput.safeParse({ ...projectBase, shootMode: 'RANGE', shootDays: [day(9)] })
+        .success,
+    ).toBe(false);
+    expect(
+      UpdateProjectInput.safeParse({ shootMode: 'DAYS', shootDays: [day(9), day(9)] }).success,
+    ).toBe(false);
+  });
+
+  it('a partial update without schedule fields stays empty (no defaults leak in)', () => {
+    expect(UpdateProjectInput.parse({ title: 'Ramadan series' })).toEqual({
+      title: 'Ramadan series',
+    });
+  });
+
+  it('lat/lng travel together and are range-checked', () => {
+    expect(CreateProjectInput.safeParse({ ...projectBase, lat: 30.04, lng: 31.23 }).success).toBe(
+      true,
+    );
+    expect(CreateProjectInput.safeParse({ ...projectBase, lat: 30.04 }).success).toBe(false);
+    expect(UpdateProjectInput.safeParse({ lat: 95, lng: 31 }).success).toBe(false);
+    expect(UpdateProjectInput.safeParse({ lat: null, lng: null }).success).toBe(true);
+  });
+
+  it('role gender is required MALE/FEMALE; pay is PAID/UNPAID', () => {
+    const role = {
+      title: 'Lead',
+      category: 'ACTOR',
+      description: 'A long enough role description.',
+      payStatus: 'PAID',
+    } as const;
+    expect(AddRoleInput.safeParse(role).success).toBe(false);
+    expect(AddRoleInput.safeParse({ ...role, gender: 'OTHER' }).success).toBe(false);
+    expect(AddRoleInput.safeParse({ ...role, gender: 'MALE' }).success).toBe(true);
+    expect(
+      AddRoleInput.safeParse({ ...role, gender: 'MALE', payStatus: 'BARTER' }).success,
+    ).toBe(false);
+    expect(UpdateRoleInput.safeParse({ gender: null }).success).toBe(false);
+    expect(UpdateRoleInput.safeParse({ payStatus: 'UNPAID' }).success).toBe(true);
   });
 });

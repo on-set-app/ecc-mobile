@@ -9,6 +9,11 @@ export const Roles = {
 export const GenderValues = ['MALE', 'FEMALE', 'OTHER'] as const;
 export type Gender = (typeof GenderValues)[number];
 
+// Production round 1 (decision 4) — what a ROLE can ask for. Talent-side
+// Gender (with OTHER) is untouched.
+export const RoleGenderValues = ['MALE', 'FEMALE'] as const satisfies readonly Gender[];
+export type RoleGender = (typeof RoleGenderValues)[number];
+
 // --- ON-SET Phase 2: canonical talent categories. Mirror backend --------
 // The ON-SET taxonomy collapses the original eight categories to six.
 // These are the ONLY values the API emits and the only values new writes
@@ -194,14 +199,30 @@ export const ProjectTypeValues = [
   'EVENT',
   'MUSIC_VIDEO',
   'WEB',
+  // Production round 1.
+  'SHORT_FILM',
 ] as const;
 export type ProjectType = (typeof ProjectTypeValues)[number];
+
+// Production round 1 (decision 3) — RANGE: every day shootStart..shootEnd.
+// DAYS: only Project.shootDays; shootStart/shootEnd derived = first/last day.
+export const ShootModeValues = ['RANGE', 'DAYS'] as const;
+export type ShootMode = (typeof ShootModeValues)[number];
+export const ShootModes = {
+  Range: 'RANGE',
+  Days: 'DAYS',
+} as const satisfies Record<string, ShootMode>;
 
 // ON-SET Phase 7 adds BARTER (goods/services in lieu of cash). Every rule
 // that keys off "is this paid" tests `!== 'PAID'`, so BARTER inherits the
 // correct behaviour: payAmountEgp must be null.
 export const PayStatusValues = ['PAID', 'UNPAID', 'DEFERRED', 'BARTER'] as const;
 export type PayStatus = (typeof PayStatusValues)[number];
+
+// Production round 1 (decision 6) — what a producer can WRITE on a role.
+// Views still carry the full PayStatus enum.
+export const RolePayStatusValues = ['PAID', 'UNPAID'] as const satisfies readonly PayStatus[];
+export type RolePayStatus = (typeof RolePayStatusValues)[number];
 
 // ON-SET Phase 7 — discover feed ordering. MATCH ranks by role fit, NEWEST
 // is the chronological feed. There is deliberately no pay-ordered option:
