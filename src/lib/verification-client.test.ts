@@ -17,7 +17,7 @@ const mockApiRequest = apiRequest as jest.MockedFunction<typeof apiRequest>;
 
 function stubFetch(blobSize: number) {
   const putCalls: string[] = [];
-  global.fetch = jest.fn(async (input: unknown) => {
+  globalThis.fetch = jest.fn(async (input: unknown) => {
     const url = String(input);
     if (url.startsWith('file://')) {
       return {
@@ -74,7 +74,7 @@ describe('uploadVerificationDocument', () => {
     // Unlike thumbnails, there is no useful degraded path: a verification
     // without its document is one a reviewer can only reject.
     stubFetch(1024);
-    global.fetch = jest.fn(async (input: unknown) => {
+    globalThis.fetch = jest.fn(async (input: unknown) => {
       const url = String(input);
       if (url.startsWith('file://')) {
         return { ok: true, blob: async () => ({ size: 1024 }) as Blob } as unknown as Response;

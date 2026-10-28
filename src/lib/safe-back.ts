@@ -1,4 +1,6 @@
-import type { Href, Router } from 'expo-router';
+import type { Href, useRouter } from 'expo-router';
+
+type Router = ReturnType<typeof useRouter>;
 
 // =============================================================================
 // safeBack — back navigation that survives cold-start deep links.

@@ -121,7 +121,7 @@ export function CompletenessAvatar({
         justifyContent: 'center',
       }}
     >
-      <Svg width={outer} height={outer} style={StyleSheet.absoluteFillObject}>
+      <Svg width={outer} height={outer} style={StyleSheet.absoluteFill}>
         <Circle
           cx={cx}
           cy={cy}

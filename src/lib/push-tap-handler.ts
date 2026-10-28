@@ -1,7 +1,9 @@
 import Constants from 'expo-constants';
 import { useEffect } from 'react';
 
-import type { Router } from 'expo-router';
+import type { useRouter } from 'expo-router';
+
+type Router = ReturnType<typeof useRouter>;
 
 // =============================================================================
 // Push tap handler — Sprint 7.

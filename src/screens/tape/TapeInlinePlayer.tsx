@@ -121,7 +121,7 @@ function ActiveTape({ uri }: { uri: string }) {
       style={{ width: '100%', height: '100%' }}
       contentFit="contain"
       nativeControls
-      allowsFullscreen={false}
+      fullscreenOptions={{ enable: false }}
     />
   );
 }

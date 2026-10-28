@@ -197,7 +197,7 @@ function ActiveVideo({ uri, width, height }: { uri: string; width: number; heigh
       style={{ width, height }}
       contentFit="contain"
       nativeControls
-      allowsFullscreen={false}
+      fullscreenOptions={{ enable: false }}
     />
   );
 }
