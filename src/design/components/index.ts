@@ -15,6 +15,11 @@ export { Chip } from './Chip';
 export { DateField, DateRangeField, type DateFieldProps, type DateRangeFieldProps } from './DateField';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
 export { Input } from './Input';
+export {
+  KeyboardAvoider,
+  useKeyboardVisible,
+  useSheetBottomPadding,
+} from './KeyboardAvoider';
 export { NotificationBell } from './NotificationBell';
 export { OptionRow } from './OptionRow';
 export { ProgressBar } from './ProgressBar';
