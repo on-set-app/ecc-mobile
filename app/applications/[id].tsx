@@ -49,6 +49,7 @@ import {
 import { issueBooking } from '@/src/lib/booking-client';
 import { listApplicationTapeRequests } from '@/src/lib/tape-client';
 import { TapeRequestCard } from '@/src/screens/tape/TapeRequestCard';
+import { TapeCameraGlyph } from '@/src/screens/tape/TapeCameraGlyph';
 import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
@@ -570,6 +571,8 @@ function ProducerApplicationDetailScreen() {
           visible={tapeSheetOpen}
           applicationId={id}
           talentName={talent.displayName}
+          roleId={app.roleId}
+          previousRequest={newestTape ?? null}
           onClose={() => setTapeSheetOpen(false)}
           onCreated={(created) => setTapes((prev) => [created, ...prev])}
           onAlreadyExists={() => void refreshTapes()}
@@ -607,6 +610,7 @@ function ProducerActionBar({
 }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const theme = useTheme();
 
   // Terminal / no-action states
   if (app.status === 'BOOKED') {
@@ -659,12 +663,17 @@ function ProducerActionBar({
     <BarShell>
       <Stack gap={2}>
         {canRequestTape ? (
+          // Highlighted, not primary: the accent outline makes the ask easy
+          // to find while Shortlist / Book stays the one filled CTA.
           <Button
             label={t('tape.requestCta')}
-            variant="ghost"
+            variant="accentOutline"
             size="md"
             fullWidth
             disabled={busy}
+            leadingIcon={
+              <TapeCameraGlyph color={busy ? theme.text.tertiary : theme.accent} />
+            }
             onPress={onRequestTape}
           />
         ) : null}

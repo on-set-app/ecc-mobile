@@ -22,12 +22,21 @@ import { Text } from './Text';
 //   ghost       — no fill, primary-ink label
 //   destructive — theme.danger fill + white label
 //   success     — success-morph ("Saved ✓"): successSoft fill + successInk label
+//   accentOutline — accentSoft fill + 1.5px accent border + accent label: a
+//                 HIGHLIGHTED secondary action (e.g. "Request self-tape") that
+//                 should stand out without competing with the one primary.
 //
 // DISABLED is a state swap (theme.chip fill + tertiary label), NOT an
 // opacity fade — flat surfaces never go translucent.
 // =============================================================================
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'success';
+type Variant =
+  | 'primary'
+  | 'secondary'
+  | 'ghost'
+  | 'destructive'
+  | 'success'
+  | 'accentOutline';
 type Size = 'sm' | 'md' | 'lg';
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
@@ -91,6 +100,8 @@ export function Button({
         return { bg: theme.successSoft, ink: theme.successInk, borderWidth: 0, borderColor: 'transparent' };
       case 'secondary':
         return { bg: theme.surface, ink: theme.text.primary, borderWidth: 1, borderColor: theme.border };
+      case 'accentOutline':
+        return { bg: theme.accentSoft, ink: theme.accent, borderWidth: 1.5, borderColor: theme.accent };
       case 'ghost':
         return { bg: 'transparent', ink: theme.text.primary, borderWidth: 0, borderColor: 'transparent' };
       case 'primary':

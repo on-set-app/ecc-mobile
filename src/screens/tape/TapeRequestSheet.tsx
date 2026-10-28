@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,7 +9,16 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, Chip, Input, Stack, Text, useToast } from '@/src/design/components';
+import {
+  Button,
+  Chip,
+  Input,
+  KeyboardAvoider,
+  Stack,
+  Text,
+  useSheetBottomPadding,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -21,6 +28,12 @@ import {
   TAPE_DUE_PRESETS,
   type TapeDuePresetKey,
 } from '@/src/lib/tape-dates';
+import {
+  EMPTY_TAPE_DRAFT,
+  initialTapeDraft,
+  markTapeDraftSent,
+  saveTapeDraft,
+} from '@/src/lib/tape-draft-store';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import {
   TAPE_INSTRUCTIONS_MAX_LENGTH,
@@ -38,9 +51,13 @@ import { isolate } from '@/src/lib/bidi';
 // Body: required instructions (the brief), optional sides (scene text) and
 // a due-date choice as preset chips (None / 3 days / 7 days — materialized
 // client-side to an ISO datetime; no date-picker dependency).
+//
+// Drafts (production round 1): whatever the producer typed survives the
+// scrim, ✕, Android back and a TAPE_REQUEST_EXISTS bounce — see
+// tape-draft-store. Only a successful send clears it. With no draft, the
+// sheet opens with the producer's last brief on this application, or the
+// last one they sent on the same role this session.
 // =============================================================================
-
-const DEFAULT_DUE_PRESET: TapeDuePresetKey = 'dueNone';
 
 interface Props {
   visible: boolean;
@@ -48,6 +65,10 @@ interface Props {
   applicationId: string;
   /** Shown in the subtitle so the producer knows who they're asking. */
   talentName: string;
+  /** Role the application is on — keys the "last brief sent" prefill. */
+  roleId?: string | null;
+  /** Newest earlier request on this application, for prefill. */
+  previousRequest?: { instructions: string; sides: string | null } | null;
   onClose: () => void;
   /** A new open request was created — prepend it to the host's list. */
   onCreated: (created: TapeRequestView) => void;
@@ -59,6 +80,8 @@ export function TapeRequestSheet({
   visible,
   applicationId,
   talentName,
+  roleId,
+  previousRequest,
   onClose,
   onCreated,
   onAlreadyExists,
@@ -66,21 +89,44 @@ export function TapeRequestSheet({
   const { t } = useTranslation();
   const theme = useTheme();
   const toast = useToast();
+  const bottomPadding = useSheetBottomPadding();
 
-  const [instructions, setInstructions] = useState('');
-  const [sides, setSides] = useState('');
-  const [duePreset, setDuePreset] = useState<TapeDuePresetKey>(DEFAULT_DUE_PRESET);
+  const [instructions, setInstructions] = useState(EMPTY_TAPE_DRAFT.instructions);
+  const [sides, setSides] = useState(EMPTY_TAPE_DRAFT.sides);
+  const [duePreset, setDuePreset] = useState<TapeDuePresetKey>(EMPTY_TAPE_DRAFT.duePreset);
   const [busy, setBusy] = useState(false);
+  // Set once a send succeeds so the save-on-change effect below cannot
+  // write the just-sent text back as a fresh draft.
+  const sentRef = useRef(false);
 
-  // Re-seed on every open — the Modal stays mounted across open/close so a
-  // previous draft would otherwise leak into the next request.
+  // Seed on every open from the draft store (the Modal stays mounted
+  // across open/close). The prefill sources are read only at open time —
+  // a refetch while the sheet is up must not overwrite what is being typed.
+  const previousRef = useRef(previousRequest);
+  useEffect(() => {
+    previousRef.current = previousRequest;
+  }, [previousRequest]);
   useEffect(() => {
     if (!visible) return;
-    setInstructions('');
-    setSides('');
-    setDuePreset(DEFAULT_DUE_PRESET);
+    const seed = initialTapeDraft({
+      applicationId,
+      roleId,
+      previousOnApplication: previousRef.current,
+    });
+    sentRef.current = false;
+    setInstructions(seed.instructions);
+    setSides(seed.sides);
+    setDuePreset(seed.duePreset);
     setBusy(false);
-  }, [visible]);
+  }, [visible, applicationId, roleId]);
+
+  // Every edit is the draft. Saved while open, so however the sheet is
+  // dismissed — scrim, ✕, hardware back, or the host unmounting — the text
+  // is already safe.
+  useEffect(() => {
+    if (!visible || sentRef.current) return;
+    saveTapeDraft(applicationId, { instructions, sides, duePreset });
+  }, [visible, applicationId, instructions, sides, duePreset]);
 
   const canSubmit = instructions.trim().length > 0 && !busy;
 
@@ -96,11 +142,15 @@ export function TapeRequestSheet({
         ...(trimmedSides ? { sides: trimmedSides } : {}),
         ...(dueAt !== undefined ? { dueAt } : {}),
       });
+      sentRef.current = true;
+      markTapeDraftSent(applicationId, { instructions, sides, duePreset }, roleId);
       toast.showSuccess(t('tape.sendSuccess', { name: isolate(talentName) }));
       onCreated(created);
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.code === TAPE_ERROR_CODES.Exists) {
+        // The draft stays in the store — if the open request is cancelled
+        // later, the producer's brief is still there.
         toast.showWarning(t('tape.alreadyRequested'));
         onAlreadyExists();
         onClose();
@@ -119,9 +169,10 @@ export function TapeRequestSheet({
       animationType="slide"
       transparent
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1 }}>
         {/* Scrim — tapping outside the sheet dismisses. */}
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
@@ -129,14 +180,14 @@ export function TapeRequestSheet({
           accessibilityRole="button"
           accessibilityLabel={t('tape.closeA11y')}
         />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
           <View
             style={{
               backgroundColor: theme.surface,
               borderTopLeftRadius: radius.lg,
               borderTopRightRadius: radius.lg,
               maxHeight: '88%',
-              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+              paddingBottom: bottomPadding,
             }}
           >
             {/* Grabber */}
@@ -279,7 +330,7 @@ export function TapeRequestSheet({
               />
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </View>
     </Modal>
   );
