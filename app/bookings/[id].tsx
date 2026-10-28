@@ -103,6 +103,12 @@ function BookingDetailScreen() {
   // Defaults to TALENT for unauthenticated edges (shouldn't reach here).
   const role =
     session.status === 'signed-in' ? session.pair.user.role : 'TALENT';
+  // Cold-start fallback for Back. The producer Bookings tab is retired
+  // (production round 1), so a producer lands on Projects — where the
+  // booking's role and applicants live — and a talent on Applications,
+  // which lists their BOOKED applications.
+  const backFallback =
+    role === 'PRODUCER' ? '/(tabs)/projects' : '/(tabs)/applications';
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
@@ -364,7 +370,7 @@ function BookingDetailScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => safeBack(router, '/(tabs)/bookings')}
+              onPress={() => safeBack(router, backFallback)}
             />
           </Stack>
         </View>
@@ -407,7 +413,7 @@ function BookingDetailScreen() {
         }}
       >
         <Pressable
-          onPress={() => safeBack(router, '/(tabs)/bookings')}
+          onPress={() => safeBack(router, backFallback)}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}

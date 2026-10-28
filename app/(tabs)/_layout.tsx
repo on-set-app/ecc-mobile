@@ -51,7 +51,7 @@ export default function TabLayout() {
       }}
     >
       {/* Tab order, LTR: [Home | Tapes | Search | Chat | Me] for talent,
-          [Projects | Search | Bookings | Chat | Me] for producer. RN
+          [Projects | Discover | Chat | Me] for producer. RN
           auto-flips the order in RTL via I18nManager.isRTL so we don't
           reverse manually here.
 
@@ -140,16 +140,20 @@ export default function TabLayout() {
           ),
         }}
       />
-      {/* Sprint 6 polish: Bookings tab — producer only. Talents see their
-          BOOKED applications inline on the Applications tab so this tab is
-          hidden for them. Producer's standalone bookings dashboard with
-          active / completed / cancelled folders. */}
+      {/* Bookings: registered, never shown in the bar. It was producer-only
+          (talents see BOOKED applications inline on Applications); production
+          round 1 retired it from the producer's bar too — bookings are
+          reached from the project's applicants, the applicant's "Open
+          booking" CTA, the chat offer card and notifications. Same pattern
+          as Applications above: do NOT delete or rename the file — stored
+          notification routes may point at /(tabs)/bookings, and
+          /bookings/[id] detail stays the canonical booking screen. */}
       <Tabs.Screen
         name="bookings"
         options={{
           title: t('tabs.bookings'),
           tabBarAccessibilityLabel: t('tabs.bookings'),
-          tabBarItemStyle: isProducer ? undefined : { display: 'none' },
+          tabBarItemStyle: { display: 'none' },
           tabBarIcon: ({ color }) => (
             <IconSymbol size={24} name="calendar.badge.checkmark" color={color} />
           ),
