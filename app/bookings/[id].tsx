@@ -34,7 +34,8 @@ import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { addShootsToDeviceCalendar } from '@/src/lib/device-calendar';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { formatShootWindow, shootDayRuns, shootWindowDays } from '@/src/lib/shoot-window';
+import { groupConsecutiveDays } from '@/src/lib/shoot-days';
+import { formatShootWindow, shootWindowDays } from '@/src/lib/shoot-window';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { shootDayToIso } from '@/src/shared/dto/project';
 import {
@@ -190,7 +191,7 @@ function BookingDetailScreen() {
               const listedDays = shootWindowDays(shootRole);
               const events =
                 listedDays.length > 0
-                  ? shootDayRuns(listedDays).map((run) => ({
+                  ? groupConsecutiveDays(listedDays).map((run) => ({
                       ...base,
                       startIso: shootDayToIso(run.start),
                       endIso: run.end === run.start ? null : shootDayToIso(run.end),

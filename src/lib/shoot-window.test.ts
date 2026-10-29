@@ -1,4 +1,4 @@
-import { formatShootWindow, shootDayRuns, shootWindowDays } from './shoot-window';
+import { formatShootWindow, shootWindowDays } from './shoot-window';
 
 const NOW = new Date(Date.UTC(2026, 9, 29));
 
@@ -158,32 +158,5 @@ describe('shootWindowDays', () => {
         shootEnd: null,
       }),
     ).toEqual(['2026-11-12', '2026-11-15']);
-  });
-});
-
-describe('shootDayRuns', () => {
-  it('groups consecutive days into one run and leaves gaps as separate runs', () => {
-    expect(shootDayRuns(['2026-11-12', '2026-11-13', '2026-11-15', '2026-11-20', '2026-11-21'])).toEqual([
-      { start: '2026-11-12', end: '2026-11-13' },
-      { start: '2026-11-15', end: '2026-11-15' },
-      { start: '2026-11-20', end: '2026-11-21' },
-    ]);
-  });
-
-  it('runs across a month boundary', () => {
-    expect(shootDayRuns(['2026-10-31', '2026-11-01'])).toEqual([
-      { start: '2026-10-31', end: '2026-11-01' },
-    ]);
-  });
-
-  it('sorts and de-duplicates its input first', () => {
-    expect(shootDayRuns(['2026-11-03', '2026-11-01', '2026-11-03'])).toEqual([
-      { start: '2026-11-01', end: '2026-11-01' },
-      { start: '2026-11-03', end: '2026-11-03' },
-    ]);
-  });
-
-  it('is empty for no days', () => {
-    expect(shootDayRuns([])).toEqual([]);
   });
 });
