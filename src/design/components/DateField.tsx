@@ -26,6 +26,10 @@
 //   - DateRangeField.onChange({ start, end })       // both ISO datetime strings
 //   ISO datetime (not date) so the existing Zod schemas (UpdateProjectInput
 //   uses .datetime()) accept the value verbatim.
+//
+// Trigger, Sheet, useCalendarTheme, MonthYearOverlay and JumpHeaderTitle are
+// exported for MultiDateField (separate shoot days) so all three pickers share
+// one chrome. They are deliberately not re-exported from the components index.
 // =============================================================================
 import { useTranslation } from 'react-i18next';
 import { useMemo, useState } from 'react';
@@ -94,7 +98,7 @@ function ymdToDate(ymd: string): Date {
   return new Date(y, (m ?? 1) - 1, d);
 }
 
-function dateToYmd(d: Date): string {
+export function dateToYmd(d: Date): string {
   return `${d.getFullYear()}-${PAD(d.getMonth() + 1)}-${PAD(d.getDate())}`;
 }
 
@@ -140,7 +144,7 @@ interface TriggerProps {
   testID?: string;
 }
 
-function Trigger({
+export function Trigger({
   label,
   helper,
   error,
@@ -226,7 +230,7 @@ interface SheetProps {
   children: React.ReactNode;
 }
 
-function Sheet({ visible, onClose, title, canConfirm, onConfirm, children }: SheetProps) {
+export function Sheet({ visible, onClose, title, canConfirm, onConfirm, children }: SheetProps) {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
 
@@ -341,7 +345,7 @@ function initialVisibleYmd(
   return dateToYmd(today);
 }
 
-function useCalendarTheme() {
+export function useCalendarTheme() {
   const theme = useTheme();
   return useMemo(
     () => ({
@@ -427,7 +431,7 @@ interface MonthYearOverlayProps {
   yearWindow?: { back: number; forward: number };
 }
 
-function MonthYearOverlay({
+export function MonthYearOverlay({
   currentYmd,
   minDate,
   maxDate,
@@ -598,7 +602,7 @@ function MonthYearOverlay({
 // JumpHeaderTitle — tappable month title that opens the MonthYearOverlay.
 // Used as `customHeaderTitle` on react-native-calendars' Calendar.
 // =============================================================================
-function JumpHeaderTitle({
+export function JumpHeaderTitle({
   ymd,
   lang,
   onPress,
