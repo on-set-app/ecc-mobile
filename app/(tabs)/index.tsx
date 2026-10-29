@@ -23,7 +23,6 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { applyRtlAndMaybeReload, type AppLocale } from '@/src/i18n';
-import { forwardArrow } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import {
   getOwnProducerProfile,
@@ -591,7 +590,7 @@ function VerifiedDot({ label }: { label: string }) {
 // Renders one of four states based on the latest verification + the
 // profile.verified flag:
 //   - profile.verified true       → null (the verified dot already shows in HeroBlock)
-//   - latest === null             → "Verify your account →" CTA
+//   - latest === null             → "Verify your account" CTA
 //   - latest.status === 'PENDING' → "Pending review · {age}"
 //   - latest.status === 'REJECTED'→ "Try again" + reason
 // Tap routes to /verify-producer.
@@ -605,10 +604,7 @@ function VerificationCard({
   latest: VerificationView | null;
   onPress: () => void;
 }) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme();
-  // RTL-aware "go to" affordance — forwardArrow returns '→' in EN, '←' in AR.
-  const arrow = forwardArrow(i18n.language === 'en' ? 'en' : 'ar');
+  const { t } = useTranslation();
 
   if (verified) return null;
 
@@ -655,17 +651,6 @@ function VerificationCard({
                 </Text>
               ) : null}
             </View>
-            <Text
-              variant="h2"
-              tone="accent"
-              weight="700"
-              // Override lineHeight to match the sibling body (24) so the
-              // arrow glyph sits on the same baseline as the label column.
-              // Without this, h2's default lh of 30 floats the arrow up.
-              style={{ color: theme.accent, lineHeight: 24 }}
-            >
-              {arrow}
-            </Text>
           </View>
         </Surface>
       </Pressable>
@@ -693,14 +678,6 @@ function VerificationCard({
               {t('verification.verifyHint')}
             </Text>
           </View>
-          <Text
-            variant="h2"
-            tone="accent"
-            weight="700"
-            style={{ color: theme.accent, lineHeight: 24 }}
-          >
-            {arrow}
-          </Text>
         </View>
       </Surface>
     </Pressable>

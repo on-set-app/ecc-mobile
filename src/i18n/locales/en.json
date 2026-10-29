@@ -117,6 +117,8 @@
     "pick": "I am here as",
     "cta": "Create my account",
     "haveAccount": "I already have an account",
+    "slideNext": "Next",
+    "slideRestart": "From the start",
     "slide1": {
       "title": "Real roles, verified producers",
       "body": "Every casting call comes from a company whose licence we checked. No fake auditions, no middleman."

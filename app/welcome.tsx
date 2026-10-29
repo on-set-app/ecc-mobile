@@ -24,7 +24,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { Button, DrillInIcon, Stack, Tag, Text, useToast } from '@/src/design/components';
+import { Button, Stack, Tag, Text, useToast } from '@/src/design/components';
 import {
   OnboardingArt,
   type OnboardingArtKind,
@@ -89,7 +89,10 @@ export default function WelcomeScreen() {
   });
   const viewabilityConfigRef = useRef({ itemVisiblePercentThreshold: 60 });
 
-  // Circular next-arrow: cycles 0 → 1 → 2 → 0.
+  // Circular next button: cycles 0 → 1 → 2 → 0. On the last slide it reads
+  // "From the start" so the loop back is not a surprise.
+  const isLastSlide = index === SLIDES.length - 1;
+  const nextLabel = isLastSlide ? t('welcome.slideRestart') : t('welcome.slideNext');
   const goNext = () => {
     const next = (index + 1) % SLIDES.length;
     listRef.current?.scrollToIndex({ index: next, animated: true });
@@ -187,18 +190,20 @@ export default function WelcomeScreen() {
               onPress={goNext}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={t('common.continue')}
+              accessibilityLabel={nextLabel}
               style={{
-                width: 46,
+                minWidth: 46,
                 height: 46,
+                paddingHorizontal: space[4],
                 borderRadius: radius.pill,
                 backgroundColor: theme.accent,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              {/* DrillInIcon flips itself in RTL — forward always points "onward". */}
-              <DrillInIcon direction="forward" tone="onAccent" size={20} />
+              <Text variant="label" weight="600" style={{ color: theme.accentContrast }}>
+                {nextLabel}
+              </Text>
             </Pressable>
           </View>
 

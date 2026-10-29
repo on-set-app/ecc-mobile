@@ -4,7 +4,6 @@ import { Pressable, View } from 'react-native';
 import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { forwardArrow } from '@/src/i18n/glyphs';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 // =============================================================================
@@ -25,9 +24,8 @@ export function CompletenessCard({
   readonly profile: TalentPublicView;
   readonly onPress: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const theme = useTheme();
-  const arrow = forwardArrow(i18n.language === 'en' ? 'en' : 'ar');
 
   if (profile.completeness >= 100) return null;
 
@@ -73,9 +71,6 @@ export function CompletenessCard({
           {missingLine}
         </Text>
       </View>
-      <Text variant="h2" weight="700" compact style={{ color: theme.warningInk }}>
-        {arrow}
-      </Text>
     </Pressable>
   );
 }
