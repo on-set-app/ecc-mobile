@@ -20,6 +20,7 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { usePayLabel } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
@@ -34,7 +35,7 @@ import {
   PROJECT_WIZARD_STEPS_TOTAL,
 } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import { formatShootWindow } from '@/src/lib/shoot-window';
 
 // =============================================================================
 // Wizard step 4 — Review & submit (Sprint 3).
@@ -50,8 +51,8 @@ import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 // All three errors are mapped to localized toast messages so the producer
 // knows exactly what to fix before retrying.
 //
-// On success: routes to /projects/[id] which re-fetches via useFocusEffect
-// and shows the new PENDING_REVIEW status.
+// On success: replaces this step with /projects/[id]/submitted, which says
+// what happens next and leads home or to the (now PENDING_REVIEW) project.
 // =============================================================================
 
 const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
@@ -60,30 +61,6 @@ type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; project: ProjectView };
-
-function formatDateRange(
-  start: string | null,
-  end: string | null,
-  locale: 'en' | 'ar',
-): string | null {
-  if (!start && !end) return null;
-  const fmt = (iso: string) => {
-    const ymd = iso.slice(0, 10);
-    const [y, m, d] = ymd.split('-').map(Number);
-    if (!y || !m || !d) return ymd;
-    const date = new Date(Date.UTC(y, m - 1, d));
-    return date.toLocaleDateString(locale === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
-  };
-  const arrow = rangeSeparator(locale);
-  if (start && end) return `${fmt(start)}  ${arrow}  ${fmt(end)}`;
-  if (start) return `${fmt(start)} ${arrow}`;
-  return `${arrow} ${fmt(end!)}`;
-}
 
 function ReviewScreen() {
   const { t, i18n } = useTranslation();
@@ -133,9 +110,9 @@ function ReviewScreen() {
     setSubmitting(true);
     try {
       await submitProject(id);
-      // Route back to the detail screen — its useFocusEffect will pick up
-      // the new PENDING_REVIEW status and render the appropriate banner.
-      router.replace({ pathname: '/projects/[id]', params: { id } } as never);
+      // Production round 1 (decision 9): a success screen with a way home,
+      // instead of the project detail four wizard screens deep.
+      router.replace({ pathname: '/projects/[id]/submitted', params: { id } } as never);
     } catch (err) {
       if (err instanceof ApiError) {
         // Map known server-side error codes to localized copy. Unknown codes
@@ -220,7 +197,11 @@ function ReviewScreen() {
   const locationText = project.city
     ? locationLabel(project.city, project.governorate, lang)
     : governorateLabel(project.governorate, lang);
-  const dateRange = formatDateRange(project.shootStart, project.shootEnd, lang);
+  const dateRange = formatShootWindow(project, lang, {
+    year: 'always',
+    separator: rangeSeparator(lang),
+    daysCount: (count) => t('roles.shootDaysCount', { count }),
+  });
   const canSubmit = project.roles.length > 0 && !submitting;
 
   return (
@@ -418,17 +399,15 @@ function KeyValueRow({ label, value }: { label: string; value: string }) {
 }
 
 function RoleSummary({ role }: { role: RoleView }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
+  const { label: payLabel } = usePayLabel(role.payStatus, role.payAmountEgp, lang);
   const meta = [
     t(`projects.role.categoryOptions.${role.category}`),
     t('projects.review.headcountInline', { count: role.headcount }),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
-    role.payStatus === 'PAID' && role.payAmountEgp !== null
-      ? `EGP ${role.payAmountEgp.toLocaleString('en-EG')}`
-      : t(`projects.role.payStatus.${role.payStatus}`, {
-          defaultValue: role.payStatus,
-        }),
+    payLabel,
   ]
     .filter(Boolean)
     .join(' · ');

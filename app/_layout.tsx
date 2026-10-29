@@ -149,6 +149,7 @@ function RootLayoutInner() {
         <Stack.Screen name="projects/[id]/logistics" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="projects/[id]/roles" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="projects/[id]/review" options={{ animation: FORWARD_ANIMATION }} />
+        <Stack.Screen name="projects/[id]/submitted" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="projects/[id]/applications" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="applications/[id]" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="bookings/[id]" options={{ animation: FORWARD_ANIMATION }} />
