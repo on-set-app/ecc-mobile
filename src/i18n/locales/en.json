@@ -805,6 +805,12 @@
       "CLOSED": "Closed",
       "REJECTED": "Action needed"
     },
+    "submitted": {
+      "title": "Sent for review",
+      "body": "Your casting call is in review. It's usually reviewed within a few hours — we'll notify you as soon as it's live.",
+      "home": "Back to home",
+      "viewProject": "View project"
+    },
     "types": {
       "FILM": "Film",
       "TV": "TV",
@@ -812,7 +818,8 @@
       "SOCIAL": "Social",
       "EVENT": "Event",
       "MUSIC_VIDEO": "Music video",
-      "WEB": "Web"
+      "WEB": "Web",
+      "SHORT_FILM": "Short film"
     },
     "list": {
       "noRoles": "No roles yet",
@@ -883,10 +890,15 @@
         "shootDates": "Shoot end must be on or after shoot start.",
         "dateFormat": "Date format must be YYYY-MM-DD.",
         "save": "Couldn't save the schedule. Try again.",
-        "notEditable": "This call can't be edited right now — it's either in review or closed."
+        "notEditable": "This call can't be edited right now — it's either in review or closed.",
+        "deadlineAfterShoot": "The application deadline has to be on or before the first shoot day."
       },
       "applyDeadlineLabel": "Application deadline",
-      "applyDeadlineHint": "Optional. Applications close automatically on this date. Leave empty to keep the call open until you close it yourself."
+      "applyDeadlineHint": "Optional. Applications close automatically on this date. Leave empty to keep the call open until you close it yourself.",
+      "modeContinuous": "Continuous",
+      "modeSeparate": "Separate days",
+      "shootDaysLabel": "Shoot days",
+      "shootDaysHint": "Tap each day you're shooting. Up to 60 days."
     },
     "roles": {
       "title": "Who are you casting?",
@@ -963,7 +975,8 @@
         "choose": "Choose skills",
         "none": "None chosen",
         "lockedHint": "Already in the other list",
-        "selectedCount": "{{picked}} of {{max}} chosen"
+        "selectedCount": "{{picked}} of {{max}} chosen",
+        "removeA11y": "Remove {{skill}}"
       },
       "dialectsLabel": "Dialects",
       "dialectsHelper": "Pick the required dialects. Max 5.",
@@ -977,15 +990,15 @@
       "payStatusLabel": "Pay status",
       "payStatus": {
         "PAID": "Paid",
-        "UNPAID": "Volunteer",
+        "UNPAID": "Unpaid",
         "DEFERRED": "Deferred",
         "BARTER": "Barter"
       },
       "payAmountLabel": "Amount (EGP)",
-      "payAmountHelper": "Total per person.",
+      "payAmountHelper": "Optional. Total per person — leave it blank and the role just shows “Paid”.",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "What you're looking for: appearance, experience, anything that matters.",
-      "unpaidPill": "Volunteer",
+      "unpaidPill": "Unpaid",
       "deferredPill": "Deferred",
       "paidPill": "{{amount}} EGP",
       "ageInline": "{{min}}-{{max}} yrs",
@@ -1000,6 +1013,7 @@
         "headcount": "Headcount must be 1-99.",
         "ageRange": "Max age must be ≥ min age.",
         "category": "Pick a role category.",
+        "gender": "Pick who this role is for: male or female.",
         "skills": "Each skill 1-60 chars, max 20 skills.",
         "dialects": "Max 5 dialects.",
         "payAmount": "Amount must be a positive number under 10M.",
@@ -1010,7 +1024,17 @@
         "delete": "Couldn't delete the role. Try again.",
         "generic": "Something went wrong. Try again.",
         "notFound": "This role no longer exists.",
-        "notEditable": "You can't edit this right now."
+        "notEditable": "You can't edit this right now.",
+        "roleNotEditable": "This role can't be edited right now — the call is in review or closed."
+      },
+      "liveEdit": {
+        "note": "This call is live. Changing the role's title or description sends the call back to review; everything else applies straight away.",
+        "confirmTitle": "Send the call back to review?",
+        "confirmBody": "You changed the role's title or description. Talent won't see the new text until a moderator approves it — usually within a few hours.",
+        "confirmCta": "Save and send to review",
+        "backToReview": "Role saved. The call went back to review — usually a few hours.",
+        "saved": "Role updated.",
+        "added": "Role added to your live call."
       },
       "headcountInline_one": "{{count}} person",
       "headcountInline_other": "{{count}} people"
@@ -1038,7 +1062,7 @@
       "submitCta": "Submit for review",
       "resubmitCta": "Try again",
       "pendingReviewLabel": "In review",
-      "pendingReviewBody": "Your project is being reviewed. We usually respond within 24 hours.",
+      "pendingReviewBody": "Your project is in review. It's usually reviewed within a few hours.",
       "publishedLabel": "Casting is live",
       "publishedBody": "Your project is published and visible to talent. You can now browse the talent directory.",
       "draftReentry": {
@@ -1048,7 +1072,9 @@
       "editLive": {
         "label": "Edit this call",
         "details": "Title, type, description & location",
-        "reviewNote": "Changing the title or description sends the call back to review. Dates, address and new roles go live straight away.",
+        "reviewNote": "Changing the title or description — of the call or of a role — sends it back to review. Dates, address and new roles go live straight away.",
+        "editRolesHint": "Tap a role below to edit it.",
+        "editRoleA11y": "Edit role {{title}}",
         "schedule": "Dates, deadline & address",
         "addRole": "Add a role"
       },
@@ -1497,7 +1523,7 @@
     "shootDates": "Shoot: {{start}} – {{end}}",
     "payAmount": "{{amount}} EGP",
     "payStatus": {
-      "unpaid": "Volunteer role",
+      "unpaid": "Unpaid role",
       "deferred": "Deferred payment"
     },
     "accept": "Accept offer",
@@ -1610,6 +1636,12 @@
     "caption": "opens without signing up"
   },
   "roles": {
+    "pay": {
+      "a11yAmount": "Pays {{amount}}",
+      "a11yStatus": "Pay: {{status}}"
+    },
+    "shootDaysCount_one": "{{count}} day",
+    "shootDaysCount_other": "{{count}} days",
     "errors": {
       "title": "Role unavailable",
       "body": "This role may have closed or been withdrawn. Check Explore for open roles."
@@ -2127,5 +2159,30 @@
       "how": "Waits for you in the app. No sound, nothing on your lock screen."
     },
     "footer": "Everything shows up under the bell inside the app, whichever tier it is. To mute the app entirely, use your phone settings."
+  },
+  "location": {
+    "pickOnMap": "Pick on map",
+    "pickerTitle": "Shoot location",
+    "pickerHint": "Move the map so the pin sits on the shoot location.",
+    "useMyLocation": "Use my location",
+    "confirmPin": "Use this location",
+    "permissionDenied": "Location access was declined. Move the map by hand, or tap again to allow it.",
+    "permissionBlocked": "Location access is off for this app. Turn it on in Settings, or move the map by hand.",
+    "openSettings": "Open Settings",
+    "locateFailed": "Couldn't find your location. Check location services, or move the map by hand.",
+    "pinSet": "Pin dropped. Only you and booked talent can see it.",
+    "changePin": "Change",
+    "removePin": "Remove pin",
+    "noMatch": "Pin dropped. We couldn't tell the governorate from it, so your selection stays as it is.",
+    "autoFilled": "Location set to {{place}} from the pin."
+  },
+  "dates": {
+    "pickDays": "Pick shoot days",
+    "tapToToggle": "Tap a day to add or remove it.",
+    "maxReached": "You can pick up to {{max}} days.",
+    "daysCount_one": "1 day",
+    "daysCount_other": "{{count}} days",
+    "moreRuns_one": "+1 more",
+    "moreRuns_other": "+{{count}} more"
   }
 }
