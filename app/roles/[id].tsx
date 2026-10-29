@@ -23,7 +23,9 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { PayBadge } from '@/src/design/components/PayBadge';
 import { applicationStatusTone } from '@/src/design/status-tones';
+import { rangeSeparator } from '@/src/i18n/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, color, radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -34,6 +36,8 @@ import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { APPLICATION_ERROR_CODES } from '@/src/lib/application-error-codes';
 import { roleFitMismatches, type RoleFitMismatch } from '@/src/lib/role-fit';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { locationLabel } from '@/src/lib/location-labels';
+import { formatShootWindow } from '@/src/lib/shoot-window';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -350,6 +354,11 @@ function RoleDetailScreen() {
   // server considers non-open would also land here.
   const hasEnded = hasShootEnded(project.shootEnd);
   const isOpen = !hasEnded;
+  const placeText = locationLabel(project.city, project.governorate, lang);
+  const shootText = formatShootWindow(project, lang, {
+    separator: rangeSeparator(lang),
+    daysCount: (count) => t('roles.shootDaysCount', { count }),
+  });
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -399,15 +408,38 @@ function RoleDetailScreen() {
                 t(`projects.role.categoryOptions.${role.category}`),
                 role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
                 role.ageMin && role.ageMax ? `${role.ageMin}–${role.ageMax}` : null,
-                role.payStatus === 'PAID' && role.payAmountEgp !== null
-                  ? `EGP ${role.payAmountEgp.toLocaleString('en-EG')}`
-                  : t(`projects.role.payStatus.${role.payStatus}`, {
-                      defaultValue: role.payStatus,
-                    }),
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
+            {/* Production round 1: where · when · pay, as one row. */}
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                columnGap: space[2],
+                rowGap: 2,
+              }}
+            >
+              <Text variant="bodySm" tone="secondary">
+                {shootText ? `${placeText} · ${shootText}` : placeText}
+              </Text>
+              <Text
+                variant="bodySm"
+                tone="tertiary"
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                ·
+              </Text>
+              <PayBadge
+                payStatus={role.payStatus}
+                payAmountEgp={role.payAmountEgp}
+                lang={lang}
+                size="md"
+              />
+            </View>
           </Stack>
 
           {/* Match + deadline chips. Chip order is the reading order of

@@ -9,6 +9,8 @@ import { deadlineStateOf } from '@/src/lib/discover-chips';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import { locationLabel } from '@/src/lib/location-labels';
+import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
+import { formatShootWindow } from '@/src/lib/shoot-window';
 
 // =============================================================================
 // RoleRequirements (ON-SET Phase 7) — the key/value table on role detail.
@@ -37,6 +39,7 @@ export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
   const theme = useTheme(lang);
   const project = role.project;
   const deadline = deadlineStateOf(project.applyDeadline);
+  const pay = payDisplayOf(role.payStatus, role.payAmountEgp);
 
   const spec = [
     t(`projects.role.categoryOptions.${role.category}`, {
@@ -61,21 +64,21 @@ export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
     value: locationLabel(project.city, project.governorate, lang),
   });
 
-  const shoot = formatDateRange(project.shootStart, project.shootEnd, lang);
+  const shoot = formatShootWindow(project, lang, {
+    year: 'always',
+    separator: rangeSeparator(lang),
+    // A detail table has room to list a few more days than a card.
+    maxListedDays: 6,
+    daysCount: (count) => t('roles.shootDaysCount', { count }),
+  });
   if (shoot) rows.push({ label: t('roles.req.shootWindow'), value: shoot });
 
   rows.push({
     label: t('roles.req.compensation'),
     value:
-      role.payStatus === 'PAID' && role.payAmountEgp !== null
-        ? `${new Intl.NumberFormat(lang === 'ar' ? AR_INTL_LOCALE : 'en-EG', {
-            style: 'currency',
-            currency: 'EGP',
-            maximumFractionDigits: 0,
-          }).format(role.payAmountEgp)} · ${t('roles.req.perPerson')}`
-        : t(`projects.role.payStatus.${role.payStatus}`, {
-            defaultValue: role.payStatus,
-          }),
+      pay.kind === 'amount'
+        ? `${formatEgp(pay.amountEgp, lang)} · ${t('roles.req.perPerson')}`
+        : t(`projects.role.payStatus.${pay.status}`),
   });
 
   if (project.applyDeadline && deadline) {
@@ -161,16 +164,4 @@ function formatDate(iso: string, lang: 'en' | 'ar'): string {
     month: 'short',
     year: 'numeric',
   });
-}
-
-function formatDateRange(
-  start: string | null,
-  end: string | null,
-  lang: 'en' | 'ar',
-): string | null {
-  const arrow = rangeSeparator(lang);
-  if (start && end) return `${formatDate(start, lang)} ${arrow} ${formatDate(end, lang)}`;
-  if (start) return `${formatDate(start, lang)} ${arrow}`;
-  if (end) return `${arrow} ${formatDate(end, lang)}`;
-  return null;
 }

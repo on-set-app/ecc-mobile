@@ -22,6 +22,7 @@ import {
 import { useTheme, type Theme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { payDisplayOf } from '@/src/lib/pay-display';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
@@ -399,19 +400,28 @@ function PayPill({
   theme: Theme;
   t: (k: string, opts?: Record<string, unknown>) => string;
 }) {
+  // A PAID role without an amount reads "Paid", never "— EGP"; legacy
+  // DEFERRED / BARTER keep their own labels (see pay-display.ts).
+  const display = payDisplayOf(role.payStatus, role.payAmountEgp);
   let label: string;
   let dotColor: string;
-  if (role.payStatus === 'PAID') {
+  if (display.kind === 'amount') {
     label = t('projects.role.paidPill', {
       // Pinned to en-EG: a bare toLocaleString() follows the device locale
       // and would print Arabic-Indic digits next to Western ones elsewhere
       // on the same screen. See src/lib/intl-locale.ts.
-      amount: role.payAmountEgp !== null ? role.payAmountEgp.toLocaleString('en-EG') : '—',
+      amount: display.amountEgp.toLocaleString('en-EG'),
     });
     dotColor = theme.accent;
-  } else if (role.payStatus === 'DEFERRED') {
+  } else if (display.status === 'PAID') {
+    label = t('projects.role.payStatus.PAID');
+    dotColor = theme.accent;
+  } else if (display.status === 'DEFERRED') {
     label = t('projects.role.deferredPill');
     dotColor = theme.warning;
+  } else if (display.status === 'BARTER') {
+    label = t('projects.role.payStatus.BARTER');
+    dotColor = theme.text.tertiary;
   } else {
     label = t('projects.role.unpaidPill');
     dotColor = theme.text.tertiary;

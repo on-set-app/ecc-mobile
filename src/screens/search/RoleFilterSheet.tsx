@@ -15,8 +15,8 @@ import { Button, Chip, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import {
-  GenderValues,
-  PayStatusValues,
+  RoleGenderValues,
+  RolePayStatusValues,
   ProjectTypeValues,
   TalentCategoryValues,
   type Gender,
@@ -210,7 +210,7 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
                 </FilterSection>
 
                 <FilterSection label={t('search.filters.pay')}>
-                  {PayStatusValues.map((ps) => (
+                  {RolePayStatusValues.map((ps) => (
                     <Chip
                       key={ps}
                       label={t(`projects.role.payStatus.${ps}`, { defaultValue: ps })}
@@ -227,7 +227,7 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
                 </FilterSection>
 
                 <FilterSection label={t('search.filters.gender')}>
-                  {GenderValues.map((g) => (
+                  {RoleGenderValues.map((g) => (
                     <Chip
                       key={g}
                       label={t(`projects.role.genderOptions.${g}`, { defaultValue: g })}

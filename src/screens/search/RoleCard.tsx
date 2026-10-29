@@ -7,11 +7,12 @@ import Svg, { Path } from 'react-native-svg';
 import { Avatar, DrillInIcon, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
+import { PayBadge } from '@/src/design/components/PayBadge';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import { locationLabel } from '@/src/lib/location-labels';
+import { formatShootWindow } from '@/src/lib/shoot-window';
 
 // =============================================================================
 // RoleCard (ON-SET Phase 7) — one row of the talent's Search feed and of
@@ -54,10 +55,17 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
   ]
     .filter(Boolean)
     .join(' · ');
-  const projectCaption = [
-    t(`projects.types.${role.project.type}`, { defaultValue: role.project.type }),
-    locationLabel(role.project.city, role.project.governorate, lang),
-  ].join(' · ');
+  const projectCaption = t(`projects.types.${role.project.type}`, {
+    defaultValue: role.project.type,
+  });
+  // Production round 1: the role's "bio" line — where, when, and whether it
+  // pays — reads as one row. Year only when the shoot leaves this year: the
+  // card is tight (see shoot-window.ts).
+  const placeText = locationLabel(role.project.city, role.project.governorate, lang);
+  const shootText = formatShootWindow(role.project, lang, {
+    separator: rangeSeparator(lang),
+    daysCount: (count) => t('roles.shootDaysCount', { count }),
+  });
 
   const producer = role.project.producer;
   const tier = matchTierOf(role.matchPct);
@@ -160,6 +168,33 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
               style={{
                 flexDirection: 'row',
                 flexWrap: 'wrap',
+                alignItems: 'center',
+                columnGap: space[2],
+                rowGap: 2,
+              }}
+            >
+              <Text variant="caption" tone="secondary" numberOfLines={1}>
+                {shootText ? `${placeText} · ${shootText}` : placeText}
+              </Text>
+              <Text
+                variant="caption"
+                tone="tertiary"
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                ·
+              </Text>
+              <PayBadge
+                payStatus={role.payStatus}
+                payAmountEgp={role.payAmountEgp}
+                lang={lang}
+              />
+            </View>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
                 gap: space[2],
                 marginTop: 4,
                 alignItems: 'center',
@@ -189,35 +224,6 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
                 </>
               )}
 
-              {role.payStatus === 'PAID' ? (
-                <Tag
-                  label={
-                    role.payAmountEgp !== null
-                      ? new Intl.NumberFormat('en-EG', {
-                          style: 'currency',
-                          currency: 'EGP',
-                          maximumFractionDigits: 0,
-                        }).format(role.payAmountEgp)
-                      : 'PAID'
-                  }
-                  tone="accent"
-                />
-              ) : (
-                <Tag
-                  label={t(`projects.role.payStatus.${role.payStatus}`, {
-                    defaultValue: role.payStatus,
-                  })}
-                />
-              )}
-              {role.project.shootStart || role.project.shootEnd ? (
-                <Tag
-                  label={formatShootWindow(
-                    role.project.shootStart,
-                    role.project.shootEnd,
-                    lang,
-                  )}
-                />
-              ) : null}
             </View>
           </View>
 
@@ -276,43 +282,4 @@ function BookmarkButton({
       </Svg>
     </Pressable>
   );
-}
-
-/**
- * Day + month is enough for a shoot inside the current year, and the card is
- * tight. It stops being enough the moment a window leaves this year: "18 Nov
- * → 23 Jan" hides the fact that the end is in the next one, and "15 May →
- * 15 May" reads as two months away when it is fourteen. So the year appears
- * whenever any end of the window falls outside the current year, or the two
- * ends fall in different years — and stays off the common case.
- */
-function formatShootWindow(
-  start: string | null,
-  end: string | null,
-  lang: 'en' | 'ar',
-): string {
-  const arrow = rangeSeparator(lang);
-  const years = [start, end]
-    .filter((iso): iso is string => iso !== null)
-    .map((iso) => Number(iso.slice(0, 4)))
-    .filter((y) => Number.isFinite(y) && y > 0);
-  const currentYear = new Date().getUTCFullYear();
-  const showYear =
-    years.some((y) => y !== currentYear) || new Set(years).size > 1;
-  const fmt = (iso: string) => {
-    const ymd = iso.slice(0, 10);
-    const [y, m, d] = ymd.split('-').map(Number);
-    if (!y || !m || !d) return ymd;
-    const date = new Date(Date.UTC(y, m - 1, d));
-    return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: showYear ? 'numeric' : undefined,
-      timeZone: 'UTC',
-    });
-  };
-  if (start && end) return `${fmt(start)} ${arrow} ${fmt(end)}`;
-  if (start) return `${fmt(start)} ${arrow}`;
-  if (end) return `${arrow} ${fmt(end)}`;
-  return '';
 }
