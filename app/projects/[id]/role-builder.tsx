@@ -18,13 +18,16 @@ import {
   Segment,
   Stack,
   Text,
+  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { ChecklistField } from '@/src/design/components/ChecklistField';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
+import { roleSaveErrorKind } from '@/src/lib/role-error-codes';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -38,12 +41,13 @@ import {
 } from '@/src/shared/dto/project';
 import {
   DialectValues,
-  GenderValues,
-  PayStatusValues,
+  RoleGenderValues,
+  RolePayStatusValues,
   TalentCategoryValues,
   type Dialect,
-  type Gender,
-  type PayStatus,
+  type ProjectStatus,
+  type RoleGender,
+  type RolePayStatus,
   type TalentCategory,
 } from '@/src/shared/enums';
 import { skillLabel } from '@/src/shared/taxonomy/skills';
@@ -67,7 +71,10 @@ import { skillLabel } from '@/src/shared/taxonomy/skills';
 interface FormState {
   title: string;
   headcount: string; // string in form, parsed to number on submit
-  gender: Gender | null;
+  // Production round 1 (decision 4): a role asks for men or women and must
+  // say which. Null only until the producer picks — a legacy OTHER / unset
+  // row seeds as null and has to be answered before it can be saved.
+  gender: RoleGender | null;
   ageMin: string;
   ageMax: string;
   category: TalentCategory | null;
@@ -78,7 +85,7 @@ interface FormState {
   // ADULT. KID is not selectable here; see the radio below.
   ageGroup: 'ADULT' | null;
   dialects: Set<Dialect>;
-  payStatus: PayStatus;
+  payStatus: RolePayStatus;
   payAmountEgp: string;
   description: string;
 }
@@ -87,6 +94,9 @@ interface FormState {
 // at module scope would be reused as the same reference across every
 // useState(initial) call, leaking mutations between concurrent role-builder
 // screens or between mount/unmount/remount cycles.
+const MAX_DIALECTS = 5;
+const MAX_PAY_EGP = 10_000_000;
+
 const makeInitialForm = (): FormState => ({
   title: '',
   headcount: '1',
@@ -103,11 +113,17 @@ const makeInitialForm = (): FormState => ({
   description: '',
 });
 
+function isRoleGender(value: string | null): value is RoleGender {
+  return value !== null && (RoleGenderValues as readonly string[]).includes(value);
+}
+
 function roleViewToForm(role: RoleView): FormState {
   return {
     title: role.title,
     headcount: String(role.headcount),
-    gender: role.gender,
+    // OTHER and null are no longer answers a role can give; start unselected
+    // so the producer has to choose before saving.
+    gender: isRoleGender(role.gender) ? role.gender : null,
     ageMin: role.ageMin !== null ? String(role.ageMin) : '',
     ageMax: role.ageMax !== null ? String(role.ageMax) : '',
     category: role.category,
@@ -118,8 +134,11 @@ function roleViewToForm(role: RoleView): FormState {
     // ADULT on the next save. Nothing publishes KID today.
     ageGroup: role.ageGroup === 'ADULT' ? 'ADULT' : null,
     dialects: new Set(role.dialects),
-    payStatus: role.payStatus,
-    payAmountEgp: role.payAmountEgp !== null ? String(role.payAmountEgp) : '',
+    // Legacy DEFERRED / BARTER read as UNPAID — the only other answer the
+    // builder offers, and what the data migration maps them to.
+    payStatus: role.payStatus === 'PAID' ? 'PAID' : 'UNPAID',
+    payAmountEgp:
+      role.payStatus === 'PAID' && role.payAmountEgp !== null ? String(role.payAmountEgp) : '',
     description: role.description,
   };
 }
@@ -132,6 +151,12 @@ type FieldErrors = Partial<Record<keyof FormState | 'general', string>>;
  * send it back to review); PENDING_REVIEW and CLOSED are not.
  */
 const ROLE_EDITABLE_STATUSES: readonly string[] = ['DRAFT', 'REJECTED', 'PUBLISHED'];
+
+/** The two fields an admin approved: changing either on a live call re-reviews it. */
+interface ReviewedText {
+  title: string;
+  description: string;
+}
 
 function RoleBuilderScreen() {
   const { t, i18n } = useTranslation();
@@ -151,6 +176,13 @@ function RoleBuilderScreen() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const seededRef = useRef(false);
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
+  // Production round 1: a PUBLISHED call's roles are editable, and a title
+  // or description change sends the call back to review (same rule as the
+  // project's own text, P-44). Kept so the screen can warn before it saves.
+  const [projectStatus, setProjectStatus] = useState<ProjectStatus | null>(null);
+  const [reviewedText, setReviewedText] = useState<ReviewedText | null>(null);
+  const isLive = projectStatus === 'PUBLISHED';
 
   // Load existing role on edit mode (find within the project's roles array).
   const seedFromServer = useCallback(async () => {
@@ -166,6 +198,7 @@ function RoleBuilderScreen() {
         safeBack(router, `/projects/${id}`);
         return;
       }
+      setProjectStatus(project.status);
       if (isEdit && roleId) {
         const role = project.roles.find((r) => r.id === roleId);
         if (!role) {
@@ -174,6 +207,7 @@ function RoleBuilderScreen() {
           return;
         }
         setForm(roleViewToForm(role));
+        setReviewedText({ title: role.title.trim(), description: role.description.trim() });
       }
       seededRef.current = true;
     } catch (err) {
@@ -208,7 +242,7 @@ function RoleBuilderScreen() {
     setForm((prev) => {
       const next = new Set(prev.dialects);
       if (next.has(d)) next.delete(d);
-      else if (next.size < 5) next.add(d);
+      else if (next.size < MAX_DIALECTS) next.add(d);
       return { ...prev, dialects: next };
     });
   }, []);
@@ -255,6 +289,9 @@ function RoleBuilderScreen() {
     if (!form.category) {
       errors.category = t('projects.role.errors.category');
     }
+    if (!form.gender) {
+      errors.gender = t('projects.role.errors.gender');
+    }
     const headcount = Number.parseInt(form.headcount, 10);
     if (!Number.isFinite(headcount) || headcount < 1 || headcount > 99) {
       errors.headcount = t('projects.role.errors.headcount');
@@ -272,14 +309,13 @@ function RoleBuilderScreen() {
     if (form.description.trim().length < 10 || form.description.trim().length > 5000) {
       errors.description = t('projects.role.errors.description');
     }
+    // Production round 1: the amount is optional even when PAID — a paid
+    // role without a figure reads "Paid". Only a typed value is checked, and
+    // it must be positive: PAID + 0 EGP is a contradiction, not an amount.
     let payAmountEgp: number | null = null;
-    if (form.payStatus === 'PAID') {
+    if (form.payStatus === 'PAID' && form.payAmountEgp.trim()) {
       const v = Number.parseInt(form.payAmountEgp, 10);
-      // PAID + 0 EGP is a data-quality contradiction (the producer either
-      // means UNPAID or hasn't entered the amount yet); require a positive
-      // amount. Backend allows nonnegative but UX should not surface 0 EGP
-      // listings as "PAID".
-      if (!Number.isFinite(v) || v <= 0 || v > 10_000_000) {
+      if (!Number.isFinite(v) || v <= 0 || v > MAX_PAY_EGP) {
         errors.payAmountEgp = t('projects.role.errors.payAmount');
       } else {
         payAmountEgp = v;
@@ -290,7 +326,8 @@ function RoleBuilderScreen() {
     const patch: RawPatch = {
       title: form.title.trim(),
       headcount,
-      gender: form.gender ?? undefined,
+      // safe — guarded above
+      gender: form.gender as RoleGender,
       ageMin,
       ageMax,
       // safe — guarded above
@@ -310,7 +347,7 @@ function RoleBuilderScreen() {
     return { ok: true, patch };
   };
 
-  const onSubmit = async () => {
+  const onSubmit = () => {
     if (!id) return;
     setFieldErrors({});
 
@@ -330,6 +367,34 @@ function RoleBuilderScreen() {
       return;
     }
 
+    // A title or description change on a live call goes back to review —
+    // say so before saving, the way the project's own live edit does.
+    const textChanged =
+      isLive &&
+      isEdit &&
+      reviewedText !== null &&
+      (built.patch.title !== reviewedText.title ||
+        built.patch.description !== reviewedText.description);
+    if (textChanged) {
+      confirmSheet.show({
+        title: t('projects.role.liveEdit.confirmTitle'),
+        message: t('projects.role.liveEdit.confirmBody'),
+        actions: [
+          {
+            label: t('projects.role.liveEdit.confirmCta'),
+            variant: 'primary',
+            onPress: () => void save(built.patch, true),
+          },
+        ],
+        cancelLabel: t('common.cancel'),
+      });
+      return;
+    }
+    void save(built.patch, false);
+  };
+
+  const save = async (patch: RawPatch, sendsToReview: boolean) => {
+    if (!id) return;
     setSubmitting(true);
     try {
       if (isEdit && roleId) {
@@ -337,21 +402,36 @@ function RoleBuilderScreen() {
         // merged-state invariant on the server can never be tripped by a
         // flip-without-clear. This matches §3.11 of the UX spec.
         const updatePatch = UpdateRoleInput.parse({
-          ...built.patch,
-          payAmountEgp:
-            built.patch.payStatus === 'PAID'
-              ? built.patch.payAmountEgp ?? null
-              : null,
+          ...patch,
+          payAmountEgp: patch.payStatus === 'PAID' ? (patch.payAmountEgp ?? null) : null,
         });
         await updateRole(roleId, updatePatch);
       } else {
-        const createPatch = AddRoleInput.parse(built.patch);
+        const createPatch = AddRoleInput.parse({
+          ...patch,
+          payAmountEgp: patch.payAmountEgp ?? undefined,
+        });
         await addRole(id, createPatch);
+      }
+      if (isLive) {
+        // A live call's roles are edited from the project screen, not the
+        // wizard: land back there and say what happened.
+        if (sendsToReview) toast.showInfo(t('projects.role.liveEdit.backToReview'));
+        else {
+          toast.showSuccess(
+            t(isEdit ? 'projects.role.liveEdit.saved' : 'projects.role.liveEdit.added'),
+          );
+        }
+        router.dismissTo({ pathname: '/projects/[id]', params: { id } } as never);
+        return;
       }
       safeBack(router, '/(tabs)/projects');
     } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.status === 409) {
+      const kind = err instanceof ApiError ? roleSaveErrorKind(err) : null;
+      if (kind === 'notEditable') {
+        toast.showError(t('projects.role.errors.roleNotEditable'), { id: 'role-not-editable' });
+      } else if (err instanceof ApiError) {
+        if (kind === 'crossState') {
           // Cross-state invariant — persistent toast so the producer reads
           // the conflict before it disappears.
           toast.showServerError(
@@ -438,6 +518,11 @@ function RoleBuilderScreen() {
           <Stack gap={5}>
             {/* SECTION 1 — basics ----------------------------------------- */}
             <SectionHeader label={t('projects.role.section.basics')} />
+            {isLive && isEdit ? (
+              <Text variant="caption" tone="tertiary">
+                {t('projects.role.liveEdit.note')}
+              </Text>
+            ) : null}
             <Stack gap={3}>
               <Input
                 label={t('projects.role.titleLabel')}
@@ -465,7 +550,7 @@ function RoleBuilderScreen() {
                   {t('projects.role.genderLabel')}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                  {GenderValues.map((g) => (
+                  {RoleGenderValues.map((g) => (
                     <Chip
                       key={g}
                       label={t(`projects.role.genderOptions.${g}`)}
@@ -473,12 +558,12 @@ function RoleBuilderScreen() {
                       onPress={() => setField('gender', g)}
                     />
                   ))}
-                  <Chip
-                    label={t('projects.role.genderUnset')}
-                    selected={form.gender === null}
-                    onPress={() => setField('gender', null)}
-                  />
                 </View>
+                {fieldErrors.gender ? (
+                  <Text variant="caption" tone="danger">
+                    {fieldErrors.gender}
+                  </Text>
+                ) : null}
               </Stack>
 
               {/* Adult / Kid. KID exists in the schema and is refused at
@@ -569,6 +654,7 @@ function RoleBuilderScreen() {
                 lang={lang}
                 onEdit={() => setOpenSlot('required')}
                 onRemove={(s) => removeSkill('required', s)}
+                removeLabel={(skill) => t('projects.role.skills.removeA11y', { skill })}
                 editLabel={t('projects.role.skills.choose')}
                 emptyLabel={t('projects.role.skills.none')}
               />
@@ -580,33 +666,22 @@ function RoleBuilderScreen() {
                 lang={lang}
                 onEdit={() => setOpenSlot('preferred')}
                 onRemove={(s) => removeSkill('preferred', s)}
+                removeLabel={(skill) => t('projects.role.skills.removeA11y', { skill })}
                 editLabel={t('projects.role.skills.choose')}
                 emptyLabel={t('projects.role.skills.none')}
               />
 
-              <Stack gap={2}>
-                <Text variant="label" tone="secondary">
-                  {t('projects.role.dialectsLabel')}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                  {DialectValues.map((d) => {
-                    const selected = form.dialects.has(d);
-                    const lockOut = !selected && form.dialects.size >= 5;
-                    return (
-                      <Chip
-                        key={d}
-                        label={t(`projects.role.dialectOptions.${d}`)}
-                        selected={selected}
-                        disabled={lockOut}
-                        onPress={() => toggleDialect(d)}
-                      />
-                    );
-                  })}
-                </View>
-                <Text variant="caption" tone="tertiary">
-                  {t('projects.role.dialectsHelper')}
-                </Text>
-              </Stack>
+              <ChecklistField<Dialect>
+                label={t('projects.role.dialectsLabel')}
+                helper={t('projects.role.dialectsHelper')}
+                options={DialectValues.map((d) => ({
+                  value: d,
+                  label: t(`projects.role.dialectOptions.${d}`),
+                }))}
+                selected={form.dialects}
+                onToggle={toggleDialect}
+                max={MAX_DIALECTS}
+              />
             </Stack>
 
             {/* SECTION 4 — pay ------------------------------------------- */}
@@ -615,13 +690,13 @@ function RoleBuilderScreen() {
               <Text variant="label" tone="secondary">
                 {t('projects.role.payStatusLabel')}
               </Text>
-              <Segment<PayStatus>
+              <Segment<RolePayStatus>
                 value={form.payStatus}
                 onChange={(v) => {
                   setField('payStatus', v);
                   if (v !== 'PAID') setField('payAmountEgp', '');
                 }}
-                options={PayStatusValues.map((v) => ({
+                options={RolePayStatusValues.map((v) => ({
                   value: v,
                   label: t(`projects.role.payStatus.${v}`),
                 }))}
@@ -714,6 +789,7 @@ function SkillSlotField({
   emptyLabel,
   onEdit,
   onRemove,
+  removeLabel,
 }: {
   label: string;
   helper: string;
@@ -723,6 +799,7 @@ function SkillSlotField({
   emptyLabel: string;
   onEdit: () => void;
   onRemove: (skill: string) => void;
+  removeLabel: (skill: string) => string;
 }) {
   return (
     <Stack gap={2}>
@@ -732,9 +809,17 @@ function SkillSlotField({
       {skills.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           {skills.map((s) => (
-            <Pressable key={s} onPress={() => onRemove(s)} hitSlop={4}>
-              <Chip label={`${skillLabel(s, lang)}  ✕`} selected size="sm" />
-            </Pressable>
+            // onPress goes to the Chip itself: a Pressable wrapped around it
+            // never fired, because the Chip's own Pressable took the touch.
+            <Chip
+              key={s}
+              label={`${skillLabel(s, lang)}  ✕`}
+              selected
+              size="sm"
+              hitSlop={4}
+              onPress={() => onRemove(s)}
+              accessibilityLabel={removeLabel(skillLabel(s, lang))}
+            />
           ))}
         </View>
       ) : (
