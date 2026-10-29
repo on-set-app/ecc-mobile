@@ -15,6 +15,10 @@ import type { TapeDuePresetKey } from './tape-dates';
 // role, so the next applicant on the same role opens with it prefilled —
 // a producer asking six people for the same scene should not type it six
 // times. Nothing here is persisted to disk or sent anywhere.
+//
+// Every entry is keyed by the signed-in user as well, and the whole store is
+// dropped on sign-out (clearSession), so switching accounts on one device can
+// never prefill another producer's brief. No owner, nothing remembered.
 // =============================================================================
 
 export interface TapeDraft {
@@ -29,8 +33,15 @@ export const EMPTY_TAPE_DRAFT: TapeDraft = Object.freeze({
   duePreset: 'dueNone',
 });
 
+export type TapeDraftOwner = string | null | undefined;
+
 const drafts = new Map<string, TapeDraft>();
 const lastSentByRole = new Map<string, TapeDraft>();
+
+/** Owner-scoped key; null when there is no signed-in user to scope to. */
+function key(ownerId: TapeDraftOwner, id: string): string | null {
+  return ownerId ? `${ownerId}:${id}` : null;
+}
 
 function isBlank(draft: TapeDraft): boolean {
   return (
@@ -41,16 +52,23 @@ function isBlank(draft: TapeDraft): boolean {
 }
 
 /** Save (or, when blank, forget) the unsent draft for an application. */
-export function saveTapeDraft(applicationId: string, draft: TapeDraft): void {
+export function saveTapeDraft(
+  ownerId: TapeDraftOwner,
+  applicationId: string,
+  draft: TapeDraft,
+): void {
+  const k = key(ownerId, applicationId);
+  if (!k) return;
   if (isBlank(draft)) {
-    drafts.delete(applicationId);
+    drafts.delete(k);
     return;
   }
-  drafts.set(applicationId, { ...draft });
+  drafts.set(k, { ...draft });
 }
 
-export function getTapeDraft(applicationId: string): TapeDraft | null {
-  return drafts.get(applicationId) ?? null;
+export function getTapeDraft(ownerId: TapeDraftOwner, applicationId: string): TapeDraft | null {
+  const k = key(ownerId, applicationId);
+  return (k && drafts.get(k)) || null;
 }
 
 /**
@@ -58,15 +76,21 @@ export function getTapeDraft(applicationId: string): TapeDraft | null {
  * sent as the starting point for the next applicant on the same role.
  */
 export function markTapeDraftSent(
+  ownerId: TapeDraftOwner,
   applicationId: string,
   sent: TapeDraft,
   roleId?: string | null,
 ): void {
-  drafts.delete(applicationId);
-  if (roleId) lastSentByRole.set(roleId, { ...sent });
+  const k = key(ownerId, applicationId);
+  if (!k) return;
+  drafts.delete(k);
+  const roleKey = roleId ? key(ownerId, roleId) : null;
+  if (roleKey) lastSentByRole.set(roleKey, { ...sent });
 }
 
 export interface InitialTapeDraftSources {
+  /** The signed-in user — drafts never cross accounts. */
+  readonly ownerId: TapeDraftOwner;
   readonly applicationId: string;
   readonly roleId?: string | null;
   /**
@@ -85,7 +109,7 @@ export interface InitialTapeDraftSources {
  *   4. empty.
  */
 export function initialTapeDraft(sources: InitialTapeDraftSources): TapeDraft {
-  const draft = drafts.get(sources.applicationId);
+  const draft = getTapeDraft(sources.ownerId, sources.applicationId);
   if (draft) return draft;
   const previous = sources.previousOnApplication;
   if (previous && previous.instructions.trim().length > 0) {
@@ -95,15 +119,14 @@ export function initialTapeDraft(sources: InitialTapeDraftSources): TapeDraft {
       duePreset: EMPTY_TAPE_DRAFT.duePreset,
     };
   }
-  if (sources.roleId) {
-    const fromRole = lastSentByRole.get(sources.roleId);
-    if (fromRole) return { ...fromRole, duePreset: EMPTY_TAPE_DRAFT.duePreset };
-  }
+  const roleKey = sources.roleId ? key(sources.ownerId, sources.roleId) : null;
+  const fromRole = roleKey ? lastSentByRole.get(roleKey) : undefined;
+  if (fromRole) return { ...fromRole, duePreset: EMPTY_TAPE_DRAFT.duePreset };
   return EMPTY_TAPE_DRAFT;
 }
 
-/** Test-only: forget everything. */
-export function resetTapeDraftStore(): void {
+/** Forget everything — called on sign-out, and between tests. */
+export function clearTapeDrafts(): void {
   drafts.clear();
   lastSentByRole.clear();
 }

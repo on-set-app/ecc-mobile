@@ -40,6 +40,7 @@ import {
   TAPE_SIDES_MAX_LENGTH,
 } from '@/src/shared/dto/tape-request';
 import { isolate } from '@/src/lib/bidi';
+import { useSession } from '@/src/store/session';
 
 // =============================================================================
 // TapeRequestSheet — producer asks an applicant for a self-tape.
@@ -90,6 +91,9 @@ export function TapeRequestSheet({
   const theme = useTheme();
   const toast = useToast();
   const bottomPadding = useSheetBottomPadding();
+  const session = useSession();
+  // Drafts are scoped to the signed-in producer (see tape-draft-store).
+  const ownerId = session.status === 'signed-in' ? session.pair.user.id : null;
 
   const [instructions, setInstructions] = useState(EMPTY_TAPE_DRAFT.instructions);
   const [sides, setSides] = useState(EMPTY_TAPE_DRAFT.sides);
@@ -109,6 +113,7 @@ export function TapeRequestSheet({
   useEffect(() => {
     if (!visible) return;
     const seed = initialTapeDraft({
+      ownerId,
       applicationId,
       roleId,
       previousOnApplication: previousRef.current,
@@ -118,15 +123,15 @@ export function TapeRequestSheet({
     setSides(seed.sides);
     setDuePreset(seed.duePreset);
     setBusy(false);
-  }, [visible, applicationId, roleId]);
+  }, [visible, ownerId, applicationId, roleId]);
 
   // Every edit is the draft. Saved while open, so however the sheet is
   // dismissed — scrim, ✕, hardware back, or the host unmounting — the text
   // is already safe.
   useEffect(() => {
     if (!visible || sentRef.current) return;
-    saveTapeDraft(applicationId, { instructions, sides, duePreset });
-  }, [visible, applicationId, instructions, sides, duePreset]);
+    saveTapeDraft(ownerId, applicationId, { instructions, sides, duePreset });
+  }, [visible, ownerId, applicationId, instructions, sides, duePreset]);
 
   const canSubmit = instructions.trim().length > 0 && !busy;
 
@@ -143,7 +148,7 @@ export function TapeRequestSheet({
         ...(dueAt !== undefined ? { dueAt } : {}),
       });
       sentRef.current = true;
-      markTapeDraftSent(applicationId, { instructions, sides, duePreset }, roleId);
+      markTapeDraftSent(ownerId, applicationId, { instructions, sides, duePreset }, roleId);
       toast.showSuccess(t('tape.sendSuccess', { name: isolate(talentName) }));
       onCreated(created);
       onClose();

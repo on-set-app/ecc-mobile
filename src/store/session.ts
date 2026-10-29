@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 import { ApiError, apiRequest } from '../lib/api';
 import { clearReturnPath } from '../lib/return-path';
+import { clearTapeDrafts } from '../lib/tape-draft-store';
 import type { TokenPair } from '../shared/dto/auth';
 import { Roles, type UserRole } from '../shared/enums';
 import { clearFunnel } from './funnel';
@@ -79,6 +80,8 @@ export async function clearSession(options: { resetOnboarding?: boolean } = {}):
   // Phase 3: stale funnel selections (account type, categories, skills,
   // identity) must never leak into the next user's signup on this device.
   await clearFunnel();
+  // Unsent self-tape briefs belong to the producer who typed them.
+  clearTapeDrafts();
   if (options.resetOnboarding) {
     await AsyncStorage.removeItem(ONBOARDED_KEY);
     state = { status: 'signed-out', onboarded: false };
