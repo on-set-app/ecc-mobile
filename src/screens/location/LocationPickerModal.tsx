@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
@@ -80,12 +80,28 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
   const [locating, setLocating] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  // False once the picker is cancelled or unmounted. Both async flows check
+  // it after every await: a reverse-geocode still in flight when the producer
+  // taps Cancel must not apply the pin, and nothing may setState afterwards.
+  const activeRef = useRef(true);
+  useEffect(() => {
+    activeRef.current = true;
+    return () => {
+      activeRef.current = false;
+    };
+  }, []);
+
+  const cancel = () => {
+    activeRef.current = false;
+    onCancel();
+  };
 
   const locateMe = async () => {
     setNotice(null);
     setLocating(true);
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
+      if (!activeRef.current) return;
       if (perm.status !== Location.PermissionStatus.GRANTED) {
         setNotice({ kind: perm.canAskAgain ? 'denied' : 'blocked' });
         return;
@@ -93,14 +109,15 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
+      if (!activeRef.current) return;
       const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       centerRef.current = here;
       mapRef.current?.animateToRegion(regionAround(here, PIN_REGION_DELTA), 400);
     } catch {
       // Location services off, or no fix in time. The map still works.
-      setNotice({ kind: 'failed' });
+      if (activeRef.current) setNotice({ kind: 'failed' });
     } finally {
-      setLocating(false);
+      if (activeRef.current) setLocating(false);
     }
   };
 
@@ -119,9 +136,10 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
     } catch {
       // Offline or rate-limited geocoder: keep the pin, skip the auto-fill.
       address = null;
-    } finally {
-      setConfirming(false);
     }
+    // Cancelled (or closed) while the geocoder was working: drop the result.
+    if (!activeRef.current) return;
+    setConfirming(false);
     onConfirm({ lat, lng, address });
   };
 
@@ -189,7 +207,7 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
         }}
       >
         <Pressable
-          onPress={onCancel}
+          onPress={cancel}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('common.cancel')}
