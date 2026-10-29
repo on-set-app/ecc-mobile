@@ -1612,7 +1612,7 @@
     "shootDates": "التصوير: {{start}} – {{end}}",
     "payAmount": "{{amount}} جنيه",
     "payStatus": {
-      "unpaid": "دور تطوعي",
+      "unpaid": "دور بدون أجر",
       "deferred": "دفع مؤجل"
     },
     "accept": "قبول العرض",
