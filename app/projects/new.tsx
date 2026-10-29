@@ -1,20 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   Chip,
   Input,
+  KeyboardAvoider,
   ProgressBar,
   Stack,
   Text,
@@ -247,10 +241,7 @@ function NewProjectScreen() {
           <ActivityIndicator color={theme.accent} />
         </View>
       ) : (
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoider>
         <ScrollView
           contentContainerStyle={{
             flexGrow: 1,
@@ -345,7 +336,7 @@ function NewProjectScreen() {
             ) : null}
           </Stack>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
       )}
 
       <View style={{ paddingHorizontal: space[5], paddingBottom: space[6], paddingTop: space[3] }}>

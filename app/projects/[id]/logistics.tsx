@@ -1,14 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -16,29 +9,49 @@ import {
   DateField,
   DateRangeField,
   Input,
+  KeyboardAvoider,
   ProgressBar,
+  Segment,
   Stack,
   Surface,
   Text,
   useToast,
 } from '@/src/design/components';
+import { MultiDateField } from '@/src/design/components/MultiDateField';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { type LatLng } from '@/src/lib/geo-egypt';
+import { addressLineFromGeocode, matchGeocodedAddress } from '@/src/lib/geo-match';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getProject, PROJECT_ERROR_CODES, updateProject } from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import {
+  buildSchedulePatch,
+  earliestShootIso,
+  scheduleFormFromProject,
+  switchShootMode,
+  type ShootScheduleForm,
+} from '@/src/lib/shoot-days';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import {
+  LocationPickerModal,
+  type PickedLocation,
+} from '@/src/screens/location/LocationPickerModal';
+import { LocationPreview } from '@/src/screens/location/LocationPreview';
 import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { UpdateProjectInput } from '@/src/shared/dto/project';
+import { ShootModes, type ShootMode } from '@/src/shared/enums';
+import type { EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 
 // =============================================================================
-// Wizard step 2 — Logistics. Captures shootStart + shootEnd as YYYY-MM-DD text
-// (matches the wizard.basics.dob pattern, zero new dependencies). City and
-// governorate stay on step 1 — this screen surfaces them read-only with a
-// route-back link to step 1's identity edit.
+// Wizard step 2 — Logistics. The shoot schedule (a continuous range or
+// separate days), the application deadline, and the private half of the
+// location: map pin + street address. Governorate and city are picked on
+// step 1; this screen links back there, and a dropped pin can auto-fill them
+// (saved with this screen's PATCH).
 //
 // Soft-warning UX: an out-of-order date pair shows a warning caption inline
 // during entry; the field borders only flip to error on submit (Zod fail).
@@ -54,18 +67,29 @@ type Load =
   | { status: 'ready'; project: ProjectView };
 
 interface FormState {
-  // ISO datetime strings ("2027-04-15T00:00:00.000Z") or null. The
-  // DateRangeField emits this shape, the backend returns this shape, and
-  // Zod's .datetime() accepts this shape — no conversion needed.
-  shootStart: string | null;
-  shootEnd: string | null;
+  // Production round 1 (decision 3): RANGE keeps ISO shootStart/shootEnd
+  // (the DateRangeField shape); DAYS keeps YYYY-MM-DD shootDays. Both halves
+  // stay in state so flipping the toggle back and forth never loses work.
+  schedule: ShootScheduleForm;
   // ON-SET Phase 7 — when applications stop being accepted. Optional; null
   // means the casting call stays open until the producer closes it.
   applyDeadline: string | null;
   // The street address of the shoot. Empty string = not set; the patch maps
   // it to null. Never public — revealed only to an accepted booking.
   addressLine: string;
+  // Production round 1 (decision 2): the map pin, private like addressLine.
+  pin: LatLng | null;
+  // A governorate + city the pin's reverse-geocode filled in, pending save.
+  // Null = keep what step 1 stored.
+  place: { governorate: EgyptGovernorate; city: string } | null;
 }
+
+const EMPTY_SCHEDULE: ShootScheduleForm = {
+  mode: ShootModes.Range,
+  shootStart: null,
+  shootEnd: null,
+  shootDays: [],
+};
 
 function LogisticsScreen() {
   const { t, i18n } = useTranslation();
@@ -82,11 +106,13 @@ function LogisticsScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [form, setForm] = useState<FormState>({
-    shootStart: null,
-    shootEnd: null,
+    schedule: EMPTY_SCHEDULE,
     applyDeadline: null,
     addressLine: '',
+    pin: null,
+    place: null,
   });
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const hasLoadedRef = useRef(false);
   const toast = useToast();
@@ -100,10 +126,14 @@ function LogisticsScreen() {
       // mid-edit state on a stale-while-revalidate refetch.
       if (!hasLoadedRef.current) {
         setForm({
-          shootStart: project.shootStart,
-          shootEnd: project.shootEnd,
+          schedule: scheduleFormFromProject(project),
           applyDeadline: project.applyDeadline,
           addressLine: project.addressLine ?? '',
+          pin:
+            project.lat !== null && project.lng !== null
+              ? { lat: project.lat, lng: project.lng }
+              : null,
+          place: null,
         });
         hasLoadedRef.current = true;
       }
@@ -123,13 +153,23 @@ function LogisticsScreen() {
 
   const onSubmit = async () => {
     if (!id) return;
-    // The DateRangeField emits valid ISO datetimes already, and enforces
-    // start <= end before confirm. The format/order checks the old text
-    // inputs needed are gone — Zod is the only line of defence we need now.
+    // The pickers emit valid dates already (range: start <= end; days:
+    // unique, capped). The one cross-field rule worth naming in plain words
+    // before Zod: applications must close by the FIRST shoot day — in DAYS
+    // mode that is the earliest chosen day, not whatever range was there.
+    const earliest = earliestShootIso(form.schedule);
+    if (form.applyDeadline && earliest && form.applyDeadline > earliest) {
+      toast.showError(t('projects.logistics.errors.deadlineAfterShoot'));
+      return;
+    }
     const patch = {
-      shootStart: form.shootStart ?? null,
-      shootEnd: form.shootEnd ?? null,
+      ...buildSchedulePatch(form.schedule),
       applyDeadline: form.applyDeadline ?? null,
+      // Pin and its auto-filled place travel with the schedule. lat/lng are
+      // always sent as a pair; null clears a removed pin.
+      lat: form.pin?.lat ?? null,
+      lng: form.pin?.lng ?? null,
+      ...(form.place ?? {}),
       // The one project field that is never public: it is where a named
       // person will physically be on a known date. Cleared as null, not '',
       // so "I removed it" and "I never set it" are the same state.
@@ -205,7 +245,38 @@ function LogisticsScreen() {
   }
 
   const { project } = load;
-  const locationText = locationLabel(project.city, project.governorate, lang);
+  const shownPlace = form.place ?? { governorate: project.governorate, city: project.city };
+  const locationText = locationLabel(shownPlace.city, shownPlace.governorate, lang);
+  const deadlineMax = earliestShootIso(form.schedule);
+
+  const onModeChange = (mode: ShootMode) =>
+    setForm((p) => ({ ...p, schedule: switchShootMode(p.schedule, mode) }));
+
+  // Decision 2 "Pin + auto-fill": the pin's reverse-geocode fills governorate
+  // + city when it names a taxonomy place, and the street line when the
+  // address field is still empty. A pin that names nothing we know keeps the
+  // producer's own choice — and says so, rather than guessing.
+  const onPinPicked = (picked: PickedLocation) => {
+    setPickerOpen(false);
+    const match = matchGeocodedAddress(picked.address, { city: shownPlace.city });
+    const prefill = addressLineFromGeocode(picked.address);
+    setForm((p) => ({
+      ...p,
+      pin: { lat: picked.lat, lng: picked.lng },
+      place: match.status === 'none' ? p.place : { governorate: match.governorate, city: match.city },
+      addressLine: p.addressLine.trim() === '' && prefill ? prefill : p.addressLine,
+    }));
+    if (match.status === 'none') {
+      toast.showInfo(t('location.noMatch'));
+    } else if (
+      match.governorate !== shownPlace.governorate ||
+      match.city !== shownPlace.city
+    ) {
+      toast.showInfo(
+        t('location.autoFilled', { place: locationLabel(match.city, match.governorate, lang) }),
+      );
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -241,10 +312,7 @@ function LogisticsScreen() {
         {isEditMode ? null : <ProgressBar value={2} max={STEPS_TOTAL} />}
       </View>
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoider>
         <ScrollView
           contentContainerStyle={{
             flexGrow: 1,
@@ -276,18 +344,44 @@ function LogisticsScreen() {
               >
                 {t('projects.logistics.datesHeader').toUpperCase()}
               </Text>
-              <DateRangeField
-                label={t('projects.logistics.shootRangeLabel', {
-                  defaultValue: 'Shoot dates',
-                })}
-                start={form.shootStart}
-                end={form.shootEnd}
-                onChange={({ start, end }) =>
-                  setForm((p) => ({ ...p, shootStart: start, shootEnd: end }))
-                }
-                placeholder={t('common.pickRange')}
-                helper={t('projects.logistics.datesHint')}
+              {/* Decision 3: Continuous (every day start..end) or Separate
+                  days (an explicit list). Flipping carries the selection
+                  over — see switchShootMode. */}
+              <Segment<ShootMode>
+                value={form.schedule.mode}
+                onChange={onModeChange}
+                options={[
+                  { value: ShootModes.Range, label: t('projects.logistics.modeContinuous') },
+                  { value: ShootModes.Days, label: t('projects.logistics.modeSeparate') },
+                ]}
               />
+              {form.schedule.mode === ShootModes.Days ? (
+                <MultiDateField
+                  label={t('projects.logistics.shootDaysLabel')}
+                  days={form.schedule.shootDays}
+                  onChange={(days) =>
+                    setForm((p) => ({ ...p, schedule: { ...p.schedule, shootDays: days } }))
+                  }
+                  minDate={new Date()}
+                  helper={t('projects.logistics.shootDaysHint')}
+                />
+              ) : (
+                <DateRangeField
+                  label={t('projects.logistics.shootRangeLabel', {
+                    defaultValue: 'Shoot dates',
+                  })}
+                  start={form.schedule.shootStart}
+                  end={form.schedule.shootEnd}
+                  onChange={({ start, end }) =>
+                    setForm((p) => ({
+                      ...p,
+                      schedule: { ...p.schedule, shootStart: start, shootEnd: end },
+                    }))
+                  }
+                  placeholder={t('common.pickRange')}
+                  helper={t('projects.logistics.datesHint')}
+                />
+              )}
               {/* ON-SET Phase 7. Optional on purpose: a producer who does
                   not know when they will stop reading applications should
                   not be forced to invent a date. Bounded above by
@@ -301,7 +395,7 @@ function LogisticsScreen() {
                 value={form.applyDeadline}
                 onChange={(iso) => setForm((p) => ({ ...p, applyDeadline: iso }))}
                 minDate={new Date()}
-                maxDate={form.shootStart ? new Date(form.shootStart) : undefined}
+                maxDate={deadlineMax ? new Date(deadlineMax) : undefined}
                 placeholder={t('common.pickDate')}
               />
             </Stack>
@@ -348,6 +442,25 @@ function LogisticsScreen() {
               <Text variant="caption" tone="tertiary">
                 {t('projects.logistics.locationEditHint')}
               </Text>
+              {/* Decision 2: the map pin lives here, beside the address,
+                  because both are the private half of the location — only
+                  the owner and an accepted booking ever see them, and both
+                  save through this screen's PATCH. */}
+              {form.pin ? (
+                <LocationPreview
+                  pin={form.pin}
+                  onChange={() => setPickerOpen(true)}
+                  onRemove={() => setForm((p) => ({ ...p, pin: null }))}
+                />
+              ) : (
+                <Button
+                  label={t('location.pickOnMap')}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onPress={() => setPickerOpen(true)}
+                />
+              )}
               {/* P-44: the shoot address had no editor anywhere in the app.
                   It applies immediately, on a live call too — it is not part
                   of what an admin approved. */}
@@ -362,7 +475,7 @@ function LogisticsScreen() {
             </Stack>
           </Stack>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
 
       <View
         style={{
@@ -385,6 +498,13 @@ function LogisticsScreen() {
         />
       </View>
       </SafeAreaView>
+      <LocationPickerModal
+        visible={pickerOpen}
+        initialPin={form.pin}
+        governorate={shownPlace.governorate}
+        onCancel={() => setPickerOpen(false)}
+        onConfirm={onPinPicked}
+      />
     </View>
   );
 }
