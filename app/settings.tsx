@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import {
-  DrillInIcon,
   ScreenShell,
   Segment,
   Stack,
@@ -138,12 +137,10 @@ function SettingsScreen() {
       >
         <Pressable
           onPress={() => safeBack(router, '/(tabs)')}
-          hitSlop={12}
+          hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
         >
-          <DrillInIcon direction="back" size={20} tone="secondary" />
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>
@@ -269,7 +266,6 @@ function SettingsRow({
       <Text variant="label" tone={tone} weight="600" compact>
         {label}
       </Text>
-      <DrillInIcon direction="forward" size={20} tone="secondary" />
     </Pressable>
   );
 }

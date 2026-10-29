@@ -12,7 +12,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  DrillInIcon,
   Stack,
   Surface,
   Text,
@@ -164,12 +163,10 @@ function NotificationsScreen() {
       >
         <Pressable
           onPress={() => safeBack(router, '/(tabs)/explore')}
-          hitSlop={12}
+          hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
         >
-          <DrillInIcon direction="back" size={20} tone="secondary" />
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>
@@ -356,7 +353,6 @@ function NotificationRow({
               {formatRelative(n.createdAt, lang)}
             </Text>
           </View>
-          <DrillInIcon direction="forward" size={22} />
         </View>
       </Surface>
     </Pressable>

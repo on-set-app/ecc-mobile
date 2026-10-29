@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DrillInIcon, Stack, Surface, Tag, Text } from '@/src/design/components';
+import { Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { withAuthRoute } from '@/src/lib/route-guard';
@@ -63,15 +63,14 @@ function NotificationTiersScreen() {
         >
           <Pressable
             onPress={() => safeBack(router, '/settings')}
-            hitSlop={12}
+            hitSlop={14}
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}
           >
-            <DrillInIcon direction="back" size={20} tone="secondary" />
+            <Text variant="label" tone="secondary">
+              {t('common.back')}
+            </Text>
           </Pressable>
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
         </View>
 
         <ScrollView

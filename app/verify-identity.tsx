@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  DrillInIcon,
   OptionRow,
   Stack,
   Surface,
@@ -144,7 +143,7 @@ function VerifyIdentityScreen() {
           part of the form — including a box labelled "Back" that is the
           ID's reverse side, not navigation — so anyone who opened it from
           the onboarding checklist was stuck with the browser's back button.
-          Same chevron + "Back" control as the rest of the app. */}
+          Same "Back" text link as the rest of the app. */}
       <View
         style={{
           flexDirection: 'row',
@@ -156,12 +155,10 @@ function VerifyIdentityScreen() {
       >
         <Pressable
           onPress={() => safeBack(router, '/(tabs)')}
-          hitSlop={12}
+          hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
         >
-          <DrillInIcon direction="back" size={20} tone="secondary" />
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>

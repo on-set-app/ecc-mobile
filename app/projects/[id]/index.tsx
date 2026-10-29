@@ -12,7 +12,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  DrillInIcon,
   ProgressBar,
   ProjectStatusBadge,
   Stack,
@@ -48,7 +47,7 @@ import { formatShootWindow } from '@/src/lib/shoot-window';
 // Project detail — read view + DRAFT re-entry hub.
 // -----------------------------------------------------------------------------
 // Layout (top → bottom), refined per refinement-pass-2026-05-04.md:
-//   1. Nav row              — back (chevron + label), no badge here (promoted to hero)
+//   1. Nav row              — back (label), no badge here (promoted to hero)
 //   2. Hero                  — title (display) + status badge (size=md) + type/location/date chips
 //   3. REJECTED banner       — only if status === REJECTED, danger-tinted Surface
 //   4. DRAFT progress        — checklist + ProgressBar + full-width COLUMN of re-entry CTAs
@@ -244,12 +243,10 @@ function ProjectDetailScreen() {
       >
         <Pressable
           onPress={() => safeBack(router, '/(tabs)/projects')}
-          hitSlop={12}
+          hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
         >
-          <DrillInIcon direction="back" size={20} tone="secondary" />
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>
@@ -714,8 +711,6 @@ function ChecklistRow({
   disabled?: boolean;
 }) {
   const theme = useTheme();
-  const { i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   return (
     <Pressable
       onPress={onPress}
@@ -767,11 +762,6 @@ function ChecklistRow({
           </Text>
         ) : null}
       </View>
-      {!disabled ? (
-        <Text variant="label" tone="secondary">
-          {lang === 'ar' ? '‹' : '›'}
-        </Text>
-      ) : null}
     </Pressable>
   );
 }

@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Avatar,
   Button,
-  DrillInIcon,
   Segment,
   Stack,
   Surface,
@@ -245,12 +244,10 @@ function ProjectApplicationsScreen() {
       >
         <Pressable
           onPress={() => safeBack(router, '/(tabs)/projects')}
-          hitSlop={12}
+          hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
         >
-          <DrillInIcon direction="back" size={20} tone="secondary" />
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>
@@ -456,7 +453,6 @@ function ApplicationRow({
               </View>
             ) : null}
           </View>
-          <DrillInIcon direction="forward" size={24} />
         </View>
 
         {/* Quick actions — only on SUBMITTED rows (the to_review folder). */}

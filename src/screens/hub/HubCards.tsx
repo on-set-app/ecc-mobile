@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
-import { Button, DrillInIcon, Stack, Surface, Tag, Text } from '@/src/design/components';
+import { Button, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import {
   daysBetween,
@@ -258,7 +258,6 @@ export function InvitationCard({
               <ConflictChip conflict={invitation.conflict} />
             </View>
           </Stack>
-          <DrillInIcon direction="forward" size={24} />
         </View>
       </Surface>
     </Pressable>

@@ -13,7 +13,6 @@ import {
 
 import {
   Button,
-  DrillInIcon,
   NotificationBell,
   ScreenShell,
   Segment,
@@ -647,7 +646,6 @@ function ApplicationRow({
               </Text>
             ) : null}
           </View>
-          <DrillInIcon direction="forward" size={24} />
         </View>
       </Surface>
     </Pressable>

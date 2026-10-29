@@ -17,7 +17,6 @@ import {
   Avatar,
   BookingStatusBadge,
   Button,
-  DrillInIcon,
   Input,
   RatingInput,
   RatingStars,
@@ -414,12 +413,10 @@ function BookingDetailScreen() {
       >
         <Pressable
           onPress={() => safeBack(router, backFallback)}
-          hitSlop={12}
+          hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
         >
-          <DrillInIcon direction="back" size={20} tone="secondary" />
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>

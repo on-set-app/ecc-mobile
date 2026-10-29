@@ -10,9 +10,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DrillInIcon, Text } from '@/src/design/components';
+import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { CreditsPanel } from '@/src/screens/CreditsPanel';
 import type { CreditView } from '@/src/shared/dto/credits';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -35,7 +35,7 @@ import { SpecGrid } from './SpecGrid';
 
 // =============================================================================
 // TalentProfileView — the ONE cinematic profile layout, shared by:
-//   - the producer-facing screen (mode "viewer": back chevron, report
+//   - the producer-facing screen (mode "viewer": back pill, report
 //     action, credits panel), and
 //   - the talent's own tab (mode "owner": completeness/edit slot, no back).
 // Scroll order: full-bleed hero → comp-card stats → owner slot → gallery
@@ -245,7 +245,7 @@ export function TalentProfileView({
   );
 }
 
-/** Circular scrim-backed back chevron, legible over any hero photo. */
+/** Scrim-backed "Back" pill, legible over any hero photo. */
 function FloatingBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useTranslation();
   return (
@@ -255,15 +255,17 @@ function FloatingBackButton({ onPress }: { onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={t('common.back')}
       style={{
-        width: 36,
         height: 36,
-        borderRadius: 18,
-        backgroundColor: 'rgba(0,0,0,0.35)',
+        paddingHorizontal: space[3],
+        borderRadius: radius.pill,
+        backgroundColor: color.scrim.overlay,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <DrillInIcon direction="back" size={20} tone="onAccent" />
+      <Text variant="label" weight="600" style={{ color: color.onMedia.primary }}>
+        {t('common.back')}
+      </Text>
     </Pressable>
   );
 }

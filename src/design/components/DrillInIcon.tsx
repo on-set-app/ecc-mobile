@@ -7,8 +7,9 @@ import { useTheme } from '../theme';
 // =============================================================================
 // DrillInIcon — Sprint 6 polish.
 // -----------------------------------------------------------------------------
-// Replaces the bare `›` / `‹` chevron glyphs that were used as drill-in
-// affordance on listing rows + back-navigation. Visually: a doubled accent
+// Directional control icon for FUNCTIONAL arrows only (calendar month
+// prev/next, applicant pager). Decorative uses — row chevrons, back-link
+// arrows — were removed in production round 1. Visually: a doubled accent
 // stroke chevron — two thin strokes offset by 4pt giving it weight and
 // editorial character without becoming busy.
 //

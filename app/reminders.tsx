@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, DrillInIcon, Stack, Surface, Text } from '@/src/design/components';
+import { Button, Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -125,17 +125,14 @@ function RemindersScreen() {
             paddingBottom: space[3],
           }}
         >
-          {/* V-16: this screen used a bare → glyph on the leading edge
-              while every other screen in the app uses the chevron + "Back"
-              control. One back affordance, everywhere. */}
+          {/* One back affordance, everywhere: the plain "Back" text link
+              (decorative arrows removed, production round 1). */}
           <Pressable
             onPress={() => safeBack(router, '/(tabs)' as never)}
-            hitSlop={12}
+            hitSlop={14}
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
           >
-            <DrillInIcon direction="back" size={20} tone="secondary" />
             <Text variant="label" tone="secondary">
               {t('common.back')}
             </Text>

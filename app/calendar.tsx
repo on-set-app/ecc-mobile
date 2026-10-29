@@ -289,11 +289,13 @@ function CalendarBody() {
         >
           <Pressable
             onPress={() => safeBack(router, '/(tabs)/hub')}
-            hitSlop={8}
+            hitSlop={14}
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}
           >
-            <DrillInIcon direction="back" size={24} />
+            <Text variant="label" tone="secondary">
+              {t('common.back')}
+            </Text>
           </Pressable>
           <Text variant="h1" style={{ flex: 1 }}>
             {t('schedule.title')}

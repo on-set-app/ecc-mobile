@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Avatar, DrillInIcon, Stack, Surface, Tag, Text } from '@/src/design/components';
+import { Avatar, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { PayBadge } from '@/src/design/components/PayBadge';
@@ -154,7 +154,6 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
               {producer.verified ? (
                 <Tag label={t('explore.verified')} tone="success" />
               ) : null}
-              <DrillInIcon direction="forward" size={12} tone="accent" />
             </Pressable>
 
             <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
@@ -242,7 +241,6 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
                 }}
               />
             ) : null}
-            <DrillInIcon direction="forward" size={24} />
           </Stack>
         </View>
       </Surface>

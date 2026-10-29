@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DrillInIcon, Segment, Surface, Text } from '@/src/design/components';
+import { Segment, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import {
@@ -91,13 +91,6 @@ export default function LegalScreen() {
     }
   };
 
-  // DrillInIcon flips with the APP language, but the index chevrons live in
-  // the forced-LTR content area and must always point rightward (into the
-  // document). Its 'back' glyph is the natural un-flipped rightward stroke
-  // under RTL, so we pick the logical direction per language to pin the
-  // rendered arrow rightward in both.
-  const indexChevronDirection = i18n.language === 'ar' ? 'back' : 'forward';
-
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -123,7 +116,9 @@ export default function LegalScreen() {
               accessibilityLabel={t('common.back')}
               style={{ width: 44, alignItems: 'flex-start' }}
             >
-              <DrillInIcon direction="back" size={20} tone="secondary" />
+              <Text variant="label" tone="secondary" numberOfLines={1}>
+                {t('common.back')}
+              </Text>
             </Pressable>
             <Text
               variant="h2"
@@ -215,11 +210,6 @@ export default function LegalScreen() {
                     >
                       {section.title}
                     </Text>
-                    <DrillInIcon
-                      direction={indexChevronDirection}
-                      size={16}
-                      tone="secondary"
-                    />
                   </Pressable>
                 ))}
               </Surface>

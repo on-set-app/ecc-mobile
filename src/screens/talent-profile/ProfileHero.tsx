@@ -148,7 +148,7 @@ export function ProfileHero({
         pointerEvents="none"
       />
 
-      {/* Soft top scrim so the back chevron / action stay legible over
+      {/* Soft top scrim so the back pill / action stay legible over
           bright photos. */}
       <LinearGradient
         colors={['rgba(0,0,0,0.45)', 'transparent']}

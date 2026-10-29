@@ -25,7 +25,6 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
-import { backChevron } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { safeBack } from '@/src/lib/safe-back';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
@@ -304,16 +303,16 @@ export function ProfileCompleteScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-        {/* Top bar — back chevron / title / primary Save. */}
+        {/* Top bar — Back / title / primary Save. */}
         <View style={styles.topBar}>
           <Pressable
             onPress={() => safeBack(router, '/')}
-            hitSlop={12}
+            hitSlop={14}
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}
           >
-            <Text variant="h3" tone="primary" weight="600">
-              {backChevron(lang)}
+            <Text variant="label" tone="secondary">
+              {t('common.back')}
             </Text>
           </Pressable>
           <Text variant="label" tone="primary" weight="600" style={{ flex: 1 }} align="center">

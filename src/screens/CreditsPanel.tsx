@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
-import { DrillInIcon, Stack, Surface, Tag, Text } from '@/src/design/components';
+import { Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import type { CreditView } from '@/src/shared/dto/credits';
@@ -99,7 +99,6 @@ export function CreditsPanel({ talentId, credits, total }: CreditsPanelProps) {
                 count: total,
               })}
             </Text>
-            <DrillInIcon direction="forward" size={18} tone="accent" />
           </Pressable>
         ) : null}
       </Stack>

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
-import { DrillInIcon, Text } from '@/src/design/components';
+import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { applyRtlAndMaybeReload, type AppLocale } from '@/src/i18n';
@@ -10,7 +10,7 @@ import { applyRtlAndMaybeReload, type AppLocale } from '@/src/i18n';
 // FunnelHeader — shared pre-auth funnel chrome (ON-SET Phase 3).
 // -----------------------------------------------------------------------------
 // One row used by every funnel screen (welcome, cats, skills, signup, login):
-//   start  — back chevron (RTL-aware via DrillInIcon), only when onBack given
+//   start  — "Back" text link, only when onBack given
 //   center — optional 4-segment step indicator + LTR "n / 4" counter
 //   end    — persistent language pill (locale.toggle names the OTHER language
 //            in its own script: "العربية" while in EN, "English" while in AR)
@@ -29,7 +29,7 @@ const SEGMENT_HEIGHT = 4;
 export interface FunnelHeaderProps {
   /** 1-based position in the 4-step funnel. Omit to hide the indicator. */
   step?: number;
-  /** Back handler. Omit to hide the back chevron (e.g. on /welcome). */
+  /** Back handler. Omit to hide the back link (e.g. on /welcome). */
   onBack?: () => void;
 }
 
@@ -57,11 +57,13 @@ export default function FunnelHeader({ step, onBack }: FunnelHeaderProps) {
       {onBack ? (
         <Pressable
           onPress={onBack}
-          hitSlop={12}
+          hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
         >
-          <DrillInIcon direction="back" tone="secondary" />
+          <Text variant="label" tone="secondary">
+            {t('common.back')}
+          </Text>
         </Pressable>
       ) : null}
 

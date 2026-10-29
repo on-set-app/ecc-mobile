@@ -27,7 +27,6 @@ import {
   Avatar,
   BookingOfferCard,
   Button,
-  DrillInIcon,
   Input,
   KeyboardAvoider,
   Stack,
@@ -832,11 +831,13 @@ function ThreadHeader({
       />
       <Pressable
         onPress={onBack}
-        hitSlop={12}
+        hitSlop={14}
         accessibilityRole="button"
         accessibilityLabel={t('common.back')}
       >
-        <DrillInIcon direction="back" size={22} tone="secondary" />
+        <Text variant="label" tone="secondary">
+          {t('common.back')}
+        </Text>
       </Pressable>
       <Pressable
         onPress={onOpenCounterparty}

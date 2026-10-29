@@ -13,7 +13,6 @@ import {
 import {
   Avatar,
   Button,
-  DrillInIcon,
   NotificationBell,
   ScreenShell,
   Segment,
@@ -548,7 +547,6 @@ function ThreadRow({
               </Text>
             ) : null}
           </View>
-          <DrillInIcon direction="forward" size={24} />
         </View>
       </Surface>
     </Pressable>

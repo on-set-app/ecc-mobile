@@ -13,7 +13,6 @@ import {
   Avatar,
   BookingStatusBadge,
   Button,
-  DrillInIcon,
   NotificationBell,
   ScreenShell,
   Segment,
@@ -303,7 +302,6 @@ function BookingRow({
               <Tag label={payLabel} tone="accent" size="sm" />
             </View>
           </View>
-          <DrillInIcon direction="forward" size={24} />
         </View>
       </Surface>
     </Pressable>

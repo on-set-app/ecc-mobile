@@ -20,7 +20,6 @@ import {
 import {
   Avatar,
   Button,
-  DrillInIcon,
   NotificationBell,
   ScreenShell,
   Stack,
@@ -628,7 +627,6 @@ function TalentRowCard({
               {lastActive}
             </Text>
           </View>
-          <DrillInIcon direction="forward" size={24} />
         </View>
       </Surface>
     </Pressable>

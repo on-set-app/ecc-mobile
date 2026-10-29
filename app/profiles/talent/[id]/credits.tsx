@@ -11,7 +11,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  DrillInIcon,
   Stack,
   Surface,
   Tag,
@@ -132,12 +131,10 @@ function TalentCreditsScreen() {
       >
         <Pressable
           onPress={() => safeBack(router, '/(tabs)/explore')}
-          hitSlop={12}
+          hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
         >
-          <DrillInIcon direction="back" size={20} tone="secondary" />
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>

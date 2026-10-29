@@ -355,12 +355,10 @@ function ProducerApplicationDetailScreen() {
       >
         <Pressable
           onPress={() => safeBack(router, '/(tabs)/applications')}
-          hitSlop={12}
+          hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
         >
-          <DrillInIcon direction="back" size={20} tone="secondary" />
           <Text variant="label" tone="secondary">
             {t('common.back')}
           </Text>
@@ -415,7 +413,6 @@ function ProducerApplicationDetailScreen() {
                 <Text variant="caption" tone="accent" weight="600">
                   {t('profile.viewProfile', { defaultValue: 'View profile' })}
                 </Text>
-                <DrillInIcon direction="forward" size={12} tone="accent" />
               </Pressable>
             </Stack>
             <View
