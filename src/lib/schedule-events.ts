@@ -1,4 +1,7 @@
+import type { ShootMode } from '../shared/enums';
+
 import { expandRange, toCalendarDay } from './calendar-days';
+import { shootWindowDays } from './shoot-window';
 
 // =============================================================================
 // Schedule events (ON-SET Phase 8) — what the availability calendar plots.
@@ -45,6 +48,9 @@ export interface ScheduleBooking {
     projectTitle: string;
     shootStart: string | null;
     shootEnd: string | null;
+    /** DAYS: the shoot is exactly shootDays; RANGE (or absent): start..end. */
+    shootMode?: ShootMode | null;
+    shootDays?: readonly string[] | null;
   } | null;
 }
 
@@ -58,6 +64,9 @@ export interface ScheduleApplication {
     projectTitle: string;
     shootStart: string | null;
     shootEnd: string | null;
+    /** DAYS: the shoot is exactly shootDays; RANGE (or absent): start..end. */
+    shootMode?: ShootMode | null;
+    shootDays?: readonly string[] | null;
   } | null;
 }
 
@@ -95,17 +104,28 @@ const COMMITTED_BOOKING_STATUSES = new Set(['ACCEPTED', 'COMPLETED']);
  */
 const LIVE_APPLICATION_STATUSES = new Set(['SUBMITTED', 'SHORTLISTED']);
 
+/** The schedule fields of a role this module reads. */
+interface ScheduleWindow {
+  shootStart: string | null;
+  shootEnd: string | null;
+  shootMode?: ShootMode | null;
+  shootDays?: readonly string[] | null;
+}
+
 /**
  * The days a project window covers, in platform time.
+ *
+ * A DAYS project covers exactly its listed days — never the gaps between
+ * them, or the calendar would paint days the talent is actually free.
  *
  * A missing end means a one-day shoot — the same reading the server takes, so
  * a single-day booking blocks exactly the day it happens on rather than
  * nothing at all.
  */
-function windowDays(
-  shootStart: string | null,
-  shootEnd: string | null,
-): string[] {
+function windowDays(window: ScheduleWindow): string[] {
+  const listed = shootWindowDays(window);
+  if (listed.length > 0) return listed;
+  const { shootStart, shootEnd } = window;
   if (!shootStart) return [];
   const start = toCalendarDay(new Date(shootStart));
   const end = shootEnd ? toCalendarDay(new Date(shootEnd)) : start;
@@ -137,7 +157,7 @@ export function buildScheduleIndex(
     if (!COMMITTED_BOOKING_STATUSES.has(booking.status)) continue;
     const role = booking.role;
     if (!role) continue;
-    for (const day of windowDays(role.shootStart, role.shootEnd)) {
+    for (const day of windowDays(role)) {
       add(day, {
         kind: 'shoot',
         id: `shoot:${booking.id}`,
@@ -153,7 +173,7 @@ export function buildScheduleIndex(
     if (!LIVE_APPLICATION_STATUSES.has(application.status)) continue;
     const role = application.role;
     if (!role) continue;
-    for (const day of windowDays(role.shootStart, role.shootEnd)) {
+    for (const day of windowDays(role)) {
       add(day, {
         kind: 'application',
         id: `application:${application.id}`,

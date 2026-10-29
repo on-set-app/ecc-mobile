@@ -111,6 +111,62 @@ describe('buildScheduleIndex — bookings', () => {
   });
 });
 
+describe('buildScheduleIndex — DAYS shoots', () => {
+  function daysRole(days: string[]) {
+    return {
+      id: 'r3',
+      title: 'Lead',
+      projectTitle: 'Split Shoot',
+      shootStart: `${days[0]}T00:00:00.000Z`,
+      shootEnd: `${days[days.length - 1]}T00:00:00.000Z`,
+      shootMode: 'DAYS' as const,
+      shootDays: days,
+    };
+  }
+
+  it('plots a DAYS booking only on its listed days, not the gaps between', () => {
+    const index = buildScheduleIndex(
+      sources({
+        bookings: [
+          { id: 'b-days', status: 'ACCEPTED', role: daysRole(['2026-11-12', '2026-11-15', '2026-11-20']) },
+        ],
+      }),
+    );
+    expect([...index.keys()].sort()).toEqual(['2026-11-12', '2026-11-15', '2026-11-20']);
+  });
+
+  it('plots a DAYS application only on its listed days', () => {
+    const index = buildScheduleIndex(
+      sources({
+        applications: [
+          { id: 'a-days', status: 'SUBMITTED', role: daysRole(['2026-11-03', '2026-11-01']) },
+        ],
+      }),
+    );
+    expect([...index.keys()].sort()).toEqual(['2026-11-01', '2026-11-03']);
+  });
+
+  it('falls back to the range when a DAYS row has an empty list', () => {
+    const role = { ...daysRole(['2026-11-12', '2026-11-13']), shootDays: [] };
+    const index = buildScheduleIndex(
+      sources({ bookings: [{ id: 'b-empty', status: 'ACCEPTED', role }] }),
+    );
+    expect([...index.keys()].sort()).toEqual(['2026-11-12', '2026-11-13']);
+  });
+
+  it('keeps reading a RANGE role as every day of its window', () => {
+    const role = {
+      ...daysRole(['2026-11-12', '2026-11-14']),
+      shootMode: 'RANGE' as const,
+      shootDays: [],
+    };
+    const index = buildScheduleIndex(
+      sources({ bookings: [{ id: 'b-range', status: 'ACCEPTED', role }] }),
+    );
+    expect(index.size).toBe(3);
+  });
+});
+
 describe('buildScheduleIndex — applications', () => {
   it('plots applications that are still in play', () => {
     const index = buildScheduleIndex(

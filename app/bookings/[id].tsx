@@ -30,11 +30,13 @@ import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
-import { formatDayRange } from '@/src/lib/calendar-days';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
-import { addShootToDeviceCalendar } from '@/src/lib/device-calendar';
+import { addShootsToDeviceCalendar } from '@/src/lib/device-calendar';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { formatShootWindow, shootDayRuns, shootWindowDays } from '@/src/lib/shoot-window';
+import { rangeSeparator } from '@/src/i18n/glyphs';
+import { shootDayToIso } from '@/src/shared/dto/project';
 import {
   acceptBooking,
   cancelBooking,
@@ -173,7 +175,7 @@ function BookingDetailScreen() {
           variant: 'primary',
           onPress: () => {
             void (async () => {
-              const result = await addShootToDeviceCalendar({
+              const base = {
                 title: t('bookings.calendar.eventTitle', {
                   role: shootRole.title,
                   project: shootRole.projectTitle,
@@ -182,9 +184,19 @@ function BookingDetailScreen() {
                 // addressLine is present only once this talent holds the
                 // accepted booking — which, here, they just did.
                 location: shootRole.addressLine ?? shootRole.city,
-                startIso,
-                endIso: shootRole.shootEnd,
-              });
+              };
+              // A DAYS shoot gets one event per run of consecutive days, so
+              // the free days between them stay free in the talent's calendar.
+              const listedDays = shootWindowDays(shootRole);
+              const events =
+                listedDays.length > 0
+                  ? shootDayRuns(listedDays).map((run) => ({
+                      ...base,
+                      startIso: shootDayToIso(run.start),
+                      endIso: run.end === run.start ? null : shootDayToIso(run.end),
+                    }))
+                  : [{ ...base, startIso, endIso: shootRole.shootEnd }];
+              const result = await addShootsToDeviceCalendar(events);
               if (result.status === 'written') {
                 toast.showSuccess(t('bookings.calendar.added'));
               } else if (result.status === 'denied') {
@@ -473,11 +485,10 @@ function BookingDetailScreen() {
                   {t('bookings.shootDatesLabel').toUpperCase()}
                 </Text>
                 <Text variant="body" tone="primary" weight="500">
-                  {formatDayRange(
-                    booking.role.shootStart.slice(0, 10),
-                    (booking.role.shootEnd ?? booking.role.shootStart).slice(0, 10),
-                    lang,
-                  )}
+                  {formatShootWindow(booking.role, lang, {
+                    separator: rangeSeparator(lang),
+                    daysCount: (count) => t('roles.shootDaysCount', { count }),
+                  })}
                 </Text>
                 {booking.role.addressLine ? (
                   <Text variant="bodySm" tone="secondary">

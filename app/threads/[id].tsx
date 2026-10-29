@@ -68,6 +68,7 @@ import {
 } from '@/src/lib/messaging-client';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import { formatShootWindow } from '@/src/lib/shoot-window';
 import { BookingStatuses } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import type {
@@ -904,32 +905,6 @@ function ThreadHeader({
 // payloads that predate the fields).
 // =============================================================================
 
-// UTC-pinned date formatting — render the ISO date's YYYY-MM-DD portion
-// so the shoot window never drifts by the viewer's timezone offset (same
-// idiom as the project screens' formatDateRange).
-function formatShootRange(
-  start: string | null,
-  end: string | null,
-  lang: 'en' | 'ar',
-): string | null {
-  if (!start && !end) return null;
-  const fmt = (iso: string) => {
-    const ymd = iso.slice(0, 10);
-    const [y, m, d] = ymd.split('-').map(Number);
-    if (!y || !m || !d) return ymd;
-    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(
-      lang === 'ar' ? AR_INTL_LOCALE : 'en-GB',
-      { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
-    );
-  };
-  // RTL-aware separator — '→' in EN, '←' in AR — so the range reads
-  // "from … to" in the correct direction in both languages.
-  const arrow = rangeSeparator(lang);
-  if (start && end) return `${fmt(start)} ${arrow} ${fmt(end)}`;
-  if (start) return `${fmt(start)} ${arrow}`;
-  return `${arrow} ${fmt(end!)}`;
-}
-
 function ThreadContextStrip({
   context,
   lang,
@@ -940,10 +915,21 @@ function ThreadContextStrip({
   const { t } = useTranslation();
   const theme = useTheme(lang);
   // `?? null` tolerates cached payloads that predate the Phase-2 fields.
-  const dates = formatShootRange(
-    context.shootStart ?? null,
-    context.shootEnd ?? null,
+  // formatShootWindow pins days to UTC and reads DAYS shoots as their listed
+  // days, never as one continuous range.
+  const dates = formatShootWindow(
+    {
+      shootMode: context.shootMode ?? null,
+      shootDays: context.shootDays ?? null,
+      shootStart: context.shootStart ?? null,
+      shootEnd: context.shootEnd ?? null,
+    },
     lang,
+    {
+      year: 'always',
+      separator: rangeSeparator(lang),
+      daysCount: (count) => t('roles.shootDaysCount', { count }),
+    },
   );
   const city = context.projectCity ?? null;
   if (!dates && !city) return null;

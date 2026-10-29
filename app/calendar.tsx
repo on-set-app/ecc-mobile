@@ -138,6 +138,8 @@ function CalendarBody() {
               projectTitle: booking.role.projectTitle,
               shootStart: booking.role.shootStart,
               shootEnd: booking.role.shootEnd,
+              shootMode: booking.role.shootMode,
+              shootDays: booking.role.shootDays,
             }
           : null,
       })),
@@ -151,6 +153,8 @@ function CalendarBody() {
               projectTitle: application.role.projectTitle,
               shootStart: application.role.shootStart,
               shootEnd: application.role.shootEnd,
+              shootMode: application.role.shootMode,
+              shootDays: application.role.shootDays,
             }
           : null,
       })),

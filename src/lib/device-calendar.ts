@@ -93,6 +93,34 @@ async function resolveTargetCalendarId(
   return writable?.id ?? null;
 }
 
+/** Create one event; null when its start instant is unreadable. */
+async function createShootEvent(
+  Calendar: CalendarModule,
+  calendarId: string,
+  input: ShootEventInput,
+): Promise<string | null> {
+  const startDate = new Date(input.startIso);
+  if (Number.isNaN(startDate.getTime())) return null;
+  const endDate = input.endIso ? new Date(input.endIso) : null;
+  const resolvedEnd =
+    endDate && !Number.isNaN(endDate.getTime()) && endDate > startDate
+      ? // A multi-day shoot's end instant is the start of the last day, so
+        // extend to that evening rather than ending the event at dawn.
+        new Date(endDate.getTime() + DEFAULT_SHOOT_HOURS * 60 * 60 * 1000)
+      : new Date(startDate.getTime() + DEFAULT_SHOOT_HOURS * 60 * 60 * 1000);
+
+  return Calendar.createEventAsync(calendarId, {
+    title: input.title,
+    notes: input.notes ?? undefined,
+    location: input.location ?? undefined,
+    startDate,
+    endDate: resolvedEnd,
+    // A day's notice on the phone the talent carries — the server's own
+    // T-2 push is a different channel and a different lead time on purpose.
+    alarms: [{ relativeOffset: -Math.round(DAY_MS / 60000) }],
+  });
+}
+
 /**
  * Add a shoot to the device calendar.
  *
@@ -103,6 +131,19 @@ async function resolveTargetCalendarId(
 export async function addShootToDeviceCalendar(
   input: ShootEventInput,
 ): Promise<CalendarWriteResult> {
+  return addShootsToDeviceCalendar([input]);
+}
+
+/**
+ * Add several events for one shoot — a DAYS shoot gets one per run of
+ * consecutive days, so the gaps between them stay free in the talent's own
+ * calendar. One permission prompt for the lot. `written` carries the first
+ * event's id; any event that cannot be written makes the whole call `failed`.
+ */
+export async function addShootsToDeviceCalendar(
+  inputs: readonly ShootEventInput[],
+): Promise<CalendarWriteResult> {
+  if (inputs.length === 0) return { status: 'failed' };
   const Calendar = loadCalendar();
   if (!Calendar) return { status: 'unavailable' };
 
@@ -118,27 +159,13 @@ export async function addShootToDeviceCalendar(
     const calendarId = await resolveTargetCalendarId(Calendar);
     if (!calendarId) return { status: 'unavailable' };
 
-    const startDate = new Date(input.startIso);
-    if (Number.isNaN(startDate.getTime())) return { status: 'failed' };
-    const endDate = input.endIso ? new Date(input.endIso) : null;
-    const resolvedEnd =
-      endDate && !Number.isNaN(endDate.getTime()) && endDate > startDate
-        ? // A multi-day shoot's end instant is the start of the last day, so
-          // extend to that evening rather than ending the event at dawn.
-          new Date(endDate.getTime() + DEFAULT_SHOOT_HOURS * 60 * 60 * 1000)
-        : new Date(startDate.getTime() + DEFAULT_SHOOT_HOURS * 60 * 60 * 1000);
-
-    const eventId = await Calendar.createEventAsync(calendarId, {
-      title: input.title,
-      notes: input.notes ?? undefined,
-      location: input.location ?? undefined,
-      startDate,
-      endDate: resolvedEnd,
-      // A day's notice on the phone the talent carries — the server's own
-      // T-2 push is a different channel and a different lead time on purpose.
-      alarms: [{ relativeOffset: -Math.round(DAY_MS / 60000) }],
-    });
-    return { status: 'written', eventId };
+    const ids: string[] = [];
+    for (const input of inputs) {
+      const eventId = await createShootEvent(Calendar, calendarId, input);
+      if (!eventId) return { status: 'failed' };
+      ids.push(eventId);
+    }
+    return { status: 'written', eventId: ids[0] };
   } catch {
     return { status: 'failed' };
   }

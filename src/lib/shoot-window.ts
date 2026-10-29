@@ -1,5 +1,6 @@
 import { ShootModes, type ShootMode } from '../shared/enums';
 
+import { addDays } from './calendar-days';
 import { AR_INTL_LOCALE } from './intl-locale';
 
 // =============================================================================
@@ -85,6 +86,30 @@ export function shootWindowDays(window: ShootWindow): string[] {
   if (window.shootMode !== ShootModes.Days || !window.shootDays?.length) return [];
   const valid = window.shootDays.map(toDay).filter((d): d is string => d !== null);
   return [...new Set(valid)].sort();
+}
+
+export interface ShootDayRun {
+  readonly start: string;
+  readonly end: string;
+}
+
+/**
+ * Consecutive days collapsed into runs: 12, 13, 15 → [12–13], [15–15].
+ * Used where one entry per run reads better than one per day (a device
+ * calendar event) — never to fill the gaps between runs.
+ */
+export function shootDayRuns(days: readonly string[]): ShootDayRun[] {
+  const sorted = [...new Set(days)].sort();
+  const runs: ShootDayRun[] = [];
+  for (const day of sorted) {
+    const last = runs[runs.length - 1];
+    if (last && addDays(last.end, 1) === day) {
+      runs[runs.length - 1] = { start: last.start, end: day };
+    } else {
+      runs.push({ start: day, end: day });
+    }
+  }
+  return runs;
 }
 
 /** "12, 15, 20 Nov" — days grouped by month, the month written once per group. */
