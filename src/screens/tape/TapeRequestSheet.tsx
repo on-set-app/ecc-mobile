@@ -102,6 +102,21 @@ export function TapeRequestSheet({
   // Set once a send succeeds so the save-on-change effect below cannot
   // write the just-sent text back as a fresh draft.
   const sentRef = useRef(false);
+  // Which owner+application the fields currently hold a seed for. Until the
+  // seed for the open sheet has landed, the fields still hold the previous
+  // open's text (possibly another applicant's, or the brief just sent) and
+  // must not be saved under this application.
+  const seededForRef = useRef<string | null>(null);
+  // True once the producer edits after the seed. An untouched prefill (the
+  // last brief on this application or role) is not a draft.
+  const editedRef = useRef(false);
+  const draftKey = `${ownerId ?? ''}:${applicationId}`;
+  const edit =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      editedRef.current = true;
+      set(value);
+    };
 
   // Seed on every open from the draft store (the Modal stays mounted
   // across open/close). The prefill sources are read only at open time —
@@ -119,19 +134,22 @@ export function TapeRequestSheet({
       previousOnApplication: previousRef.current,
     });
     sentRef.current = false;
+    editedRef.current = false;
+    seededForRef.current = draftKey;
     setInstructions(seed.instructions);
     setSides(seed.sides);
     setDuePreset(seed.duePreset);
     setBusy(false);
-  }, [visible, ownerId, applicationId, roleId]);
+  }, [visible, ownerId, applicationId, roleId, draftKey]);
 
   // Every edit is the draft. Saved while open, so however the sheet is
   // dismissed — scrim, ✕, hardware back, or the host unmounting — the text
-  // is already safe.
+  // is already safe. Only the producer's own edits on the seeded sheet count.
   useEffect(() => {
-    if (!visible || sentRef.current) return;
+    if (!visible || sentRef.current || !editedRef.current) return;
+    if (seededForRef.current !== draftKey) return;
     saveTapeDraft(ownerId, applicationId, { instructions, sides, duePreset });
-  }, [visible, ownerId, applicationId, instructions, sides, duePreset]);
+  }, [visible, ownerId, applicationId, draftKey, instructions, sides, duePreset]);
 
   const canSubmit = instructions.trim().length > 0 && !busy;
 
@@ -265,7 +283,7 @@ export function TapeRequestSheet({
                   </Text>
                   <Input
                     value={instructions}
-                    onChangeText={setInstructions}
+                    onChangeText={edit(setInstructions)}
                     placeholder={t('tape.instructionsPlaceholder')}
                     multiline
                     numberOfLines={4}
@@ -284,7 +302,7 @@ export function TapeRequestSheet({
                   </Text>
                   <Input
                     value={sides}
-                    onChangeText={setSides}
+                    onChangeText={edit(setSides)}
                     placeholder={t('tape.sidesPlaceholder')}
                     multiline
                     numberOfLines={4}
@@ -307,7 +325,7 @@ export function TapeRequestSheet({
                         key={preset.key}
                         label={t(`tape.${preset.key}`)}
                         selected={duePreset === preset.key}
-                        onPress={() => setDuePreset(preset.key)}
+                        onPress={() => edit(setDuePreset)(preset.key)}
                       />
                     ))}
                   </View>
