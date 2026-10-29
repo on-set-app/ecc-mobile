@@ -28,6 +28,7 @@ import { getProject, PROJECT_ERROR_CODES, updateProject } from '@/src/lib/projec
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
+  buildScheduleEditPatch,
   buildSchedulePatch,
   earliestShootIso,
   scheduleFormFromProject,
@@ -162,9 +163,16 @@ function LogisticsScreen() {
       toast.showError(t('projects.logistics.errors.deadlineAfterShoot'));
       return;
     }
+    // Editing a saved call sends only the schedule fields that moved:
+    // re-sending an unchanged shootStart / deadline fails "cannot be in the
+    // past" once the shoot has started or applications have closed, which
+    // would block saving just the address or pin.
+    const schedulePatch =
+      isEditMode && load.status === 'ready'
+        ? buildScheduleEditPatch(form.schedule, form.applyDeadline ?? null, load.project)
+        : { ...buildSchedulePatch(form.schedule), applyDeadline: form.applyDeadline ?? null };
     const patch = {
-      ...buildSchedulePatch(form.schedule),
-      applyDeadline: form.applyDeadline ?? null,
+      ...schedulePatch,
       // Pin and its auto-filled place travel with the schedule. lat/lng are
       // always sent as a pair; null clears a removed pin.
       lat: form.pin?.lat ?? null,

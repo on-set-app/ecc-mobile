@@ -1,4 +1,5 @@
 import {
+  buildScheduleEditPatch,
   buildSchedulePatch,
   earliestShootIso,
   groupConsecutiveDays,
@@ -167,5 +168,70 @@ describe('scheduleFormFromProject', () => {
         shootEnd: null,
       }).shootDays,
     ).toEqual([]);
+  });
+});
+
+describe('buildScheduleEditPatch', () => {
+  const loadedRange = {
+    shootMode: 'RANGE' as const,
+    shootDays: [],
+    shootStart: '2026-10-20T00:00:00.000Z',
+    shootEnd: '2026-11-05T00:00:00.000Z',
+    applyDeadline: '2026-10-15T00:00:00.000Z',
+  };
+  const loadedDays = {
+    shootMode: 'DAYS' as const,
+    shootDays: ['2026-10-20', '2026-11-02'],
+    shootStart: '2026-10-20T00:00:00.000Z',
+    shootEnd: '2026-11-02T00:00:00.000Z',
+    applyDeadline: '2026-10-15T00:00:00.000Z',
+  };
+
+  it('sends no schedule fields when nothing about the schedule changed', () => {
+    const form = scheduleFormFromProject(loadedRange);
+    expect(buildScheduleEditPatch(form, loadedRange.applyDeadline, loadedRange)).toEqual({});
+  });
+
+  it('sends no schedule fields for an untouched DAYS project', () => {
+    const form = scheduleFormFromProject(loadedDays);
+    expect(buildScheduleEditPatch(form, loadedDays.applyDeadline, loadedDays)).toEqual({});
+  });
+
+  it('treats the same instant in another ISO spelling as unchanged', () => {
+    const form = { ...scheduleFormFromProject(loadedRange), shootEnd: '2026-11-05T00:00:00Z' };
+    expect(buildScheduleEditPatch(form, '2026-10-15T00:00:00Z', loadedRange)).toEqual({});
+  });
+
+  it('sends only the moved bound (with the mode) on a RANGE project', () => {
+    const form = { ...scheduleFormFromProject(loadedRange), shootEnd: '2026-11-09T00:00:00.000Z' };
+    expect(buildScheduleEditPatch(form, loadedRange.applyDeadline, loadedRange)).toEqual({
+      shootMode: 'RANGE',
+      shootEnd: '2026-11-09T00:00:00.000Z',
+    });
+  });
+
+  it('sends the deadline only when it changed', () => {
+    const form = scheduleFormFromProject(loadedRange);
+    expect(buildScheduleEditPatch(form, '2026-10-18T00:00:00.000Z', loadedRange)).toEqual({
+      applyDeadline: '2026-10-18T00:00:00.000Z',
+    });
+    expect(buildScheduleEditPatch(form, null, loadedRange)).toEqual({ applyDeadline: null });
+  });
+
+  it('sends mode + the full day list when DAYS changed', () => {
+    const form = { ...scheduleFormFromProject(loadedDays), shootDays: ['2026-11-02', '2026-11-04', '2026-10-20'] };
+    expect(buildScheduleEditPatch(form, loadedDays.applyDeadline, loadedDays)).toEqual({
+      shootMode: 'DAYS',
+      shootDays: ['2026-10-20', '2026-11-02', '2026-11-04'],
+    });
+  });
+
+  it('sends the whole new schedule when the mode flips', () => {
+    const form = switchShootMode(scheduleFormFromProject(loadedDays), 'RANGE');
+    expect(buildScheduleEditPatch(form, loadedDays.applyDeadline, loadedDays)).toEqual({
+      shootMode: 'RANGE',
+      shootStart: '2026-10-20T00:00:00.000Z',
+      shootEnd: '2026-11-02T00:00:00.000Z',
+    });
   });
 });
