@@ -22,6 +22,7 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { PayBadge } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
@@ -41,7 +42,7 @@ import { ProjectCoverCard } from '@/src/screens/projects/ProjectCoverCard';
 import { ProjectDashboardCard } from '@/src/screens/projects/ProjectDashboardCard';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import { formatShootWindow } from '@/src/lib/shoot-window';
 
 // =============================================================================
 // Project detail — read view + DRAFT re-entry hub.
@@ -61,38 +62,6 @@ type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; project: ProjectView };
-
-// -----------------------------------------------------------------------------
-// Date formatting — display the YYYY-MM-DD portion directly to avoid TZ drift.
-// `new Date(iso).toLocaleDateString()` shifts by the local UTC offset (a Cairo
-// producer who entered 2027-04-15 would see 2027-04-15 or 04-16 depending on
-// the moment). We render what they typed — no surprises.
-// -----------------------------------------------------------------------------
-function formatDateRange(
-  start: string | null,
-  end: string | null,
-  locale: 'en' | 'ar',
-): string | null {
-  if (!start && !end) return null;
-  const fmt = (iso: string) => {
-    const ymd = iso.slice(0, 10);
-    const [y, m, d] = ymd.split('-').map(Number);
-    if (!y || !m || !d) return ymd;
-    const date = new Date(Date.UTC(y, m - 1, d));
-    return date.toLocaleDateString(locale === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
-  };
-  // RTL-aware separator — '→' in EN, '←' in AR — so the date range reads
-  // "from … to" in the correct direction in both languages.
-  const arrow = rangeSeparator(locale);
-  if (start && end) return `${fmt(start)}  ${arrow}  ${fmt(end)}`;
-  if (start) return `${fmt(start)} ${arrow}`;
-  return `${arrow} ${fmt(end!)}`;
-}
 
 function ProjectDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -236,7 +205,20 @@ function ProjectDetailScreen() {
   const locationText = project.city
     ? locationLabel(project.city, project.governorate, lang)
     : governorateLabel(project.governorate, lang);
-  const dateRange = formatDateRange(project.shootStart, project.shootEnd, lang);
+  const dateRange = formatShootWindow(project, lang, {
+    year: 'always',
+    separator: rangeSeparator(lang),
+    daysCount: (count) => t('roles.shootDaysCount', { count }),
+  });
+  // Production round 1: a role is editable from here wherever the builder
+  // can save it — a live call (decision G) or an unfrozen draft.
+  const rolesEditable =
+    project.status === 'PUBLISHED' || (project.status === 'DRAFT' && !project.rolesFrozen);
+  const openRoleEditor = (roleId: string) =>
+    router.push({
+      pathname: '/projects/[id]/role-builder',
+      params: { id: project.id, roleId },
+    } as never);
 
   // DRAFT completion checklist — one line per major section. Used to drive
   // both the ProgressBar value and the inline "X of Y complete" caption.
@@ -415,6 +397,11 @@ function ProjectDetailScreen() {
                 <Text variant="caption" tone="tertiary">
                   {t('projects.detail.editLive.reviewNote')}
                 </Text>
+                {project.roles.length > 0 ? (
+                  <Text variant="caption" tone="tertiary">
+                    {t('projects.detail.editLive.editRolesHint')}
+                  </Text>
+                ) : null}
                 <Button
                   label={t('projects.detail.editLive.schedule')}
                   variant="secondary"
@@ -610,62 +597,63 @@ function ProjectDetailScreen() {
               </Surface>
             ) : (
               <Stack gap={2}>
-                {project.roles.map((r) => (
-                  <Surface key={r.id} padding={4} radiusKey="md" variant="outlined">
-                    <Stack gap={2}>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: space[2],
-                        }}
-                      >
-                        <Text
-                          variant="h3"
-                          tone="primary"
-                          weight="600"
-                          numberOfLines={1}
-                          style={{ flex: 1 }}
+                {project.roles.map((r) => {
+                  const card = (
+                    <Surface padding={4} radiusKey="md" variant="outlined">
+                      <Stack gap={2}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: space[2],
+                          }}
                         >
-                          {r.title}
+                          <Text
+                            variant="h3"
+                            tone="primary"
+                            weight="600"
+                            numberOfLines={1}
+                            style={{ flex: 1 }}
+                          >
+                            {r.title}
+                          </Text>
+                          <PayBadge
+                            payStatus={r.payStatus}
+                            payAmountEgp={r.payAmountEgp}
+                            lang={lang}
+                          />
+                        </View>
+                        <Text variant="caption" tone="secondary">
+                          {[
+                            t(`projects.role.categoryOptions.${r.category}`),
+                            t('projects.role.headcountInline', { count: r.headcount }),
+                            formatAgeRange(r.ageMin, r.ageMax),
+                            r.gender
+                              ? t(`projects.role.genderOptions.${r.gender}`)
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </Text>
-                        {r.payStatus === 'PAID' ? (
-                          <Tag
-                            tone="accent"
-                            label={
-                              r.payAmountEgp !== null
-                                ? new Intl.NumberFormat('en-EG', {
-                                    style: 'currency',
-                                    currency: 'EGP',
-                                    maximumFractionDigits: 0,
-                                  }).format(r.payAmountEgp)
-                                : 'PAID'
-                            }
-                          />
-                        ) : (
-                          <Tag
-                            label={t(`projects.role.payStatus.${r.payStatus}`, {
-                              defaultValue: r.payStatus,
-                            })}
-                          />
-                        )}
-                      </View>
-                      <Text variant="caption" tone="secondary">
-                        {[
-                          t(`projects.role.categoryOptions.${r.category}`),
-                          t('projects.role.headcountInline', { count: r.headcount }),
-                          formatAgeRange(r.ageMin, r.ageMax),
-                          r.gender
-                            ? t(`projects.role.genderOptions.${r.gender}`)
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </Text>
-                    </Stack>
-                  </Surface>
-                ))}
+                      </Stack>
+                    </Surface>
+                  );
+                  return rolesEditable ? (
+                    <Pressable
+                      key={r.id}
+                      onPress={() => openRoleEditor(r.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('projects.detail.editLive.editRoleA11y', {
+                        title: r.title,
+                      })}
+                    >
+                      {card}
+                    </Pressable>
+                  ) : (
+                    <View key={r.id}>{card}</View>
+                  );
+                })}
               </Stack>
             )}
           </Stack>
