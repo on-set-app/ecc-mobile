@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text as RNText,
   TextInput,
+  type TextInputInstance,
   type TextInputProps,
   View,
 } from 'react-native';
@@ -31,7 +32,7 @@ interface Props extends TextInputProps {
   disabled?: boolean;
 }
 
-export const Input = forwardRef<TextInput, Props>(function Input(
+export const Input = forwardRef<TextInputInstance, Props>(function Input(
   { label, helper, error, prefix, prefixVariant = 'label', disabled, style, onFocus, onBlur, ...rest },
   ref,
 ) {

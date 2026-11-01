@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -48,7 +48,7 @@ interface KeyboardAvoiderProps {
 }
 
 export function KeyboardAvoider({ children, style, enabled = true }: KeyboardAvoiderProps) {
-  const ref = useRef<View>(null);
+  const ref = useRef<ComponentRef<typeof View>>(null);
   const [offset, setOffset] = useState(0);
 
   const measure = useCallback(() => {

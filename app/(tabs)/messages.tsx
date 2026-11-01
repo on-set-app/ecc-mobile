@@ -393,7 +393,7 @@ export default function MessagesTab() {
             <View style={{ paddingVertical: space[4], marginTop: space[2] }}>
               <ActivityIndicator color={theme.accent} />
             </View>
-          ) : null
+          ) : undefined
         }
       />
     </ScreenShell>

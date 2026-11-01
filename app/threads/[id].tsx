@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -153,7 +154,7 @@ function ThreadDetailScreen() {
   // list keeps its height on small phones.
   const keyboardVisible = useKeyboardVisible();
   const entries = useMemo(() => withDaySeparators(messages), [messages]);
-  const composerRef = useRef<TextInput>(null);
+  const composerRef = useRef<TextInputInstance>(null);
   const knownIds = useRef<Set<string>>(new Set());
   // Header hairline trigger. Driven by the FlatList's scroll handler and
   // consumed by ThreadHeader to fade in a hairline once the user has
@@ -642,7 +643,7 @@ function ThreadDetailScreen() {
               <View style={{ paddingVertical: space[3] }}>
                 <ActivityIndicator color={theme.accent} />
               </View>
-            ) : null
+            ) : undefined
           }
         />
 
@@ -1335,7 +1336,7 @@ function Composer({
   sending: boolean;
   disabled: boolean;
   placeholder: string;
-  inputRef?: React.RefObject<TextInput | null>;
+  inputRef?: React.RefObject<TextInputInstance | null>;
 }) {
   const theme = useTheme();
   const canSend = !disabled && !sending && value.trim().length > 0;

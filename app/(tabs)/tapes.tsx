@@ -159,7 +159,7 @@ export default function TapesScreen() {
                 {t(`tapes.empty.${section}`)}
               </Text>
             </Surface>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => {
           if ('tapeRequestId' in item) {

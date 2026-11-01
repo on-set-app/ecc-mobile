@@ -11,7 +11,7 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  type ViewToken,
+  type ListViewToken,
 } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -83,7 +83,7 @@ export default function WelcomeScreen() {
   // FlatList requires onViewableItemsChanged/viewabilityConfig to keep the
   // SAME identity across renders (invariant violation otherwise — first
   // re-render after any state change crashes the screen).
-  const onViewableRef = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewableRef = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems[0];
     if (first && typeof first.index === 'number') setIndex(first.index);
   });

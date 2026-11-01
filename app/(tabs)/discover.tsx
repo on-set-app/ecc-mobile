@@ -417,7 +417,7 @@ export default function DiscoverScreen() {
             <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
               <ActivityIndicator color={theme.accent} />
             </View>
-          ) : null
+          ) : undefined
         }
       />
       <TalentSearchFilterSheet

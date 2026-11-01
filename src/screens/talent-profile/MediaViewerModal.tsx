@@ -8,7 +8,7 @@ import {
   Pressable,
   View,
   useWindowDimensions,
-  type ViewToken,
+  type ListViewToken,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,7 +66,7 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
   // Track the visible page to gate video-player creation. Kept in a ref
   // callback (FlatList requires a stable identity).
   const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
       const first = viewableItems[0];
       if (first?.index != null) setActiveIndex(first.index);
     },

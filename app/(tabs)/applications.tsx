@@ -440,7 +440,7 @@ export default function MyApplicationsScreen() {
             <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
               <ActivityIndicator color={theme.accent} />
             </View>
-          ) : null
+          ) : undefined
         }
       />
     </ScreenShell>

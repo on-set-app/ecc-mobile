@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
   type LayoutChangeEvent,
@@ -47,7 +48,7 @@ export default function LegalScreen() {
     params.tab === 'privacy' ? 'privacy' : 'terms',
   );
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   // Section y-offsets measured via onLayout. Sections are direct children of
   // the ScrollView's content wrapper (which sits at content y=0 because all
   // padding lives INSIDE the wrapper), so each measured y is directly usable
