@@ -4,11 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { Button, Text } from '@/src/design/components';
+import { Button, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
+import { profileLoadErrorKind, type ProfileLoadError } from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { buildTalentProfileUrl, shareTalentProfile } from '@/src/lib/share-profile';
@@ -30,7 +31,7 @@ import { isolate } from '@/src/lib/bidi';
 
 type Load =
   | { status: 'loading' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; kind: ProfileLoadError }
   | { status: 'ready'; data: TalentPublicProfile };
 
 function TalentPublicProfileScreen() {
@@ -59,11 +60,10 @@ function TalentPublicProfileScreen() {
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
-        const message =
-          err instanceof ApiError
-            ? err.message
-            : t('profile.errors.load', { defaultValue: 'Could not load profile.' });
-        setLoad({ status: 'error', message });
+        setLoad({
+          status: 'error',
+          kind: err instanceof ApiError ? profileLoadErrorKind(err) : 'generic',
+        });
       }
     }
   }, [id, t]);
@@ -114,9 +114,28 @@ function TalentPublicProfileScreen() {
             paddingHorizontal: space[5],
           }}
         >
-          <Text variant="body" tone="secondary" align="center">
-            {load.message}
-          </Text>
+          {/* QA 2026-11-02: this was raw English server text with no way
+              out. Say what happened in the producer's language, offer the
+              next step when there is one, and always a Back. */}
+          <Stack gap={4} style={{ alignItems: 'center' }}>
+            <Text variant="body" tone="secondary" align="center">
+              {t(`profile.errors.talentLoad.${load.kind}`)}
+            </Text>
+            {load.kind === 'notVerified' ? (
+              <Button
+                label={t('projects.verifyBanner.cta')}
+                variant="primary"
+                size="md"
+                onPress={() => router.push('/verify-producer' as never)}
+              />
+            ) : null}
+            <Button
+              label={t('common.back')}
+              variant="secondary"
+              size="md"
+              onPress={() => safeBack(router, '/(tabs)/explore')}
+            />
+          </Stack>
         </View>
       </View>
     );

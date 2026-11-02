@@ -464,7 +464,13 @@
       "heightRange": "Height must be between {{min}} and {{max}} cm",
       "companyNameRequired": "Add your company / freelance name",
       "cityRequired": "Pick a city",
-      "loadCredits": "Couldn't load credits."
+      "loadCredits": "Couldn't load credits.",
+      "talentLoad": {
+        "notVerified": "Talent profiles open once your producer account is verified.",
+        "unavailable": "This profile isn't available to you right now.",
+        "notFound": "This profile doesn't exist or was removed.",
+        "generic": "Couldn't open the profile. Try again."
+      }
     },
     "heightCm": "{{value}} cm",
     "stats": {
