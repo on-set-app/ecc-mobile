@@ -43,7 +43,10 @@ import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
-import { castingActionErrorMessage } from '@/src/lib/casting-action-errors';
+import {
+  CASTING_ACTION_ERROR_CODES,
+  castingActionErrorMessage,
+} from '@/src/lib/casting-action-errors';
 import { isolate } from '@/src/lib/bidi';
 import {
   dayBucket,
@@ -301,17 +304,15 @@ function ThreadDetailScreen() {
       // newest redacted bubble says it once; toast + footnote + footer used
       // to state the same rule three times at once.
     } catch (err) {
-      toast.showServerError(
-        err instanceof ApiError
-          ? err.message
-          : t('messaging.errors.sendFailed', {
-              defaultValue: 'Could not send message.',
-            }),
-      );
+      toast.showServerError(castingActionErrorMessage(err, t, 'messaging.errors.sendFailed'));
+      // Blocked: the thread is closed now; reload so the lock bar shows.
+      if (err instanceof ApiError && err.code === CASTING_ACTION_ERROR_CODES.ThreadBlocked) {
+        void loadInitial();
+      }
     } finally {
       setSending(false);
     }
-  }, [body, id, sending, t, toast]);
+  }, [body, id, loadInitial, sending, t, toast]);
 
   // Producer side: whether the project has CLOSED, so a tape ask is not
   // offered on a call that has finished casting. Best-effort; the server

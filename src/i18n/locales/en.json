@@ -1462,7 +1462,9 @@
     "errors": {
       "loadInbox": "Couldn't load messages.",
       "loadThread": "Couldn't load conversation.",
-      "sendFailed": "Couldn't send message."
+      "sendFailed": "Couldn't send message.",
+      "threadBlocked": "You can't send messages in this conversation any more.",
+      "onlyContact": "That message was only contact details, so it wasn't sent. Contact details stay hidden until a booking is confirmed."
     },
     "quickReply": {
       "interested": {

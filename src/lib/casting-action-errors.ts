@@ -21,6 +21,10 @@ export const CASTING_ACTION_ERROR_CODES = {
   BookingInvalidTransition: 'BOOKING_INVALID_TRANSITION',
   /** The tape request was already answered or cancelled. */
   TapeRequestInvalidTransition: 'TAPE_REQUEST_INVALID_TRANSITION',
+  /** 403 — the talent blocked this producer; the thread now reads CLOSED. */
+  ThreadBlocked: 'THREAD_BLOCKED',
+  /** 422 — the message was nothing but contact details, so nothing was sent. */
+  MessageOnlyContact: 'MESSAGE_ONLY_CONTACT',
 } as const satisfies Record<string, string>;
 
 const MESSAGE_KEYS: Readonly<Record<string, string>> = {
@@ -32,6 +36,8 @@ const MESSAGE_KEYS: Readonly<Record<string, string>> = {
   [CASTING_ACTION_ERROR_CODES.BookingActiveConflict]: 'bookings.errors.activeConflict',
   [CASTING_ACTION_ERROR_CODES.BookingInvalidTransition]: 'bookings.errors.invalidTransition',
   [CASTING_ACTION_ERROR_CODES.TapeRequestInvalidTransition]: 'tape.errors.invalidTransition',
+  [CASTING_ACTION_ERROR_CODES.ThreadBlocked]: 'messaging.errors.threadBlocked',
+  [CASTING_ACTION_ERROR_CODES.MessageOnlyContact]: 'messaging.errors.onlyContact',
 };
 
 /** The i18n key for a known refusal, or null so the caller uses its fallback. */
