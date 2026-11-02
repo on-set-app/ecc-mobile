@@ -6,9 +6,10 @@ import type { MediaAssetView } from '../shared/dto/media';
 // The application only stores `selectedMediaIds`. Two sources can turn those
 // ids into something a producer can open:
 //
-//   1. `attachments` on the application itself — signed URLs the backend
-//      adds for the owning producer (QA 2026-11-02). Preferred: it covers
-//      media the public profile does not show (audio, hidden items).
+//   1. `selectedMedia` on the application itself — the backend embeds it
+//      for the owning producer (QA 2026-11-02, null on lists and talent
+//      views). Preferred: it covers media the public gallery does not show
+//      (audio, hidden items).
 //   2. The talent's public gallery — every IMAGE/VIDEO the talent shows
 //      publicly, each with its id. The fallback while (1) is absent.
 //
@@ -48,13 +49,14 @@ export function resolveAttachments(
 }
 
 /**
- * Read the optional `attachments` array off an application payload without
- * widening the shared DTO before the backend ships it. Anything that is not
- * an array of objects with an id and url is ignored.
+ * Read the optional `selectedMedia` array off an application payload without
+ * widening the shared DTO before the backend ships it. Null (or absent) means
+ * the server did not embed it, so the caller falls back to the gallery.
+ * Entries that are not objects with an id and url are ignored.
  */
 export function attachmentsOf(app: unknown): MediaAssetView[] | null {
   if (!app || typeof app !== 'object') return null;
-  const raw = (app as { attachments?: unknown }).attachments;
+  const raw = (app as { selectedMedia?: unknown }).selectedMedia;
   if (!Array.isArray(raw)) return null;
   return raw.filter(
     (m): m is MediaAssetView =>

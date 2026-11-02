@@ -18,7 +18,7 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { castingActionErrorMessage } from '@/src/lib/casting-action-errors';
 import { locationLabel } from '@/src/lib/location-labels';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -144,11 +144,11 @@ function ProjectApplicationsScreen() {
       } catch (err) {
         if (!hasLoadedRef.current) {
           const message =
-            err instanceof ApiError ? err.message : t('applications.errors.load');
+            castingActionErrorMessage(err, t, 'applications.errors.load');
           setLoad({ status: 'error', message });
         }
         toast.showServerError(
-          err instanceof ApiError ? err.message : t('applications.errors.load'),
+          castingActionErrorMessage(err, t, 'applications.errors.load'),
         );
       }
     },
@@ -181,7 +181,7 @@ function ProjectApplicationsScreen() {
       );
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('applications.errors.load'),
+        castingActionErrorMessage(err, t, 'applications.errors.load'),
       );
     } finally {
       setLoadingMore(false);
@@ -232,7 +232,7 @@ function ProjectApplicationsScreen() {
       await Promise.all([refresh(folder, sort), refreshCounts()]);
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('applications.errors.shortlistFailed'),
+        castingActionErrorMessage(err, t, 'applications.errors.shortlistFailed'),
       );
     } finally {
       setBusyId(null);
@@ -266,7 +266,7 @@ function ProjectApplicationsScreen() {
       await Promise.all([refresh(folder, sort), refreshCounts()]);
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('applications.errors.rejectFailed'),
+        castingActionErrorMessage(err, t, 'applications.errors.rejectFailed'),
       );
     } finally {
       setBusyId(null);

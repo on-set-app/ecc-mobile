@@ -22,6 +22,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { castingActionErrorMessage } from '@/src/lib/casting-action-errors';
 import { createTapeRequest, TAPE_ERROR_CODES } from '@/src/lib/tape-client';
 import {
   dueAtForPresetDays,
@@ -179,7 +180,7 @@ export function TapeRequestSheet({
         onClose();
       } else {
         toast.showServerError(
-          err instanceof ApiError ? err.message : t('tape.errors.createFailed'),
+          castingActionErrorMessage(err, t, 'tape.errors.createFailed'),
         );
         setBusy(false);
       }

@@ -43,6 +43,7 @@ import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
+import { castingActionErrorMessage } from '@/src/lib/casting-action-errors';
 import { isolate } from '@/src/lib/bidi';
 import {
   dayBucket,
@@ -196,11 +197,7 @@ function ThreadDetailScreen() {
       void markThreadRead(id).catch(() => undefined);
     } catch (err) {
       const message =
-        err instanceof ApiError
-          ? err.message
-          : t('messaging.errors.loadThread', {
-              defaultValue: 'Could not load conversation.',
-            });
+        castingActionErrorMessage(err, t, 'messaging.errors.loadThread');
       setThreadLoad({ status: 'error', message });
     }
   }, [id, t]);
@@ -552,7 +549,7 @@ function ThreadDetailScreen() {
       await loadInitial();
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('offerCard.sendOfferFailed'),
+        castingActionErrorMessage(err, t, 'offerCard.sendOfferFailed'),
       );
     } finally {
       setSendingOffer(false);

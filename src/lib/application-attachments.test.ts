@@ -56,14 +56,15 @@ describe('resolveAttachments', () => {
 });
 
 describe('attachmentsOf', () => {
-  it('returns null when the payload has no attachments field', () => {
+  it('returns null when the payload has no selectedMedia, or it is null', () => {
     expect(attachmentsOf({ id: 'x' })).toBeNull();
+    expect(attachmentsOf({ selectedMedia: null })).toBeNull();
     expect(attachmentsOf(null)).toBeNull();
   });
 
   it('keeps only well-formed entries', () => {
     expect(
-      attachmentsOf({ attachments: [media('a'), { id: 1 }, null, { id: 'b' }] })?.map(
+      attachmentsOf({ selectedMedia: [media('a'), { id: 1 }, null, { id: 'b' }] })?.map(
         (m) => m.id,
       ),
     ).toEqual(['a']);

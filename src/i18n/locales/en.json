@@ -1242,7 +1242,9 @@
       "shortlistFailed": "Couldn't shortlist this application.",
       "rejectFailed": "Couldn't reject this application.",
       "load": "Couldn't load applications.",
-      "unshortlistFailed": "Couldn't remove from the shortlist."
+      "unshortlistFailed": "Couldn't remove from the shortlist.",
+      "invalidTransition": "This application has changed. Refresh to see where it stands.",
+      "roleNotOpen": "This role is closed or the call isn't published, so you can't do that now."
     },
     "shortlistSuccess": "Talent shortlisted.",
     "rejectSuccess": "Application rejected.",
@@ -1370,7 +1372,11 @@
       "declineFailed": "Couldn't decline the booking. Try again.",
       "cancelFailed": "Couldn't cancel the booking. Try again.",
       "completeFailed": "Couldn't mark the booking complete. Try again.",
-      "completeTooEarly": "You can mark this complete after the shoot ends on {{date}}."
+      "completeTooEarly": "You can mark this complete after the shoot ends on {{date}}.",
+      "notBookable": "This applicant is no longer on the shortlist, so you can't send them an offer.",
+      "roleFull": "Every place on this role is already booked.",
+      "activeConflict": "An offer is already open for this applicant.",
+      "invalidTransition": "This booking has changed. Refresh to see where it stands."
     },
     "calendar": {
       "title": "Add this to your calendar?",
@@ -1381,7 +1387,9 @@
       "added": "Added to your calendar.",
       "denied": "No calendar access. You can turn it on in your phone settings.",
       "failed": "Could not add it to your calendar."
-    }
+    },
+    "yourNote": "Your note",
+    "completeAfterShoot": "You can mark it complete after the last shoot day ({{date}})."
   },
   "rating": {
     "sectionLabel": "Ratings",
@@ -1663,7 +1671,8 @@
       "submitFailed": "Could not upload your tape. Try again.",
       "declineFailed": "Could not decline the request.",
       "cancelFailed": "Could not cancel the request.",
-      "stale": "This request changed — refreshing."
+      "stale": "This request changed — refreshing.",
+      "invalidTransition": "This self-tape request was already answered or cancelled."
     },
     "recordCta": "Record in studio",
     "recordA11y": "Open the self-tape studio",
