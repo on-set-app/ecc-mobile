@@ -51,6 +51,8 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
 // ON-SET CTA heights: 48–54 for the main sizes; sm stays compact for
 // inline/tertiary actions.
 const HEIGHTS: Record<Size, number> = { sm: 36, md: 48, lg: 54 };
+// A compact button still needs a 44 pt touch area (HIG): the extra is hit slop.
+const MIN_TOUCH = 44;
 const PADDING: Record<Size, number> = { sm: space[4], md: space[5], lg: space[6] };
 
 interface ButtonPalette {
@@ -136,6 +138,7 @@ export function Button({
           flexDirection: 'row',
           gap: space[2],
         }}
+        hitSlop={h < MIN_TOUCH ? (MIN_TOUCH - h) / 2 : undefined}
         {...rest}
       >
         {loading ? (
