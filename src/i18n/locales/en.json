@@ -34,7 +34,8 @@
       "invalidFormat": "This format isn't valid",
       "invalidDate": "Pick a valid date",
       "invalidChoice": "Pick one of the available options",
-      "required": "This field is required"
+      "required": "This field is required",
+      "notPast": "Pick a date from today on."
     },
     "title": {
       "tooShort": "Title must be at least {{min}} characters",
@@ -95,7 +96,8 @@
       "afterMin": "Max age must be greater than or equal to min age"
     },
     "shootEnd": {
-      "afterStart": "End date must be on or after start date"
+      "afterStart": "End date must be on or after start date",
+      "notPast": "The last shoot day must be today or later."
     },
     "payAmountEgp": {
       "tooHigh": "Pay amount is too high"
@@ -108,6 +110,12 @@
     },
     "foundedYear": {
       "notFuture": "Year founded can't be in the future."
+    },
+    "shootStart": {
+      "notPast": "The first shoot day must be today or later."
+    },
+    "applyDeadline": {
+      "notPast": "The application deadline must be today or later."
     }
   },
   "locale": {
@@ -876,12 +884,12 @@
     },
     "logistics": {
       "title": "When and where is the shoot?",
-      "subtitle": "Set dates and place. You can leave them blank for now.",
+      "subtitle": "Set dates and place. You can save the draft without them, but shoot dates are needed before you submit for review.",
       "datesHeader": "Shoot dates",
       "shootRangeLabel": "Shoot dates",
       "shootStartLabel": "Shoot starts",
       "shootEndLabel": "Shoot ends",
-      "datesHint": "Optional. Leave blank if not yet known.",
+      "datesHint": "Needed before you submit for review. You can leave them blank in the draft for now.",
       "endBeforeStart": "End date is before start. We'll flag this on save.",
       "locationHeader": "Location",
       "changeLocation": "Change",
@@ -924,6 +932,16 @@
         "subtitle": "You can't undo this.",
         "cancel": "Cancel",
         "confirm": "Delete"
+      },
+      "close": {
+        "cta": "Close role",
+        "title": "Close the role \"{{name}}\"?",
+        "body": "It stops taking applications. Its applications and conversations stay as they are.",
+        "bodyNotDeletable": "This role can't be deleted because it has applications or was published before. You can close it instead: it stops taking applications and its history stays.",
+        "confirm": "Close role",
+        "done": "Role closed.",
+        "failed": "Couldn't close the role. Try again.",
+        "closedLabel": "Role closed"
       }
     },
     "role": {
@@ -1032,7 +1050,8 @@
         "generic": "Something went wrong. Try again.",
         "notFound": "This role no longer exists.",
         "notEditable": "You can't edit this right now.",
-        "roleNotEditable": "This role can't be edited right now — the call is in review or closed."
+        "roleNotEditable": "This role can't be edited right now — the call is in review or closed.",
+        "adultAgeFloor": "Adult role: ages must be 18 or over."
       },
       "liveEdit": {
         "note": "This call is live. Adding a role, or changing a role's title, description, pay, gender or age, sends the whole call back to review. Everything else applies straight away.",
@@ -1080,7 +1099,7 @@
       "editLive": {
         "label": "Edit this call",
         "details": "Title, type, description & location",
-        "reviewNote": "Changing the title or description — of the call or of a role — sends it back to review. Dates, address and new roles go live straight away.",
+        "reviewNote": "Changing the title, description or location, adding a role, or changing a role's pay, gender or age sends the call back to review, and it's hidden from talent until approved. Dates and address apply straight away.",
         "editRolesHint": "Tap a role below to edit it.",
         "editRoleA11y": "Edit role {{title}}",
         "schedule": "Dates, deadline & address",
@@ -1115,7 +1134,11 @@
         "notVerifiedCta": "Verify your account",
         "alreadySubmitted": "This project has already been submitted.",
         "missingDates": "Set shoot dates before submitting."
-      }
+      },
+      "coverA11y": "Project cover image",
+      "noCover": "No cover image.",
+      "noDeadline": "None — applications stay open until you close the call",
+      "noAddress": "Not set yet"
     },
     "reopen": {
       "label": "Applications closed",

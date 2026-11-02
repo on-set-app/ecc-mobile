@@ -69,9 +69,21 @@ function problemKey(issue: ZodIssueWithExtras): string | null {
   return null;
 }
 
-function rewriteCustomMessage(message: string, t: TFunction): string | null {
+function rewriteCustomMessage(
+  message: string,
+  t: TFunction,
+  field: string,
+): string | null {
   // Map known refine() messages to translated keys. Each test is a stable
   // substring guaranteed by the DTO. Add new entries when DTO refines grow.
+  if (message.endsWith('cannot be in the past')) {
+    // The project DTO's schedule refine ("shootStart cannot be in the past")
+    // and the same text from the server, which echoes it. Field-specific
+    // copy first, then a generic line; never the raw field name.
+    return t(`validation.${field}.notPast`, {
+      defaultValue: t('validation.generic.notPast', { defaultValue: message }),
+    });
+  }
   if (message.includes('shootEnd') && message.includes('shootStart')) {
     return t('validation.shootEnd.afterStart', { defaultValue: message });
   }
@@ -95,7 +107,7 @@ export function formatZodIssue(issue: ZodIssue, t: TFunction): string {
   const field = String(x.path[0] ?? '');
 
   if (x.code === 'custom' && x.message) {
-    const rewritten = rewriteCustomMessage(x.message, t);
+    const rewritten = rewriteCustomMessage(x.message, t, field);
     return rewritten ?? x.message;
   }
 

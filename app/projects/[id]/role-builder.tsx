@@ -29,6 +29,7 @@ import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
 import { roleSaveErrorKind } from '@/src/lib/role-error-codes';
 import { roleEditNeedsReview, type RoleReviewedFields } from '@/src/lib/live-edit-review';
+import { adultRoleAgeBelowFloor } from '@/src/lib/role-age-rule';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -311,6 +312,9 @@ function RoleBuilderScreen() {
     ) {
       errors.ageMin = t('projects.role.errors.ageRange');
       errors.ageMax = t('projects.role.errors.ageRange');
+    }
+    if (!errors.ageMin && adultRoleAgeBelowFloor(form.ageGroup, ageMin, ageMax)) {
+      errors.ageMin = t('projects.role.errors.adultAgeFloor');
     }
     if (form.description.trim().length < 10 || form.description.trim().length > 5000) {
       errors.description = t('projects.role.errors.description');

@@ -24,7 +24,8 @@ import { ApiError } from '@/src/lib/api';
 import { type LatLng } from '@/src/lib/geo-egypt';
 import { addressLineFromGeocode, matchGeocodedAddress } from '@/src/lib/geo-match';
 import { locationLabel } from '@/src/lib/location-labels';
-import { getProject, PROJECT_ERROR_CODES, updateProject } from '@/src/lib/project-client';
+import { getProject, updateProject } from '@/src/lib/project-client';
+import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -201,10 +202,11 @@ function LogisticsScreen() {
     } catch (err) {
       // P-44: the call may have moved into moderation (or been closed)
       // between this screen loading and Save.
-      if (err instanceof ApiError && err.code === PROJECT_ERROR_CODES.NotEditable) {
-        toast.showError(t('projects.logistics.errors.notEditable'));
-      } else if (err instanceof ApiError) {
-        toast.showServerError(err.message);
+      // Server refusals in the producer's language — never the raw
+      // "shootStart cannot be in the past" (QA 2026-11-02).
+      const lines = err instanceof ApiError ? projectSaveErrorMessages(err, t) : null;
+      if (lines && lines.length > 0) {
+        toast.showErrors(lines);
       } else {
         toast.showError(t('projects.logistics.errors.save'));
       }
@@ -388,6 +390,8 @@ function LogisticsScreen() {
                   }
                   placeholder={t('common.pickRange')}
                   helper={t('projects.logistics.datesHint')}
+                  // Past days used to be pickable and then failed at Save.
+                  minDate={new Date()}
                 />
               )}
               {/* ON-SET Phase 7. Optional on purpose: a producer who does
