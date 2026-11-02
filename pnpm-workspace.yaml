@@ -1,0 +1,5 @@
+# Packages whose install scripts may run (pnpm 12 fails CI on any it ignores).
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true
+  unrs-resolver: true
