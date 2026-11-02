@@ -17,6 +17,7 @@ describe('parseProgress', () => {
         typedName: 'Salma',
         heightCm: '168',
         weightKg: '',
+        phone: '01012345678',
       },
     };
     expect(parseProgress(serialiseProgress(progress), STEPS)).toEqual(progress);
@@ -50,5 +51,10 @@ describe('parseProgress', () => {
     expect(parseProgress('{"step":0,"basics":{"dob":123,"gender":""}}', STEPS)?.basics).toEqual(
       EMPTY_BASICS_DRAFT,
     );
+  });
+
+  it('reads a draft saved before the phone field existed', () => {
+    const old = '{"step":0,"basics":{"dob":"1995-04-02","gender":"MALE","governorate":"Cairo","typedName":"","heightCm":"","weightKg":""}}';
+    expect(parseProgress(old, STEPS)?.basics.phone).toBe('');
   });
 });

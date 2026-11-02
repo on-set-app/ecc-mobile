@@ -25,6 +25,8 @@ export interface TalentBasicsDraft {
   typedName: string;
   heightCm: string;
   weightKg: string;
+  /** As typed; normalised to E.164 only when sent. */
+  phone: string;
 }
 
 export interface TalentOnboardingProgress {
@@ -40,6 +42,7 @@ export const EMPTY_BASICS_DRAFT: TalentBasicsDraft = {
   typedName: '',
   heightCm: '',
   weightKg: '',
+  phone: '',
 };
 
 function asText(value: unknown): string {
@@ -89,6 +92,7 @@ export function parseProgress(
       typedName: asText(basics.typedName),
       heightCm: asText(basics.heightCm),
       weightKg: asText(basics.weightKg),
+      phone: asText(basics.phone),
     },
   };
 }

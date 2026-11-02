@@ -23,8 +23,12 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { PhoneField } from '@/src/components/PhoneField';
 import { ApiError } from '@/src/lib/api';
+import { setPhone } from '@/src/lib/auth-client';
+import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
 import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
+import { phoneInputToE164 } from '@/src/lib/phone-input';
 import { createProducerProfile } from '@/src/lib/producer-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { CreateProducerProfileInput } from '@/src/shared/dto/producer';
@@ -42,6 +46,8 @@ import { markProfilePresent } from '@/src/store/session';
 
 // Three slim steps — was five. Identity + Location + Website collapse into
 // one "profile" step (related fields, single intent: "tell us about you").
+// The mobile number joined it on 2026-11-02 when login moved to email: a
+// contact detail, saved via PUT /me/phone, never marked verified.
 const STEPS = ['role', 'profile', 'review'] as const;
 type Step = (typeof STEPS)[number];
 
@@ -59,6 +65,8 @@ interface FormState {
   governorate: EgyptGovernorate | null;
   city: string | null;
   website: string;
+  /** Digits typed after the "+20 " prefix. */
+  phone: string;
 }
 
 const INITIAL_FORM: FormState = {
@@ -67,6 +75,7 @@ const INITIAL_FORM: FormState = {
   governorate: null,
   city: null,
   website: '',
+  phone: '',
 };
 
 export default function ProducerOnboardingScreen() {
@@ -77,12 +86,14 @@ export default function ProducerOnboardingScreen() {
   const [stepIdx, setStepIdx] = useState(0);
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
+  const [phoneError, setPhoneError] = useState<string | undefined>(undefined);
   const toast = useToast();
 
   const step: Step = STEPS[stepIdx];
 
   const patch = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    if (key === 'phone') setPhoneError(undefined);
   };
 
   const validateStep = (s: Step): string | null => {
@@ -93,6 +104,7 @@ export default function ProducerOnboardingScreen() {
       case 'profile':
         if (form.companyName.trim().length < 2) return t('producerWizard.errors.companyName');
         if (!form.governorate || !form.city) return t('producerWizard.errors.location');
+        if (phoneInputToE164(form.phone) === null) return t('validation.phone.invalidFormat');
         if (form.website.trim().length > 0) {
           try {
             new URL(form.website.trim());
@@ -143,6 +155,18 @@ export default function ProducerOnboardingScreen() {
     }
     setSubmitting(true);
     try {
+      // Before the profile: a taken number must be fixable in this wizard.
+      try {
+        await setPhone({ phone: phoneInputToE164(form.phone)! });
+      } catch (err) {
+        const message = isAuthError(err, AUTH_ERROR_CODES.PhoneInUse)
+          ? t('auth.phoneInUse')
+          : t('auth.phoneSaveFailed');
+        setPhoneError(message);
+        toast.showError(message, { id: 'producer-phone' });
+        setStepIdx(STEPS.indexOf('profile'));
+        return;
+      }
       await createProducerProfile(parsed.data);
       markProfilePresent();
       // Q2.11 (P-15): a brand-new casting director wants to post a call, not
@@ -207,7 +231,9 @@ export default function ProducerOnboardingScreen() {
           }}
         >
           {step === 'role' ? <RoleStep form={form} patch={patch} /> : null}
-          {step === 'profile' ? <ProfileStep form={form} patch={patch} /> : null}
+          {step === 'profile' ? (
+            <ProfileStep form={form} patch={patch} phoneError={phoneError} />
+          ) : null}
           {step === 'review' ? <ReviewStep form={form} /> : null}
         </ScrollView>
 
@@ -270,7 +296,15 @@ function RoleStep({ form, patch }: { form: FormState; patch: PatchFn }) {
 // Step 2 — Profile (was identity + location + presence).
 // One step, three related fields: name + where + optional link.
 // =============================================================================
-function ProfileStep({ form, patch }: { form: FormState; patch: PatchFn }) {
+function ProfileStep({
+  form,
+  patch,
+  phoneError,
+}: {
+  form: FormState;
+  patch: PatchFn;
+  phoneError?: string;
+}) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [showAllGovernorates, setShowAllGovernorates] = useState(false);
@@ -355,6 +389,12 @@ function ProfileStep({ form, patch }: { form: FormState; patch: PatchFn }) {
         autoCapitalize="none"
         keyboardType="url"
       />
+
+      <PhoneField
+        value={form.phone}
+        onChange={(digits) => patch('phone', digits)}
+        error={phoneError}
+      />
     </Stack>
   );
 }
@@ -382,6 +422,10 @@ function ReviewStep({ form }: { form: FormState }) {
           <Row label={t('producerWizard.review.companyName')} value={form.companyName || '—'} />
           <Row label={t('producerWizard.review.location')} value={location} />
           <Row label={t('producerWizard.review.website')} value={form.website || '—'} />
+          <Row
+            label={t('producerWizard.review.phone')}
+            value={'\u2066' + (phoneInputToE164(form.phone) ?? '—') + '\u2069'}
+          />
         </Stack>
       </Surface>
     </Stack>

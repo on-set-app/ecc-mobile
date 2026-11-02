@@ -12,7 +12,8 @@ import { clearFunnel } from '@/src/store/funnel';
 // =============================================================================
 // Wizard step 3 — "Get verified" checklist.
 // -----------------------------------------------------------------------------
-// Phone is already done (OTP). National ID went live in ON-SET Phase 6 and
+// Email is already done: the sign-in code proved it. The phone typed in
+// onboarding is NOT verified, so no row may claim it is. National ID went live in ON-SET Phase 6 and
 // links straight into the capture flow. Face match is still "soon" — it
 // needs an OCR/face-match vendor and is a fast-follow, so the row says so
 // rather than pretending to be actionable.
@@ -76,7 +77,7 @@ export function VerifyChecklistStep({ onDone }: { onDone: () => void }) {
             gap: space[4],
           }}
         >
-          {/* Row 1 — phone confirmed (done at OTP verify). */}
+          {/* Row 1 — email confirmed (done at sign-in code verify). */}
           <ChecklistRow
             circle={
               <View
@@ -96,7 +97,7 @@ export function VerifyChecklistStep({ onDone }: { onDone: () => void }) {
                 </Svg>
               </View>
             }
-            title={t('wizard.verifyChecklist.phone')}
+            title={t('wizard.verifyChecklist.email')}
             done
           />
 

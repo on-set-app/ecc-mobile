@@ -6,10 +6,14 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Button, Chip, DateField, Input, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
+import { PhoneField } from '@/src/components/PhoneField';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { setPhone } from '@/src/lib/auth-client';
+import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
 import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
 import { EMPTY_BASICS_DRAFT } from '@/src/lib/onboarding-progress';
+import { phoneInputToE164 } from '@/src/lib/phone-input';
 import { createTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssue } from '@/src/lib/zod-i18n';
 import { getTalentOnboarding, saveTalentOnboarding } from '@/src/store/onboarding';
@@ -31,6 +35,11 @@ import { markProfilePresent } from '@/src/store/session';
 // fallback. The fallback Input only renders when BOTH funnel names are
 // empty (existing user relogging after the funnel store was cleared).
 // On 409 (profile already exists) we treat create as success and advance.
+//
+// Phone (2026-11-02): login moved to email, so the contact number is asked
+// here. It is saved through PUT /me/phone BEFORE the profile is created — a
+// taken number must be fixable on this screen, not after a profile exists —
+// and it is never marked verified.
 // =============================================================================
 
 const MIN_ADULT_AGE = 18;
@@ -55,6 +64,7 @@ const BASICS_FIELDS = [
   'dob',
   'gender',
   'governorate',
+  'phone',
   'heightCm',
   'weightKg',
 ] as const;
@@ -91,6 +101,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   const [typedName, setTypedName] = useState(saved.typedName);
   const [heightCm, setHeightCm] = useState(saved.heightCm);
   const [weightKg, setWeightKg] = useState(saved.weightKg);
+  const [phone, setPhoneDigits] = useState(saved.phone);
   const [submitting, setSubmitting] = useState(false);
   // Q2.11 (T-03): validation used to be toast-only and one error at a time
   // — DOB, then gender, then governorate — with range messages ("Must be at
@@ -108,9 +119,9 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   useEffect(() => {
     saveTalentOnboarding({
       step: 0,
-      basics: { dob, gender, governorate, typedName, heightCm, weightKg },
+      basics: { dob, gender, governorate, typedName, heightCm, weightKg, phone },
     });
-  }, [dob, gender, governorate, typedName, heightCm, weightKg]);
+  }, [dob, gender, governorate, typedName, heightCm, weightKg, phone]);
 
   useEffect(() => {
     let cancelled = false;
@@ -142,6 +153,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
     else if (isUnderage(dob)) next.dob = t('wizard.errors.dobUnderage');
     if (!gender) next.gender = t('wizard.errors.gender');
     if (!governorate) next.governorate = t('wizard.errors.location');
+    if (phoneInputToE164(phone) === null) next.phone = t('validation.phone.invalidFormat');
     return next;
   };
 
@@ -202,6 +214,16 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
 
     setSubmitting(true);
     try {
+      try {
+        await setPhone({ phone: phoneInputToE164(phone)! });
+      } catch (err) {
+        setErrors({
+          phone: isAuthError(err, AUTH_ERROR_CODES.PhoneInUse)
+            ? t('auth.phoneInUse')
+            : t('auth.phoneSaveFailed'),
+        });
+        return;
+      }
       await createTalentProfile(parsed.data);
       // The profile now holds the funnel's categories, skills and names —
       // nothing reads the funnel after this point.
@@ -361,6 +383,15 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
             </View>
             <FieldError message={errors.governorate} />
           </View>
+
+          <PhoneField
+            value={phone}
+            onChange={(digits) => {
+              setPhoneDigits(digits);
+              clearError('phone');
+            }}
+            error={errors.phone}
+          />
         </View>
 
         {/* "Add later" card — outlined, all optional. */}
