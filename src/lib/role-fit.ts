@@ -48,6 +48,18 @@ export interface TalentFacts {
 }
 
 /**
+ * The facts a talent's own profile read gives the fit check. `gender` is
+ * owner-only on `GET /talents/me`; an older server omits it, which degrades
+ * to "unknown" (no gender warning) rather than a false one.
+ */
+export function talentFactsOf(profile: {
+  gender?: string | null;
+  age: number | null;
+}): TalentFacts {
+  return { gender: profile.gender ?? null, age: profile.age };
+}
+
+/**
  * Everything this role asked for that this talent is not.
  *
  * Only ever compares facts both sides actually stated. A role with no gender

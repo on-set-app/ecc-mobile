@@ -27,14 +27,21 @@ import { PayBadge } from '@/src/design/components/PayBadge';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { cairoFontByWeight, color, radius, space, typography } from '@/src/design/tokens';
+import {
+  cairoFontByWeight,
+  color,
+  MIN_TOUCH_TARGET,
+  radius,
+  space,
+  typography,
+} from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
 import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { APPLICATION_ERROR_CODES } from '@/src/lib/application-error-codes';
-import { roleFitMismatches, type RoleFitMismatch } from '@/src/lib/role-fit';
+import { roleFitMismatches, talentFactsOf, type RoleFitMismatch } from '@/src/lib/role-fit';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { locationLabel } from '@/src/lib/location-labels';
 import { formatShootWindow } from '@/src/lib/shoot-window';
@@ -185,14 +192,12 @@ function RoleDetailScreen() {
   // computes a match score. This is a speed bump, not a gate: the producer
   // wrote a brief, not a rule, and casting against the brief is normal.
   //
-  // The talent's gender is deliberately passed as null: no read available to
-  // this client carries it (TalentPublicView has `age` but no `gender`), so
-  // only the age half of the brief can be checked today. `roleFitMismatches`
-  // already handles both, so exposing gender is a one-line change here.
+  // The talent's gender comes from the owner-only field on /talents/me
+  // (null on a server that does not send it yet, which skips that half).
   const mismatches: RoleFitMismatch[] =
     load.status === 'ready' && ownProfile
       ? roleFitMismatches(
-          { gender: null, age: ownProfile.age },
+          talentFactsOf(ownProfile),
           {
             gender: load.role.gender,
             ageMin: load.role.ageMin,
@@ -360,6 +365,15 @@ function RoleDetailScreen() {
     daysCount: (count) => t('roles.shootDaysCount', { count }),
   });
 
+  const footerStyle = {
+    paddingHorizontal: space[5],
+    paddingTop: space[3],
+    paddingBottom: space[3],
+    borderTopWidth: 1,
+    borderTopColor: theme.border,
+    backgroundColor: theme.bg,
+  } as const;
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
@@ -378,16 +392,16 @@ function RoleDetailScreen() {
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: space[5],
-          // Extra 72pt clears the sticky Apply CTA / status card so the
-          // last content line is never clipped behind it.
-          paddingBottom: space[16] + 72,
+          paddingBottom: space[8],
         }}
       >
         <Stack gap={5}>
           {/* HERO — role title + project context */}
           <Stack gap={3}>
-            <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-              {project.title.toUpperCase()}
+            {/* No uppercase/tracking: Arabic has no capitals and letterSpacing
+                breaks its joining. */}
+            <Text variant="label" tone="tertiary" weight="600">
+              {project.title}
             </Text>
             <Text variant="display" tone="primary">
               {role.title}
@@ -476,19 +490,14 @@ function RoleDetailScreen() {
         </Stack>
       </ScrollView>
 
-      {/* Sticky bottom area — three branches:
+      {/* Bottom bar — docked in the layout, not floated over the scroll
+          view (QA: content showed through around the buttons). Three
+          branches:
           1. Already applied → show status (no Apply CTA, can't re-apply)
           2. Open + not applied → Apply CTA opens the sheet
           3. Closed → nothing (the screen still renders for context) */}
       {role.myApplicationStatus !== null ? (
-        <View
-          style={{
-            position: 'absolute',
-            bottom: space[5],
-            insetInlineStart: space[5],
-            insetInlineEnd: space[5],
-          }}
-        >
+        <View style={footerStyle}>
           <Surface padding={4} radiusKey="lg" variant="outlined">
             <View
               style={{
@@ -499,7 +508,7 @@ function RoleDetailScreen() {
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
+                <Text variant="caption" tone="tertiary" weight="600">
                   {t('applications.alreadyAppliedLabel', {
                     defaultValue: 'YOU APPLIED',
                   })}
@@ -531,14 +540,7 @@ function RoleDetailScreen() {
       ) : hasEnded ? (
         // Not a disabled Apply button: a greyed CTA invites tapping to find
         // out why. The bar says what happened instead.
-        <View
-          style={{
-            position: 'absolute',
-            bottom: space[5],
-            insetInlineStart: space[5],
-            insetInlineEnd: space[5],
-          }}
-        >
+        <View style={footerStyle}>
           <Surface padding={4} radiusKey="lg" variant="outlined">
             <Stack gap={1}>
               <Text variant="body" tone="primary" weight="600">
@@ -551,17 +553,7 @@ function RoleDetailScreen() {
           </Surface>
         </View>
       ) : isOpen ? (
-        <View
-          style={{
-            position: 'absolute',
-            bottom: space[5],
-            insetInlineStart: space[5],
-            insetInlineEnd: space[5],
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: space[3],
-          }}
-        >
+        <View style={[footerStyle, { flexDirection: 'row', alignItems: 'center', gap: space[3] }]}>
           {/* Save sits beside Apply, not inside a menu. "Not right now, but
               don't lose it" is a real answer to a casting call, and burying
               it makes the only visible answer "apply or leave". */}
@@ -689,15 +681,23 @@ function ApplySheet({
                       justifyContent: 'space-between',
                     }}
                   >
-                    <Pressable onPress={onClose} hitSlop={12}>
-                      <Text variant="label" tone="secondary">
-                        {t('common.cancel')}
-                      </Text>
-                    </Pressable>
-                    <Text variant="label" tone="primary" weight="600">
+                    {/* Equal flex on both sides keeps the title centred
+                        whatever the Cancel label's width. */}
+                    <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                      <Pressable
+                        onPress={onClose}
+                        accessibilityRole="button"
+                        style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+                      >
+                        <Text variant="label" tone="secondary">
+                          {t('common.cancel')}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <Text variant="label" tone="primary" weight="600" align="center">
                       {t('applications.applyTitle')}
                     </Text>
-                    <View style={{ width: 56 }} />
+                    <View style={{ flex: 1 }} />
                   </View>
                   <Text variant="body" tone="secondary">
                     {t('applications.applySubtitle')}
@@ -732,13 +732,7 @@ function ApplySheet({
                         color: theme.text.primary,
                       }}
                     />
-                    {/* Logical end alignment — RN textAlign is physical, so
-                        flip per language (same pattern as threads/[id]). */}
-                    <Text
-                      variant="caption"
-                      tone="tertiary"
-                      align={lang === 'ar' ? 'left' : 'right'}
-                    >
+                    <Text variant="caption" tone="tertiary" align="end">
                       {note.length}/{NOTE_MAX}
                     </Text>
                   </View>

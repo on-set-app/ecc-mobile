@@ -10,7 +10,12 @@ interface Props extends TextProps {
   variant?: TypeVariant;
   tone?: Tone;
   weight?: CairoWeight;
-  align?: TextStyle['textAlign'];
+  /**
+   * `start`/`end` are logical (follow the reading direction); the physical
+   * values are passed through. Native already swaps left/right under RTL,
+   * react-native-web does not — the logical values hide that difference.
+   */
+  align?: TextStyle['textAlign'] | 'start' | 'end';
   /**
    * Compact mode — sets lineHeight to the **minimum that doesn't clip Cairo**
    * (1.4 × fontSize). Use this for any text inside a tight container
@@ -65,12 +70,17 @@ export function Text({
   const lineHeight = compact
     ? Math.ceil(spec.size * 1.4)
     : spec.lineHeight;
-  // Start-align by default instead of "natural": natural follows the
-  // script, so a Latin title ("The Regular") sat flush LEFT on an Arabic
-  // screen. Native swaps left/right under RTL, so 'left' means "start";
-  // react-native-web does not swap, so it gets the physical side.
-  const startAlign: TextStyle['textAlign'] =
-    Platform.OS === 'web' && i18n.language !== 'en' ? 'right' : 'left';
+  // Start-align by default instead of "natural": on web, natural follows
+  // the script, so a Latin title ("The Regular") sat flush LEFT on an
+  // Arabic screen. Native swaps left/right under RTL, so 'left' means
+  // "start" there; react-native-web does not swap, so it gets the
+  // physical side.
+  const webRtl = Platform.OS === 'web' && i18n.language !== 'en';
+  const resolveAlign = (value: Props['align']): TextStyle['textAlign'] => {
+    if (value === undefined || value === 'start') return webRtl ? 'right' : 'left';
+    if (value === 'end') return webRtl ? 'left' : 'right';
+    return value;
+  };
 
   return (
     <RNText
@@ -82,7 +92,7 @@ export function Text({
           fontSize: spec.size,
           lineHeight,
           letterSpacing: spec.letterSpacing,
-          textAlign: align ?? startAlign,
+          textAlign: resolveAlign(align),
           // Android adds extra internal font padding that compounds with
           // Cairo's tall ascenders to clip large headings; disabling it lets
           // our explicit lineHeight govern the line box without surprise
