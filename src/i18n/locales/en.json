@@ -734,7 +734,7 @@
   "verifyProducer": {
     "headerTitle": "Verify",
     "title": "Verify your account",
-    "subtitle": "Verified producers reach talent directly. Pick what fits, then paste a link we can review.",
+    "subtitle": "Verified producers reach talent directly. Pick what fits, then upload the document or add a link, depending on the type.",
     "kindLabel": "Verification type",
     "urlLabel": "Document or profile URL",
     "urlHelper": "Paste a public link we can open. Hosted documents (Drive / Dropbox) are fine.",
@@ -742,7 +742,7 @@
     "notePlaceholder": "e.g. 'check the IMDb credits' or 'reference is Tarek at Media International'",
     "submit": "Submit for review",
     "submitSuccess": "Verification submitted. We will review it shortly.",
-    "disclaimer": "Reviews usually land within 2 working days. We will email you when a decision is made.",
+    "disclaimer": "Reviews usually take 2 working days. You'll get a notification in the app when a decision is made.",
     "kinds": {
       "FILM_SYNDICATE": {
         "title": "Film Syndicate license",
@@ -835,7 +835,9 @@
     "verifyBanner": {
       "title": "Verify your account to publish",
       "body": "Casting calls only go live after our team verifies your producer account.",
-      "cta": "Verify your account"
+      "cta": "Verify your account",
+      "pendingTitle": "Your verification is in review",
+      "pendingBody": "No need to send it again. Reviews usually take 2 working days, and you'll get a notification in the app when a decision is made."
     },
     "errors": {
       "title": "Could not load",

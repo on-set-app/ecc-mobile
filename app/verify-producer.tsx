@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +16,7 @@ import {
   Input,
   OptionRow,
   Stack,
+  Surface,
   Text,
   useToast,
 } from '@/src/design/components';
@@ -23,8 +25,10 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { safeBack } from '@/src/lib/safe-back';
 import {
+  listOwnVerifications,
   submitVerification,
   uploadVerificationDocument,
+  VERIFICATION_ERROR_CODES,
   VerificationDocTooLargeError,
 } from '@/src/lib/verification-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -64,7 +68,26 @@ export default function VerifyProducerScreen() {
   const [documentUri, setDocumentUri] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // QA 2026-11-02: a producer with a request already in review was shown
+  // the empty form, filled it in, and got a 409 at Submit. Check first and
+  // show the pending state instead. 'unknown' falls through to the form.
+  const [pending, setPending] = useState<'checking' | 'pending' | 'unknown'>('checking');
   const toast = useToast();
+
+  useEffect(() => {
+    let cancelled = false;
+    void listOwnVerifications()
+      .then((list) => {
+        if (cancelled) return;
+        setPending(list.some((v) => v.status === 'PENDING') ? 'pending' : 'unknown');
+      })
+      .catch(() => {
+        if (!cancelled) setPending('unknown');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // PORTFOLIO_URL / REFERENCE genuinely ARE public links — an IMDb page is
   // meant to be seen. Licence and registry scans are not.
@@ -105,8 +128,11 @@ export default function VerifyProducerScreen() {
     } catch (err) {
       if (err instanceof VerificationDocTooLargeError) {
         toast.showError(t('verifyIdentity.errors.tooLarge'));
-      } else if (err instanceof ApiError && err.code === 'VERIFICATION_PENDING_EXISTS') {
-        toast.showError(t('verifyProducer.errors.pending'), { id: 'verify-pending' });
+      } else if (
+        err instanceof ApiError &&
+        err.code === VERIFICATION_ERROR_CODES.PendingExists
+      ) {
+        setPending('pending');
       } else if (err instanceof ApiError) {
         toast.showServerError(err.message);
       } else {
@@ -149,6 +175,31 @@ export default function VerifyProducerScreen() {
         <View style={{ width: 48 }} />
       </View>
 
+      {pending === 'checking' ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={theme.accent} />
+        </View>
+      ) : pending === 'pending' ? (
+        <View style={{ paddingHorizontal: space[5], paddingTop: space[4] }}>
+          <Surface padding={5} radiusKey="lg" variant="outlined">
+            <Stack gap={3}>
+              <Text variant="h3" tone="primary" weight="600">
+                {t('projects.verifyBanner.pendingTitle')}
+              </Text>
+              <Text variant="body" tone="secondary">
+                {t('projects.verifyBanner.pendingBody')}
+              </Text>
+              <Button
+                label={t('common.back')}
+                variant="secondary"
+                size="md"
+                fullWidth
+                onPress={() => safeBack(router, '/(tabs)')}
+              />
+            </Stack>
+          </Surface>
+        </View>
+      ) : (
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -241,6 +292,7 @@ export default function VerifyProducerScreen() {
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
+      )}
       </SafeAreaView>
     </View>
   );

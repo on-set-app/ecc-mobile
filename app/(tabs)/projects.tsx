@@ -30,6 +30,11 @@ import { parseCloseBlockers, unnamedBlockerCount } from '@/src/lib/close-blocker
 import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
+  producerVerificationState,
+  type ProducerVerificationState,
+} from '@/src/lib/producer-verification-state';
+import { listOwnVerifications } from '@/src/lib/verification-client';
+import {
   closeProject,
   listOwnProjects,
   listOwnProjectStats,
@@ -174,7 +179,7 @@ function ProjectsList({
   // separate from `load` — a failure to fetch it must not block the list,
   // and `null` (still loading / unknown) intentionally renders no banner
   // rather than flashing an incorrect "verify" prompt.
-  const [verified, setVerified] = useState<boolean | null>(null);
+  const [verification, setVerification] = useState<ProducerVerificationState | null>(null);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -182,14 +187,21 @@ function ProjectsList({
       // Counts are decoration on a list that must render without them. The
       // list is awaited; the stats settle alongside and a failure there
       // leaves the cards countless rather than taking the screen down.
-      const [projects, statRows, profile] = await Promise.all([
+      const [projects, statRows, profile, verifications] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
         getOwnProducerProfile().catch(() => null),
+        listOwnVerifications().catch(() => null),
       ]);
       setLoad({ status: 'ready', projects });
       if (statRows) setStats(indexStats(statRows));
-      if (profile) setVerified(profile.verified);
+      // If the verification list fails, show no banner rather than risk
+      // inviting a second submission over a pending one.
+      if (profile && verifications) {
+        setVerification(producerVerificationState(profile.verified, verifications));
+      } else if (profile?.verified) {
+        setVerification('verified');
+      }
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -331,9 +343,10 @@ function ProjectsList({
         {/* Q2.2 (P-17): say up front that verification gates publishing,
             before a producer walks the whole wizard and gets refused at
             Submit. Only rendered once we know for sure the account is
-            unverified (verified === false), never during the initial
+            unverified with nothing pending, never during the initial
             fetch. */}
-        {verified === false ? <VerifyBanner onPress={onVerify} /> : null}
+        {verification === 'none' ? <VerifyBanner onPress={onVerify} /> : null}
+        {verification === 'pending' ? <VerifyPendingBanner /> : null}
 
         {load.projects.length === 0 ? (
           <EmptyState onCreate={onCreate} />
@@ -400,6 +413,24 @@ function VerifyBanner({ onPress }: { onPress: () => void }) {
         </Stack>
       </Surface>
     </Pressable>
+  );
+}
+
+// A submitted verification waiting for an admin: nothing to tap, just the
+// state, so the producer is not sent to submit a second one (QA 2026-11-02).
+function VerifyPendingBanner() {
+  const { t } = useTranslation();
+  return (
+    <Surface padding={4} radiusKey="lg" variant="outlined">
+      <Stack gap={1}>
+        <Text variant="body" tone="primary" weight="600">
+          {t('projects.verifyBanner.pendingTitle')}
+        </Text>
+        <Text variant="caption" tone="secondary">
+          {t('projects.verifyBanner.pendingBody')}
+        </Text>
+      </Stack>
+    </Surface>
   );
 }
 
