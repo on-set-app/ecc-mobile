@@ -26,7 +26,13 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { parseCloseBlockers, unnamedBlockerCount } from '@/src/lib/close-blockers';
+import { listProducerBookings } from '@/src/lib/booking-client';
+import {
+  blockersFromBookings,
+  parseCloseBlockers,
+  unnamedBlockerCount,
+  type CloseBlockers,
+} from '@/src/lib/close-blockers';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
@@ -70,6 +76,9 @@ type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; projects: ProjectView[] };
+
+/** One page of live bookings is enough to name the blockers (server max 50). */
+const CLOSE_PRECHECK_LIMIT = 50;
 
 export default function ProjectsTab() {
   const theme = useTheme();
@@ -231,8 +240,47 @@ function ProjectsList({
   // Close is a two-step: confirm, then handle the server's refusal by NAMING
   // the bookings in the way. A bare "couldn't close" would leave the producer
   // guessing which of a dozen bookings to deal with.
+  const showCloseBlocked = useCallback(
+    (blockers: CloseBlockers) => {
+      const extra = unnamedBlockerCount(blockers);
+      const lines = blockers.named.map((b) =>
+        t('projects.close.blockerLine', {
+          talent: isolate(b.talentDisplayName),
+          role: isolate(b.roleTitle),
+        }),
+      );
+      if (extra > 0) {
+        lines.push(t('projects.close.blockerMore', { count: extra }));
+      }
+      confirmSheet.show({
+        title: t('projects.close.blockedTitle', { count: blockers.total }),
+        message: `${t('projects.close.blockedBody')}\n\n${lines.join('\n')}`,
+        actions: [{ label: t('common.ok'), variant: 'secondary' }],
+      });
+    },
+    [confirmSheet, t],
+  );
+
   const onClose = useCallback(
-    (project: ProjectView) => {
+    async (project: ProjectView) => {
+      // QA 2026-11-02: name the live bookings BEFORE asking "are you sure?",
+      // instead of confirming an action that was always going to fail. A
+      // failed pre-check just falls through to the confirm; the server's
+      // 409 still names the blockers then.
+      try {
+        const active = await listProducerBookings({
+          folder: 'active',
+          projectId: project.id,
+          limit: CLOSE_PRECHECK_LIMIT,
+        });
+        const blockers = blockersFromBookings(active.items);
+        if (blockers) {
+          showCloseBlocked(blockers);
+          return;
+        }
+      } catch {
+        // Fall through to the confirm.
+      }
       confirmSheet.show({
         title: t('projects.close.confirmTitle'),
         message: t('projects.close.confirmBody', { title: isolate(project.title) }),
@@ -253,21 +301,7 @@ function ProjectsList({
               } catch (err) {
                 const blockers = parseCloseBlockers(err);
                 if (blockers) {
-                  const extra = unnamedBlockerCount(blockers);
-                  const lines = blockers.named.map((b) =>
-                    t('projects.close.blockerLine', {
-                      talent: b.talentDisplayName,
-                      role: b.roleTitle,
-                    }),
-                  );
-                  if (extra > 0) {
-                    lines.push(t('projects.close.blockerMore', { count: extra }));
-                  }
-                  confirmSheet.show({
-                    title: t('projects.close.blockedTitle', { count: blockers.total }),
-                    message: `${t('projects.close.blockedBody')}\n\n${lines.join('\n')}`,
-                    actions: [{ label: t('common.ok'), variant: 'secondary' }],
-                  });
+                  showCloseBlocked(blockers);
                 } else {
                   toast.showError(
                     err instanceof ApiError ? err.message : t('common.errorGeneric'),
@@ -281,7 +315,7 @@ function ProjectsList({
         ],
       });
     },
-    [confirmSheet, refresh, t, toast],
+    [confirmSheet, refresh, showCloseBlocked, t, toast],
   );
 
   if (load.status === 'loading') {
@@ -371,7 +405,7 @@ function ProjectsList({
                     <ProjectListItem
                       project={p}
                       counters={toCardCounters(statsByProjectId(stats, p.id))}
-                      onClose={isClosable(p) ? () => onClose(p) : undefined}
+                      onClose={isClosable(p) ? () => void onClose(p) : undefined}
                       closing={closingId === p.id}
                     />
                   </Pressable>

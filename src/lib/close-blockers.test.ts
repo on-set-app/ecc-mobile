@@ -1,4 +1,4 @@
-import { parseCloseBlockers, unnamedBlockerCount } from './close-blockers';
+import { blockersFromBookings, parseCloseBlockers, unnamedBlockerCount } from './close-blockers';
 
 // Mirrors what `api.ts` throws — matched structurally, so the test does not
 // need to import ApiError (and with it expo-constants).
@@ -93,5 +93,31 @@ describe('unnamedBlockerCount', () => {
 
   it('never goes negative if the server names more than it counted', () => {
     expect(unnamedBlockerCount({ total: 1, named: [oneBlocker, oneBlocker] })).toBe(0);
+  });
+});
+
+describe('blockersFromBookings', () => {
+  const booking = (status: string, id = status) => ({
+    id,
+    status,
+    role: { title: 'Lead' },
+    talent: { displayName: 'Ziad' },
+  });
+
+  it('names the ISSUED and ACCEPTED bookings that would block a close', () => {
+    const result = blockersFromBookings([
+      booking('ISSUED'),
+      booking('ACCEPTED'),
+      booking('COMPLETED'),
+      booking('CANCELLED'),
+    ]);
+    expect(result?.total).toBe(2);
+    expect(result?.named.map((b) => b.status)).toEqual(['ISSUED', 'ACCEPTED']);
+    expect(result?.named[0]).toMatchObject({ roleTitle: 'Lead', talentDisplayName: 'Ziad' });
+  });
+
+  it('returns null when nothing is live, so the close can be confirmed', () => {
+    expect(blockersFromBookings([booking('COMPLETED')])).toBeNull();
+    expect(blockersFromBookings([])).toBeNull();
   });
 });
