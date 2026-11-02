@@ -443,7 +443,7 @@
         "label": "Plan",
         "name": "ON-SET Pro",
         "previewTag": "Preview",
-        "price": "{{amount}} EGP / month",
+        "price": "{{amount}} / month",
         "priceUnset": "Pricing isn't final yet.",
         "noPurchaseNote": "Nothing to buy yet — this is a preview of what's coming.",
         "features": {
