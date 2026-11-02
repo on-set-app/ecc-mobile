@@ -13,7 +13,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackLink, Button, Stack, Surface, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';

@@ -8,7 +8,6 @@ import { Button, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
-import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { withAuthRoute } from '@/src/lib/route-guard';

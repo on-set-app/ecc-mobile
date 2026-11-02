@@ -24,7 +24,6 @@ import {
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { withAuthRoute } from '@/src/lib/route-guard';

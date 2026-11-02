@@ -32,7 +32,6 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, radius, space, typography } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {

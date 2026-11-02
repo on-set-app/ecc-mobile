@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
-import { useRef } from 'react';
+import { useEffect, useState } from 'react';
 
-import { takeReturnPath } from '@/src/lib/return-path';
+import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
 import { homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
 import { getTalentOnboarding } from '@/src/store/onboarding';
@@ -9,11 +9,6 @@ import { useSession } from '@/src/store/session';
 
 export default function Index() {
   const session = useSession();
-  // Q2.5 (T-11): where the user was heading before the route guard bounced
-  // them to /welcome. Read lazily — `undefined` means "not looked yet" — so
-  // the one-shot consume survives the re-renders this screen goes through
-  // while the session and profile resolve.
-  const returnPath = useRef<string | null | undefined>(undefined);
 
   if (session.status === 'loading') return null;
   if (session.status === 'signed-out') {
@@ -45,14 +40,23 @@ export default function Index() {
 
   // Only now, with the account type confirmed and a profile in place, is the
   // user actually able to open the screen they deep-linked to. Consuming it
-  // any earlier would fire the redirect mid-onboarding and lose it.
-  if (returnPath.current === undefined) returnPath.current = takeReturnPath();
-  if (returnPath.current) return <Redirect href={returnPath.current as never} />;
+  // any earlier would fire the redirect mid-onboarding and lose it — so the
+  // consume lives in a child that only mounts past every gate.
+  return <PostGateRedirect homeHref={homeHrefForRole(pair.user.role)} />;
+}
 
-  // ON-SET Phase 8: a talent lands on Home, not on their own profile. The
-  // producer keeps landing on /(tabs) (Me) — Phase 9 owns their home screen,
-  // and Home is a talent-only route. Sending everyone to /(tabs)/hub via
-  // initialRouteName was the alternative and would have dropped producers on
-  // a screen that 403s.
-  return <Redirect href={homeHrefForRole(pair.user.role) as never} />;
+/**
+ * Q2.5 (T-11): where the user was heading before the route guard bounced
+ * them to /welcome, else their home. Lazy state (not a ref read during
+ * render) keeps the one-shot consume stable across re-renders.
+ *
+ * ON-SET Phase 8: a talent's home is Home, a producer's is Me.
+ */
+function PostGateRedirect({ homeHref }: { homeHref: string }) {
+  // Peek during render (pure, StrictMode-safe), consume after commit.
+  const [returnPath] = useState(() => peekReturnPath());
+  useEffect(() => {
+    takeReturnPath();
+  }, []);
+  return <Redirect href={(returnPath ?? homeHref) as never} />;
 }

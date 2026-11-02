@@ -1,6 +1,10 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -62,7 +66,13 @@ export default function ReviewTakeScreen() {
     );
   }, [id]);
 
-  useEffect(refresh, [refresh]);
+  // The initial state already reads the takes; re-read only when the
+  // request id changes (adjusted during render, not in an effect).
+  const [loadedId, setLoadedId] = useState(id);
+  if (loadedId !== id) {
+    setLoadedId(id);
+    refresh();
+  }
 
   const onDelete = useCallback(
     (takeId: string) => {

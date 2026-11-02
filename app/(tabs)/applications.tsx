@@ -26,7 +26,6 @@ import {
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';

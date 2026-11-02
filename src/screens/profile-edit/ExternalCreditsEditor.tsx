@@ -5,7 +5,6 @@ import { Pressable, View } from 'react-native';
 import { Button, Input, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { addExternalCredit, deleteExternalCredit } from '@/src/lib/talent-client';
 import { formatZodIssue } from '@/src/lib/zod-i18n';

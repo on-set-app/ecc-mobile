@@ -4,7 +4,6 @@ import { View } from 'react-native';
 
 import { Button, Stack, Surface, Tag, Text, useToast } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { attestBookingPayment } from '@/src/lib/booking-client';
 import type { BookingView } from '@/src/shared/dto/booking';

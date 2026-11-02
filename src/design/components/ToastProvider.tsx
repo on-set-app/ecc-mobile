@@ -111,7 +111,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // Latest `t` without making the API depend on it — a language switch must
   // not flip the context identity either.
   const tRef = useRef(t);
-  tRef.current = t;
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   /** setQueue + queueRef mirror. The updater stays pure, so a StrictMode
    *  double-invoke lands on the same value and the mirror stays correct. */

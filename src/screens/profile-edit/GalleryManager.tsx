@@ -109,9 +109,11 @@ export function GalleryManager({ onCoverChanged }: Props) {
   // stable reload is what keeps the mount effect and the unmount cleanup from
   // being re-run by unrelated re-renders.
   const tRef = useRef(t);
-  tRef.current = t;
   const toastRef = useRef(toast);
-  toastRef.current = toast;
+  useEffect(() => {
+    tRef.current = t;
+    toastRef.current = toast;
+  }, [t, toast]);
 
   // Card horizontal chrome: screen padding (5) + Surface padding (4) per side.
   const gap = space[1];

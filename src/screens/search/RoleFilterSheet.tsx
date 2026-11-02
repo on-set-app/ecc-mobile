@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import {
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
@@ -68,10 +70,13 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
   // Re-seed the draft each time the sheet opens. The Modal stays mounted
   // across open/close, so without this the draft drifts from the chips the
   // user cleared on the feed behind it.
-  useEffect(() => {
-    if (!visible) return;
-    setFilters(initial);
-  }, [visible, initial]);
+  // Adjusted during render on the closed→open edge (React's "storing
+  // information from previous renders" pattern), not in an effect.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setFilters(initial);
+  }
 
   const draftCount = Object.values(filters).filter((v) => v !== undefined).length;
 

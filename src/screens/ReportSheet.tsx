@@ -21,7 +21,6 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { submitReport } from '@/src/lib/report-client';
 import {

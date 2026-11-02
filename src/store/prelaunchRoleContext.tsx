@@ -24,8 +24,17 @@ export function PrelaunchRoleProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }
 
+  // State is set in the read's callback, not synchronously in the effect.
   useEffect(() => {
-    void refresh();
+    let cancelled = false;
+    void getPrelaunchRole().then((value) => {
+      if (cancelled) return;
+      setRole(value);
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
