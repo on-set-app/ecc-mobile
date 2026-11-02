@@ -13,7 +13,7 @@ import {
 } from '@/src/design/components';
 import { useTheme, useThemePreference } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { applyRtlAndMaybeReload, type AppLocale } from '@/src/i18n';
+import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -53,11 +53,7 @@ function SettingsScreen() {
   // Language
   // ---------------------------------------------------------------------------
   const switchLocale = async (next: AppLocale) => {
-    await i18n.changeLanguage(next);
-    // Bridge-level RTL flip + JS reload (when direction changed) — mirrors
-    // app/onboarding.tsx. Without the reload, Yoga keeps the previous layout
-    // direction even though the text content updates.
-    await applyRtlAndMaybeReload(next);
+    await setAppLocale(next);
   };
 
   const onLanguageSelect = (next: AppLocale) => {

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   Dimensions,
   FlatList,
-  I18nManager,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -34,6 +33,7 @@ import { radius, space } from '@/src/design/tokens';
 import { Roles } from '@/src/shared/enums';
 import { patchFunnel } from '@/src/store/funnel';
 import { setPrelaunchRole } from '@/src/store/prelaunchRole';
+import { isLayoutRtl } from '@/src/i18n';
 
 // =============================================================================
 // Welcome — single pre-auth entry screen (ON-SET Phase 3).
@@ -178,7 +178,7 @@ export default function WelcomeScreen() {
 
           <View
             style={{
-              flexDirection: isRtl && !I18nManager.isRTL ? 'row-reverse' : 'row',
+              flexDirection: isRtl && !isLayoutRtl() ? 'row-reverse' : 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
               paddingHorizontal: space[5],
@@ -344,7 +344,7 @@ function Dots({
   return (
     <View
       style={{
-        flexDirection: isRtl && !I18nManager.isRTL ? 'row-reverse' : 'row',
+        flexDirection: isRtl && !isLayoutRtl() ? 'row-reverse' : 'row',
         gap: space[2],
         alignItems: 'center',
       }}

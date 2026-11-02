@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  I18nManager,
   Modal,
   Pressable,
   ScrollView,
@@ -78,6 +77,7 @@ import type {
   ThreadContextPreview,
   ThreadDetailView,
 } from '@/src/shared/dto/messaging';
+import { isLayoutRtl } from '@/src/i18n';
 
 // Which booking mutation is currently in flight — drives the offer card's
 // per-button spinner + disabled state. null when idle.
@@ -1411,7 +1411,7 @@ function SendButton({
   const { t } = useTranslation();
   // Mirror the paper-plane in RTL so it points in the sending direction —
   // same scaleX-flip pattern as DrillInIcon, keyed off the layout direction.
-  const isRtl = I18nManager.isRTL;
+  const isRtl = isLayoutRtl();
   // ON-SET disabled state: chip fill + tertiary ink (no opacity dimming).
   const bgColor = canSend ? theme.accent : theme.chip;
   const iconColor = canSend ? theme.accentContrast : theme.text.tertiary;

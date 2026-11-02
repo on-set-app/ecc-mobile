@@ -22,7 +22,7 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { applyRtlAndMaybeReload, type AppLocale } from '@/src/i18n';
+import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError } from '@/src/lib/api';
 import {
   getOwnProducerProfile,
@@ -67,12 +67,7 @@ export default function ProfileScreen() {
 
   const toggleLanguage = async () => {
     const next: AppLocale = i18n.language === 'en' ? 'ar' : 'en';
-    await i18n.changeLanguage(next);
-    // Bridge-level RTL flip + JS reload (when direction changed) — without
-    // the reload, Yoga keeps the previous layout direction even though the
-    // text content updates. The helper handles both Expo Go (DevSettings)
-    // and production (expo-updates) environments.
-    await applyRtlAndMaybeReload(next);
+    await setAppLocale(next);
   };
 
   const onSignOut = async () => {

@@ -11,7 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { I18nManager, View } from 'react-native';
+import { View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -20,10 +20,11 @@ import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color } from '@/src/design/tokens';
 import { ensurePushRegistration } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
+import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
 import { hydrateTalentOnboarding } from '@/src/store/onboarding';
 import { hydrateSession, useSession } from '@/src/store/session';
-import '@/src/i18n';
+import { hydrateLocale, isLayoutRtl } from '@/src/i18n';
 
 // Hold the splash screen until both:
 //   1. The session is hydrated (so we don't bounce off /welcome)
@@ -43,7 +44,7 @@ export const unstable_settings = {
 // forward" matching the visual reading direction), and back-navigation slides
 // the opposite way. `I18nManager.isRTL` is the source of truth — it picks up
 // the bridge-level direction set in src/i18n/index.ts.
-const FORWARD_ANIMATION = I18nManager.isRTL ? 'slide_from_left' : 'slide_from_right';
+const FORWARD_ANIMATION = isLayoutRtl() ? 'slide_from_left' : 'slide_from_right';
 
 export default function RootLayout() {
   // Theme-preference context must wrap the whole tree (including the nav
@@ -74,19 +75,35 @@ function RootLayoutInner() {
     // T-05: onboarding progress is read here, not in the screen that needs
     // it — `app/index.tsx` decides where to send the user during render and
     // cannot await a promise.
-    Promise.all([hydrateSession(), hydrateTalentOnboarding()]).finally(() =>
+    // The stored language is applied before the splash hides, so a user who
+    // picked English never sees a frame of the device language.
+    Promise.all([hydrateSession(), hydrateTalentOnboarding(), hydrateLocale()]).finally(() =>
       setSessionReady(true),
     );
   }, []);
 
-  // Sprint 6 polish: sync the user's app-language to the backend so
-  // server-rendered notifications + chat system messages match what
-  // the user actually sees in the app. Best-effort silent — failure
-  // doesn't block anything since notifications fall back gracefully.
+  // Sync the app language to the backend so server-rendered notifications
+  // and system messages match what the user reads. Only when it differs
+  // from what was last synced for this account — the first signed-in run,
+  // or after an explicit switch — never the device locale on every start.
+  // A failed PATCH is retried on the next start.
   useEffect(() => {
     if (session.status !== 'signed-in') return;
     const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-    setUserLocale(lang).catch(() => undefined);
+    let cancelled = false;
+    void (async () => {
+      const synced = await getSyncedLocale();
+      if (cancelled || !shouldSyncLocale(lang, synced)) return;
+      try {
+        await setUserLocale(lang);
+        await setSyncedLocale(lang);
+      } catch {
+        // Best-effort; notifications fall back gracefully.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [session.status, i18n.language]);
 
   // Sprint 7: register Expo push token on first signed-in transition.
