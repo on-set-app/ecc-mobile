@@ -720,23 +720,6 @@ function ThreadDetailScreen() {
           }
         />
 
-        {canSendOffer ? (
-          <View
-            style={{
-              paddingHorizontal: space[4],
-              paddingTop: space[2],
-            }}
-          >
-            <Button
-              label={t('offerCard.sendOffer')}
-              variant="primary"
-              size="md"
-              fullWidth
-              onPress={() => setOfferSheetOpen(true)}
-            />
-          </View>
-        ) : null}
-
         {/* ON-SET Phase 9 — openers for whoever is waiting, shortcuts for
             whoever can act. A quick reply FILLS the composer; it never
             sends, so the sender reads their own words first. */}
@@ -750,7 +733,7 @@ function ThreadDetailScreen() {
             actionContext={{
               viewerRole,
               conversationStatus: thread.conversationStatus,
-              hasLiveBooking: !canSendOffer && thread.booking != null,
+              canSendOffer,
               hasOpenTapeRequest: hasOpenTapeRequest,
               castingClosed,
             }}

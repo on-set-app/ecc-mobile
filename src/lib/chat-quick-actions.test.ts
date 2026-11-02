@@ -17,7 +17,7 @@ const reply = (over: Partial<QuickReplyContext> = {}): QuickReplyContext => ({
 const action = (over: Partial<QuickActionContext> = {}): QuickActionContext => ({
   viewerRole: 'PRODUCER',
   conversationStatus: 'PENDING',
-  hasLiveBooking: false,
+  canSendOffer: true,
   hasOpenTapeRequest: false,
   ...over,
 });
@@ -60,12 +60,12 @@ describe('quickActionKeys', () => {
   });
 
   it('drops the offer while one is live — a second would race the first', () => {
-    expect(quickActionKeys(action({ hasLiveBooking: true }))).toEqual(['requestTape']);
+    expect(quickActionKeys(action({ canSendOffer: false }))).toEqual(['requestTape']);
   });
 
   it('offers nothing when both are outstanding, rather than a bar with no use', () => {
     expect(
-      quickActionKeys(action({ hasLiveBooking: true, hasOpenTapeRequest: true })),
+      quickActionKeys(action({ canSendOffer: false, hasOpenTapeRequest: true })),
     ).toEqual([]);
   });
 

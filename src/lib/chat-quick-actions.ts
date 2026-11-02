@@ -73,8 +73,12 @@ export type QuickActionKey = 'requestTape' | 'sendOffer';
 export interface QuickActionContext {
   readonly viewerRole: ChatViewerRole;
   readonly conversationStatus: ChatConversationStatus;
-  /** True when a booking is already live on this thread. */
-  readonly hasLiveBooking: boolean;
+  /**
+   * True when the producer may send an offer now: the application is
+   * SHORTLISTED and no booking is live (none yet, or the last was declined
+   * or cancelled). The chip is the thread's only offer entry point.
+   */
+  readonly canSendOffer: boolean;
   /** True when a tape request is already outstanding. */
   readonly hasOpenTapeRequest: boolean;
   /** True when the project is CLOSED: casting is over, so no new tape asks. */
@@ -94,6 +98,6 @@ export function quickActionKeys(ctx: QuickActionContext): readonly QuickActionKe
   // Asking for a tape while one is outstanding is nagging, not a shortcut.
   if (!ctx.hasOpenTapeRequest && !ctx.castingClosed) keys.push('requestTape');
   // One live offer at a time — the second would race the first.
-  if (!ctx.hasLiveBooking) keys.push('sendOffer');
+  if (ctx.canSendOffer) keys.push('sendOffer');
   return keys;
 }
