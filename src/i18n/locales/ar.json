@@ -1286,7 +1286,7 @@
     "folderBooked": "متعاقد",
     "folderNo": "مرفوض",
     "shortlistCta": "ضيف للقائمة",
-    "rejectCta": "مرفوض",
+    "rejectCta": "استبعد",
     "status": {
       "SUBMITTED": "مقدّم",
       "SHORTLISTED": "في القائمة المختصرة",
@@ -1346,7 +1346,17 @@
       "ageBelow": "المنتج كاتب الدور ده لسن {{bound}} فما فوق، وإنت سنك {{age}}.",
       "ageAbove": "المنتج كاتب الدور ده لسن لحد {{bound}}، وإنت سنك {{age}}.",
       "applyAnyway": "قدّم برضه"
-    }
+    },
+    "rejectConfirmTitle": "تستبعد {{name}}؟",
+    "rejectConfirmBody": "هيوصله إنه مش مختار للدور ده. القرار ده مينفعش يترجع فيه.",
+    "appliedFor": "متقدم لدور {{role}}",
+    "roleAgeRange": "سن الدور {{min}}–{{max}}",
+    "attachmentsUnavailable": "ملفات مش متاحة للعرض: {{count}}",
+    "attachmentPhotoA11y": "افتح الصورة المرفقة رقم {{index}}",
+    "attachmentVideoA11y": "شغّل الفيديو المرفق رقم {{index}}",
+    "attachmentVideoBadge": "فيديو",
+    "closedProjectHint": "المشروع ده اتقفل، فمينفعش تضيف حد للقائمة المختصرة أو تطلب سيلف تيب.",
+    "outsideAgeRange": "خارج السن المطلوب"
   },
   "bookings": {
     "tabTitle": "الحجوزات",

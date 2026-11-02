@@ -7,15 +7,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Avatar,
   Button,
+  Chip,
   Segment,
   Stack,
   Surface,
   Tag,
   Text,
+  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { locationLabel } from '@/src/lib/location-labels';
 import { withProducerRoute } from '@/src/lib/route-guard';
@@ -25,15 +27,25 @@ import {
   rejectApplication,
   shortlistApplication,
 } from '@/src/lib/application-client';
-import { getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
+import {
+  applicantRoleHint,
+  projectAcceptsCastingActions,
+  type ApplicantRoleHint,
+} from '@/src/lib/applicant-role-context';
+import { isolate } from '@/src/lib/bidi';
+import {
+  getProject,
+  getProjectStats,
+  markApplicationsSeen,
+} from '@/src/lib/project-client';
 import { folderCounts as toFolderCounts } from '@/src/lib/project-stats';
 import { isMinorApplicant } from '@/src/lib/role-fit';
 import { skillLabel } from '@/src/shared/taxonomy/skills';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import { skillMatchTags } from '@/src/lib/skill-match';
-import { formatZodIssues } from '@/src/lib/zod-i18n';
 import type { ApplicationFolder } from '@/src/shared/enums';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
+import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
 // Producer applications list — Sprint 4 marketplace review surface.
@@ -77,6 +89,21 @@ function ProjectApplicationsScreen() {
   // of 3 is worse than a segment with no number at all.
   const [counts, setCounts] = useState<Record<ApplicationFolder, number> | null>(null);
   const hasLoadedRef = useRef(false);
+  // The project read gives each row its role title and age range, and tells
+  // the screen whether casting is still open (a CLOSED call takes no new
+  // shortlists). Null while loading or on failure: rows simply go without.
+  const [project, setProject] = useState<ProjectView | null>(null);
+  const confirmSheet = useConfirmSheet();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      void getProject(id)
+        .then(setProject)
+        .catch(() => undefined);
+    }, [id]),
+  );
+  const castingOpen = projectAcceptsCastingActions(project);
 
   // Q2.8 (P-25): its own callback, not an inline focus effect, because the
   // counts go stale the moment the producer shortlists or passes from THIS
@@ -212,7 +239,26 @@ function ProjectApplicationsScreen() {
     }
   };
 
-  const onReject = async (app: ApplicationView) => {
+  // Pass is final and tells the talent, so it asks first (QA 2026-11-02).
+  const onReject = (app: ApplicationView) => {
+    if (busyId) return;
+    confirmSheet.show({
+      title: t('applications.rejectConfirmTitle', {
+        name: isolate(app.talent?.displayName ?? ''),
+      }),
+      message: t('applications.rejectConfirmBody'),
+      actions: [
+        {
+          label: t('applications.rejectCta'),
+          variant: 'destructive',
+          onPress: () => void doReject(app),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
+  const doReject = async (app: ApplicationView) => {
     if (busyId) return;
     setBusyId(app.id);
     try {
@@ -227,8 +273,10 @@ function ProjectApplicationsScreen() {
     }
   };
 
-  // Suppress unused-import warning when formatZodIssues isn't needed here yet.
-  void formatZodIssues;
+  const rolesById = new Map((project?.roles ?? []).map((role) => [role.id, role]));
+  // A role-scoped list already says which role in its title; repeating it on
+  // every row is noise.
+  const showRoleTitle = !roleId && (project?.roles.length ?? 0) > 1;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -259,16 +307,27 @@ function ProjectApplicationsScreen() {
           <Text variant="display" tone="primary">
             {t('applications.tabTitle')}
           </Text>
-          <Segment<ApplicationFolder>
-            value={folder}
-            onChange={setFolder}
-            options={FOLDER_OPTIONS.map((f) => ({
-              value: f,
-              label: counts
-                ? `${t(`applications.folder${capitalize(f)}`)} ${counts[f]}`
-                : t(`applications.folder${capitalize(f)}`),
-            }))}
-          />
+          {/* Folder tabs as a single scrolling row of chips. Four labels plus
+              counts in a fixed-width segmented control wrapped onto two or
+              three lines in Arabic. */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: space[2] }}
+          >
+            {FOLDER_OPTIONS.map((f) => {
+              const label = t(`applications.folder${capitalize(f)}`);
+              return (
+                <Chip
+                  key={f}
+                  size="sm"
+                  selected={folder === f}
+                  onPress={() => setFolder(f)}
+                  label={counts ? `${label} · ${counts[f]}` : label}
+                />
+              );
+            })}
+          </ScrollView>
           <Segment<ApplicantSort>
             value={sort}
             onChange={setSort}
@@ -310,6 +369,9 @@ function ProjectApplicationsScreen() {
                 app={app}
                 lang={lang}
                 busy={busyId === app.id}
+                castingOpen={castingOpen}
+                roleHint={roleHintFor(app, rolesById)}
+                showRoleTitle={showRoleTitle}
                 onShortlist={() => onShortlist(app)}
                 onReject={() => onReject(app)}
                 onPress={() =>
@@ -355,6 +417,9 @@ function ApplicationRow({
   app,
   lang,
   busy,
+  castingOpen,
+  roleHint,
+  showRoleTitle,
   onShortlist,
   onReject,
   onPress,
@@ -362,12 +427,14 @@ function ApplicationRow({
   app: ApplicationView;
   lang: 'en' | 'ar';
   busy: boolean;
+  castingOpen: boolean;
+  roleHint: ApplicantRoleHint | null;
+  showRoleTitle: boolean;
   onShortlist: () => void;
   onReject: () => void;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme(lang);
   if (!app.talent) return null;
   const { talent } = app;
 
@@ -438,6 +505,7 @@ function ApplicationRow({
             <Text variant="caption" tone="secondary" numberOfLines={1}>
               {meta}
             </Text>
+            {roleHint ? <RoleHintLine hint={roleHint} showTitle={showRoleTitle} /> : null}
             {talent.highlightSkills.length > 0 ? (
               <View
                 style={{
@@ -456,7 +524,7 @@ function ApplicationRow({
         </View>
 
         {/* Quick actions — only on SUBMITTED rows (the to_review folder). */}
-        {app.status === 'SUBMITTED' ? (
+        {app.status === 'SUBMITTED' && castingOpen ? (
           <View style={{ marginTop: space[3] }}>
             <Stack direction="row" gap={2}>
               <View style={{ flex: 1 }}>
@@ -486,6 +554,47 @@ function ApplicationRow({
       </Surface>
     </Pressable>
   );
+}
+
+/**
+ * "For: Lead · role age 25–35". The age range turns warning-toned when the
+ * applicant sits outside it, so the producer sees the mismatch on the row
+ * instead of after opening it. Advisory only: casting is the producer's call.
+ */
+function RoleHintLine({
+  hint,
+  showTitle,
+}: {
+  hint: ApplicantRoleHint;
+  showTitle: boolean;
+}) {
+  const { t } = useTranslation();
+  const hasRange = hint.ageMin !== null || hint.ageMax !== null;
+  if (!showTitle && !hasRange) return null;
+  const outside = hint.ageFit === 'below' || hint.ageFit === 'above';
+  return (
+    <Text variant="caption" tone="tertiary" numberOfLines={1}>
+      {showTitle ? t('applications.appliedFor', { role: isolate(hint.roleTitle) }) : ''}
+      {showTitle && hasRange ? ' · ' : ''}
+      {hasRange ? (
+        <Text variant="caption" tone={outside ? 'danger' : 'tertiary'}>
+          {t('applications.roleAgeRange', {
+            min: hint.ageMin ?? '–',
+            max: hint.ageMax ?? '–',
+          })}
+          {outside ? ` · ${t('applications.outsideAgeRange')}` : ''}
+        </Text>
+      ) : null}
+    </Text>
+  );
+}
+
+function roleHintFor(
+  app: ApplicationView,
+  rolesById: ReadonlyMap<string, ProjectView['roles'][number]>,
+): ApplicantRoleHint | null {
+  const role = rolesById.get(app.roleId);
+  return app.talent && role ? applicantRoleHint(app.talent, role) : null;
 }
 
 function capitalize(s: string): string {

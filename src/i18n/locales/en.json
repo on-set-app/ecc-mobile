@@ -1257,7 +1257,17 @@
       "ageBelow": "The producer wrote this role for ages {{bound}} and up. You're {{age}}.",
       "ageAbove": "The producer wrote this role for ages up to {{bound}}. You're {{age}}.",
       "applyAnyway": "Apply anyway"
-    }
+    },
+    "rejectConfirmTitle": "Pass on {{name}}?",
+    "rejectConfirmBody": "They'll be told they weren't selected for this role. This can't be undone.",
+    "appliedFor": "Applied for {{role}}",
+    "roleAgeRange": "role age {{min}}–{{max}}",
+    "attachmentsUnavailable": "Files that can't be shown here: {{count}}",
+    "attachmentPhotoA11y": "Open attached photo {{index}}",
+    "attachmentVideoA11y": "Play attached video {{index}}",
+    "attachmentVideoBadge": "Video",
+    "closedProjectHint": "This project is closed, so you can't shortlist or ask for self-tapes.",
+    "outsideAgeRange": "outside the age range"
   },
   "bookings": {
     "tabTitle": "Bookings",

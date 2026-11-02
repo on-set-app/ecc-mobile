@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Image } from 'expo-image';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -22,6 +23,7 @@ import {
   Surface,
   Tag,
   Text,
+  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
@@ -46,7 +48,21 @@ import {
   removeFromQueue,
   type QueuePosition,
 } from '@/src/lib/applicant-queue';
+import {
+  attachmentsOf,
+  resolveAttachments,
+} from '@/src/lib/application-attachments';
+import {
+  applicantRoleHint,
+  findRoleInProjects,
+  projectAcceptsCastingActions,
+} from '@/src/lib/applicant-role-context';
 import { issueBooking } from '@/src/lib/booking-client';
+import { getTalentPublicProfile } from '@/src/lib/profile-client';
+import { getProject, listOwnProjects } from '@/src/lib/project-client';
+import { MediaViewerModal } from '@/src/screens/talent-profile/MediaViewerModal';
+import type { MediaAssetView } from '@/src/shared/dto/media';
+import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 import { listApplicationTapeRequests } from '@/src/lib/tape-client';
 import { TapeRequestCard } from '@/src/screens/tape/TapeRequestCard';
 import { TapeCameraGlyph } from '@/src/screens/tape/TapeCameraGlyph';
@@ -106,11 +122,74 @@ function ProducerApplicationDetailScreen() {
   // Where this applicant sits in the list the producer is walking. Null when
   // they did not arrive from one — a producer following a push notification
   // is not reviewing a queue, and "Applicant 1 of 24" would be a fiction.
-  const [position, setPosition] = useState<QueuePosition | null>(null);
+  const [position, setPosition] = useState<QueuePosition | null>(() =>
+    id ? positionOf(getApplicantQueue(), id) : null,
+  );
+  // Re-derive when the pager swaps the id in place (adjust-on-change, not an
+  // effect, so there is no render with the old applicant's position).
+  const [positionFor, setPositionFor] = useState(id);
+  if (positionFor !== id) {
+    setPositionFor(id);
+    setPosition(id ? positionOf(getApplicantQueue(), id) : null);
+  }
+  // Which role and project this applicant belongs to. The producer's payload
+  // carries no role embed, and both the role label and the CLOSED-call gate
+  // need it. Null until loaded (or when it fails): actions stay available
+  // and the server remains the authority.
+  const [context, setContext] = useState<{ project: ProjectView; role: RoleView } | null>(
+    null,
+  );
+  // The talent's public gallery, used to turn selectedMediaIds into files
+  // until the application payload carries its own signed attachments.
+  const [gallery, setGallery] = useState<MediaAssetView[] | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const confirmSheet = useConfirmSheet();
+
+  const roleId = load.status === 'ready' ? load.app.roleId : null;
+  const talentId = load.status === 'ready' ? load.app.talentId : null;
+  const needsGallery =
+    load.status === 'ready' &&
+    load.app.selectedMediaIds.length > 0 &&
+    attachmentsOf(load.app) === null;
 
   useEffect(() => {
-    setPosition(id ? positionOf(getApplicantQueue(), id) : null);
-  }, [id]);
+    if (!roleId) return;
+    let cancelled = false;
+    const queueProjectId = getApplicantQueue()?.projectId ?? null;
+    void (async () => {
+      try {
+        const projects = queueProjectId
+          ? [await getProject(queueProjectId)]
+          : await listOwnProjects();
+        let found = findRoleInProjects(projects, roleId);
+        // A stale queue can point at another project; fall back to them all.
+        if (!found && queueProjectId) {
+          found = findRoleInProjects(await listOwnProjects(), roleId);
+        }
+        if (!cancelled) setContext(found);
+      } catch {
+        // The role label and CLOSED gate are enhancements; never block review.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [roleId]);
+
+  useEffect(() => {
+    if (!talentId || !needsGallery) return;
+    let cancelled = false;
+    void getTalentPublicProfile(talentId)
+      .then((profile) => {
+        if (!cancelled) setGallery(profile.media);
+      })
+      .catch(() => {
+        if (!cancelled) setGallery([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [talentId, needsGallery]);
 
   /**
    * Move to the next/previous applicant.
@@ -221,7 +300,26 @@ function ProducerApplicationDetailScreen() {
     }
   };
 
-  const onReject = async () => {
+  // Pass tells the talent they are out, and there is no way back from it, so
+  // it asks first. Shortlist stays one tap: Remove-from-shortlist undoes it.
+  const onReject = () => {
+    if (busy || !id) return;
+    const name = load.status === 'ready' ? load.app.talent?.displayName ?? '' : '';
+    confirmSheet.show({
+      title: t('applications.rejectConfirmTitle', { name: isolate(name) }),
+      message: t('applications.rejectConfirmBody'),
+      actions: [
+        {
+          label: t('applications.rejectCta'),
+          variant: 'destructive',
+          onPress: () => void doReject(),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
+  const doReject = async () => {
     if (busy || !id) return;
     setBusy(true);
     try {
@@ -320,7 +418,17 @@ function ProducerApplicationDetailScreen() {
   const hasOpenTape = tapes.some(
     (tape) => tape.status === TapeRequestStatuses.Requested,
   );
-  const canRequestTape = TAPEABLE_STATUSES.includes(app.status) && !hasOpenTape;
+  const castingOpen = projectAcceptsCastingActions(context?.project ?? null);
+  const canRequestTape =
+    castingOpen && TAPEABLE_STATUSES.includes(app.status) && !hasOpenTape;
+  const roleHint = context ? applicantRoleHint(talent, context.role) : null;
+  const attachments = resolveAttachments(
+    app.selectedMediaIds,
+    attachmentsOf(app),
+    gallery,
+  );
+  const attachmentsLoading =
+    app.selectedMediaIds.length > 0 && attachmentsOf(app) === null && gallery === null;
 
   const onTapeUpdated = (updated: TapeRequestView) => {
     setTapes((prev) => prev.map((tape) => (tape.id === updated.id ? updated : tape)));
@@ -391,6 +499,17 @@ function ProducerApplicationDetailScreen() {
               <Text variant="body" tone="secondary" align="center">
                 {meta}
               </Text>
+              {roleHint ? (
+                <Text variant="caption" tone="secondary" align="center">
+                  {t('applications.appliedFor', { role: isolate(roleHint.roleTitle) })}
+                  {roleHint.ageMin !== null || roleHint.ageMax !== null
+                    ? ` · ${t('applications.roleAgeRange', {
+                        min: roleHint.ageMin ?? '–',
+                        max: roleHint.ageMax ?? '–',
+                      })}`
+                    : ''}
+                </Text>
+              ) : null}
               {/* Profile entry point — drills into the talent's public
                   Credits panel. The booking/credit history on the profile
                   is the trust signal; per the no-payment comp class, peer
@@ -502,22 +621,28 @@ function ProducerApplicationDetailScreen() {
             </Stack>
           ) : null}
 
-          {/* Selected media count — actual gallery deferred to Sprint 6 */}
+          {/* The files the talent picked for this application, in the order
+              they picked them. Tap opens the full-screen viewer. */}
           {app.selectedMediaIds.length > 0 ? (
             <Stack gap={2}>
               <Text variant="caption" tone="tertiary" weight="600">
-                {t('applications.attachmentsLabel', {
-                  defaultValue: 'Attachments',
-                }).toUpperCase()}
+                {t('applications.attachmentsLabel').toUpperCase()}
               </Text>
-              <Surface padding={4} radiusKey="lg" variant="outlined">
-                <Text variant="body" tone="secondary">
-                  {t('applications.attachmentsCount', {
-                    defaultValue: '{{count}} files attached',
-                    count: app.selectedMediaIds.length,
+              {attachmentsLoading ? (
+                <ActivityIndicator color={theme.accent} />
+              ) : (
+                <AttachmentGrid
+                  items={attachments.items}
+                  onOpen={(index) => setViewerIndex(index)}
+                />
+              )}
+              {!attachmentsLoading && attachments.unresolvedCount > 0 ? (
+                <Text variant="caption" tone="secondary">
+                  {t('applications.attachmentsUnavailable', {
+                    count: attachments.unresolvedCount,
                   })}
                 </Text>
-              </Surface>
+              ) : null}
             </Stack>
           ) : null}
 
@@ -545,12 +670,20 @@ function ProducerApplicationDetailScreen() {
         app={app}
         lang={lang}
         busy={busy}
+        castingOpen={castingOpen}
         canRequestTape={canRequestTape}
         onRequestTape={() => setTapeSheetOpen(true)}
         onShortlist={onShortlist}
         onUnshortlist={onUnshortlist}
         onReject={onReject}
         onBook={() => setBookSheetOpen(true)}
+      />
+
+      <MediaViewerModal
+        media={[...attachments.items]}
+        initialIndex={viewerIndex ?? 0}
+        visible={viewerIndex !== null}
+        onClose={() => setViewerIndex(null)}
       />
 
       {/* Book confirmation sheet */}
@@ -588,6 +721,7 @@ function ProducerActionBar({
   app,
   lang: _lang,
   busy,
+  castingOpen,
   canRequestTape,
   onRequestTape,
   onShortlist,
@@ -598,6 +732,7 @@ function ProducerActionBar({
   app: ApplicationView;
   lang: 'en' | 'ar';
   busy: boolean;
+  castingOpen: boolean;
   canRequestTape: boolean;
   onRequestTape: () => void;
   onShortlist: () => void;
@@ -656,6 +791,10 @@ function ProducerActionBar({
   // cluster instead of a lone button buried mid-scroll.
   const isSubmitted = app.status === 'SUBMITTED';
 
+  // A CLOSED call has finished casting: no shortlist, no tapes. Booking an
+  // already-shortlisted talent and passing still work.
+  const primaryDisabled = busy || (isSubmitted && !castingOpen);
+
   return (
     <BarShell>
       <Stack gap={2}>
@@ -673,6 +812,11 @@ function ProducerActionBar({
             }
             onPress={onRequestTape}
           />
+        ) : null}
+        {!castingOpen && isSubmitted ? (
+          <Text variant="caption" tone="secondary" align="center">
+            {t('applications.closedProjectHint')}
+          </Text>
         ) : null}
         {!isSubmitted ? (
           // Only from SHORTLISTED, and quietly: this is the correction for a
@@ -698,7 +842,7 @@ function ProducerActionBar({
               variant="primary"
               size="md"
               fullWidth
-              disabled={busy}
+              disabled={primaryDisabled}
               loading={busy}
               onPress={isSubmitted ? onShortlist : onBook}
             />
@@ -733,6 +877,69 @@ function BarShell({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+    </View>
+  );
+}
+
+// =============================================================================
+// AttachmentGrid — three-up square thumbnails of the attached media.
+// =============================================================================
+const ATTACHMENT_COLUMNS = 3;
+
+function AttachmentGrid({
+  items,
+  onOpen,
+}: {
+  items: readonly MediaAssetView[];
+  onOpen: (index: number) => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  if (items.length === 0) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+      {items.map((media, index) => (
+        <Pressable
+          key={media.id}
+          onPress={() => onOpen(index)}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={t(
+            media.kind === 'VIDEO'
+              ? 'applications.attachmentVideoA11y'
+              : 'applications.attachmentPhotoA11y',
+            { index: index + 1 },
+          )}
+          style={{
+            width: `${Math.floor(100 / ATTACHMENT_COLUMNS) - 2}%`,
+            aspectRatio: 1,
+            borderRadius: radius.md,
+            overflow: 'hidden',
+            backgroundColor: theme.chip,
+          }}
+        >
+          <Image
+            source={{ uri: media.thumbUrl ?? media.url }}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="cover"
+          />
+          {media.kind === 'VIDEO' ? (
+            <View
+              style={{
+                position: 'absolute',
+                bottom: space[1],
+                end: space[1],
+                paddingHorizontal: space[2],
+                borderRadius: radius.pill,
+                backgroundColor: color.scrim.overlay,
+              }}
+            >
+              <Text variant="caption" weight="600" style={{ color: color.onMedia.primary }}>
+                {t('applications.attachmentVideoBadge')}
+              </Text>
+            </View>
+          ) : null}
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -778,9 +985,11 @@ function BookConfirmSheet({
 
   // Reset the draft whenever the sheet closes (cancel, scrim tap, or a
   // successful confirm) so a stale note never leaks into the next open.
-  useEffect(() => {
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
     if (!visible) setNote('');
-  }, [visible]);
+  }
 
   return (
     <Modal
