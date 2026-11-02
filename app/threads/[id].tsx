@@ -75,6 +75,7 @@ import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import { formatShootWindow } from '@/src/lib/shoot-window';
+import { cityLabel } from '@/src/lib/location-labels';
 import { BookingStatuses } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import type {
@@ -118,9 +119,9 @@ const MESSAGE_PAGE_SIZE = 50;
 
 /** 403 on send: one side blocked the other, so the thread is closed. */
 const THREAD_BLOCKED_CODE = 'THREAD_BLOCKED';
-
 /** Delay before the second reload after an unblock (see useProducerBlock). */
 const UNBLOCK_REOPEN_REFRESH_MS = 1200;
+
 type ThreadLoad =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -252,10 +253,10 @@ function ThreadDetailScreen() {
       setThreadLoad({ status: 'error', message });
     }
   }, [errorAudience, id, t]);
-
   useEffect(() => {
     loadInitialRef.current = loadInitial;
   }, [loadInitial]);
+
   const pollNewMessages = useCallback(async () => {
     if (!id) return;
     try {
@@ -470,8 +471,8 @@ function ThreadDetailScreen() {
   // signal; state/closedAt keep pre-Phase-2 closed threads locked too
   // (one bar, one copy — never both).
   const isArchived =
-    thread.conversationStatus === 'ARCHIVED' ||
     producerBlock.blocked ||
+    thread.conversationStatus === 'ARCHIVED' ||
     thread.state === 'CLOSED' ||
     thread.closedAt != null;
   // The only booking ever rendered as an interactive card is the one the
@@ -1036,7 +1037,10 @@ function ThreadContextStrip({
       daysCount: (count) => t('roles.shootDaysCount', { count }),
     },
   );
-  const city = context.projectCity ?? null;
+  // N-10: the stored city is the English taxonomy key; show it in the
+  // reader's language (cityLabel falls back to the governorate name).
+  const rawCity = context.projectCity?.trim() || null;
+  const city = rawCity ? cityLabel(rawCity, lang) : null;
   if (!dates && !city) return null;
   const parts = [
     dates

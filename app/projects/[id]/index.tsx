@@ -43,6 +43,7 @@ import { ProjectDashboardCard } from '@/src/screens/projects/ProjectDashboardCar
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
 import { formatShootWindow } from '@/src/lib/shoot-window';
+import { numberRange } from '@/src/lib/bidi';
 
 // =============================================================================
 // Project detail — read view + DRAFT re-entry hub.
@@ -777,7 +778,7 @@ function ChecklistRow({
 
 function formatAgeRange(min: number | null, max: number | null): string | null {
   if (min === null && max === null) return null;
-  if (min !== null && max !== null) return `${min}–${max}`;
+  if (min !== null && max !== null) return numberRange(min, max);
   if (min !== null) return `${min}+`;
   return `≤ ${max}`;
 }

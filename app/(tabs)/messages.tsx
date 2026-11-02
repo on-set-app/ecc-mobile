@@ -532,6 +532,7 @@ function ThreadRow({
               tone="tertiary"
               weight="600"
               numberOfLines={1}
+              uiDirection
               style={lang === 'ar' ? undefined : { letterSpacing: 0.6 }}
             >
               {`${isolate(roleTitle)} · ${isolate(thread.context.projectTitle)}`}

@@ -11,6 +11,7 @@ import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import { locationLabel } from '@/src/lib/location-labels';
 import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
 import { formatShootWindow } from '@/src/lib/shoot-window';
+import { numberRange } from '@/src/lib/bidi';
 
 // =============================================================================
 // RoleRequirements (ON-SET Phase 7) — the key/value table on role detail.
@@ -152,8 +153,7 @@ function formatAgeRange(
   lang: 'en' | 'ar',
   t: (key: string, opts?: Record<string, unknown>) => string,
 ): string {
-  const arrow = rangeSeparator(lang);
-  if (min !== null && max !== null) return `${min}${arrow}${max}`;
+  if (min !== null && max !== null) return numberRange(min, max);
   if (min !== null) return t('roles.req.ageFrom', { age: min });
   return t('roles.req.ageUpTo', { age: max });
 }

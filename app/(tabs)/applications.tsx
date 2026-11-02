@@ -489,7 +489,7 @@ function InvitationCard({
         </View>
 
         <View style={{ gap: 2 }}>
-          <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
+          <Text variant="h3" tone="primary" weight="600" numberOfLines={1} uiDirection>
             {role.title}
           </Text>
           <Text
@@ -498,6 +498,7 @@ function InvitationCard({
             weight="600"
             style={{ letterSpacing: 0.6 }}
             numberOfLines={1}
+            uiDirection
           >
             {role.projectTitle.toUpperCase()}
           </Text>
@@ -608,10 +609,11 @@ function ApplicationRow({
               weight="600"
               style={{ letterSpacing: 0.6 }}
               numberOfLines={1}
+              uiDirection
             >
               {role.projectTitle.toUpperCase()}
             </Text>
-            <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
+            <Text variant="h3" tone="primary" weight="600" numberOfLines={1} uiDirection>
               {role.title}
             </Text>
             <View

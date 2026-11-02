@@ -57,6 +57,7 @@ import { RoleRequirements } from '@/src/screens/search/RoleRequirements';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
+import { numberRange } from '@/src/lib/bidi';
 
 // =============================================================================
 // Talent role detail — Sprint 4.
@@ -418,7 +419,7 @@ function RoleDetailScreen() {
               {[
                 t(`projects.role.categoryOptions.${role.category}`),
                 role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
-                role.ageMin && role.ageMax ? `${role.ageMin}–${role.ageMax}` : null,
+                role.ageMin && role.ageMax ? numberRange(role.ageMin, role.ageMax) : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -276,6 +276,7 @@ function BookingRow({
               tone="tertiary"
               weight="600"
               numberOfLines={1}
+              uiDirection
               style={{ letterSpacing: 0.6 }}
             >
               {role.title.toUpperCase()} · {role.projectTitle}

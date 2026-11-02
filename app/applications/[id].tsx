@@ -71,7 +71,7 @@ import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import { TapeRequestStatuses, type ApplicationStatus } from '@/src/shared/enums';
-import { isolate } from '@/src/lib/bidi';
+import { isolate, numberRange } from '@/src/lib/bidi';
 
 // =============================================================================
 // Producer application detail — Sprint 5.
@@ -523,8 +523,7 @@ function ProducerApplicationDetailScreen() {
                   {t('applications.appliedFor', { role: isolate(roleHint.roleTitle) })}
                   {roleHint.ageMin !== null || roleHint.ageMax !== null
                     ? ` · ${t('applications.roleAgeRange', {
-                        min: roleHint.ageMin ?? '–',
-                        max: roleHint.ageMax ?? '–',
+                        range: numberRange(roleHint.ageMin ?? '–', roleHint.ageMax ?? '–'),
                       })}`
                     : ''}
                 </Text>

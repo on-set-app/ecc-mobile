@@ -516,7 +516,14 @@ function ProjectListItem({
             gap: space[3],
           }}
         >
-          <Text variant="h3" tone="primary" weight="600" numberOfLines={1} style={{ flex: 1 }}>
+          <Text
+            variant="h3"
+            tone="primary"
+            weight="600"
+            numberOfLines={1}
+            uiDirection
+            style={{ flex: 1 }}
+          >
             {project.title}
           </Text>
           {counters.newCount > 0 ? (

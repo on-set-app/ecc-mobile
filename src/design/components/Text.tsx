@@ -33,6 +33,14 @@ interface Props extends TextProps {
    * default lineHeight for readability and stacking rhythm.
    */
   compact?: boolean;
+  /**
+   * Lay the run out in the UI's reading direction instead of its first
+   * strong character's (N-10). An Arabic title that starts with a Latin tag
+   * ("[E2E] رحلة…") otherwise reads as an LTR paragraph, and a one-line
+   * truncation cuts its start instead of its end. Use on user-typed titles
+   * shown with `numberOfLines`.
+   */
+  uiDirection?: boolean;
 }
 
 export function Text({
@@ -41,6 +49,7 @@ export function Text({
   weight,
   align,
   compact = false,
+  uiDirection = false,
   style,
   ...rest
 }: Props) {
@@ -93,6 +102,9 @@ export function Text({
           lineHeight,
           letterSpacing: spec.letterSpacing,
           textAlign: resolveAlign(align),
+          ...(uiDirection
+            ? { writingDirection: i18n.language === 'en' ? ('ltr' as const) : ('rtl' as const) }
+            : null),
           // Android adds extra internal font padding that compounds with
           // Cairo's tall ascenders to clip large headings; disabling it lets
           // our explicit lineHeight govern the line box without surprise

@@ -33,7 +33,7 @@ import {
 } from '@/src/lib/role-removal';
 import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
-import { isolate } from '@/src/lib/bidi';
+import { isolate, numberRange } from '@/src/lib/bidi';
 
 // =============================================================================
 // Wizard step 3 — Roles list. Producers add/edit/delete roles for the DRAFT
@@ -548,7 +548,7 @@ function formatAgeRange(
   t: (k: string, opts?: Record<string, unknown>) => string,
 ): string {
   if (ageMin === null && ageMax === null) return t('projects.role.ageInlineUnset');
-  if (ageMin !== null && ageMax !== null) return t('projects.role.ageInline', { min: ageMin, max: ageMax });
+  if (ageMin !== null && ageMax !== null) return t('projects.role.ageInline', { range: numberRange(ageMin, ageMax) });
   if (ageMin !== null) return t('projects.role.ageInlineMinOnly', { min: ageMin });
   // Reaching here means ageMin === null && ageMax !== null (the all-null
   // case was guarded above), so the non-null assertion is safe.

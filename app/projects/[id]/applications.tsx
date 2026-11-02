@@ -32,7 +32,7 @@ import {
   projectAcceptsCastingActions,
   type ApplicantRoleHint,
 } from '@/src/lib/applicant-role-context';
-import { isolate } from '@/src/lib/bidi';
+import { isolate, numberRange } from '@/src/lib/bidi';
 import {
   getProject,
   getProjectStats,
@@ -594,8 +594,7 @@ function RoleHintLine({
       {hasRange ? (
         <Text variant="caption" tone={outside ? 'danger' : 'tertiary'}>
           {t('applications.roleAgeRange', {
-            min: hint.ageMin ?? '–',
-            max: hint.ageMax ?? '–',
+            range: numberRange(hint.ageMin ?? '–', hint.ageMax ?? '–'),
           })}
           {outside ? ` · ${t('applications.outsideAgeRange')}` : ''}
         </Text>

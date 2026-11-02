@@ -13,6 +13,7 @@ import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { locationLabel } from '@/src/lib/location-labels';
 import { formatShootWindow } from '@/src/lib/shoot-window';
+import { numberRange } from '@/src/lib/bidi';
 
 // =============================================================================
 // RoleCard (ON-SET Phase 7) — one row of the talent's Search feed and of
@@ -40,7 +41,7 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
 
   const ageRange =
     role.ageMin !== null && role.ageMax !== null
-      ? `${role.ageMin}–${role.ageMax}`
+      ? numberRange(role.ageMin, role.ageMax)
       : null;
   const meta = [
     t(`projects.role.categoryOptions.${role.category}`, {
@@ -156,7 +157,7 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
               ) : null}
             </Pressable>
 
-            <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
+            <Text variant="h3" tone="primary" weight="600" numberOfLines={1} uiDirection>
               {role.title}
             </Text>
             <Text variant="caption" tone="secondary" numberOfLines={1}>

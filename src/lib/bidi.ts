@@ -33,3 +33,18 @@ export function isolate(value: string): string {
   if (value.length === 0) return value;
   return `${FIRST_STRONG_ISOLATE}${value}${POP_DIRECTIONAL_ISOLATE}`;
 }
+
+/** U+2066 LEFT-TO-RIGHT ISOLATE */
+const LEFT_TO_RIGHT_ISOLATE = '⁦';
+/** EN DASH between the two bounds. */
+const RANGE_DASH = '–';
+
+/**
+ * A numeric span ("28–38") that reads low-to-high in both languages (N-10).
+ * Inside an Arabic sentence the bidi algorithm treats the dash between two
+ * numbers as right-to-left and draws "38–28"; an LTR isolate keeps the run
+ * in order without touching the sentence around it.
+ */
+export function numberRange(min: number | string, max: number | string): string {
+  return `${LEFT_TO_RIGHT_ISOLATE}${min}${RANGE_DASH}${max}${POP_DIRECTIONAL_ISOLATE}`;
+}
