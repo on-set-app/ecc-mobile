@@ -31,7 +31,11 @@ import {
   getProducerPlan,
 } from '@/src/lib/producer-client';
 import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
-import { buildTalentProfileUrl, shareTalentProfile } from '@/src/lib/share-profile';
+import {
+  buildTalentProfileUrl,
+  IS_PUBLIC_PROFILE_WEB_LIVE,
+  shareTalentProfile,
+} from '@/src/lib/share-profile';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { listOwnVerifications } from '@/src/lib/verification-client';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
@@ -251,28 +255,30 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
             {/* Sprint 10: owner shares their own comp card — the profile is
                 the talent's marketing asset, so the CTA sits right under
                 Edit in the owner slot. */}
-            <Button
-              label={t('share.ownProfileCta', { defaultValue: 'Share my profile' })}
-              variant="secondary"
-              size="lg"
-              fullWidth
-              accessibilityLabel={t('share.ownProfileA11y', {
-                defaultValue: 'Share your profile link',
-              })}
-              onPress={() =>
-                // Slug URL when backfilled (onset.app/p/{slug}); id URL
-                // otherwise. The caption sells the no-signup web page.
-                void shareTalentProfile(
-                  `${t('share.talentMessage', {
-                    defaultValue: 'Check out {{name}} on ON-SET: {{url}}',
-                    name: isolate(load.profile.displayName),
-                    url: buildTalentProfileUrl(load.profile.id, load.profile.slug),
-                  })} — ${t('share.caption', {
-                    defaultValue: 'opens without signing up',
-                  })}`,
-                )
-              }
-            />
+            {IS_PUBLIC_PROFILE_WEB_LIVE ? (
+              <Button
+                label={t('share.ownProfileCta', { defaultValue: 'Share my profile' })}
+                variant="secondary"
+                size="lg"
+                fullWidth
+                accessibilityLabel={t('share.ownProfileA11y', {
+                  defaultValue: 'Share your profile link',
+                })}
+                onPress={() =>
+                  // Slug URL when backfilled (onset.app/p/{slug}); id URL
+                  // otherwise. The caption sells the no-signup web page.
+                  void shareTalentProfile(
+                    `${t('share.talentMessage', {
+                      defaultValue: 'Check out {{name}} on ON-SET: {{url}}',
+                      name: isolate(load.profile.displayName),
+                      url: buildTalentProfileUrl(load.profile.id, load.profile.slug),
+                    })} — ${t('share.caption', {
+                      defaultValue: 'opens without signing up',
+                    })}`,
+                  )
+                }
+              />
+            ) : null}
           </>
         }
         footerSlot={

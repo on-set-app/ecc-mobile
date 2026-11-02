@@ -10,6 +10,14 @@ import { Share } from 'react-native';
 // circulating (WhatsApp groups are where casting happens in Egypt).
 // =============================================================================
 
+/**
+ * QA 2026-11-02: the links below point at a web profile page that does not
+ * exist yet, so every shared link was dead — and an in-app deep link would
+ * not help, because the in-app profile needs an account. Share stays hidden
+ * until the no-signup web profile ships; flip this then.
+ */
+export const IS_PUBLIC_PROFILE_WEB_LIVE = false;
+
 export const SHARE_PROFILE_BASE_URL = 'https://ecc.app/talents';
 
 // Phase 4: slug-based public URL (GET /v1/public/talents/by-slug/:slug on
