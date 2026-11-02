@@ -6,6 +6,7 @@ import { Button, Input, Stack, Text, useConfirmSheet, useToast } from '@/src/des
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { addExternalCredit, deleteExternalCredit } from '@/src/lib/talent-client';
 import { formatZodIssue } from '@/src/lib/zod-i18n';
 import type { ExternalCreditView } from '@/src/shared/dto/talent';
@@ -113,7 +114,7 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
       toast.showSuccess(t('profile.external.added'));
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('profile.external.addFailed'),
+        apiErrorCopy(err, t, { fallbackKey: 'profile.external.addFailed' }),
       );
     } finally {
       setSubmitting(false);
@@ -143,7 +144,7 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
       onChanged(credits.filter((c) => c.id !== id));
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('profile.external.deleteFailed'),
+        apiErrorCopy(err, t, { fallbackKey: 'profile.external.deleteFailed' }),
       );
     } finally {
       setDeletingId(null);

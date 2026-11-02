@@ -27,6 +27,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { safeBack } from '@/src/lib/safe-back';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -130,7 +131,7 @@ export function ProfileCompleteScreen() {
         router.replace('/welcome');
         return;
       }
-      setLoadError(err instanceof ApiError ? err.message : t('profile.errors.load'));
+      setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
     } finally {
       setLoading(false);
     }
@@ -259,7 +260,7 @@ export function ProfileCompleteScreen() {
         router.replace('/welcome');
         return;
       }
-      toast.showServerError(err instanceof ApiError ? err.message : t('profile.errors.save'));
+      toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.save' }));
     } finally {
       setSaving(false);
     }

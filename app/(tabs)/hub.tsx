@@ -23,6 +23,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { formatDayRange } from '@/src/lib/calendar-days';
 import { hasConflict } from '@/src/lib/conflict';
 import { getHub } from '@/src/lib/hub-client';
@@ -85,7 +86,7 @@ export default function HubScreen() {
       }
       setLoad({
         status: 'error',
-        message: err instanceof ApiError ? err.message : t('common.errorGeneric'),
+        message: apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }),
       });
     }
   }, [router, t]);
@@ -134,7 +135,7 @@ export default function HubScreen() {
         toast.showSuccess(t('invitations.declineSuccess'));
       } catch (err) {
         toast.showError(
-          err instanceof ApiError ? err.message : t('common.errorGeneric'),
+          apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }),
         );
         void fetchHub();
       }

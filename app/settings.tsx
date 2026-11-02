@@ -16,6 +16,7 @@ import { useTheme, useThemePreference } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { THEME_PREFERENCES } from '@/src/lib/theme-preference';
@@ -39,6 +40,8 @@ import { clearSession } from '@/src/store/session';
 
 /** Backend account resource — DELETE removes the signed-in user. */
 const ME_PATH = '/me';
+/** Server error code for a suspended account trying to delete itself. */
+const ACCOUNT_SUSPENDED_CODE = 'ACCOUNT_SUSPENDED';
 
 function SettingsScreen() {
   const { t, i18n } = useTranslation();
@@ -93,12 +96,19 @@ function SettingsScreen() {
       await clearSession();
       router.replace('/welcome');
     } catch (err) {
+      // A suspended account cannot delete itself (it would hide the
+      // suspension); the server says so with ACCOUNT_SUSPENDED and the only
+      // way forward is support.
+      if (err instanceof ApiError && err.code === ACCOUNT_SUSPENDED_CODE) {
+        confirmSheet.show({
+          title: t('settings.errors.suspendedTitle'),
+          message: t('settings.errors.suspended', { email: t('settings.supportEmail') }),
+          actions: [{ label: t('common.ok'), variant: 'primary', onPress: () => undefined }],
+        });
+        return;
+      }
       toast.showError(
-        err instanceof ApiError
-          ? err.message
-          : t('settings.errors.delete', {
-              defaultValue: 'Could not delete your account. Please try again.',
-            }),
+        apiErrorCopy(err, t, { fallbackKey: 'settings.errors.delete' }),
       );
     } finally {
       setDeleting(false);
@@ -179,9 +189,23 @@ function SettingsScreen() {
             <SectionLabel label={t('settings.notifications')} />
             <SettingsRow
               label={t('settings.notificationTiers')}
-              tone="primary"
               onPress={() => router.push('/notification-tiers')}
             />
+          </Stack>
+
+          {/* Legal — the documents the user agreed to at signup. */}
+          <Stack gap={3}>
+            <SectionLabel label={t('settings.legal')} />
+            <Stack gap={2}>
+              <SettingsRow
+                label={t('settings.terms')}
+                onPress={() => router.push('/legal?tab=terms' as never)}
+              />
+              <SettingsRow
+                label={t('settings.privacy')}
+                onPress={() => router.push('/legal?tab=privacy' as never)}
+              />
+            </Stack>
           </Stack>
 
           {/* Account */}
@@ -191,6 +215,7 @@ function SettingsScreen() {
               <SettingsRow label={t('settings.signOut')} onPress={() => void onSignOut()} />
               <SettingsRow
                 label={t('settings.deleteAccount')}
+                tone="danger"
                 onPress={onDeleteAccount}
                 disabled={deleting}
               />
@@ -215,15 +240,14 @@ function SectionLabel({ label }: { label: string }) {
 // clears the 44pt touch target; flexDirection 'row' + logical paddings flip
 // automatically under I18nManager RTL.
 //
-// The label is danger-toned by default because this screen was destructive
-// actions only until Phase 8 added a navigation row; `tone="primary"` opts a
-// row out of the red.
+// Primary by default; only the destructive row (Delete account) is red —
+// Log out is not destructive and is not styled as such.
 // =============================================================================
 function SettingsRow({
   label,
   onPress,
   disabled = false,
-  tone = 'danger',
+  tone = 'primary',
 }: {
   label: string;
   onPress: () => void;

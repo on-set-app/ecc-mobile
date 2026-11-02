@@ -24,6 +24,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { BookingFolder } from '@/src/shared/enums';
@@ -104,11 +105,7 @@ function ProducerBookingsList() {
       } catch (err) {
         if (!hasLoadedRef.current) {
           const message =
-            err instanceof ApiError
-              ? err.message
-              : t('bookings.errors.loadList', {
-                  defaultValue: 'Could not load bookings.',
-                });
+            apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.loadList' });
           setLoad({ status: 'error', message });
         }
       }

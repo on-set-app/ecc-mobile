@@ -27,6 +27,7 @@ import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
 import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
@@ -120,7 +121,7 @@ export default function MyApplicationsScreen() {
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
-          err instanceof ApiError ? err.message : t('applications.errors.load');
+          apiErrorCopy(err, t, { fallbackKey: 'applications.errors.load' });
         setLoad({ status: 'error', message });
       }
     }
@@ -194,11 +195,7 @@ export default function MyApplicationsScreen() {
                   );
                 } catch (err) {
                   toast.showServerError(
-                    err instanceof ApiError
-                      ? err.message
-                      : t('invitations.errors.declineFailed', {
-                          defaultValue: 'Could not decline the invitation.',
-                        }),
+                    apiErrorCopy(err, t, { fallbackKey: 'invitations.errors.declineFailed' }),
                   );
                 }
               })();

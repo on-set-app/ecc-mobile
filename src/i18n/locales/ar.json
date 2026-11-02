@@ -1,5 +1,10 @@
 {
   "common": {
+    "errors": {
+      "notFound": "ده مبقاش متاح.",
+      "server": "حصلت مشكلة عندنا. جرّب تاني كمان شوية.",
+      "network": "مش قادرين نوصل لـ ON-SET. اتأكد من النت وجرّب تاني."
+    },
     "continue": "متابعة",
     "back": "رجوع",
     "skip": "تخطي",
@@ -1786,12 +1791,14 @@
     "daysAgo_other": "قبل {{count}} يوم"
   },
   "legal": {
-    "label": "قانوني",
+    "label": "الشروط والخصوصية",
     "tab": {
-      "terms": "Terms & Conditions",
-      "privacy": "Privacy Policy"
+      "terms": "الشروط والأحكام",
+      "privacy": "سياسة الخصوصية"
     },
-    "sections": "Sections"
+    "sections": "الأقسام",
+    "lastUpdated": "آخر تحديث {{date}}",
+    "footer": "ON-SET · القاهرة، مصر · legal@onset.app"
   },
   "settings": {
     "title": "الإعدادات",
@@ -1809,11 +1816,20 @@
     "signOut": "تسجيل الخروج",
     "deleteAccount": "حذف حسابي",
     "deleteConfirmTitle": "حذف حسابك؟",
-    "deleteConfirmBody": "هيتم حذف ملفك وطلباتك ومحادثاتك. القرار ده مش بيترجع فيه.",
+    "deleteConfirmBody": "حسابك هيتقفل ومحدش هيشوفه. التقديمات والعروض والمحادثات المفتوحة هتتقفل. لو غيّرت رأيك، دعم ON-SET يقدر يرجّعه.",
     "deleteConfirmCta": "احذف الحساب",
-    "deleteDone": "تم حذف حسابك.",
+    "deleteDone": "حسابك اتقفل. كلّم الدعم لو عايز ترجّعه.",
     "notifications": "الإشعارات",
-    "notificationTiers": "الإشعارات بتشتغل إزاي"
+    "notificationTiers": "الإشعارات بتشتغل إزاي",
+    "legal": "الشروط والخصوصية",
+    "terms": "الشروط والأحكام",
+    "privacy": "سياسة الخصوصية",
+    "errors": {
+      "delete": "معرفناش نحذف حسابك. جرّب تاني.",
+      "suspended": "حسابك موقوف، فمينفعش تحذفه من التطبيق. كلّم دعم ON-SET على {{email}}.",
+      "suspendedTitle": "حسابك موقوف"
+    },
+    "supportEmail": "support@onset.app"
   },
   "reminders": {
     "title": "حدّث بياناتك",

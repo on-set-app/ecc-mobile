@@ -43,6 +43,7 @@ import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import {
   dayBucket,
@@ -195,11 +196,7 @@ function ThreadDetailScreen() {
       void markThreadRead(id).catch(() => undefined);
     } catch (err) {
       const message =
-        err instanceof ApiError
-          ? err.message
-          : t('messaging.errors.loadThread', {
-              defaultValue: 'Could not load conversation.',
-            });
+        apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadThread' });
       setThreadLoad({ status: 'error', message });
     }
   }, [id, t]);
@@ -308,11 +305,7 @@ function ThreadDetailScreen() {
       }
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError
-          ? err.message
-          : t('messaging.errors.sendFailed', {
-              defaultValue: 'Could not send message.',
-            }),
+        apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed' }),
       );
     } finally {
       setSending(false);
@@ -424,7 +417,7 @@ function ThreadDetailScreen() {
         );
       } else {
         toast.showServerError(
-          err instanceof ApiError ? err.message : t(errorKey),
+          apiErrorCopy(err, t, { fallbackKey: errorKey }),
         );
       }
     } finally {
@@ -526,7 +519,7 @@ function ThreadDetailScreen() {
       await loadInitial();
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('offerCard.sendOfferFailed'),
+        apiErrorCopy(err, t, { fallbackKey: 'offerCard.sendOfferFailed' }),
       );
     } finally {
       setSendingOffer(false);

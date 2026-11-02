@@ -9,6 +9,7 @@ import { BackLink, Button, Stack, Surface, Text } from '@/src/design/components'
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
   photoAgeMonths,
   SLOT_LABELS,
@@ -97,7 +98,7 @@ function RemindersScreen() {
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
-        const message = err instanceof ApiError ? err.message : t('profile.errors.load');
+        const message = apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' });
         setLoad({ status: 'error', message });
       }
       // else: keep the previously-rendered rows (stale-while-revalidate).

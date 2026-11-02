@@ -4,6 +4,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { DevSettings, I18nManager, Platform } from 'react-native';
 
+import { registerApiErrorCopyLocale } from '../lib/api-error-copy';
 import {
   getStoredLocale,
   resolveInitialLocale,
@@ -30,6 +31,8 @@ i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
   compatibilityJSON: 'v4',
 });
+
+registerApiErrorCopyLocale(() => i18n.language);
 
 export function isRtlLocale(locale: AppLocale): boolean {
   return locale === 'ar';

@@ -30,6 +30,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { addShootsToDeviceCalendar } from '@/src/lib/device-calendar';
@@ -140,7 +141,7 @@ function BookingDetailScreen() {
       if (booking.status === 'COMPLETED') void refreshRatings(id);
     } catch (err) {
       const message =
-        err instanceof ApiError ? err.message : t('bookings.errors.load');
+        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.load' });
       setLoad({ status: 'error', message });
     }
   }, [id, role, t, refreshRatings]);
@@ -224,7 +225,7 @@ function BookingDetailScreen() {
       offerCalendarWrite(updated);
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('bookings.errors.acceptFailed'),
+        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.acceptFailed' }),
       );
     } finally {
       setBusy(false);
@@ -244,7 +245,7 @@ function BookingDetailScreen() {
       toast.showInfo(t('bookings.declineSuccess'));
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('bookings.errors.declineFailed'),
+        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.declineFailed' }),
       );
     } finally {
       setBusy(false);
@@ -264,7 +265,7 @@ function BookingDetailScreen() {
       toast.showSuccess(t('bookings.cancelSuccess'));
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('bookings.errors.cancelFailed'),
+        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.cancelFailed' }),
       );
     } finally {
       setBusy(false);
@@ -293,7 +294,7 @@ function BookingDetailScreen() {
         toast.showWarning(t('rating.notEligible'));
       } else {
         toast.showServerError(
-          err instanceof ApiError ? err.message : t('rating.errors.submitFailed'),
+          apiErrorCopy(err, t, { fallbackKey: 'rating.errors.submitFailed' }),
         );
       }
     } finally {
@@ -325,9 +326,7 @@ function BookingDetailScreen() {
         );
       } else {
         toast.showServerError(
-          err instanceof ApiError
-            ? err.message
-            : t('bookings.errors.completeFailed'),
+          apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.completeFailed' }),
         );
       }
     } finally {

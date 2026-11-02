@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Segment, Surface, Text } from '@/src/design/components';
+import { BackLink, Segment, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import {
@@ -20,15 +20,18 @@ import {
   TERMS_SECTIONS,
   type LegalSection,
 } from '@/src/screens/legal/content';
+import {
+  LEGAL_LAST_UPDATED_AR,
+  PRIVACY_SECTIONS_AR,
+  TERMS_SECTIONS_AR,
+} from '@/src/screens/legal/content.ar';
 
 // =============================================================================
 // Legal screen — Terms & Conditions / Privacy Policy.
 // -----------------------------------------------------------------------------
-// The legal documents are English-only BY DESIGN: the entire content area is
-// forced LTR + left-aligned regardless of app language. Only the chrome (back
-// button, "Legal" label, tab labels, "Sections" label) goes through i18n — and
-// even there the AR values mirror the EN strings for tab/sections because the
-// page reads as an English document.
+// Both documents ship in Arabic and English (QA 2026-11-02: it was English
+// only, forced LTR, with a placeholder footer). The document follows the app
+// language and its direction; the chrome goes through i18n as usual.
 //
 // Params: { tab?: 'terms' | 'privacy', from?: string }. Back returns to `from`
 // when provided (the consent line on signup passes it) else pops the stack.
@@ -38,10 +41,13 @@ type LegalTab = 'terms' | 'privacy';
 
 /** Extra breathing room above a section heading after an index-tap scroll. */
 const SCROLL_ANCHOR_PADDING = space[4];
+/** Back link and its balancing spacer share one width, centring the title. */
+const LEGAL_SIDE_WIDTH = 64;
 
 export default function LegalScreen() {
   const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(lang);
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string; from?: string }>();
   const [tab, setTab] = useState<LegalTab>(
@@ -57,7 +63,14 @@ export default function LegalScreen() {
   const sectionOffsets = useRef<Record<string, number>>({});
 
   const sections: LegalSection[] =
-    tab === 'terms' ? TERMS_SECTIONS : PRIVACY_SECTIONS;
+    lang === 'ar'
+      ? tab === 'terms'
+        ? TERMS_SECTIONS_AR
+        : PRIVACY_SECTIONS_AR
+      : tab === 'terms'
+        ? TERMS_SECTIONS
+        : PRIVACY_SECTIONS;
+  const lastUpdated = lang === 'ar' ? LEGAL_LAST_UPDATED_AR : LEGAL_LAST_UPDATED;
 
   const onBack = () => {
     // Pop when we can: replace(from) would mount a FRESH origin screen and
@@ -110,17 +123,7 @@ export default function LegalScreen() {
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable
-              onPress={onBack}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.back')}
-              style={{ width: 44, alignItems: 'flex-start' }}
-            >
-              <Text variant="label" tone="secondary" numberOfLines={1}>
-                {t('common.back')}
-              </Text>
-            </Pressable>
+            <BackLink onPress={onBack} style={{ width: LEGAL_SIDE_WIDTH }} />
             <Text
               variant="h2"
               tone="primary"
@@ -131,7 +134,7 @@ export default function LegalScreen() {
               {t('legal.label')}
             </Text>
             {/* Spacer balancing the back button so the label stays centered. */}
-            <View style={{ width: 44 }} />
+            <View style={{ width: LEGAL_SIDE_WIDTH }} />
           </View>
 
           <Segment<LegalTab>
@@ -145,14 +148,11 @@ export default function LegalScreen() {
         </View>
 
         <ScrollView ref={scrollRef} style={{ flex: 1 }}>
-          {/* Forced-LTR content area: the legal documents are English-only by
-              design, so layout direction and text alignment are pinned even
-              when the app runs RTL Arabic. All padding lives here (not on the
-              contentContainer) so children's onLayout y-offsets are directly
-              content-relative for the index anchor scroll. */}
+          {/* All padding lives here (not on the contentContainer) so
+              children's onLayout y-offsets are directly content-relative for
+              the index anchor scroll. */}
           <View
             style={{
-              direction: 'ltr',
               paddingHorizontal: space[5],
               paddingTop: space[5],
               paddingBottom: space[16],
@@ -160,18 +160,18 @@ export default function LegalScreen() {
             }}
           >
             <View style={{ gap: space[2] }}>
-              <Text variant="displayLg" tone="primary" align="left">
+              <Text variant="displayLg" tone="primary">
                 {tab === 'terms' ? t('legal.tab.terms') : t('legal.tab.privacy')}
               </Text>
-              <Text variant="bodySm" tone="tertiary" align="left">
-                {`Last updated ${LEGAL_LAST_UPDATED} · Available in English only`}
+              <Text variant="bodySm" tone="tertiary">
+                {t('legal.lastUpdated', { date: lastUpdated })}
               </Text>
             </View>
 
             {/* Numbered section index — tapping a row smooth-scrolls to the
                 measured offset of that section. */}
             <View style={{ gap: space[3] }}>
-              <Text variant="label" tone="secondary" align="left">
+              <Text variant="label" tone="secondary">
                 {t('legal.sections')}
               </Text>
               <Surface variant="outlined" padding={0}>
@@ -196,7 +196,7 @@ export default function LegalScreen() {
                       tone="accent"
                       weight="600"
                       compact
-                      align="left"
+                     
                       style={{ width: 22 }}
                     >
                       {index + 1}
@@ -206,7 +206,7 @@ export default function LegalScreen() {
                       tone="primary"
                       weight="500"
                       compact
-                      align="left"
+                     
                       style={{ flex: 1 }}
                     >
                       {section.title}
@@ -223,17 +223,17 @@ export default function LegalScreen() {
                 onLayout={rememberOffset(section.id)}
                 style={{ gap: space[2] }}
               >
-                <Text variant="h2" tone="primary" align="left">
+                <Text variant="h2" tone="primary">
                   {`${index + 1}. ${section.title}`}
                 </Text>
-                <Text variant="body" tone="secondary" align="left">
+                <Text variant="body" tone="secondary">
                   {section.body}
                 </Text>
               </View>
             ))}
 
-            <Text variant="caption" tone="tertiary" align="left">
-              {'Placeholder text for layout only — replace with the final reviewed legal copy before launch. On-Set, Cairo, Egypt · legal@onset.app'}
+            <Text variant="caption" tone="tertiary">
+              {t('legal.footer')}
             </Text>
           </View>
         </ScrollView>

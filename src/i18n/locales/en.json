@@ -1,12 +1,17 @@
 {
   "common": {
+    "errors": {
+      "notFound": "This isn't available any more.",
+      "server": "Something went wrong on our side. Try again in a moment.",
+      "network": "Couldn't reach ON-SET. Check your connection and try again."
+    },
     "continue": "Continue",
     "back": "Back",
     "skip": "Skip",
     "done": "Done",
     "cancel": "Cancel",
     "ok": "OK",
-    "signOut": "Sign out",
+    "signOut": "Log out",
     "optional": "Optional",
     "dismiss": "Dismiss",
     "moreIssues_one": "and 1 more issue to fix",
@@ -1682,7 +1687,9 @@
       "terms": "Terms & Conditions",
       "privacy": "Privacy Policy"
     },
-    "sections": "Sections"
+    "sections": "Sections",
+    "lastUpdated": "Last updated {{date}}",
+    "footer": "ON-SET · Cairo, Egypt · legal@onset.app"
   },
   "settings": {
     "title": "Settings",
@@ -1700,11 +1707,20 @@
     "signOut": "Log out",
     "deleteAccount": "Delete my account",
     "deleteConfirmTitle": "Delete your account?",
-    "deleteConfirmBody": "Your profile, applications, and conversations will be removed. This cannot be undone.",
+    "deleteConfirmBody": "Your account will be locked and hidden from everyone. Open applications, offers and conversations close. If you change your mind, ON-SET support can restore it.",
     "deleteConfirmCta": "Delete account",
-    "deleteDone": "Your account has been deleted.",
+    "deleteDone": "Your account is locked. Contact support if you want it back.",
     "notifications": "Notifications",
-    "notificationTiers": "How notifications work"
+    "notificationTiers": "How notifications work",
+    "legal": "Legal",
+    "terms": "Terms & Conditions",
+    "privacy": "Privacy Policy",
+    "errors": {
+      "delete": "Couldn't delete your account. Try again.",
+      "suspended": "Your account is suspended, so it can't be deleted from the app. Contact ON-SET support at {{email}}.",
+      "suspendedTitle": "Your account is suspended"
+    },
+    "supportEmail": "support@onset.app"
   },
   "reminders": {
     "title": "Keep your profile current",

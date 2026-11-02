@@ -24,6 +24,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
   getOwnProducerProfile,
   getProducerLifetimeStats,
@@ -189,7 +190,7 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
         return;
       }
       if (!hasLoadedRef.current) {
-        const message = err instanceof ApiError ? err.message : t('profile.errors.load');
+        const message = apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' });
         setLoad({ status: 'error', message });
       }
       // else: silently keep the previously-rendered profile.
@@ -335,7 +336,7 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
         return;
       }
       if (!hasLoadedRef.current) {
-        const message = err instanceof ApiError ? err.message : t('profile.errors.load');
+        const message = apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' });
         setLoad({ status: 'error', message });
       }
       // else: silently keep the previously-rendered profile.

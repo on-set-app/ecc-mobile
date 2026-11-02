@@ -25,6 +25,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listThreads } from '@/src/lib/messaging-client';
 import type { ThreadView } from '@/src/shared/dto/messaging';
 import {
@@ -145,11 +146,7 @@ export default function MessagesTab() {
       if (seq !== refreshSeqRef.current) return;
       if (!hasLoadedRef.current) {
         const message =
-          err instanceof ApiError
-            ? err.message
-            : t('messaging.errors.loadInbox', {
-                defaultValue: 'Could not load messages.',
-              });
+          apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadInbox' });
         setLoad({ status: 'error', message });
       }
     }

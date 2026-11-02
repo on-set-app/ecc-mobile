@@ -36,6 +36,7 @@ import {
   typography,
 } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
 import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
@@ -144,7 +145,7 @@ function RoleDetailScreen() {
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
-          err instanceof ApiError ? err.message : t('roles.errors.body');
+          apiErrorCopy(err, t, { fallbackKey: 'roles.errors.body' });
         setLoad({ status: 'error', message });
       }
     }
@@ -179,7 +180,7 @@ function RoleDetailScreen() {
           : prev,
       );
       toast.showError(
-        err instanceof ApiError ? err.message : t('search.saved.error'),
+        apiErrorCopy(err, t, { fallbackKey: 'search.saved.error' }),
       );
     } finally {
       setSaving(false);
@@ -293,9 +294,7 @@ function RoleDetailScreen() {
                 safeBack(router, '/(tabs)/applications');
               } catch (err) {
                 toast.showError(
-                  err instanceof ApiError
-                    ? err.message
-                    : t('applications.errors.withdrawFailed'),
+                  apiErrorCopy(err, t, { fallbackKey: 'applications.errors.withdrawFailed' }),
                 );
               } finally {
                 setWithdrawing(false);

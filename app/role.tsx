@@ -9,6 +9,7 @@ import { Button, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { setRole as setRoleApi } from '@/src/lib/auth-client';
 import { Roles, type UserRole } from '@/src/shared/enums';
 import { getPrelaunchRole } from '@/src/store/prelaunchRole';
@@ -60,7 +61,7 @@ export default function RoleScreen() {
       router.replace('/');
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('role.errors.generic'),
+        apiErrorCopy(err, t, { fallbackKey: 'role.errors.generic' }),
       );
     } finally {
       setSubmitting(false);

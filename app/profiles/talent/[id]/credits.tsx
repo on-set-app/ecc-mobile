@@ -14,6 +14,7 @@ import { BackLink, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listTalentCredits } from '@/src/lib/profile-client';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -59,11 +60,7 @@ function TalentCreditsScreen() {
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
-          err instanceof ApiError
-            ? err.message
-            : t('profile.errors.loadCredits', {
-                defaultValue: 'Could not load credits.',
-              });
+          apiErrorCopy(err, t, { fallbackKey: 'profile.errors.loadCredits' });
         setLoad({ status: 'error', message });
       }
     }

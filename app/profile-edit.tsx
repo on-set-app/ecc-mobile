@@ -28,6 +28,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
@@ -155,7 +156,7 @@ function ProfileEditScreen() {
         router.replace('/welcome');
         return;
       }
-      setLoadError(err instanceof ApiError ? err.message : t('profile.errors.load'));
+      setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
     } finally {
       setLoading(false);
     }
@@ -255,7 +256,7 @@ function ProfileEditScreen() {
         return;
       }
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('profile.errors.save'),
+        apiErrorCopy(err, t, { fallbackKey: 'profile.errors.save' }),
       );
     } finally {
       setSaving(false);
