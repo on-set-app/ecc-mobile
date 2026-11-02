@@ -15,6 +15,11 @@
         "messageOnlyContact": "Your message was only contact details, so it wasn't sent. Contact details are shared automatically once a booking is accepted — write the rest of your message instead."
       }
     },
+    "notFoundScreen": {
+      "title": "This page doesn't exist",
+      "body": "The link may be old, or the page was moved. Go back, or start again from home.",
+      "home": "Go home"
+    },
     "continue": "Continue",
     "back": "Back",
     "skip": "Skip",
