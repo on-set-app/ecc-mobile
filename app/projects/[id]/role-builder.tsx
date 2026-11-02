@@ -27,10 +27,10 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
-import { ROLE_ERROR_CODES, roleSaveErrorKind } from '@/src/lib/role-error-codes';
+import { isRoleAgeBelowAdult, roleSaveErrorKind } from '@/src/lib/role-error-codes';
 import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
 import { roleEditNeedsReview, type RoleReviewedFields } from '@/src/lib/live-edit-review';
-import { adultRoleAgeBelowFloor } from '@/src/lib/role-age-rule';
+import { roleAgeBelowFloor } from '@/src/lib/role-age-rule';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -83,10 +83,6 @@ interface FormState {
   category: TalentCategory | null;
   requiredSkills: string[];
   preferredSkills: string[];
-  // ON-SET Phase 9. Null means the producer did not say — which is what
-  // every role written before the composer holds, and is not the same as
-  // ADULT. KID is not selectable here; see the radio below.
-  ageGroup: 'ADULT' | null;
   dialects: Set<Dialect>;
   payStatus: RolePayStatus;
   payAmountEgp: string;
@@ -109,7 +105,6 @@ const makeInitialForm = (): FormState => ({
   category: null,
   requiredSkills: [],
   preferredSkills: [],
-  ageGroup: null,
   dialects: new Set(),
   payStatus: 'PAID',
   payAmountEgp: '',
@@ -132,10 +127,6 @@ function roleViewToForm(role: RoleView): FormState {
     category: role.category,
     requiredSkills: [...role.requiredSkills],
     preferredSkills: [...role.preferredSkills],
-    // KID rows exist in the database but cannot be edited back through this
-    // form, so a KID role seeds as "not said" rather than silently becoming
-    // ADULT on the next save. Nothing publishes KID today.
-    ageGroup: role.ageGroup === 'ADULT' ? 'ADULT' : null,
     dialects: new Set(role.dialects),
     // Legacy DEFERRED / BARTER read as UNPAID — the only other answer the
     // builder offers, and what the data migration maps them to.
@@ -314,8 +305,12 @@ function RoleBuilderScreen() {
       errors.ageMin = t('projects.role.errors.ageRange');
       errors.ageMax = t('projects.role.errors.ageRange');
     }
-    if (!errors.ageMin && adultRoleAgeBelowFloor(form.ageGroup, ageMin, ageMax)) {
+    // Every role is 18+: each bound below the floor carries the line itself.
+    if (!errors.ageMin && roleAgeBelowFloor(ageMin, undefined)) {
       errors.ageMin = t('projects.role.errors.adultAgeFloor');
+    }
+    if (!errors.ageMax && roleAgeBelowFloor(undefined, ageMax)) {
+      errors.ageMax = t('projects.role.errors.adultAgeFloor');
     }
     if (form.description.trim().length < 10 || form.description.trim().length > 5000) {
       errors.description = t('projects.role.errors.description');
@@ -345,11 +340,9 @@ function RoleBuilderScreen() {
       category: form.category as TalentCategory,
       requiredSkills: form.requiredSkills,
       preferredSkills: form.preferredSkills,
-      // Only ever SENT as ADULT. A null here means "the producer did not
-      // say", and patching that null would clear whatever the row holds —
-      // including the KID value this form cannot show. Omitting leaves it
-      // alone, which is the honest behaviour for a field the UI can't edit.
-      ageGroup: form.ageGroup === 'ADULT' ? 'ADULT' : undefined,
+      // Every role is 18+ (decision 2026-11-02): there is no age group to
+      // pick, so every save says ADULT — a legacy KID row becomes ADULT.
+      ageGroup: 'ADULT',
       dialects: Array.from(form.dialects),
       payStatus: form.payStatus,
       payAmountEgp: form.payStatus === 'PAID' ? (payAmountEgp ?? undefined) : undefined,
@@ -456,7 +449,7 @@ function RoleBuilderScreen() {
           toast.showServerError(
             t('projects.role.errors.crossState', { detail: err.message }),
           );
-        } else if (err.code === ROLE_ERROR_CODES.AgeBelowAdult) {
+        } else if (isRoleAgeBelowAdult(err)) {
           setFieldErrors((prev) => ({ ...prev, ageMin: t('projects.role.errors.adultAgeFloor') }));
           toast.showError(t('projects.role.errors.adultAgeFloor'));
         } else if (err.status === 400) {
@@ -590,32 +583,6 @@ function RoleBuilderScreen() {
                 ) : null}
               </Stack>
 
-              {/* Adult / Kid. KID exists in the schema and is refused at
-                  every input boundary until kid accounts ship — a casting
-                  call for minors that nothing downstream is built to protect
-                  is worse than none, so the option is visible and locked
-                  rather than hidden and forgotten. */}
-              <Stack gap={2}>
-                <Text variant="label" tone="secondary">
-                  {t('projects.role.ageGroupLabel')}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                  <Chip
-                    label={t('projects.role.ageGroupOptions.ADULT')}
-                    selected={form.ageGroup === 'ADULT'}
-                    onPress={() => setField('ageGroup', 'ADULT')}
-                  />
-                  <Chip
-                    label={t('projects.role.ageGroupOptions.KID')}
-                    selected={false}
-                    disabled
-                  />
-                </View>
-                <Text variant="caption" tone="tertiary">
-                  {t('projects.role.ageGroupKidHelper')}
-                </Text>
-              </Stack>
-
               <Stack gap={2}>
                 <Text variant="label" tone="secondary">
                   {t('projects.role.ageLabel')}
@@ -644,6 +611,9 @@ function RoleBuilderScreen() {
                     />
                   </View>
                 </Stack>
+                <Text variant="caption" tone="tertiary">
+                  {t('projects.role.ageHelper')}
+                </Text>
               </Stack>
 
               <Stack gap={2}>

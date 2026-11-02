@@ -1,4 +1,4 @@
-import { ROLE_ERROR_CODES, roleSaveErrorKind } from './role-error-codes';
+import { isRoleAgeBelowAdult, ROLE_ERROR_CODES, roleSaveErrorKind } from './role-error-codes';
 
 describe('roleSaveErrorKind', () => {
   it('names a state refusal as notEditable', () => {
@@ -34,5 +34,31 @@ describe('roleSaveErrorKind', () => {
 
   it('returns null for everything else', () => {
     expect(roleSaveErrorKind({ status: 400, code: 'VALIDATION', message: 'x' })).toBeNull();
+  });
+});
+
+describe('isRoleAgeBelowAdult', () => {
+  it('reads the domain error code', () => {
+    expect(isRoleAgeBelowAdult({ status: 400, code: ROLE_ERROR_CODES.AgeBelowAdult })).toBe(true);
+  });
+
+  it('reads a coded issue inside a validation failure', () => {
+    expect(
+      isRoleAgeBelowAdult({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        params: {
+          issues: [
+            { code: 'custom', path: ['ageMin'], message: 'x', params: { appCode: ROLE_ERROR_CODES.AgeBelowAdult } },
+          ],
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it('ignores other failures', () => {
+    expect(isRoleAgeBelowAdult({ status: 400, code: 'VALIDATION_FAILED', params: { issues: [] } })).toBe(false);
+    expect(isRoleAgeBelowAdult({ status: 409, code: ROLE_ERROR_CODES.NotEditable })).toBe(false);
+    expect(isRoleAgeBelowAdult({ status: 400 })).toBe(false);
   });
 });

@@ -23,7 +23,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { Button, Stack, Tag, Text, useToast } from '@/src/design/components';
+import { Button, Stack, Text } from '@/src/design/components';
 import {
   OnboardingArt,
   type OnboardingArtKind,
@@ -41,10 +41,8 @@ import { isLayoutRtl } from '@/src/i18n';
 // Replaces onboarding.tsx (3-screen carousel) + role-splash.tsx (role fork):
 //   1. ON-SET wordmark (always LTR, violet hyphen)
 //   2. 3-slide value carousel (dots + circular cycling next-arrow)
-//   3. "I am here as" account-type cards — Adult (default) / Kid (coming
-//      soon, toast-gated: tapping NEVER routes or changes the selection —
-//      the kid funnel is unreachable until the Phase 10 guardian flow) /
-//      Agent
+//   3. "I am here as" account-type cards — Adult (default) / Agent. There
+//      is no Kid card: ON-SET has no minor roles (decision 2026-11-02).
 //   4. CTA forks the funnel: adult → /funnel/cats, agent → /auth/signup
 // Selections persist via patchFunnel (AsyncStorage) so the language pill's
 // RTL bundle reload cannot lose them.
@@ -65,7 +63,6 @@ export default function WelcomeScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
-  const toast = useToast();
 
   const listRef = useRef<FlatList>(null);
   const [index, setIndex] = useState(0);
@@ -100,12 +97,6 @@ export default function WelcomeScreen() {
   const goNext = () => {
     const next = (index + 1) % SLIDES.length;
     listRef.current?.scrollToIndex({ index: next, animated: true });
-  };
-
-  const onKidPress = () => {
-    // Kid accounts are Phase 10 (guardian flow). Visually present, hard-gated:
-    // no navigation, no selection change — just the "coming soon" toast.
-    toast.showInfo(t('welcome.kid.soon'), { id: 'kid-soon' });
   };
 
   const onCreate = async () => {
@@ -232,27 +223,6 @@ export default function WelcomeScreen() {
                 selected={selected === 'adult'}
                 onPress={() => setSelected('adult')}
                 theme={theme}
-              />
-              <AccountCard
-                title={t('welcome.kid.title')}
-                sub={t('welcome.kid.sub')}
-                selected={false}
-                muted
-                onPress={onKidPress}
-                theme={theme}
-                extras={
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      gap: space[2],
-                      marginTop: space[2],
-                    }}
-                  >
-                    <Tag label={t('welcome.kid.pill')} tone="neutral" />
-                    <Tag label={t('welcome.kid.soon')} tone="accent" />
-                  </View>
-                }
               />
               <AccountCard
                 title={t('welcome.agent.title')}
@@ -383,24 +353,20 @@ function AccountCard({
   title,
   sub,
   selected,
-  muted,
   onPress,
   theme,
-  extras,
 }: {
   title: string;
   sub: string;
   selected: boolean;
-  muted?: boolean;
   onPress: () => void;
   theme: Theme;
-  extras?: React.ReactNode;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
-      accessibilityState={{ selected, disabled: muted }}
+      accessibilityState={{ selected }}
       style={{
         backgroundColor: theme.surface,
         borderRadius: radius.lg,
@@ -431,13 +397,12 @@ function AccountCard({
         ) : null}
       </View>
       <View style={{ flex: 1 }}>
-        <Text variant="h3" tone={muted ? 'secondary' : 'primary'} weight="600">
+        <Text variant="h3" tone="primary" weight="600">
           {title}
         </Text>
-        <Text variant="bodySm" tone={muted ? 'tertiary' : 'secondary'} style={{ marginTop: 2 }}>
+        <Text variant="bodySm" tone="secondary" style={{ marginTop: 2 }}>
           {sub}
         </Text>
-        {extras}
       </View>
     </Pressable>
   );

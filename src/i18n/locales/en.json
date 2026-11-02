@@ -158,12 +158,6 @@
       "title": "Talent — Adult (18+)",
       "sub": "Actor, model, creator, voice, extra"
     },
-    "kid": {
-      "title": "Talent — Kid (under 18)",
-      "sub": "Age-appropriate skills and children roles only",
-      "pill": "Managed by a parent or guardian",
-      "soon": "Kid accounts are coming soon"
-    },
     "agent": {
       "title": "Producer or casting team",
       "sub": "Production company, casting director or talent agent"
@@ -995,12 +989,6 @@
         "FEMALE": "Female",
         "OTHER": "Other"
       },
-      "ageGroupLabel": "Age group",
-      "ageGroupOptions": {
-        "ADULT": "Adults",
-        "KID": "Kids"
-      },
-      "ageGroupKidHelper": "Casting kids isn't open yet — kid accounts and the protections around them come first.",
       "ageLabel": "Age range",
       "ageMinPlaceholder": "From",
       "ageMaxPlaceholder": "To",
@@ -1009,6 +997,7 @@
         "ACTOR": "Actor",
         "MODEL": "Model",
         "EXTRA": "Extra / Background",
+      "ageHelper": "Every role on ON-SET is 18+. Leave a box empty for no limit.",
         "VOICE_OVER": "Voice Talent",
         "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
@@ -1075,7 +1064,7 @@
         "notFound": "This role no longer exists.",
         "notEditable": "You can't edit this right now.",
         "roleNotEditable": "This role can't be edited right now — the call is in review or closed.",
-        "adultAgeFloor": "Adult role: ages must be 18 or over."
+        "adultAgeFloor": "Ages start at 18 — every role on ON-SET is 18+."
       },
       "liveEdit": {
         "note": "This call is live. Adding a role, or changing a role's title, description, pay, gender or age, sends the whole call back to review. Everything else applies straight away.",

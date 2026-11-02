@@ -17,7 +17,7 @@ export const ROLE_ERROR_CODES = {
    * or holds an application, so it can only be closed.
    */
   NotDeletable: 'ROLE_NOT_DELETABLE',
-  /** 400 — an ADULT role whose age bounds go below 18. */
+  /** 400 — a role whose age bounds go below 18 (every role is 18+). */
   AgeBelowAdult: 'ROLE_AGE_BELOW_ADULT',
 } as const satisfies Record<string, string>;
 
@@ -43,4 +43,28 @@ export function roleSaveErrorKind(err: {
   }
   if (err.status === 409) return 'crossState';
   return null;
+}
+
+/** The backend's Zod param that carries an app error code on one issue. */
+const ISSUE_APP_CODE_PARAM = 'appCode';
+const VALIDATION_FAILED_CODE = 'VALIDATION_FAILED';
+
+/**
+ * Whether a failed role save is the 18+ floor. The service throws it as its
+ * own code; the request DTO reports it as a coded issue inside
+ * VALIDATION_FAILED. Both get the same localized line.
+ */
+export function isRoleAgeBelowAdult(err: {
+  readonly status?: number;
+  readonly code?: string;
+  readonly params?: Record<string, unknown>;
+}): boolean {
+  if (err.code === ROLE_ERROR_CODES.AgeBelowAdult) return true;
+  if (err.code !== VALIDATION_FAILED_CODE) return false;
+  const issues = err.params?.issues;
+  if (!Array.isArray(issues)) return false;
+  return issues.some((issue: unknown) => {
+    const params = (issue as { params?: Record<string, unknown> } | null)?.params;
+    return params?.[ISSUE_APP_CODE_PARAM] === ROLE_ERROR_CODES.AgeBelowAdult;
+  });
 }
