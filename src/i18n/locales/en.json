@@ -140,7 +140,7 @@
     },
     "slide2": {
       "title": "Your profile is your comp card",
-      "body": "Photos in the industry order, a showreel, and a shareable link that opens without signing up."
+      "body": "Photos in the industry order and a showreel — everything a casting director looks for, in one place."
     },
     "slide3": {
       "title": "Self-tape from your phone",
@@ -157,8 +157,8 @@
       "soon": "Kid accounts are coming soon"
     },
     "agent": {
-      "title": "Agent / Client",
-      "sub": "Talent agent, production company, or casting director"
+      "title": "Producer or casting team",
+      "sub": "Production company, casting director or talent agent"
     }
   },
   "auth": {
@@ -516,8 +516,8 @@
         "DIGITALS": "Digitals"
       },
       "portfolio": "Portfolio",
-      "ageBadge_one": "{{count}}mo",
-      "ageBadge_other": "{{count}}mo",
+      "ageBadge_one": "{{count}} month old",
+      "ageBadge_other": "{{count}} months old",
       "savedButStale": "Photo saved, but we could not refresh your gallery. Pull to reload."
     },
     "social": {

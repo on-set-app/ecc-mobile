@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,7 +23,7 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { formatEgp } from '@/src/lib/pay-display';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import type { BookingView } from '@/src/shared/dto/booking';
@@ -51,7 +51,6 @@ type Load =
 const FOLDER_OPTIONS: BookingFolder[] = ['active', 'completed', 'cancelled'];
 
 export default function BookingsTab() {
-  const { t } = useTranslation();
   const theme = useTheme();
   const session = useSession();
 
@@ -68,8 +67,10 @@ export default function BookingsTab() {
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
 
+  // A talent's bookings live on their applications list (BOOKED rows);
+  // a dead-end "producers only" card here was a stored-route trap.
   if (!isProducer) {
-    return <NotProducerView />;
+    return <Redirect href={'/(tabs)/applications' as never} />;
   }
 
   return (
@@ -255,11 +256,7 @@ function BookingRow({
 
   const payLabel =
     booking.agreedPayStatus === 'PAID' && booking.agreedPayAmountEgp !== null
-      ? new Intl.NumberFormat('en-EG', {
-          style: 'currency',
-          currency: 'EGP',
-          maximumFractionDigits: 0,
-        }).format(booking.agreedPayAmountEgp)
+      ? formatEgp(booking.agreedPayAmountEgp, lang)
       : t(`projects.role.payStatus.${booking.agreedPayStatus}`, {
           defaultValue: booking.agreedPayStatus,
         });
@@ -305,35 +302,3 @@ function BookingRow({
   );
 }
 
-// =============================================================================
-// NotProducerView — quiet "this tab is for producers" placeholder.
-// =============================================================================
-function NotProducerView() {
-  const { t } = useTranslation();
-  return (
-    <ScreenShell>
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: space[6],
-        }}
-      >
-        <Stack gap={3} style={{ alignItems: 'center', maxWidth: 360 }}>
-          <Text variant="display" tone="primary" align="center">
-            {t('bookings.notProducer.title', {
-              defaultValue: 'For producers',
-            })}
-          </Text>
-          <Text variant="body" tone="secondary" align="center">
-            {t('bookings.notProducer.subtitle', {
-              defaultValue:
-                'Bookings of talent on your projects appear here once you start hiring.',
-            })}
-          </Text>
-        </Stack>
-      </View>
-    </ScreenShell>
-  );
-}

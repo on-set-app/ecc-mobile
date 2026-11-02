@@ -30,6 +30,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { formatEgp } from '@/src/lib/pay-display';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
@@ -402,11 +403,7 @@ function BookingDetailScreen() {
 
   const payLabel =
     booking.agreedPayStatus === 'PAID' && booking.agreedPayAmountEgp !== null
-      ? new Intl.NumberFormat('en-EG', {
-          style: 'currency',
-          currency: 'EGP',
-          maximumFractionDigits: 0,
-        }).format(booking.agreedPayAmountEgp)
+      ? formatEgp(booking.agreedPayAmountEgp, i18n.language === 'en' ? 'en' : 'ar')
       : t(`projects.role.payStatus.${booking.agreedPayStatus}`, {
           defaultValue: booking.agreedPayStatus,
         });

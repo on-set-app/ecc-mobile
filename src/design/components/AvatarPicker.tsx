@@ -10,10 +10,10 @@ import {
 
 import type { MediaAssetView } from '../../shared/dto/media';
 import { uploadImageOptimized } from '../../lib/upload-image';
+import { PencilGlyph, PlusGlyph } from '../icons/glyphs';
 import { useTheme } from '../theme';
 import { color } from '../tokens';
 import { Avatar, CompletenessAvatar } from './Avatar';
-import { Text } from './Text';
 
 // =============================================================================
 // AvatarPicker — tap to choose a photo from camera roll, upload it, and
@@ -117,9 +117,11 @@ export function AvatarPicker({
               },
             ]}
           >
-            <Text variant="caption" tone="onAccent" weight="700">
-              {photoUrl ? '✎' : '+'}
-            </Text>
+            {photoUrl ? (
+              <PencilGlyph color={theme.accentContrast} />
+            ) : (
+              <PlusGlyph color={theme.accentContrast} />
+            )}
           </View>
 
           {/* Loading scrim while uploading. Sits over the whole avatar so

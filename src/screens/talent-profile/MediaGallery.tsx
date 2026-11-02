@@ -188,7 +188,7 @@ export function AgeBadge({
       }}
     >
       <Text variant="caption" compact style={{ color: '#FFFFFF' }}>
-        {t('profile.gallery.ageBadge', { defaultValue: '{{count}}mo', count: months })}
+        {t('profile.gallery.ageBadge', { defaultValue: '{{count}} months old', count: months })}
       </Text>
     </View>
   );

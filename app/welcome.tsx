@@ -83,11 +83,15 @@ export default function WelcomeScreen() {
   // FlatList requires onViewableItemsChanged/viewabilityConfig to keep the
   // SAME identity across renders (invariant violation otherwise — first
   // re-render after any state change crashes the screen).
-  const onViewableRef = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-    const first = viewableItems[0];
-    if (first && typeof first.index === 'number') setIndex(first.index);
-  });
-  const viewabilityConfigRef = useRef({ itemVisiblePercentThreshold: 60 });
+  // Lazy state, not refs: same stable identity, readable during render.
+  const [onViewableItemsChanged] = useState(
+    () =>
+      ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+        const first = viewableItems[0];
+        if (first && typeof first.index === 'number') setIndex(first.index);
+      },
+  );
+  const [viewabilityConfig] = useState(() => ({ itemVisiblePercentThreshold: 60 }));
 
   // Circular next button: cycles 0 → 1 → 2 → 0. On the last slide it reads
   // "From the start" so the loop back is not a surprise.
@@ -169,8 +173,8 @@ export default function WelcomeScreen() {
             getItemLayout={(_, i) => ({ length: SCREEN_W, offset: SCREEN_W * i, index: i })}
             onScroll={onScroll}
             scrollEventThrottle={16}
-            onViewableItemsChanged={onViewableRef.current}
-            viewabilityConfig={viewabilityConfigRef.current}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={viewabilityConfig}
             renderItem={({ item, index: i }) => (
               <Slide slideKey={item.key} visual={item.visual} progress={progress} slideIndex={i} />
             )}
@@ -245,7 +249,7 @@ export default function WelcomeScreen() {
                       marginTop: space[2],
                     }}
                   >
-                    <Tag icon="🛡" label={t('welcome.kid.pill')} tone="neutral" />
+                    <Tag label={t('welcome.kid.pill')} tone="neutral" />
                     <Tag label={t('welcome.kid.soon')} tone="accent" />
                   </View>
                 }
