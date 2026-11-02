@@ -25,6 +25,7 @@ import { useTheme, type Theme } from '@/src/design/theme';
 import { radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { requestOtp, setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
+import { shouldKeepFunnelAfterVerify } from '@/src/lib/funnel-retention';
 import { safeBack } from '@/src/lib/safe-back';
 import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import type { OtpVerifyInput } from '@/src/shared/dto/auth';
@@ -154,11 +155,20 @@ export default function VerifyScreen() {
           id: 'otp-existing-account',
         });
       }
-      // Clear the pending funnel after EVERY successful verify — login,
-      // fresh signup, and signup-into-existing-account alike. A stale
-      // funnel otherwise survives in AsyncStorage and resurfaces on the
-      // next signup attempt from this device.
-      await clearFunnel();
+      // A new talent's funnel (categories, skills, stage name) is still
+      // needed by the onboarding wizard, which clears it once the profile
+      // is saved. Every other outcome clears it now, so a stale funnel
+      // never resurfaces on the next signup from this device.
+      const funnel = await getFunnel();
+      if (
+        !shouldKeepFunnelAfterVerify({
+          mode,
+          isNewAccount: pair.isNewAccount,
+          acct: funnel.acct,
+        })
+      ) {
+        await clearFunnel();
+      }
 
       // Auto-confirm role if the user picked one on the welcome screen. This
       // skips the redundant /role screen for the common path. If setRole

@@ -15,7 +15,7 @@ import { getTalentOnboarding, saveTalentOnboarding } from '@/src/store/onboardin
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import type { Gender } from '@/src/shared/enums';
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
-import { getFunnel, type FunnelState } from '@/src/store/funnel';
+import { clearFunnel, getFunnel, type FunnelState } from '@/src/store/funnel';
 import { markProfilePresent } from '@/src/store/session';
 
 // =============================================================================
@@ -202,6 +202,9 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
     setSubmitting(true);
     try {
       await createTalentProfile(parsed.data);
+      // The profile now holds the funnel's categories, skills and names —
+      // nothing reads the funnel after this point.
+      await clearFunnel();
       markProfilePresent();
       onDone();
     } catch (err) {
