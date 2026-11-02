@@ -51,6 +51,10 @@ describe('quickActionKeys', () => {
     expect(quickActionKeys(action())).toEqual(['requestTape', 'sendOffer']);
   });
 
+  it('drops the tape ask on a CLOSED project — casting has finished', () => {
+    expect(quickActionKeys(action({ castingClosed: true }))).toEqual(['sendOffer']);
+  });
+
   it('drops the tape ask while one is already outstanding', () => {
     expect(quickActionKeys(action({ hasOpenTapeRequest: true }))).toEqual(['sendOffer']);
   });

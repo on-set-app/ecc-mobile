@@ -67,7 +67,9 @@ import {
   markThreadRead,
   sendThreadMessage,
 } from '@/src/lib/messaging-client';
+import { projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
+import { getProject } from '@/src/lib/project-client';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import { formatShootWindow } from '@/src/lib/shoot-window';
 import { BookingStatuses } from '@/src/shared/enums';
@@ -297,14 +299,9 @@ function ThreadDetailScreen() {
       setMessages((prev) => [newMsg, ...prev]);
       knownIds.current.add(newMsg.id);
       setBody('');
-      if (result.sanitization && result.sanitization.detected.length > 0) {
-        // Q1 (P-31, T-23): one sentence for the whole policy. This used to
-        // be three differently-worded notices at once — toast "after the
-        // booking is accepted", inline "off-platform once booked", footer
-        // "shared automatically once a booking is confirmed" — the last of
-        // which contradicted the other two outright.
-        toast.showInfo(t('messaging.contactRedactionRule'));
-      }
+      // QA 2026-11-02: a redacted send raises no toast. The note under the
+      // newest redacted bubble says it once; toast + footnote + footer used
+      // to state the same rule three times at once.
     } catch (err) {
       toast.showServerError(
         err instanceof ApiError
@@ -317,6 +314,28 @@ function ThreadDetailScreen() {
       setSending(false);
     }
   }, [body, id, sending, t, toast]);
+
+  // Producer side: whether the project has CLOSED, so a tape ask is not
+  // offered on a call that has finished casting. Best-effort; the server
+  // refuses either way.
+  const projectIdForGate =
+    threadLoad.status === 'ready' &&
+    threadLoad.thread.counterparty.role === 'TALENT'
+      ? threadLoad.thread.context.projectId
+      : null;
+  const [castingClosed, setCastingClosed] = useState(false);
+  useEffect(() => {
+    if (!projectIdForGate) return;
+    let cancelled = false;
+    void getProject(projectIdForGate)
+      .then((project) => {
+        if (!cancelled) setCastingClosed(!projectAcceptsCastingActions(project));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [projectIdForGate]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -391,6 +410,14 @@ function ThreadDetailScreen() {
   // The only booking ever rendered as an interactive card is the one the
   // backend embedded in the thread payload — no per-message fetch.
   const liveBookingId = thread.booking?.id ?? null;
+  // The redaction note renders under the newest redacted message the viewer
+  // sent, and only there; the footer stays quiet while it is on screen.
+  const newestRedactedMineId =
+    messages.find(
+      (m) =>
+        isMine(m) &&
+        ((m._localSanitization?.detected.length ?? 0) > 0 || m.flagged),
+    )?.id ?? null;
 
   // Shared runner for the four booking mutations: guard, flag busy, call
   // the API, refetch the thread + messages on success (re-embeds the
@@ -593,6 +620,7 @@ function ThreadDetailScreen() {
               <MessageBubble
                 message={item}
                 isMine={isMine(item)}
+                showRedactionNote={item.id === newestRedactedMineId}
                 theme={theme}
                 lang={lang}
                 animateOnMount={!initialIdsRef.current.has(item.id)}
@@ -679,6 +707,7 @@ function ThreadDetailScreen() {
               conversationStatus: thread.conversationStatus,
               hasLiveBooking: !canSendOffer && thread.booking != null,
               hasOpenTapeRequest: hasOpenTapeRequest,
+              castingClosed,
             }}
             onPickReply={(text) => {
               setBody(text);
@@ -722,7 +751,7 @@ function ThreadDetailScreen() {
             after the booking WAS confirmed. Nothing is shared automatically;
             the two of them have to type. Once the booking is accepted the
             footer says the masking has lifted instead. */}
-        {!isArchived && !keyboardVisible ? (
+        {!isArchived && !keyboardVisible && (contactSharingOpen || !newestRedactedMineId) ? (
           <View style={{ paddingHorizontal: space[5], paddingBottom: space[2] }}>
             <Text variant="caption" tone="tertiary" align="center">
               {contactSharingOpen
@@ -984,12 +1013,14 @@ const SPRING_CONFIG = {
 function MessageBubble({
   message,
   isMine,
+  showRedactionNote,
   theme,
   lang,
   animateOnMount,
 }: {
   message: MessageItem;
   isMine: boolean;
+  showRedactionNote: boolean;
   theme: ReturnType<typeof useTheme>;
   lang: 'en' | 'ar';
   animateOnMount: boolean;
@@ -1155,8 +1186,7 @@ function MessageBubble({
           Naming "phone number, email" told the sender what they could see
           for themselves, and bought a second sentence that disagreed with
           the footer. */}
-      {isMine &&
-      ((message._localSanitization?.detected.length ?? 0) > 0 || message.flagged) ? (
+      {showRedactionNote ? (
         <SanitizationNote>
           {t('messaging.contactRedactionRule')}
         </SanitizationNote>
