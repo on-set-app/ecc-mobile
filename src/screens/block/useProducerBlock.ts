@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useConfirmSheet, useToast } from '@/src/design/components';
@@ -22,8 +22,22 @@ export interface ProducerBlockApi {
   requestToggle: (producerName?: string) => void;
 }
 
-export function useProducerBlock(producerId: string | undefined, enabled: boolean): ProducerBlockApi {
+export interface ProducerBlockOptions {
+  /** Fires after a block or unblock succeeds, with the new state. */
+  onChange?: (blocked: boolean) => void;
+}
+
+export function useProducerBlock(
+  producerId: string | undefined,
+  enabled: boolean,
+  options: ProducerBlockOptions = {},
+): ProducerBlockApi {
   const { t } = useTranslation();
+  // Latest callback without re-creating `run` on every render.
+  const onChangeRef = useRef(options.onChange);
+  useEffect(() => {
+    onChangeRef.current = options.onChange;
+  }, [options.onChange]);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const [blocked, setBlocked] = useState(false);
@@ -49,6 +63,7 @@ export function useProducerBlock(producerId: string | undefined, enabled: boolea
       try {
         await (next ? blockProducer(producerId) : unblockProducer(producerId));
         setBlocked(next);
+        onChangeRef.current?.(next);
         toast.showSuccess(t(next ? 'block.blockedToast' : 'block.unblockedToast'));
       } catch (err) {
         toast.showError(apiErrorCopy(err, t, { fallbackKey: 'block.errors.failed' }));

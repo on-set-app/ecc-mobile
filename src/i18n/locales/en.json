@@ -2294,9 +2294,9 @@
     "unblockCta": "Unblock",
     "thisProducer": "this producer",
     "confirmTitle": "Block {{name}}?",
-    "confirmBody": "They won't find you in search or be able to invite you to their calls. They aren't told you blocked them. You can unblock them any time.",
+    "confirmBody": "They won't find you in search or be able to invite you to their calls, and your chats with them close. They aren't told you blocked them. You can unblock them any time, and the chats reopen.",
     "unblockTitle": "Unblock {{name}}?",
-    "unblockBody": "They'll be able to find you in search and invite you again.",
+    "unblockBody": "They'll be able to find you in search and invite you again, and your chats with them reopen.",
     "blockedToast": "Blocked.",
     "unblockedToast": "Unblocked.",
     "errors": {

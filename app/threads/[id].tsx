@@ -119,6 +119,8 @@ const MESSAGE_PAGE_SIZE = 50;
 /** 403 on send: one side blocked the other, so the thread is closed. */
 const THREAD_BLOCKED_CODE = 'THREAD_BLOCKED';
 
+/** Delay before the second reload after an unblock (see useProducerBlock). */
+const UNBLOCK_REOPEN_REFRESH_MS = 1200;
 type ThreadLoad =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -147,7 +149,38 @@ function ThreadDetailScreen() {
     threadLoad.status === 'ready' && threadLoad.thread.counterparty.role === 'PRODUCER'
       ? threadLoad.thread.counterparty.profileId
       : undefined;
-  const producerBlock = useProducerBlock(blockableProducerId, blockableProducerId !== undefined);
+  // N-3: a block closes the conversation and an unblock reopens it on the
+  // server. Lock the composer the moment the block lands, then reload so
+  // the lock bar (or the reopened thread) carries the server's state.
+  // The server reopens threads just after it answers the unblock, so a
+  // second reload a moment later picks up the reopened state.
+  const loadInitialRef = useRef<() => Promise<void>>(async () => undefined);
+  const reopenRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (reopenRefreshTimer.current) clearTimeout(reopenRefreshTimer.current);
+    },
+    [],
+  );
+  const producerBlock = useProducerBlock(blockableProducerId, blockableProducerId !== undefined, {
+    onChange: (nowBlocked) => {
+      if (nowBlocked) {
+        setThreadLoad((prev) =>
+          prev.status === 'ready'
+            ? { ...prev, thread: { ...prev.thread, state: 'CLOSED' as const } }
+            : prev,
+        );
+      }
+      void loadInitialRef.current();
+      if (!nowBlocked) {
+        if (reopenRefreshTimer.current) clearTimeout(reopenRefreshTimer.current);
+        reopenRefreshTimer.current = setTimeout(
+          () => void loadInitialRef.current(),
+          UNBLOCK_REOPEN_REFRESH_MS,
+        );
+      }
+    },
+  });
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -220,6 +253,9 @@ function ThreadDetailScreen() {
     }
   }, [errorAudience, id, t]);
 
+  useEffect(() => {
+    loadInitialRef.current = loadInitial;
+  }, [loadInitial]);
   const pollNewMessages = useCallback(async () => {
     if (!id) return;
     try {
@@ -435,6 +471,7 @@ function ThreadDetailScreen() {
   // (one bar, one copy — never both).
   const isArchived =
     thread.conversationStatus === 'ARCHIVED' ||
+    producerBlock.blocked ||
     thread.state === 'CLOSED' ||
     thread.closedAt != null;
   // The only booking ever rendered as an interactive card is the one the
