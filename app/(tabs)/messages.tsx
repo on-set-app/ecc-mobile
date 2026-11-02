@@ -486,7 +486,7 @@ function ThreadRow({
                 variant="h3"
                 tone="primary"
                 weight={isUnread ? '700' : '400'}
-                numberOfLines={1}
+                numberOfLines={2}
                 style={{ flex: 1 }}
               >
                 {isolate(thread.counterparty.displayName)}
@@ -501,25 +501,32 @@ function ThreadRow({
                   {stampText}
                 </Text>
               ) : null}
-              {thread.counterparty.verified ? (
-                <Tag
-                  label={t('explore.verified', { defaultValue: 'Verified' })}
-                  tone="success"
-                  size="sm"
-                />
-              ) : null}
-              {/* Defensive: older cached payloads may predate
-                  conversationStatus — render no tag rather than guess. */}
-              {thread.conversationStatus ? (
-                <Tag
-                  label={t(`messaging.status.${thread.conversationStatus}`, {
-                    defaultValue: STATUS_LABEL_FALLBACK[thread.conversationStatus],
-                  })}
-                  tone={STATUS_TONE[thread.conversationStatus]}
-                  size="sm"
-                />
-              ) : null}
             </View>
+            {/* Tags on their own wrapping row: sharing the name's line, they
+                squeezed the counterpart's name to nothing at 320 pt or with
+                large text (QA 2026-11-02). */}
+            {thread.counterparty.verified || thread.conversationStatus ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
+                {thread.counterparty.verified ? (
+                  <Tag
+                    label={t('explore.verified', { defaultValue: 'Verified' })}
+                    tone="success"
+                    size="sm"
+                  />
+                ) : null}
+                {/* Defensive: older cached payloads may predate
+                    conversationStatus — render no tag rather than guess. */}
+                {thread.conversationStatus ? (
+                  <Tag
+                    label={t(`messaging.status.${thread.conversationStatus}`, {
+                      defaultValue: STATUS_LABEL_FALLBACK[thread.conversationStatus],
+                    })}
+                    tone={STATUS_TONE[thread.conversationStatus]}
+                    size="sm"
+                  />
+                ) : null}
+              </View>
+            ) : null}
             <Text
               variant="caption"
               tone="tertiary"
