@@ -1627,7 +1627,9 @@
       "sendFailed": "Could not send the invitation.",
       "rolesLoad": "Could not load your roles.",
       "declineFailed": "Could not decline the invitation."
-    }
+    },
+    "invitedTag": "Invited",
+    "genderMismatch": "Role written for another gender"
   },
   "tape": {
     "sectionTitle": "Self-tape",

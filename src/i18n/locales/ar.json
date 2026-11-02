@@ -1716,7 +1716,9 @@
       "sendFailed": "تعذّر إرسال الدعوة.",
       "rolesLoad": "تعذّر تحميل أدوارك.",
       "declineFailed": "تعذّر رفض الدعوة."
-    }
+    },
+    "invitedTag": "اتبعتله دعوة",
+    "genderMismatch": "الدور مكتوب لنوع تاني"
   },
   "tape": {
     "sectionTitle": "سيلف تيب",

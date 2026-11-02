@@ -190,6 +190,7 @@ function TalentPublicProfileScreen() {
           visible={inviteOpen}
           talentId={id}
           talentName={load.data.displayName}
+          talentGender={talentGenderOf(load.data)}
           onClose={() => setInviteOpen(false)}
         />
       ) : null}
@@ -258,6 +259,12 @@ function ShareGlyph() {
       <Line x1={8.6} y1={13.5} x2={15.4} y2={17.4} stroke="#FFFFFF" strokeWidth={2} />
     </Svg>
   );
+}
+
+/** The public profile does not carry gender yet; read it if it ever does. */
+function talentGenderOf(profile: unknown): string | null {
+  const value = (profile as { gender?: unknown }).gender;
+  return typeof value === 'string' ? value : null;
 }
 
 export default withAuthRoute(TalentPublicProfileScreen);
