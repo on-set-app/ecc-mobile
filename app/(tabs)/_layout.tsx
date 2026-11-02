@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
@@ -11,10 +12,13 @@ import { useSession } from '@/src/store/session';
 
 const TAB_LABEL_SIZE = 11;
 const TAB_LABEL_LINE_HEIGHT = 16;
+const TAB_BAR_CONTENT_HEIGHT = 58;
+const TAB_BAR_VERTICAL_PADDING = 4;
 
 export default function TabLayout() {
   const theme = useTheme();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const session = useSession();
   // Q2.5 (T-11): the tab shell is the widest authed surface in the app, so
   // the guard sits on the layout rather than on five screens. A signed-out
@@ -46,10 +50,17 @@ export default function TabLayout() {
         },
         // Flat opaque bar: surface bg + opaque 1px top hairline. No blur,
         // no translucency, no floating/absolute positioning.
+        // Explicit height: the default 49 pt bar has no room for a 24 pt
+        // icon plus an 11/16 Cairo label, which clipped the label's lower
+        // half. The safe-area inset is added back because setting a height
+        // replaces the navigator's own inset handling.
         tabBarStyle: {
           backgroundColor: theme.surface,
           borderTopWidth: 1,
           borderTopColor: theme.border,
+          height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
+          paddingTop: TAB_BAR_VERTICAL_PADDING,
+          paddingBottom: insets.bottom + TAB_BAR_VERTICAL_PADDING,
         },
       }}
     >
