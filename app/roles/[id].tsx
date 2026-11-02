@@ -38,6 +38,7 @@ import {
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
+import { redactedFields } from '@/src/lib/redaction-notice';
 import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
@@ -243,15 +244,21 @@ function RoleDetailScreen() {
     if (!id || submitting) return;
     setSubmitting(true);
     try {
-      await applyToRole(id, {
-        note: note.trim() || undefined,
+      const sentNote = note.trim() || undefined;
+      const application = await applyToRole(id, {
+        note: sentNote,
         selectedMediaIds: [],
       });
       setSheetOpen(false);
       setNote('');
       // T-20: applying used to drop the talent on /applications with no
       // acknowledgement at all, which reads as a screen that lost the tap.
-      toast.showSuccess(t('applications.applySuccess'));
+      // A note whose contact details were hidden says so (QA 2026-11-02).
+      if (redactedFields({ note: sentNote }, { note: application.note }).length > 0) {
+        toast.showInfo(t('applications.applySuccessRedacted'));
+      } else {
+        toast.showSuccess(t('applications.applySuccess'));
+      }
       // Route to "my applications" so talent sees their newly-submitted app.
       router.replace('/(tabs)/applications' as never);
     } catch (err) {

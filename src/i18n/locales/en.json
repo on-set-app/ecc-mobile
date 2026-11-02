@@ -531,7 +531,8 @@
         "X": "X",
         "IMDB": "IMDb",
         "WEBSITE": "Website"
-      }
+      },
+      "hiddenUntilBooking": "Producers see your social links and contact details only after they've booked you and you accepted."
     },
     "showDetails": "Show details",
     "hideDetails": "Hide details",
@@ -605,8 +606,8 @@
     },
     "external": {
       "title": "External work",
-      "sub": "Links you add yourself — the On-Set entries above are platform-verified",
-      "subEdit": "Work you add yourself — not verified by On-Set. Entries here save as soon as you add them.",
+      "sub": "Links you add yourself — the ON-SET entries above are platform-verified",
+      "subEdit": "Work you add yourself — not verified by ON-SET. Entries here save as soon as you add them.",
       "add": "+ Add external work",
       "client": "Client",
       "field": {
@@ -659,7 +660,8 @@
         "display_name": "You're missing your display name — complete profiles appear first"
       },
       "generic": "Complete your profile — complete profiles appear first"
-    }
+    },
+    "redactedOnSave": "Saved. We hid the phone numbers, emails or handles you wrote — producers see contact details only once a booking is accepted."
   },
   "producerWizard": {
     "role": {
@@ -1272,7 +1274,8 @@
       "ageBelow": "The producer wrote this role for ages {{bound}} and up. You're {{age}}.",
       "ageAbove": "The producer wrote this role for ages up to {{bound}}. You're {{age}}.",
       "applyAnyway": "Apply anyway"
-    }
+    },
+    "applySuccessRedacted": "Applied. We hid the contact details in your note — they're shared once a booking is accepted."
   },
   "bookings": {
     "tabTitle": "Bookings",
@@ -1997,14 +2000,14 @@
     }
   },
   "trust": {
-    "ladder": "{{n}} of {{max}} verified",
+    "ladder": "Verification: {{n}} of {{max}} steps",
     "cardTitle": "What we checked",
     "licence": "Film Syndicate licence #{{number}}",
     "checkedOn": "Checked {{date}}",
     "projects_one": "{{count}} published project",
     "projects_other": "{{count}} published projects",
     "paidOnTime": "{{pct}}% paid on time",
-    "paidOnTimeDisclaimer": "Reported by talent after completed bookings. We can't see payments ourselves, so this isn't verified by On-Set.",
+    "paidOnTimeDisclaimer": "Reported by talent after completed bookings. We can't see payments ourselves, so this isn't verified by ON-SET.",
     "ladderA11y": "Verification progress: {{n}} of {{max}} steps done. Opens verification."
   },
   "paidAttestation": {
