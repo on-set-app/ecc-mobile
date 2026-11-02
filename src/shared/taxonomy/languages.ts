@@ -31,11 +31,34 @@ const LANGUAGE_AR: Record<TalentLanguage, string> = {
   Chinese: 'الصيني',
 };
 
+/** ISO 639-1 codes some older rows carry instead of the name. */
+const LANGUAGE_BY_CODE: Record<string, TalentLanguage> = {
+  ar: 'Arabic',
+  en: 'English',
+  fr: 'French',
+  de: 'German',
+  it: 'Italian',
+  es: 'Spanish',
+  tr: 'Turkish',
+  ru: 'Russian',
+  zh: 'Chinese',
+};
+
 export function isTalentLanguage(value: string): value is TalentLanguage {
   return (TALENT_LANGUAGES as readonly string[]).includes(value);
 }
 
+/** The canonical name for a stored value: a name in any case, or a code. */
+export function canonicalLanguage(value: string): TalentLanguage | null {
+  const trimmed = value.trim();
+  const byCode = LANGUAGE_BY_CODE[trimmed.toLowerCase()];
+  if (byCode) return byCode;
+  const byName = TALENT_LANGUAGES.find((l) => l.toLowerCase() === trimmed.toLowerCase());
+  return byName ?? null;
+}
+
 export function languageLabel(value: string, lang: 'ar' | 'en'): string {
-  if (lang === 'ar' && isTalentLanguage(value)) return LANGUAGE_AR[value];
-  return value;
+  const canonical = canonicalLanguage(value);
+  if (!canonical) return value;
+  return lang === 'ar' ? LANGUAGE_AR[canonical] : canonical;
 }

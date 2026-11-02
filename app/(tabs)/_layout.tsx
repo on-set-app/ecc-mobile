@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { Text as RNText } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HapticTab } from '@/components/haptic-tab';
@@ -40,14 +41,26 @@ export default function TabLayout() {
         // ON-SET: labeled tabs — a small caption under each icon names the
         // destination. Active state is the violet accent tint on both.
         tabBarShowLabel: true,
-        tabBarLabelStyle: {
-          // 11pt is the HIG floor. Cairo's ascenders and Arabic marks need a
-          // line box ~1.45× the size, or the label is clipped top and bottom.
-          fontSize: TAB_LABEL_SIZE,
-          lineHeight: TAB_LABEL_LINE_HEIGHT,
-          fontWeight: '600',
-          fontFamily: cairoFontByWeight['600'],
-        },
+        // Own label element: the navigator's label box was sized to the
+        // font size (11 px tall for a 16 px line), which clipped Cairo's
+        // ascenders and Arabic marks whatever lineHeight was set.
+        // 11 pt is the HIG floor.
+        tabBarLabel: ({ color, children }) => (
+          <RNText
+            numberOfLines={1}
+            allowFontScaling={false}
+            style={{
+              color,
+              fontSize: TAB_LABEL_SIZE,
+              lineHeight: TAB_LABEL_LINE_HEIGHT,
+              minHeight: TAB_LABEL_LINE_HEIGHT,
+              fontFamily: cairoFontByWeight['600'],
+              textAlign: 'center',
+            }}
+          >
+            {children}
+          </RNText>
+        ),
         // Flat opaque bar: surface bg + opaque 1px top hairline. No blur,
         // no translucency, no floating/absolute positioning.
         // Explicit height: the default 49 pt bar has no room for a 24 pt

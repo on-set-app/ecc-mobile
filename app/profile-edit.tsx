@@ -64,7 +64,11 @@ import {
 } from '@/src/shared/enums';
 import { GenderValues, type Gender } from '@/src/shared/enums';
 import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
-import { languageLabel, TALENT_LANGUAGES } from '@/src/shared/taxonomy/languages';
+import {
+  canonicalLanguage,
+  languageLabel,
+  TALENT_LANGUAGES,
+} from '@/src/shared/taxonomy/languages';
 import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
 import { redactedFields } from '@/src/lib/redaction-notice';
 import { clearSession } from '@/src/store/session';
@@ -116,7 +120,10 @@ function fromProfile(p: TalentPublicView): FormState {
     dialects: [...p.dialects],
     governorate: p.governorate,
     weightKg: p.weightKg !== null ? String(p.weightKg) : '',
-    languages: [...p.languages],
+    // Older rows carry codes ('ar') or odd casing; edit the canonical names.
+    languages: [
+      ...new Set(p.languages.map((l) => canonicalLanguage(l) ?? l)),
+    ],
     gender: p.gender ?? null,
     photoUrl: p.primaryPhotoUrl,
     socialRaw,
