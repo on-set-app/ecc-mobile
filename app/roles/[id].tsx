@@ -39,7 +39,7 @@ import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
 import { redactedFields } from '@/src/lib/redaction-notice';
-import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
+import { deadlineStateOf, hasShootEnded, visibleMatchTier } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { APPLICATION_ERROR_CODES } from '@/src/lib/application-error-codes';
@@ -355,7 +355,9 @@ function RoleDetailScreen() {
 
   const { role } = load;
   const project = role.project;
-  const matchTier = matchTierOf(role.matchPct);
+  const matchTier = visibleMatchTier(role.matchPct, {
+    genderMismatch: mismatches.some((m) => m.kind === 'gender'),
+  });
   const deadline = deadlineStateOf(project.applyDeadline);
   // Q1 (T-18): the discovery endpoint's "open" filter is `closedAt: null`
   // and nothing else, so a call whose shoot finished in June is still

@@ -34,6 +34,21 @@ export function matchTierOf(matchPct: number | null | undefined): MatchTier {
   return 'NONE';
 }
 
+/**
+ * The match chip a talent actually sees (N-12). A role written for another
+ * gender never gets a positive badge next to its mismatch warning: "Good
+ * match" beside "This role asks for something else" contradicts itself.
+ * Gender is advisory, so the role stays visible and appliable; only the
+ * praise goes.
+ */
+export function visibleMatchTier(
+  matchPct: number | null | undefined,
+  fit: { readonly genderMismatch: boolean },
+): MatchTier {
+  if (fit.genderMismatch) return 'NONE';
+  return matchTierOf(matchPct);
+}
+
 export interface DeadlineState {
   /** Whole days remaining; 0 means "closes today". Negative means past. */
   readonly days: number;

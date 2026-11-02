@@ -1,4 +1,5 @@
-import { deadlineStateOf, hasShootEnded, matchTierOf } from './discover-chips';
+import { MATCH_TIER_GOOD, MATCH_TIER_STRONG } from '../shared/constants/discovery';
+import { deadlineStateOf, hasShootEnded, matchTierOf, visibleMatchTier } from './discover-chips';
 
 describe('matchTierOf', () => {
   it('renders nothing below the good threshold', () => {
@@ -93,5 +94,18 @@ describe('hasShootEnded', () => {
 
   it('does not end a future shoot', () => {
     expect(hasShootEnded('2026-11-18T00:00:00.000Z', now)).toBe(false);
+  });
+});
+
+describe('visibleMatchTier', () => {
+  it('shows no positive badge when the role is written for another gender', () => {
+    expect(visibleMatchTier(MATCH_TIER_GOOD, { genderMismatch: true })).toBe('NONE');
+    expect(visibleMatchTier(MATCH_TIER_STRONG, { genderMismatch: true })).toBe('NONE');
+  });
+
+  it('keeps the tier when the gender fits or is unknown', () => {
+    expect(visibleMatchTier(MATCH_TIER_GOOD, { genderMismatch: false })).toBe('GOOD');
+    expect(visibleMatchTier(MATCH_TIER_STRONG, { genderMismatch: false })).toBe('STRONG');
+    expect(visibleMatchTier(null, { genderMismatch: false })).toBe('NONE');
   });
 });
