@@ -1078,7 +1078,7 @@
       "add": "Add a cover",
       "replace": "Replace cover",
       "remove": "Remove",
-      "lockedHint": "The cover is locked once a project goes for review — it was approved with this image. Ask support if it has to change.",
+      "lockedHint": "The cover can't change while the call is in review or closed.",
       "uploadFailed": "Couldn't upload that image. Try again.",
       "removeFailed": "Couldn't remove the cover. Try again.",
       "liveConfirmBody": "Changing or removing the cover sends the call back to review. The whole call is hidden from talent until a moderator approves it again — usually within a few hours."
