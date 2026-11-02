@@ -26,9 +26,20 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { parseCloseBlockers, unnamedBlockerCount } from '@/src/lib/close-blockers';
+import { listProducerBookings } from '@/src/lib/booking-client';
+import {
+  blockersFromBookings,
+  parseCloseBlockers,
+  unnamedBlockerCount,
+  type CloseBlockers,
+} from '@/src/lib/close-blockers';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
+import {
+  producerVerificationState,
+  type ProducerVerificationState,
+} from '@/src/lib/producer-verification-state';
+import { listOwnVerifications } from '@/src/lib/verification-client';
 import {
   closeProject,
   listOwnProjects,
@@ -65,6 +76,9 @@ type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; projects: ProjectView[] };
+
+/** One page of live bookings is enough to name the blockers (server max 50). */
+const CLOSE_PRECHECK_LIMIT = 50;
 
 export default function ProjectsTab() {
   const theme = useTheme();
@@ -174,7 +188,7 @@ function ProjectsList({
   // separate from `load` — a failure to fetch it must not block the list,
   // and `null` (still loading / unknown) intentionally renders no banner
   // rather than flashing an incorrect "verify" prompt.
-  const [verified, setVerified] = useState<boolean | null>(null);
+  const [verification, setVerification] = useState<ProducerVerificationState | null>(null);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -182,14 +196,21 @@ function ProjectsList({
       // Counts are decoration on a list that must render without them. The
       // list is awaited; the stats settle alongside and a failure there
       // leaves the cards countless rather than taking the screen down.
-      const [projects, statRows, profile] = await Promise.all([
+      const [projects, statRows, profile, verifications] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
         getOwnProducerProfile().catch(() => null),
+        listOwnVerifications().catch(() => null),
       ]);
       setLoad({ status: 'ready', projects });
       if (statRows) setStats(indexStats(statRows));
-      if (profile) setVerified(profile.verified);
+      // If the verification list fails, show no banner rather than risk
+      // inviting a second submission over a pending one.
+      if (profile && verifications) {
+        setVerification(producerVerificationState(profile.verified, verifications));
+      } else if (profile?.verified) {
+        setVerification('verified');
+      }
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -219,8 +240,47 @@ function ProjectsList({
   // Close is a two-step: confirm, then handle the server's refusal by NAMING
   // the bookings in the way. A bare "couldn't close" would leave the producer
   // guessing which of a dozen bookings to deal with.
+  const showCloseBlocked = useCallback(
+    (blockers: CloseBlockers) => {
+      const extra = unnamedBlockerCount(blockers);
+      const lines = blockers.named.map((b) =>
+        t('projects.close.blockerLine', {
+          talent: isolate(b.talentDisplayName),
+          role: isolate(b.roleTitle),
+        }),
+      );
+      if (extra > 0) {
+        lines.push(t('projects.close.blockerMore', { count: extra }));
+      }
+      confirmSheet.show({
+        title: t('projects.close.blockedTitle', { count: blockers.total }),
+        message: `${t('projects.close.blockedBody')}\n\n${lines.join('\n')}`,
+        actions: [{ label: t('common.ok'), variant: 'secondary' }],
+      });
+    },
+    [confirmSheet, t],
+  );
+
   const onClose = useCallback(
-    (project: ProjectView) => {
+    async (project: ProjectView) => {
+      // QA 2026-11-02: name the live bookings BEFORE asking "are you sure?",
+      // instead of confirming an action that was always going to fail. A
+      // failed pre-check just falls through to the confirm; the server's
+      // 409 still names the blockers then.
+      try {
+        const active = await listProducerBookings({
+          folder: 'active',
+          projectId: project.id,
+          limit: CLOSE_PRECHECK_LIMIT,
+        });
+        const blockers = blockersFromBookings(active.items);
+        if (blockers) {
+          showCloseBlocked(blockers);
+          return;
+        }
+      } catch {
+        // Fall through to the confirm.
+      }
       confirmSheet.show({
         title: t('projects.close.confirmTitle'),
         message: t('projects.close.confirmBody', { title: isolate(project.title) }),
@@ -241,21 +301,7 @@ function ProjectsList({
               } catch (err) {
                 const blockers = parseCloseBlockers(err);
                 if (blockers) {
-                  const extra = unnamedBlockerCount(blockers);
-                  const lines = blockers.named.map((b) =>
-                    t('projects.close.blockerLine', {
-                      talent: b.talentDisplayName,
-                      role: b.roleTitle,
-                    }),
-                  );
-                  if (extra > 0) {
-                    lines.push(t('projects.close.blockerMore', { count: extra }));
-                  }
-                  confirmSheet.show({
-                    title: t('projects.close.blockedTitle', { count: blockers.total }),
-                    message: `${t('projects.close.blockedBody')}\n\n${lines.join('\n')}`,
-                    actions: [{ label: t('common.ok'), variant: 'secondary' }],
-                  });
+                  showCloseBlocked(blockers);
                 } else {
                   toast.showError(
                     err instanceof ApiError ? err.message : t('common.errorGeneric'),
@@ -269,7 +315,7 @@ function ProjectsList({
         ],
       });
     },
-    [confirmSheet, refresh, t, toast],
+    [confirmSheet, refresh, showCloseBlocked, t, toast],
   );
 
   if (load.status === 'loading') {
@@ -331,9 +377,10 @@ function ProjectsList({
         {/* Q2.2 (P-17): say up front that verification gates publishing,
             before a producer walks the whole wizard and gets refused at
             Submit. Only rendered once we know for sure the account is
-            unverified (verified === false), never during the initial
+            unverified with nothing pending, never during the initial
             fetch. */}
-        {verified === false ? <VerifyBanner onPress={onVerify} /> : null}
+        {verification === 'none' ? <VerifyBanner onPress={onVerify} /> : null}
+        {verification === 'pending' ? <VerifyPendingBanner /> : null}
 
         {load.projects.length === 0 ? (
           <EmptyState onCreate={onCreate} />
@@ -358,7 +405,7 @@ function ProjectsList({
                     <ProjectListItem
                       project={p}
                       counters={toCardCounters(statsByProjectId(stats, p.id))}
-                      onClose={isClosable(p) ? () => onClose(p) : undefined}
+                      onClose={isClosable(p) ? () => void onClose(p) : undefined}
                       closing={closingId === p.id}
                     />
                   </Pressable>
@@ -400,6 +447,24 @@ function VerifyBanner({ onPress }: { onPress: () => void }) {
         </Stack>
       </Surface>
     </Pressable>
+  );
+}
+
+// A submitted verification waiting for an admin: nothing to tap, just the
+// state, so the producer is not sent to submit a second one (QA 2026-11-02).
+function VerifyPendingBanner() {
+  const { t } = useTranslation();
+  return (
+    <Surface padding={4} radiusKey="lg" variant="outlined">
+      <Stack gap={1}>
+        <Text variant="body" tone="primary" weight="600">
+          {t('projects.verifyBanner.pendingTitle')}
+        </Text>
+        <Text variant="caption" tone="secondary">
+          {t('projects.verifyBanner.pendingBody')}
+        </Text>
+      </Stack>
+    </Surface>
   );
 }
 

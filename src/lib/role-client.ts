@@ -29,3 +29,15 @@ export function deleteRole(roleId: string): Promise<void> {
     { method: 'DELETE' },
   );
 }
+
+/**
+ * Stop a role taking applications without deleting its history.
+ * Needs backend `POST /v1/roles/:id/close` (QA 2026-11-02; not yet built —
+ * see the mobile-producer report).
+ */
+export function closeRole(roleId: string): Promise<RoleView> {
+  return apiRequest<RoleView>(
+    `/roles/${encodeURIComponent(roleId)}/close`,
+    { method: 'POST' },
+  );
+}

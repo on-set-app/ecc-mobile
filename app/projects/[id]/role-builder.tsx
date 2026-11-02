@@ -27,7 +27,10 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
-import { roleSaveErrorKind } from '@/src/lib/role-error-codes';
+import { ROLE_ERROR_CODES, roleSaveErrorKind } from '@/src/lib/role-error-codes';
+import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
+import { roleEditNeedsReview, type RoleReviewedFields } from '@/src/lib/live-edit-review';
+import { adultRoleAgeBelowFloor } from '@/src/lib/role-age-rule';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -147,16 +150,12 @@ type FieldErrors = Partial<Record<keyof FormState | 'general', string>>;
 
 /**
  * Statuses whose roles the server still lets a producer touch. PUBLISHED is
- * in the list on purpose (decision G: adding a role to a live call does not
- * send it back to review); PENDING_REVIEW and CLOSED are not.
+ * in the list on purpose: a live call's roles can be added and edited, and
+ * the reviewed changes send it back to review (QA 2026-11-02, see
+ * live-edit-review.ts); PENDING_REVIEW and CLOSED are not.
  */
 const ROLE_EDITABLE_STATUSES: readonly string[] = ['DRAFT', 'REJECTED', 'PUBLISHED'];
 
-/** The two fields an admin approved: changing either on a live call re-reviews it. */
-interface ReviewedText {
-  title: string;
-  description: string;
-}
 
 function RoleBuilderScreen() {
   const { t, i18n } = useTranslation();
@@ -181,7 +180,8 @@ function RoleBuilderScreen() {
   // or description change sends the call back to review (same rule as the
   // project's own text, P-44). Kept so the screen can warn before it saves.
   const [projectStatus, setProjectStatus] = useState<ProjectStatus | null>(null);
-  const [reviewedText, setReviewedText] = useState<ReviewedText | null>(null);
+  // The reviewed fields as the admin approved them; null for a new role.
+  const [reviewedRole, setReviewedRole] = useState<RoleReviewedFields | null>(null);
   const isLive = projectStatus === 'PUBLISHED';
 
   // Load existing role on edit mode (find within the project's roles array).
@@ -207,7 +207,15 @@ function RoleBuilderScreen() {
           return;
         }
         setForm(roleViewToForm(role));
-        setReviewedText({ title: role.title.trim(), description: role.description.trim() });
+        setReviewedRole({
+          title: role.title,
+          description: role.description,
+          gender: role.gender,
+          ageMin: role.ageMin,
+          ageMax: role.ageMax,
+          payStatus: role.payStatus,
+          payAmountEgp: role.payAmountEgp,
+        });
       }
       seededRef.current = true;
     } catch (err) {
@@ -306,6 +314,9 @@ function RoleBuilderScreen() {
       errors.ageMin = t('projects.role.errors.ageRange');
       errors.ageMax = t('projects.role.errors.ageRange');
     }
+    if (!errors.ageMin && adultRoleAgeBelowFloor(form.ageGroup, ageMin, ageMax)) {
+      errors.ageMin = t('projects.role.errors.adultAgeFloor');
+    }
     if (form.description.trim().length < 10 || form.description.trim().length > 5000) {
       errors.description = t('projects.role.errors.description');
     }
@@ -367,18 +378,26 @@ function RoleBuilderScreen() {
       return;
     }
 
-    // A title or description change on a live call goes back to review —
-    // say so before saving, the way the project's own live edit does.
-    const textChanged =
+    // On a live call, adding a role or changing its title, description,
+    // pay, gender or age sends the whole call back to review, and talent
+    // cannot see it until it is approved. Warn before saving.
+    const needsReview =
       isLive &&
-      isEdit &&
-      reviewedText !== null &&
-      (built.patch.title !== reviewedText.title ||
-        built.patch.description !== reviewedText.description);
-    if (textChanged) {
+      roleEditNeedsReview(isEdit ? reviewedRole : null, {
+        title: built.patch.title,
+        description: built.patch.description,
+        gender: built.patch.gender,
+        ageMin: built.patch.ageMin ?? null,
+        ageMax: built.patch.ageMax ?? null,
+        payStatus: built.patch.payStatus,
+        payAmountEgp: built.patch.payAmountEgp ?? null,
+      });
+    if (needsReview) {
       confirmSheet.show({
         title: t('projects.role.liveEdit.confirmTitle'),
-        message: t('projects.role.liveEdit.confirmBody'),
+        message: t(
+          isEdit ? 'projects.role.liveEdit.confirmBody' : 'projects.role.liveEdit.confirmBodyAdd',
+        ),
         actions: [
           {
             label: t('projects.role.liveEdit.confirmCta'),
@@ -437,13 +456,18 @@ function RoleBuilderScreen() {
           toast.showServerError(
             t('projects.role.errors.crossState', { detail: err.message }),
           );
+        } else if (err.code === ROLE_ERROR_CODES.AgeBelowAdult) {
+          setFieldErrors((prev) => ({ ...prev, ageMin: t('projects.role.errors.adultAgeFloor') }));
+          toast.showError(t('projects.role.errors.adultAgeFloor'));
         } else if (err.status === 400) {
-          // Server-side Zod echo — also persistent (saving failed).
-          toast.showServerError(err.message);
+          // Server-side Zod echo, translated (never the raw English).
+          const lines = projectSaveErrorMessages(err, t);
+          if (lines && lines.length > 0) toast.showErrors(lines);
+          else toast.showError(t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate'));
         } else if (err.status === 404) {
           toast.showError(t('projects.role.errors.notFound'), { id: 'role-not-found' });
         } else {
-          toast.showServerError(err.message);
+          toast.showError(t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate'));
         }
       } else {
         toast.showError(
@@ -518,7 +542,7 @@ function RoleBuilderScreen() {
           <Stack gap={5}>
             {/* SECTION 1 — basics ----------------------------------------- */}
             <SectionHeader label={t('projects.role.section.basics')} />
-            {isLive && isEdit ? (
+            {isLive ? (
               <Text variant="caption" tone="tertiary">
                 {t('projects.role.liveEdit.note')}
               </Text>

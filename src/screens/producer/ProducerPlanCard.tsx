@@ -3,7 +3,14 @@ import { View } from 'react-native';
 
 import { Stack, Surface, Tag, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
+import { formatEgp } from '@/src/lib/pay-display';
 import type { ProducerPlanView } from '@/src/shared/dto/producer';
+
+/**
+ * Features the product has decided against (no team accounts), dropped even
+ * if the server still lists them — a preview must not promise them.
+ */
+const RETIRED_FEATURE_KEYS: ReadonlySet<string> = new Set(['teamSeats']);
 
 // =============================================================================
 // ProducerPlanCard — a preview, not a checkout.
@@ -22,7 +29,8 @@ export interface ProducerPlanCardProps {
 }
 
 export function ProducerPlanCard({ plan }: ProducerPlanCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   if (!plan) return null;
 
   return (
@@ -49,11 +57,13 @@ export function ProducerPlanCard({ plan }: ProducerPlanCardProps) {
         <Text variant="body" tone={plan.priceEgpPerMonth === null ? 'tertiary' : 'primary'}>
           {plan.priceEgpPerMonth === null
             ? t('profile.producer.plan.priceUnset')
-            : t('profile.producer.plan.price', { amount: plan.priceEgpPerMonth })}
+            : t('profile.producer.plan.price', {
+                amount: formatEgp(plan.priceEgpPerMonth, lang),
+              })}
         </Text>
 
         <Stack gap={2}>
-          {plan.featureKeys.map((key) => (
+          {plan.featureKeys.filter((key) => !RETIRED_FEATURE_KEYS.has(key)).map((key) => (
             <Text key={key} variant="label" tone="secondary">
               {/* Unknown keys render as themselves rather than a key path —
                   a server that ships a new feature before the client knows

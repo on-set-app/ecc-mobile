@@ -12,6 +12,7 @@ import {
   ProgressBar,
   Stack,
   Text,
+  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -24,6 +25,8 @@ import {
   PROJECT_ERROR_CODES,
   updateProject,
 } from '@/src/lib/project-client';
+import { projectEditNeedsReview, type ProjectReviewedFields } from '@/src/lib/live-edit-review';
+import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -92,7 +95,11 @@ function NewProjectScreen() {
   // Whether this project was live when the form opened — the difference
   // between "your call went back to review" and "your draft saved".
   const [wasPublished, setWasPublished] = useState(false);
+  // The live call's reviewed fields as approved, to warn before a save that
+  // would send it back to review.
+  const [approved, setApproved] = useState<ProjectReviewedFields | null>(null);
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   useEffect(() => {
     if (!editingId) return;
@@ -102,6 +109,13 @@ function NewProjectScreen() {
         const project = await getProject(editingId);
         if (cancelled) return;
         setWasPublished(project.status === 'PUBLISHED');
+        setApproved({
+          title: project.title,
+          description: project.description,
+          type: project.type,
+          city: project.city,
+          governorate: project.governorate,
+        });
         setForm({
           title: project.title,
           type: project.type,
@@ -113,7 +127,13 @@ function NewProjectScreen() {
           governorate: isEgyptGovernorate(project.governorate)
             ? project.governorate
             : null,
-          city: project.city,
+          // Same for a city typed before cities became a picker: the server
+          // now refuses anything outside the governorate's list.
+          city:
+            isEgyptGovernorate(project.governorate) &&
+            MajorCities[project.governorate].includes(project.city)
+              ? project.city
+              : null,
         });
         // A city outside the popular four means the chip row has to be
         // expanded or the producer's own governorate is invisible.
@@ -162,10 +182,32 @@ function NewProjectScreen() {
       return;
     }
     if (!parsed.success) return; // for tsc — guarded above
+    const data = parsed.data;
+    // A live call whose title, description or location changes is hidden
+    // from talent until a moderator approves it again. Say so first.
+    if (editingId && wasPublished && approved && projectEditNeedsReview(approved, data)) {
+      confirmSheet.show({
+        title: t('projects.new.liveEditConfirmTitle'),
+        message: t('projects.new.liveEditConfirmBody'),
+        actions: [
+          {
+            label: t('projects.new.liveEditConfirmCta'),
+            variant: 'primary',
+            onPress: () => void save(data),
+          },
+        ],
+        cancelLabel: t('common.cancel'),
+      });
+      return;
+    }
+    await save(data);
+  };
+
+  const save = async (data: CreateProjectInput) => {
     setSubmitting(true);
     try {
       if (editingId) {
-        const updated = await updateProject(editingId, parsed.data);
+        const updated = await updateProject(editingId, data);
         // P-44 / decision G: a title or description change on a live call
         // sends it back to moderation, so the producer is told — the detail
         // screen they land on will show PENDING_REVIEW and they should know
@@ -178,7 +220,7 @@ function NewProjectScreen() {
         safeBack(router, `/projects/${editingId}`);
         return;
       }
-      const created = await createProject(parsed.data);
+      const created = await createProject(data);
       // Step 1 → Step 2 (Logistics). The detail view ([id]/index.tsx) is no
       // longer the wizard exit; it's the read view + DRAFT re-entry hub.
       router.replace({ pathname: '/projects/[id]/logistics', params: { id: created.id } } as never);
@@ -189,9 +231,9 @@ function NewProjectScreen() {
       if (err instanceof ApiError && err.code === PROJECT_ERROR_CODES.NotEditable) {
         toast.showError(t('projects.new.errors.notEditable'));
       } else {
-        toast.showServerError(
-          err instanceof ApiError ? err.message : t('projects.new.errors.generic'),
-        );
+        const lines = err instanceof ApiError ? projectSaveErrorMessages(err, t) : null;
+        if (lines && lines.length > 0) toast.showErrors(lines);
+        else toast.showError(t('projects.new.errors.generic'));
       }
     } finally {
       setSubmitting(false);

@@ -68,8 +68,12 @@ export function ProducerTrustCard({
         ? t('profile.producer.trust.licenceCheckedNoNumber', {
             date: formatDate(profile.verifiedAt, lang),
           })
-        : t('profile.producer.trust.licenceNone'),
-    muted: !profile.referenceNumber && !profile.verifiedAt,
+        : // QA 2026-11-02: a producer verified before verifiedAt was
+          // recorded showed "Not recorded" next to their Verified badge.
+          profile.verified
+          ? t('profile.producer.trust.licenceVerified')
+          : t('profile.producer.trust.licenceNone'),
+    muted: !profile.referenceNumber && !profile.verifiedAt && !profile.verified,
   });
 
   rows.push({

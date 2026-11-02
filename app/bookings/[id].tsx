@@ -30,10 +30,11 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { formatEgp } from '@/src/lib/pay-display';
-import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
+import { hasShootEnded } from '@/src/lib/discover-chips';
+import { formatEgp } from '@/src/lib/pay-display';
 import { addShootsToDeviceCalendar } from '@/src/lib/device-calendar';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -112,6 +113,8 @@ function BookingDetailScreen() {
   // (production round 1), so a producer lands on Projects — where the
   // booking's role and applicants live — and a talent on Applications,
   // which lists their BOOKED applications.
+  // Producers read the 409 codes in their own words (send, cancel, rate).
+  const errorAudience = apiErrorAudienceFor(role);
   const backFallback =
     role === 'PRODUCER' ? '/(tabs)/projects' : '/(tabs)/applications';
 
@@ -142,10 +145,10 @@ function BookingDetailScreen() {
       if (booking.status === 'COMPLETED') void refreshRatings(id);
     } catch (err) {
       const message =
-        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.load' });
+        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.load', audience: errorAudience });
       setLoad({ status: 'error', message });
     }
-  }, [id, role, t, refreshRatings]);
+  }, [id, role, t, refreshRatings, errorAudience]);
 
   useFocusEffect(
     useCallback(() => {
@@ -226,7 +229,7 @@ function BookingDetailScreen() {
       offerCalendarWrite(updated);
     } catch (err) {
       toast.showServerError(
-        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.acceptFailed' }),
+        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.acceptFailed', audience: errorAudience }),
       );
     } finally {
       setBusy(false);
@@ -246,7 +249,7 @@ function BookingDetailScreen() {
       toast.showInfo(t('bookings.declineSuccess'));
     } catch (err) {
       toast.showServerError(
-        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.declineFailed' }),
+        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.declineFailed', audience: errorAudience }),
       );
     } finally {
       setBusy(false);
@@ -266,7 +269,7 @@ function BookingDetailScreen() {
       toast.showSuccess(t('bookings.cancelSuccess'));
     } catch (err) {
       toast.showServerError(
-        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.cancelFailed' }),
+        apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.cancelFailed', audience: errorAudience }),
       );
     } finally {
       setBusy(false);
@@ -295,7 +298,7 @@ function BookingDetailScreen() {
         toast.showWarning(t('rating.notEligible'));
       } else {
         toast.showServerError(
-          apiErrorCopy(err, t, { fallbackKey: 'rating.errors.submitFailed' }),
+          apiErrorCopy(err, t, { fallbackKey: 'rating.errors.submitFailed', audience: errorAudience }),
         );
       }
     } finally {
@@ -327,7 +330,7 @@ function BookingDetailScreen() {
         );
       } else {
         toast.showServerError(
-          apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.completeFailed' }),
+          apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.completeFailed', audience: errorAudience }),
         );
       }
     } finally {
@@ -403,7 +406,7 @@ function BookingDetailScreen() {
 
   const payLabel =
     booking.agreedPayStatus === 'PAID' && booking.agreedPayAmountEgp !== null
-      ? formatEgp(booking.agreedPayAmountEgp, i18n.language === 'en' ? 'en' : 'ar')
+      ? formatEgp(booking.agreedPayAmountEgp, lang)
       : t(`projects.role.payStatus.${booking.agreedPayStatus}`, {
           defaultValue: booking.agreedPayStatus,
         });
@@ -577,13 +580,14 @@ function BookingDetailScreen() {
             />
           ) : null}
 
-          {/* Note from producer */}
+          {/* Note from producer. The producer wrote it, so on their own
+              booking it is labelled as their note, not "from producer". */}
           {booking.note ? (
             <Stack gap={2}>
               <Text variant="caption" tone="tertiary" weight="600">
-                {t('bookings.noteFromProducer', {
-                  defaultValue: 'Note from producer',
-                }).toUpperCase()}
+                {t(
+                  role === 'PRODUCER' ? 'bookings.yourNote' : 'bookings.noteFromProducer',
+                ).toUpperCase()}
               </Text>
               <Surface padding={4} radiusKey="lg" variant="outlined">
                 <Text variant="body" tone="primary">
@@ -653,6 +657,7 @@ function BookingDetailScreen() {
         onDecline={() => setReasonMode('decline')}
         onCancel={() => setReasonMode('cancel')}
         onComplete={onComplete}
+        lang={lang}
       />
 
       <ReasonSheet
@@ -680,8 +685,10 @@ function BookingActionBar({
   onDecline,
   onCancel,
   onComplete,
+  lang,
 }: {
   booking: BookingView;
+  lang: 'en' | 'ar';
   role: 'TALENT' | 'PRODUCER' | 'ADMIN';
   busy: boolean;
   onAccept: () => void;
@@ -752,8 +759,23 @@ function BookingActionBar({
   }
 
   if (role === 'PRODUCER') {
+    // QA 2026-11-02: Mark complete is only offered once the shoot is over;
+    // the server refuses it before then. Same "day after the last day" rule
+    // the discovery feed uses. A booking with no dates stays completable.
+    const shootEnd = booking.role?.shootEnd ?? booking.role?.shootStart ?? null;
+    const tooEarly = shootEnd !== null && !hasShootEnded(shootEnd);
     return (
       <BarShell>
+        {booking.status === 'ACCEPTED' && tooEarly && shootEnd ? (
+          <Text
+            variant="caption"
+            tone="secondary"
+            align="center"
+            style={{ marginBottom: space[2] }}
+          >
+            {t('bookings.completeAfterShoot', { date: formatDate(shootEnd, lang) })}
+          </Text>
+        ) : null}
         <Stack direction="row" gap={2}>
           {booking.status === 'ACCEPTED' ? (
             <View style={{ flex: 1 }}>
@@ -765,7 +787,7 @@ function BookingActionBar({
                 size="md"
                 fullWidth
                 loading={busy}
-                disabled={busy}
+                disabled={busy || tooEarly}
                 onPress={onComplete}
               />
             </View>

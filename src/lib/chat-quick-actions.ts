@@ -77,6 +77,8 @@ export interface QuickActionContext {
   readonly hasLiveBooking: boolean;
   /** True when a tape request is already outstanding. */
   readonly hasOpenTapeRequest: boolean;
+  /** True when the project is CLOSED: casting is over, so no new tape asks. */
+  readonly castingClosed?: boolean;
 }
 
 /**
@@ -90,7 +92,7 @@ export function quickActionKeys(ctx: QuickActionContext): readonly QuickActionKe
 
   const keys: QuickActionKey[] = [];
   // Asking for a tape while one is outstanding is nagging, not a shortcut.
-  if (!ctx.hasOpenTapeRequest) keys.push('requestTape');
+  if (!ctx.hasOpenTapeRequest && !ctx.castingClosed) keys.push('requestTape');
   // One live offer at a time — the second would race the first.
   if (!ctx.hasLiveBooking) keys.push('sendOffer');
   return keys;

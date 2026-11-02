@@ -49,7 +49,8 @@
       "invalidFormat": "This format isn't valid",
       "invalidDate": "Pick a valid date",
       "invalidChoice": "Pick one of the available options",
-      "required": "This field is required"
+      "required": "This field is required",
+      "notPast": "Pick a date from today on."
     },
     "title": {
       "tooShort": "Title must be at least {{min}} characters",
@@ -110,7 +111,8 @@
       "afterMin": "Max age must be greater than or equal to min age"
     },
     "shootEnd": {
-      "afterStart": "End date must be on or after start date"
+      "afterStart": "End date must be on or after start date",
+      "notPast": "The last shoot day must be today or later."
     },
     "payAmountEgp": {
       "tooHigh": "Pay amount is too high"
@@ -123,6 +125,12 @@
     },
     "foundedYear": {
       "notFuture": "Year founded can't be in the future."
+    },
+    "shootStart": {
+      "notPast": "The first shoot day must be today or later."
+    },
+    "applyDeadline": {
+      "notPast": "The application deadline must be today or later."
     }
   },
   "locale": {
@@ -444,13 +452,14 @@
         "selfReportedNote": "Paid-on-time comes from talent you've worked with, not from us. It stays hidden until enough people have answered for no single answer to be identifiable.",
         "labelViewer": "About this producer",
         "selfReportedNoteViewer": "Paid-on-time is reported by talent who worked with them, not verified by us. It stays hidden until enough people have answered for no single answer to be identifiable.",
-        "licenceCheckedNoNumber": "Checked {{date}}"
+        "licenceCheckedNoNumber": "Checked {{date}}",
+        "licenceVerified": "Checked by ON-SET"
       },
       "plan": {
         "label": "Plan",
         "name": "ON-SET Pro",
         "previewTag": "Preview",
-        "price": "{{amount}} EGP / month",
+        "price": "{{amount}} / month",
         "priceUnset": "Pricing isn't final yet.",
         "noPurchaseNote": "Nothing to buy yet — this is a preview of what's coming.",
         "features": {
@@ -472,7 +481,13 @@
       "heightRange": "Height must be between {{min}} and {{max}} cm",
       "companyNameRequired": "Add your company / freelance name",
       "cityRequired": "Pick a city",
-      "loadCredits": "Couldn't load credits."
+      "loadCredits": "Couldn't load credits.",
+      "talentLoad": {
+        "notVerified": "Talent profiles open once your producer account is verified.",
+        "unavailable": "This profile isn't available to you right now.",
+        "notFound": "This profile doesn't exist or was removed.",
+        "generic": "Couldn't open the profile. Try again."
+      }
     },
     "heightCm": "{{value}} cm",
     "stats": {
@@ -577,7 +592,7 @@
     "productions": {
       "title": "Productions",
       "totalCount": "{{count}} through ON-SET",
-      "empty": "New on ON-SET — no productions yet.",
+      "empty": "No completed shoots on ON-SET yet. Productions appear here once bookings are completed.",
       "talentCount_one": "{{count}} talent booked",
       "talentCount_other": "{{count}} talents booked"
     },
@@ -752,7 +767,7 @@
   "verifyProducer": {
     "headerTitle": "Verify",
     "title": "Verify your account",
-    "subtitle": "Verified producers reach talent directly. Pick what fits, then paste a link we can review.",
+    "subtitle": "Verified producers reach talent directly. Pick what fits, then upload the document or add a link, depending on the type.",
     "kindLabel": "Verification type",
     "urlLabel": "Document or profile URL",
     "urlHelper": "Paste a public link we can open. Hosted documents (Drive / Dropbox) are fine.",
@@ -760,7 +775,7 @@
     "notePlaceholder": "e.g. 'check the IMDb credits' or 'reference is Tarek at Media International'",
     "submit": "Submit for review",
     "submitSuccess": "Verification submitted. We will review it shortly.",
-    "disclaimer": "Reviews usually land within 2 working days. We will email you when a decision is made.",
+    "disclaimer": "Reviews usually take 2 working days. You'll get a notification in the app when a decision is made.",
     "kinds": {
       "FILM_SYNDICATE": {
         "title": "Film Syndicate license",
@@ -853,7 +868,9 @@
     "verifyBanner": {
       "title": "Verify your account to publish",
       "body": "Casting calls only go live after our team verifies your producer account.",
-      "cta": "Verify your account"
+      "cta": "Verify your account",
+      "pendingTitle": "Your verification is in review",
+      "pendingBody": "No need to send it again. Reviews usually take 2 working days, and you'll get a notification in the app when a decision is made."
     },
     "errors": {
       "title": "Could not load",
@@ -879,22 +896,25 @@
       "saveChanges": "Save changes",
       "editTitle": "Project details",
       "editSubtitle": "Change the title, type, description or location. The rest of the call stays as it is.",
-      "backToReview": "Sent back to review — talent won't see the changes until a moderator approves them.",
+      "backToReview": "Your call went back to review. It's hidden from talent until a moderator approves it again — usually within a few hours.",
       "errors": {
         "type": "Pick a project type.",
         "location": "Pick a governorate and city.",
         "generic": "Couldn't save the draft. Try again.",
         "notEditable": "This call can't be edited right now — it's either in review or closed."
-      }
+      },
+      "liveEditConfirmTitle": "Send the call back to review?",
+      "liveEditConfirmBody": "You changed the title, type, description or location. The whole call is hidden from talent until a moderator approves it again — usually within a few hours.",
+      "liveEditConfirmCta": "Save and send to review"
     },
     "logistics": {
       "title": "When and where is the shoot?",
-      "subtitle": "Set dates and place. You can leave them blank for now.",
+      "subtitle": "Set dates and place. You can save the draft without them, but shoot dates are needed before you submit for review.",
       "datesHeader": "Shoot dates",
       "shootRangeLabel": "Shoot dates",
       "shootStartLabel": "Shoot starts",
       "shootEndLabel": "Shoot ends",
-      "datesHint": "Optional. Leave blank if not yet known.",
+      "datesHint": "Needed before you submit for review. You can leave them blank in the draft for now.",
       "endBeforeStart": "End date is before start. We'll flag this on save.",
       "locationHeader": "Location",
       "changeLocation": "Change",
@@ -937,6 +957,16 @@
         "subtitle": "You can't undo this.",
         "cancel": "Cancel",
         "confirm": "Delete"
+      },
+      "close": {
+        "cta": "Close role",
+        "title": "Close the role \"{{name}}\"?",
+        "body": "It stops taking applications. Its applications and conversations stay as they are.",
+        "bodyNotDeletable": "This role can't be deleted because it has applications or was published before. You can close it instead: it stops taking applications and its history stays.",
+        "confirm": "Close role",
+        "done": "Role closed.",
+        "failed": "Couldn't close the role. Try again.",
+        "closedLabel": "Role closed"
       }
     },
     "role": {
@@ -1045,16 +1075,18 @@
         "generic": "Something went wrong. Try again.",
         "notFound": "This role no longer exists.",
         "notEditable": "You can't edit this right now.",
-        "roleNotEditable": "This role can't be edited right now — the call is in review or closed."
+        "roleNotEditable": "This role can't be edited right now — the call is in review or closed.",
+        "adultAgeFloor": "Adult role: ages must be 18 or over."
       },
       "liveEdit": {
-        "note": "This call is live. Changing the role's title or description sends the call back to review; everything else applies straight away.",
+        "note": "This call is live. Adding a role, or changing a role's title, description, pay, gender or age, sends the whole call back to review. Everything else applies straight away.",
         "confirmTitle": "Send the call back to review?",
-        "confirmBody": "You changed the role's title or description. Talent won't see the new text until a moderator approves it — usually within a few hours.",
+        "confirmBody": "You changed something a moderator reviews (title, description, pay, gender or age). The whole call is hidden from talent until it's approved again — usually within a few hours.",
         "confirmCta": "Save and send to review",
-        "backToReview": "Role saved. The call went back to review — usually a few hours.",
+        "backToReview": "Role saved. The call went back to review and is hidden until it's approved — usually a few hours.",
         "saved": "Role updated.",
-        "added": "Role added to your live call."
+        "added": "Role added to your live call.",
+        "confirmBodyAdd": "Adding a role to a live call sends it back to review. The whole call is hidden from talent until it's approved again — usually within a few hours."
       },
       "headcountInline_one": "{{count}} person",
       "headcountInline_other": "{{count}} people"
@@ -1065,9 +1097,10 @@
       "add": "Add a cover",
       "replace": "Replace cover",
       "remove": "Remove",
-      "lockedHint": "The cover is locked once a project goes for review — it was approved with this image. Ask support if it has to change.",
+      "lockedHint": "The cover can't change while the call is in review or closed.",
       "uploadFailed": "Couldn't upload that image. Try again.",
-      "removeFailed": "Couldn't remove the cover. Try again."
+      "removeFailed": "Couldn't remove the cover. Try again.",
+      "liveConfirmBody": "Changing or removing the cover sends the call back to review. The whole call is hidden from talent until a moderator approves it again — usually within a few hours."
     },
     "detail": {
       "rejectedLabel": "Action needed",
@@ -1092,7 +1125,7 @@
       "editLive": {
         "label": "Edit this call",
         "details": "Title, type, description & location",
-        "reviewNote": "Changing the title or description — of the call or of a role — sends it back to review. Dates, address and new roles go live straight away.",
+        "reviewNote": "Changing the title, type, description, location or cover, adding a role, or changing a role's pay, gender or age sends the call back to review, and it's hidden from talent until approved. Dates and address apply straight away.",
         "editRolesHint": "Tap a role below to edit it.",
         "editRoleA11y": "Edit role {{title}}",
         "schedule": "Dates, deadline & address",
@@ -1106,7 +1139,8 @@
         "done": "Draft deleted.",
         "errors": {
           "notDraft": "This call is already live, so it can't be deleted. Close it instead.",
-          "generic": "Couldn't delete the draft. Try again."
+          "generic": "Couldn't delete the draft. Try again.",
+          "notDeletable": "This project was published before or has applications, so it can't be deleted. Close it instead."
         }
       }
     },
@@ -1127,7 +1161,11 @@
         "notVerifiedCta": "Verify your account",
         "alreadySubmitted": "This project has already been submitted.",
         "missingDates": "Set shoot dates before submitting."
-      }
+      },
+      "coverA11y": "Project cover image",
+      "noCover": "No cover image.",
+      "noDeadline": "None — applications stay open until you close the call",
+      "noAddress": "Not set yet"
     },
     "reopen": {
       "label": "Applications closed",
@@ -1231,7 +1269,9 @@
       "shortlistFailed": "Couldn't shortlist this application.",
       "rejectFailed": "Couldn't reject this application.",
       "load": "Couldn't load applications.",
-      "unshortlistFailed": "Couldn't remove from the shortlist."
+      "unshortlistFailed": "Couldn't remove from the shortlist.",
+      "invalidTransition": "This application has changed. Refresh to see where it stands.",
+      "roleNotOpen": "This role is closed or the call isn't published, so you can't do that now."
     },
     "shortlistSuccess": "Talent shortlisted.",
     "rejectSuccess": "Application rejected.",
@@ -1276,7 +1316,17 @@
       "ageAbove": "The producer wrote this role for ages up to {{bound}}. You're {{age}}.",
       "applyAnyway": "Apply anyway"
     },
-    "applySuccessRedacted": "Applied. We hid the contact details in your note — they're shared once a booking is accepted."
+    "applySuccessRedacted": "Applied. We hid the contact details in your note — they're shared once a booking is accepted.",
+    "rejectConfirmTitle": "Pass on {{name}}?",
+    "rejectConfirmBody": "They'll be told they weren't selected for this role. This can't be undone.",
+    "appliedFor": "Applied for {{role}}",
+    "roleAgeRange": "role age {{min}}–{{max}}",
+    "attachmentsUnavailable": "Files that can't be shown here: {{count}}",
+    "attachmentPhotoA11y": "Open attached photo {{index}}",
+    "attachmentVideoA11y": "Play attached video {{index}}",
+    "attachmentVideoBadge": "Video",
+    "closedProjectHint": "This project is closed, so you can't shortlist or ask for self-tapes.",
+    "outsideAgeRange": "outside the age range"
   },
   "bookings": {
     "tabTitle": "Bookings",
@@ -1297,7 +1347,7 @@
     },
     "bookCta": "Book talent",
     "confirmTitle": "Book this talent?",
-    "confirmBody": "{{name}} will be notified and can accept or decline. Pay terms snapshot from the role.",
+    "confirmBody": "{{name}} will be notified and can accept or decline. The pay is taken from the role as it stands.",
     "confirmCta": "Confirm booking",
     "noteLabel": "Optional note (shoot date, pickup info)",
     "issuedSuccess": "Booking offered. Waiting for the talent.",
@@ -1350,7 +1400,11 @@
       "declineFailed": "Couldn't decline the booking. Try again.",
       "cancelFailed": "Couldn't cancel the booking. Try again.",
       "completeFailed": "Couldn't mark the booking complete. Try again.",
-      "completeTooEarly": "You can mark this complete after the shoot ends on {{date}}."
+      "completeTooEarly": "You can mark this complete after the shoot ends on {{date}}.",
+      "notBookable": "This applicant is no longer on the shortlist, so you can't send them an offer.",
+      "roleFull": "Every place on this role is already booked.",
+      "activeConflict": "An offer is already open for this applicant.",
+      "invalidTransition": "This booking has changed. Refresh to see where it stands."
     },
     "calendar": {
       "title": "Add this to your calendar?",
@@ -1361,7 +1415,10 @@
       "added": "Added to your calendar.",
       "denied": "No calendar access. You can turn it on in your phone settings.",
       "failed": "Could not add it to your calendar."
-    }
+    },
+    "yourNote": "Your note",
+    "completeAfterShoot": "You can mark it complete after the last shoot day ({{date}}).",
+    "offerPay": "Pay: {{pay}}"
   },
   "rating": {
     "sectionLabel": "Ratings",
@@ -1425,7 +1482,9 @@
     "errors": {
       "loadInbox": "Couldn't load messages.",
       "loadThread": "Couldn't load conversation.",
-      "sendFailed": "Couldn't send message."
+      "sendFailed": "Couldn't send message.",
+      "threadBlocked": "You can't send messages in this conversation any more.",
+      "onlyContact": "That message was only contact details, so it wasn't sent. Contact details stay hidden until a booking is confirmed."
     },
     "quickReply": {
       "interested": {
@@ -1587,7 +1646,9 @@
       "sendFailed": "Could not send the invitation.",
       "rolesLoad": "Could not load your roles.",
       "declineFailed": "Could not decline the invitation."
-    }
+    },
+    "invitedTag": "Invited",
+    "genderMismatch": "Role written for another gender"
   },
   "tape": {
     "sectionTitle": "Self-tape",
@@ -1644,7 +1705,8 @@
       "declineFailed": "Could not decline the request.",
       "cancelFailed": "Could not cancel the request.",
       "stale": "This request changed — refreshing.",
-      "noDuration": "We couldn't read this video's length. Try another file, or record the tape in the app."
+      "noDuration": "We couldn't read this video's length. Try another file, or record the tape in the app.",
+      "invalidTransition": "This self-tape request was already answered or cancelled."
     },
     "recordCta": "Record in studio",
     "recordA11y": "Open the self-tape studio",

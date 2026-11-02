@@ -183,6 +183,31 @@ describe('formatZodIssue', () => {
     expect(formatZodIssue(issue, t)).toBe("Year founded can't be in the future.");
   });
 
+  it.each(['shootStart', 'shootEnd', 'applyDeadline'])(
+    'rewrites the %s past-date refine instead of leaking the field name',
+    (field) => {
+      const t = makeT({ [`validation.${field}.notPast`]: 'Pick a date from today on.' });
+      const issue = {
+        code: 'custom',
+        path: [field],
+        message: `${field} cannot be in the past`,
+      } as unknown as z.ZodIssue;
+
+      expect(formatZodIssue(issue, t)).toBe('Pick a date from today on.');
+    },
+  );
+
+  it('falls back to a generic past-date message for other fields', () => {
+    const t = makeT({ 'validation.generic.notPast': 'Dates must be today or later.' });
+    const issue = {
+      code: 'custom',
+      path: ['shootDays'],
+      message: 'shootDays cannot be in the past',
+    } as unknown as z.ZodIssue;
+
+    expect(formatZodIssue(issue, t)).toBe('Dates must be today or later.');
+  });
+
   it('returns issue.message verbatim for unrecognized custom messages', () => {
     const issue = {
       code: 'custom',

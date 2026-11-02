@@ -38,7 +38,45 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   ACCOUNT_SUSPENDED: 'common.errors.codes.accountSuspended',
   THREAD_BLOCKED: 'common.errors.codes.threadBlocked',
   MESSAGE_ONLY_CONTACT: 'common.errors.codes.messageOnlyContact',
+  APPLICATION_INVALID_TRANSITION: 'applications.errors.invalidTransition',
+  BOOKING_ACTIVE_CONFLICT: 'bookings.errors.activeConflict',
 };
+
+/**
+ * The same codes as the producer meets them (QA 2026-11-02, producer slice):
+ * a producer shortlists, sends offers and asks for tapes, so "this offer
+ * can't be accepted" or "this call isn't taking applications" reads wrong
+ * on their side. Used instead of the shared line when `audience` is
+ * `'producer'`; codes not listed here fall through to the shared map.
+ */
+export const PRODUCER_API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
+  ROLE_NOT_OPEN: 'applications.errors.roleNotOpen',
+  BOOKING_APPLICATION_NOT_BOOKABLE: 'bookings.errors.notBookable',
+  BOOKING_ROLE_FULL: 'bookings.errors.roleFull',
+  BOOKING_INVALID_TRANSITION: 'bookings.errors.invalidTransition',
+  TAPE_REQUEST_INVALID_TRANSITION: 'tape.errors.invalidTransition',
+  THREAD_BLOCKED: 'messaging.errors.threadBlocked',
+  MESSAGE_ONLY_CONTACT: 'messaging.errors.onlyContact',
+};
+
+export const API_ERROR_AUDIENCES = {
+  PRODUCER: 'producer',
+} as const satisfies Record<string, string>;
+
+export type ApiErrorAudience = (typeof API_ERROR_AUDIENCES)[keyof typeof API_ERROR_AUDIENCES];
+
+/** The audience for a signed-in role: producers get producer-worded copy. */
+export function apiErrorAudienceFor(role: string | undefined): ApiErrorAudience | undefined {
+  return role === 'PRODUCER' ? API_ERROR_AUDIENCES.PRODUCER : undefined;
+}
+
+function codeCopyKey(code: string, audience: ApiErrorAudience | undefined): string | undefined {
+  if (audience === API_ERROR_AUDIENCES.PRODUCER) {
+    const producerKey = PRODUCER_API_ERROR_CODE_COPY[code];
+    if (producerKey) return producerKey;
+  }
+  return API_ERROR_CODE_COPY[code];
+}
 
 /** A 400 from the generic validation pipe: never show its developer text. */
 const VALIDATION_FAILED_CODE = 'VALIDATION_FAILED';
@@ -61,15 +99,22 @@ export interface ApiErrorCopyOptions {
   fallbackKey: string;
   /** Screen-specific not-found line ("This role is no longer open"). */
   notFoundKey?: string;
+  /** Whose words to use for a known code; the shared copy when omitted. */
+  audience?: ApiErrorAudience;
 }
 
 export function apiErrorCopy(
   err: unknown,
   t: (key: string) => string,
-  { lang = currentLocale() === 'en' ? 'en' : 'ar', fallbackKey, notFoundKey }: ApiErrorCopyOptions,
+  {
+    lang = currentLocale() === 'en' ? 'en' : 'ar',
+    fallbackKey,
+    notFoundKey,
+    audience,
+  }: ApiErrorCopyOptions,
 ): string {
   if (!(err instanceof ApiError)) return t(API_ERROR_COPY_KEYS.NETWORK);
-  const codeKey = err.code ? API_ERROR_CODE_COPY[err.code] : undefined;
+  const codeKey = err.code ? codeCopyKey(err.code, audience) : undefined;
   if (codeKey) return t(codeKey);
   if (err.status === NOT_FOUND_STATUS) return t(notFoundKey ?? API_ERROR_COPY_KEYS.NOT_FOUND);
   if (err.status >= SERVER_ERROR_MIN_STATUS) return t(API_ERROR_COPY_KEYS.SERVER);

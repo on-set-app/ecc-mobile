@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +25,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
+import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { PROJECT_ERROR_CODES, getProject, submitProject } from '@/src/lib/project-client';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
@@ -256,9 +258,21 @@ function ReviewScreen() {
             </Text>
           </Stack>
 
-          {/* SECTION — Identity */}
+          {/* SECTION — Identity. The cover leads, as it will on the call. */}
           <ReviewSection title={t('projects.review.sectionIdentity')}>
             <Stack gap={3}>
+              {project.coverUrl ? (
+                <Image
+                  source={{ uri: project.coverUrl }}
+                  style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md }}
+                  contentFit="cover"
+                  accessibilityLabel={t('projects.review.coverA11y')}
+                />
+              ) : (
+                <Text variant="caption" tone="tertiary">
+                  {t('projects.review.noCover')}
+                </Text>
+              )}
               <Text variant="h2" tone="primary" weight="600">
                 {project.title}
               </Text>
@@ -283,6 +297,20 @@ function ReviewScreen() {
                   defaultValue: 'Location',
                 })}
                 value={locationText}
+              />
+              <KeyValueRow
+                label={t('projects.logistics.applyDeadlineLabel')}
+                value={
+                  project.applyDeadline
+                    ? formatReviewDate(project.applyDeadline, lang)
+                    : t('projects.review.noDeadline')
+                }
+              />
+              {/* Private: shown to the producer here, to talent only once a
+                  booking is accepted. */}
+              <KeyValueRow
+                label={t('projects.logistics.addressLabel')}
+                value={project.addressLine ?? t('projects.review.noAddress')}
               />
             </Stack>
           </ReviewSection>
@@ -436,8 +464,14 @@ function RoleSummary({ role }: { role: RoleView }) {
   );
 }
 
-// Suppress unused-import warning when radius is not used directly here.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const _radius = radius;
+/** Stored as midnight UTC (the DateField encoding), so format in UTC. */
+function formatReviewDate(iso: string, lang: 'en' | 'ar'): string {
+  return new Date(iso).toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
 
 export default withProducerRoute(ReviewScreen);

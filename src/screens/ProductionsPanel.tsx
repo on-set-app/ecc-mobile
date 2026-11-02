@@ -6,6 +6,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import type { ProductionView } from '@/src/shared/dto/credits';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import { cityLabel } from '@/src/lib/location-labels';
 
 // =============================================================================
 // ProductionsPanel — producer's verified portfolio.
@@ -91,7 +92,7 @@ function ProductionRow({
       defaultValue: '{{count}} talents booked',
       count: production.talentCount,
     }),
-    production.city,
+    cityLabel(production.city, lang),
   ]
     .filter(Boolean)
     .join(' · ');

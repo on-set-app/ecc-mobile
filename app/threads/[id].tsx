@@ -44,7 +44,7 @@ import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
-import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import {
   dayBucket,
@@ -53,6 +53,7 @@ import {
   type ChatListEntry,
 } from '@/src/lib/chat-time';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
+import { OfferPayLine, type OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -69,7 +70,9 @@ import {
   markThreadRead,
   sendThreadMessage,
 } from '@/src/lib/messaging-client';
+import { projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
+import { getProject } from '@/src/lib/project-client';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import { formatShootWindow } from '@/src/lib/shoot-window';
 import { BookingStatuses } from '@/src/shared/enums';
@@ -164,6 +167,10 @@ function ThreadDetailScreen() {
   // MessageView.fromId is the sender's user id (null for SYSTEM).
   const session = useSession();
   const myUserId = session.status === 'signed-in' ? session.pair.user.id : null;
+  // Producers read the 409 codes in their own words (offers, blocks).
+  const errorAudience = apiErrorAudienceFor(
+    session.status === 'signed-in' ? session.pair.user.role : undefined,
+  );
   // While typing, the quick bar + policy caption fold away so the message
   // list keeps its height on small phones.
   const keyboardVisible = useKeyboardVisible();
@@ -208,10 +215,10 @@ function ThreadDetailScreen() {
       void markThreadRead(id).catch(() => undefined);
     } catch (err) {
       const message =
-        apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadThread' });
+        apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadThread', audience: errorAudience });
       setThreadLoad({ status: 'error', message });
     }
-  }, [id, t]);
+  }, [errorAudience, id, t]);
 
   const pollNewMessages = useCallback(async () => {
     if (!id) return;
@@ -307,32 +314,58 @@ function ThreadDetailScreen() {
       setMessages((prev) => [newMsg, ...prev]);
       knownIds.current.add(newMsg.id);
       setBody('');
-      if (result.sanitization && result.sanitization.detected.length > 0) {
-        // Q1 (P-31, T-23): one sentence for the whole policy. This used to
-        // be three differently-worded notices at once — toast "after the
-        // booking is accepted", inline "off-platform once booked", footer
-        // "shared automatically once a booking is confirmed" — the last of
-        // which contradicted the other two outright.
-        toast.showInfo(t('messaging.contactRedactionRule'));
-      }
+      // QA 2026-11-02: a redacted send raises no toast. The note under the
+      // newest redacted bubble says it once; toast + footnote + footer used
+      // to state the same rule three times at once.
     } catch (err) {
       // A block between the two sides closes the conversation: show it the
-      // way a closed thread reads rather than as a failed send.
+      // way a closed thread reads rather than as a failed send, then reload
+      // so the lock bar carries the server's reason.
       if (err instanceof ApiError && err.code === THREAD_BLOCKED_CODE) {
         setThreadLoad((prev) =>
           prev.status === 'ready'
             ? { ...prev, thread: { ...prev.thread, state: 'CLOSED' as const } }
             : prev,
         );
+        void loadInitial();
       }
       // MESSAGE_ONLY_CONTACT keeps the typed text so it can be reworded.
       toast.showServerError(
-        apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed' }),
+        apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed', audience: errorAudience }),
       );
     } finally {
       setSending(false);
     }
-  }, [body, id, sending, t, toast]);
+  }, [body, errorAudience, id, loadInitial, sending, t, toast]);
+
+  // Producer side: whether the project has CLOSED, so a tape ask is not
+  // offered on a call that has finished casting. Best-effort; the server
+  // refuses either way.
+  const projectIdForGate =
+    threadLoad.status === 'ready' &&
+    threadLoad.thread.counterparty.role === 'TALENT'
+      ? threadLoad.thread.context.projectId
+      : null;
+  const [castingClosed, setCastingClosed] = useState(false);
+  // The role's pay, shown on the send-offer sheet (the booking snapshots it).
+  const [offerPay, setOfferPay] = useState<OfferPay | null>(null);
+  const roleIdForPay =
+    threadLoad.status === 'ready' ? threadLoad.thread.context.roleId : null;
+  useEffect(() => {
+    if (!projectIdForGate) return;
+    let cancelled = false;
+    void getProject(projectIdForGate)
+      .then((project) => {
+        if (cancelled) return;
+        setCastingClosed(!projectAcceptsCastingActions(project));
+        const role = project.roles.find((r) => r.id === roleIdForPay);
+        setOfferPay(role ? { payStatus: role.payStatus, payAmountEgp: role.payAmountEgp } : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [projectIdForGate, roleIdForPay]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -407,6 +440,14 @@ function ThreadDetailScreen() {
   // The only booking ever rendered as an interactive card is the one the
   // backend embedded in the thread payload — no per-message fetch.
   const liveBookingId = thread.booking?.id ?? null;
+  // The redaction note renders under the newest redacted message the viewer
+  // sent, and only there; the footer stays quiet while it is on screen.
+  const newestRedactedMineId =
+    messages.find(
+      (m) =>
+        isMine(m) &&
+        ((m._localSanitization?.detected.length ?? 0) > 0 || m.flagged),
+    )?.id ?? null;
 
   // Shared runner for the four booking mutations: guard, flag busy, call
   // the API, refetch the thread + messages on success (re-embeds the
@@ -555,7 +596,7 @@ function ThreadDetailScreen() {
       await loadInitial();
     } catch (err) {
       toast.showServerError(
-        apiErrorCopy(err, t, { fallbackKey: 'offerCard.sendOfferFailed' }),
+        apiErrorCopy(err, t, { fallbackKey: 'offerCard.sendOfferFailed', audience: errorAudience }),
       );
     } finally {
       setSendingOffer(false);
@@ -624,6 +665,7 @@ function ThreadDetailScreen() {
               <MessageBubble
                 message={item}
                 isMine={isMine(item)}
+                showRedactionNote={item.id === newestRedactedMineId}
                 theme={theme}
                 lang={lang}
                 animateOnMount={!initialIdsRef.current.has(item.id)}
@@ -710,6 +752,7 @@ function ThreadDetailScreen() {
               conversationStatus: thread.conversationStatus,
               hasLiveBooking: !canSendOffer && thread.booking != null,
               hasOpenTapeRequest: hasOpenTapeRequest,
+              castingClosed,
             }}
             onPickReply={(text) => {
               setBody(text);
@@ -753,7 +796,7 @@ function ThreadDetailScreen() {
             after the booking WAS confirmed. Nothing is shared automatically;
             the two of them have to type. Once the booking is accepted the
             footer says the masking has lifted instead. */}
-        {!isArchived && !keyboardVisible ? (
+        {!isArchived && !keyboardVisible && (contactSharingOpen || !newestRedactedMineId) ? (
           <View style={{ paddingHorizontal: space[5], paddingBottom: space[2] }}>
             <Text variant="caption" tone="tertiary" align="center">
               {contactSharingOpen
@@ -780,6 +823,7 @@ function ThreadDetailScreen() {
         busy={sendingOffer}
         roleTitle={thread.context.roleTitle}
         projectTitle={thread.context.projectTitle}
+        pay={offerPay}
         onClose={() => setOfferSheetOpen(false)}
         onConfirm={handleSendOffer}
       />
@@ -1024,12 +1068,14 @@ const SPRING_CONFIG = {
 function MessageBubble({
   message,
   isMine,
+  showRedactionNote,
   theme,
   lang,
   animateOnMount,
 }: {
   message: MessageItem;
   isMine: boolean;
+  showRedactionNote: boolean;
   theme: ReturnType<typeof useTheme>;
   lang: 'en' | 'ar';
   animateOnMount: boolean;
@@ -1195,8 +1241,7 @@ function MessageBubble({
           Naming "phone number, email" told the sender what they could see
           for themselves, and bought a second sentence that disagreed with
           the footer. */}
-      {isMine &&
-      ((message._localSanitization?.detected.length ?? 0) > 0 || message.flagged) ? (
+      {showRedactionNote ? (
         <SanitizationNote>
           {t('messaging.contactRedactionRule')}
         </SanitizationNote>
@@ -1661,6 +1706,7 @@ function SendOfferSheet({
   busy,
   roleTitle,
   projectTitle,
+  pay,
   onClose,
   onConfirm,
 }: {
@@ -1668,6 +1714,7 @@ function SendOfferSheet({
   busy: boolean;
   roleTitle: string;
   projectTitle: string;
+  pay: OfferPay | null;
   onClose: () => void;
   onConfirm: (note: string) => void;
 }) {
@@ -1721,6 +1768,7 @@ function SendOfferSheet({
                   <Text variant="bodySm" tone="secondary">
                     {projectTitle}
                   </Text>
+                  <OfferPayLine pay={pay} />
                 </Stack>
                 <Text variant="bodySm" tone="secondary">
                   {t('offerCard.sendOfferHint')}

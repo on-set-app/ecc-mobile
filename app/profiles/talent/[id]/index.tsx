@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { Button, Text } from '@/src/design/components';
+import { Button, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
+import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
+import { profileLoadErrorKind, type ProfileLoadError } from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -35,7 +37,7 @@ import { isolate } from '@/src/lib/bidi';
 
 type Load =
   | { status: 'loading' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; kind: ProfileLoadError; message: string }
   | { status: 'ready'; data: TalentPublicProfile };
 
 function TalentPublicProfileScreen() {
@@ -64,9 +66,13 @@ function TalentPublicProfileScreen() {
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
-        const message =
-          apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' });
-        setLoad({ status: 'error', message });
+        // The kind drives the next step (verify, Back); the copy for an
+        // unclassified failure comes from the shared apiErrorCopy mapping.
+        setLoad({
+          status: 'error',
+          kind: err instanceof ApiError ? profileLoadErrorKind(err) : 'generic',
+          message: apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }),
+        });
       }
     }
   }, [id, t]);
@@ -117,17 +123,30 @@ function TalentPublicProfileScreen() {
             paddingHorizontal: space[5],
           }}
         >
-          <View style={{ gap: space[4], alignItems: 'center' }}>
+          {/* QA 2026-11-02: this was raw English server text with no way
+              out. Say what happened in the producer's language, offer the
+              next step when there is one, and always a Back. */}
+          <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="body" tone="secondary" align="center">
-              {load.message}
+              {load.kind === 'generic'
+                ? load.message
+                : t(`profile.errors.talentLoad.${load.kind}`)}
             </Text>
+            {load.kind === 'notVerified' ? (
+              <Button
+                label={t('projects.verifyBanner.cta')}
+                variant="primary"
+                size="md"
+                onPress={() => router.push('/verify-producer' as never)}
+              />
+            ) : null}
             <Button
               label={t('common.back')}
               variant="secondary"
               size="md"
               onPress={() => safeBack(router, '/(tabs)/explore')}
             />
-          </View>
+          </Stack>
         </View>
       </View>
     );
@@ -182,6 +201,7 @@ function TalentPublicProfileScreen() {
           visible={inviteOpen}
           talentId={id}
           talentName={load.data.displayName}
+          talentGender={talentGenderOf(load.data)}
           onClose={() => setInviteOpen(false)}
         />
       ) : null}
@@ -246,6 +266,12 @@ function ShareGlyph() {
       <Line x1={8.6} y1={13.5} x2={15.4} y2={17.4} stroke="#FFFFFF" strokeWidth={2} />
     </Svg>
   );
+}
+
+/** The public profile does not carry gender yet; read it if it ever does. */
+function talentGenderOf(profile: unknown): string | null {
+  const value = (profile as { gender?: unknown }).gender;
+  return typeof value === 'string' ? value : null;
 }
 
 export default withAuthRoute(TalentPublicProfileScreen);

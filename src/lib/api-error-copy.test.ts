@@ -1,4 +1,11 @@
-import { apiErrorCopy, API_ERROR_COPY_KEYS } from './api-error-copy';
+import {
+  apiErrorAudienceFor,
+  apiErrorCopy,
+  API_ERROR_AUDIENCES,
+  API_ERROR_CODE_COPY,
+  API_ERROR_COPY_KEYS,
+  PRODUCER_API_ERROR_CODE_COPY,
+} from './api-error-copy';
 
 jest.mock('./api', () => ({
   ApiError: class ApiError extends Error {
@@ -69,5 +76,42 @@ describe('apiErrorCopy', () => {
   it('never shows the validation pipe text, e.g. for a malformed id', () => {
     const err = new ApiError(400, 'VALIDATION_FAILED', 'Request validation failed');
     expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x' })).toBe('t:x');
+  });
+
+  it('words a known code for the producer when asked', () => {
+    const err = new ApiError(409, 'BOOKING_ROLE_FULL', 'Role is full');
+    expect(
+      apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x', audience: API_ERROR_AUDIENCES.PRODUCER }),
+    ).toBe('t:bookings.errors.roleFull');
+    expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x' })).toBe(
+      't:common.errors.codes.roleFull',
+    );
+  });
+
+  it('falls back to the shared line for a code without producer wording', () => {
+    const err = new ApiError(403, 'ACCOUNT_SUSPENDED', 'Suspended');
+    expect(
+      apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x', audience: API_ERROR_AUDIENCES.PRODUCER }),
+    ).toBe('t:common.errors.codes.accountSuspended');
+  });
+
+  it('maps the producer-only 409 codes for everyone', () => {
+    for (const code of ['APPLICATION_INVALID_TRANSITION', 'BOOKING_ACTIVE_CONFLICT']) {
+      const err = new ApiError(409, code, 'raw');
+      expect(apiErrorCopy(err, t, { lang: 'ar', fallbackKey: 'x' })).toBe(
+        `t:${API_ERROR_CODE_COPY[code]}`,
+      );
+    }
+  });
+
+  it('gives each producer-worded code its own key', () => {
+    const keys = Object.values(PRODUCER_API_ERROR_CODE_COPY);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('picks the producer audience from the signed-in role only', () => {
+    expect(apiErrorAudienceFor('PRODUCER')).toBe(API_ERROR_AUDIENCES.PRODUCER);
+    expect(apiErrorAudienceFor('TALENT')).toBeUndefined();
+    expect(apiErrorAudienceFor(undefined)).toBeUndefined();
   });
 });

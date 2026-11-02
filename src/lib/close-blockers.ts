@@ -91,3 +91,36 @@ export function parseCloseBlockers(error: unknown): CloseBlockers | null {
 export function unnamedBlockerCount(blockers: CloseBlockers): number {
   return Math.max(0, blockers.total - blockers.named.length);
 }
+
+/** What `blockersFromBookings` reads off a producer booking row. */
+interface BookingLike {
+  readonly id: string;
+  readonly status: string;
+  readonly role: { readonly title: string } | null;
+  readonly talent: { readonly displayName: string } | null;
+}
+
+/** Mirrors the backend's LIVE_BOOKING_STATUSES: these stop a close. */
+const LIVE_BOOKING_STATUSES: readonly string[] = ['ISSUED', 'ACCEPTED'];
+
+/**
+ * The same blockers, read BEFORE the close from the producer's bookings.
+ *
+ * QA 2026-11-02: Wrap up asked "are you sure?" first and only then named the
+ * bookings in the way. Checking first means the producer sees what to deal
+ * with instead of confirming an action that was always going to fail. The
+ * server's 409 stays the authority; this only reorders the conversation.
+ */
+export function blockersFromBookings(bookings: readonly BookingLike[]): CloseBlockers | null {
+  const live = bookings.filter((b) => LIVE_BOOKING_STATUSES.includes(b.status));
+  if (live.length === 0) return null;
+  return {
+    total: live.length,
+    named: live.map((b) => ({
+      bookingId: b.id,
+      status: b.status,
+      roleTitle: b.role?.title ?? '',
+      talentDisplayName: b.talent?.displayName ?? '',
+    })),
+  };
+}
