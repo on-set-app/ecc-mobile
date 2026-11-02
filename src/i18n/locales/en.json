@@ -3,7 +3,15 @@
     "errors": {
       "notFound": "This isn't available any more.",
       "server": "Something went wrong on our side. Try again in a moment.",
-      "network": "Couldn't reach ON-SET. Check your connection and try again."
+      "network": "Couldn't reach ON-SET. Check your connection and try again.",
+      "codes": {
+        "roleNotOpen": "This call isn't taking applications any more.",
+        "notBookable": "This offer can't be accepted any more — the application was withdrawn or passed on.",
+        "roleFull": "This role has been filled.",
+        "offerAlreadyDecided": "This offer was already answered or withdrawn. Pull to refresh.",
+        "tapeAlreadyDecided": "This tape request is no longer open.",
+        "accountSuspended": "Your account is suspended. Contact ON-SET support."
+      }
     },
     "continue": "Continue",
     "back": "Back",
@@ -1629,7 +1637,8 @@
       "submitFailed": "Could not upload your tape. Try again.",
       "declineFailed": "Could not decline the request.",
       "cancelFailed": "Could not cancel the request.",
-      "stale": "This request changed — refreshing."
+      "stale": "This request changed — refreshing.",
+      "noDuration": "We couldn't read this video's length. Try another file, or record the tape in the app."
     },
     "recordCta": "Record in studio",
     "recordA11y": "Open the self-tape studio",

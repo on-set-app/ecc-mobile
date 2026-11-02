@@ -255,16 +255,16 @@ function RoleDetailScreen() {
       // Route to "my applications" so talent sees their newly-submitted app.
       router.replace('/(tabs)/applications' as never);
     } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.code === APPLICATION_ERROR_CODES.Exists) {
-          toast.showError(t('applications.errors.alreadyApplied'));
-        } else if (err.code === APPLICATION_ERROR_CODES.NotAllowed) {
-          toast.showError(t('applications.errors.notAllowed'));
-        } else {
-          toast.showServerError(err.message);
-        }
+      if (err instanceof ApiError && err.code === APPLICATION_ERROR_CODES.NotAllowed) {
+        toast.showError(t('applications.errors.notAllowed'));
       } else {
-        toast.showError(t('applications.errors.applyFailed'));
+        // APPLICATION_EXISTS, ROLE_NOT_OPEN (deadline passed, call closed,
+        // producer gone) and the rest map to localized copy.
+        toast.showError(apiErrorCopy(err, t, { fallbackKey: 'applications.errors.applyFailed' }));
+        if (err instanceof ApiError && err.code === APPLICATION_ERROR_CODES.RoleNotOpen) {
+          setSheetOpen(false);
+          void refresh();
+        }
       }
     } finally {
       setSubmitting(false);

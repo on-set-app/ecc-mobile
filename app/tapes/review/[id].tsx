@@ -11,6 +11,7 @@ import { ApiError } from '@/src/lib/api';
 import { submitTape, TAPE_ERROR_CODES } from '@/src/lib/tape-client';
 import { clearRequest, deleteTake, listTakes, type Take } from '@/src/lib/take-store';
 import { uploadTapeVideo } from '@/src/lib/upload-tape';
+import { resolveVideoDurationMs } from '@/src/lib/video-duration';
 import { formatTakeClock } from '@/src/screens/tape/studio/recording-limits';
 import { SlateCard } from '@/src/screens/tape/studio/SlateCard';
 import type { TapeSlateSnapshot } from '@/src/shared/dto/tape-request';
@@ -88,14 +89,18 @@ export default function ReviewTakeScreen() {
     if (!selected || sending) return;
     setSending(true);
     try {
-      const uploaded = await uploadTapeVideo({
-        uri: selected.uri,
-        durationMs: selected.durationMs,
-      });
+      // The API requires the length; a take whose length is unknown (web
+      // import) is measured from the file first.
+      const durationMs = await resolveVideoDurationMs(selected.uri, selected.durationMs);
+      if (durationMs === null) {
+        toast.showError(t('tape.errors.noDuration'));
+        return;
+      }
+      const uploaded = await uploadTapeVideo({ uri: selected.uri, durationMs });
       const updated = await submitTape(id, {
         tapeKey: uploaded.tapeKey,
         ...(uploaded.thumbKey ? { thumbKey: uploaded.thumbKey } : {}),
-        ...(uploaded.durationMs ? { durationMs: uploaded.durationMs } : {}),
+        durationMs,
       });
       setSlate(updated.slate);
       // Confirmed by the server — only now is it safe to drop the takes.

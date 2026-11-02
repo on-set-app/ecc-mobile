@@ -58,4 +58,16 @@ describe('apiErrorCopy', () => {
     const err = new ApiError(400, 'VALIDATION', 'الملاحظة طويلة');
     expect(apiErrorCopy(err, t, { lang: 'ar', fallbackKey: 'x' })).toBe('الملاحظة طويلة');
   });
+
+  it('maps a known code to its own copy, whatever the status', () => {
+    const err = new ApiError(409, 'ROLE_NOT_OPEN', 'Role is not open');
+    expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x' })).toBe(
+      't:common.errors.codes.roleNotOpen',
+    );
+  });
+
+  it('never shows the validation pipe text, e.g. for a malformed id', () => {
+    const err = new ApiError(400, 'VALIDATION_FAILED', 'Request validation failed');
+    expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x' })).toBe('t:x');
+  });
 });
