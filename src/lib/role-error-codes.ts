@@ -12,6 +12,11 @@ export const ROLE_ERROR_CODES = {
    * submit), and a merged-row invariant (ages, pay amount, skills overlap).
    */
   NotEditable: 'ROLE_NOT_EDITABLE',
+  /**
+   * 409 from DELETE /roles/:id (QA 2026-11-02): the role was ever published
+   * or holds an application, so it can only be closed.
+   */
+  NotDeletable: 'ROLE_NOT_DELETABLE',
 } as const satisfies Record<string, string>;
 
 export type RoleErrorCode = (typeof ROLE_ERROR_CODES)[keyof typeof ROLE_ERROR_CODES];

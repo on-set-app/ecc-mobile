@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -25,7 +25,12 @@ import { payDisplayOf } from '@/src/lib/pay-display';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
-import { deleteRole } from '@/src/lib/role-client';
+import { closeRole, deleteRole } from '@/src/lib/role-client';
+import {
+  isRoleNotDeletable,
+  roleRemovalAction,
+  type RoleRemovalAction,
+} from '@/src/lib/role-removal';
 import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 import { isolate } from '@/src/lib/bidi';
@@ -36,8 +41,12 @@ import { isolate } from '@/src/lib/bidi';
 // with a toast — actual submit lands in Sprint 3 (honest UX over disabled
 // button per the UX spec).
 //
-// Long-press a row to delete (DRAFT only). Tap a row to edit via the
-// role-builder modal. Empty state mirrors the projects-tab Empty pattern.
+// Each row carries a visible Delete (a role that never went anywhere) or
+// Close (one with history, which can never be deleted). Long-press still
+// works as a shortcut. Tap a row to edit via the role-builder modal.
+//
+// The same screen lists a live call's roles from the project page, where it
+// is not a wizard step: the "Step 3 of 4" header only shows on a draft.
 // =============================================================================
 
 const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
@@ -55,7 +64,6 @@ function RolesScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [deleting, setDeleting] = useState(false);
-  const hasLoadedRef = useRef(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
 
@@ -64,12 +72,10 @@ function RolesScreen() {
     try {
       const project = await getProject(id);
       setLoad({ status: 'ready', project });
-      hasLoadedRef.current = true;
     } catch (err) {
-      if (!hasLoadedRef.current) {
-        const message = err instanceof ApiError ? err.message : t('projects.errors.load');
-        setLoad({ status: 'error', message });
-      }
+      // Keep a list that already rendered; only a first load shows the error.
+      const message = err instanceof ApiError ? err.message : t('projects.errors.load');
+      setLoad((prev) => (prev.status === 'ready' ? prev : { status: 'error', message }));
     }
   }, [id, t]);
 
@@ -95,6 +101,45 @@ function RolesScreen() {
     [id, router],
   );
 
+  const performClose = useCallback(
+    async (role: RoleView) => {
+      if (deleting) return;
+      setDeleting(true);
+      try {
+        await closeRole(role.id);
+        await refresh();
+        toast.showSuccess(t('projects.roles.close.done'));
+      } catch {
+        toast.showError(t('projects.roles.close.failed'));
+      } finally {
+        setDeleting(false);
+      }
+    },
+    [deleting, refresh, t, toast],
+  );
+
+  const onCloseRequest = useCallback(
+    (role: RoleView, afterRefusedDelete = false) => {
+      confirmSheet.show({
+        title: t('projects.roles.close.title', { name: isolate(role.title) }),
+        message: t(
+          afterRefusedDelete
+            ? 'projects.roles.close.bodyNotDeletable'
+            : 'projects.roles.close.body',
+        ),
+        cancelLabel: t('common.cancel'),
+        actions: [
+          {
+            label: t('projects.roles.close.confirm'),
+            variant: 'destructive',
+            onPress: () => void performClose(role),
+          },
+        ],
+      });
+    },
+    [confirmSheet, performClose, t],
+  );
+
   const performDelete = useCallback(
     async (role: RoleView) => {
       if (deleting) return;
@@ -103,8 +148,10 @@ function RolesScreen() {
         await deleteRole(role.id);
         await refresh();
       } catch (err) {
-        if (err instanceof ApiError) {
-          toast.showServerError(err.message);
+        if (err instanceof ApiError && isRoleNotDeletable(err)) {
+          // It has applications or the call was live once: it can only be
+          // closed now. Offer that rather than a dead end.
+          onCloseRequest(role, true);
         } else {
           toast.showError(t('projects.role.errors.delete'));
         }
@@ -112,7 +159,7 @@ function RolesScreen() {
         setDeleting(false);
       }
     },
-    [deleting, refresh, t, toast],
+    [deleting, onCloseRequest, refresh, t, toast],
   );
 
   const onDeleteRequest = useCallback(
@@ -217,11 +264,13 @@ function RolesScreen() {
               {t('common.back')}
             </Text>
           </Pressable>
-          <Text variant="caption" tone="tertiary">
-            {t('projects.new.stepLabel', { current: 3, total: STEPS_TOTAL })}
-          </Text>
+          {isDraft ? (
+            <Text variant="caption" tone="tertiary">
+              {t('projects.new.stepLabel', { current: 3, total: STEPS_TOTAL })}
+            </Text>
+          ) : null}
         </View>
-        <ProgressBar value={3} max={STEPS_TOTAL} />
+        {isDraft ? <ProgressBar value={3} max={STEPS_TOTAL} /> : null}
       </View>
 
       <ScrollView
@@ -289,16 +338,32 @@ function RolesScreen() {
             </Surface>
           ) : (
             <Stack gap={3}>
-              {roles.map((r) => (
-                <Pressable
-                  key={r.id}
-                  onPress={() => (isDraft ? onEditRole(r) : null)}
-                  onLongPress={() => (isDraft ? onDeleteRequest(r) : null)}
-                  delayLongPress={350}
-                >
-                  <RoleRow role={r} theme={theme} t={t} />
-                </Pressable>
-              ))}
+              {roles.map((r) => {
+                const removal = roleRemovalAction(project, r);
+                const onRemove =
+                  removal === 'delete'
+                    ? () => onDeleteRequest(r)
+                    : removal === 'close'
+                      ? () => onCloseRequest(r)
+                      : null;
+                return (
+                  <Pressable
+                    key={r.id}
+                    onPress={() => (isDraft ? onEditRole(r) : null)}
+                    onLongPress={onRemove ?? undefined}
+                    delayLongPress={350}
+                  >
+                    <RoleRow
+                      role={r}
+                      theme={theme}
+                      t={t}
+                      removal={removal}
+                      removing={deleting}
+                      onRemove={onRemove}
+                    />
+                  </Pressable>
+                );
+              })}
             </Stack>
           )}
 
@@ -341,10 +406,16 @@ function RoleRow({
   role,
   theme,
   t,
+  removal,
+  removing,
+  onRemove,
 }: {
   role: RoleView;
   theme: Theme;
   t: (k: string, opts?: Record<string, unknown>) => string;
+  removal: RoleRemovalAction;
+  removing: boolean;
+  onRemove: (() => void) | null;
 }) {
   const meta = [
     t(`projects.role.categoryOptions.${role.category}`),
@@ -383,6 +454,26 @@ function RoleRow({
         <Text variant="caption" tone="tertiary" numberOfLines={2}>
           {role.description}
         </Text>
+        {role.closedAt ? (
+          <Text variant="caption" tone="secondary" weight="600">
+            {t('projects.roles.close.closedLabel')}
+          </Text>
+        ) : null}
+        {onRemove ? (
+          <View style={{ alignItems: 'flex-end' }}>
+            <Button
+              label={t(
+                removal === 'delete'
+                  ? 'projects.role.modal.deleteCta'
+                  : 'projects.roles.close.cta',
+              )}
+              variant="ghost"
+              size="sm"
+              disabled={removing}
+              onPress={onRemove}
+            />
+          </View>
+        ) : null}
       </Stack>
     </Surface>
   );
