@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,69 +15,55 @@ import { Button, Input, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
-import { ApiError } from '@/src/lib/api';
+import { AUTH_ERROR_CODES, authErrorCopyKey, isAuthError } from '@/src/lib/auth-error-codes';
 import { requestOtp } from '@/src/lib/auth-client';
 import { safeBack } from '@/src/lib/safe-back';
-import { OtpRequestInput } from '@/src/shared/dto/auth';
+import { LoginEmail } from '@/src/shared/dto/auth';
 import { getFunnel, patchFunnel, type FunnelAccountChoice } from '@/src/store/funnel';
 
 // =============================================================================
-// Signup — name + phone + optional stage name + versioned consent gate
-// (ON-SET Phase 3). The consent itself is RECORDED at OTP verify (it must be
-// atomic with user creation, plan §1) — this screen only gates the CTA on the
-// checkbox and persists identity into the funnel store so the verify screen
-// can build the signup payload after any RTL bundle reload.
+// Signup — name + email + optional stage name + versioned consent gate
+// (ON-SET Phase 3; email instead of phone since 2026-11-02). The consent is
+// RECORDED at code verify, in the same write that creates the account —
+// this screen only gates the CTA on the checkbox and persists identity into
+// the funnel store so the verify screen can build the signup payload after
+// any RTL bundle reload.
+//
+// Two ways in:
+//   * fresh signup — request a code, then /auth/verify in signup mode;
+//   * from verify with SIGNUP_REQUIRED (a login code typed for an address
+//     with no account): `email` + `code` arrive as params, the address is
+//     fixed, and the still-valid code is handed back to /auth/verify, which
+//     submits it with the signup block. No second email.
+//
+// The phone is not asked here: it is collected in onboarding.
 //
 // Back: router.back() lands on /funnel/skills (talent path) or /welcome
 // (agent path) naturally; safeBack covers the cold-start/no-history case.
 // =============================================================================
 
-// "+20 " is rendered INSIDE the TextInput's value (not as a separate
-// <Text> prefix) so the prefix and the user-typed digits are produced by
-// the same text renderer — no font-weight / baseline mismatch on iOS where
-// <Text> and <TextInput> select different font variants. The user types
-// after the prefix; onChangeText strips everything but trailing digits and
-// caps at 11. Backspacing into the prefix is a no-op.
-// (Copied verbatim from the retired app/auth/phone.tsx.)
-const PHONE_DISPLAY_PREFIX = '+20 ';
-
-// Numerals-only placeholder — locale-neutral by design (no i18n key needed).
-const PHONE_PLACEHOLDER_DIGITS = '1012345678';
-
 const MIN_NAME_LENGTH = 2;
 
-export function toEgyptianE164(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('20')) return `+${digits}`;
-  return `+20${digits.replace(/^0/, '')}`;
-}
-
-/**
- * Given the current TextInput value (which the user may have edited
- * anywhere), return the digit-only suffix the user is "actually" typing.
- * Tolerates the user deleting into the "+20 " prefix — we just re-extract
- * the trailing digits and re-prepend the prefix on next render.
- */
-export function stripPhonePrefix(input: string): string {
-  let s = input;
-  if (s.startsWith(PHONE_DISPLAY_PREFIX)) s = s.slice(PHONE_DISPLAY_PREFIX.length);
-  else if (s.startsWith('+20')) s = s.slice(3).replace(/^\s+/, '');
-  else if (s.startsWith('20')) s = s.slice(2).replace(/^\s+/, '');
-  return s.replace(/\D/g, '').slice(0, 11);
-}
+// Directional isolates keep an address LTR inside Arabic copy.
+const LRI = '\u2066';
+const PDI = '\u2069';
 
 export default function SignupScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
   const toast = useToast();
+  const params = useLocalSearchParams<{ email?: string; code?: string }>();
+  const pendingCode = typeof params.code === 'string' && params.code ? params.code : null;
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
 
   const [acct, setAcct] = useState<FunnelAccountChoice>('adult');
   const [hydrated, setHydrated] = useState(false);
   const [fullName, setFullName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
   const [stageName, setStageName] = useState('');
-  const [rawPhone, setRawPhone] = useState('');
+  const [rawEmail, setRawEmail] = useState(params.email ?? '');
+  const [emailTouched, setEmailTouched] = useState(false);
   const [consented, setConsented] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -106,10 +92,10 @@ export default function SignupScreen() {
     return () => clearTimeout(handle);
   }, [hydrated, fullName, stageName]);
 
-  const e164 = toEgyptianE164(rawPhone);
-  const phoneValid = OtpRequestInput.safeParse({ phone: e164 }).success;
+  const parsedEmail = LoginEmail.safeParse(rawEmail);
+  const email = parsedEmail.success ? parsedEmail.data : '';
   const nameValid = fullName.trim().length >= MIN_NAME_LENGTH;
-  const canSubmit = consented && nameValid && phoneValid;
+  const canSubmit = consented && nameValid && parsedEmail.success;
 
   const openLegal = (tab: 'terms' | 'privacy') => {
     router.push({ pathname: '/legal', params: { tab, from: '/auth/signup' } } as never);
@@ -123,24 +109,23 @@ export default function SignupScreen() {
         fullName: fullName.trim(),
         stageName: stageName.trim() ? stageName.trim() : undefined,
       });
-      await requestOtp({ phone: e164 });
-      router.push({ pathname: '/auth/verify', params: { phone: e164, mode: 'signup' } });
-    } catch (err) {
-      if (err instanceof ApiError) {
-        // Rate limit detection: NestJS ThrottlerGuard returns plain HTTP 429
-        // without our domain-error envelope, while OtpService raises
-        // OTP_TOO_MANY_ATTEMPTS for the per-phone counter. Both are "you've
-        // asked too often" UX-wise — share the same toast.
-        if (err.code === 'OTP_TOO_MANY_ATTEMPTS' || err.status === 429) {
-          toast.showError(t('auth.errors.tooMany'), { id: 'otp-too-many' });
-        } else if (err.status === 0) {
-          toast.showError(t('auth.errors.network'), { id: 'auth-network' });
-        } else {
-          toast.showServerError(t('auth.errors.generic'));
-        }
-      } else {
-        toast.showError(t('auth.errors.network'), { id: 'auth-network' });
+      if (pendingCode) {
+        // SIGNUP_REQUIRED continuation: the code is still valid server-side.
+        router.replace({
+          pathname: '/auth/verify',
+          params: { email, mode: 'signup', code: pendingCode },
+        });
+        return;
       }
+      try {
+        await requestOtp({ email, locale: lang });
+      } catch (err) {
+        // A code sent moments ago is still good; go and type it.
+        if (!isAuthError(err, AUTH_ERROR_CODES.OtpResendCooldown)) throw err;
+      }
+      router.push({ pathname: '/auth/verify', params: { email, mode: 'signup' } });
+    } catch (err) {
+      toast.showError(t(authErrorCopyKey(err)), { id: 'otp-request' });
     } finally {
       setSubmitting(false);
     }
@@ -168,7 +153,11 @@ export default function SignupScreen() {
                 {t('auth.signup.title')}
               </Text>
               <Text variant="body" tone="secondary">
-                {acct === 'agent' ? t('auth.signup.subProducer') : t('auth.signup.subTalent')}
+                {pendingCode
+                  ? t('auth.signup.needed', { email: LRI + email + PDI })
+                  : acct === 'agent'
+                    ? t('auth.signup.subProducer')
+                    : t('auth.signup.subTalent')}
               </Text>
             </Stack>
 
@@ -191,19 +180,22 @@ export default function SignupScreen() {
               />
 
               <Input
-                label={t('auth.phoneLabel')}
-                // Display "+20 " baked into the value so there's only one text
-                // renderer for prefix + user input — no font/baseline drift.
-                value={PHONE_DISPLAY_PREFIX + rawPhone}
-                onChangeText={(v) => setRawPhone(stripPhonePrefix(v))}
-                placeholder={PHONE_DISPLAY_PREFIX + PHONE_PLACEHOLDER_DIGITS}
-                keyboardType="phone-pad"
-                textContentType="telephoneNumber"
-                autoComplete="tel"
-                // Capped to "+20 " (4) + 11 digits = 15
-                maxLength={15}
+                label={t('auth.emailLabel')}
+                value={rawEmail}
+                onChangeText={setRawEmail}
+                onBlur={() => setEmailTouched(true)}
+                placeholder={t('auth.emailPh')}
+                // Fixed when we came from verify: the code belongs to it.
+                editable={!pendingCode}
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{ writingDirection: 'ltr', textAlign: lang === 'ar' ? 'right' : 'left' }}
+                maxLength={254}
                 error={
-                  rawPhone.length > 3 && !phoneValid
+                  emailTouched && rawEmail.length > 0 && !parsedEmail.success
                     ? t('validation.generic.invalidFormat')
                     : undefined
                 }
@@ -283,7 +275,7 @@ export default function SignupScreen() {
 
             <Stack gap={4} style={{ paddingTop: space[8] }}>
               <Button
-                label={t('auth.signup.cta')}
+                label={pendingCode ? t('auth.signup.ctaCreate') : t('auth.signup.cta')}
                 variant="primary"
                 size="lg"
                 fullWidth

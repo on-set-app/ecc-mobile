@@ -1,7 +1,9 @@
 import type {
   OtpRequestInput,
   OtpVerifyInput,
+  PhoneView,
   RefreshInput,
+  SetPhoneInput,
   SetRoleInput,
   TokenPair,
 } from '../shared/dto/auth';
@@ -13,10 +15,11 @@ export function requestOtp(input: OtpRequestInput): Promise<void> {
   return apiRequest<void>('/auth/otp/request', { method: 'POST', body: input, anonymous: true });
 }
 
-// Accepts the FULL OtpVerifyInput: login sends {phone, code} only; signup
-// additionally carries the optional `signup` block (fullName + versioned
-// consent) so the server records UserConsent rows atomically with the user
-// upsert (ON-SET Phase 3, plan §2.2).
+// Accepts the FULL OtpVerifyInput: login sends {email, code} only; signup
+// additionally carries the `signup` block (fullName + versioned consent) so
+// the server creates the account and its UserConsent rows in one write.
+// An unknown email without the block answers 409 SIGNUP_REQUIRED and the
+// code stays valid for the retry.
 export function verifyOtp(input: OtpVerifyInput): Promise<TokenPair> {
   return apiRequest<TokenPair>('/auth/otp/verify', {
     method: 'POST',
@@ -44,4 +47,10 @@ export async function setRole(input: SetRoleInput): Promise<TokenPair> {
   await setSession(pair);
   await setPrelaunchRole(pair.user.role);
   return pair;
+}
+
+// Onboarding phone field (2026-11-02). Normalised to E.164 server-side and
+// NOT verified; 409 PHONE_IN_USE when another account holds the number.
+export function setPhone(input: SetPhoneInput): Promise<PhoneView> {
+  return apiRequest<PhoneView>('/me/phone', { method: 'PUT', body: input });
 }

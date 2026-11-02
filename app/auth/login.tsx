@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,61 +14,54 @@ import FunnelHeader from '@/src/components/FunnelHeader';
 import { Button, Input, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { AUTH_ERROR_CODES, authErrorCopyKey, isAuthError } from '@/src/lib/auth-error-codes';
 import { requestOtp } from '@/src/lib/auth-client';
-import { OtpRequestInput } from '@/src/shared/dto/auth';
-
-// Phone-prefix plumbing is shared with the signup screen (both fields must
-// behave byte-identically); the helpers live there next to their rationale.
-import { stripPhonePrefix, toEgyptianE164 } from './signup';
+import { LoginEmail } from '@/src/shared/dto/auth';
 
 // =============================================================================
-// Login — returning-user path (ON-SET Phase 3). Phone → OTP, no password,
-// no signup block on verify. Email login is deferred (P2) — deliberately
-// not built here.
+// Login — returning-user path. Email → 6-digit code by email (2026-11-02;
+// was phone → SMS). No password, no signup block on verify. An email with
+// no account is sent on to signup by the verify screen (SIGNUP_REQUIRED),
+// never given an account silently.
 //
 // Back + the "new here?" link both land on /welcome (the account-type
 // chooser) — router.navigate pops back to the existing /welcome instance
 // when one is in the stack and pushes a fresh one otherwise (cold start).
 // =============================================================================
 
-const PHONE_DISPLAY_PREFIX = '+20 ';
-const PHONE_PLACEHOLDER_DIGITS = '1012345678';
+/** Show "invalid" only once the user has typed something address-shaped. */
+const SHOW_INVALID_AFTER = 4;
 
 export default function LoginScreen() {
   const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
+  const params = useLocalSearchParams<{ email?: string }>();
 
-  const [rawPhone, setRawPhone] = useState('');
+  const [rawEmail, setRawEmail] = useState(params.email ?? '');
+  const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const e164 = toEgyptianE164(rawPhone);
-  const phoneValid = OtpRequestInput.safeParse({ phone: e164 }).success;
+  const parsed = LoginEmail.safeParse(rawEmail);
+  const email = parsed.success ? parsed.data : '';
 
   const goWelcome = () => router.navigate('/welcome' as never);
 
   async function onSubmit() {
-    if (!phoneValid || submitting) return;
+    if (!parsed.success || submitting) return;
     setSubmitting(true);
     try {
-      await requestOtp({ phone: e164 });
-      router.push({ pathname: '/auth/verify', params: { phone: e164, mode: 'login' } });
+      await requestOtp({ email, locale: lang });
+      router.push({ pathname: '/auth/verify', params: { email, mode: 'login' } });
     } catch (err) {
-      if (err instanceof ApiError) {
-        // ThrottlerGuard 429s arrive without the domain-error envelope;
-        // OtpService raises OTP_TOO_MANY_ATTEMPTS — same toast for both.
-        if (err.code === 'OTP_TOO_MANY_ATTEMPTS' || err.status === 429) {
-          toast.showError(t('auth.errors.tooMany'), { id: 'otp-too-many' });
-        } else if (err.status === 0) {
-          toast.showError(t('auth.errors.network'), { id: 'auth-network' });
-        } else {
-          toast.showServerError(t('auth.errors.generic'));
-        }
-      } else {
-        toast.showError(t('auth.errors.network'), { id: 'auth-network' });
+      // A code sent seconds ago is still good: go and type it.
+      if (isAuthError(err, AUTH_ERROR_CODES.OtpResendCooldown)) {
+        router.push({ pathname: '/auth/verify', params: { email, mode: 'login' } });
+        return;
       }
+      toast.showError(t(authErrorCopyKey(err)), { id: 'otp-request' });
     } finally {
       setSubmitting(false);
     }
@@ -103,17 +96,23 @@ export default function LoginScreen() {
             <View style={{ height: space[6] }} />
 
             <Input
-              label={t('auth.phoneLabel')}
-              // Same single-renderer "+20 " treatment as the signup field.
-              value={PHONE_DISPLAY_PREFIX + rawPhone}
-              onChangeText={(v) => setRawPhone(stripPhonePrefix(v))}
-              placeholder={PHONE_DISPLAY_PREFIX + PHONE_PLACEHOLDER_DIGITS}
-              keyboardType="phone-pad"
-              textContentType="telephoneNumber"
-              autoComplete="tel"
-              maxLength={15}
+              label={t('auth.emailLabel')}
+              value={rawEmail}
+              onChangeText={setRawEmail}
+              onBlur={() => setTouched(true)}
+              onSubmitEditing={onSubmit}
+              placeholder={t('auth.emailPh')}
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="send"
+              // Addresses are LTR even inside the Arabic layout.
+              style={{ writingDirection: 'ltr', textAlign: lang === 'ar' ? 'right' : 'left' }}
+              maxLength={254}
               error={
-                rawPhone.length > 3 && !phoneValid
+                (touched || rawEmail.length > SHOW_INVALID_AFTER) && rawEmail.includes('@') && !parsed.success
                   ? t('validation.generic.invalidFormat')
                   : undefined
               }
@@ -128,7 +127,7 @@ export default function LoginScreen() {
                 size="lg"
                 fullWidth
                 loading={submitting}
-                disabled={!phoneValid}
+                disabled={!parsed.success}
                 onPress={onSubmit}
               />
               <Text variant="caption" tone="tertiary" align="center">

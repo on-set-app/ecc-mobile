@@ -183,13 +183,15 @@
       "consentPrivacy": "Privacy Policy",
       "cta": "Send verification code",
       "have": "Already registered?",
-      "login": "Log in"
+      "login": "Log in",
+      "needed": "There's no account for {{email}} yet. Add your name and accept the terms to create one.",
+      "ctaCreate": "Create account"
     },
     "login": {
       "title": "Welcome back",
-      "sub": "Enter your number and we will text you a code.",
+      "sub": "Enter your email and we will send you a sign-in code.",
       "cta": "Send me a code",
-      "noPassword": "No passwords here. Every login is a fresh code by SMS.",
+      "noPassword": "No passwords here. Every login is a fresh code by email.",
       "new": "New here?",
       "signup": "Sign up"
     },
@@ -197,22 +199,31 @@
       "title": "Enter the code",
       "title6": "Enter the 6-digit code",
       "subtitle": "We sent a 6-digit code to",
-      "sub6": "We sent it to {{phone}}. It expires in 5 minutes.",
+      "sub6": "We sent it to {{email}}. It expires in 5 minutes.",
       "resendIn": "Resend the code in {{time}}",
       "resend": "Resend code",
-      "change": "Change number",
+      "change": "Change email",
       "continue": "Confirm",
       "invalid": "Incorrect code. Try again.",
       "expired": "Code expired. Request a new one.",
       "locked": "This account was deleted and is locked. Contact support to restore it.",
-      "alreadyRegistered": "This number already has an account. We've logged you in instead."
+      "alreadyRegistered": "This email already has an account. We've logged you in instead.",
+      "adminOnly": "Admin accounts sign in through the back office, not the app.",
+      "paste": "Paste code",
+      "checkSpam": "Can't find the email? Check your spam or junk folder."
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
       "tooMany": "Too many requests. Wait a bit.",
-      "network": "Check your internet connection."
+      "network": "Check your internet connection.",
+      "cooldown": "We just sent a code. Wait a moment before asking for another."
     },
-    "phoneLabel": "Mobile number"
+    "phoneLabel": "Mobile number",
+    "emailLabel": "Email",
+    "emailPh": "name@example.com",
+    "phoneHelper": "Shared only with the other side of a booking, once it's accepted. Nobody sees it before that.",
+    "phoneInUse": "This number is on another account. Contact support if it's yours.",
+    "phoneSaveFailed": "We couldn't save the number. Try again."
   },
   "role": {
     "title": "How will you use the app?",
@@ -279,7 +290,7 @@
     "verifyChecklist": {
       "title": "Get verified",
       "sub": "Verified profiles get 5× more callbacks. It takes about a minute.",
-      "phone": "Phone number confirmed",
+      "email": "Email confirmed",
       "id": "National ID",
       "idSub": "Photo of the card, front and back",
       "face": "Face match with your photos",
@@ -723,6 +734,7 @@
       "companyName": "Name",
       "location": "Location",
       "website": "Website",
+      "phone": "Mobile number",
       "submit": "Create my profile"
     },
     "errors": {

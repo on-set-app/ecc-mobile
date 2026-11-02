@@ -1,26 +1,40 @@
 import { z } from 'zod';
 import { UserRoleValues } from '../enums';
 import { SafeNameField } from './name';
+import { EgyptPhone, toAsciiDigits } from './phone';
 
-const EgyptPhone = z
-  .string()
-  .trim()
-  .regex(/^(\+20|0)?1[0125]\d{8}$/, 'Invalid Egyptian mobile number');
+// =============================================================================
+// Email + one-time code login (2026-11-02). Mirror of the backend's
+// src/shared/dto/auth.ts. The address is the account key, so it is trimmed
+// and lower-cased here, the same way the server does it.
+// =============================================================================
+export const LOGIN_EMAIL_MAX_LENGTH = 254;
+
+export const LoginEmail = z.string().trim().toLowerCase().email().max(LOGIN_EMAIL_MAX_LENGTH);
+
+export const LoginLocale = z.enum(['en', 'ar']);
+export type LoginLocale = z.infer<typeof LoginLocale>;
 
 export const OtpRequestInput = z.object({
-  phone: EgyptPhone,
+  email: LoginEmail,
+  // Language of the code email for an address with no account yet.
+  locale: LoginLocale.optional(),
 });
 export type OtpRequestInput = z.infer<typeof OtpRequestInput>;
+
+const OtpCode = z.preprocess(
+  (v) => (typeof v === 'string' ? toAsciiDigits(v.trim()) : v),
+  z.string().regex(/^\d{6}$/),
+);
 
 // =============================================================================
 // Signup identity + consent (ON-SET Phase 3).
 // -----------------------------------------------------------------------------
-// User rows are created inside POST /auth/otp/verify (upsert by phone), so
-// the signup funnel rides that endpoint: when the `signup` block is present
-// the service validates the consent versions (before the OTP is consumed),
-// records versioned UserConsent rows, and sets fullName — all in the same
-// request as account creation. Login sends no block and is byte-identical
-// to the pre-Phase-3 contract.
+// User rows are created inside POST /auth/otp/verify, so the signup funnel
+// rides that endpoint: with the `signup` block the server records versioned
+// UserConsent rows and sets fullName in the same write that creates the
+// account. An address with no account and no block gets SIGNUP_REQUIRED and
+// the code stays usable, so the app collects name + consent and retries.
 // =============================================================================
 export const SignupConsentInput = z.object({
   termsVersion: z.string().trim().min(1).max(40),
@@ -30,8 +44,8 @@ export const SignupConsentInput = z.object({
 export type SignupConsentInput = z.infer<typeof SignupConsentInput>;
 
 export const OtpVerifyInput = z.object({
-  phone: EgyptPhone,
-  code: z.string().regex(/^\d{6}$/),
+  email: LoginEmail,
+  code: OtpCode,
   signup: z
     .object({
       fullName: SafeNameField(2, 120),
@@ -55,6 +69,17 @@ export const RecordConsentInput = z
     path: ['termsVersion'],
   });
 export type RecordConsentInput = z.infer<typeof RecordConsentInput>;
+
+// PUT /v1/me/phone — the onboarding phone field. Not verified (no SMS).
+export const SetPhoneInput = z.object({
+  phone: EgyptPhone,
+});
+export type SetPhoneInput = z.infer<typeof SetPhoneInput>;
+
+export interface PhoneView {
+  phone: string;
+  phoneVerified: boolean;
+}
 
 export const TokenPair = z.object({
   accessToken: z.string(),

@@ -19,12 +19,19 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
 
 import { Button, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme, type Theme } from '@/src/design/theme';
 import { radius, space, typography } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import {
+  AUTH_ERROR_CODES,
+  authErrorCopyKey,
+  isAuthError,
+  retryAfterSeconds,
+} from '@/src/lib/auth-error-codes';
 import { requestOtp, setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
+import { extractOtpCode, maskEmail } from '@/src/lib/otp-code';
 import { shouldKeepFunnelAfterVerify } from '@/src/lib/funnel-retention';
 import { safeBack } from '@/src/lib/safe-back';
 import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
@@ -35,21 +42,22 @@ import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
 import { markRoleConfirmed, setSession } from '@/src/store/session';
 
 // =============================================================================
-// OTP verify — ON-SET Phase 3 restyle.
+// Code verify — ON-SET Phase 3 restyle; email code since 2026-11-02.
 // -----------------------------------------------------------------------------
 // KEPT (load-bearing, plan §1): 6-digit code, hidden autofill TextInput
-// (textContentType oneTimeCode / autoComplete sms-otp), auto-submit at 6
-// digits, resend flow, and the setSession → setRole → markRoleConfirmed
-// ordering (no new JWT is issued by /auth/role — markRoleConfirmed patches
-// the local pair or index.tsx bounces the user back to /role forever).
+// (one-time-code: iOS offers codes from Mail in the QuickType bar, Android
+// its autofill), auto-submit at 6 digits, resend flow, and the setSession →
+// setRole → markRoleConfirmed ordering (no new JWT is issued by /auth/role —
+// markRoleConfirmed patches the local pair or index.tsx bounces the user back
+// to /role forever).
 //
-// NEW: masked-phone 5-minute copy, active-box violet border, custom 3×4
-// keypad that writes the SAME state atom as the hidden input (it must never
-// steal its focus — autofill still lands), live m:ss resend countdown, and
-// signup mode: when `mode === 'signup'` the verify payload carries the
-// funnel's fullName + versioned consent so UserConsent rows are written
-// atomically with user creation. Empty funnel name degrades to a plain
-// login verify — verification is never blocked.
+// Email-specific: masked address in the copy, a Paste button (the code often
+// arrives in another app), Arabic-Indic digits accepted, the resend timer
+// follows the server's cooldown, and SIGNUP_REQUIRED — a correct code for an
+// address with no account — goes to signup with the still-valid code instead
+// of creating an account silently. A `code` param (that continuation) is
+// submitted on arrival. Signup mode carries the funnel's fullName + versioned
+// consent so the account and its consent rows are created in one write.
 // =============================================================================
 
 const CODE_LENGTH = 6;
@@ -64,17 +72,9 @@ const KEYPAD_ROWS: string[][] = [
   ['', '0', KEYPAD_BACKSPACE],
 ];
 
-// Directional isolates — keep "+20 …" and "0:30" LTR inside Arabic copy.
+// Directional isolates — keep the address and "0:30" LTR inside Arabic copy.
 const LRI = '⁦';
 const PDI = '⁩';
-
-/** +201012345678 → "+20 10 •••• ••78" — enough to recognize, nothing more. */
-function maskPhone(phone: string | undefined): string {
-  if (!phone) return '';
-  const m = /^\+20(\d{2})(\d{6})(\d{2})$/.exec(phone);
-  if (!m) return phone;
-  return `+20 ${m[1]} •••• ••${m[3]}`;
-}
 
 function formatCountdown(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
@@ -86,10 +86,14 @@ export default function VerifyScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
-  const { phone, mode } = useLocalSearchParams<{ phone: string; mode?: string }>();
+  const { email, mode, code: codeParam } = useLocalSearchParams<{
+    email: string;
+    mode?: string;
+    code?: string;
+  }>();
   const { role: prelaunchRole } = usePrelaunchRole();
 
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => extractOtpCode(codeParam ?? ''));
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
@@ -113,7 +117,7 @@ export default function VerifyScreen() {
   const boxes = useMemo(() => Array.from({ length: CODE_LENGTH }), []);
 
   async function buildVerifyInput(value: string): Promise<OtpVerifyInput> {
-    const base: OtpVerifyInput = { phone: phone!, code: value };
+    const base: OtpVerifyInput = { email: email!, code: value };
     if (mode !== 'signup') return base;
     // Signup mode: attach fullName + versioned consent from the funnel store
     // so the server records UserConsent atomically with the user upsert.
@@ -136,7 +140,7 @@ export default function VerifyScreen() {
   }
 
   async function onSubmit(value: string) {
-    if (submitting || !phone) return;
+    if (submitting || !email) return;
     setSubmitting(true);
     try {
       const input = await buildVerifyInput(value);
@@ -144,7 +148,7 @@ export default function VerifyScreen() {
       await setSession(pair);
 
       // Q2.4 (P-12, T-31): a signup attempt against an already-registered
-      // phone upserts into the EXISTING account rather than creating a new
+      // address upserts into the EXISTING account rather than creating a new
       // one — the typed name, chosen role card and consent are silently
       // ignored server-side. `isNewAccount === false` is the only signal
       // that happened; tell the user plainly and continue as a login.
@@ -201,22 +205,12 @@ export default function VerifyScreen() {
 
       router.replace('/');
     } catch (err) {
-      let message: string;
-      if (err instanceof ApiError) {
-        if (err.code === 'OTP_EXPIRED') message = t('auth.verify.expired');
-        else if (err.code === 'OTP_INVALID') message = t('auth.verify.invalid');
-        // Decision H: a deleted account is locked, restorable through support.
-        else if (err.code === 'ACCOUNT_LOCKED') message = t('auth.verify.locked');
-        // ThrottlerGuard returns 429 without our error envelope; the
-        // OTP service emits OTP_TOO_MANY_ATTEMPTS for its own counter.
-        // Both share the "rate limited" toast.
-        else if (err.code === 'OTP_TOO_MANY_ATTEMPTS' || err.status === 429)
-          message = t('auth.errors.tooMany');
-        else message = t('auth.errors.generic');
-      } else {
-        message = t('auth.errors.network');
+      // Right code, no account: collect name + consent, keep the code.
+      if (isAuthError(err, AUTH_ERROR_CODES.SignupRequired)) {
+        router.replace({ pathname: '/auth/signup', params: { email, code: value } });
+        return;
       }
-      toast.showError(message, { id: 'otp-verify' });
+      toast.showError(t(authErrorCopyKey(err)), { id: 'otp-verify' });
       setCode('');
       inputRef.current?.focus();
     } finally {
@@ -225,22 +219,26 @@ export default function VerifyScreen() {
   }
 
   async function onResend() {
-    if (resending || secondsLeft > 0 || !phone) return;
+    if (resending || secondsLeft > 0 || !email) return;
     setResending(true);
     try {
-      await requestOtp({ phone });
+      await requestOtp({ email, locale: i18n.language === 'en' ? 'en' : 'ar' });
       setSecondsLeft(RESEND_SECONDS);
       setCode('');
     } catch (err) {
-      const message =
-        err instanceof ApiError &&
-        (err.code === 'OTP_TOO_MANY_ATTEMPTS' || err.status === 429)
-          ? t('auth.errors.tooMany')
-          : t('auth.errors.generic');
-      toast.showError(message, { id: 'otp-resend' });
+      // The server's cooldown wins over our timer when they disagree.
+      const wait = retryAfterSeconds(err);
+      if (wait !== null) setSecondsLeft(wait);
+      toast.showError(t(authErrorCopyKey(err)), { id: 'otp-resend' });
     } finally {
       setResending(false);
     }
+  }
+
+  async function onPaste() {
+    if (submitting) return;
+    const pasted = extractOtpCode(await Clipboard.getStringAsync());
+    if (pasted) setCode(pasted);
   }
 
   // Keypad handlers write the SAME state atom as the hidden autofill input.
@@ -268,9 +266,9 @@ export default function VerifyScreen() {
             paddingBottom: space[8],
           }}
         >
-          {/* "Change number" pops back to signup/login — a11y label matches
+          {/* "Change email" pops back to signup/login — a11y label matches
               the visible label. No FunnelHeader here: the language pill's
-              bundle reload would drop the phone/mode route params. */}
+              bundle reload would drop the email/mode route params. */}
           <Pressable
             onPress={() => safeBack(router, backTarget as never)}
             hitSlop={12}
@@ -289,7 +287,7 @@ export default function VerifyScreen() {
               {t('auth.verify.title6')}
             </Text>
             <Text variant="body" tone="secondary">
-              {t('auth.verify.sub6', { phone: LRI + maskPhone(phone) + PDI })}
+              {t('auth.verify.sub6', { email: LRI + maskEmail(email) + PDI })}
             </Text>
           </Stack>
 
@@ -337,7 +335,7 @@ export default function VerifyScreen() {
             </View>
           </View>
 
-          {/* Hidden input keeps SMS autofill alive (oneTimeCode / sms-otp).
+          {/* Hidden input keeps code autofill alive (one-time-code).
               iOS delivers oneTimeCode autofill ONLY via the QuickType bar
               above the system keyboard, so suppressing the keyboard there
               would kill one-tap fill (review finding) — iOS gets the
@@ -349,14 +347,12 @@ export default function VerifyScreen() {
             autoFocus
             showSoftInputOnFocus={Platform.OS !== 'ios'}
             value={code}
-            onChangeText={(v) => {
-              const only = v.replace(/\D/g, '').slice(0, CODE_LENGTH);
-              setCode(only);
-            }}
+            onChangeText={(v) => setCode(extractOtpCode(v))}
             keyboardType="number-pad"
             textContentType="oneTimeCode"
-            autoComplete="sms-otp"
-            maxLength={CODE_LENGTH}
+            autoComplete="one-time-code"
+            // No maxLength: a pasted sentence must reach extractOtpCode
+            // whole; the stored value is capped at six digits there.
             style={{
               position: 'absolute',
               opacity: 0,
@@ -378,6 +374,16 @@ export default function VerifyScreen() {
               loading={submitting}
               onPress={() => onSubmit(code)}
             />
+            <Pressable
+              onPress={onPaste}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('auth.verify.paste')}
+            >
+              <Text variant="label" tone="accent" weight="600">
+                {t('auth.verify.paste')}
+              </Text>
+            </Pressable>
             {secondsLeft > 0 ? (
               <Text variant="caption" tone="tertiary">
                 {t('auth.verify.resendIn', {
@@ -391,6 +397,9 @@ export default function VerifyScreen() {
                 </Text>
               </Pressable>
             )}
+            <Text variant="caption" tone="tertiary" align="center">
+              {t('auth.verify.checkSpam')}
+            </Text>
           </Stack>
         </ScrollView>
       </SafeAreaView>

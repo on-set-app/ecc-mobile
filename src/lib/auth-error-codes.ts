@@ -1,0 +1,67 @@
+// =============================================================================
+// Auth error codes — mirrored from the backend's ErrorCodes (2026-11-02 email
+// login), plus the copy key each one shows. Its own module so jest can reach
+// it: auth-client pulls in api.ts → expo-constants, which jest cannot
+// transform. Errors are matched structurally for the same reason.
+// =============================================================================
+
+export const AUTH_ERROR_CODES = {
+  OtpInvalid: 'OTP_INVALID',
+  OtpExpired: 'OTP_EXPIRED',
+  OtpTooManyAttempts: 'OTP_TOO_MANY_ATTEMPTS',
+  /** 429 — a code was sent moments ago; params.retryAfterSeconds. */
+  OtpResendCooldown: 'OTP_RESEND_COOLDOWN',
+  /** 409 — right code, no account for this email; collect name + consent. */
+  SignupRequired: 'SIGNUP_REQUIRED',
+  AccountLocked: 'ACCOUNT_LOCKED',
+  AdminAuthRequired: 'ADMIN_AUTH_REQUIRED',
+  /** 409 — PUT /me/phone: the number is on another account. */
+  PhoneInUse: 'PHONE_IN_USE',
+} as const satisfies Record<string, string>;
+
+export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
+
+interface StatusError {
+  status: number;
+  code?: string;
+  params?: Record<string, unknown>;
+}
+
+function asStatusError(value: unknown): StatusError | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const e = value as Record<string, unknown>;
+  return typeof e.status === 'number' ? (e as unknown as StatusError) : null;
+}
+
+export function isAuthError(value: unknown, code: AuthErrorCode): boolean {
+  return asStatusError(value)?.code === code;
+}
+
+/** i18n key for a failed request/verify/resend. */
+export function authErrorCopyKey(value: unknown): string {
+  const e = asStatusError(value);
+  if (!e || e.status === 0) return 'auth.errors.network';
+  switch (e.code) {
+    case AUTH_ERROR_CODES.OtpInvalid:
+      return 'auth.verify.invalid';
+    case AUTH_ERROR_CODES.OtpExpired:
+      return 'auth.verify.expired';
+    case AUTH_ERROR_CODES.AccountLocked:
+      return 'auth.verify.locked';
+    case AUTH_ERROR_CODES.AdminAuthRequired:
+      return 'auth.verify.adminOnly';
+    case AUTH_ERROR_CODES.OtpResendCooldown:
+      return 'auth.errors.cooldown';
+    case AUTH_ERROR_CODES.OtpTooManyAttempts:
+      return 'auth.errors.tooMany';
+    default:
+      // ThrottlerGuard 429s arrive without the domain-error envelope.
+      return e.status === 429 ? 'auth.errors.tooMany' : 'auth.errors.generic';
+  }
+}
+
+/** Seconds the server asked us to wait, when it said. */
+export function retryAfterSeconds(value: unknown): number | null {
+  const raw = asStatusError(value)?.params?.retryAfterSeconds;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.ceil(raw) : null;
+}
