@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
@@ -152,6 +152,15 @@ function ProducerApplicationDetailScreen() {
     load.status === 'ready' &&
     load.app.selectedMediaIds.length > 0 &&
     attachmentsOf(load.app) === null;
+
+  // Back from a deep link (push, shared link) has no history. The talent
+  // Applications tab is not a producer's, and landed them on Me; go to the
+  // applicant's project list when known, else the producer's projects.
+  const queueProjectIdForBack = getApplicantQueue()?.projectId ?? null;
+  const backProjectId = context?.project.id ?? queueProjectIdForBack;
+  const backFallback = (
+    backProjectId ? `/projects/${backProjectId}/applications` : '/(tabs)/projects'
+  ) as Href;
 
   useEffect(() => {
     if (!roleId) return;
@@ -387,7 +396,7 @@ function ProducerApplicationDetailScreen() {
               label={t('common.back')}
               variant="secondary"
               size="md"
-              onPress={() => safeBack(router, '/(tabs)/applications')}
+              onPress={() => safeBack(router, backFallback)}
             />
           </Stack>
         </View>
@@ -457,7 +466,7 @@ function ProducerApplicationDetailScreen() {
         }}
       >
         <Pressable
-          onPress={() => safeBack(router, '/(tabs)/applications')}
+          onPress={() => safeBack(router, backFallback)}
           hitSlop={14}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}

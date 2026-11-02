@@ -181,12 +181,13 @@ export default function ProducerOnboardingScreen() {
               onPress={goBack}
               hitSlop={12}
               accessibilityRole="button"
-              accessibilityLabel={
-                stepIdx === 0 ? t('common.signOut') : t('common.back')
-              }
+              // QA 2026-11-02: step 0 was labelled "Sign out" but (on purpose)
+              // keeps the session and returns to the account-type chooser.
+              // Say what it does.
+              accessibilityLabel={t('common.back')}
             >
               <Text variant="label" tone="secondary">
-                {stepIdx === 0 ? t('common.signOut') : t('common.back')}
+                {t('common.back')}
               </Text>
             </Pressable>
             <Text variant="caption" tone="tertiary">
