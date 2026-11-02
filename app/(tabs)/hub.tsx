@@ -21,7 +21,7 @@ import {
   useConfirmSheet,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { formatDayRange } from '@/src/lib/calendar-days';
@@ -248,9 +248,15 @@ export default function HubScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <Pressable
               onPress={() => router.push('/calendar')}
-              hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={t('home.calendar')}
+              // N-7: a 24 pt glyph in its own 44 pt box (web ignores hitSlop).
+              style={{
+                minWidth: MIN_TOUCH_TARGET,
+                minHeight: MIN_TOUCH_TARGET,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
               <IconSymbol size={24} name="calendar" color={theme.text.secondary} />
             </Pressable>

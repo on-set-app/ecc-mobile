@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import { radius, space } from '../tokens';
+import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
@@ -14,6 +14,11 @@ import { Text } from './Text';
 // =============================================================================
 
 const TRACK_PADDING = 4;
+// The thumb is ~32 pt tall (8 pt padding + a 16 pt label line). N-7: each
+// option's hit box is 44 pt; the extra height hangs over the track padding
+// through a negative margin, so the control keeps its drawn size.
+const THUMB_HEIGHT = 32;
+const HIT_OVERHANG = (MIN_TOUCH_TARGET - THUMB_HEIGHT) / 2;
 
 interface Option<T extends string> {
   value: T;
@@ -25,9 +30,21 @@ interface Props<T extends string> {
   onChange: (value: T) => void;
   options: ReadonlyArray<Option<T>>;
   fullWidth?: boolean;
+  /**
+   * `equal` (default) splits the track evenly. `content` sizes each option
+   * to its label, so one long label («في الانتظار») borrows room from short
+   * ones instead of wrapping on a 320 px screen (N-10).
+   */
+  widths?: 'equal' | 'content';
 }
 
-export function Segment<T extends string>({ value, onChange, options, fullWidth = true }: Props<T>) {
+export function Segment<T extends string>({
+  value,
+  onChange,
+  options,
+  fullWidth = true,
+  widths = 'equal',
+}: Props<T>) {
   const theme = useTheme();
   return (
     <View
@@ -48,34 +65,49 @@ export function Segment<T extends string>({ value, onChange, options, fullWidth 
             accessibilityState={{ selected: active }}
             onPress={() => onChange(opt.value)}
             style={{
-              flex: fullWidth ? 1 : undefined,
-              paddingVertical: space[2],
-              paddingHorizontal: space[4],
-              borderRadius: radius.pill,
-              backgroundColor: active ? theme.surface : 'transparent',
-              alignItems: 'center',
-              justifyContent: 'center',
-              ...(active
-                ? {
-                    shadowColor: theme.shadow.sm,
-                    shadowOpacity: 1,
-                    shadowRadius: 3,
-                    shadowOffset: { width: 0, height: 1 },
-                    elevation: 1,
-                  }
+              ...(fullWidth
+                ? widths === 'content'
+                  ? { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' as const }
+                  : { flex: 1 }
                 : null),
+              minHeight: MIN_TOUCH_TARGET,
+              minWidth: MIN_TOUCH_TARGET,
+              marginVertical: -HIT_OVERHANG,
+              justifyContent: 'center',
             }}
           >
-            {/* `compact` keeps the bounding box hugging the glyph so the
-                segment tab centers optically inside its pill. */}
-            <Text
-              variant="label"
-              tone={active ? 'primary' : 'secondary'}
-              weight="600"
-              compact
+            <View
+              style={{
+                minHeight: THUMB_HEIGHT,
+                paddingVertical: space[2],
+                paddingHorizontal: widths === 'content' ? space[3] : space[4],
+                borderRadius: radius.pill,
+                backgroundColor: active ? theme.surface : 'transparent',
+                alignItems: 'center',
+                justifyContent: 'center',
+                ...(active
+                  ? {
+                      shadowColor: theme.shadow.sm,
+                      shadowOpacity: 1,
+                      shadowRadius: 3,
+                      shadowOffset: { width: 0, height: 1 },
+                      elevation: 1,
+                    }
+                  : null),
+              }}
             >
-              {opt.label}
-            </Text>
+              {/* `compact` keeps the bounding box hugging the glyph so the
+                  segment tab centers optically inside its pill. */}
+              <Text
+                variant="label"
+                tone={active ? 'primary' : 'secondary'}
+                weight="600"
+                compact
+                numberOfLines={1}
+              >
+                {opt.label}
+              </Text>
+            </View>
           </Pressable>
         );
       })}

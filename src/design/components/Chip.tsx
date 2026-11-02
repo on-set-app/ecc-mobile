@@ -5,7 +5,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { motion, radius, space } from '../tokens';
+import { MIN_TOUCH_TARGET, motion, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
@@ -48,31 +48,45 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
       ? theme.accentContrast
       : theme.text.secondary;
 
+  // N-7: the pill keeps its drawn height (32 / 38); the Pressable around it
+  // is 44 pt tall and hangs the difference over its neighbours through a
+  // negative margin, so rows of chips keep their rhythm.
+  const hitOverhang = (MIN_TOUCH_TARGET - height) / 2;
+
   return (
-    <Animated.View style={animatedStyle}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ selected, disabled: Boolean(disabled) }}
-        disabled={disabled}
-        onPressIn={(e) => {
-          pressed.value = withTiming(1, { duration: motion.duration.instant });
-          onPressIn?.(e);
-        }}
-        onPressOut={(e) => {
-          pressed.value = withTiming(0, { duration: motion.duration.fast });
-          onPressOut?.(e);
-        }}
-        style={{
-          height,
-          paddingHorizontal,
-          borderRadius: radius.pill,
-          backgroundColor: bg,
-          borderWidth: disabled ? StyleSheet.hairlineWidth : 0,
-          borderColor: theme.border,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-        {...rest}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onPressIn={(e) => {
+        pressed.value = withTiming(1, { duration: motion.duration.instant });
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        pressed.value = withTiming(0, { duration: motion.duration.fast });
+        onPressOut?.(e);
+      }}
+      style={{
+        minHeight: MIN_TOUCH_TARGET,
+        marginVertical: -hitOverhang,
+        justifyContent: 'center',
+      }}
+      {...rest}
+    >
+      <Animated.View
+        style={[
+          {
+            height,
+            paddingHorizontal,
+            borderRadius: radius.pill,
+            backgroundColor: bg,
+            borderWidth: disabled ? StyleSheet.hairlineWidth : 0,
+            borderColor: theme.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          animatedStyle,
+        ]}
       >
         <Text
           variant={size === 'sm' ? 'label' : 'bodySm'}
@@ -82,7 +96,7 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
         >
           {label}
         </Text>
-      </Pressable>
-    </Animated.View>
+      </Animated.View>
+    </Pressable>
   );
 }

@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackLink, Button, Stack, Surface, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -151,8 +151,9 @@ function NotificationsScreen() {
         {load.status === 'ready' && load.unreadCount > 0 ? (
           <Pressable
             onPress={onMarkAllRead}
-            hitSlop={8}
             accessibilityRole="button"
+            // N-7: the label keeps its size; the box grows to 44 pt.
+            style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
           >
             <Text variant="label" tone="accent" weight="600">
               {t('notifications.markAllRead', {

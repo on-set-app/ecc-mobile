@@ -275,6 +275,7 @@ export default function MessagesTab() {
       {/* ON-SET Phase 2: conversation-status filter. 'ALL' drops the
           ?status= param; the rest pass through verbatim. */}
       <Segment<InboxFilter>
+        widths="content"
         value={statusFilter}
         onChange={onFilterChange}
         options={INBOX_FILTERS.map((value) => ({
