@@ -1874,7 +1874,7 @@
     },
     "sections": "الأقسام",
     "lastUpdated": "آخر تحديث {{date}}",
-    "footer": "ON-SET · القاهرة، مصر · legal@onset.app"
+    "footer": "ON-SET · القاهرة، مصر · legal@on-set.app"
   },
   "settings": {
     "title": "الإعدادات",
@@ -1905,7 +1905,7 @@
       "suspended": "حسابك موقوف، فمينفعش تحذفه من التطبيق. كلّم دعم ON-SET على {{email}}.",
       "suspendedTitle": "حسابك موقوف"
     },
-    "supportEmail": "support@onset.app"
+    "supportEmail": "support@on-set.app"
   },
   "reminders": {
     "title": "حدّث بياناتك",

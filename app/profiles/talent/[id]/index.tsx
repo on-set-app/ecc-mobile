@@ -95,7 +95,7 @@ function TalentPublicProfileScreen() {
       t('share.talentMessage', {
         defaultValue: 'Check out {{name}} on ON-SET: {{url}}',
         name: isolate(load.data.displayName),
-        // Readable slug URL when the row is backfilled (onset.app/p/{slug});
+        // Readable slug URL when the row is backfilled (on-set.app/p/{slug});
         // id URL otherwise — same rule as the own-profile tab.
         url: buildTalentProfileUrl(id, load.data.slug),
       }),

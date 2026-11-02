@@ -153,6 +153,6 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'p12',
     title: 'Changes to this policy and contact',
-    body: 'We will notify you in the application before material changes take effect. Questions and data requests can be sent to legal@onset.app or to our registered address in Cairo.',
+    body: 'We will notify you in the application before material changes take effect. Questions and data requests can be sent to legal@on-set.app or to our registered address in Cairo.',
   },
 ];

@@ -21,8 +21,8 @@ export const IS_PUBLIC_PROFILE_WEB_LIVE = false;
 export const SHARE_PROFILE_BASE_URL = 'https://ecc.app/talents';
 
 // Phase 4: slug-based public URL (GET /v1/public/talents/by-slug/:slug on
-// the backend; onset.app/p/{slug} is the upcoming no-signup web page).
-export const SHARE_PROFILE_SLUG_BASE_URL = 'https://onset.app/p';
+// the backend; on-set.app/p/{slug} is the upcoming no-signup web page).
+export const SHARE_PROFILE_SLUG_BASE_URL = 'https://on-set.app/p';
 
 // Unicode bidi isolates. Share messages are a single plain-text string, so
 // there is no markup to carry direction: an Arabic slug URL sits inside an

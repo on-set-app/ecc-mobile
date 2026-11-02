@@ -265,7 +265,7 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
                   defaultValue: 'Share your profile link',
                 })}
                 onPress={() =>
-                  // Slug URL when backfilled (onset.app/p/{slug}); id URL
+                  // Slug URL when backfilled (on-set.app/p/{slug}); id URL
                   // otherwise. The caption sells the no-signup web page.
                   void shareTalentProfile(
                     `${t('share.talentMessage', {

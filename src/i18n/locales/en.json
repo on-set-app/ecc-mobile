@@ -1765,7 +1765,7 @@
     },
     "sections": "Sections",
     "lastUpdated": "Last updated {{date}}",
-    "footer": "ON-SET · Cairo, Egypt · legal@onset.app"
+    "footer": "ON-SET · Cairo, Egypt · legal@on-set.app"
   },
   "settings": {
     "title": "Settings",
@@ -1796,7 +1796,7 @@
       "suspended": "Your account is suspended, so it can't be deleted from the app. Contact ON-SET support at {{email}}.",
       "suspendedTitle": "Your account is suspended"
     },
-    "supportEmail": "support@onset.app"
+    "supportEmail": "support@on-set.app"
   },
   "reminders": {
     "title": "Keep your profile current",
