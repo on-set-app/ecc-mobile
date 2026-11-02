@@ -36,6 +36,8 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   BOOKING_INVALID_TRANSITION: 'common.errors.codes.offerAlreadyDecided',
   TAPE_REQUEST_INVALID_TRANSITION: 'common.errors.codes.tapeAlreadyDecided',
   ACCOUNT_SUSPENDED: 'common.errors.codes.accountSuspended',
+  THREAD_BLOCKED: 'common.errors.codes.threadBlocked',
+  MESSAGE_ONLY_CONTACT: 'common.errors.codes.messageOnlyContact',
 };
 
 /** A 400 from the generic validation pipe: never show its developer text. */

@@ -10,7 +10,9 @@
         "roleFull": "This role has been filled.",
         "offerAlreadyDecided": "This offer was already answered or withdrawn. Pull to refresh.",
         "tapeAlreadyDecided": "This tape request is no longer open.",
-        "accountSuspended": "Your account is suspended. Contact ON-SET support."
+        "accountSuspended": "Your account is suspended. Contact ON-SET support.",
+        "threadBlocked": "This conversation is closed, so messages can't be sent here.",
+        "messageOnlyContact": "Your message was only contact details, so it wasn't sent. Contact details are shared automatically once a booking is accepted — write the rest of your message instead."
       }
     },
     "continue": "Continue",

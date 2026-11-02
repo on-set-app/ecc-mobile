@@ -113,6 +113,9 @@ type ReasonMode = 'decline' | 'cancel' | null;
 const POLL_INTERVAL_MS = 8_000;
 const MESSAGE_PAGE_SIZE = 50;
 
+/** 403 on send: one side blocked the other, so the thread is closed. */
+const THREAD_BLOCKED_CODE = 'THREAD_BLOCKED';
+
 type ThreadLoad =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -313,6 +316,16 @@ function ThreadDetailScreen() {
         toast.showInfo(t('messaging.contactRedactionRule'));
       }
     } catch (err) {
+      // A block between the two sides closes the conversation: show it the
+      // way a closed thread reads rather than as a failed send.
+      if (err instanceof ApiError && err.code === THREAD_BLOCKED_CODE) {
+        setThreadLoad((prev) =>
+          prev.status === 'ready'
+            ? { ...prev, thread: { ...prev.thread, state: 'CLOSED' as const } }
+            : prev,
+        );
+      }
+      // MESSAGE_ONLY_CONTACT keeps the typed text so it can be reworded.
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed' }),
       );
