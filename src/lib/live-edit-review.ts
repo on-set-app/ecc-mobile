@@ -2,8 +2,9 @@
 // Live-edit review — which edits to a PUBLISHED call send it back to review.
 // -----------------------------------------------------------------------------
 // Decision (QA 2026-11-02): any content change to a live project goes back to
-// moderation — title, description, cover, city, adding a role, and a role's
-// pay, gender or age. While it is in review the whole call is hidden from
+// moderation — title, description, type, cover, city/governorate, adding a
+// role, and a role's pay, gender or age. (Cover swaps are warned about on
+// the cover card itself.) While it is in review the whole call is hidden from
 // talent, so the producer is warned BEFORE saving, not told afterwards.
 //
 // Mirrors the server rule; the server is still the authority (the screen
@@ -13,6 +14,7 @@
 export interface ProjectReviewedFields {
   readonly title: string;
   readonly description: string;
+  readonly type: string;
   readonly city: string;
   readonly governorate: string;
 }
@@ -24,6 +26,7 @@ export function projectEditNeedsReview(
   return (
     before.title.trim() !== after.title.trim() ||
     before.description.trim() !== after.description.trim() ||
+    before.type !== after.type ||
     before.city.trim() !== after.city.trim() ||
     before.governorate !== after.governorate
   );

@@ -22,6 +22,14 @@ export const PROJECT_ERROR_CODES = {
   RolesFrozen: 'PROJECT_ROLES_FROZEN',
   /** Shoot dates are required for the action being attempted. */
   ShootDatesRequired: 'PROJECT_SHOOT_DATES_REQUIRED',
+  /** 409 — DELETE on a project that was ever published or has applications. */
+  NotDeletable: 'PROJECT_NOT_DELETABLE',
+  /** 400 — city is not one of the governorate's MajorCities. */
+  CityInvalid: 'PROJECT_CITY_INVALID',
+  /** 400 — a schedule date in the past; `params.field` names which. */
+  DateInPast: 'PROJECT_DATE_IN_PAST',
+  /** 400 — the cover key points at an upload that does not exist. */
+  MediaUploadMissing: 'MEDIA_UPLOAD_MISSING',
 } as const satisfies Record<string, string>;
 
 export type ProjectErrorCode =

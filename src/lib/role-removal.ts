@@ -16,7 +16,7 @@ import { ROLE_ERROR_CODES } from './role-error-codes';
 export type RoleRemovalAction = 'delete' | 'close' | 'none';
 
 /** `firstPublishedAt` arrives with the backend's delete guard; absent reads as "never". */
-function firstPublishedAtOf(project: unknown): string | null {
+export function firstPublishedAtOf(project: unknown): string | null {
   const value = (project as { firstPublishedAt?: unknown } | null)?.firstPublishedAt;
   return typeof value === 'string' ? value : null;
 }

@@ -885,7 +885,7 @@
         "notEditable": "This call can't be edited right now — it's either in review or closed."
       },
       "liveEditConfirmTitle": "Send the call back to review?",
-      "liveEditConfirmBody": "You changed the title, description or location. The whole call is hidden from talent until a moderator approves it again — usually within a few hours.",
+      "liveEditConfirmBody": "You changed the title, type, description or location. The whole call is hidden from talent until a moderator approves it again — usually within a few hours.",
       "liveEditConfirmCta": "Save and send to review"
     },
     "logistics": {
@@ -1080,7 +1080,8 @@
       "remove": "Remove",
       "lockedHint": "The cover is locked once a project goes for review — it was approved with this image. Ask support if it has to change.",
       "uploadFailed": "Couldn't upload that image. Try again.",
-      "removeFailed": "Couldn't remove the cover. Try again."
+      "removeFailed": "Couldn't remove the cover. Try again.",
+      "liveConfirmBody": "Changing or removing the cover sends the call back to review. The whole call is hidden from talent until a moderator approves it again — usually within a few hours."
     },
     "detail": {
       "rejectedLabel": "Action needed",
@@ -1105,7 +1106,7 @@
       "editLive": {
         "label": "Edit this call",
         "details": "Title, type, description & location",
-        "reviewNote": "Changing the title, description or location, adding a role, or changing a role's pay, gender or age sends the call back to review, and it's hidden from talent until approved. Dates and address apply straight away.",
+        "reviewNote": "Changing the title, type, description, location or cover, adding a role, or changing a role's pay, gender or age sends the call back to review, and it's hidden from talent until approved. Dates and address apply straight away.",
         "editRolesHint": "Tap a role below to edit it.",
         "editRoleA11y": "Edit role {{title}}",
         "schedule": "Dates, deadline & address",
@@ -1119,7 +1120,8 @@
         "done": "Draft deleted.",
         "errors": {
           "notDraft": "This call is already live, so it can't be deleted. Close it instead.",
-          "generic": "Couldn't delete the draft. Try again."
+          "generic": "Couldn't delete the draft. Try again.",
+          "notDeletable": "This project was published before or has applications, so it can't be deleted. Close it instead."
         }
       }
     },

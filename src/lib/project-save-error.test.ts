@@ -36,3 +36,26 @@ describe('projectSaveErrorMessages', () => {
     expect(projectSaveErrorMessages({ code: VALIDATION_FAILED_CODE, params: {} }, t)).toBeNull();
   });
 });
+
+describe('projectSaveErrorMessages — projects slice codes', () => {
+  it('names the past field from params', () => {
+    expect(
+      projectSaveErrorMessages(
+        { code: PROJECT_ERROR_CODES.DateInPast, params: { field: 'applyDeadline' } },
+        t,
+      ),
+    ).toEqual(['validation.applyDeadline.notPast']);
+    expect(projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.DateInPast }, t)).toEqual([
+      'validation.generic.notPast',
+    ]);
+  });
+
+  it('maps an invalid city and a missing cover upload', () => {
+    expect(projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.CityInvalid }, t)).toEqual([
+      'projects.new.errors.location',
+    ]);
+    expect(
+      projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.MediaUploadMissing }, t),
+    ).toEqual(['projects.cover.uploadFailed']);
+  });
+});

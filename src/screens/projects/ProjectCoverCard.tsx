@@ -4,10 +4,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
-import { Button, Stack, Surface, Text, useToast } from '@/src/design/components';
+import {
+  Button,
+  Stack,
+  Surface,
+  Text,
+  useConfirmSheet,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius } from '@/src/design/tokens';
+import { ApiError } from '@/src/lib/api';
 import { updateProject } from '@/src/lib/project-client';
+import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
 import { UploadError } from '@/src/lib/upload-asset';
 import { uploadProjectCover } from '@/src/lib/upload-cover';
 import type { ProjectView } from '@/src/shared/dto/project';
@@ -15,13 +24,10 @@ import type { ProjectView } from '@/src/shared/dto/project';
 // =============================================================================
 // ProjectCoverCard — the one image a talent sees before they read anything.
 // -----------------------------------------------------------------------------
-// Editable only while the project is DRAFT or REJECTED, because that is what
-// the server enforces and what makes the cover moderated: the admin who
-// approves the project is looking at this image, and it cannot change
-// afterwards without another review.
-//
-// The card says so out loud on a published project rather than showing a
-// disabled button and letting the producer guess.
+// Editable on a DRAFT, REJECTED or live (PUBLISHED) project. The cover is
+// moderated: on a live call a swap or removal sends the whole call back to
+// review (QA 2026-11-02), so the card asks first. In review or closed it is
+// locked, and says so rather than showing a disabled button.
 // =============================================================================
 
 const COVER_ASPECT = 16 / 9;
@@ -40,8 +46,27 @@ export function ProjectCoverCard({ project, onChanged }: ProjectCoverCardProps) 
   // Shown immediately so the producer sees their pick while the bytes move.
   const [preview, setPreview] = useState<string | null>(null);
 
-  const editable = project.status === 'DRAFT' || project.status === 'REJECTED';
+  const isLive = project.status === 'PUBLISHED';
+  const editable =
+    project.status === 'DRAFT' || project.status === 'REJECTED' || isLive;
   const shown = preview ?? project.coverUrl;
+  const confirmSheet = useConfirmSheet();
+
+  /** On a live call, warn that the change sends it back to review. */
+  const guard = (action: () => void) => {
+    if (!isLive) {
+      action();
+      return;
+    }
+    confirmSheet.show({
+      title: t('projects.new.liveEditConfirmTitle'),
+      message: t('projects.cover.liveConfirmBody'),
+      actions: [
+        { label: t('projects.new.liveEditConfirmCta'), variant: 'primary', onPress: action },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
 
   const pick = async () => {
     if (busy) return;
@@ -67,8 +92,11 @@ export function ProjectCoverCard({ project, onChanged }: ProjectCoverCardProps) 
       // Drop the optimistic preview — leaving it up would tell the producer
       // the cover saved when it did not.
       setPreview(null);
+      const lines = err instanceof ApiError ? projectSaveErrorMessages(err, t) : null;
       toast.showError(
-        err instanceof UploadError ? err.message : t('projects.cover.uploadFailed'),
+        err instanceof UploadError
+          ? err.message
+          : (lines?.[0] ?? t('projects.cover.uploadFailed')),
       );
     } finally {
       setBusy(false);
@@ -153,7 +181,7 @@ export function ProjectCoverCard({ project, onChanged }: ProjectCoverCardProps) 
                 size="md"
                 fullWidth
                 disabled={busy}
-                onPress={pick}
+                onPress={() => guard(() => void pick())}
               />
             </View>
             {shown ? (
@@ -162,7 +190,7 @@ export function ProjectCoverCard({ project, onChanged }: ProjectCoverCardProps) 
                 variant="ghost"
                 size="md"
                 disabled={busy}
-                onPress={remove}
+                onPress={() => guard(() => void remove())}
               />
             ) : null}
           </Stack>

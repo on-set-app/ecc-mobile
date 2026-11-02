@@ -46,6 +46,20 @@ export function projectSaveErrorMessages(
       return [t('validation.applyDeadline.notPast')];
     case PROJECT_ERROR_CODES.ShootDatesRequired:
       return [t('projects.review.errors.missingDates')];
+    case PROJECT_ERROR_CODES.DateInPast: {
+      const field = typeof err.params?.field === 'string' ? err.params.field : null;
+      return [
+        field
+          ? t(`validation.${field}.notPast`, {
+              defaultValue: t('validation.generic.notPast'),
+            })
+          : t('validation.generic.notPast'),
+      ];
+    }
+    case PROJECT_ERROR_CODES.CityInvalid:
+      return [t('projects.new.errors.location')];
+    case PROJECT_ERROR_CODES.MediaUploadMissing:
+      return [t('projects.cover.uploadFailed')];
     default:
       return null;
   }

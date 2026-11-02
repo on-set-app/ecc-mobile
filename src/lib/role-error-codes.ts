@@ -17,6 +17,8 @@ export const ROLE_ERROR_CODES = {
    * or holds an application, so it can only be closed.
    */
   NotDeletable: 'ROLE_NOT_DELETABLE',
+  /** 400 — an ADULT role whose age bounds go below 18. */
+  AgeBelowAdult: 'ROLE_AGE_BELOW_ADULT',
 } as const satisfies Record<string, string>;
 
 export type RoleErrorCode = (typeof ROLE_ERROR_CODES)[keyof typeof ROLE_ERROR_CODES];

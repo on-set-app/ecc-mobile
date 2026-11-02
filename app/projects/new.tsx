@@ -26,6 +26,7 @@ import {
   updateProject,
 } from '@/src/lib/project-client';
 import { projectEditNeedsReview, type ProjectReviewedFields } from '@/src/lib/live-edit-review';
+import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -111,6 +112,7 @@ function NewProjectScreen() {
         setApproved({
           title: project.title,
           description: project.description,
+          type: project.type,
           city: project.city,
           governorate: project.governorate,
         });
@@ -125,7 +127,13 @@ function NewProjectScreen() {
           governorate: isEgyptGovernorate(project.governorate)
             ? project.governorate
             : null,
-          city: project.city,
+          // Same for a city typed before cities became a picker: the server
+          // now refuses anything outside the governorate's list.
+          city:
+            isEgyptGovernorate(project.governorate) &&
+            MajorCities[project.governorate].includes(project.city)
+              ? project.city
+              : null,
         });
         // A city outside the popular four means the chip row has to be
         // expanded or the producer's own governorate is invisible.
@@ -223,9 +231,9 @@ function NewProjectScreen() {
       if (err instanceof ApiError && err.code === PROJECT_ERROR_CODES.NotEditable) {
         toast.showError(t('projects.new.errors.notEditable'));
       } else {
-        toast.showServerError(
-          err instanceof ApiError ? err.message : t('projects.new.errors.generic'),
-        );
+        const lines = err instanceof ApiError ? projectSaveErrorMessages(err, t) : null;
+        if (lines && lines.length > 0) toast.showErrors(lines);
+        else toast.showError(t('projects.new.errors.generic'));
       }
     } finally {
       setSubmitting(false);

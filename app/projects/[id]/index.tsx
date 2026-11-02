@@ -36,6 +36,7 @@ import {
 import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { emptyStats } from '@/src/lib/project-stats';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProjectCoverCard } from '@/src/screens/projects/ProjectCoverCard';
 import { ProjectDashboardCard } from '@/src/screens/projects/ProjectDashboardCard';
@@ -146,8 +147,12 @@ function ProjectDetailScreen() {
                   err.code === PROJECT_ERROR_CODES.NotEditable
                 ) {
                   toast.showError(t('projects.detail.deleteDraft.errors.notDraft'));
-                } else if (err instanceof ApiError) {
-                  toast.showServerError(err.message);
+                } else if (
+                  err instanceof ApiError &&
+                  err.code === PROJECT_ERROR_CODES.NotDeletable
+                ) {
+                  // Ever published, or holds applications: never deletable.
+                  toast.showError(t('projects.detail.deleteDraft.errors.notDeletable'));
                 } else {
                   toast.showError(t('projects.detail.deleteDraft.errors.generic'));
                 }
@@ -545,7 +550,8 @@ function ProjectDetailScreen() {
               rather than competing with Submit. REJECTED is offered the same
               exit — the server allows it, and a rejected call the producer
               has given up on is exactly the thing that piles up. */}
-          {project.status === 'DRAFT' || project.status === 'REJECTED' ? (
+          {(project.status === 'DRAFT' || project.status === 'REJECTED') &&
+          !firstPublishedAtOf(project) ? (
             <Button
               label={t('projects.detail.deleteDraft.cta')}
               variant="ghost"

@@ -27,7 +27,8 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
-import { roleSaveErrorKind } from '@/src/lib/role-error-codes';
+import { ROLE_ERROR_CODES, roleSaveErrorKind } from '@/src/lib/role-error-codes';
+import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
 import { roleEditNeedsReview, type RoleReviewedFields } from '@/src/lib/live-edit-review';
 import { adultRoleAgeBelowFloor } from '@/src/lib/role-age-rule';
 import { withProducerRoute } from '@/src/lib/route-guard';
@@ -455,13 +456,18 @@ function RoleBuilderScreen() {
           toast.showServerError(
             t('projects.role.errors.crossState', { detail: err.message }),
           );
+        } else if (err.code === ROLE_ERROR_CODES.AgeBelowAdult) {
+          setFieldErrors((prev) => ({ ...prev, ageMin: t('projects.role.errors.adultAgeFloor') }));
+          toast.showError(t('projects.role.errors.adultAgeFloor'));
         } else if (err.status === 400) {
-          // Server-side Zod echo — also persistent (saving failed).
-          toast.showServerError(err.message);
+          // Server-side Zod echo, translated (never the raw English).
+          const lines = projectSaveErrorMessages(err, t);
+          if (lines && lines.length > 0) toast.showErrors(lines);
+          else toast.showError(t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate'));
         } else if (err.status === 404) {
           toast.showError(t('projects.role.errors.notFound'), { id: 'role-not-found' });
         } else {
-          toast.showServerError(err.message);
+          toast.showError(t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate'));
         }
       } else {
         toast.showError(

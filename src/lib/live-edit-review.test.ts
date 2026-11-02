@@ -4,14 +4,20 @@ import {
   type RoleReviewedFields,
 } from './live-edit-review';
 
-const project = { title: 'Film', description: 'A story', city: 'Maadi', governorate: 'CAIRO' };
+const project = {
+  title: 'Film',
+  description: 'A story',
+  type: 'FILM',
+  city: 'Maadi',
+  governorate: 'CAIRO',
+};
 
 describe('projectEditNeedsReview', () => {
   it('is false for an unchanged form, ignoring surrounding whitespace', () => {
     expect(projectEditNeedsReview(project, { ...project, title: ' Film ' })).toBe(false);
   });
 
-  it.each(['title', 'description', 'city', 'governorate'] as const)(
+  it.each(['title', 'description', 'type', 'city', 'governorate'] as const)(
     'is true when %s changes',
     (field) => {
       expect(projectEditNeedsReview(project, { ...project, [field]: 'changed' })).toBe(true);
