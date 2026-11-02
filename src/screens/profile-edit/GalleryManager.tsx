@@ -744,7 +744,7 @@ function ManagedTile({
             backgroundColor: 'rgba(0,0,0,0.6)',
           }}
         >
-          <Text variant="caption" compact style={{ color: '#FFFFFF', fontSize: 9 }}>
+          <Text variant="caption" compact style={{ color: '#FFFFFF' }}>
             {formatDuration(asset.durationMs)}
           </Text>
         </View>
@@ -765,7 +765,7 @@ function ManagedTile({
             backgroundColor: theme.accent,
           }}
         >
-          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast, fontSize: 9 }}>
+          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast }}>
             {t('profile.gallery.cover', { defaultValue: 'Cover' })}
           </Text>
         </View>
@@ -790,7 +790,7 @@ function ManagedTile({
             backgroundColor: theme.accent,
           }}
         >
-          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast, fontSize: 9 }}>
+          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast }}>
             {t('profile.showreel.badge', { defaultValue: 'Showreel' })}
           </Text>
         </View>

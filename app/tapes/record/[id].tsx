@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Stack, Surface, Text, useToast } from '@/src/design/components';
+import { BackLink, Button, Stack, Surface, Text, useToast } from '@/src/design/components';
 import { radius, space } from '@/src/design/tokens';
 import { safeBack } from '@/src/lib/safe-back';
 import { listApplicationTapeRequests } from '@/src/lib/tape-client';
@@ -213,16 +213,7 @@ export default function RecordTakeScreen() {
     return (
       <SafeAreaView style={styles.permissionRoot}>
         <Stack gap={4} style={styles.permissionBody}>
-          <Pressable
-            onPress={leave}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.back')}
-            </Text>
-          </Pressable>
+          <BackLink onPress={leave} />
           <Text variant="h1">{t('tapes.studio.permTitle')}</Text>
           <Text variant="body" tone="tertiary">
             {t('tapes.studio.permBody')}

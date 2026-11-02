@@ -148,7 +148,7 @@ function MediaTile({
                 backgroundColor: 'rgba(0,0,0,0.6)',
               }}
             >
-              <Text variant="caption" compact style={{ color: '#FFFFFF', fontSize: 10 }}>
+              <Text variant="caption" compact style={{ color: '#FFFFFF' }}>
                 {formatDuration(item.durationMs)}
               </Text>
             </View>
@@ -187,7 +187,7 @@ export function AgeBadge({
         backgroundColor: 'rgba(0,0,0,0.6)',
       }}
     >
-      <Text variant="caption" compact style={{ color: '#FFFFFF', fontSize: 10 }}>
+      <Text variant="caption" compact style={{ color: '#FFFFFF' }}>
         {t('profile.gallery.ageBadge', { defaultValue: '{{count}}mo', count: months })}
       </Text>
     </View>

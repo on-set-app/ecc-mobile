@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import {
+  BackLink,
   ScreenShell,
   Segment,
   Stack,
   Text,
-  useToast,
   useConfirmSheet,
+  useToast,
 } from '@/src/design/components';
 import { useTheme, useThemePreference } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
@@ -131,16 +132,7 @@ function SettingsScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)')}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={() => safeBack(router, '/(tabs)')} />
       </View>
 
       <ScrollView

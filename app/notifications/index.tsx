@@ -10,13 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  Button,
-  Stack,
-  Surface,
-  Text,
-  useToast,
-} from '@/src/design/components';
+import { BackLink, Button, Stack, Surface, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -161,16 +155,7 @@ function NotificationsScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)/explore')}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={() => safeBack(router, '/(tabs)/explore')} />
         {load.status === 'ready' && load.unreadCount > 0 ? (
           <Pressable
             onPress={onMarkAllRead}

@@ -5,9 +5,9 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, Stack, Surface, Text } from '@/src/design/components';
+import { BackLink, Button, Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import {
   photoAgeMonths,
@@ -27,10 +27,11 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 // -----------------------------------------------------------------------------
 // Six rows (five typed photo slots + the showreel), each aged from
 // `capturedAt ?? createdAt` and triaged into three sections:
-//   Needs updating now  — ≥12mo OR not added yet · filled Update pill
-//   Coming up soon      — 9–12mo · outline Update pill
-//   Up to date          — <9mo · green collapsible with checkmarks
-// Update always routes to the profile-edit gallery (deep-expanded via
+//   Needs updating now  — ≥12mo OR not added yet
+//   Coming up soon      — 9–12mo
+//   Up to date          — <9mo · collapsible with checkmarks
+// Every row, and the one primary "Update photos" button, routes to the
+// profile-edit gallery (deep-expanded via
 // ?section=gallery — M-C wires the accordion side). Adult cadence only;
 // the kid cadence is gated to Phase 10.
 // =============================================================================
@@ -42,6 +43,8 @@ interface ReminderRow {
   readonly months: number | null;
   readonly bucket: TriageBucket;
 }
+
+const ROW_MIN_HEIGHT = 56;
 
 type Load =
   | { status: 'loading' }
@@ -127,16 +130,7 @@ function RemindersScreen() {
         >
           {/* One back affordance, everywhere: the plain "Back" text link
               (decorative arrows removed, production round 1). */}
-          <Pressable
-            onPress={() => safeBack(router, '/(tabs)' as never)}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.back')}
-            </Text>
-          </Pressable>
+          <BackLink onPress={() => safeBack(router, '/(tabs)' as never)} />
           <Text variant="h2" tone="primary" weight="700" style={{ flex: 1 }} numberOfLines={1}>
             {t('reminders.title', { defaultValue: 'Keep your profile current' })}
           </Text>
@@ -192,12 +186,14 @@ function RemindersBody({
   onUpdate: () => void;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
 
   const now = rows.filter((r) => r.bucket === 'now');
   const soon = rows.filter((r) => r.bucket === 'soon');
   const ok = rows.filter((r) => r.bucket === 'ok');
 
+  // QA 2026-11-02: six identical primary "Update" pills competed with each
+  // other, and every one of them went to the same gallery. The rows are now
+  // tappable list rows, and the screen has ONE primary action.
   return (
     <ScrollView
       contentContainerStyle={{
@@ -214,59 +210,63 @@ function RemindersBody({
       </Text>
 
       {now.length > 0 ? (
-        <Stack gap={2}>
-          <Text
-            variant="caption"
-            weight="600"
-            compact
-            style={{ color: theme.warningInk, letterSpacing: 0.8 }}
-          >
-            {t('reminders.s1', { defaultValue: 'Needs updating now' }).toUpperCase()}
-          </Text>
-          <Surface padding={0} radiusKey="lg" variant="outlined">
-            {now.map((row, index) => (
-              <ReminderRowView
-                key={row.id}
-                row={row}
-                divider={index > 0}
-                action={<UpdatePill variant="filled" onPress={onUpdate} />}
-              />
-            ))}
-          </Surface>
-        </Stack>
+        <ReminderSection
+          title={t('reminders.s1', { defaultValue: 'Needs updating now' })}
+          rows={now}
+          onPress={onUpdate}
+        />
       ) : null}
 
       {soon.length > 0 ? (
-        <Stack gap={2}>
-          <Text
-            variant="caption"
-            tone="tertiary"
-            weight="600"
-            compact
-            style={{ letterSpacing: 0.8 }}
-          >
-            {t('reminders.s2', { defaultValue: 'Coming up soon' }).toUpperCase()}
-          </Text>
-          <Surface padding={0} radiusKey="lg" variant="outlined">
-            {soon.map((row, index) => (
-              <ReminderRowView
-                key={row.id}
-                row={row}
-                divider={index > 0}
-                action={<UpdatePill variant="outline" onPress={onUpdate} />}
-              />
-            ))}
-          </Surface>
-        </Stack>
+        <ReminderSection
+          title={t('reminders.s2', { defaultValue: 'Coming up soon' })}
+          rows={soon}
+          onPress={onUpdate}
+        />
       ) : null}
 
-      {ok.length > 0 ? <UpToDateSection rows={ok} /> : null}
+      {ok.length > 0 ? <UpToDateSection rows={ok} onPress={onUpdate} /> : null}
+
+      {now.length + soon.length > 0 ? (
+        <Button
+          label={t('reminders.updateCta')}
+          variant="primary"
+          size="lg"
+          fullWidth
+          onPress={onUpdate}
+        />
+      ) : null}
     </ScrollView>
   );
 }
 
-/** Green collapsible "Up to date" — collapsed by default, checkmark rows. */
-function UpToDateSection({ rows }: { rows: ReminderRow[] }) {
+function ReminderSection({
+  title,
+  rows,
+  onPress,
+}: {
+  title: string;
+  rows: ReminderRow[];
+  onPress: () => void;
+}) {
+  return (
+    <Stack gap={2}>
+      {/* Section heads: weight and size, never uppercase/tracking — Arabic
+          has no capitals and letterSpacing breaks its joining. */}
+      <Text variant="label" tone="secondary" weight="600">
+        {title}
+      </Text>
+      <Surface padding={0} radiusKey="lg" variant="outlined">
+        {rows.map((row, index) => (
+          <ReminderRowView key={row.id} row={row} divider={index > 0} onPress={onPress} />
+        ))}
+      </Surface>
+    </Stack>
+  );
+}
+
+/** Collapsible "Up to date" — collapsed by default, checkmark rows. */
+function UpToDateSection({ rows, onPress }: { rows: ReminderRow[]; onPress: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -275,20 +275,19 @@ function UpToDateSection({ rows }: { rows: ReminderRow[] }) {
     <Stack gap={2}>
       <Pressable
         onPress={() => setExpanded((e) => !e)}
-        hitSlop={4}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[2],
+          minHeight: MIN_TOUCH_TARGET,
+        }}
       >
-        <Text
-          variant="caption"
-          weight="600"
-          compact
-          style={{ color: theme.successInk, letterSpacing: 0.8, flex: 1 }}
-        >
-          {t('reminders.s3', { defaultValue: 'Up to date' }).toUpperCase()} · {rows.length}
+        <Text variant="label" tone="secondary" weight="600" style={{ flex: 1 }}>
+          {t('reminders.s3', { defaultValue: 'Up to date' })} · {rows.length}
         </Text>
-        <Text variant="label" weight="600" compact style={{ color: theme.successInk }}>
+        <Text variant="h3" tone="secondary" compact>
           {expanded ? '−' : '+'}
         </Text>
       </Pressable>
@@ -299,7 +298,8 @@ function UpToDateSection({ rows }: { rows: ReminderRow[] }) {
               key={row.id}
               row={row}
               divider={index > 0}
-              action={<CheckGlyph color={theme.success} />}
+              onPress={onPress}
+              trailing={<CheckGlyph color={theme.text.tertiary} />}
             />
           ))}
         </Surface>
@@ -311,11 +311,13 @@ function UpToDateSection({ rows }: { rows: ReminderRow[] }) {
 function ReminderRowView({
   row,
   divider,
-  action,
+  onPress,
+  trailing,
 }: {
   row: ReminderRow;
   divider: boolean;
-  action: React.ReactNode;
+  onPress: () => void;
+  trailing?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -329,65 +331,35 @@ function ReminderRowView({
         });
 
   return (
-    <View
-      style={{
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${row.label}, ${ageLabel}`}
+      style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: space[3],
+        minHeight: ROW_MIN_HEIGHT,
         paddingHorizontal: space[4],
-        paddingVertical: space[3],
+        paddingVertical: space[2],
         borderTopWidth: divider ? 1 : 0,
         borderTopColor: theme.border,
-      }}
+        backgroundColor: pressed ? theme.chip : 'transparent',
+      })}
     >
       <View style={{ flex: 1 }}>
         <Text variant="body" tone="primary" weight="600" compact numberOfLines={1}>
           {row.label}
         </Text>
-        <Text variant="caption" tone="tertiary" compact>
+        <Text
+          variant="bodySm"
+          compact
+          style={{ color: row.bucket === 'now' ? theme.warningInk : theme.text.tertiary }}
+        >
           {ageLabel}
         </Text>
       </View>
-      {action}
-    </View>
-  );
-}
-
-function UpdatePill({
-  variant,
-  onPress,
-}: {
-  variant: 'filled' | 'outline';
-  onPress: () => void;
-}) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  const filled = variant === 'filled';
-
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel={t('reminders.update', { defaultValue: 'Update' })}
-      style={({ pressed }) => ({
-        borderRadius: radius.pill,
-        paddingHorizontal: space[4],
-        paddingVertical: space[1],
-        backgroundColor: filled ? theme.accent : 'transparent',
-        borderWidth: filled ? 0 : 1,
-        borderColor: theme.accent,
-        opacity: pressed ? 0.8 : 1,
-      })}
-    >
-      <Text
-        variant="label"
-        weight="700"
-        compact
-        style={{ color: filled ? theme.accentContrast : theme.accent }}
-      >
-        {t('reminders.update', { defaultValue: 'Update' })}
-      </Text>
+      {trailing}
     </Pressable>
   );
 }

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 import { useTheme } from '../theme';
-import { space } from '../tokens';
+import { MIN_TOUCH_TARGET, space } from '../tokens';
 
 import { ApiError } from '@/src/lib/api';
 import { getUnreadNotificationCount } from '@/src/lib/notification-client';
@@ -58,9 +58,10 @@ export function NotificationBell() {
       style={{
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
         gap: space[1],
-        paddingHorizontal: space[2],
-        paddingVertical: space[1],
+        minWidth: MIN_TOUCH_TARGET,
+        minHeight: MIN_TOUCH_TARGET,
       }}
     >
       <View>

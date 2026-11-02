@@ -4,9 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, DrillInIcon, Stack, Surface, Text, useToast } from '@/src/design/components';
+import {
+  BackLink,
+  Button,
+  DrillInIcon,
+  Stack,
+  Surface,
+  Text,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { listOwnApplications } from '@/src/lib/application-client';
 import {
@@ -39,6 +47,14 @@ import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { DaySheet } from '@/src/screens/schedule/DaySheet';
 import { MonthGrid, MonthLegend } from '@/src/screens/schedule/MonthGrid';
+
+// The arrow glyph is 24 pt; its box is padded to the 44 pt minimum.
+const MONTH_ARROW_STYLE = {
+  minWidth: MIN_TOUCH_TARGET,
+  minHeight: MIN_TOUCH_TARGET,
+  alignItems: 'center',
+  justifyContent: 'center',
+} as const;
 
 // =============================================================================
 // Availability calendar (ON-SET Phase 8).
@@ -291,16 +307,7 @@ function CalendarBody() {
             gap: space[3],
           }}
         >
-          <Pressable
-            onPress={() => safeBack(router, '/(tabs)/hub')}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.back')}
-            </Text>
-          </Pressable>
+          <BackLink onPress={() => safeBack(router, '/(tabs)/hub')} />
           <Text variant="h1" style={{ flex: 1 }}>
             {t('schedule.title')}
           </Text>
@@ -323,9 +330,9 @@ function CalendarBody() {
               <Pressable
                 onPress={() => setAnchor((prev) => addMonths(prev, -1))}
                 disabled={anchor <= earliestMonth}
-                hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={t('schedule.prevMonth')}
+                style={MONTH_ARROW_STYLE}
               >
                 <DrillInIcon direction="back" size={24} />
               </Pressable>
@@ -338,9 +345,9 @@ function CalendarBody() {
               <Pressable
                 onPress={() => setAnchor((prev) => addMonths(prev, 1))}
                 disabled={endOfMonth(anchor) >= horizon}
-                hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={t('schedule.nextMonth')}
+                style={MONTH_ARROW_STYLE}
               >
                 <DrillInIcon direction="forward" size={24} />
               </Pressable>

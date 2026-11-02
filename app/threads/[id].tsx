@@ -25,6 +25,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import {
   Avatar,
+  BackLink,
   BookingOfferCard,
   Button,
   Input,
@@ -831,16 +832,7 @@ function ThreadHeader({
           lineStyle,
         ]}
       />
-      <Pressable
-        onPress={onBack}
-        hitSlop={14}
-        accessibilityRole="button"
-        accessibilityLabel={t('common.back')}
-      >
-        <Text variant="label" tone="secondary">
-          {t('common.back')}
-        </Text>
-      </Pressable>
+      <BackLink onPress={onBack} />
       <Pressable
         onPress={onOpenCounterparty}
         accessibilityRole="button"

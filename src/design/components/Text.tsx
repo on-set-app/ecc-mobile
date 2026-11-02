@@ -65,6 +65,12 @@ export function Text({
   const lineHeight = compact
     ? Math.ceil(spec.size * 1.4)
     : spec.lineHeight;
+  // Start-align by default instead of "natural": natural follows the
+  // script, so a Latin title ("The Regular") sat flush LEFT on an Arabic
+  // screen. Native swaps left/right under RTL, so 'left' means "start";
+  // react-native-web does not swap, so it gets the physical side.
+  const startAlign: TextStyle['textAlign'] =
+    Platform.OS === 'web' && i18n.language !== 'en' ? 'right' : 'left';
 
   return (
     <RNText
@@ -76,7 +82,7 @@ export function Text({
           fontSize: spec.size,
           lineHeight,
           letterSpacing: spec.letterSpacing,
-          textAlign: align,
+          textAlign: align ?? startAlign,
           // Android adds extra internal font padding that compounds with
           // Cairo's tall ascenders to clip large headings; disabling it lets
           // our explicit lineHeight govern the line box without surprise

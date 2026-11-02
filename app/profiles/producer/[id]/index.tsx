@@ -10,14 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  Avatar,
-  RatingStars,
-  Stack,
-  Surface,
-  Tag,
-  Text,
-} from '@/src/design/components';
+import { Avatar, BackLink, RatingStars, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -95,16 +88,7 @@ function ProducerPublicProfileScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)/explore')}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={() => safeBack(router, '/(tabs)/explore')} />
         {id ? (
           <Pressable
             onPress={() => setReportOpen(true)}

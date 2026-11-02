@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  BackLink,
   Button,
   Chip,
   Input,
@@ -305,16 +306,7 @@ export function ProfileCompleteScreen() {
       <SafeAreaView style={{ flex: 1 }}>
         {/* Top bar — Back / title / primary Save. */}
         <View style={styles.topBar}>
-          <Pressable
-            onPress={() => safeBack(router, '/')}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.back')}
-            </Text>
-          </Pressable>
+          <BackLink onPress={() => safeBack(router, '/')} />
           <Text variant="label" tone="primary" weight="600" style={{ flex: 1 }} align="center">
             {t('hub.title', { defaultValue: 'Complete your profile' })}
           </Text>

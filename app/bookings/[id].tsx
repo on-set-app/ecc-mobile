@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
+  BackLink,
   BookingStatusBadge,
   Button,
   Input,
@@ -23,8 +24,8 @@ import {
   Stack,
   Surface,
   Text,
-  useToast,
   useConfirmSheet,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
@@ -424,16 +425,7 @@ function BookingDetailScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable
-          onPress={() => safeBack(router, backFallback)}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={() => safeBack(router, backFallback)} />
       </View>
 
       <ScrollView

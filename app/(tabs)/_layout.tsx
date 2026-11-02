@@ -9,6 +9,9 @@ import { useRouteGuard } from '@/src/lib/route-guard';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
+const TAB_LABEL_SIZE = 11;
+const TAB_LABEL_LINE_HEIGHT = 16;
+
 export default function TabLayout() {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -34,10 +37,10 @@ export default function TabLayout() {
         // destination. Active state is the violet accent tint on both.
         tabBarShowLabel: true,
         tabBarLabelStyle: {
-          fontSize: 10.5,
-          // Cairo's tall line box overflows the default 49px bar height —
-          // an explicit lineHeight keeps icon+label inside it on all targets.
-          lineHeight: 14,
+          // 11pt is the HIG floor. Cairo's ascenders and Arabic marks need a
+          // line box ~1.45× the size, or the label is clipped top and bottom.
+          fontSize: TAB_LABEL_SIZE,
+          lineHeight: TAB_LABEL_LINE_HEIGHT,
           fontWeight: '600',
           fontFamily: cairoFontByWeight['600'],
         },
@@ -52,7 +55,7 @@ export default function TabLayout() {
     >
       {/* Tab order, LTR: [Home | Tapes | Search | Chat | Me] for talent,
           [Projects | Discover | Chat | Me] for producer. RN
-          auto-flips the order in RTL via I18nManager.isRTL so we don't
+          auto-flips the order in RTL with the layout direction so we don't
           reverse manually here.
 
           Nothing is ever unmounted to hide it — a hidden tab is hidden with

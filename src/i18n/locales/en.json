@@ -1716,7 +1716,8 @@
     "ago_zero": "Less than a month ago",
     "ago_one": "{{count}} month ago",
     "ago_other": "{{count}} months ago",
-    "notAdded": "Not added yet"
+    "notAdded": "Not added yet",
+    "updateCta": "Update photos"
   },
   "hub": {
     "title": "Complete your profile",
@@ -1996,7 +1997,7 @@
     "placeholder": "Search roles, projects…",
     "tabs": {
       "open": "Open calls",
-      "drafts": "Drafts"
+      "drafts": "Saved"
     },
     "sort": {
       "match": "Best match",

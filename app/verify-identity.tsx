@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  BackLink,
   Button,
   OptionRow,
   Stack,
@@ -153,16 +154,7 @@ function VerifyIdentityScreen() {
           paddingBottom: space[1],
         }}
       >
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)')}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={() => safeBack(router, '/(tabs)')} />
       </View>
       <ScrollView
         contentContainerStyle={{ padding: space[5], gap: space[5], paddingBottom: space[6] }}

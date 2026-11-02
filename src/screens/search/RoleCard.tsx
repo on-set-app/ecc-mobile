@@ -6,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Avatar, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { PayBadge } from '@/src/design/components/PayBadge';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
@@ -264,10 +264,15 @@ function BookmarkButton({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={12}
       accessibilityRole="button"
       accessibilityState={{ selected: saved }}
       accessibilityLabel={label}
+      style={{
+        minWidth: MIN_TOUCH_TARGET,
+        minHeight: MIN_TOUCH_TARGET,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
     >
       <Svg width={22} height={22} viewBox="0 0 24 24">
         <Path

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Stack, Surface, Tag, Text } from '@/src/design/components';
+import { BackLink, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { withAuthRoute } from '@/src/lib/route-guard';
@@ -61,16 +61,7 @@ function NotificationTiersScreen() {
             paddingBottom: space[3],
           }}
         >
-          <Pressable
-            onPress={() => safeBack(router, '/settings')}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.back')}
-            </Text>
-          </Pressable>
+          <BackLink onPress={() => safeBack(router, '/settings')} />
         </View>
 
         <ScrollView

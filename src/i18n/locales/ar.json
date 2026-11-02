@@ -1828,7 +1828,8 @@
     "ago_few": "من {{count}} شهور",
     "ago_many": "من {{count}} شهر",
     "ago_other": "من {{count}} شهر",
-    "notAdded": "لسه مضفتش"
+    "notAdded": "لسه مضفتش",
+    "updateCta": "حدّث صورك"
   },
   "hub": {
     "title": "كمّل بيانات بروفايلك",

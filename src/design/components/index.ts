@@ -8,6 +8,7 @@
 
 export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
 export { AvatarPicker } from './AvatarPicker';
+export { BackLink, type BackLinkProps } from './BackLink';
 export { BookingOfferCard, type BookingOfferCardProps } from './BookingOfferCard';
 export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
 export { Button } from './Button';

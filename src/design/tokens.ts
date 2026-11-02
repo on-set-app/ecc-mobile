@@ -252,7 +252,8 @@ export const typography = {
     body: { size: 14, lineHeight: 20, letterSpacing: 0.0, weight: '400' as const },
     bodySm: { size: 12.5, lineHeight: 18, letterSpacing: 0.0, weight: '400' as const },
     label: { size: 11.5, lineHeight: 17, letterSpacing: 0.2, weight: '500' as const },
-    caption: { size: 10.5, lineHeight: 15, letterSpacing: 0.2, weight: '500' as const },
+    // 11pt is the HIG floor (Caption 2) — nothing in the app renders smaller.
+    caption: { size: 11, lineHeight: 16, letterSpacing: 0.2, weight: '500' as const },
   },
 } as const;
 
@@ -288,3 +289,10 @@ export const motion = {
     emphasized: [0.3, 0, 0, 1] as const,
   },
 } as const;
+
+/**
+ * Minimum hit area of anything tappable (HIG: 44 pt). A smaller visual gets
+ * its own box padded up to this — never `hitSlop` alone, which
+ * react-native-web ignores.
+ */
+export const MIN_TOUCH_TARGET = 44;

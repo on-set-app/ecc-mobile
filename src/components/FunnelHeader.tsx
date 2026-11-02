@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
-import { Text } from '@/src/design/components';
+import { BackLink, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
@@ -53,16 +53,7 @@ export default function FunnelHeader({ step, onBack }: FunnelHeaderProps) {
       }}
     >
       {onBack ? (
-        <Pressable
-          onPress={onBack}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={onBack} />
       ) : null}
 
       <View
