@@ -40,7 +40,8 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -80,6 +81,7 @@ import type {
   ThreadDetailView,
 } from '@/src/shared/dto/messaging';
 import { isLayoutRtl } from '@/src/i18n';
+import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 
 // Which booking mutation is currently in flight — drives the offer card's
 // per-button spinner + disabled state. null when idle.
@@ -133,6 +135,13 @@ function ThreadDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [threadLoad, setThreadLoad] = useState<ThreadLoad>({ status: 'loading' });
+  // Talent-only: block the producer on the other side. Needs the producer's
+  // profile id on the thread (optional until the server sends it).
+  const blockableProducerId =
+    threadLoad.status === 'ready' && threadLoad.thread.counterparty.role === 'PRODUCER'
+      ? threadLoad.thread.counterparty.profileId
+      : undefined;
+  const producerBlock = useProducerBlock(blockableProducerId, blockableProducerId !== undefined);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -494,6 +503,20 @@ function ThreadDetailScreen() {
   // Tapping the header name/avatar opens the other side's context: the
   // producer gets the applicant (profile, tapes, actions); the talent gets
   // the role they applied to.
+  const openThreadMenu = () => {
+    confirmSheet.show({
+      title: t('block.menuTitle'),
+      cancelLabel: t('common.cancel'),
+      actions: [
+        {
+          label: producerBlock.blocked ? t('block.unblockCta') : t('block.blockCta'),
+          variant: 'destructive',
+          onPress: () => producerBlock.requestToggle(thread.counterparty.displayName),
+        },
+      ],
+    });
+  };
+
   const openCounterparty = () => {
     if (viewerRole === 'PRODUCER') {
       router.push({
@@ -535,6 +558,7 @@ function ThreadDetailScreen() {
         viewerRole={viewerRole}
         onBack={() => safeBack(router, '/(tabs)/messages')}
         onOpenCounterparty={openCounterparty}
+        onOpenMenu={blockableProducerId ? openThreadMenu : undefined}
         scrollY={scrollY}
       />
 
@@ -774,6 +798,7 @@ function ThreadHeader({
   viewerRole,
   onBack,
   onOpenCounterparty,
+  onOpenMenu,
   scrollY,
 }: {
   thread: ThreadDetailView;
@@ -781,6 +806,8 @@ function ThreadHeader({
   viewerRole: 'TALENT' | 'PRODUCER';
   onBack: () => void;
   onOpenCounterparty: () => void;
+  /** Overflow menu (talent: Block/Unblock). Hidden when undefined. */
+  onOpenMenu?: () => void;
   scrollY: ReturnType<typeof useSharedValue<number>>;
 }) {
   const { t } = useTranslation();
@@ -879,6 +906,21 @@ function ThreadHeader({
           </Text>
         </View>
       </Pressable>
+      {onOpenMenu ? (
+        <Pressable
+          onPress={onOpenMenu}
+          accessibilityRole="button"
+          accessibilityLabel={t('block.moreA11y')}
+          style={{
+            minWidth: MIN_TOUCH_TARGET,
+            minHeight: MIN_TOUCH_TARGET,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <MoreIcon color={theme.text.secondary} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

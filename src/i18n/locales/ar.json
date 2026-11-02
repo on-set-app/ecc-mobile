@@ -2375,5 +2375,21 @@
     "moreRuns_few": "+{{count}} كمان",
     "moreRuns_many": "+{{count}} كمان",
     "moreRuns_other": "+{{count}} كمان"
+  },
+  "block": {
+    "menuTitle": "اختيارات",
+    "moreA11y": "اختيارات أكتر",
+    "blockCta": "احظر",
+    "unblockCta": "إلغاء الحظر",
+    "thisProducer": "المنتج ده",
+    "confirmTitle": "تحظر {{name}}؟",
+    "confirmBody": "مش هيلاقيك في البحث ومش هيقدر يبعتلك دعوة لإعلاناته. مش هيعرف إنك حظرته. تقدر تلغي الحظر في أي وقت.",
+    "unblockTitle": "تلغي حظر {{name}}؟",
+    "unblockBody": "هيقدر يلاقيك في البحث ويبعتلك دعوات تاني.",
+    "blockedToast": "اتحظر.",
+    "unblockedToast": "اتلغى الحظر.",
+    "errors": {
+      "failed": "معرفناش نحدّث الحظر. جرّب تاني."
+    }
   }
 }

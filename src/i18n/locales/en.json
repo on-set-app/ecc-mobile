@@ -2203,5 +2203,21 @@
     "daysCount_other": "{{count}} days",
     "moreRuns_one": "+1 more",
     "moreRuns_other": "+{{count}} more"
+  },
+  "block": {
+    "menuTitle": "Options",
+    "moreA11y": "More options",
+    "blockCta": "Block",
+    "unblockCta": "Unblock",
+    "thisProducer": "this producer",
+    "confirmTitle": "Block {{name}}?",
+    "confirmBody": "They won't find you in search or be able to invite you to their calls. They aren't told you blocked them. You can unblock them any time.",
+    "unblockTitle": "Unblock {{name}}?",
+    "unblockBody": "They'll be able to find you in search and invite you again.",
+    "blockedToast": "Blocked.",
+    "unblockedToast": "Unblocked.",
+    "errors": {
+      "failed": "Couldn't update the block. Try again."
+    }
   }
 }

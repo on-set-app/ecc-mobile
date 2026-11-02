@@ -6,7 +6,8 @@ import Svg, { Circle, Line } from 'react-native-svg';
 
 import { Button, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { color, MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
@@ -113,9 +114,17 @@ function TalentPublicProfileScreen() {
             paddingHorizontal: space[5],
           }}
         >
-          <Text variant="body" tone="secondary" align="center">
-            {load.message}
-          </Text>
+          <View style={{ gap: space[4], alignItems: 'center' }}>
+            <Text variant="body" tone="secondary" align="center">
+              {load.message}
+            </Text>
+            <Button
+              label={t('common.back')}
+              variant="secondary"
+              size="md"
+              onPress={() => safeBack(router, '/(tabs)/explore')}
+            />
+          </View>
         </View>
       </View>
     );
@@ -177,27 +186,24 @@ function TalentPublicProfileScreen() {
   );
 }
 
-/** ⋯ overflow button, scrim-backed to stay legible over the hero photo. */
+/** Overflow button, scrim-backed to stay legible over the hero photo. */
 function ReportButton({ onPress }: { onPress: () => void }) {
   const { t } = useTranslation();
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel={t('report.openA11y', { defaultValue: 'Report this profile' })}
       style={{
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: MIN_TOUCH_TARGET,
+        height: MIN_TOUCH_TARGET,
+        borderRadius: MIN_TOUCH_TARGET / 2,
         backgroundColor: 'rgba(0,0,0,0.35)',
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text variant="h3" weight="700" compact style={{ color: '#FFFFFF' }}>
-        ⋯
-      </Text>
+      <MoreIcon color={color.onMedia.primary} />
     </Pressable>
   );
 }
@@ -208,13 +214,12 @@ function ShareButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel={t('share.openA11y', { defaultValue: 'Share this profile' })}
       style={{
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: MIN_TOUCH_TARGET,
+        height: MIN_TOUCH_TARGET,
+        borderRadius: MIN_TOUCH_TARGET / 2,
         backgroundColor: 'rgba(0,0,0,0.35)',
         alignItems: 'center',
         justifyContent: 'center',
