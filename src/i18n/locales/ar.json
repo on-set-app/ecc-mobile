@@ -448,7 +448,8 @@
         "selfReportedNote": "«الدفع في ميعاده» جاي من المواهب اللي اشتغلت معاك، مش مننا. وبيفضل مخفي لحد ما عدد كافي يجاوب، علشان محدش يبان مين قال إيه.",
         "labelViewer": "عن المنتج ده",
         "selfReportedNoteViewer": "«الدفع في ميعاده» جاي من المواهب اللي اشتغلت معاه، وإحنا مابنتحققش منه. وبيفضل مخفي لحد ما عدد كافي يجاوب، علشان محدش يبان مين قال إيه.",
-        "licenceCheckedNoNumber": "اتراجعت {{date}}"
+        "licenceCheckedNoNumber": "اتراجعت {{date}}",
+        "licenceVerified": "اتراجع من ON-SET"
       },
       "plan": {
         "label": "الباقة",
@@ -594,7 +595,7 @@
     "productions": {
       "title": "الإنتاجات",
       "totalCount": "{{count}} عبر ON-SET",
-      "empty": "حساب جديد — لا توجد إنتاجات بعد.",
+      "empty": "لسه مفيش تصوير خلص على ON-SET. الإنتاجات بتظهر هنا بعد ما الحجوزات تكتمل.",
       "talentCount_one": "موهبة واحدة محجوزة",
       "talentCount_other": "{{count}} مواهب محجوزة",
       "talentCount_zero": "لا توجد مواهب محجوزة",

@@ -21,6 +21,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { cityLabel } from '@/src/lib/location-labels';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -220,7 +221,7 @@ function ProfileBody({
           ) : null}
           <Text variant="body" tone="secondary" align="center">
             {[
-              profile.city,
+              cityLabel(profile.city, lang),
               t('profile.memberSince', {
                 defaultValue: 'Member since {{year}}',
                 year: formatYear(profile.memberSince, lang),

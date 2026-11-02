@@ -436,7 +436,8 @@
         "selfReportedNote": "Paid-on-time comes from talent you've worked with, not from us. It stays hidden until enough people have answered for no single answer to be identifiable.",
         "labelViewer": "About this producer",
         "selfReportedNoteViewer": "Paid-on-time is reported by talent who worked with them, not verified by us. It stays hidden until enough people have answered for no single answer to be identifiable.",
-        "licenceCheckedNoNumber": "Checked {{date}}"
+        "licenceCheckedNoNumber": "Checked {{date}}",
+        "licenceVerified": "Checked by ON-SET"
       },
       "plan": {
         "label": "Plan",
@@ -574,7 +575,7 @@
     "productions": {
       "title": "Productions",
       "totalCount": "{{count}} through ON-SET",
-      "empty": "New on ON-SET — no productions yet.",
+      "empty": "No completed shoots on ON-SET yet. Productions appear here once bookings are completed.",
       "talentCount_one": "{{count}} talent booked",
       "talentCount_other": "{{count}} talents booked"
     },
