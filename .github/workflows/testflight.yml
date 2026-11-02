@@ -1,0 +1,111 @@
+name: TestFlight
+
+# Builds the iOS app on a macOS runner and uploads it to TestFlight. Manual only, because macOS
+# minutes cost about ten times Linux ones. Signing is cloud-managed: Xcode uses the App Store
+# Connect API key to create the certificate and profile, so no certificates are stored here.
+# Ported from Souvie's pipeline.
+#
+# Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8 file's full contents; an Admin or
+#   App Manager team key on team LY8LHRDJ97).
+# Variables (optional, public, bundled into the app):
+#   EXPO_PUBLIC_API_URL    defaults to https://api.on-set.app/v1 when unset.
+#   EXPO_PUBLIC_SENTRY_DSN passed through for when the Sentry SDK lands (TODO in app.config.ts).
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  ios:
+    name: Build and upload to TestFlight
+    needs: ci
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # expo prebuild names the Xcode project after the app name with punctuation removed.
+      IOS_PROJECT: ONSET
+      ARCHIVE: ${{ github.workspace }}/build/ONSET.xcarchive
+      EXPORT_DIR: ${{ github.workspace }}/build/export
+      # Unique per run and re-run; App Store Connect rejects a build number it has seen.
+      # app.config.ts reads it, so prebuild writes it into Info.plist too.
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://api.on-set.app/v1' }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Check signing secrets
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=()
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing: ${missing[*]}. See the comment at the top of testflight.yml."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate the iOS project
+        run: |
+          pnpm exec expo prebuild --platform ios --clean
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "ios/$IOS_PROJECT/Info.plist"
+
+      - name: Archive
+        run: |
+          xcodebuild archive \
+            -workspace "ios/$IOS_PROJECT.xcworkspace" \
+            -scheme "$IOS_PROJECT" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM=LY8LHRDJ97 \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            -quiet
+
+      - name: Sign and upload to App Store Connect
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportPath "$EXPORT_DIR" \
+            -exportOptionsPlist scripts/ios-export-options.plist \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded build $BUILD_NUMBER. It shows in TestFlight once Apple finishes processing (about 10–30 min)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
