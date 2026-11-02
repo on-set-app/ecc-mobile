@@ -7,6 +7,7 @@ import { Button, Chip, DateField, Input, Stack, Text, useToast } from '@/src/des
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
 import { EMPTY_BASICS_DRAFT } from '@/src/lib/onboarding-progress';
 import { createTalentProfile } from '@/src/lib/talent-client';
@@ -15,7 +16,7 @@ import { getTalentOnboarding, saveTalentOnboarding } from '@/src/store/onboardin
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import type { Gender } from '@/src/shared/enums';
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
-import { getFunnel, type FunnelState } from '@/src/store/funnel';
+import { clearFunnel, getFunnel, type FunnelState } from '@/src/store/funnel';
 import { markProfilePresent } from '@/src/store/session';
 
 // =============================================================================
@@ -202,6 +203,9 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
     setSubmitting(true);
     try {
       await createTalentProfile(parsed.data);
+      // The profile now holds the funnel's categories, skills and names —
+      // nothing reads the funnel after this point.
+      await clearFunnel();
       markProfilePresent();
       onDone();
     } catch (err) {
@@ -216,7 +220,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
         return;
       }
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('wizard.errors.submit'),
+        apiErrorCopy(err, t, { fallbackKey: 'wizard.errors.submit' }),
       );
     } finally {
       setSubmitting(false);

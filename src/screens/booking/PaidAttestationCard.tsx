@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { Button, Stack, Surface, Tag, Text, useToast } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { attestBookingPayment } from '@/src/lib/booking-client';
 import type { BookingView } from '@/src/shared/dto/booking';
 
@@ -70,7 +70,7 @@ export function PaidAttestationCard({ booking, onAnswered }: PaidAttestationCard
       toast.showSuccess(t('paidAttestation.thanks'));
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('paidAttestation.errors.failed'),
+        apiErrorCopy(err, t, { fallbackKey: 'paidAttestation.errors.failed' }),
       );
     } finally {
       setBusy(false);

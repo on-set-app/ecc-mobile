@@ -1,5 +1,20 @@
 {
   "common": {
+    "errors": {
+      "notFound": "This isn't available any more.",
+      "server": "Something went wrong on our side. Try again in a moment.",
+      "network": "Couldn't reach ON-SET. Check your connection and try again.",
+      "codes": {
+        "roleNotOpen": "This call isn't taking applications any more.",
+        "notBookable": "This offer can't be accepted any more — the application was withdrawn or passed on.",
+        "roleFull": "This role has been filled.",
+        "offerAlreadyDecided": "This offer was already answered or withdrawn. Pull to refresh.",
+        "tapeAlreadyDecided": "This tape request is no longer open.",
+        "accountSuspended": "Your account is suspended. Contact ON-SET support.",
+        "threadBlocked": "This conversation is closed, so messages can't be sent here.",
+        "messageOnlyContact": "Your message was only contact details, so it wasn't sent. Contact details are shared automatically once a booking is accepted — write the rest of your message instead."
+      }
+    },
     "continue": "Continue",
     "back": "Back",
     "skip": "Skip",
@@ -125,7 +140,7 @@
     },
     "slide2": {
       "title": "Your profile is your comp card",
-      "body": "Photos in the industry order, a showreel, and a shareable link that opens without signing up."
+      "body": "Photos in the industry order and a showreel — everything a casting director looks for, in one place."
     },
     "slide3": {
       "title": "Self-tape from your phone",
@@ -142,8 +157,8 @@
       "soon": "Kid accounts are coming soon"
     },
     "agent": {
-      "title": "Agent / Client",
-      "sub": "Talent agent, production company, or casting director"
+      "title": "Producer or casting team",
+      "sub": "Production company, casting director or talent agent"
     }
   },
   "auth": {
@@ -189,11 +204,12 @@
       "generic": "Something went wrong. Try again.",
       "tooMany": "Too many requests. Wait a bit.",
       "network": "Check your internet connection."
-    }
+    },
+    "phoneLabel": "Mobile number"
   },
   "role": {
     "title": "How will you use the app?",
-    "subtitle": "You can change this later.",
+    "subtitle": "Pick the account that fits you.",
     "talent": {
       "title": "I'm a talent",
       "subtitle": "Actor, model, extra, dancer, or voice artist."
@@ -501,8 +517,8 @@
         "DIGITALS": "Digitals"
       },
       "portfolio": "Portfolio",
-      "ageBadge_one": "{{count}}mo",
-      "ageBadge_other": "{{count}}mo",
+      "ageBadge_one": "{{count}} month old",
+      "ageBadge_other": "{{count}} months old",
       "savedButStale": "Photo saved, but we could not refresh your gallery. Pull to reload."
     },
     "social": {
@@ -516,7 +532,8 @@
         "X": "X",
         "IMDB": "IMDb",
         "WEBSITE": "Website"
-      }
+      },
+      "hiddenUntilBooking": "Producers see your social links and contact details only after they've booked you and you accepted."
     },
     "showDetails": "Show details",
     "hideDetails": "Hide details",
@@ -590,8 +607,8 @@
     },
     "external": {
       "title": "External work",
-      "sub": "Links you add yourself — the On-Set entries above are platform-verified",
-      "subEdit": "Work you add yourself — not verified by On-Set. Entries here save as soon as you add them.",
+      "sub": "Links you add yourself — the ON-SET entries above are platform-verified",
+      "subEdit": "Work you add yourself — not verified by ON-SET. Entries here save as soon as you add them.",
       "add": "+ Add external work",
       "client": "Client",
       "field": {
@@ -644,7 +661,8 @@
         "display_name": "You're missing your display name — complete profiles appear first"
       },
       "generic": "Complete your profile — complete profiles appear first"
-    }
+    },
+    "redactedOnSave": "Saved. We hid the phone numbers, emails or handles you wrote — producers see contact details only once a booking is accepted."
   },
   "producerWizard": {
     "role": {
@@ -1257,7 +1275,8 @@
       "ageBelow": "The producer wrote this role for ages {{bound}} and up. You're {{age}}.",
       "ageAbove": "The producer wrote this role for ages up to {{bound}}. You're {{age}}.",
       "applyAnyway": "Apply anyway"
-    }
+    },
+    "applySuccessRedacted": "Applied. We hid the contact details in your note — they're shared once a booking is accepted."
   },
   "bookings": {
     "tabTitle": "Bookings",
@@ -1624,7 +1643,8 @@
       "submitFailed": "Could not upload your tape. Try again.",
       "declineFailed": "Could not decline the request.",
       "cancelFailed": "Could not cancel the request.",
-      "stale": "This request changed — refreshing."
+      "stale": "This request changed — refreshing.",
+      "noDuration": "We couldn't read this video's length. Try another file, or record the tape in the app."
     },
     "recordCta": "Record in studio",
     "recordA11y": "Open the self-tape studio",
@@ -1682,7 +1702,9 @@
       "terms": "Terms & Conditions",
       "privacy": "Privacy Policy"
     },
-    "sections": "Sections"
+    "sections": "Sections",
+    "lastUpdated": "Last updated {{date}}",
+    "footer": "ON-SET · Cairo, Egypt · legal@onset.app"
   },
   "settings": {
     "title": "Settings",
@@ -1697,14 +1719,23 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "account": "Account",
-    "signOut": "Log out",
+    "signOut": "Sign out",
     "deleteAccount": "Delete my account",
     "deleteConfirmTitle": "Delete your account?",
-    "deleteConfirmBody": "Your profile, applications, and conversations will be removed. This cannot be undone.",
+    "deleteConfirmBody": "Your account will be locked and hidden from everyone. Open applications, offers and conversations close. If you change your mind, ON-SET support can restore it.",
     "deleteConfirmCta": "Delete account",
-    "deleteDone": "Your account has been deleted.",
+    "deleteDone": "Your account is locked. Contact support if you want it back.",
     "notifications": "Notifications",
-    "notificationTiers": "How notifications work"
+    "notificationTiers": "How notifications work",
+    "legal": "Legal",
+    "terms": "Terms & Conditions",
+    "privacy": "Privacy Policy",
+    "errors": {
+      "delete": "Couldn't delete your account. Try again.",
+      "suspended": "Your account is suspended, so it can't be deleted from the app. Contact ON-SET support at {{email}}.",
+      "suspendedTitle": "Your account is suspended"
+    },
+    "supportEmail": "support@onset.app"
   },
   "reminders": {
     "title": "Keep your profile current",
@@ -1716,7 +1747,8 @@
     "ago_zero": "Less than a month ago",
     "ago_one": "{{count}} month ago",
     "ago_other": "{{count}} months ago",
-    "notAdded": "Not added yet"
+    "notAdded": "Not added yet",
+    "updateCta": "Update photos"
   },
   "hub": {
     "title": "Complete your profile",
@@ -1930,6 +1962,9 @@
       "verified_other": "{{count}} checks verified",
       "credits_one": "{{count}} credit",
       "credits_other": "{{count}} credits"
+    },
+    "errors": {
+      "load": "Couldn't load your tape requests."
     }
   },
   "verifyIdentity": {
@@ -1963,17 +1998,19 @@
     "errors": {
       "tooLarge": "That file is too large. Try taking a photo instead of attaching a scan.",
       "upload": "We couldn't upload your document. Check your connection and try again."
-    }
+    },
+    "needFront": "Add a photo of the front of your ID to send it.",
+    "needBack": "Add a photo of the back too, then send."
   },
   "trust": {
-    "ladder": "{{n}} of {{max}} verified",
+    "ladder": "Verification: {{n}} of {{max}} steps",
     "cardTitle": "What we checked",
     "licence": "Film Syndicate licence #{{number}}",
     "checkedOn": "Checked {{date}}",
     "projects_one": "{{count}} published project",
     "projects_other": "{{count}} published projects",
     "paidOnTime": "{{pct}}% paid on time",
-    "paidOnTimeDisclaimer": "Reported by talent after completed bookings. We can't see payments ourselves, so this isn't verified by On-Set.",
+    "paidOnTimeDisclaimer": "Reported by talent after completed bookings. We can't see payments ourselves, so this isn't verified by ON-SET.",
     "ladderA11y": "Verification progress: {{n}} of {{max}} steps done. Opens verification."
   },
   "paidAttestation": {
@@ -1996,7 +2033,7 @@
     "placeholder": "Search roles, projects…",
     "tabs": {
       "open": "Open calls",
-      "drafts": "Drafts"
+      "drafts": "Saved"
     },
     "sort": {
       "match": "Best match",
@@ -2041,7 +2078,10 @@
       "pay": "Compensation",
       "gender": "Gender",
       "governorate": "Governorate"
-    }
+    },
+    "emptyQuery": "Nothing matches “{{query}}”",
+    "emptyQueryHint": "Try a shorter or different word.",
+    "clearSearch": "Clear search"
   },
   "home": {
     "title": "Home",
@@ -2081,6 +2121,13 @@
       "savedDrafts": "Saved calls",
       "tapesRequested": "Tapes requested",
       "completedThisMonth": "Completed this month"
+    },
+    "offers": {
+      "title_one": "An offer is waiting for your answer",
+      "title_other": "{{count}} offers are waiting for your answer",
+      "cta": "Review the offer",
+      "openHint": "Opens the offer so you can accept or decline it",
+      "fallbackTitle": "Booking offer"
     }
   },
   "schedule": {
@@ -2140,6 +2187,9 @@
       "uncheckedTitle": "We could not check your schedule",
       "uncheckedBody": "This project has not published its shoot dates yet, so we have nothing to compare.",
       "clearBody": "No clashes with anything in your calendar."
+    },
+    "errors": {
+      "load": "Some of your schedule couldn't load, so days may look free when they aren't."
     }
   },
   "notifTiers": {
@@ -2186,5 +2236,21 @@
     "daysCount_other": "{{count}} days",
     "moreRuns_one": "+1 more",
     "moreRuns_other": "+{{count}} more"
+  },
+  "block": {
+    "menuTitle": "Options",
+    "moreA11y": "More options",
+    "blockCta": "Block",
+    "unblockCta": "Unblock",
+    "thisProducer": "this producer",
+    "confirmTitle": "Block {{name}}?",
+    "confirmBody": "They won't find you in search or be able to invite you to their calls. They aren't told you blocked them. You can unblock them any time.",
+    "unblockTitle": "Unblock {{name}}?",
+    "unblockBody": "They'll be able to find you in search and invite you again.",
+    "blockedToast": "Blocked.",
+    "unblockedToast": "Unblocked.",
+    "errors": {
+      "failed": "Couldn't update the block. Try again."
+    }
   }
 }

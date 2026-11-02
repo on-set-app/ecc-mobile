@@ -1,6 +1,6 @@
 # Profile tab
 
-**Route:** `/(tabs)/` (index) · **File:** `app/(tabs)/index.tsx`
+**Route:** `/me` (`/(tabs)` redirects here) · **File:** `app/(tabs)/me.tsx`
 **Who sees it:** all signed-in users — renders a completely different pane per role
 
 ## Purpose

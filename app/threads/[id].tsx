@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  I18nManager,
   Modal,
   Pressable,
   ScrollView,
@@ -26,6 +25,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import {
   Avatar,
+  BackLink,
   BookingOfferCard,
   Button,
   Input,
@@ -40,9 +40,11 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import {
   dayBucket,
@@ -78,6 +80,8 @@ import type {
   ThreadContextPreview,
   ThreadDetailView,
 } from '@/src/shared/dto/messaging';
+import { isLayoutRtl } from '@/src/i18n';
+import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 
 // Which booking mutation is currently in flight — drives the offer card's
 // per-button spinner + disabled state. null when idle.
@@ -109,6 +113,9 @@ type ReasonMode = 'decline' | 'cancel' | null;
 const POLL_INTERVAL_MS = 8_000;
 const MESSAGE_PAGE_SIZE = 50;
 
+/** 403 on send: one side blocked the other, so the thread is closed. */
+const THREAD_BLOCKED_CODE = 'THREAD_BLOCKED';
+
 type ThreadLoad =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -131,6 +138,13 @@ function ThreadDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [threadLoad, setThreadLoad] = useState<ThreadLoad>({ status: 'loading' });
+  // Talent-only: block the producer on the other side. Needs the producer's
+  // profile id on the thread (optional until the server sends it).
+  const blockableProducerId =
+    threadLoad.status === 'ready' && threadLoad.thread.counterparty.role === 'PRODUCER'
+      ? threadLoad.thread.counterparty.profileId
+      : undefined;
+  const producerBlock = useProducerBlock(blockableProducerId, blockableProducerId !== undefined);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -194,11 +208,7 @@ function ThreadDetailScreen() {
       void markThreadRead(id).catch(() => undefined);
     } catch (err) {
       const message =
-        err instanceof ApiError
-          ? err.message
-          : t('messaging.errors.loadThread', {
-              defaultValue: 'Could not load conversation.',
-            });
+        apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadThread' });
       setThreadLoad({ status: 'error', message });
     }
   }, [id, t]);
@@ -306,12 +316,18 @@ function ThreadDetailScreen() {
         toast.showInfo(t('messaging.contactRedactionRule'));
       }
     } catch (err) {
+      // A block between the two sides closes the conversation: show it the
+      // way a closed thread reads rather than as a failed send.
+      if (err instanceof ApiError && err.code === THREAD_BLOCKED_CODE) {
+        setThreadLoad((prev) =>
+          prev.status === 'ready'
+            ? { ...prev, thread: { ...prev.thread, state: 'CLOSED' as const } }
+            : prev,
+        );
+      }
+      // MESSAGE_ONLY_CONTACT keeps the typed text so it can be reworded.
       toast.showServerError(
-        err instanceof ApiError
-          ? err.message
-          : t('messaging.errors.sendFailed', {
-              defaultValue: 'Could not send message.',
-            }),
+        apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed' }),
       );
     } finally {
       setSending(false);
@@ -423,7 +439,7 @@ function ThreadDetailScreen() {
         );
       } else {
         toast.showServerError(
-          err instanceof ApiError ? err.message : t(errorKey),
+          apiErrorCopy(err, t, { fallbackKey: errorKey }),
         );
       }
     } finally {
@@ -500,6 +516,20 @@ function ThreadDetailScreen() {
   // Tapping the header name/avatar opens the other side's context: the
   // producer gets the applicant (profile, tapes, actions); the talent gets
   // the role they applied to.
+  const openThreadMenu = () => {
+    confirmSheet.show({
+      title: t('block.menuTitle'),
+      cancelLabel: t('common.cancel'),
+      actions: [
+        {
+          label: producerBlock.blocked ? t('block.unblockCta') : t('block.blockCta'),
+          variant: 'destructive',
+          onPress: () => producerBlock.requestToggle(thread.counterparty.displayName),
+        },
+      ],
+    });
+  };
+
   const openCounterparty = () => {
     if (viewerRole === 'PRODUCER') {
       router.push({
@@ -525,7 +555,7 @@ function ThreadDetailScreen() {
       await loadInitial();
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('offerCard.sendOfferFailed'),
+        apiErrorCopy(err, t, { fallbackKey: 'offerCard.sendOfferFailed' }),
       );
     } finally {
       setSendingOffer(false);
@@ -541,6 +571,7 @@ function ThreadDetailScreen() {
         viewerRole={viewerRole}
         onBack={() => safeBack(router, '/(tabs)/messages')}
         onOpenCounterparty={openCounterparty}
+        onOpenMenu={blockableProducerId ? openThreadMenu : undefined}
         scrollY={scrollY}
       />
 
@@ -780,6 +811,7 @@ function ThreadHeader({
   viewerRole,
   onBack,
   onOpenCounterparty,
+  onOpenMenu,
   scrollY,
 }: {
   thread: ThreadDetailView;
@@ -787,6 +819,8 @@ function ThreadHeader({
   viewerRole: 'TALENT' | 'PRODUCER';
   onBack: () => void;
   onOpenCounterparty: () => void;
+  /** Overflow menu (talent: Block/Unblock). Hidden when undefined. */
+  onOpenMenu?: () => void;
   scrollY: ReturnType<typeof useSharedValue<number>>;
 }) {
   const { t } = useTranslation();
@@ -831,16 +865,7 @@ function ThreadHeader({
           lineStyle,
         ]}
       />
-      <Pressable
-        onPress={onBack}
-        hitSlop={14}
-        accessibilityRole="button"
-        accessibilityLabel={t('common.back')}
-      >
-        <Text variant="label" tone="secondary">
-          {t('common.back')}
-        </Text>
-      </Pressable>
+      <BackLink onPress={onBack} />
       <Pressable
         onPress={onOpenCounterparty}
         accessibilityRole="button"
@@ -894,6 +919,21 @@ function ThreadHeader({
           </Text>
         </View>
       </Pressable>
+      {onOpenMenu ? (
+        <Pressable
+          onPress={onOpenMenu}
+          accessibilityRole="button"
+          accessibilityLabel={t('block.moreA11y')}
+          style={{
+            minWidth: MIN_TOUCH_TARGET,
+            minHeight: MIN_TOUCH_TARGET,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <MoreIcon color={theme.text.secondary} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -1411,7 +1451,7 @@ function SendButton({
   const { t } = useTranslation();
   // Mirror the paper-plane in RTL so it points in the sending direction —
   // same scaleX-flip pattern as DrillInIcon, keyed off the layout direction.
-  const isRtl = I18nManager.isRTL;
+  const isRtl = isLayoutRtl();
   // ON-SET disabled state: chip fill + tertiary ink (no opacity dimming).
   const bgColor = canSend ? theme.accent : theme.chip;
   const iconColor = canSend ? theme.accentContrast : theme.text.tertiary;

@@ -12,22 +12,29 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
+  BackLink,
+  Button,
   RatingStars,
   Stack,
   Surface,
   Tag,
   Text,
+  useConfirmSheet,
 } from '@/src/design/components';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { ProductionsPanel } from '@/src/screens/ProductionsPanel';
 import { ReportSheet } from '@/src/screens/ReportSheet';
+import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
+import { Roles } from '@/src/shared/enums';
+import { useSession } from '@/src/store/session';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
@@ -52,6 +59,10 @@ function ProducerPublicProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const hasLoadedRef = useRef(false);
+  const confirmSheet = useConfirmSheet();
+  const session = useSession();
+  const isTalent = session.status === 'signed-in' && session.pair.user.role === Roles.TALENT;
+  const block = useProducerBlock(id, isTalent);
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -62,9 +73,7 @@ function ProducerPublicProfileScreen() {
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
-          err instanceof ApiError
-            ? err.message
-            : t('profile.errors.load', { defaultValue: 'Could not load profile.' });
+          apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' });
         setLoad({ status: 'error', message });
       }
     }
@@ -75,6 +84,32 @@ function ProducerPublicProfileScreen() {
       void refresh();
     }, [refresh]),
   );
+
+  // Overflow menu: Report for everyone; Block/Unblock for a talent, the
+  // only side the block applies to.
+  const companyName = load.status === 'ready' ? load.data.companyName : undefined;
+  const openMenu = () => {
+    confirmSheet.show({
+      title: t('block.menuTitle'),
+      cancelLabel: t('common.cancel'),
+      actions: [
+        {
+          label: t('report.openA11y'),
+          variant: 'secondary',
+          onPress: () => setReportOpen(true),
+        },
+        ...(isTalent
+          ? [
+              {
+                label: block.blocked ? t('block.unblockCta') : t('block.blockCta'),
+                variant: 'destructive' as const,
+                onPress: () => block.requestToggle(companyName),
+              },
+            ]
+          : []),
+      ],
+    });
+  };
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -95,28 +130,20 @@ function ProducerPublicProfileScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)/explore')}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={() => safeBack(router, '/(tabs)/explore')} />
         {id ? (
           <Pressable
-            onPress={() => setReportOpen(true)}
-            hitSlop={12}
+            onPress={openMenu}
             accessibilityRole="button"
-            accessibilityLabel={t('report.openA11y', {
-              defaultValue: 'Report this profile',
-            })}
+            accessibilityLabel={t('block.moreA11y')}
+            style={{
+              minWidth: MIN_TOUCH_TARGET,
+              minHeight: MIN_TOUCH_TARGET,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
-            <Text variant="h3" tone="secondary" weight="600">
-              ⋯
-            </Text>
+            <MoreIcon color={theme.text.secondary} />
           </Pressable>
         ) : null}
       </View>
@@ -146,9 +173,17 @@ function ProducerPublicProfileScreen() {
             paddingHorizontal: space[5],
           }}
         >
-          <Text variant="body" tone="secondary" align="center">
-            {load.message}
-          </Text>
+          <Stack gap={4} style={{ alignItems: 'center' }}>
+            <Text variant="body" tone="secondary" align="center">
+              {load.message}
+            </Text>
+            <Button
+              label={t('common.back')}
+              variant="secondary"
+              size="md"
+              onPress={() => safeBack(router, '/(tabs)/explore')}
+            />
+          </Stack>
         </View>
       ) : (
         <ScrollView
@@ -235,8 +270,8 @@ function ProfileBody({
       {/* About / company type */}
       <Surface padding={4} radiusKey="lg" variant="outlined">
         <Stack gap={2}>
-          <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-            {t('profile.about', { defaultValue: 'ABOUT' }).toUpperCase()}
+          <Text variant="label" tone="tertiary" weight="600">
+            {t('profile.about', { defaultValue: 'About' })}
           </Text>
           <Text variant="body" tone="primary">
             {t(`profile.companyTypes.${profile.companyType}`, {

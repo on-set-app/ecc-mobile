@@ -13,7 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import FunnelHeader from '@/src/components/FunnelHeader';
 import { Button, Input, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { ApiError } from '@/src/lib/api';
 import { requestOtp } from '@/src/lib/auth-client';
 import { safeBack } from '@/src/lib/safe-back';
@@ -190,6 +191,7 @@ export default function SignupScreen() {
               />
 
               <Input
+                label={t('auth.phoneLabel')}
                 // Display "+20 " baked into the value so there's only one text
                 // renderer for prefix + user input — no font/baseline drift.
                 value={PHONE_DISPLAY_PREFIX + rawPhone}
@@ -223,29 +225,35 @@ export default function SignupScreen() {
                 Privacy segments open the legal screen. The consent RECORD is
                 written server-side at OTP verify (atomic with signup). */}
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3] }}>
+              {/* 24 pt box, 44 pt hit area (web ignores hitSlop). */}
               <Pressable
                 onPress={() => setConsented((v) => !v)}
-                hitSlop={10}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: consented }}
                 aria-checked={consented}
                 style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: radius.xs,
-                  borderWidth: consented ? 0 : 1.5,
-                  borderColor: theme.border,
-                  backgroundColor: consented ? theme.accent : theme.surface,
+                  width: MIN_TOUCH_TARGET,
+                  height: MIN_TOUCH_TARGET,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginTop: 2,
+                  marginTop: -10,
+                  marginStart: -10,
                 }}
               >
-                {consented ? (
-                  <Text variant="caption" weight="700" compact style={{ color: theme.accentContrast }}>
-                    ✓
-                  </Text>
-                ) : null}
+                <View
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: radius.xs,
+                    borderWidth: consented ? 0 : 1.5,
+                    borderColor: theme.border,
+                    backgroundColor: consented ? theme.accent : theme.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {consented ? <CheckGlyph color={theme.accentContrast} /> : null}
+                </View>
               </Pressable>
               <Text variant="bodySm" tone="secondary" style={{ flex: 1 }}>
                 {t('auth.signup.consentAgree')}

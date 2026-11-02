@@ -1,12 +1,13 @@
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import { useTranslation } from 'react-i18next';
-import { I18nManager, View } from 'react-native';
+import { View } from 'react-native';
 
 import { RATING_MAX_SCORE } from '@/src/shared/dto/rating';
 
 import { color } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
+import { isLayoutRtl } from '../../i18n';
 
 // =============================================================================
 // RatingStars — read-only star row for reputation display.
@@ -78,7 +79,7 @@ export function RatingStars({ value, count, size = 'md', onMedia = false }: Prop
             // The half-star glyph fills its left half; mirror it in RTL so
             // the filled half stays on the reading-start side.
             style={
-              glyph === 'half' && I18nManager.isRTL
+              glyph === 'half' && isLayoutRtl()
                 ? { transform: [{ scaleX: -1 }] }
                 : undefined
             }

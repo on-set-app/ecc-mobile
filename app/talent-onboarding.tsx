@@ -1,10 +1,14 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ProgressBar, Text } from '@/src/design/components';
+import { BackLink, ProgressBar, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { BasicsStep } from '@/src/screens/talent-wizard/BasicsStep';
@@ -109,16 +113,7 @@ export default function TalentOnboardingScreen() {
                 alignItems: 'center',
               }}
             >
-              <Pressable
-                onPress={goBack}
-                hitSlop={12}
-                accessibilityRole="button"
-                accessibilityLabel={t('common.back')}
-              >
-                <Text variant="label" tone="secondary">
-                  {t('common.back')}
-                </Text>
-              </Pressable>
+              <BackLink onPress={goBack} />
               <Text variant="caption" tone="tertiary">
                 {t('wizard.step', { current: stepIdx + 1, total: STEPS.length })}
               </Text>

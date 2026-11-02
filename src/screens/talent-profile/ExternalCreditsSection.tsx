@@ -33,7 +33,7 @@ export function ExternalCreditsSection({
       <Text variant="caption" tone="tertiary">
         {t('profile.external.sub', {
           defaultValue:
-            'Links you add yourself — the On-Set entries above are platform-verified',
+            'Links you add yourself — the ON-SET entries above are platform-verified',
         })}
       </Text>
       <Stack gap={3} style={{ paddingTop: space[1] }}>

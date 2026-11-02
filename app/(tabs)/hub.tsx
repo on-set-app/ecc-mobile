@@ -21,11 +21,14 @@ import {
   useConfirmSheet,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { formatDayRange } from '@/src/lib/calendar-days';
 import { hasConflict } from '@/src/lib/conflict';
+import { listMyBookings } from '@/src/lib/booking-client';
 import { getHub } from '@/src/lib/hub-client';
+import { pendingOffersOf } from '@/src/lib/pending-offers';
 import { declineInvitation } from '@/src/lib/invitation-client';
 import {
   CounterGrid,
@@ -35,6 +38,8 @@ import {
   NextShootCard,
   type CounterTile,
 } from '@/src/screens/hub/HubCards';
+import { PayBadge } from '@/src/design/components/PayBadge';
+import type { BookingView } from '@/src/shared/dto/booking';
 import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
 import { isolate } from '@/src/lib/bidi';
 
@@ -70,8 +75,14 @@ export default function HubScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
+  // Offers waiting for an answer. Not part of the hub aggregate, so read
+  // alongside it; best-effort — a failure hides the card, never the screen.
+  const [offers, setOffers] = useState<BookingView[]>([]);
 
   const fetchHub = useCallback(async () => {
+    void listMyBookings({ folder: 'active', limit: 20 })
+      .then((result) => setOffers(pendingOffersOf(result.items)))
+      .catch(() => undefined);
     try {
       const hub = await getHub();
       setLoad({ status: 'ready', hub });
@@ -85,7 +96,7 @@ export default function HubScreen() {
       }
       setLoad({
         status: 'error',
-        message: err instanceof ApiError ? err.message : t('common.errorGeneric'),
+        message: apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }),
       });
     }
   }, [router, t]);
@@ -134,7 +145,7 @@ export default function HubScreen() {
         toast.showSuccess(t('invitations.declineSuccess'));
       } catch (err) {
         toast.showError(
-          err instanceof ApiError ? err.message : t('common.errorGeneric'),
+          apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }),
         );
         void fetchHub();
       }
@@ -270,6 +281,24 @@ export default function HubScreen() {
           </Surface>
         ) : load.status === 'ready' ? (
           <>
+            {offers.length > 0 ? (
+              <Stack gap={3}>
+                <Text variant="h3" tone="secondary">
+                  {t('home.offers.title', { count: offers.length })}
+                </Text>
+                {offers.map((offer) => (
+                  <PendingOfferRow
+                    key={offer.id}
+                    offer={offer}
+                    lang={lang}
+                    onPress={() =>
+                      router.push({ pathname: '/bookings/[id]', params: { id: offer.id } })
+                    }
+                  />
+                ))}
+              </Stack>
+            ) : null}
+
             <NextShootCard
               shoot={load.hub.nextShoot}
               onPress={(bookingId) =>
@@ -310,5 +339,56 @@ export default function HubScreen() {
         ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** One offer awaiting the talent's answer — opens the booking to decide. */
+function PendingOfferRow({
+  offer,
+  lang,
+  onPress,
+}: {
+  offer: BookingView;
+  lang: 'en' | 'ar';
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityHint={t('home.offers.openHint')}
+      style={({ pressed }) => ({
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: theme.accent,
+        backgroundColor: pressed ? theme.chip : theme.surface,
+        padding: space[4],
+        gap: space[1],
+      })}
+    >
+      <Text variant="h3">{offer.role ? isolate(offer.role.title) : t('home.offers.fallbackTitle')}</Text>
+      {offer.role || offer.producer ? (
+        <Text variant="bodySm" tone="secondary">
+          {[
+            offer.role ? isolate(offer.role.projectTitle) : null,
+            offer.producer ? isolate(offer.producer.companyName) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <PayBadge
+          payStatus={offer.agreedPayStatus}
+          payAmountEgp={offer.agreedPayAmountEgp}
+          lang={lang}
+        />
+        <Text variant="label" tone="accent" weight="600">
+          {t('home.offers.cta')}
+        </Text>
+      </View>
+    </Pressable>
   );
 }

@@ -122,7 +122,9 @@ export default function FunnelCatsScreen() {
           <Text
             variant="caption"
             align="center"
-            style={{ color: canContinue ? theme.text.tertiary : theme.warningInk }}
+            // A hint, not a warning: amber before the user has done anything
+            // read as an error on arrival (QA 2026-11-02).
+            style={{ color: theme.text.tertiary }}
           >
             {canContinue
               ? t('funnel.cats.count', { n: selected.length, max: TALENT_CATEGORIES_MAX })

@@ -7,7 +7,9 @@ import { Button } from './Button';
 import { Stack } from './Stack';
 import { Surface } from './Surface';
 import { Text } from './Text';
+import { hasShootEnded } from '@/src/lib/discover-chips';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import { formatEgp } from '@/src/lib/pay-display';
 
 // =============================================================================
 // BookingOfferCard — interactive booking offer rendered inside a chat thread.
@@ -56,8 +58,13 @@ export function BookingOfferCard({
   const lang = i18n.language === 'en' ? 'en' : 'ar';
 
   const showTalentActions = actionable && viewerRole === 'TALENT' && booking.status === 'ISSUED';
+  // "Mark complete" only once the shoot is over — the server refuses an
+  // early completion anyway (same check as the producer's applicant screen).
   const showProducerComplete =
-    actionable && viewerRole === 'PRODUCER' && booking.status === 'ACCEPTED';
+    actionable &&
+    viewerRole === 'PRODUCER' &&
+    booking.status === 'ACCEPTED' &&
+    hasShootEnded(booking.role?.shootEnd ?? booking.role?.shootStart);
   const showProducerCancel =
     actionable &&
     viewerRole === 'PRODUCER' &&
@@ -65,7 +72,7 @@ export function BookingOfferCard({
 
   const payLine =
     booking.agreedPayStatus === 'PAID' && booking.agreedPayAmountEgp != null
-      ? t('offerCard.payAmount', { amount: booking.agreedPayAmountEgp })
+      ? formatEgp(booking.agreedPayAmountEgp, lang)
       : t(`offerCard.payStatus.${booking.agreedPayStatus.toLowerCase()}`);
 
   return (

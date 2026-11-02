@@ -54,7 +54,7 @@ describe('resolveRouteAccess', () => {
         roleConfirmed: true,
         requiredRole: Roles.TALENT,
       }),
-    ).toEqual({ kind: 'redirect', href: '/(tabs)', reason: 'wrong-role' });
+    ).toEqual({ kind: 'redirect', href: '/(tabs)/me', reason: 'wrong-role' });
 
     expect(
       resolveRouteAccess({
@@ -103,7 +103,9 @@ describe('resolveRouteAccess', () => {
 describe('homeHrefForRole', () => {
   it('lands talent on Home and everyone else on Me', () => {
     expect(homeHrefForRole(Roles.TALENT)).toBe('/(tabs)/hub');
-    expect(homeHrefForRole(Roles.PRODUCER)).toBe('/(tabs)');
-    expect(homeHrefForRole(null)).toBe('/(tabs)');
+    // Me lives at /me, not `/` — `/` is the root gate, so a reload on Me
+    // used to bounce through it to Home.
+    expect(homeHrefForRole(Roles.PRODUCER)).toBe('/(tabs)/me');
+    expect(homeHrefForRole(null)).toBe('/(tabs)/me');
   });
 });

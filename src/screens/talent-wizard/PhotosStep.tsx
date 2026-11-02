@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { Button, Stack, Text, useToast } from '@/src/design/components';
+import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { UploadError } from '@/src/lib/upload-asset';
 import { uploadImageOptimized } from '@/src/lib/upload-image';
 import type { ShotType } from '@/src/shared/enums';
@@ -262,12 +263,38 @@ function PhotoSlot({
       })}
     >
       {filled ? (
-        <Image
-          source={{ uri: state.previewUri }}
-          style={{ width: '100%', height: '100%' }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-        />
+        <>
+          <Image
+            source={{ uri: state.previewUri }}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+          {/* The slot keeps its name once filled (QA: three photos and no
+              way to tell which slot is which). */}
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              bottom: space[1],
+              start: space[1],
+              end: space[1],
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                paddingHorizontal: space[2],
+                borderRadius: radius.pill,
+                backgroundColor: color.scrim.overlay,
+              }}
+            >
+              <Text variant="caption" compact numberOfLines={1} style={{ color: color.onMedia.primary }}>
+                {label}
+              </Text>
+            </View>
+          </View>
+        </>
       ) : state.status === 'uploading' ? (
         <>
           {state.previewUri ? (
@@ -281,9 +308,7 @@ function PhotoSlot({
         </>
       ) : (
         <View style={{ alignItems: 'center', gap: space[1], paddingHorizontal: space[2] }}>
-          <Text variant="h1" tone="accent" weight="400" compact>
-            +
-          </Text>
+          <PlusGlyph size={28} color={theme.accent} />
           <Text variant="label" tone="secondary" align="center">
             {label}
           </Text>
@@ -292,3 +317,4 @@ function PhotoSlot({
     </Pressable>
   );
 }
+

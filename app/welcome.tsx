@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   Dimensions,
   FlatList,
-  I18nManager,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -34,6 +33,7 @@ import { radius, space } from '@/src/design/tokens';
 import { Roles } from '@/src/shared/enums';
 import { patchFunnel } from '@/src/store/funnel';
 import { setPrelaunchRole } from '@/src/store/prelaunchRole';
+import { isLayoutRtl } from '@/src/i18n';
 
 // =============================================================================
 // Welcome — single pre-auth entry screen (ON-SET Phase 3).
@@ -83,11 +83,15 @@ export default function WelcomeScreen() {
   // FlatList requires onViewableItemsChanged/viewabilityConfig to keep the
   // SAME identity across renders (invariant violation otherwise — first
   // re-render after any state change crashes the screen).
-  const onViewableRef = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-    const first = viewableItems[0];
-    if (first && typeof first.index === 'number') setIndex(first.index);
-  });
-  const viewabilityConfigRef = useRef({ itemVisiblePercentThreshold: 60 });
+  // Lazy state, not refs: same stable identity, readable during render.
+  const [onViewableItemsChanged] = useState(
+    () =>
+      ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+        const first = viewableItems[0];
+        if (first && typeof first.index === 'number') setIndex(first.index);
+      },
+  );
+  const [viewabilityConfig] = useState(() => ({ itemVisiblePercentThreshold: 60 }));
 
   // Circular next button: cycles 0 → 1 → 2 → 0. On the last slide it reads
   // "From the start" so the loop back is not a surprise.
@@ -169,8 +173,8 @@ export default function WelcomeScreen() {
             getItemLayout={(_, i) => ({ length: SCREEN_W, offset: SCREEN_W * i, index: i })}
             onScroll={onScroll}
             scrollEventThrottle={16}
-            onViewableItemsChanged={onViewableRef.current}
-            viewabilityConfig={viewabilityConfigRef.current}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={viewabilityConfig}
             renderItem={({ item, index: i }) => (
               <Slide slideKey={item.key} visual={item.visual} progress={progress} slideIndex={i} />
             )}
@@ -178,7 +182,7 @@ export default function WelcomeScreen() {
 
           <View
             style={{
-              flexDirection: isRtl && !I18nManager.isRTL ? 'row-reverse' : 'row',
+              flexDirection: isRtl && !isLayoutRtl() ? 'row-reverse' : 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
               paddingHorizontal: space[5],
@@ -245,7 +249,7 @@ export default function WelcomeScreen() {
                       marginTop: space[2],
                     }}
                   >
-                    <Tag icon="🛡" label={t('welcome.kid.pill')} tone="neutral" />
+                    <Tag label={t('welcome.kid.pill')} tone="neutral" />
                     <Tag label={t('welcome.kid.soon')} tone="accent" />
                   </View>
                 }
@@ -344,7 +348,7 @@ function Dots({
   return (
     <View
       style={{
-        flexDirection: isRtl && !I18nManager.isRTL ? 'row-reverse' : 'row',
+        flexDirection: isRtl && !isLayoutRtl() ? 'row-reverse' : 'row',
         gap: space[2],
         alignItems: 'center',
       }}

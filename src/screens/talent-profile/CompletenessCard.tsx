@@ -60,12 +60,12 @@ export function CompletenessCard({
           variant="caption"
           weight="600"
           compact
-          style={{ color: theme.warningInk, letterSpacing: 0.6 }}
+          style={{ color: theme.warningInk }}
         >
           {t('profile.complete.headline', {
             defaultValue: 'Portfolio is {{n}}% complete',
             n: profile.completeness,
-          }).toUpperCase()}
+          })}
         </Text>
         <Text variant="bodySm" weight="600" style={{ color: theme.warningInk }}>
           {missingLine}

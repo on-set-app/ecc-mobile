@@ -23,6 +23,10 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 // =============================================================================
 
 const DEFAULT_SIZE = 128;
+/** Initials font size as a share of the disc diameter. */
+const INITIALS_SCALE = 0.38;
+/** Cairo needs ~1.4x line box or its ascenders clip (see Text compact). */
+const INITIALS_LINE_RATIO = 1.4;
 
 export interface AvatarProps {
   /** Display name. First letters of the first two whitespace-split tokens. */
@@ -62,7 +66,21 @@ export function Avatar({ name, photoUrl, size = DEFAULT_SIZE }: AvatarProps) {
           cachePolicy="memory-disk"
         />
       ) : (
-        <Text variant="display" tone="onAccent" weight="700">
+        // Initials scale with the disc (QA: a fixed 24 pt overflowed every
+        // avatar under ~64 pt) and ignore Dynamic Type, which would push
+        // them out of a fixed-size circle; the name is always shown beside.
+        <Text
+          variant="display"
+          tone="onAccent"
+          weight="700"
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={{
+            fontSize: Math.round(size * INITIALS_SCALE),
+            lineHeight: Math.ceil(size * INITIALS_SCALE * INITIALS_LINE_RATIO),
+            letterSpacing: 0,
+          }}
+        >
           {initials}
         </Text>
       )}

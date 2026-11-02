@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -14,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  BackLink,
   Button,
   Chip,
   Input,
@@ -26,7 +26,9 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { safeBack } from '@/src/lib/safe-back';
+import { redactedFields } from '@/src/lib/redaction-notice';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -73,7 +75,6 @@ import {
   hubApplicability,
   hubFormFromProfile,
   hubG2Total,
-  hubTotalFields,
   invalidHubSocialPlatforms,
   isShoeSizeInvalid,
   toggleChip,
@@ -117,27 +118,32 @@ export function ProfileCompleteScreen() {
   const [profile, setProfile] = useState<TalentPublicView | null>(null);
   const [form, setForm] = useState<HubFormState | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const p = await getOwnTalentProfile();
-      setProfile(p);
-      setForm(hubFormFromProfile(p));
-      setLoadError(null);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
-        return;
-      }
-      setLoadError(err instanceof ApiError ? err.message : t('profile.errors.load'));
-    } finally {
-      setLoading(false);
-    }
-  }, [router, t]);
-
+  // Loaded once on mount; state is set only in the request's callbacks.
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    getOwnTalentProfile()
+      .then((p) => {
+        if (cancelled) return;
+        setProfile(p);
+        setForm(hubFormFromProfile(p));
+        setLoadError(null);
+      })
+      .catch(async (err: unknown) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          await clearSession();
+          router.replace('/welcome');
+          return;
+        }
+        setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router, t]);
 
   const set = useCallback(
     <K extends keyof HubFormState>(key: K, value: HubFormState[K]) => {
@@ -249,8 +255,14 @@ export function ProfileCompleteScreen() {
         toast.showErrors(formatZodIssues(parsed.error.issues, t));
         return;
       }
-      await updateTalentProfile(parsed.data);
-      toast.showSuccess(t('profile.saveSuccess', { defaultValue: 'Profile saved.' }));
+      const saved = await updateTalentProfile(parsed.data);
+      // Contact details in the bio are hidden until a booking is accepted —
+      // say so rather than a bare "Saved" (QA 2026-11-02).
+      if (redactedFields({ bio: parsed.data.bio }, { bio: saved.bio }).length > 0) {
+        toast.showInfo(t('profile.redactedOnSave'));
+      } else {
+        toast.showSuccess(t('profile.saveSuccess', { defaultValue: 'Profile saved.' }));
+      }
       safeBack(router, '/');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -258,7 +270,7 @@ export function ProfileCompleteScreen() {
         router.replace('/welcome');
         return;
       }
-      toast.showServerError(err instanceof ApiError ? err.message : t('profile.errors.save'));
+      toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.save' }));
     } finally {
       setSaving(false);
     }
@@ -298,23 +310,13 @@ export function ProfileCompleteScreen() {
   }
 
   const g2Total = hubG2Total(applies);
-  const totalFields = hubTotalFields(applies);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
         {/* Top bar — Back / title / primary Save. */}
         <View style={styles.topBar}>
-          <Pressable
-            onPress={() => safeBack(router, '/')}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.back')}
-            </Text>
-          </Pressable>
+          <BackLink onPress={() => safeBack(router, '/')} />
           <Text variant="label" tone="primary" weight="600" style={{ flex: 1 }} align="center">
             {t('hub.title', { defaultValue: 'Complete your profile' })}
           </Text>
@@ -372,18 +374,21 @@ export function ProfileCompleteScreen() {
                 </Text>
               </Surface>
 
-              {/* Real n-of-total progress — the denominator counts only the
-                  rows this talent actually sees. */}
-              <Stack gap={2}>
-                <Text variant="label" tone="secondary">
-                  {t('hub.progressCount', {
-                    defaultValue: '{{n}} of {{total}} fields completed',
-                    n: counts.total,
-                    total: totalFields,
-                  })}
-                </Text>
-                <ProgressBar value={counts.total} max={totalFields} height={6} />
-              </Stack>
+              {/* One number for "how complete": the server's score, the same
+                  one the profile's card and ring show (QA: this said "9 of 30
+                  fields" next to "62% complete"). Section counts below stay
+                  — they answer "what's left in here", not "how complete". */}
+              {profile ? (
+                <Stack gap={2}>
+                  <Text variant="label" tone="secondary">
+                    {t('profile.complete.headline', {
+                      defaultValue: 'Portfolio is {{n}}% complete',
+                      n: profile.completeness,
+                    })}
+                  </Text>
+                  <ProgressBar value={profile.completeness} max={100} height={6} />
+                </Stack>
+              ) : null}
 
               {/* G1 — contact & bio. */}
               <HubAccordion
@@ -393,6 +398,9 @@ export function ProfileCompleteScreen() {
                 initiallyOpen
               >
                 <BioField value={form.bio} onChange={(v) => set('bio', v)} />
+                <Text variant="bodySm" tone="secondary">
+                  {t('profile.social.hiddenUntilBooking')}
+                </Text>
                 <Input
                   label={t('hub.field.instagram', { defaultValue: 'Instagram' })}
                   value={form.instagram}

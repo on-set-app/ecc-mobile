@@ -1,5 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { Text as RNText } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
@@ -9,9 +11,15 @@ import { useRouteGuard } from '@/src/lib/route-guard';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
+const TAB_LABEL_SIZE = 11;
+const TAB_LABEL_LINE_HEIGHT = 16;
+const TAB_BAR_CONTENT_HEIGHT = 58;
+const TAB_BAR_VERTICAL_PADDING = 4;
+
 export default function TabLayout() {
   const theme = useTheme();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const session = useSession();
   // Q2.5 (T-11): the tab shell is the widest authed surface in the app, so
   // the guard sits on the layout rather than on five screens. A signed-out
@@ -33,26 +41,45 @@ export default function TabLayout() {
         // ON-SET: labeled tabs — a small caption under each icon names the
         // destination. Active state is the violet accent tint on both.
         tabBarShowLabel: true,
-        tabBarLabelStyle: {
-          fontSize: 10.5,
-          // Cairo's tall line box overflows the default 49px bar height —
-          // an explicit lineHeight keeps icon+label inside it on all targets.
-          lineHeight: 14,
-          fontWeight: '600',
-          fontFamily: cairoFontByWeight['600'],
-        },
+        // Own label element: the navigator's label box was sized to the
+        // font size (11 px tall for a 16 px line), which clipped Cairo's
+        // ascenders and Arabic marks whatever lineHeight was set.
+        // 11 pt is the HIG floor.
+        tabBarLabel: ({ color, children }) => (
+          <RNText
+            numberOfLines={1}
+            allowFontScaling={false}
+            style={{
+              color,
+              fontSize: TAB_LABEL_SIZE,
+              lineHeight: TAB_LABEL_LINE_HEIGHT,
+              minHeight: TAB_LABEL_LINE_HEIGHT,
+              fontFamily: cairoFontByWeight['600'],
+              textAlign: 'center',
+            }}
+          >
+            {children}
+          </RNText>
+        ),
         // Flat opaque bar: surface bg + opaque 1px top hairline. No blur,
         // no translucency, no floating/absolute positioning.
+        // Explicit height: the default 49 pt bar has no room for a 24 pt
+        // icon plus an 11/16 Cairo label, which clipped the label's lower
+        // half. The safe-area inset is added back because setting a height
+        // replaces the navigator's own inset handling.
         tabBarStyle: {
           backgroundColor: theme.surface,
           borderTopWidth: 1,
           borderTopColor: theme.border,
+          height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
+          paddingTop: TAB_BAR_VERTICAL_PADDING,
+          paddingBottom: insets.bottom + TAB_BAR_VERTICAL_PADDING,
         },
       }}
     >
       {/* Tab order, LTR: [Home | Tapes | Search | Chat | Me] for talent,
           [Projects | Discover | Chat | Me] for producer. RN
-          auto-flips the order in RTL via I18nManager.isRTL so we don't
+          auto-flips the order in RTL with the layout direction so we don't
           reverse manually here.
 
           Nothing is ever unmounted to hide it — a hidden tab is hidden with
@@ -173,12 +200,22 @@ export default function TabLayout() {
           ),
         }}
       />
+      {/* Me lives at /me so a reload or deep link keeps you there — `/` is
+          the root gate (app/index.tsx), which sends a talent to Home. */}
       <Tabs.Screen
-        name="index"
+        name="me"
         options={{
           title: t('tabs.profile'),
           tabBarAccessibilityLabel: t('tabs.profile'),
           tabBarIcon: ({ color }) => <IconSymbol size={24} name="person.fill" color={color} />,
+        }}
+      />
+      {/* Alias for Me (redirects); registered, never shown in the bar. */}
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: t('tabs.profile'),
+          tabBarItemStyle: { display: 'none' },
         }}
       />
     </Tabs>

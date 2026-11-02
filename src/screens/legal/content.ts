@@ -1,10 +1,10 @@
 // =============================================================================
 // Legal document content — Terms & Conditions + Privacy Policy.
 // -----------------------------------------------------------------------------
-// ⚠️ PLACEHOLDER COPY. Transcribed VERBATIM from the ON-SET prototype
-// (.planning/onset-analysis/dc-source.jsx TERMS/PRIVACY arrays). English-only
-// by design — the legal screen forces LTR regardless of app language.
-// Replace with the final reviewed legal copy before launch, and bump the
+// ⚠️ DRAFT COPY, not yet reviewed by counsel. Transcribed from the ON-SET
+// prototype (.planning/onset-analysis/dc-source.jsx TERMS/PRIVACY arrays);
+// the Arabic translation lives in ./content.ar.ts with the same ids.
+// Replace both with the final reviewed copy before launch, and bump the
 // consent version constant (src/shared/constants/legal.ts) when that lands.
 // =============================================================================
 
@@ -20,7 +20,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     id: 't1',
     title: 'Definitions',
-    body: 'In these terms, “On-Set”, “we” and “us” mean the platform operator; “talent” means a registered performer; “client” means a producer, agency or casting director; and “booking” means a confirmed engagement agreed through the platform. Placeholder copy for layout review.',
+    body: 'In these terms, “ON-SET”, “we” and “us” mean the platform operator; “talent” means a registered performer; “client” means a producer, agency or casting director; and “booking” means a confirmed engagement agreed through the platform.',
   },
   {
     id: 't2',
@@ -50,7 +50,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     id: 't7',
     title: 'Bookings and agreements between users',
-    body: 'On-Set introduces talent and clients but is not a party to any engagement between them. Fees, call times, working conditions and cancellation arrangements are agreed directly between the two parties, subject to applicable Egyptian labour law.',
+    body: 'ON-SET introduces talent and clients but is not a party to any engagement between them. Fees, call times, working conditions and cancellation arrangements are agreed directly between the two parties, subject to applicable Egyptian labour law.',
   },
   {
     id: 't8',
@@ -80,7 +80,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     id: 't13',
     title: 'Indemnification',
-    body: 'You agree to indemnify On-Set against claims, damages and reasonable legal costs arising from your breach of these terms, your content, or your conduct towards other users on or off the platform.',
+    body: 'You agree to indemnify ON-SET against claims, damages and reasonable legal costs arising from your breach of these terms, your content, or your conduct towards other users on or off the platform.',
   },
   {
     id: 't14',
@@ -98,7 +98,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'p1',
     title: 'Introduction',
-    body: 'This policy explains what personal data On-Set collects, why we collect it, how long we keep it and the rights you hold over it. It applies to talent, guardians of minor talent, agents and clients.',
+    body: 'This policy explains what personal data ON-SET collects, why we collect it, how long we keep it and the rights you hold over it. It applies to talent, guardians of minor talent, agents and clients.',
   },
   {
     id: 'p2',

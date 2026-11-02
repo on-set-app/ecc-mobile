@@ -40,6 +40,9 @@ import {
 //   in behind the same gradient + overlay without layout changes.
 // =============================================================================
 
+const HERO_INITIALS_SIZE = 64;
+const HERO_INITIALS_LINE = 90;
+
 export function heroHeightFor(screenWidth: number, screenHeight: number): number {
   return Math.min(screenWidth / HERO_ASPECT_RATIO, screenHeight * HERO_MAX_HEIGHT_RATIO);
 }
@@ -203,13 +206,15 @@ export function ProfileHero({
           />
         </View>
         {metaLine.length > 0 ? (
+          // No uppercase/tracking: Arabic has no capitals, and letterSpacing
+          // breaks its joining.
           <Text
             variant="label"
             weight="600"
             numberOfLines={1}
-            style={{ color: 'rgba(255,255,255,0.85)', letterSpacing: 0.8 }}
+            style={{ color: 'rgba(255,255,255,0.85)' }}
           >
-            {metaLine.toUpperCase()}
+            {metaLine}
           </Text>
         ) : null}
         {/* Reputation — sits with the identity block (name / verified /
@@ -230,12 +235,13 @@ export function ProfileHero({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             {profile.recommendPct !== null ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <ThumbsUpGlyph size={13} fill={color.success.dark} />
+                {/* White, not green: green is reserved for verification. */}
+                <ThumbsUpGlyph size={13} fill={color.onMedia.primary} />
                 <Text
                   variant="caption"
                   weight="600"
                   compact
-                  style={{ color: color.success.dark }}
+                  style={{ color: color.onMedia.primary }}
                 >
                   {t('profile.header.recommended', {
                     defaultValue: '{{n}}% recommended',
@@ -347,7 +353,13 @@ function InitialsFallback({ name }: { name: string }) {
         backgroundColor: theme.scheme === 'dark' ? color.surface.dark : color.chip.dark,
       }}
     >
-      <Text variant="displayLg" weight="700" style={{ color: theme.accent, opacity: 0.5 }}>
+      {/* QA: violet at 50% on the dark slab was all but invisible. */}
+      <Text
+        variant="displayLg"
+        weight="700"
+        allowFontScaling={false}
+        style={{ color: color.onMedia.primary, fontSize: HERO_INITIALS_SIZE, lineHeight: HERO_INITIALS_LINE }}
+      >
         {initials}
       </Text>
     </View>

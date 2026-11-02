@@ -441,5 +441,13 @@ export const TalentPublicView = z.object({
   educationLevel: z.enum(EducationLevelValues).nullable(),
   allergies: z.string().nullable(),
   scars: z.string().nullable(),
+  // Owner-only (GET/PATCH /talents/me). Optional so a server that does not
+  // send them yet degrades to "unknown", never to a parse failure:
+  //   gender            — the apply sheet's gender-mismatch warning and the
+  //                       post-onboarding edit form read it;
+  //   blockedProducerIds — producer profile ids this talent blocked, so the
+  //                       Block/Unblock action shows the right state.
+  gender: z.enum(GenderValues).nullable().optional(),
+  blockedProducerIds: z.array(z.string()).optional(),
 });
 export type TalentPublicView = z.infer<typeof TalentPublicView>;

@@ -1,4 +1,4 @@
-import { isMinorApplicant, roleFitMismatches } from './role-fit';
+import { isMinorApplicant, roleFitMismatches, talentFactsOf } from './role-fit';
 
 describe('isMinorApplicant', () => {
   it('trusts the server-computed flag', () => {
@@ -78,5 +78,18 @@ describe('roleFitMismatches', () => {
       { kind: 'gender', required: 'MALE' },
       { kind: 'ageBelow', bound: 25, age: 19 },
     ]);
+  });
+});
+
+describe('talentFactsOf', () => {
+  const role = { gender: 'MALE', ageMin: null, ageMax: null };
+
+  it("warns on a gender mismatch once the talent's own gender is known", () => {
+    const facts = talentFactsOf({ gender: 'FEMALE', age: 30 });
+    expect(roleFitMismatches(facts, role)).toEqual([{ kind: 'gender', required: 'MALE' }]);
+  });
+
+  it('stays silent when the server does not send the gender', () => {
+    expect(roleFitMismatches(talentFactsOf({ age: 30 }), role)).toEqual([]);
   });
 });

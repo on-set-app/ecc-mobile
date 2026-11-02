@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Stack, Surface, Text, useToast } from '@/src/design/components';
-import { radius, space } from '@/src/design/tokens';
+import { BackLink, Button, Stack, Surface, Text, useToast } from '@/src/design/components';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { safeBack } from '@/src/lib/safe-back';
 import { listApplicationTapeRequests } from '@/src/lib/tape-client';
 import { saveTake } from '@/src/lib/take-store';
@@ -211,29 +211,31 @@ export default function RecordTakeScreen() {
     };
 
     return (
+      // HIG pre-permission: explain in context, then ONE primary
+      // "Continue" that triggers the system prompt — never a custom
+      // "Allow access" that mimics it. Back sits in the header, where every
+      // other screen has it, not floating mid-screen.
       <SafeAreaView style={styles.permissionRoot}>
+        <View style={styles.permissionHeader}>
+          <BackLink onPress={leave} />
+        </View>
         <Stack gap={4} style={styles.permissionBody}>
-          <Pressable
-            onPress={leave}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.back')}
-            </Text>
-          </Pressable>
           <Text variant="h1">{t('tapes.studio.permTitle')}</Text>
-          <Text variant="body" tone="tertiary">
+          <Text variant="body" tone="secondary">
             {t('tapes.studio.permBody')}
           </Text>
+        </Stack>
+        <Stack gap={2} style={styles.permissionActions}>
           <Button
-            label={t('tapes.studio.permGrant')}
+            label={t('common.continue')}
+            size="lg"
+            fullWidth
             onPress={() => void requestPermissions()}
           />
           <Button
             label={t('tapes.studio.importInstead')}
-            variant="secondary"
+            variant="ghost"
+            fullWidth
             onPress={() => void importFromLibrary()}
           />
         </Stack>
@@ -261,9 +263,9 @@ export default function RecordTakeScreen() {
           {isRecording ? null : (
             <Pressable
               onPress={leave}
-              hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={t('common.back')}
+              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
             >
               <Surface style={styles.pill}>
                 <Text variant="label">{t('common.back')}</Text>
@@ -408,6 +410,8 @@ const styles = StyleSheet.create({
   shutterGo: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#EF4444' },
   shutterStop: { width: 30, height: 30, borderRadius: 4, backgroundColor: '#EF4444' },
   tip: { textAlign: 'center' },
-  permissionRoot: { flex: 1, justifyContent: 'center' },
-  permissionBody: { padding: space[6] },
+  permissionRoot: { flex: 1 },
+  permissionHeader: { paddingHorizontal: space[5], paddingTop: space[2] },
+  permissionBody: { flex: 1, justifyContent: 'center', paddingHorizontal: space[6] },
+  permissionActions: { paddingHorizontal: space[6], paddingBottom: space[6] },
 });

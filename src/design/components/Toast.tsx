@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -8,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { motion, radius, space, typography } from '../tokens';
+import { motion, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
@@ -49,6 +51,7 @@ export function Toast({
   onDismiss,
 }: ToastViewProps) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
   // Enter animation — translateY + opacity + scale fade-in. Reduced-motion
   // users get an immediate snap-on to opacity 1 with no translate or scale,
@@ -117,6 +120,7 @@ export function Toast({
       <Pressable
         onPress={onDismiss}
         accessibilityRole="button"
+        accessibilityHint={t('common.dismiss')}
         style={{
           minHeight: 56,
           paddingHorizontal: space[4],
@@ -143,25 +147,17 @@ export function Toast({
         >
           {message}
         </Text>
+        {/* Decorative close mark. The whole toast is the one button —
+            a second accessibilityRole="button" inside it rendered as a
+            button nested in a button on web (invalid HTML). */}
         <View
-          accessibilityRole="button"
-          style={{
-            width: 24,
-            height: 24,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text
-            variant="body"
-            style={{
-              fontSize: 18,
-              lineHeight: typography.scale.body.lineHeight,
-              color: palette.ink,
-            }}
-          >
-            {'✕'}
-          </Text>
+          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+            <Path d="M6 6l12 12M18 6L6 18" stroke={palette.ink} strokeWidth={2.2} strokeLinecap="round" />
+          </Svg>
         </View>
       </Pressable>
     </Animated.View>

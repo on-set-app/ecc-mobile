@@ -14,6 +14,11 @@ export const APPLICATION_ERROR_CODES = {
    * users is a minor applying to a non-KID role.
    */
   NotAllowed: 'APPLICATION_NOT_ALLOWED',
+  /**
+   * 409 — the call stopped taking applications: deadline passed, closed, or
+   * its producer was suspended or deleted (was 403 NotAllowed before).
+   */
+  RoleNotOpen: 'ROLE_NOT_OPEN',
 } as const satisfies Record<string, string>;
 
 export type ApplicationErrorCode =

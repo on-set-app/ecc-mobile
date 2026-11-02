@@ -7,7 +7,7 @@
 Editor for the producer profile: company archetype, name, location, and website, saved via a single PATCH.
 
 ## Entry points
-- `router.push('/producer-profile-edit')` from the producer home tab (`app/(tabs)/index.tsx`, `onEdit`).
+- `router.push('/producer-profile-edit')` from the producer home tab (`app/(tabs)/me.tsx`, `onEdit`).
 
 ## UI structure
 - Top bar: "Cancel" left, centered title "Edit profile".

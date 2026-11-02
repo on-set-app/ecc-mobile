@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, View } from 'react-native';
@@ -11,9 +11,12 @@ import {
   Surface,
   Tag,
   Text,
+  useConfirmSheet,
+  useToast,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
-import { listMyTapeRequests } from '@/src/lib/tape-client';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { declineTape, listMyTapeRequests } from '@/src/lib/tape-client';
 import { formatTapeDate, isTapeOverdue } from '@/src/lib/tape-dates';
 import { listTakes, sweepOldTakes, type Take } from '@/src/lib/take-store';
 import { formatTakeClock } from '@/src/screens/tape/studio/recording-limits';
@@ -51,6 +54,13 @@ export default function TapesScreen() {
   const [recorded, setRecorded] = useState<RecordedGroup[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // QA 2026-11-02: a failed load used to fall through to the empty state
+  // ("no tape requests"), which reads as "nobody asked" rather than "we
+  // couldn't check". Only a load that never succeeded shows the error.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [decliningId, setDecliningId] = useState<string | null>(null);
+  const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   // The local retention sweep runs here rather than at app boot: this is
   // the only screen that reads the take store, so it is the first place a
@@ -75,6 +85,7 @@ export default function TapesScreen() {
       ]);
       setRequests(result.items);
       setSent(sentResult.items);
+      setLoadError(null);
       setRecorded(
         result.items
           .map((request) => ({
@@ -83,16 +94,56 @@ export default function TapesScreen() {
           }))
           .filter((group) => group.takes.length > 0),
       );
-    } catch {
-      // Leave whatever is on screen; the empty state covers a cold failure.
+    } catch (err) {
+      // Keep whatever is on screen; only a cold failure replaces the list.
+      setLoadError(apiErrorCopy(err, t, { fallbackKey: 'tapes.errors.load' }));
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [t]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // On focus, not once: a request booked, declined or sent elsewhere must
+  // not linger as "Requested" when the talent comes back.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  // The talent can say no to a tape request (the API always allowed it;
+  // only the producer's screen offered the action).
+  const onDecline = useCallback(
+    (request: TapeRequestView) => {
+      confirmSheet.show({
+        title: t('tape.declineConfirmTitle'),
+        message: t('tape.declineConfirmBody'),
+        cancelLabel: t('common.cancel'),
+        actions: [
+          {
+            label: t('tape.declineCta'),
+            variant: 'destructive',
+            onPress: () => {
+              void (async () => {
+                setDecliningId(request.id);
+                try {
+                  await declineTape(request.id);
+                  setRequests((prev) => prev.filter((r) => r.id !== request.id));
+                } catch (err) {
+                  toast.showError(
+                    apiErrorCopy(err, t, { fallbackKey: 'tape.errors.declineFailed' }),
+                  );
+                  void load();
+                } finally {
+                  setDecliningId(null);
+                }
+              })();
+            },
+          },
+        ],
+      });
+    },
+    [confirmSheet, load, t, toast],
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -153,7 +204,18 @@ export default function TapesScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
         }
         ListEmptyComponent={
-          loaded ? (
+          loaded && loadError && rows.length === 0 && section !== 'recorded' ? (
+            <Surface style={{ padding: space[4], gap: space[3] }}>
+              <Text variant="body" tone="secondary">
+                {loadError}
+              </Text>
+              <Button
+                label={t('common.retry')}
+                variant="secondary"
+                onPress={() => void onRefresh()}
+              />
+            </Surface>
+          ) : loaded ? (
             <Surface style={{ padding: space[4] }}>
               <Text variant="body" tone="tertiary">
                 {t(`tapes.empty.${section}`)}
@@ -213,10 +275,21 @@ export default function TapesScreen() {
               ) : null}
 
               {item.status === TapeRequestStatuses.Requested ? (
-                <Button
-                  label={t('tapes.record')}
-                  onPress={() => openStudio(item)}
-                />
+                <View style={{ flexDirection: 'row', gap: space[2] }}>
+                  <Button
+                    label={t('tape.declineCta')}
+                    variant="secondary"
+                    disabled={decliningId === item.id}
+                    onPress={() => onDecline(item)}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      label={t('tapes.record')}
+                      fullWidth
+                      onPress={() => openStudio(item)}
+                    />
+                  </View>
+                </View>
               ) : null}
             </Surface>
           );

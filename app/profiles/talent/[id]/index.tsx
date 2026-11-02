@@ -6,12 +6,17 @@ import Svg, { Circle, Line } from 'react-native-svg';
 
 import { Button, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { color, MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { buildTalentProfileUrl, shareTalentProfile } from '@/src/lib/share-profile';
+import {
+  buildTalentProfileUrl,
+  IS_PUBLIC_PROFILE_WEB_LIVE,
+  shareTalentProfile,
+} from '@/src/lib/share-profile';
 import { InviteToApplySheet } from '@/src/screens/InviteToApplySheet';
 import { ReportSheet } from '@/src/screens/ReportSheet';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
@@ -60,9 +65,7 @@ function TalentPublicProfileScreen() {
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
-          err instanceof ApiError
-            ? err.message
-            : t('profile.errors.load', { defaultValue: 'Could not load profile.' });
+          apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' });
         setLoad({ status: 'error', message });
       }
     }
@@ -114,9 +117,17 @@ function TalentPublicProfileScreen() {
             paddingHorizontal: space[5],
           }}
         >
-          <Text variant="body" tone="secondary" align="center">
-            {load.message}
-          </Text>
+          <View style={{ gap: space[4], alignItems: 'center' }}>
+            <Text variant="body" tone="secondary" align="center">
+              {load.message}
+            </Text>
+            <Button
+              label={t('common.back')}
+              variant="secondary"
+              size="md"
+              onPress={() => safeBack(router, '/(tabs)/explore')}
+            />
+          </View>
         </View>
       </View>
     );
@@ -131,7 +142,7 @@ function TalentPublicProfileScreen() {
         onBack={() => safeBack(router, '/(tabs)/explore')}
         topEndAction={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <ShareButton onPress={onShare} />
+            {IS_PUBLIC_PROFILE_WEB_LIVE ? <ShareButton onPress={onShare} /> : null}
             <ReportButton onPress={() => setReportOpen(true)} />
           </View>
         }
@@ -178,27 +189,24 @@ function TalentPublicProfileScreen() {
   );
 }
 
-/** ⋯ overflow button, scrim-backed to stay legible over the hero photo. */
+/** Overflow button, scrim-backed to stay legible over the hero photo. */
 function ReportButton({ onPress }: { onPress: () => void }) {
   const { t } = useTranslation();
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel={t('report.openA11y', { defaultValue: 'Report this profile' })}
       style={{
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: MIN_TOUCH_TARGET,
+        height: MIN_TOUCH_TARGET,
+        borderRadius: MIN_TOUCH_TARGET / 2,
         backgroundColor: 'rgba(0,0,0,0.35)',
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text variant="h3" weight="700" compact style={{ color: '#FFFFFF' }}>
-        ⋯
-      </Text>
+      <MoreIcon color={color.onMedia.primary} />
     </Pressable>
   );
 }
@@ -209,13 +217,12 @@ function ShareButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel={t('share.openA11y', { defaultValue: 'Share this profile' })}
       style={{
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: MIN_TOUCH_TARGET,
+        height: MIN_TOUCH_TARGET,
+        borderRadius: MIN_TOUCH_TARGET / 2,
         backgroundColor: 'rgba(0,0,0,0.35)',
         alignItems: 'center',
         justifyContent: 'center',

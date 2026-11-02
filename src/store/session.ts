@@ -6,6 +6,7 @@ import { clearReturnPath } from '../lib/return-path';
 import { clearTapeDrafts } from '../lib/tape-draft-store';
 import type { TokenPair } from '../shared/dto/auth';
 import { Roles, type UserRole } from '../shared/enums';
+import { clearSyncedLocale } from '../lib/locale-preference';
 import { clearFunnel } from './funnel';
 import { clearPrelaunchRole } from './prelaunchRole';
 
@@ -80,6 +81,8 @@ export async function clearSession(options: { resetOnboarding?: boolean } = {}):
   // Phase 3: stale funnel selections (account type, categories, skills,
   // identity) must never leak into the next user's signup on this device.
   await clearFunnel();
+  // The next account on this device must get its language synced too.
+  await clearSyncedLocale();
   // Unsent self-tape briefs belong to the producer who typed them.
   clearTapeDrafts();
   if (options.resetOnboarding) {

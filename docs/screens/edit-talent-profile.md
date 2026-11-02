@@ -7,7 +7,7 @@
 Full editor for the talent profile: headshot, gallery, identity, bio, craft (categories/skills/dialects), and social links, saved as one PATCH (gallery excepted).
 
 ## Entry points
-- `router.push('/profile-edit')` from the talent home tab (`app/(tabs)/index.tsx` — edit buttons and the completeness card).
+- `router.push('/profile-edit')` from the talent home tab (`app/(tabs)/me.tsx` — edit buttons and the completeness card).
 
 ## UI structure
 - Top bar: "Cancel" left (discards edits), centered title "Edit profile".

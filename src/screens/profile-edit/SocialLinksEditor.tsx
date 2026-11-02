@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Input, Stack } from '@/src/design/components';
+import { Input, Stack, Text } from '@/src/design/components';
 import { SocialIcon } from '@/src/design/icons/social-icons';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -52,6 +52,11 @@ export function SocialLinksEditor({ value, onChange }: Props) {
 
   return (
     <Stack gap={3}>
+      {/* Same rule as contact details in the bio (QA 2026-11-02): producers
+          only see these once a booking is accepted. */}
+      <Text variant="bodySm" tone="secondary">
+        {t('profile.social.hiddenUntilBooking')}
+      </Text>
       {SocialPlatformValues.map((platform) => {
         const raw = value[platform];
         const invalid =

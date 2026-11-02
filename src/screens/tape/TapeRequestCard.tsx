@@ -25,6 +25,7 @@ import {
 } from '@/src/lib/tape-client';
 import { formatTapeDate, isTapeOverdue } from '@/src/lib/tape-dates';
 import { uploadTapeVideo } from '@/src/lib/upload-tape';
+import { resolveVideoDurationMs } from '@/src/lib/video-duration';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import { MEDIA_MAX_VIDEO_DURATION_MS } from '@/src/shared/dto/media';
 import { TapeRequestStatuses } from '@/src/shared/enums';
@@ -170,14 +171,21 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
 
     setUploading(true);
     try {
-      const uploaded = await uploadTapeVideo({
-        uri: picked.uri,
-        durationMs: picked.duration ?? undefined,
-      });
+      // The API requires the length; the web picker does not report it.
+      const durationMs = await resolveVideoDurationMs(picked.uri, picked.duration);
+      if (durationMs === null) {
+        toast.showError(t('tape.errors.noDuration'));
+        return;
+      }
+      if (durationMs > MEDIA_MAX_VIDEO_DURATION_MS) {
+        toast.showError(t('tape.tooLong', { seconds: MEDIA_MAX_VIDEO_DURATION_MS / 1000 }));
+        return;
+      }
+      const uploaded = await uploadTapeVideo({ uri: picked.uri, durationMs });
       const updated = await submitTape(request.id, {
         tapeKey: uploaded.tapeKey,
         ...(uploaded.thumbKey !== null ? { thumbKey: uploaded.thumbKey } : {}),
-        ...(uploaded.durationMs !== null ? { durationMs: uploaded.durationMs } : {}),
+        durationMs,
       });
       onUpdated(updated);
       toast.showSuccess(t('tape.submitSuccess'));

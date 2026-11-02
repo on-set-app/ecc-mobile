@@ -63,3 +63,18 @@ export function searchTalent(
     { method: 'GET' },
   );
 }
+
+/**
+ * Block a producer: they stop seeing this talent in search and cannot
+ * invite them. `producerId` is the producer PROFILE id. Idempotent.
+ */
+export function blockProducer(producerId: string): Promise<void> {
+  return apiRequest<void>('/talents/me/block', { method: 'POST', body: { producerId } });
+}
+
+/** Undo a block. Idempotent — unblocking someone not blocked is a no-op. */
+export function unblockProducer(producerId: string): Promise<void> {
+  return apiRequest<void>(`/talents/me/block/${encodeURIComponent(producerId)}`, {
+    method: 'DELETE',
+  });
+}

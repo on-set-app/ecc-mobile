@@ -21,7 +21,7 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { submitReport } from '@/src/lib/report-client';
 import {
   ReportReasonValues,
@@ -90,11 +90,7 @@ export function ReportSheet({
       onClose();
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError
-          ? err.message
-          : t('report.errors.submitFailed', {
-              defaultValue: 'Could not submit report.',
-            }),
+        apiErrorCopy(err, t, { fallbackKey: 'report.errors.submitFailed' }),
       );
       setBusy(false);
     }

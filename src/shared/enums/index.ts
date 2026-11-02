@@ -319,6 +319,14 @@ export const NotificationTypeValues = [
   'SHOOT_REMINDER', // T-2 days before a confirmed shoot
   'SHOOT_TODAY', // shoot-day morning, carries the address
   'RATING_REMINDER', // nudge to review a counterparty after completion
+  // QA 2026-11-02: moderation outcomes. Title/body arrive rendered in the
+  // reader's locale; the tap target is the server's actionRoute (or none).
+  'PROJECT_APPROVED',
+  'PROJECT_REJECTED',
+  'MODERATION_WARNING',
+  'CONTENT_HIDDEN',
+  'CONTENT_RESTORED',
+  'REPORT_RESOLVED',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -345,6 +353,12 @@ export const NotificationTypes = {
   ShootReminder: 'SHOOT_REMINDER',
   ShootToday: 'SHOOT_TODAY',
   RatingReminder: 'RATING_REMINDER',
+  ProjectApproved: 'PROJECT_APPROVED',
+  ProjectRejected: 'PROJECT_REJECTED',
+  ModerationWarning: 'MODERATION_WARNING',
+  ContentHidden: 'CONTENT_HIDDEN',
+  ContentRestored: 'CONTENT_RESTORED',
+  ReportResolved: 'REPORT_RESOLVED',
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority. Mirror backend shared/enums ----
@@ -407,6 +421,11 @@ export const NotificationSubjectTypeValues = [
   'verification',
   // ON-SET Phase 7 — a saved casting call (deep-links to the role detail).
   'role',
+  // QA 2026-11-02 — moderation outcomes.
+  'project',
+  'profile',
+  'message',
+  'report',
 ] as const;
 export type NotificationSubjectType = (typeof NotificationSubjectTypeValues)[number];
 

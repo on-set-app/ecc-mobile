@@ -7,12 +7,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { setRole as setRoleApi } from '@/src/lib/auth-client';
 import { Roles, type UserRole } from '@/src/shared/enums';
 import { getPrelaunchRole } from '@/src/store/prelaunchRole';
-import { markRoleConfirmed } from '@/src/store/session';
+import { clearSession, markRoleConfirmed } from '@/src/store/session';
 
 type SelectableRole = typeof Roles.TALENT | typeof Roles.PRODUCER;
 
@@ -34,6 +34,11 @@ export default function RoleScreen() {
       }
     })();
   }, []);
+
+  const onSignOut = async () => {
+    await clearSession();
+    router.replace('/welcome');
+  };
 
   const onContinue = async () => {
     if (!selected || submitting) return;
@@ -60,7 +65,7 @@ export default function RoleScreen() {
       router.replace('/');
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('role.errors.generic'),
+        apiErrorCopy(err, t, { fallbackKey: 'role.errors.generic' }),
       );
     } finally {
       setSubmitting(false);
@@ -70,7 +75,19 @@ export default function RoleScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flex: 1, paddingHorizontal: space[5], paddingTop: space[6] }}>
+      <View style={{ flex: 1, paddingHorizontal: space[5], paddingTop: space[2] }}>
+        {/* A way out: without it, a signed-in user who has not picked an
+            account type was stuck here (every route sends them back). */}
+        <Pressable
+          onPress={() => void onSignOut()}
+          accessibilityRole="button"
+          style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignSelf: 'flex-start' }}
+        >
+          <Text variant="label" tone="secondary">
+            {t('common.signOut')}
+          </Text>
+        </Pressable>
+        <View style={{ height: space[4] }} />
         <Stack gap={3}>
           <Text variant="display" tone="primary">
             {preSelectedFromSplash ? t('roleSplash.confirm.title') : t('role.title')}
@@ -83,18 +100,20 @@ export default function RoleScreen() {
         <View style={{ height: space[8] }} />
 
         <Stack gap={3}>
+          {/* Same cards and words as the welcome screen, so the choice
+              reads as the same choice wherever it is offered. */}
           <RoleCard
             role={Roles.TALENT}
-            title={t('role.talent.title')}
-            subtitle={t('role.talent.subtitle')}
+            title={t('welcome.adult.title')}
+            subtitle={t('welcome.adult.sub')}
             selected={selected === Roles.TALENT}
             onPress={() => setSelected(Roles.TALENT)}
             visual="circle"
           />
           <RoleCard
             role={Roles.PRODUCER}
-            title={t('role.producer.title')}
-            subtitle={t('role.producer.subtitle')}
+            title={t('welcome.agent.title')}
+            subtitle={t('welcome.agent.sub')}
             selected={selected === Roles.PRODUCER}
             onPress={() => setSelected(Roles.PRODUCER)}
             visual="grid"

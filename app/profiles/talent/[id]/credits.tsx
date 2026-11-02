@@ -10,15 +10,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  Stack,
-  Surface,
-  Tag,
-  Text,
-} from '@/src/design/components';
+import { BackLink, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listTalentCredits } from '@/src/lib/profile-client';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -64,11 +59,7 @@ function TalentCreditsScreen() {
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
-          err instanceof ApiError
-            ? err.message
-            : t('profile.errors.loadCredits', {
-                defaultValue: 'Could not load credits.',
-              });
+          apiErrorCopy(err, t, { fallbackKey: 'profile.errors.loadCredits' });
         setLoad({ status: 'error', message });
       }
     }
@@ -129,16 +120,7 @@ function TalentCreditsScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)/explore')}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={() => safeBack(router, '/(tabs)/explore')} />
       </View>
 
       {load.status === 'loading' ? (

@@ -1,10 +1,14 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, View } from 'react-native';
+import {
+  ScrollView,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  BackLink,
   Button,
   OptionRow,
   Stack,
@@ -153,16 +157,7 @@ function VerifyIdentityScreen() {
           paddingBottom: space[1],
         }}
       >
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)')}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={() => safeBack(router, '/(tabs)')} />
       </View>
       <ScrollView
         contentContainerStyle={{ padding: space[5], gap: space[5], paddingBottom: space[6] }}
@@ -237,6 +232,12 @@ function VerifyIdentityScreen() {
           </Text>
         </View>
 
+        {/* A disabled button says why (QA 2026-11-02). */}
+        {!frontUri || (needsBack && !backUri) ? (
+          <Text variant="bodySm" tone="secondary" align="center">
+            {!frontUri ? t('verifyIdentity.needFront') : t('verifyIdentity.needBack')}
+          </Text>
+        ) : null}
         <Button
           label={t('verifyIdentity.submit')}
           variant="primary"

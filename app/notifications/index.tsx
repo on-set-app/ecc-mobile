@@ -10,16 +10,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  Button,
-  Stack,
-  Surface,
-  Text,
-  useToast,
-} from '@/src/design/components';
+import { BackLink, Button, Stack, Surface, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -77,11 +71,7 @@ function NotificationsScreen() {
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
-          err instanceof ApiError
-            ? err.message
-            : t('notifications.errors.load', {
-                defaultValue: 'Could not load notifications.',
-              });
+          apiErrorCopy(err, t, { fallbackKey: 'notifications.errors.load' });
         setLoad({ status: 'error', message });
       }
     }
@@ -138,11 +128,7 @@ function NotificationsScreen() {
       });
     } catch (err) {
       toast.showServerError(
-        err instanceof ApiError
-          ? err.message
-          : t('notifications.errors.markAllFailed', {
-              defaultValue: 'Could not mark all as read.',
-            }),
+        apiErrorCopy(err, t, { fallbackKey: 'notifications.errors.markAllFailed' }),
       );
     }
   };
@@ -161,16 +147,7 @@ function NotificationsScreen() {
           paddingBottom: space[3],
         }}
       >
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)/explore')}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
+        <BackLink onPress={() => safeBack(router, '/(tabs)/explore')} />
         {load.status === 'ready' && load.unreadCount > 0 ? (
           <Pressable
             onPress={onMarkAllRead}

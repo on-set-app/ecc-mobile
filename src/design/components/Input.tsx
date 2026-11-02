@@ -14,6 +14,9 @@ import { cairoFontByWeight, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
+const FIELD_MIN_HEIGHT = 52;
+const MULTILINE_MIN_HEIGHT = 72;
+
 interface Props extends TextInputProps {
   label?: string;
   helper?: string;
@@ -40,6 +43,11 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const [focused, setFocused] = useState(false);
 
+  // QA 2026-11-02: a multiline field kept the single-line box (fixed 52 pt,
+  // centred), so a caller's taller input overflowed it and the placeholder
+  // spilled above the border. Multiline grows the box and top-aligns text.
+  const multiline = rest.multiline === true;
+
   const borderColor = error ? theme.danger : focused ? theme.accent : theme.border;
   const borderWidth = focused || error ? 2 : StyleSheet.hairlineWidth;
 
@@ -53,12 +61,13 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
       <View
         style={{
           flexDirection: 'row',
-          alignItems: 'center',
+          alignItems: multiline ? 'stretch' : 'center',
           borderRadius: radius.md,
           borderColor,
           borderWidth,
           paddingHorizontal: space[4],
-          height: 52,
+          paddingVertical: multiline ? space[3] : 0,
+          minHeight: FIELD_MIN_HEIGHT,
           backgroundColor: theme.surface,
           opacity: disabled ? 0.5 : 1,
         }}
@@ -109,6 +118,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
           }}
           placeholderTextColor={theme.text.tertiary}
           allowFontScaling={false}
+          textAlignVertical={multiline ? 'top' : rest.textAlignVertical}
           style={[
             {
               flex: 1,
@@ -117,6 +127,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
               lineHeight: typography.scale.body.lineHeight,
               color: theme.text.primary,
               paddingVertical: 0,
+              ...(multiline ? { minHeight: MULTILINE_MIN_HEIGHT } : null),
               ...(Platform.OS === 'android'
                 ? ({ includeFontPadding: false } as object)
                 : null),

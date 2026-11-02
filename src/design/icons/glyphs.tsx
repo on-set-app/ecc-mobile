@@ -1,0 +1,41 @@
+import Svg, { Path } from 'react-native-svg';
+
+// =============================================================================
+// Small drawn glyphs that replace text characters used as icons ("✓", "+",
+// "✎"). Characters render at a different size and weight in every font and
+// on every platform; these do not (QA 2026-11-02).
+// =============================================================================
+
+interface GlyphProps {
+  size?: number;
+  color: string;
+}
+
+export function CheckGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M4.5 12.5l5 5 10-11" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+export function PlusGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M12 5v14M5 12h14" stroke={color} strokeWidth={2.6} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function PencilGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"
+        stroke={color}
+        strokeWidth={2.2}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

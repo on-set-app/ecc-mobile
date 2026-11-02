@@ -155,7 +155,10 @@ export function SkillsAccordion({ mode, value, onChange }: SkillsAccordionProps)
                 overflow: 'hidden',
               }}
             >
-              {/* Group header: emoji icon, name, count pill, rotating chevron. */}
+              {/* Group header: name, count pill, rotating chevron. The
+                  taxonomy's emoji icons are no longer drawn — emoji render
+                  differently on every platform and read as decoration, not
+                  as icons (QA 2026-11-02). */}
               <Pressable
                 onPress={() => toggleGroup(group.id)}
                 accessibilityRole="button"
@@ -169,9 +172,6 @@ export function SkillsAccordion({ mode, value, onChange }: SkillsAccordionProps)
                   paddingHorizontal: space[4],
                 }}
               >
-                <Text variant="h2" compact>
-                  {group.icon}
-                </Text>
                 <Text variant="h3" tone="primary" style={{ flex: 1 }}>
                   {group.name[lang]}
                 </Text>

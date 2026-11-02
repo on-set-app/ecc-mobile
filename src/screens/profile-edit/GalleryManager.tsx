@@ -109,9 +109,11 @@ export function GalleryManager({ onCoverChanged }: Props) {
   // stable reload is what keeps the mount effect and the unmount cleanup from
   // being re-run by unrelated re-renders.
   const tRef = useRef(t);
-  tRef.current = t;
   const toastRef = useRef(toast);
-  toastRef.current = toast;
+  useEffect(() => {
+    tRef.current = t;
+    toastRef.current = toast;
+  }, [t, toast]);
 
   // Card horizontal chrome: screen padding (5) + Surface padding (4) per side.
   const gap = space[1];
@@ -744,7 +746,7 @@ function ManagedTile({
             backgroundColor: 'rgba(0,0,0,0.6)',
           }}
         >
-          <Text variant="caption" compact style={{ color: '#FFFFFF', fontSize: 9 }}>
+          <Text variant="caption" compact style={{ color: '#FFFFFF' }}>
             {formatDuration(asset.durationMs)}
           </Text>
         </View>
@@ -765,7 +767,7 @@ function ManagedTile({
             backgroundColor: theme.accent,
           }}
         >
-          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast, fontSize: 9 }}>
+          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast }}>
             {t('profile.gallery.cover', { defaultValue: 'Cover' })}
           </Text>
         </View>
@@ -790,7 +792,7 @@ function ManagedTile({
             backgroundColor: theme.accent,
           }}
         >
-          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast, fontSize: 9 }}>
+          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast }}>
             {t('profile.showreel.badge', { defaultValue: 'Showreel' })}
           </Text>
         </View>

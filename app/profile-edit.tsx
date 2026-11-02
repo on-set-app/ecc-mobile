@@ -1,5 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -28,6 +32,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
@@ -57,6 +62,15 @@ import {
   type Dialect,
   type TalentCategory,
 } from '@/src/shared/enums';
+import { GenderValues, type Gender } from '@/src/shared/enums';
+import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
+import {
+  canonicalLanguage,
+  languageLabel,
+  TALENT_LANGUAGES,
+} from '@/src/shared/taxonomy/languages';
+import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
+import { redactedFields } from '@/src/lib/redaction-notice';
 import { clearSession } from '@/src/store/session';
 
 
@@ -77,6 +91,12 @@ interface FormState {
    * so the PATCH sends skillsDetailed ONLY. */
   skillsDetailed: SkillPick[];
   dialects: Dialect[];
+  // QA 2026-11-02: set in onboarding and then never editable again.
+  governorate: string;
+  weightKg: string;
+  languages: string[];
+  /** Null until known — the own-profile read may not carry it yet. */
+  gender: Gender | null;
   /** Tracked locally so AvatarPicker reflects newly uploaded photos
    * before the next /talents/me fetch lands. */
   photoUrl: string | null;
@@ -98,6 +118,13 @@ function fromProfile(p: TalentPublicView): FormState {
     categories: [...p.categories],
     skillsDetailed: [...p.skillsDetailed],
     dialects: [...p.dialects],
+    governorate: p.governorate,
+    weightKg: p.weightKg !== null ? String(p.weightKg) : '',
+    // Older rows carry codes ('ar') or odd casing; edit the canonical names.
+    languages: [
+      ...new Set(p.languages.map((l) => canonicalLanguage(l) ?? l)),
+    ],
+    gender: p.gender ?? null,
     photoUrl: p.primaryPhotoUrl,
     socialRaw,
   };
@@ -141,29 +168,34 @@ function ProfileEditScreen() {
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
 
-  const load = useCallback(async () => {
-    try {
-      const profile = await getOwnTalentProfile();
-      const initial = fromProfile(profile);
-      setForm(initial);
-      setPristine(JSON.stringify(initial));
-      setExternalCredits(profile.externalCredits);
-      setLoadError(null);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
-        return;
-      }
-      setLoadError(err instanceof ApiError ? err.message : t('profile.errors.load'));
-    } finally {
-      setLoading(false);
-    }
-  }, [router, t]);
-
+  // Loaded once on mount; state is set only in the request's callbacks.
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    getOwnTalentProfile()
+      .then((profile) => {
+        if (cancelled) return;
+        const initial = fromProfile(profile);
+        setForm(initial);
+        setPristine(JSON.stringify(initial));
+        setExternalCredits(profile.externalCredits);
+        setLoadError(null);
+      })
+      .catch(async (err: unknown) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          await clearSession();
+          router.replace('/welcome');
+          return;
+        }
+        setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router, t]);
 
   const isDirty = form !== null && pristine !== null && JSON.stringify(form) !== pristine;
 
@@ -189,6 +221,7 @@ function ProfileEditScreen() {
   const patch = useMemo(() => {
     if (!form) return null;
     const height = form.heightCm.trim() === '' ? undefined : Number.parseInt(form.heightCm, 10);
+    const weight = form.weightKg.trim() === '' ? undefined : Number.parseInt(form.weightKg, 10);
     const raw = {
       displayName: form.displayName.trim(),
       bio: form.bio.trim() === '' ? undefined : form.bio.trim(),
@@ -199,6 +232,11 @@ function ProfileEditScreen() {
       // skillsDetailed on every write.
       skillsDetailed: form.skillsDetailed,
       dialects: form.dialects,
+      ...(isEgyptGovernorate(form.governorate) ? { governorate: form.governorate } : {}),
+      weightKg: Number.isFinite(weight) ? weight : undefined,
+      languages: form.languages,
+      // Only sent once chosen: an unknown gender must not be written blank.
+      ...(form.gender ? { gender: form.gender } : {}),
       // Full-array replace — clearing every row clears the icon row.
       socialLinks: toSocialLinks(form.socialRaw),
     };
@@ -243,10 +281,18 @@ function ProfileEditScreen() {
     if (!patch || !patch.success) return; // tsc narrowing
     setSaving(true);
     try {
-      await updateTalentProfile(patch.data);
-      toast.showSuccess(
-        t('profile.saveSuccess', { defaultValue: 'Profile saved.' }),
+      const saved = await updateTalentProfile(patch.data);
+      // The server hides contact details in free text until a booking is
+      // accepted; say so instead of a bare "Saved" (QA 2026-11-02).
+      const changed = redactedFields(
+        { bio: patch.data.bio, displayName: patch.data.displayName },
+        { bio: saved.bio, displayName: saved.displayName },
       );
+      if (changed.length > 0) {
+        toast.showInfo(t('profile.redactedOnSave'));
+      } else {
+        toast.showSuccess(t('profile.saveSuccess', { defaultValue: 'Profile saved.' }));
+      }
       safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -255,7 +301,7 @@ function ProfileEditScreen() {
         return;
       }
       toast.showServerError(
-        err instanceof ApiError ? err.message : t('profile.errors.save'),
+        apiErrorCopy(err, t, { fallbackKey: 'profile.errors.save' }),
       );
     } finally {
       setSaving(false);
@@ -422,6 +468,77 @@ function ProfileEditScreen() {
                   maxLength={3}
                   error={heightInvalid ? t('wizard.errors.height') : undefined}
                 />
+                <Input
+                  label={t('wizard.basics2.weight')}
+                  value={form.weightKg}
+                  onChangeText={(v) =>
+                    setForm((p) => (p ? { ...p, weightKg: v.replace(/[^0-9]/g, '') } : p))
+                  }
+                  keyboardType="number-pad"
+                  maxLength={3}
+                />
+                <Stack gap={2}>
+                  <Text variant="label" tone="secondary">
+                    {t('wizard.basics.gender')}
+                  </Text>
+                  <View style={styles.chipWrap}>
+                    {GenderValues.map((g) => (
+                      <Chip
+                        key={g}
+                        label={t(`wizard.basics.genderOptions.${g}`)}
+                        selected={form.gender === g}
+                        size="sm"
+                        onPress={() => setForm((p) => (p ? { ...p, gender: g } : p))}
+                      />
+                    ))}
+                  </View>
+                </Stack>
+                <Stack gap={2}>
+                  <Text variant="label" tone="secondary">
+                    {t('wizard.location.governorate')}
+                  </Text>
+                  <View style={styles.chipWrap}>
+                    {EgyptGovernorates.map((g) => (
+                      <Chip
+                        key={g}
+                        label={governorateLabel(g, lang)}
+                        selected={form.governorate === g}
+                        size="sm"
+                        onPress={() => setForm((p) => (p ? { ...p, governorate: g } : p))}
+                      />
+                    ))}
+                  </View>
+                </Stack>
+                <Stack gap={2}>
+                  <Text variant="label" tone="secondary">
+                    {t('profile.stats.languages')}
+                  </Text>
+                  <View style={styles.chipWrap}>
+                    {TALENT_LANGUAGES.map((l) => {
+                      const selected = form.languages.includes(l);
+                      return (
+                        <Chip
+                          key={l}
+                          label={languageLabel(l, lang)}
+                          selected={selected}
+                          size="sm"
+                          onPress={() =>
+                            setForm((p) =>
+                              p
+                                ? {
+                                    ...p,
+                                    languages: selected
+                                      ? p.languages.filter((x) => x !== l)
+                                      : [...p.languages, l],
+                                  }
+                                : p,
+                            )
+                          }
+                        />
+                      );
+                    })}
+                  </View>
+                </Stack>
                 <OptionRow
                   title={t('wizard.location.travel')}
                   selected={form.openToTravel}

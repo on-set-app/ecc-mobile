@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { CreditsPanel } from '@/src/screens/CreditsPanel';
 import type { CreditView } from '@/src/shared/dto/credits';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -251,11 +251,10 @@ function FloatingBackButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel={t('common.back')}
       style={{
-        height: 36,
+        minHeight: MIN_TOUCH_TARGET,
         paddingHorizontal: space[3],
         borderRadius: radius.pill,
         backgroundColor: color.scrim.overlay,

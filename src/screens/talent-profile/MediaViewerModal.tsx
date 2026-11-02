@@ -55,9 +55,14 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
   // Every open starts at `initialIndex` — both the gate state and the
   // pager position. Without this, reopening at a different index kept the
   // previous session's page active (poster instead of player, wrong "n/N").
+  const [openedAt, setOpenedAt] = useState<number | null>(visible ? startIndex : null);
+  const openKey = visible ? startIndex : null;
+  if (openKey !== openedAt) {
+    setOpenedAt(openKey);
+    if (openKey !== null) setActiveIndex(openKey);
+  }
   useEffect(() => {
     if (!visible) return;
-    setActiveIndex(startIndex);
     // The list remounts with `initialScrollIndex`, but scroll explicitly so
     // an already-mounted list (Fast Refresh, platform quirks) also corrects.
     listRef.current?.scrollToIndex({ index: startIndex, animated: false });
@@ -65,12 +70,13 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
 
   // Track the visible page to gate video-player creation. Kept in a ref
   // callback (FlatList requires a stable identity).
-  const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-      const first = viewableItems[0];
-      if (first?.index != null) setActiveIndex(first.index);
-    },
-  ).current;
+  const [onViewableItemsChanged] = useState(
+    () =>
+      ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+        const first = viewableItems[0];
+        if (first?.index != null) setActiveIndex(first.index);
+      },
+  );
 
   const renderItem = useCallback(
     ({ item, index }: { item: MediaAssetView; index: number }) => (

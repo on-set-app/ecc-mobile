@@ -84,6 +84,10 @@ export const ThreadParticipantPreview = z.object({
   // accent colors on mobile.
   role: z.enum(['TALENT', 'PRODUCER']),
   verified: z.boolean(),
+  // The counterparty's PROFILE id (talent or producer profile). Optional
+  // until the server sends it; the talent's thread menu needs it to block
+  // the producer, and hides Block without it.
+  profileId: z.string().optional(),
 });
 export type ThreadParticipantPreview = z.infer<typeof ThreadParticipantPreview>;
 

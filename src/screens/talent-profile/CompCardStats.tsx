@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { locationLabel } from '@/src/lib/location-labels';
+import { languageLabel } from '@/src/shared/taxonomy/languages';
 import { View } from 'react-native';
 
 import { Text } from '@/src/design/components';
@@ -45,7 +46,10 @@ export function CompCardStats({ profile }: { profile: TalentPublicView }) {
     stats.push({
       key: 'languages',
       label: t('profile.stats.languages', { defaultValue: 'Languages' }),
-      value: profile.languages.slice(0, 3).join(' · '),
+      value: profile.languages
+        .slice(0, 3)
+        .map((l) => languageLabel(l, lang))
+        .join(' · '),
     });
   }
   stats.push({
