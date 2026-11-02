@@ -15,7 +15,6 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
 import {
@@ -92,6 +91,21 @@ const MONTHS_OF_HISTORY = 12;
 // are always called in the same order once it mounts.
 export default withTalentRoute(CalendarBody, { wrongRoleHref: '/(tabs)/projects' });
 
+/**
+ * Blocked days for the window around `month`. A failure leaves the marks
+ * already on screen: the block/unblock buttons still work; only an unseen
+ * month's marks are missing.
+ */
+async function fetchBlockedAround(month: string): Promise<string[]> {
+  const from = startOfMonth(addMonths(month, -PREFETCH_MONTHS));
+  const to = endOfMonth(addMonths(month, PREFETCH_MONTHS));
+  try {
+    return (await listUnavailableDays({ from, to })).days;
+  } catch {
+    return [];
+  }
+}
+
 function CalendarBody() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
@@ -117,6 +131,7 @@ function CalendarBody() {
   });
   const [blockedDays, setBlockedDays] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -128,22 +143,25 @@ function CalendarBody() {
 
   const loadSubjects = useCallback(async () => {
     // Each list is independently tolerant: one failing endpoint dims one dot
-    // type rather than blanking the calendar.
+    // type rather than blanking the calendar — but it is no longer silent
+    // (QA 2026-11-02: a failed load looked like an empty schedule).
+    let failure: unknown = null;
+    const tolerate = <T,>(empty: T) => (err: unknown): T => {
+      failure = failure ?? err;
+      return empty;
+    };
     const [bookings, applications, savedRoles] = await Promise.all([
-      listMyBookings({ folder: 'active', limit: 50 }).catch(() => ({
-        items: [],
-        nextCursor: null,
-      })),
-      listOwnApplications({ limit: 50 }).catch(() => ({
-        items: [],
-        nextCursor: null,
-      })),
-      listSavedRoles({ limit: 50 }).catch(() => ({
-        items: [],
-        nextCursor: null,
-        total: null,
-      })),
+      listMyBookings({ folder: 'active', limit: 50 }).catch(
+        tolerate({ items: [], nextCursor: null }),
+      ),
+      listOwnApplications({ limit: 50 }).catch(tolerate({ items: [], nextCursor: null })),
+      listSavedRoles({ limit: 50 }).catch(
+        tolerate({ items: [], nextCursor: null, total: null }),
+      ),
     ]);
+    setLoadError(
+      failure === null ? null : apiErrorCopy(failure, t, { fallbackKey: 'schedule.errors.load' }),
+    );
     setSubjects({
       bookings: bookings.items.map((booking) => ({
         id: booking.id,
@@ -185,21 +203,9 @@ function CalendarBody() {
       })),
       blockedDays: [],
     });
-  }, []);
+  }, [t]);
 
-  const loadBlocked = useCallback(async (month: string) => {
-    const from = startOfMonth(addMonths(month, -PREFETCH_MONTHS));
-    const to = endOfMonth(addMonths(month, PREFETCH_MONTHS));
-    try {
-      const result = await listUnavailableDays({ from, to });
-      // Merge rather than replace: months already fetched stay marked when
-      // the user swipes back, so a day does not un-block itself visually.
-      setBlockedDays((prev) => [...new Set([...prev, ...result.days])]);
-    } catch {
-      // Leave what is already on screen. The block/unblock buttons still
-      // work; only the marks for an unseen month are missing.
-    }
-  }, []);
+
 
   // The subject lists are small per talent and are fetched once. The blocked
   // days are fetched per visible window — that set is unbounded in principle
@@ -216,8 +222,16 @@ function CalendarBody() {
   }, [loadSubjects]);
 
   useEffect(() => {
-    void loadBlocked(anchor);
-  }, [anchor, loadBlocked]);
+    let cancelled = false;
+    void fetchBlockedAround(anchor).then((days) => {
+      // Merge rather than replace: months already fetched stay marked when
+      // the user swipes back, so a day does not un-block itself visually.
+      if (!cancelled) setBlockedDays((prev) => [...new Set([...prev, ...days])]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [anchor]);
 
   const sources: ScheduleSources = useMemo(
     () => ({ ...subjects, blockedDays }),
@@ -320,6 +334,18 @@ function CalendarBody() {
           </View>
         ) : (
           <>
+            {loadError ? (
+              <Surface style={{ padding: space[4], gap: space[3] }}>
+                <Text variant="body" tone="secondary">
+                  {loadError}
+                </Text>
+                <Button
+                  label={t('common.retry')}
+                  variant="secondary"
+                  onPress={() => void loadSubjects()}
+                />
+              </Surface>
+            ) : null}
             <View
               style={{
                 flexDirection: 'row',

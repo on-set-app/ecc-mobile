@@ -1947,6 +1947,9 @@
       "verified_other": "{{count}} checks verified",
       "credits_one": "{{count}} credit",
       "credits_other": "{{count}} credits"
+    },
+    "errors": {
+      "load": "Couldn't load your tape requests."
     }
   },
   "verifyIdentity": {
@@ -2098,6 +2101,13 @@
       "savedDrafts": "Saved calls",
       "tapesRequested": "Tapes requested",
       "completedThisMonth": "Completed this month"
+    },
+    "offers": {
+      "title_one": "An offer is waiting for your answer",
+      "title_other": "{{count}} offers are waiting for your answer",
+      "cta": "Review the offer",
+      "openHint": "Opens the offer so you can accept or decline it",
+      "fallbackTitle": "Booking offer"
     }
   },
   "schedule": {
@@ -2157,6 +2167,9 @@
       "uncheckedTitle": "We could not check your schedule",
       "uncheckedBody": "This project has not published its shoot dates yet, so we have nothing to compare.",
       "clearBody": "No clashes with anything in your calendar."
+    },
+    "errors": {
+      "load": "Some of your schedule couldn't load, so days may look free when they aren't."
     }
   },
   "notifTiers": {

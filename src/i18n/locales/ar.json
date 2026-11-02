@@ -2083,6 +2083,9 @@
       "credits_few": "{{count}} أعمال",
       "credits_many": "{{count}} عمل",
       "credits_other": "{{count}} عمل"
+    },
+    "errors": {
+      "load": "معرفناش نجيب طلبات التيب."
     }
   },
   "verifyIdentity": {
@@ -2250,6 +2253,17 @@
       "savedDrafts": "إعلانات محفوظة",
       "tapesRequested": "تجارب مطلوبة",
       "completedThisMonth": "خلصت الشهر ده"
+    },
+    "offers": {
+      "title_zero": "مفيش عروض مستنية ردّك",
+      "title_one": "في عرض مستني ردّك",
+      "title_two": "في عرضين مستنيين ردّك",
+      "title_few": "في {{count}} عروض مستنية ردّك",
+      "title_many": "في {{count}} عرض مستني ردّك",
+      "title_other": "في {{count}} عرض مستني ردّك",
+      "cta": "شوف العرض",
+      "openHint": "بيفتح العرض عشان توافق أو تعتذر",
+      "fallbackTitle": "عرض حجز"
     }
   },
   "schedule": {
@@ -2321,6 +2335,9 @@
       "uncheckedTitle": "مقدرناش نراجع مواعيدك",
       "uncheckedBody": "المشروع ده لسه ما حددش مواعيد التصوير، فمافيش حاجة نقارن بيها.",
       "clearBody": "مافيش تعارض مع أي حاجة في أجندتك."
+    },
+    "errors": {
+      "load": "جزء من جدولك ماتحمّلش، فممكن أيام تبان فاضية وهي مش فاضية."
     }
   },
   "notifTiers": {
