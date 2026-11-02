@@ -52,6 +52,7 @@ import {
   type ChatListEntry,
 } from '@/src/lib/chat-time';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
+import { OfferPayLine, type OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -321,18 +322,25 @@ function ThreadDetailScreen() {
       ? threadLoad.thread.context.projectId
       : null;
   const [castingClosed, setCastingClosed] = useState(false);
+  // The role's pay, shown on the send-offer sheet (the booking snapshots it).
+  const [offerPay, setOfferPay] = useState<OfferPay | null>(null);
+  const roleIdForPay =
+    threadLoad.status === 'ready' ? threadLoad.thread.context.roleId : null;
   useEffect(() => {
     if (!projectIdForGate) return;
     let cancelled = false;
     void getProject(projectIdForGate)
       .then((project) => {
-        if (!cancelled) setCastingClosed(!projectAcceptsCastingActions(project));
+        if (cancelled) return;
+        setCastingClosed(!projectAcceptsCastingActions(project));
+        const role = project.roles.find((r) => r.id === roleIdForPay);
+        setOfferPay(role ? { payStatus: role.payStatus, payAmountEgp: role.payAmountEgp } : null);
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [projectIdForGate]);
+  }, [projectIdForGate, roleIdForPay]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -775,6 +783,7 @@ function ThreadDetailScreen() {
         busy={sendingOffer}
         roleTitle={thread.context.roleTitle}
         projectTitle={thread.context.projectTitle}
+        pay={offerPay}
         onClose={() => setOfferSheetOpen(false)}
         onConfirm={handleSendOffer}
       />
@@ -1648,6 +1657,7 @@ function SendOfferSheet({
   busy,
   roleTitle,
   projectTitle,
+  pay,
   onClose,
   onConfirm,
 }: {
@@ -1655,6 +1665,7 @@ function SendOfferSheet({
   busy: boolean;
   roleTitle: string;
   projectTitle: string;
+  pay: OfferPay | null;
   onClose: () => void;
   onConfirm: (note: string) => void;
 }) {
@@ -1708,6 +1719,7 @@ function SendOfferSheet({
                   <Text variant="bodySm" tone="secondary">
                     {projectTitle}
                   </Text>
+                  <OfferPayLine pay={pay} />
                 </Stack>
                 <Text variant="bodySm" tone="secondary">
                   {t('offerCard.sendOfferHint')}

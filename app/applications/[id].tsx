@@ -60,6 +60,7 @@ import {
 import { issueBooking } from '@/src/lib/booking-client';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { getProject, listOwnProjects } from '@/src/lib/project-client';
+import { OfferPayLine, type OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { MediaViewerModal } from '@/src/screens/talent-profile/MediaViewerModal';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
@@ -684,6 +685,11 @@ function ProducerApplicationDetailScreen() {
       <BookConfirmSheet
         visible={bookSheetOpen}
         talentName={talent.displayName}
+        pay={
+          context
+            ? { payStatus: context.role.payStatus, payAmountEgp: context.role.payAmountEgp }
+            : null
+        }
         busy={busy}
         onConfirm={onBookConfirm}
         onCancel={() => setBookSheetOpen(false)}
@@ -964,12 +970,14 @@ function SheetGrabber() {
 function BookConfirmSheet({
   visible,
   talentName,
+  pay,
   busy,
   onConfirm,
   onCancel,
 }: {
   visible: boolean;
   talentName: string;
+  pay: OfferPay | null;
   busy: boolean;
   onConfirm: (note: string) => void;
   onCancel: () => void;
@@ -1038,6 +1046,7 @@ function BookConfirmSheet({
                       name: isolate(talentName),
                     })}
                   </Text>
+                  <OfferPayLine pay={pay} />
                 </Stack>
                 <Input
                   value={note}

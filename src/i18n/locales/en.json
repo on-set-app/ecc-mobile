@@ -1319,7 +1319,7 @@
     },
     "bookCta": "Book talent",
     "confirmTitle": "Book this talent?",
-    "confirmBody": "{{name}} will be notified and can accept or decline. Pay terms snapshot from the role.",
+    "confirmBody": "{{name}} will be notified and can accept or decline. The pay is taken from the role as it stands.",
     "confirmCta": "Confirm booking",
     "noteLabel": "Optional note (shoot date, pickup info)",
     "issuedSuccess": "Booking offered. Waiting for the talent.",
@@ -1389,7 +1389,8 @@
       "failed": "Could not add it to your calendar."
     },
     "yourNote": "Your note",
-    "completeAfterShoot": "You can mark it complete after the last shoot day ({{date}})."
+    "completeAfterShoot": "You can mark it complete after the last shoot day ({{date}}).",
+    "offerPay": "Pay: {{pay}}"
   },
   "rating": {
     "sectionLabel": "Ratings",
