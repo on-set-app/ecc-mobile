@@ -82,7 +82,7 @@ function SettingsScreen() {
   // Account
   // ---------------------------------------------------------------------------
   const onSignOut = async () => {
-    // Same flow as the profile tab (app/(tabs)/index.tsx).
+    // Same flow as the profile tab (app/(tabs)/me.tsx).
     await clearSession();
     router.replace('/welcome');
   };

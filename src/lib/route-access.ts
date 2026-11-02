@@ -52,7 +52,7 @@ export function homeHrefForRole(role: UserRole | null | undefined): string {
   // Home is a talent-only route; the producer's landing tab is Me. Keeping
   // this in one place means a guard redirect and the post-login redirect can
   // never disagree about where a role lives.
-  return role === Roles.TALENT ? '/(tabs)/hub' : '/(tabs)';
+  return role === Roles.TALENT ? '/(tabs)/hub' : '/(tabs)/me';
 }
 
 export function resolveRouteAccess(input: RouteAccessInput): RouteAccess {

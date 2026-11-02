@@ -176,12 +176,22 @@ export default function TabLayout() {
           ),
         }}
       />
+      {/* Me lives at /me so a reload or deep link keeps you there — `/` is
+          the root gate (app/index.tsx), which sends a talent to Home. */}
       <Tabs.Screen
-        name="index"
+        name="me"
         options={{
           title: t('tabs.profile'),
           tabBarAccessibilityLabel: t('tabs.profile'),
           tabBarIcon: ({ color }) => <IconSymbol size={24} name="person.fill" color={color} />,
+        }}
+      />
+      {/* Alias for Me (redirects); registered, never shown in the bar. */}
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: t('tabs.profile'),
+          tabBarItemStyle: { display: 'none' },
         }}
       />
     </Tabs>
