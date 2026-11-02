@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
@@ -56,23 +56,32 @@ interface Props {
   onCancel: () => void;
 }
 
+function ageText(age: number | undefined): string {
+  return age !== undefined ? String(age) : '';
+}
+
 export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }: Props) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
   const [filters, setFilters] = useState<TalentSearchFilters>(initial);
-  const [ageMinStr, setAgeMinStr] = useState('');
-  const [ageMaxStr, setAgeMaxStr] = useState('');
+  const [ageMinStr, setAgeMinStr] = useState(() => ageText(initial.ageMin));
+  const [ageMaxStr, setAgeMaxStr] = useState(() => ageText(initial.ageMax));
 
   // Re-seed the draft from the applied filters each time the sheet opens —
   // the Modal stays mounted across open/close, so without this the draft
-  // drifts from chips the user removed on the Discover screen.
-  useEffect(() => {
-    if (!visible) return;
-    setFilters(initial);
-    setAgeMinStr(initial.ageMin !== undefined ? String(initial.ageMin) : '');
-    setAgeMaxStr(initial.ageMax !== undefined ? String(initial.ageMax) : '');
-  }, [visible, initial]);
+  // drifts from chips the user removed on the Discover screen. Adjusted
+  // during render on the closed→open edge (React's "storing information
+  // from previous renders" pattern), not in an effect.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setFilters(initial);
+      setAgeMinStr(ageText(initial.ageMin));
+      setAgeMaxStr(ageText(initial.ageMax));
+    }
+  }
 
   const ageMin = ageMinStr.trim() === '' ? undefined : Number.parseInt(ageMinStr, 10);
   const ageMax = ageMaxStr.trim() === '' ? undefined : Number.parseInt(ageMaxStr, 10);

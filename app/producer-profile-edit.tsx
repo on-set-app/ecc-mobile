@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -25,6 +25,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { safeBack } from '@/src/lib/safe-back';
@@ -83,26 +84,32 @@ export default function ProducerProfileEditScreen() {
   const [form, setForm] = useState<FormState | null>(null);
   const toast = useToast();
 
-  const load = useCallback(async () => {
-    try {
-      const profile = await getOwnProducerProfile();
-      setForm(fromProfile(profile));
-      setLoadError(null);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
-        return;
-      }
-      setLoadError(err instanceof ApiError ? err.message : t('profile.errors.load'));
-    } finally {
-      setLoading(false);
-    }
-  }, [router, t]);
-
+  // The fetch lives in the effect and only sets state once it settles, so
+  // the effect never sets state synchronously; a stale reply after unmount
+  // (or a language switch) is dropped.
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    getOwnProducerProfile()
+      .then((profile) => {
+        if (!active) return;
+        setForm(fromProfile(profile));
+        setLoadError(null);
+        setLoading(false);
+      })
+      .catch(async (err: unknown) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          await clearSession();
+          router.replace('/welcome');
+          return;
+        }
+        setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [router, t]);
 
   const patch = useMemo(() => {
     if (!form) return null;

@@ -373,7 +373,7 @@ export default function DiscoverScreen() {
               <View
                 style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}
               >
-                {renderFilterChips(filters, (next) => applyFilters(next), t)}
+                <FilterChips filters={filters} onChange={applyFilters} t={t} />
               </View>
             ) : null}
           </Stack>
@@ -449,11 +449,17 @@ function activeFilterCount(filters: TalentSearchFilters): number {
   ].filter((v) => v !== undefined).length;
 }
 
-function renderFilterChips(
-  filters: TalentSearchFilters,
-  onChange: (next: TalentSearchFilters) => void,
-  t: TFunction,
-): ReactElement[] {
+// A component, not a render helper: the remove handler resets a ref, and
+// a function called during the parent's render may not carry one.
+function FilterChips({
+  filters,
+  onChange,
+  t,
+}: {
+  filters: TalentSearchFilters;
+  onChange: (next: TalentSearchFilters) => void;
+  t: TFunction;
+}): ReactElement {
   const chips: ReactElement[] = [];
   const tag = (key: string, label: string, removeKey: keyof TalentSearchFilters) => (
     <Pressable
@@ -506,7 +512,7 @@ function renderFilterChips(
         'openToTravel',
       ),
     );
-  return chips;
+  return <>{chips}</>;
 }
 
 // =============================================================================
