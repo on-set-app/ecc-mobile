@@ -191,6 +191,7 @@ export default function SignupScreen() {
               />
 
               <Input
+                label={t('auth.phoneLabel')}
                 // Display "+20 " baked into the value so there's only one text
                 // renderer for prefix + user input — no font/baseline drift.
                 value={PHONE_DISPLAY_PREFIX + rawPhone}

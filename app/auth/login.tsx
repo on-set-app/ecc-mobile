@@ -103,6 +103,7 @@ export default function LoginScreen() {
             <View style={{ height: space[6] }} />
 
             <Input
+              label={t('auth.phoneLabel')}
               // Same single-renderer "+20 " treatment as the signup field.
               value={PHONE_DISPLAY_PREFIX + rawPhone}
               onChangeText={(v) => setRawPhone(stripPhonePrefix(v))}

@@ -33,6 +33,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { cairoFontByWeight, radius, space, typography } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
   listOpenRoles,
@@ -178,8 +179,11 @@ export default function SearchScreen() {
   // Held in a ref so the focus effect can call the CURRENT refresh without
   // taking a dependency on its identity — which is what caused the double
   // fetch when both it and `load.status` were dependencies.
+  // Updated in an effect, not during render (react-hooks/refs).
   const refreshRef = useRef(refresh);
-  refreshRef.current = refresh;
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   // Fires on focus, and once per `restart()`. Nothing else.
   //
@@ -603,20 +607,24 @@ export default function SearchScreen() {
               <Text variant="h3" tone="primary" align="center">
                 {tab === 'drafts'
                   ? t('search.emptyDrafts')
-                  : isFiltered
-                    ? t('search.emptyFiltered')
-                    : t('explore.empty')}
+                  : isFiltered && filterCount === 0
+                    ? t('search.emptyQuery', { query: isolate(appliedQuery) })
+                    : isFiltered
+                      ? t('search.emptyFiltered')
+                      : t('explore.empty')}
               </Text>
               <Text variant="body" tone="secondary" align="center">
                 {tab === 'drafts'
                   ? t('search.emptyDraftsHint')
-                  : isFiltered
-                    ? t('search.emptyFilteredHint')
-                    : t('explore.emptyHint')}
+                  : isFiltered && filterCount === 0
+                    ? t('search.emptyQueryHint')
+                    : isFiltered
+                      ? t('search.emptyFilteredHint')
+                      : t('explore.emptyHint')}
               </Text>
               {isFiltered ? (
                 <Button
-                  label={t('search.clearFilters')}
+                  label={filterCount === 0 ? t('search.clearSearch') : t('search.clearFilters')}
                   variant="secondary"
                   size="md"
                   onPress={() => {

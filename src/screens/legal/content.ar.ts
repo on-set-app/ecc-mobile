@@ -10,7 +10,7 @@ import type { LegalSection } from './content';
 // with the English copy before launch — see src/shared/constants/legal.ts.
 // =============================================================================
 
-export const LEGAL_LAST_UPDATED_AR = '٢٧ يوليو ٢٠٢٦';
+export const LEGAL_LAST_UPDATED_AR = '27 يوليو 2026';
 
 export const TERMS_SECTIONS_AR: LegalSection[] = [
   {
@@ -56,7 +56,7 @@ export const TERMS_SECTIONS_AR: LegalSection[] = [
   {
     id: 't9',
     title: 'الخصوصية وحماية البيانات',
-    body: 'تُعالج البيانات الشخصية وفقًا لسياسة الخصوصية الخاصة بنا وللقانون المصري رقم ١٥١ لسنة ٢٠٢٠ بشأن حماية البيانات الشخصية. وفي حال التداخل بين الوثيقتين، تحكم سياسة الخصوصية طريقة التعامل مع البيانات.',
+    body: 'تُعالج البيانات الشخصية وفقًا لسياسة الخصوصية الخاصة بنا وللقانون المصري رقم 151 لسنة 2020 بشأن حماية البيانات الشخصية. وفي حال التداخل بين الوثيقتين، تحكم سياسة الخصوصية طريقة التعامل مع البيانات.',
   },
   {
     id: 't10',

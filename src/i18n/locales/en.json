@@ -204,11 +204,12 @@
       "generic": "Something went wrong. Try again.",
       "tooMany": "Too many requests. Wait a bit.",
       "network": "Check your internet connection."
-    }
+    },
+    "phoneLabel": "Mobile number"
   },
   "role": {
     "title": "How will you use the app?",
-    "subtitle": "You can change this later.",
+    "subtitle": "Pick the account that fits you.",
     "talent": {
       "title": "I'm a talent",
       "subtitle": "Actor, model, extra, dancer, or voice artist."
@@ -1997,7 +1998,9 @@
     "errors": {
       "tooLarge": "That file is too large. Try taking a photo instead of attaching a scan.",
       "upload": "We couldn't upload your document. Check your connection and try again."
-    }
+    },
+    "needFront": "Add a photo of the front of your ID to send it.",
+    "needBack": "Add a photo of the back too, then send."
   },
   "trust": {
     "ladder": "Verification: {{n}} of {{max}} steps",
@@ -2075,7 +2078,10 @@
       "pay": "Compensation",
       "gender": "Gender",
       "governorate": "Governorate"
-    }
+    },
+    "emptyQuery": "Nothing matches “{{query}}”",
+    "emptyQueryHint": "Try a shorter or different word.",
+    "clearSearch": "Clear search"
   },
   "home": {
     "title": "Home",

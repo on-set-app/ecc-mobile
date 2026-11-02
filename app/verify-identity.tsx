@@ -229,6 +229,12 @@ function VerifyIdentityScreen() {
           </Text>
         </View>
 
+        {/* A disabled button says why (QA 2026-11-02). */}
+        {!frontUri || (needsBack && !backUri) ? (
+          <Text variant="bodySm" tone="secondary" align="center">
+            {!frontUri ? t('verifyIdentity.needFront') : t('verifyIdentity.needBack')}
+          </Text>
+        ) : null}
         <Button
           label={t('verifyIdentity.submit')}
           variant="primary"
