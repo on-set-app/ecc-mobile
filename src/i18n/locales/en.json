@@ -1050,7 +1050,6 @@
       "descriptionPlaceholder": "What you're looking for: appearance, experience, anything that matters.",
       "unpaidPill": "Unpaid",
       "deferredPill": "Deferred",
-      "paidPill": "{{amount}} EGP",
       "ageInline": "{{min}}-{{max}} yrs",
       "ageInlineMinOnly": "{{min}}+ yrs",
       "ageInlineMaxOnly": "up to {{max}} yrs",

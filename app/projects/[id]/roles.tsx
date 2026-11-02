@@ -21,7 +21,7 @@ import {
 import { useTheme, type Theme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { payDisplayOf } from '@/src/lib/pay-display';
+import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
@@ -488,18 +488,16 @@ function PayPill({
   theme: Theme;
   t: (k: string, opts?: Record<string, unknown>) => string;
 }) {
+  const { i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   // A PAID role without an amount reads "Paid", never "— EGP"; legacy
   // DEFERRED / BARTER keep their own labels (see pay-display.ts).
   const display = payDisplayOf(role.payStatus, role.payAmountEgp);
   let label: string;
   let dotColor: string;
   if (display.kind === 'amount') {
-    label = t('projects.role.paidPill', {
-      // Pinned to en-EG: a bare toLocaleString() follows the device locale
-      // and would print Arabic-Indic digits next to Western ones elsewhere
-      // on the same screen. See src/lib/intl-locale.ts.
-      amount: display.amountEgp.toLocaleString('en-EG'),
-    });
+    // One money helper for every surface (Western digits in both locales).
+    label = formatEgp(display.amountEgp, lang);
     dotColor = theme.accent;
   } else if (display.status === 'PAID') {
     label = t('projects.role.payStatus.PAID');

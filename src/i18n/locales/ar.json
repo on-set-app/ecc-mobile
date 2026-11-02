@@ -1092,7 +1092,6 @@
       "descriptionPlaceholder": "حدد المطلوب: المظهر، الخبرة، أي شي مهم لاختيار الكاستينج.",
       "unpaidPill": "بدون أجر",
       "deferredPill": "مؤجل",
-      "paidPill": "{{amount}} ج.م",
       "ageInline": "{{min}}-{{max}} سنة",
       "ageInlineMinOnly": "من {{min}} سنة",
       "ageInlineMaxOnly": "حتى {{max}} سنة",
