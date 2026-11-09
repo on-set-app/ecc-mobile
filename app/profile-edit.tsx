@@ -21,7 +21,7 @@ import {
   Chip,
   Input,
   ListGroup,
-  NativeHeader,
+  SheetHeader,
   OptionRow,
   Stack,
   Text,
@@ -325,7 +325,7 @@ function ProfileEditScreen() {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} leftAction={cancelAction} />
+        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -336,7 +336,7 @@ function ProfileEditScreen() {
   if (loadError || !form) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} leftAction={cancelAction} />
+        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="headline" align="center">
@@ -362,7 +362,7 @@ function ProfileEditScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Save stays tappable while not saving: onSave surfaces every
           blocking reason in a toast instead of a silently dead verb. */}
-      <NativeHeader
+      <SheetHeader
         title={t('profile.editTitle')}
         leftAction={cancelAction}
         rightAction={{
@@ -371,7 +371,6 @@ function ProfileEditScreen() {
           disabled: saving,
           onPress: () => void onSave(),
         }}
-        gestureEnabled={!isDirty}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

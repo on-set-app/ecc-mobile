@@ -14,7 +14,7 @@ import {
   Input,
   ListGroup,
   ListRow,
-  NativeHeader,
+  SheetHeader,
   Segment,
   Stack,
   Text,
@@ -475,10 +475,8 @@ function RoleBuilderScreen() {
   // second save button at the bottom.
   const onCancel = () => safeBack(router, '/(tabs)/projects');
   const header = (
-    <NativeHeader
+    <SheetHeader
       title={isEdit ? t('projects.role.modal.editTitle') : t('projects.role.modal.createTitle')}
-      hideBack
-      gestureEnabled={!submitting}
       leftAction={{ label: t('common.cancel'), onPress: onCancel }}
       rightAction={{
         label: isEdit ? t('projects.roleModal.save') : t('projects.roleModal.add'),

@@ -14,7 +14,7 @@ import {
   Input,
   ListGroup,
   ListRow,
-  NativeHeader,
+  SheetHeader,
   OptionRow,
   Stack,
   Text,
@@ -150,10 +150,9 @@ export default function VerifyProducerScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Cancel (not back) — abandons the verification form. */}
-      <NativeHeader
+      <SheetHeader
         title={t('verifyProducer.headerTitle')}
         leftAction={{ label: t('common.cancel'), onPress: () => safeBack(router, '/(tabs)') }}
-        gestureEnabled={!submitting}
       />
 
       {pending === 'checking' ? (

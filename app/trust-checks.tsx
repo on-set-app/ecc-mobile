@@ -6,7 +6,7 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import {
   ListGroup,
   ListRow,
-  NativeHeader,
+  SheetHeader,
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -80,10 +80,8 @@ function TrustChecksScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Present as a sheet even when the root stack has no entry for it. */}
       <RouterStack.Screen options={{ presentation: 'modal' }} />
-      <NativeHeader
+      <SheetHeader
         title={t('profile.trustChecks.title')}
-        hideBack
-        left={() => null}
         rightAction={{ label: t('common.done'), emphasized: true, onPress: close }}
       />
       {load.status === 'loading' ? (

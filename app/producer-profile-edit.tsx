@@ -14,7 +14,7 @@ import {
   Button,
   Chip,
   Input,
-  NativeHeader,
+  SheetHeader,
   OptionRow,
   Stack,
   Text,
@@ -185,7 +185,7 @@ export default function ProducerProfileEditScreen() {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} leftAction={cancelAction} />
+        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -196,7 +196,7 @@ export default function ProducerProfileEditScreen() {
   if (loadError || !form) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} leftAction={cancelAction} />
+        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="headline" align="center">
@@ -220,7 +220,7 @@ export default function ProducerProfileEditScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Save stays tappable while not saving — onSave surfaces the reasons. */}
-      <NativeHeader
+      <SheetHeader
         title={t('profile.editTitle')}
         leftAction={cancelAction}
         rightAction={{
