@@ -13,7 +13,6 @@ import {
 import {
   Button,
   Chip,
-  HeaderTextButton,
   Input,
   NativeHeader,
   OptionRow,
@@ -181,14 +180,12 @@ export default function ProducerProfileEditScreen() {
     }
   };
 
-  const cancelButton = () => (
-    <HeaderTextButton label={t('common.cancel')} onPress={() => safeBack(router, '/(tabs)')} />
-  );
+  const cancelAction = { label: t('common.cancel'), onPress: () => safeBack(router, '/(tabs)') };
 
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
+        <NativeHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -199,7 +196,7 @@ export default function ProducerProfileEditScreen() {
   if (loadError || !form) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
+        <NativeHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="headline" align="center">
@@ -225,15 +222,13 @@ export default function ProducerProfileEditScreen() {
       {/* Save stays tappable while not saving — onSave surfaces the reasons. */}
       <NativeHeader
         title={t('profile.editTitle')}
-        left={cancelButton}
-        right={() => (
-          <HeaderTextButton
-            label={t('profile.saveShort')}
-            emphasized
-            disabled={saving}
-            onPress={() => void onSave()}
-          />
-        )}
+        leftAction={cancelAction}
+        rightAction={{
+          label: t('profile.saveShort'),
+          emphasized: true,
+          disabled: saving,
+          onPress: () => void onSave(),
+        }}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

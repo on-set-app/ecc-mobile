@@ -13,7 +13,6 @@ import {
 import {
   Button,
   Chip,
-  HeaderTextButton,
   Input,
   NativeHeader,
   ProgressBar,
@@ -323,14 +322,12 @@ export function ProfileCompleteScreen() {
           text, not a filled button in the bar). */}
       <NativeHeader
         title={t('hub.title', { defaultValue: 'Complete your profile' })}
-        right={() => (
-          <HeaderTextButton
-            label={t('hub.save', { defaultValue: 'Save' })}
-            emphasized
-            disabled={saving}
-            onPress={() => void onSave()}
-          />
-        )}
+        rightAction={{
+          label: t('hub.save', { defaultValue: 'Save' }),
+          emphasized: true,
+          disabled: saving,
+          onPress: () => void onSave(),
+        }}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

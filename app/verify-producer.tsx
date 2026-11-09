@@ -11,7 +11,6 @@ import {
 
 import {
   Button,
-  HeaderTextButton,
   Input,
   ListGroup,
   ListRow,
@@ -153,9 +152,7 @@ export default function VerifyProducerScreen() {
       {/* Cancel (not back) — abandons the verification form. */}
       <NativeHeader
         title={t('verifyProducer.headerTitle')}
-        left={() => (
-          <HeaderTextButton label={t('common.cancel')} onPress={() => safeBack(router, '/(tabs)')} />
-        )}
+        leftAction={{ label: t('common.cancel'), onPress: () => safeBack(router, '/(tabs)') }}
         gestureEnabled={!submitting}
       />
 

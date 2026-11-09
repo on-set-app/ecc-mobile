@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 
 import {
-  HeaderTextButton,
   ListGroup,
   ListRow,
   NativeHeader,
@@ -128,7 +127,7 @@ export default function LegalScreen() {
         // An empty leading item: the JS stack (web) still draws its back
         // arrow when only hideBack is set.
         left={() => null}
-        right={() => <HeaderTextButton label={t('common.done')} emphasized onPress={onBack} />}
+        rightAction={{ label: t('common.done'), emphasized: true, onPress: onBack }}
       />
       <ScrollView
         ref={scrollRef}

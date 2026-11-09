@@ -19,7 +19,6 @@ import {
   AvatarPicker,
   Button,
   Chip,
-  HeaderTextButton,
   Input,
   ListGroup,
   NativeHeader,
@@ -321,12 +320,12 @@ function ProfileEditScreen() {
 
   // Modal grammar: Cancel leading, the verb trailing. The swipe-down is
   // blocked while there are unsaved edits so they can't be lost by accident.
-  const cancelButton = () => <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />;
+  const cancelAction = { label: t('common.cancel'), onPress: onCancel };
 
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
+        <NativeHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -337,7 +336,7 @@ function ProfileEditScreen() {
   if (loadError || !form) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
+        <NativeHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="headline" align="center">
@@ -365,15 +364,13 @@ function ProfileEditScreen() {
           blocking reason in a toast instead of a silently dead verb. */}
       <NativeHeader
         title={t('profile.editTitle')}
-        left={cancelButton}
-        right={() => (
-          <HeaderTextButton
-            label={t('profile.saveShort')}
-            emphasized
-            disabled={saving}
-            onPress={() => void onSave()}
-          />
-        )}
+        leftAction={cancelAction}
+        rightAction={{
+          label: t('profile.saveShort'),
+          emphasized: true,
+          disabled: saving,
+          onPress: () => void onSave(),
+        }}
         gestureEnabled={!isDirty}
       />
       <KeyboardAvoidingView

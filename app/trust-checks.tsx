@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import {
-  HeaderTextButton,
   ListGroup,
   ListRow,
   NativeHeader,
@@ -85,7 +84,7 @@ function TrustChecksScreen() {
         title={t('profile.trustChecks.title')}
         hideBack
         left={() => null}
-        right={() => <HeaderTextButton label={t('common.done')} emphasized onPress={close} />}
+        rightAction={{ label: t('common.done'), emphasized: true, onPress: close }}
       />
       {load.status === 'loading' ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Button,
   Chip,
-  HeaderTextButton,
   Input,
   KeyboardAvoider,
   NativeHeader,
@@ -256,7 +255,7 @@ function NewProjectScreen() {
       <NativeHeader
         title={editingId ? t('projects.new.editTitle') : t('projects.navTitles.new')}
         hideBack
-        left={() => <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />}
+        leftAction={{ label: t('common.cancel'), onPress: onCancel }}
       />
 
       {prefilling ? (

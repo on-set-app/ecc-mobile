@@ -264,23 +264,17 @@ export function Sheet({ visible, onClose, title, canConfirm, onConfirm, children
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <Pressable
-        // Tap-on-scrim closes — standard iOS / Material pattern.
-        onPress={onClose}
-        accessibilityLabel={t('common.cancel')}
-        style={{
-          flex: 1,
-          justifyContent: 'flex-end',
-          backgroundColor: theme.scrimSheet,
-        }}
-      >
+      {/* Tap-on-scrim closes. The scrim is a sibling behind the sheet, not
+          its parent: a pressable wrapping the sheet grouped the whole
+          calendar into one VoiceOver element. */}
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
-          // Inner pressable swallows the tap so it doesn't bubble up to the
-          // scrim and dismiss the sheet when the user taps the calendar.
-          onPress={(e) => e.stopPropagation()}
-          accessible={false}
-          style={{ backgroundColor: 'transparent' }}
-        >
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
+        />
+        <View>
           <View
             accessibilityViewIsModal
             style={{
@@ -332,8 +326,8 @@ export function Sheet({ visible, onClose, title, canConfirm, onConfirm, children
               <Stack gap={3}>{children}</Stack>
             </View>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

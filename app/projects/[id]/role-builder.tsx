@@ -11,7 +11,6 @@ import {
 
 import {
   Chip,
-  HeaderTextButton,
   Input,
   ListGroup,
   ListRow,
@@ -480,15 +479,13 @@ function RoleBuilderScreen() {
       title={isEdit ? t('projects.role.modal.editTitle') : t('projects.role.modal.createTitle')}
       hideBack
       gestureEnabled={!submitting}
-      left={() => <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />}
-      right={() => (
-        <HeaderTextButton
-          label={isEdit ? t('projects.roleModal.save') : t('projects.roleModal.add')}
-          emphasized
-          disabled={loading || submitting}
-          onPress={onSubmit}
-        />
-      )}
+      leftAction={{ label: t('common.cancel'), onPress: onCancel }}
+      rightAction={{
+        label: isEdit ? t('projects.roleModal.save') : t('projects.roleModal.add'),
+        emphasized: true,
+        disabled: loading || submitting,
+        onPress: onSubmit,
+      }}
     />
   );
 

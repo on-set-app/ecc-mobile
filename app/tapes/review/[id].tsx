@@ -11,7 +11,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
-  HeaderTextButton,
   NativeHeader,
   Stack,
   Text,
@@ -159,15 +158,9 @@ export default function ReviewTakeScreen() {
       title={t('tapes.review.title')}
       gestureEnabled={!sending}
       // With no takes the empty state's own button records; say it once.
-      right={
+      rightAction={
         takes.length > 0
-          ? () => (
-              <HeaderTextButton
-                label={t('tapes.review.recordAgain')}
-                onPress={goRecord}
-                disabled={sending}
-              />
-            )
+          ? { label: t('tapes.review.recordAgain'), onPress: goRecord, disabled: sending }
           : undefined
       }
     />

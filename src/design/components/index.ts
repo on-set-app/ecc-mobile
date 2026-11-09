@@ -19,7 +19,7 @@ export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb }
 export { HeaderTextButton } from './HeaderTextButton';
 export { Input } from './Input';
 export { ListGroup, ListRow, type ListRowProps } from './ListGroup';
-export { NativeHeader } from './NativeHeader';
+export { NativeHeader, type HeaderAction } from './NativeHeader';
 export {
   KeyboardAvoider,
   useKeyboardVisible,

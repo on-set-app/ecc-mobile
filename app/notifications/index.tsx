@@ -12,7 +12,6 @@ import {
 
 import {
   Button,
-  HeaderTextButton,
   NativeHeader,
   Stack,
   Text,
@@ -143,12 +142,10 @@ function NotificationsScreen() {
   };
 
   const unread = load.status === 'ready' ? load.unreadCount : 0;
-  const markAllButton = () => (
-    <HeaderTextButton
-      label={t('notifications.markAllRead', { defaultValue: 'Read all' })}
-      onPress={() => void onMarkAllRead()}
-    />
-  );
+  const markAllAction = {
+    label: t('notifications.markAllRead', { defaultValue: 'Read all' }),
+    onPress: () => void onMarkAllRead(),
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -156,7 +153,7 @@ function NotificationsScreen() {
           title stays centred whatever the label's length. */}
       <NativeHeader
         title={t('notifications.title', { defaultValue: 'Notifications' })}
-        right={unread > 0 ? markAllButton : undefined}
+        rightAction={unread > 0 ? markAllAction : undefined}
       />
 
       {load.status === 'loading' ? (
