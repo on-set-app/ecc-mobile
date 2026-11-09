@@ -4,13 +4,13 @@ import { Pressable, View } from 'react-native';
 import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { monthGrid } from '@/src/lib/calendar-days';
+import { formatCalendarDay, monthGrid } from '@/src/lib/calendar-days';
 import { dotKinds, type ScheduleEvent, type ScheduleEventKind } from '@/src/lib/schedule-events';
 
 // =============================================================================
 // The month grid (ON-SET Phase 8).
 // -----------------------------------------------------------------------------
-// A rectangle of days with up to four dots each. Rendered as plain nested
+// A rectangle of days with at most one dot each. Rendered as plain nested
 // Views rather than a FlatList: it is at most 42 fixed-size cells, and a
 // virtualized list inside the screen's ScrollView is the classic nested-
 // scroll bug for no gain.
@@ -24,7 +24,7 @@ import { dotKinds, type ScheduleEvent, type ScheduleEventKind } from '@/src/lib/
 /** Saturday. See the note above — this is a product decision, not a locale one. */
 export const WEEK_STARTS_ON = 6;
 
-const CELL_MIN_HEIGHT = 44;
+const CELL_MIN_HEIGHT = 48;
 const DOT_SIZE = 5;
 
 export interface MonthGridProps {
@@ -50,14 +50,17 @@ export function MonthGrid({
   isEnabled,
 }: MonthGridProps) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const cells = monthGrid(anchor, WEEK_STARTS_ON);
 
-  const dotColor: Record<ScheduleEventKind, string> = {
-    shoot: theme.accent,
-    application: theme.text.tertiary,
-    deadline: theme.warningInk,
-    blocked: theme.danger,
+  // One dot per day, never a legend (HIG re-audit N6): amber for a shoot
+  // (the Booked moment is the accent's job), ink for anything else on the
+  // day. A blocked day is a struck-through numeral, not a fourth colour.
+  const dotFor = (kinds: readonly ScheduleEventKind[]): string | null => {
+    if (kinds.includes('shoot')) return theme.accent;
+    if (kinds.some((kind) => kind !== 'blocked')) return theme.text.primary;
+    return null;
   };
 
   return (
@@ -65,7 +68,7 @@ export function MonthGrid({
       <View style={{ flexDirection: 'row' }}>
         {Array.from({ length: 7 }, (_, i) => (
           <View key={i} style={{ flex: 1, alignItems: 'center', paddingBottom: space[2] }}>
-            <Text variant="caption" tone="tertiary" compact>
+            <Text variant="caption" tone="secondary" compact>
               {t(`schedule.weekday.${(WEEK_STARTS_ON + i) % 7}`)}
             </Text>
           </View>
@@ -76,6 +79,8 @@ export function MonthGrid({
         {cells.map((cell) => {
           const events = index.get(cell.day);
           const kinds = dotKinds(events);
+          const dot = cell.inMonth ? dotFor(kinds) : null;
+          const blocked = cell.inMonth && kinds.includes('blocked');
           const enabled = cell.inMonth && isEnabled(cell.day);
           const isSelected = selected === cell.day;
           const isPending = pending?.has(cell.day) ?? false;
@@ -88,7 +93,7 @@ export function MonthGrid({
               onPress={() => onPressDay(cell.day)}
               // A cell is a touch target before it is a glyph: 1/7 of the
               // width is ~50px on the narrowest supported screen, and the
-              // min height keeps it above the 44px floor.
+              // min height keeps it at the 48px floor.
               style={{
                 width: `${100 / 7}%`,
                 minHeight: CELL_MIN_HEIGHT,
@@ -98,101 +103,72 @@ export function MonthGrid({
               }}
               accessibilityRole="button"
               accessibilityState={{ disabled: !enabled, selected: isSelected }}
+              accessibilityLabel={[
+                formatCalendarDay(cell.day, lang, { weekday: 'long', day: 'numeric', month: 'long' }),
+                isToday ? t('home.when.today') : null,
+                blocked ? t('schedule.day.blocked') : null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
             >
+              {/* Selection is ink, not amber. */}
               <View
                 style={{
-                  width: 32,
-                  height: 32,
+                  width: 34,
+                  height: 34,
                   borderRadius: radius.pill,
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: isSelected
-                    ? theme.accent
+                    ? theme.text.primary
                     : isPending
-                      ? theme.accentSoft
+                      ? theme.chip
                       : 'transparent',
-                  borderWidth: isToday && !isSelected ? 1 : 0,
-                  borderColor: theme.accent,
                 }}
               >
                 <Text
-                  variant="bodySm"
+                  variant="callout"
                   compact
+                  tabular
+                  weight={isToday || isSelected ? '600' : undefined}
                   tone={
                     isSelected
-                      ? 'onAccent'
+                      ? 'primary'
                       : !cell.inMonth || !enabled
                         ? 'tertiary'
-                        : 'primary'
+                        : isToday
+                          ? 'accent'
+                          : blocked
+                            ? 'secondary'
+                            : 'primary'
                   }
+                  style={[
+                    isSelected ? { color: theme.bg } : null,
+                    blocked ? { textDecorationLine: 'line-through' } : null,
+                  ]}
                 >
                   {String(Number(cell.day.slice(8, 10)))}
                 </Text>
               </View>
 
-              {/* Dots sit below the number rather than inside the circle so
-                  the selected fill never hides them. */}
-              <View
-                style={{
-                  flexDirection: 'row',
-                  gap: 2,
-                  height: DOT_SIZE + 2,
-                  alignItems: 'center',
-                }}
-              >
-                {cell.inMonth
-                  ? kinds.map((kind) => (
-                      <View
-                        key={kind}
-                        style={{
-                          width: DOT_SIZE,
-                          height: DOT_SIZE,
-                          borderRadius: DOT_SIZE / 2,
-                          backgroundColor: dotColor[kind],
-                        }}
-                      />
-                    ))
-                  : null}
+              {/* The dot sits below the number so the selected fill never
+                  hides it. */}
+              <View style={{ height: DOT_SIZE + 2, justifyContent: 'center' }}>
+                {dot ? (
+                  <View
+                    style={{
+                      width: DOT_SIZE,
+                      height: DOT_SIZE,
+                      borderRadius: DOT_SIZE / 2,
+                      backgroundColor: dot,
+                    }}
+                  />
+                ) : null}
               </View>
             </Pressable>
           );
         })}
       </View>
-    </View>
-  );
-}
-
-/** The colour key. Four dots mean nothing without it. */
-export function MonthLegend() {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const entries: { kind: ScheduleEventKind; color: string }[] = [
-    { kind: 'shoot', color: theme.accent },
-    { kind: 'application', color: theme.text.tertiary },
-    { kind: 'deadline', color: theme.warningInk },
-    { kind: 'blocked', color: theme.danger },
-  ];
-
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
-      {entries.map((entry) => (
-        <View
-          key={entry.kind}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
-        >
-          <View
-            style={{
-              width: DOT_SIZE,
-              height: DOT_SIZE,
-              borderRadius: DOT_SIZE / 2,
-              backgroundColor: entry.color,
-            }}
-          />
-          <Text variant="caption" tone="tertiary" compact>
-            {t(`schedule.legend.${entry.kind}`)}
-          </Text>
-        </View>
-      ))}
     </View>
   );
 }

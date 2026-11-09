@@ -10,11 +10,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import FunnelHeader from '@/src/components/FunnelHeader';
+import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
 import { Button, Input, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
-import { CheckGlyph } from '@/src/design/icons/glyphs';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { AUTH_ERROR_CODES, authErrorCopyKey, isAuthError } from '@/src/lib/auth-error-codes';
 import { requestOtp } from '@/src/lib/auth-client';
 import { safeBack } from '@/src/lib/safe-back';
@@ -22,12 +21,13 @@ import { LoginEmail } from '@/src/shared/dto/auth';
 import { getFunnel, patchFunnel, type FunnelAccountChoice } from '@/src/store/funnel';
 
 // =============================================================================
-// Signup — name + email + optional stage name + versioned consent gate
-// (ON-SET Phase 3; email instead of phone since 2026-11-02). The consent is
-// RECORDED at code verify, in the same write that creates the account —
-// this screen only gates the CTA on the checkbox and persists identity into
-// the funnel store so the verify screen can build the signup payload after
-// any RTL bundle reload.
+// Create account (A-05) — name + optional stage name + email (ON-SET Phase 3;
+// email instead of phone since 2026-11-02). ON-SET 2: step 3 of the talent
+// sign-up bar (no bar on the producer path), the action at the bottom and
+// the consent as a sentence under it. The versioned consent is RECORDED at
+// code verify, in the same write that creates the account — this screen
+// persists identity into the funnel store so the verify screen can build the
+// signup payload after any RTL bundle reload.
 //
 // Two ways in:
 //   * fresh signup — request a code, then /auth/verify in signup mode;
@@ -56,6 +56,7 @@ export default function SignupScreen() {
   const params = useLocalSearchParams<{ email?: string; code?: string }>();
   const pendingCode = typeof params.code === 'string' && params.code ? params.code : null;
   const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const steps = useSignupSteps(2);
 
   const [acct, setAcct] = useState<FunnelAccountChoice>('adult');
   const [hydrated, setHydrated] = useState(false);
@@ -64,7 +65,6 @@ export default function SignupScreen() {
   const [stageName, setStageName] = useState('');
   const [rawEmail, setRawEmail] = useState(params.email ?? '');
   const [emailTouched, setEmailTouched] = useState(false);
-  const [consented, setConsented] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Hydrate from the funnel store — restores name/stage after the language
@@ -95,7 +95,8 @@ export default function SignupScreen() {
   const parsedEmail = LoginEmail.safeParse(rawEmail);
   const email = parsedEmail.success ? parsedEmail.data : '';
   const nameValid = fullName.trim().length >= MIN_NAME_LENGTH;
-  const canSubmit = consented && nameValid && parsedEmail.success;
+  const canSubmit = nameValid && parsedEmail.success;
+  const isTalent = acct !== 'agent';
 
   const openLegal = (tab: 'terms' | 'privacy') => {
     router.push({ pathname: '/legal', params: { tab, from: '/auth/signup' } } as never);
@@ -131,10 +132,15 @@ export default function SignupScreen() {
     }
   }
 
+  const linkStyle = { color: theme.text.primary } as const;
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-        <FunnelHeader onBack={() => safeBack(router, '/welcome' as never)} />
+        <FunnelHeader
+          onBack={() => safeBack(router, '/welcome' as never)}
+          steps={isTalent ? steps : undefined}
+        />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}
@@ -142,17 +148,17 @@ export default function SignupScreen() {
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
-              flexGrow: 1,
-              paddingHorizontal: space[5],
+              paddingHorizontal: space[4],
               paddingTop: space[5],
-              paddingBottom: space[8],
+              paddingBottom: space[6],
+              gap: space[6],
             }}
           >
-            <Stack gap={3}>
-              <Text variant="display" tone="primary">
+            <Stack gap={1}>
+              <Text variant="title1" accessibilityRole="header">
                 {t('auth.signup.title')}
               </Text>
-              <Text variant="body" tone="secondary">
+              <Text variant="callout" tone="secondary">
                 {pendingCode
                   ? t('auth.signup.needed', { email: LRI + email + PDI })
                   : acct === 'agent'
@@ -160,8 +166,6 @@ export default function SignupScreen() {
                     : t('auth.signup.subTalent')}
               </Text>
             </Stack>
-
-            <View style={{ height: space[6] }} />
 
             <Stack gap={4}>
               <Input
@@ -179,6 +183,20 @@ export default function SignupScreen() {
                 }
               />
 
+              {/* A stage name is a performer's thing: the producer/agent path
+                  never shows it (pilot A-05). */}
+              {isTalent ? (
+                <Input
+                  label={t('auth.signup.stageName')}
+                  value={stageName}
+                  onChangeText={setStageName}
+                  placeholder={t('auth.signup.stagePh')}
+                  maxLength={80}
+                  helper={t('auth.signup.stageHelp')}
+                />
+              ) : null}
+
+              {/* Helper text sits under the field it explains (DESIGN.md). */}
               <Input
                 label={t('auth.emailLabel')}
                 value={rawEmail}
@@ -194,114 +212,79 @@ export default function SignupScreen() {
                 autoCorrect={false}
                 style={{ writingDirection: 'ltr', textAlign: lang === 'ar' ? 'right' : 'left' }}
                 maxLength={254}
+                helper={t('auth.signup.emailHelp')}
                 error={
                   emailTouched && rawEmail.length > 0 && !parsedEmail.success
                     ? t('validation.generic.invalidFormat')
                     : undefined
                 }
               />
-
-              <Input
-                label={t('auth.signup.stageName')}
-                value={stageName}
-                onChangeText={setStageName}
-                placeholder={t('auth.signup.stagePh')}
-                maxLength={80}
-                helper={t('auth.signup.stageHelp')}
-              />
             </Stack>
 
-            <View style={{ height: space[6] }} />
-
-            {/* Consent gate — checkbox + segmented line where the Terms /
-                Privacy segments open the legal screen. The consent RECORD is
-                written server-side at OTP verify (atomic with signup). */}
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3] }}>
-              {/* 24 pt box, 44 pt hit area (web ignores hitSlop). */}
-              <Pressable
-                onPress={() => setConsented((v) => !v)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: consented }}
-                aria-checked={consented}
-                style={{
-                  width: MIN_TOUCH_TARGET,
-                  height: MIN_TOUCH_TARGET,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginTop: -10,
-                  marginStart: -10,
-                }}
-              >
-                <View
-                  style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: radius.xs,
-                    borderWidth: consented ? 0 : 1.5,
-                    borderColor: theme.border,
-                    backgroundColor: consented ? theme.accent : theme.surface,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {consented ? <CheckGlyph color={theme.accentContrast} /> : null}
-                </View>
-              </Pressable>
-              <Text variant="bodySm" tone="secondary" style={{ flex: 1 }}>
-                {t('auth.signup.consentAgree')}
-                <Text
-                  variant="bodySm"
-                  tone="accent"
-                  weight="600"
-                  onPress={() => openLegal('terms')}
-                  accessibilityRole="link"
-                >
-                  {t('auth.signup.consentTerms')}
+            <Pressable
+              onPress={() => router.push('/auth/login' as never)}
+              accessibilityRole="button"
+              style={{
+                alignSelf: 'center',
+                minHeight: MIN_TOUCH_TARGET,
+                justifyContent: 'center',
+                paddingHorizontal: space[4],
+              }}
+            >
+              {({ pressed }) => (
+                <Text variant="label" tone={pressed ? 'secondary' : 'primary'}>
+                  {`${t('auth.signup.have')} ${t('auth.signup.login')}`}
                 </Text>
-                {t('auth.signup.consentAnd')}
-                <Text
-                  variant="bodySm"
-                  tone="accent"
-                  weight="600"
-                  onPress={() => openLegal('privacy')}
-                  accessibilityRole="link"
-                >
-                  {t('auth.signup.consentPrivacy')}
-                </Text>
-              </Text>
-            </View>
-
-            <View style={{ flex: 1 }} />
-
-            <Stack gap={4} style={{ paddingTop: space[8] }}>
-              <Button
-                label={pendingCode ? t('auth.signup.ctaCreate') : t('auth.signup.cta')}
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={submitting}
-                disabled={!canSubmit}
-                onPress={onSubmit}
-              />
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  gap: space[2],
-                }}
-              >
-                <Text variant="bodySm" tone="secondary">
-                  {t('auth.signup.have')}
-                </Text>
-                <Pressable onPress={() => router.push('/auth/login' as never)} hitSlop={8}>
-                  <Text variant="bodySm" tone="accent" weight="600">
-                    {t('auth.signup.login')}
-                  </Text>
-                </Pressable>
-              </View>
-            </Stack>
+              )}
+            </Pressable>
           </ScrollView>
+
+          <View
+            style={{
+              paddingHorizontal: space[4],
+              paddingTop: space[3],
+              paddingBottom: space[4],
+              gap: space[3],
+            }}
+          >
+            <Button
+              label={pendingCode ? t('auth.signup.ctaCreate') : t('auth.signup.cta')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={submitting}
+              disabled={!canSubmit}
+              onPress={onSubmit}
+            />
+            {/* Consent is a sentence under the action, not a checkbox gate
+                (DESIGN.md "Copy and consent"): pressing the button is the
+                agreement. The versioned consent RECORD is still written
+                server-side at code verify, atomic with signup. Links are ink
+                semibold, never underlined, never amber text. */}
+            <Text variant="footnote" tone="secondary" align="center">
+              {t('auth.signup.consentLine')}
+              <Text
+                variant="footnote"
+                weight="600"
+                style={linkStyle}
+                onPress={() => openLegal('terms')}
+                accessibilityRole="link"
+              >
+                {t('auth.signup.consentTerms')}
+              </Text>
+              {t('auth.signup.consentAnd')}
+              <Text
+                variant="footnote"
+                weight="600"
+                style={linkStyle}
+                onPress={() => openLegal('privacy')}
+                accessibilityRole="link"
+              >
+                {t('auth.signup.consentPrivacy')}
+              </Text>
+              {t('auth.signup.consentEnd')}
+            </Text>
+          </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>

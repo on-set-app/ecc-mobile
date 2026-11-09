@@ -5,18 +5,12 @@ import type { TagTone } from './Tag';
 import { Tag } from './Tag';
 
 // =============================================================================
-// ProjectStatusBadge — Tag with a status-tinted icon glyph + label.
+// ProjectStatusBadge — a project's status as a Tag, in words only.
 // -----------------------------------------------------------------------------
-// Single source of truth for "what does this status look like" across:
-//   - producer dashboard list
-//   - project detail hero
-//   - admin moderation queue (future)
-//
-// Composed on top of Tag so it inherits the design system's pill treatment
-// (soft fill + ink pair, optical centering) instead of reimplementing it.
-// The icon + colored ink is sufficient state encoding; we tried adding an
-// accent underbar for active states and it read as an unexplained
-// underline, so it was removed.
+// ON-SET 2 noise budget: three status tones, no icons in tags, sentence case
+// (no uppercase). Not approved needs the producer's action,
+// so it takes the accent; everything else (Live included) is neutral —
+// green is reserved for Booked and Verified.
 // =============================================================================
 
 interface Props {
@@ -24,24 +18,12 @@ interface Props {
   readonly size?: 'sm' | 'md';
 }
 
-// Tone selection mirrors the previous bespoke ink mapping: DRAFT secondary →
-// neutral, PENDING_REVIEW accent, PUBLISHED verified → success, CLOSED
-// tertiary → neutral (Tag's closest quiet tone), REJECTED danger.
 const TONES: Record<ProjectStatus, TagTone> = {
   DRAFT: 'neutral',
-  PENDING_REVIEW: 'accent',
-  PUBLISHED: 'success',
+  PENDING_REVIEW: 'neutral',
+  PUBLISHED: 'neutral',
   CLOSED: 'neutral',
-  REJECTED: 'danger',
-};
-
-/** Glyph rendered before the label. Single Unicode codepoint, RTL-safe. */
-const ICONS: Record<ProjectStatus, string> = {
-  DRAFT: '◷',
-  PENDING_REVIEW: '⌛',
-  PUBLISHED: '✓',
-  CLOSED: '✕',
-  REJECTED: '!',
+  REJECTED: 'accent',
 };
 
 export function ProjectStatusBadge({ status, size = 'sm' }: Props) {
@@ -49,8 +31,7 @@ export function ProjectStatusBadge({ status, size = 'sm' }: Props) {
 
   return (
     <Tag
-      label={t(`projects.status.${status}`).toUpperCase()}
-      icon={ICONS[status]}
+      label={t(`projects.status.${status}`)}
       tone={TONES[status]}
       size={size}
       alignSelf="flex-start"

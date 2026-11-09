@@ -1,20 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { ActivityIndicator, View } from 'react-native';
 
-import { Button, Input, OptionRow, Stack, Tag, Text, useToast } from '@/src/design/components';
+import { Button, Input, ListGroup, Stack, Tag, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { createInvitation, INVITATION_ERROR_CODES } from '@/src/lib/invitation-client';
 import { inviteRoleOptions, type InviteRoleOption } from '@/src/lib/invite-roles';
@@ -22,12 +12,13 @@ import { listOwnProjects, listOwnProjectStats } from '@/src/lib/project-client';
 import { INVITATION_NOTE_MAX_LENGTH } from '@/src/shared/dto/invitation';
 import type { ProjectStatus } from '@/src/shared/enums';
 import { isolate } from '@/src/lib/bidi';
+import { RadioListRow } from '@/src/screens/casting/CastingBits';
+import { FormSheet } from '@/src/screens/casting/FormSheet';
 
 // =============================================================================
 // InviteToApplySheet — producer invites a talent to apply to one of their
-// open roles. Same bottom-sheet chrome as TalentSearchFilterSheet: scrim
-// tap-to-close, grabber, ✕ / centered title header, scrollable body,
-// sticky full-width CTA footer.
+// open roles. ON-SET 2 form sheet (R-22): Cancel leading, "Send" trailing
+// in the sheet header (FormSheet), the roles as an inset radio list.
 //
 // Body: the producer's open roles (PUBLISHED projects, closedAt null, not
 // full), single-select, plus an optional note (server cap: 300 chars).
@@ -171,202 +162,89 @@ export function InviteToApplySheet({
   };
 
   return (
-    <Modal
+    <FormSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      statusBarTranslucent
-      onRequestClose={onClose}
+      title={t('invitations.sheetTitleName', {
+        defaultValue: 'Invite {{name}}',
+        name: isolate(talentName),
+      })}
+      onCancel={onClose}
+      scrimLabel={t('invitations.closeA11y', { defaultValue: 'Close invitation sheet' })}
+      locked={busy}
+      verb={{
+        label: t('invitations.sendVerb', { defaultValue: 'Send' }),
+        onPress: () => void handleSubmit(),
+        disabled: !selectedRoleId,
+        busy,
+      }}
     >
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        {/* Scrim — tapping outside the sheet dismisses. */}
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel={t('invitations.closeA11y', {
-            defaultValue: 'Close invitation sheet',
+      {rolesLoad.status === 'loading' ? (
+        <View style={{ paddingVertical: space[6], alignItems: 'center' }}>
+          <ActivityIndicator color={theme.text.secondary} />
+        </View>
+      ) : rolesLoad.status === 'error' ? (
+        <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[4] }}>
+          <Text variant="callout" tone="secondary" align="center">
+            {t('invitations.errors.rolesLoad', {
+              defaultValue: 'Could not load your roles.',
+            })}
+          </Text>
+          <Button label={t('explore.retry')} variant="secondary" size="md" onPress={loadRoles} />
+        </Stack>
+      ) : rolesLoad.roles.length === 0 ? (
+        <Stack gap={1} style={{ alignItems: 'center', paddingVertical: space[4] }}>
+          <Text variant="headline" align="center">
+            {t('invitations.noOpenRoles', {
+              defaultValue: 'No open roles to invite to.',
+            })}
+          </Text>
+          <Text variant="footnote" tone="secondary" align="center">
+            {t('invitations.noOpenRolesHint', {
+              defaultValue:
+                'Publish a project with an open role first, then invite talents to it.',
+            })}
+          </Text>
+        </Stack>
+      ) : (
+        <ListGroup header={t('invitations.openRolesLabel', { defaultValue: 'Open roles' })}>
+          {rolesLoad.roles.map((role) => {
+            const isInvited = role.invited || invitedRoleIds.has(role.roleId);
+            return (
+              <RadioListRow
+                key={role.roleId}
+                title={role.roleTitle}
+                subtitle={
+                  role.genderMismatch
+                    ? `${role.projectTitle} · ${t('invitations.genderMismatch')}`
+                    : role.projectTitle
+                }
+                selected={!isInvited && selectedRoleId === role.roleId}
+                onPress={isInvited ? undefined : () => setSelectedRoleId(role.roleId)}
+                trailing={
+                  isInvited ? <Tag label={t('invitations.invitedTag')} tone="neutral" /> : undefined
+                }
+              />
+            );
           })}
+        </ListGroup>
+      )}
+
+      <Stack gap={2}>
+        <Input
+          label={t('invitations.noteLabel', { defaultValue: 'Note (optional)' })}
+          value={note}
+          onChangeText={setNote}
+          placeholder={t('invitations.notePlaceholder', {
+            defaultValue: 'Why they fit — the talent sees this with the invite.',
+          })}
+          multiline
+          numberOfLines={3}
+          maxLength={INVITATION_NOTE_MAX_LENGTH}
         />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderTopLeftRadius: radius.lg,
-              borderTopRightRadius: radius.lg,
-              maxHeight: '88%',
-              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
-            }}
-          >
-            {/* Grabber */}
-            <View style={{ alignItems: 'center', paddingTop: space[2] }}>
-              <View
-                style={{
-                  width: 36,
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: theme.border,
-                }}
-              />
-            </View>
-
-            {/* Header: ✕ / centered title / spacer */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: space[5],
-                paddingTop: space[3],
-                paddingBottom: space[3],
-              }}
-            >
-              <Pressable
-                onPress={onClose}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={t('invitations.closeA11y', {
-                  defaultValue: 'Close invitation sheet',
-                })}
-                style={{ width: 56, alignItems: 'flex-start' }}
-              >
-                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                  <Path
-                    d="M6 6 L18 18 M18 6 L6 18"
-                    stroke={theme.text.secondary}
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                  />
-                </Svg>
-              </Pressable>
-              <Text variant="h3" tone="primary" weight="600" align="center" style={{ flex: 1 }}>
-                {t('invitations.sheetTitle', { defaultValue: 'Invite to apply' })}
-              </Text>
-              <View style={{ width: 56 }} />
-            </View>
-
-            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border }} />
-
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{
-                paddingHorizontal: space[5],
-                paddingTop: space[4],
-                paddingBottom: space[4],
-              }}
-            >
-              <Stack gap={5}>
-                <Text variant="body" tone="secondary">
-                  {t('invitations.sheetSubtitle', {
-                    defaultValue: 'Pick the role you want {{name}} to apply for.',
-                    name: isolate(talentName),
-                  })}
-                </Text>
-
-                {rolesLoad.status === 'loading' ? (
-                  <View style={{ paddingVertical: space[6], alignItems: 'center' }}>
-                    <ActivityIndicator color={theme.accent} />
-                  </View>
-                ) : rolesLoad.status === 'error' ? (
-                  <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[4] }}>
-                    <Text variant="body" tone="secondary" align="center">
-                      {t('invitations.errors.rolesLoad', {
-                        defaultValue: 'Could not load your roles.',
-                      })}
-                    </Text>
-                    <Button
-                      label={t('explore.retry')}
-                      variant="secondary"
-                      size="md"
-                      onPress={loadRoles}
-                    />
-                  </Stack>
-                ) : rolesLoad.roles.length === 0 ? (
-                  <Stack gap={2} style={{ alignItems: 'center', paddingVertical: space[4] }}>
-                    <Text variant="body" tone="primary" weight="600" align="center">
-                      {t('invitations.noOpenRoles', {
-                        defaultValue: 'No open roles to invite to.',
-                      })}
-                    </Text>
-                    <Text variant="caption" tone="secondary" align="center">
-                      {t('invitations.noOpenRolesHint', {
-                        defaultValue:
-                          'Publish a project with an open role first, then invite talents to it.',
-                      })}
-                    </Text>
-                  </Stack>
-                ) : (
-                  <Stack gap={2}>
-                    {rolesLoad.roles.map((role) => {
-                      const isInvited = role.invited || invitedRoleIds.has(role.roleId);
-                      return (
-                        <OptionRow
-                          key={role.roleId}
-                          title={role.roleTitle}
-                          subtitle={
-                            role.genderMismatch
-                              ? `${role.projectTitle} · ${t('invitations.genderMismatch')}`
-                              : role.projectTitle
-                          }
-                          selected={!isInvited && selectedRoleId === role.roleId}
-                          onPress={isInvited ? undefined : () => setSelectedRoleId(role.roleId)}
-                          trailing={
-                            isInvited ? (
-                              <Tag label={t('invitations.invitedTag')} tone="neutral" size="sm" />
-                            ) : undefined
-                          }
-                        />
-                      );
-                    })}
-                  </Stack>
-                )}
-
-                <Stack gap={2}>
-                  <Text
-                    variant="caption"
-                    tone="tertiary"
-                    weight="600"
-                    style={{ letterSpacing: 0.6 }}
-                  >
-                    {t('invitations.noteLabel', {
-                      defaultValue: 'Note (optional)',
-                    }).toUpperCase()}
-                  </Text>
-                  <Input
-                    value={note}
-                    onChangeText={setNote}
-                    placeholder={t('invitations.notePlaceholder', {
-                      defaultValue: 'Why they fit — the talent sees this with the invite.',
-                    })}
-                    multiline
-                    numberOfLines={3}
-                    maxLength={INVITATION_NOTE_MAX_LENGTH}
-                  />
-                </Stack>
-              </Stack>
-            </ScrollView>
-
-            {/* Sticky footer CTA */}
-            <View
-              style={{
-                paddingHorizontal: space[5],
-                paddingTop: space[3],
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: theme.border,
-              }}
-            >
-              <Button
-                label={t('invitations.sendCta', { defaultValue: 'Send invitation' })}
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={busy}
-                disabled={!selectedRoleId || busy}
-                onPress={() => void handleSubmit()}
-              />
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+        <Text variant="footnote" tone="secondary" tabular>
+          {`${note.length} / ${INVITATION_NOTE_MAX_LENGTH}`}
+        </Text>
+      </Stack>
+    </FormSheet>
   );
 }

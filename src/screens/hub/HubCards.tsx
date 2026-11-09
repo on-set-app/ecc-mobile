@@ -1,13 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
-import { Button, Stack, Surface, Tag, Text } from '@/src/design/components';
-import { space } from '@/src/design/tokens';
-import {
-  daysBetween,
-  formatDayRange,
-  toCalendarDay,
-} from '@/src/lib/calendar-days';
+import { ListGroup, ListRow, Stack, Text } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
+import { radius, space } from '@/src/design/tokens';
+import { daysBetween, toCalendarDay } from '@/src/lib/calendar-days';
+import { formatDateRange, formatDay } from '@/src/lib/date-format';
+import { hasConflict } from '@/src/lib/conflict';
 import type {
   HubInvitation,
   HubNextDeadline,
@@ -17,18 +16,20 @@ import type {
 import { ConflictChip } from '../schedule/ConflictChip';
 
 // =============================================================================
-// The Hub's cards (ON-SET Phase 8).
+// The Today tab's sections (ON-SET Phase 8, restyled for ON-SET 2 / T-01).
 // -----------------------------------------------------------------------------
-// One file because they are four variations on the same card: a heading, two
-// lines of context, and one place to go. Splitting them across four files
-// would spread that shape thin enough to drift.
+// One file because they are variations on the same shape: a section header
+// and the one place to go. The next shoot is a card (you tap it as a whole);
+// everything else is an inset grouped list (DESIGN.md: no card around every
+// section, no hero-metric blocks — counts sit trailing on a row).
 //
-// Every card here has a designed empty state living beside it, not a blank
-// panel — the Hub is the first screen a new talent sees, so "nothing yet" is
-// a first-run experience, not an error path.
+// A section renders only when it has something in it (HIG audit #1): three
+// "nothing yet" panels read as noise. When nothing needs the talent, the
+// screen says so once (see hub.tsx).
 // =============================================================================
 
-const DAYS_UNTIL_SOON = 3;
+/** Relative wording ("Tomorrow") only inside 48 hours; a date otherwise. */
+const RELATIVE_DAYS = 1;
 
 /**
  * Days from today to an instant, in platform time. Negative for the past.
@@ -42,18 +43,16 @@ function daysUntil(iso: string, now: Date): number {
 }
 
 /**
- * "Tomorrow" / "In 4 days" / "In 3 weeks". Relative, because the question a
- * talent asks their home screen is "how soon", not "what date" — the date is
- * on the card below it either way.
+ * "Today" / "Tomorrow" inside 48 hours, otherwise null so the caller shows
+ * the real date. Say each thing once: a countdown next to the date is noise.
  */
-function useCountdown(): (iso: string, now?: Date) => string {
+function useNearWhen(): (iso: string, now?: Date) => string | null {
   const { t } = useTranslation();
   return (iso, now = new Date()) => {
     const days = daysUntil(iso, now);
-    if (days < 0) return t('home.when.past');
     if (days === 0) return t('home.when.today');
-    if (days === 1) return t('home.when.tomorrow');
-    return t('home.when.inDays', { count: days });
+    if (days === RELATIVE_DAYS) return t('home.when.tomorrow');
+    return null;
   };
 }
 
@@ -64,81 +63,53 @@ function useCountdown(): (iso: string, now?: Date) => string {
 export function NextShootCard({
   shoot,
   onPress,
-  onFindWork,
 }: {
-  shoot: HubNextShoot | null;
+  shoot: HubNextShoot;
   onPress: (bookingId: string) => void;
-  onFindWork: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
-  const countdown = useCountdown();
+  const theme = useTheme();
+  const nearWhen = useNearWhen();
 
-  if (!shoot) {
-    return (
-      <Surface padding={5} radiusKey="lg">
-        <Stack gap={2}>
-          <Text variant="h3">{t('home.shoot.emptyTitle')}</Text>
-          <Text variant="bodySm" tone="tertiary">
-            {t('home.shoot.emptyBody')}
-          </Text>
-          <Button
-            label={t('home.shoot.emptyCta')}
-            variant="secondary"
-            size="md"
-            onPress={onFindWork}
-          />
-        </Stack>
-      </Surface>
-    );
-  }
-
-  const start = toCalendarDay(new Date(shoot.shootStart));
-  const end = shoot.shootEnd ? toCalendarDay(new Date(shoot.shootEnd)) : start;
-  const soon = daysUntil(shoot.shootStart, new Date()) <= DAYS_UNTIL_SOON;
+  const when = nearWhen(shoot.shootStart) ?? formatDateRange(shoot.shootStart, shoot.shootEnd, lang);
 
   return (
-    <Pressable onPress={() => onPress(shoot.bookingId)} hitSlop={4}>
-      <Surface padding={5} radiusKey="lg">
-        <Stack gap={2}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: space[2],
-            }}
-          >
-            <Text variant="label" tone="tertiary">
-              {t('home.shoot.label')}
-            </Text>
-            <Tag
-              label={countdown(shoot.shootStart)}
-              tone={soon ? 'accent' : 'neutral'}
-              size="sm"
-            />
-          </View>
+    <Stack gap={2}>
+      <Text variant="footnote" tone="secondary" accessibilityRole="header" style={{ paddingHorizontal: space[4] }}>
+        {t('home.shoot.label')}
+      </Text>
+      <Pressable
+        onPress={() => onPress(shoot.bookingId)}
+        accessibilityRole="button"
+        style={({ pressed }) => ({
+          backgroundColor: pressed ? theme.pressedFill : theme.surface,
+          borderRadius: radius.lg,
+          padding: space[4],
+          gap: space[1],
+        })}
+      >
+        <Text variant="title3" uiDirection>
+          {shoot.roleTitle}
+        </Text>
+        <Text variant="subhead" tone="secondary">
+          {shoot.projectTitle} · {shoot.producerName}
+        </Text>
+        <Text variant="callout" weight="600" tabular>
+          {when} · {shoot.city}
+        </Text>
 
-          <Text variant="h2">{shoot.roleTitle}</Text>
-          <Text variant="bodySm" tone="secondary">
-            {shoot.projectTitle} · {shoot.producerName}
+        {/* The address appears only once this booking is the talent's own
+            accepted job — the server decides that, and a null here is
+            deliberately ambiguous between "not yours yet" and "not filled
+            in". The UI must not render the difference. */}
+        {shoot.addressLine ? (
+          <Text variant="subhead" tone="secondary">
+            {shoot.addressLine}
           </Text>
-          <Text variant="bodySm" tone="tertiary">
-            {formatDayRange(start, end, lang)} · {shoot.city}
-          </Text>
-
-          {/* The address appears only once this booking is the talent's own
-              accepted job — the server decides that, and a null here is
-              deliberately ambiguous between "not yours yet" and "not filled
-              in". The UI must not render the difference. */}
-          {shoot.addressLine ? (
-            <Text variant="bodySm" tone="secondary">
-              {shoot.addressLine}
-            </Text>
-          ) : null}
-        </Stack>
-      </Surface>
-    </Pressable>
+        ) : null}
+      </Pressable>
+    </Stack>
   );
 }
 
@@ -148,80 +119,25 @@ export function NextShootCard({
 
 export function DeadlineCard({
   deadline,
-  savedCount,
   onPress,
-  onBrowse,
-  onViewSaved,
 }: {
-  deadline: HubNextDeadline | null;
-  /** How many calls the talent has saved, from the same HubView. */
-  savedCount: number;
+  deadline: HubNextDeadline;
   onPress: (roleId: string) => void;
-  onBrowse: () => void;
-  onViewSaved: () => void;
 }) {
-  const { t } = useTranslation();
-  const countdown = useCountdown();
-
-  if (!deadline) {
-    // Q2.8 (T-24): "Nothing saved yet" directly above a tile reading "1 Saved
-    // calls" was the app arguing with itself. There IS something saved — it
-    // just has no deadline left to count down to (the call closed, or its
-    // dates are already past). Say that, and point at the saved list rather
-    // than at search.
-    const hasSaved = savedCount > 0;
-    return (
-      <Surface padding={4} radiusKey="md" variant="outlined">
-        <Stack gap={2}>
-          <Text variant="h3">
-            {hasSaved ? t('home.deadline.noneUpcomingTitle') : t('home.deadline.emptyTitle')}
-          </Text>
-          <Text variant="bodySm" tone="tertiary">
-            {hasSaved ? t('home.deadline.noneUpcomingBody') : t('home.deadline.emptyBody')}
-          </Text>
-          <Button
-            label={
-              hasSaved ? t('home.deadline.noneUpcomingCta') : t('home.deadline.emptyCta')
-            }
-            variant="secondary"
-            size="md"
-            onPress={hasSaved ? onViewSaved : onBrowse}
-          />
-        </Stack>
-      </Surface>
-    );
-  }
-
-  const days = daysUntil(deadline.applyDeadline, new Date());
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
+  const nearWhen = useNearWhen();
+  const closes = nearWhen(deadline.applyDeadline) ?? formatDay(deadline.applyDeadline, lang);
 
   return (
-    <Pressable onPress={() => onPress(deadline.roleId)} hitSlop={4}>
-      <Surface padding={4} radiusKey="md" variant="outlined">
-        <Stack gap={2}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: space[2],
-            }}
-          >
-            <Text variant="label" tone="tertiary">
-              {t('home.deadline.label')}
-            </Text>
-            <Tag
-              label={countdown(deadline.applyDeadline)}
-              tone={days <= 1 ? 'warning' : 'neutral'}
-              size="sm"
-            />
-          </View>
-          <Text variant="h3">{deadline.roleTitle}</Text>
-          <Text variant="bodySm" tone="tertiary">
-            {deadline.projectTitle}
-          </Text>
-        </Stack>
-      </Surface>
-    </Pressable>
+    <ListGroup header={t('home.deadline.label')}>
+      <ListRow
+        title={deadline.roleTitle}
+        subtitle={deadline.projectTitle}
+        value={closes}
+        onPress={() => onPress(deadline.roleId)}
+      />
+    </ListGroup>
   );
 }
 
@@ -229,113 +145,70 @@ export function DeadlineCard({
 // Invitations
 // ---------------------------------------------------------------------------
 
-export function InvitationCard({
-  invitation,
+export function InvitationList({
+  invitations,
   onPress,
 }: {
-  invitation: HubInvitation;
+  invitations: readonly HubInvitation[];
   onPress: (invitation: HubInvitation) => void;
 }) {
-  return (
-    <Pressable onPress={() => onPress(invitation)} hitSlop={4}>
-      <Surface padding={4} radiusKey="md" variant="outlined">
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: space[3],
-          }}
-        >
-          <Stack gap={1} style={{ flex: 1 }}>
-            <Text variant="h3">{invitation.roleTitle}</Text>
-            <Text variant="bodySm" tone="tertiary">
-              {invitation.projectTitle} · {invitation.producerName}
-            </Text>
-            {/* The conflict rides along with the invitation rather than being
-                fetched per card: an invitation the talent cannot honour is
-                exactly what they should learn before tapping in. */}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
-              <ConflictChip conflict={invitation.conflict} />
-            </View>
-          </Stack>
-        </View>
-      </Surface>
-    </Pressable>
-  );
-}
-
-export function InvitationsEmpty({ onBrowse }: { onBrowse: () => void }) {
   const { t } = useTranslation();
+
   return (
-    <Surface padding={4} radiusKey="md" variant="outlined">
-      <Stack gap={2}>
-        <Text variant="h3">{t('home.invites.emptyTitle')}</Text>
-        <Text variant="bodySm" tone="tertiary">
-          {t('home.invites.emptyBody')}
-        </Text>
-        <Button
-          label={t('home.invites.emptyCta')}
-          variant="secondary"
-          size="md"
-          onPress={onBrowse}
+    <ListGroup header={t('home.invites.title')}>
+      {invitations.map((invitation) => (
+        <ListRow
+          key={invitation.id}
+          title={invitation.roleTitle}
+          subtitle={`${invitation.projectTitle} · ${invitation.producerName}`}
+          onPress={() => onPress(invitation)}
+          // The conflict rides along with the invitation rather than being
+          // fetched per row: an invitation the talent cannot honour is
+          // exactly what they should learn before tapping in. Clear = no tag.
+          trailing={
+            hasConflict(invitation.conflict) ? (
+              <View style={{ maxWidth: '50%' }}>
+                <ConflictChip conflict={invitation.conflict} />
+              </View>
+            ) : undefined
+          }
         />
-      </Stack>
-    </Surface>
+      ))}
+    </ListGroup>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Counters
+// Shortcuts
 // ---------------------------------------------------------------------------
-
-export interface CounterTile {
-  key: string;
-  label: string;
-  value: number;
-  /** Absent for a tile that is a statistic rather than a destination. */
-  onPress?: () => void;
-}
 
 /**
- * Four tiles, two per row. Each one that can be opened is opened by tapping
- * it — a number with nowhere to go is decoration. `completedThisMonth` has
- * no surface of its own and is deliberately inert rather than linked to a
- * screen that does not answer the question the number asks.
+ * The calendar, plus requested tapes when there are any. The other counters
+ * (applications, saved roles, completed) said again what their own tabs say,
+ * so they are gone (say each thing once).
  */
-export function CounterGrid({ tiles }: { tiles: CounterTile[] }) {
+export function HubShortcuts({
+  tapesRequested,
+  onOpenTapes,
+  calendarLabel,
+  onOpenCalendar,
+}: {
+  tapesRequested: number;
+  onOpenTapes: () => void;
+  calendarLabel: string;
+  onOpenCalendar: () => void;
+}) {
+  const { t } = useTranslation();
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: space[3],
-      }}
-    >
-      {tiles.map((tile) => {
-        const body = (
-          <Surface padding={4} radiusKey="md" variant="outlined">
-            <Stack gap={1}>
-              <Text variant="displayLg">{String(tile.value)}</Text>
-              <Text variant="bodySm" tone="tertiary">
-                {tile.label}
-              </Text>
-            </Stack>
-          </Surface>
-        );
-        // A grow-from-45% basis rather than a fixed width: Arabic labels
-        // wrap differently, and a hard width clips them on small screens.
-        return (
-          <View key={tile.key} style={{ flexGrow: 1, flexBasis: '45%' }}>
-            {tile.onPress ? (
-              <Pressable onPress={tile.onPress} hitSlop={4}>
-                {body}
-              </Pressable>
-            ) : (
-              body
-            )}
-          </View>
-        );
-      })}
-    </View>
+    <ListGroup>
+      {tapesRequested > 0 ? (
+        <ListRow
+          title={t('home.counter.tapesRequested')}
+          value={String(tapesRequested)}
+          onPress={onOpenTapes}
+        />
+      ) : null}
+      <ListRow title={calendarLabel} onPress={onOpenCalendar} />
+    </ListGroup>
   );
 }

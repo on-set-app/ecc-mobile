@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import {
-  BackLink,
-  ScreenShell,
+  ListGroup,
+  ListRow,
+  NativeHeader,
   Segment,
   Stack,
   Text,
@@ -13,12 +14,11 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme, useThemePreference } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { THEME_PREFERENCES } from '@/src/lib/theme-preference';
 import { clearSession } from '@/src/store/session';
 
@@ -131,154 +131,78 @@ function SettingsScreen() {
   };
 
   return (
-    <ScreenShell>
-      {/* Header — back affordance, consistent with other detail screens. */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        <BackLink onPress={() => safeBack(router, '/(tabs)')} />
-      </View>
-
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <NativeHeader title={t('settings.title')} />
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          paddingHorizontal: space[5],
+          paddingHorizontal: space[4],
+          paddingTop: space[4],
           paddingBottom: space[16],
+          gap: space[8],
         }}
       >
-        <Stack gap={6}>
-          <Text variant="display" tone="primary">
-            {t('settings.title')}
-          </Text>
-
-          {/* Language */}
-          <Stack gap={3}>
-            <SectionLabel label={t('settings.language')} />
-            <Segment<AppLocale>
-              value={lang}
-              onChange={onLanguageSelect}
-              options={[
-                { value: 'ar', label: t('settings.languageArabic') },
-                { value: 'en', label: t('settings.languageEnglish') },
-              ]}
-            />
-          </Stack>
-
-          {/* Appearance */}
-          <Stack gap={3}>
-            <SectionLabel label={t('settings.theme')} />
-            <Segment
-              value={preference}
-              onChange={setPreference}
-              options={[
-                { value: THEME_PREFERENCES.SYSTEM, label: t('settings.themeSystem') },
-                { value: THEME_PREFERENCES.LIGHT, label: t('settings.themeLight') },
-                { value: THEME_PREFERENCES.DARK, label: t('settings.themeDark') },
-              ]}
-            />
-          </Stack>
-
-          {/* Notifications — informational only. See notification-tiers.tsx
-              for why there are no toggles here. */}
-          <Stack gap={3}>
-            <SectionLabel label={t('settings.notifications')} />
-            <SettingsRow
-              label={t('settings.notificationTiers')}
-              onPress={() => router.push('/notification-tiers')}
-            />
-          </Stack>
-
-          {/* Legal — the documents the user agreed to at signup. */}
-          <Stack gap={3}>
-            <SectionLabel label={t('settings.legal')} />
-            <Stack gap={2}>
-              <SettingsRow
-                label={t('settings.terms')}
-                onPress={() => router.push('/legal?tab=terms' as never)}
-              />
-              <SettingsRow
-                label={t('settings.privacy')}
-                onPress={() => router.push('/legal?tab=privacy' as never)}
-              />
-            </Stack>
-          </Stack>
-
-          {/* Account */}
-          <Stack gap={3}>
-            <SectionLabel label={t('settings.account')} />
-            <Stack gap={2}>
-              <SettingsRow label={t('settings.signOut')} onPress={() => void onSignOut()} />
-              <SettingsRow
-                label={t('settings.deleteAccount')}
-                tone="danger"
-                onPress={onDeleteAccount}
-                disabled={deleting}
-              />
-            </Stack>
-          </Stack>
+        {/* Language and appearance are views of one setting each: segmented
+            controls (HIG), each under a plain footnote header. */}
+        <Stack gap={2}>
+          <SectionHeader label={t('settings.language')} />
+          <Segment<AppLocale>
+            value={lang}
+            onChange={onLanguageSelect}
+            options={[
+              { value: 'ar', label: t('settings.languageArabic') },
+              { value: 'en', label: t('settings.languageEnglish') },
+            ]}
+          />
         </Stack>
+
+        <Stack gap={2}>
+          <SectionHeader label={t('settings.theme')} />
+          <Segment
+            value={preference}
+            onChange={setPreference}
+            options={[
+              { value: THEME_PREFERENCES.SYSTEM, label: t('settings.themeSystem') },
+              { value: THEME_PREFERENCES.LIGHT, label: t('settings.themeLight') },
+              { value: THEME_PREFERENCES.DARK, label: t('settings.themeDark') },
+            ]}
+          />
+        </Stack>
+
+        {/* Notifications — informational only. See notification-tiers.tsx
+            for why there are no toggles here. */}
+        <ListGroup header={t('settings.notifications')}>
+          <ListRow title={t('settings.notificationTiers')} onPress={() => router.push('/notification-tiers')} />
+        </ListGroup>
+
+        {/* Legal — the documents the user agreed to at signup. */}
+        <ListGroup header={t('settings.legal')}>
+          <ListRow title={t('settings.terms')} onPress={() => router.push('/legal?tab=terms' as never)} />
+          <ListRow title={t('settings.privacy')} onPress={() => router.push('/legal?tab=privacy' as never)} />
+        </ListGroup>
+
+        {/* Account. Sign out is not destructive; only Delete is red, with no
+            chevron because it opens a confirmation, not a screen. */}
+        <ListGroup header={t('settings.account')}>
+          <ListRow title={t('settings.signOut')} chevron={false} onPress={() => void onSignOut()} />
+          <ListRow
+            title={t('settings.deleteAccount')}
+            tone="danger"
+            chevron={false}
+            onPress={onDeleteAccount}
+            disabled={deleting}
+          />
+        </ListGroup>
       </ScrollView>
-    </ScreenShell>
+    </View>
   );
 }
 
-function SectionLabel({ label }: { label: string }) {
+function SectionHeader({ label }: { label: string }) {
   return (
-    <Text variant="label" tone="tertiary" weight="600">
+    <Text variant="footnote" tone="secondary" accessibilityRole="header" style={{ paddingHorizontal: space[4] }}>
       {label}
     </Text>
-  );
-}
-
-// =============================================================================
-// SettingsRow — outlined-card list row (1px border, radius 16). Row height
-// clears the 44pt touch target; flexDirection 'row' + logical paddings flip
-// automatically under I18nManager RTL.
-//
-// Primary by default; only the destructive row (Delete account) is red —
-// Log out is not destructive and is not styled as such.
-// =============================================================================
-function SettingsRow({
-  label,
-  onPress,
-  disabled = false,
-  tone = 'primary',
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  tone?: 'danger' | 'primary';
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => ({
-        minHeight: 44,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: space[4],
-        paddingVertical: space[3],
-        borderWidth: 1,
-        borderColor: theme.border,
-        borderRadius: radius.md,
-        backgroundColor: pressed ? theme.chip : theme.surface,
-        opacity: disabled ? 0.5 : 1,
-      })}
-    >
-      <Text variant="label" tone={tone} weight="600" compact>
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 

@@ -3,9 +3,6 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,10 +12,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
-  BackLink,
-  BookingStatusBadge,
+  BookingOfferCard,
   Button,
   Input,
+  ListGroup,
+  ListRow,
+  NativeHeader,
   RatingInput,
   RatingStars,
   Stack,
@@ -27,20 +26,21 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { hasShootEnded } from '@/src/lib/discover-chips';
-import { formatEgp } from '@/src/lib/pay-display';
 import { addShootsToDeviceCalendar } from '@/src/lib/device-calendar';
+import { isolate } from '@/src/lib/bidi';
+import { formatDayYear } from '@/src/lib/date-format';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { groupConsecutiveDays } from '@/src/lib/shoot-days';
-import { formatShootWindow, shootWindowDays } from '@/src/lib/shoot-window';
-import { rangeSeparator } from '@/src/i18n/glyphs';
+import { shootWindowDays } from '@/src/lib/shoot-window';
 import { shootDayToIso } from '@/src/shared/dto/project';
 import {
   acceptBooking,
@@ -55,6 +55,8 @@ import {
   RATING_ERROR_CODES,
   submitRating,
 } from '@/src/lib/rating-client';
+import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
+import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
 import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import type { BookingView } from '@/src/shared/dto/booking';
@@ -65,7 +67,6 @@ import {
   type RatingView,
 } from '@/src/shared/dto/rating';
 import { useSession } from '@/src/store/session';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // Booking detail screen — Sprint 5.
@@ -93,7 +94,6 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; booking: BookingView };
 
-type ReasonSheetMode = 'decline' | 'cancel' | null;
 
 function BookingDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -120,7 +120,9 @@ function BookingDetailScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
-  const [reasonMode, setReasonMode] = useState<ReasonSheetMode>(null);
+  const [reasonMode, setReasonMode] = useState<BookingReasonMode>(null);
+  // T-21: Accept opens the confirmation sheet; the sheet's button accepts.
+  const [acceptOpen, setAcceptOpen] = useState(false);
   const [ratings, setRatings] = useState<BookingRatingsView | null>(null);
 
   // Double-blind ratings block for COMPLETED bookings. Non-fatal on error:
@@ -225,8 +227,11 @@ function BookingDetailScreen() {
     try {
       const updated = await acceptBooking(id);
       setLoad({ status: 'ready', booking: updated });
+      setAcceptOpen(false);
       toast.showSuccess(t('bookings.acceptSuccess'));
-      offerCalendarWrite(updated);
+      // The calendar question is another sheet; ask it once the accept sheet
+      // has slid away (iOS cannot present a modal while one is dismissing).
+      setTimeout(() => offerCalendarWrite(updated), SHEET_DISMISS_MS);
     } catch (err) {
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.acceptFailed', audience: errorAudience }),
@@ -326,7 +331,7 @@ function BookingDetailScreen() {
       const tooEarly = parseCompleteTooEarly(err);
       if (tooEarly) {
         toast.showError(
-          t('bookings.errors.completeTooEarly', { date: formatDate(tooEarly, lang) }),
+          t('bookings.errors.completeTooEarly', { date: formatDayYear(tooEarly, lang) }),
         );
       } else {
         toast.showServerError(
@@ -354,11 +359,18 @@ function BookingDetailScreen() {
     });
   };
 
+  const viewer: 'TALENT' | 'PRODUCER' = role === 'PRODUCER' ? 'PRODUCER' : 'TALENT';
+  const screenTitle =
+    load.status === 'ready' && viewer === 'TALENT' && load.booking.status === 'ISSUED'
+      ? t('bookings.offerTitle')
+      : t('bookings.bookingTitle');
+
   if (load.status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <NativeHeader title={screenTitle} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </View>
     );
@@ -367,25 +379,25 @@ function BookingDetailScreen() {
   if (load.status === 'error') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <NativeHeader title={screenTitle} />
         <View
           style={{
             flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[6],
           }}
         >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary" align="center">
+          <Stack gap={3} style={{ alignItems: 'center' }}>
+            <Text variant="headline" align="center">
               {t('bookings.errors.load')}
             </Text>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {load.message}
             </Text>
             <Button
               label={t('common.back')}
               variant="secondary"
-              size="md"
               onPress={() => safeBack(router, backFallback)}
             />
           </Stack>
@@ -395,61 +407,82 @@ function BookingDetailScreen() {
   }
 
   const { booking } = load;
-  const counterparty =
-    role === 'PRODUCER' ? booking.talent : booking.producer;
   const counterpartyName =
-    role === 'PRODUCER'
+    viewer === 'PRODUCER'
       ? booking.talent?.displayName ?? ''
       : booking.producer?.companyName ?? '';
   const counterpartyPhoto =
-    role === 'PRODUCER' ? booking.talent?.primaryPhotoUrl ?? null : null;
+    viewer === 'PRODUCER' ? booking.talent?.primaryPhotoUrl ?? null : null;
+  const hasCounterparty = viewer === 'PRODUCER' ? booking.talent != null : booking.producer != null;
 
-  const payLabel =
-    booking.agreedPayStatus === 'PAID' && booking.agreedPayAmountEgp !== null
-      ? formatEgp(booking.agreedPayAmountEgp, lang)
-      : t(`projects.role.payStatus.${booking.agreedPayStatus}`, {
-          defaultValue: booking.agreedPayStatus,
-        });
+  // Withdrawing or cancelling is destructive, so it lives behind "…" in the
+  // bar and is confirmed twice (the menu, then the reason sheet), never as a
+  // button beside the primary action.
+  const canEnd =
+    viewer === 'PRODUCER' && (booking.status === 'ISSUED' || booking.status === 'ACCEPTED');
+  const openMore = () =>
+    confirmSheet.show({
+      presentation: 'menu',
+      title: t('bookings.moreTitle'),
+      cancelLabel: t('common.cancel'),
+      actions: [
+        {
+          label: t('bookings.cancelCta'),
+          variant: 'destructive',
+          onPress: () => setReasonMode('cancel'),
+        },
+      ],
+    });
+  const moreButton = () => (
+    <Pressable
+      onPress={openMore}
+      disabled={busy}
+      accessibilityRole="button"
+      accessibilityLabel={t('block.moreA11y')}
+      style={{
+        minWidth: MIN_TOUCH_TARGET,
+        minHeight: MIN_TOUCH_TARGET,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <MoreIcon color={theme.text.primary} />
+    </Pressable>
+  );
+
+  // The timeline is facts: label leading, date trailing, in the order they
+  // happened.
+  const timeline = [
+    { key: 'issued', label: t('bookings.issuedAtLabel'), at: booking.issuedAt },
+    { key: 'accepted', label: t('bookings.acceptedAtLabel'), at: booking.acceptedAt },
+    { key: 'declined', label: t('bookings.declinedAtLabel'), at: booking.declinedAt },
+    { key: 'cancelled', label: t('bookings.cancelledAtLabel'), at: booking.cancelledAt },
+    { key: 'completed', label: t('bookings.completedAtLabel'), at: booking.completedAt },
+  ].filter((row): row is { key: string; label: string; at: string } => row.at != null);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      {/* Header */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        <BackLink onPress={() => safeBack(router, backFallback)} />
-      </View>
-
+      <NativeHeader title={screenTitle} right={canEnd ? moreButton : undefined} />
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          paddingHorizontal: space[5],
-          paddingBottom: space[16] + 80,
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[16],
+          gap: space[6],
         }}
       >
-        <Stack gap={5}>
-          {/* Status hero */}
-          <Stack gap={3} style={{ alignItems: 'center' }}>
-            <Text variant="display" tone="primary" align="center">
-              {booking.role?.title ?? ''}
-            </Text>
-            <Text
-              variant="caption"
-              tone="tertiary"
-              weight="600"
-              style={{ letterSpacing: 0.6 }}
-              align="center"
-            >
-              {(booking.role?.projectTitle ?? '').toUpperCase()}
-            </Text>
-            <BookingStatusBadge status={booking.status} />
-          </Stack>
+        {/* Lead with the answer: one sentence says where this booking
+            stands; the ticket below carries the terms and the one status. */}
+        <Text variant="title2" uiDirection>
+          {t(`bookings.headline.${viewer === 'PRODUCER' ? 'producer' : 'talent'}.${booking.status}`, {
+            name: isolate(counterpartyName),
+          })}
+        </Text>
+
+        <Stack gap={3}>
+          {/* The heading above states the status, so the ticket drops its pill. */}
+          <BookingOfferCard booking={booking} viewerRole={viewer} actionable={false} showStatus={false} />
 
           {/* Q2.3 (P-07, P-33, T-22): the schedule check, at full size
               because this screen is where the talent commits. The server
@@ -462,220 +495,115 @@ function BookingDetailScreen() {
               Accept stays enabled either way — a clash is information, not
               a veto. */}
           {shouldShowScheduleCheck(booking.status, role) ? (
-            <ConflictNotice conflict={booking.conflict} />
+            <ConflictNotice conflict={booking.conflict} showClear />
           ) : null}
-
-          {/* The shoot dates themselves, read straight off the role — not
-              derived from the (mostly null) conflict field. This is the
-              actual fix for "no shoot dates" reading on every booking: the
-              dates were always on booking.role.shootStart/shootEnd, the
-              screen just never showed them. */}
-          {booking.role?.shootStart ? (
-            <Surface padding={4} radiusKey="lg" variant="outlined">
-              <Stack gap={1}>
-                <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-                  {t('bookings.shootDatesLabel').toUpperCase()}
-                </Text>
-                <Text variant="body" tone="primary" weight="500">
-                  {formatShootWindow(booking.role, lang, {
-                    separator: rangeSeparator(lang),
-                    daysCount: (count) => t('roles.shootDaysCount', { count }),
-                  })}
-                </Text>
-                {booking.role.addressLine ? (
-                  <Text variant="bodySm" tone="secondary">
-                    {booking.role.addressLine}
-                  </Text>
-                ) : null}
-              </Stack>
-            </Surface>
-          ) : null}
-
-          {/* Counterparty */}
-          {counterparty ? (
-            <Surface padding={4} radiusKey="lg" variant="outlined">
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: space[3],
-                }}
-              >
-                <Avatar
-                  photoUrl={counterpartyPhoto}
-                  name={counterpartyName}
-                  size={56}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text
-                    variant="caption"
-                    tone="tertiary"
-                    weight="600"
-                    style={{ letterSpacing: 0.6 }}
-                  >
-                    {role === 'PRODUCER'
-                      ? t('bookings.talentLabel', { defaultValue: 'TALENT' })
-                      : t('bookings.producerLabel', {
-                          defaultValue: 'PRODUCER',
-                        })}
-                  </Text>
-                  <Text
-                    variant="h3"
-                    tone="primary"
-                    weight="600"
-                    numberOfLines={1}
-                  >
-                    {counterpartyName}
-                  </Text>
-                </View>
-              </View>
-            </Surface>
-          ) : null}
-
-          {/* Contract terms (frozen at issue) */}
-          <Stack gap={2}>
-            <Text variant="caption" tone="tertiary" weight="600">
-              {t('bookings.termsLabel', {
-                defaultValue: 'Contract terms',
-              }).toUpperCase()}
-            </Text>
-            <Surface padding={4} radiusKey="lg" variant="outlined">
-              <Stack gap={3}>
-                <KeyValueRow
-                  label={t('bookings.payLabel', { defaultValue: 'Pay' })}
-                  value={payLabel}
-                />
-                <KeyValueRow
-                  label={t('bookings.issuedAtLabel', {
-                    defaultValue: 'Issued',
-                  })}
-                  value={formatDate(booking.issuedAt, lang)}
-                />
-                {booking.acceptedAt ? (
-                  <KeyValueRow
-                    label={t('bookings.acceptedAtLabel', {
-                      defaultValue: 'Accepted',
-                    })}
-                    value={formatDate(booking.acceptedAt, lang)}
-                  />
-                ) : null}
-                {booking.completedAt ? (
-                  <KeyValueRow
-                    label={t('bookings.completedAtLabel', {
-                      defaultValue: 'Completed',
-                    })}
-                    value={formatDate(booking.completedAt, lang)}
-                  />
-                ) : null}
-              </Stack>
-            </Surface>
-          </Stack>
-
-          {/* Paid-on-time attestation — talent side, COMPLETED + PAID only.
-              The card renders nothing when it doesn't apply. */}
-          {role === 'TALENT' ? (
-            <PaidAttestationCard
-              booking={booking}
-              onAnswered={(updated) => setLoad({ status: 'ready', booking: updated })}
-            />
-          ) : null}
-
-          {/* Note from producer. The producer wrote it, so on their own
-              booking it is labelled as their note, not "from producer". */}
-          {booking.note ? (
-            <Stack gap={2}>
-              <Text variant="caption" tone="tertiary" weight="600">
-                {t(
-                  role === 'PRODUCER' ? 'bookings.yourNote' : 'bookings.noteFromProducer',
-                ).toUpperCase()}
-              </Text>
-              <Surface padding={4} radiusKey="lg" variant="outlined">
-                <Text variant="body" tone="primary">
-                  {booking.note}
-                </Text>
-              </Surface>
-            </Stack>
-          ) : null}
-
-          {/* Decline reason — surfaced when DECLINED */}
-          {booking.declineReason ? (
-            <Stack gap={2}>
-              <Text variant="caption" tone="tertiary" weight="600">
-                {t('bookings.declineReasonLabel', {
-                  defaultValue: 'Decline reason',
-                }).toUpperCase()}
-              </Text>
-              <Surface padding={4} radiusKey="lg" variant="outlined">
-                <Text variant="body" tone="primary">
-                  {booking.declineReason}
-                </Text>
-              </Surface>
-            </Stack>
-          ) : null}
-
-          {/* Cancellation reason — surfaced when CANCELLED */}
-          {booking.cancellationReason ? (
-            <Stack gap={2}>
-              <Text variant="caption" tone="tertiary" weight="600">
-                {t('bookings.cancellationReasonLabel', {
-                  defaultValue: 'Cancellation reason',
-                }).toUpperCase()}
-              </Text>
-              <Surface padding={4} radiusKey="lg" variant="outlined">
-                <Text variant="body" tone="primary">
-                  {booking.cancellationReason}
-                </Text>
-              </Surface>
-            </Stack>
-          ) : null}
-
-          {/* Ratings — Sprint 10 marketplace trust. Double-blind per-booking
-              ratings on COMPLETED bookings only; see rating-client.ts. */}
-          {booking.status === 'COMPLETED' && ratings ? (
-            <RatingSection
-              ratings={ratings}
-              busy={busy}
-              onSubmit={onSubmitRating}
-            />
-          ) : null}
-
-          {/* Phase 3 of Credits/Productions refactor: the review CTA +
-              "2 most-recent reviews" highlight card lived here. Both are
-              gone — reviews on this no-payment platform aren't a meaningful
-              trust signal, and the comp class (Backstage / Casting Networks
-              / Mandy / StarNow) all ship verified work history on the
-              profile instead. The new entry points are the View Profile
-              chips on the role / application detail. */}
         </Stack>
+
+        {/* Who and when, one inset group: the other side first, then each
+            step of the booking with its date. */}
+        <ListGroup>
+          {hasCounterparty ? (
+            <ListRow
+              title={counterpartyName}
+              subtitle={t(viewer === 'PRODUCER' ? 'bookings.talentLabel' : 'bookings.producerLabel')}
+              leading={<Avatar photoUrl={counterpartyPhoto} name={counterpartyName} size={COUNTERPART_AVATAR} />}
+            />
+          ) : null}
+          {timeline.map((row) => (
+            <ListRow
+              key={row.key}
+              kind="fact"
+              title={row.label}
+              value={formatDayYear(row.at, lang)}
+            />
+          ))}
+        </ListGroup>
+
+        {/* Paid-on-time attestation — talent side, COMPLETED + PAID only.
+            The card renders nothing when it doesn't apply. */}
+        {viewer === 'TALENT' ? (
+          <PaidAttestationCard
+            booking={booking}
+            onAnswered={(updated) => setLoad({ status: 'ready', booking: updated })}
+          />
+        ) : null}
+
+        {/* Ratings — Sprint 10 marketplace trust. Double-blind per-booking
+            ratings on COMPLETED bookings only; see rating-client.ts. */}
+        {booking.status === 'COMPLETED' && ratings ? (
+          <RatingSection
+            ratings={ratings}
+            busy={busy}
+            onSubmit={onSubmitRating}
+          />
+        ) : null}
+
+        {/* What happens next, once, as a footnote under everything. */}
+        {viewer === 'TALENT' && booking.status === 'ACCEPTED' ? (
+          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t('bookings.talentWaitingComplete')}
+          </Text>
+        ) : null}
+        {viewer === 'TALENT' && booking.status === 'ISSUED' ? (
+          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t('bookings.paidDirectly')}
+          </Text>
+        ) : null}
+
+        {/* Phase 3 of Credits/Productions refactor: the review CTA +
+            "2 most-recent reviews" highlight card lived here. Both are
+            gone — reviews on this no-payment platform aren't a meaningful
+            trust signal, and the comp class (Backstage / Casting Networks
+            / Mandy / StarNow) all ship verified work history on the
+            profile instead. The new entry points are the View Profile
+            chips on the role / application detail. */}
       </ScrollView>
 
       <BookingActionBar
         booking={booking}
         role={role}
         busy={busy}
-        onAccept={onAccept}
+        onAccept={() => setAcceptOpen(true)}
         onDecline={() => setReasonMode('decline')}
-        onCancel={() => setReasonMode('cancel')}
         onComplete={onComplete}
         lang={lang}
       />
 
-      <ReasonSheet
+      {viewer === 'TALENT' && booking.status === 'ISSUED' ? (
+        <AcceptOfferSheet
+          visible={acceptOpen}
+          booking={booking}
+          busy={busy}
+          scheduleChecked
+          onCancel={() => setAcceptOpen(false)}
+          onAccept={() => void onAccept()}
+        />
+      ) : null}
+
+      <BookingReasonSheet
         mode={reasonMode}
         busy={busy}
-        onCancel={() => setReasonMode(null)}
+        onClose={() => setReasonMode(null)}
         onConfirm={(reason) => {
-          if (reasonMode === 'decline') return onDeclineConfirm(reason);
-          if (reasonMode === 'cancel') return onCancelConfirm(reason);
+          if (reasonMode === 'decline') void onDeclineConfirm(reason);
+          if (reasonMode === 'cancel') void onCancelConfirm(reason);
         }}
       />
-      </SafeAreaView>
     </View>
   );
 }
 
+const COUNTERPART_AVATAR = 40;
+/** Slide-out time of a sheet before the next one may be presented. */
+const SHEET_DISMISS_MS = 400;
+
 // =============================================================================
-// Action bar — branches on role + booking.status
+// Action bar — the one committing action, pinned above the home indicator.
+// -----------------------------------------------------------------------------
+//   Talent, ISSUED      Decline (secondary) · Accept offer (primary)
+//   Producer, ACCEPTED  Mark complete (primary; enabled once the shoot ends)
+// Every other state has nothing to commit: the ticket's status says where it
+// stands (no terminal banner repeating it), and cancelling lives in "…".
 // =============================================================================
 function BookingActionBar({
   booking,
@@ -683,7 +611,6 @@ function BookingActionBar({
   busy,
   onAccept,
   onDecline,
-  onCancel,
   onComplete,
   lang,
 }: {
@@ -693,33 +620,9 @@ function BookingActionBar({
   busy: boolean;
   onAccept: () => void;
   onDecline: () => void;
-  onCancel: () => void;
   onComplete: () => void;
 }) {
   const { t } = useTranslation();
-
-  const terminalBanner = (key: string, defaultValue: string) => (
-    <BarShell>
-      <Surface padding={3} radiusKey="md" variant="outlined">
-        <Text variant="label" tone="secondary" align="center">
-          {t(key, { defaultValue })}
-        </Text>
-      </Surface>
-    </BarShell>
-  );
-
-  if (booking.status === 'DECLINED') {
-    return terminalBanner('bookings.declinedTerminal', 'Booking was declined.');
-  }
-  if (booking.status === 'CANCELLED') {
-    return terminalBanner(
-      'bookings.cancelledTerminal',
-      'Booking was cancelled.',
-    );
-  }
-  if (booking.status === 'COMPLETED') {
-    return terminalBanner('bookings.completedTerminal', 'Booking complete.');
-  }
 
   if (role === 'TALENT' && booking.status === 'ISSUED') {
     return (
@@ -727,23 +630,23 @@ function BookingActionBar({
         <Stack direction="row" gap={2}>
           <View style={{ flex: 1 }}>
             <Button
-              label={t('bookings.acceptCta', { defaultValue: 'Accept' })}
+              label={t('offerCard.decline')}
+              variant="secondary"
+              size="lg"
+              fullWidth
+              disabled={busy}
+              onPress={onDecline}
+            />
+          </View>
+          <View style={{ flex: 1.6 }}>
+            <Button
+              label={t('offerCard.accept')}
               variant="primary"
-              size="md"
+              size="lg"
               fullWidth
               loading={busy}
               disabled={busy}
               onPress={onAccept}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button
-              label={t('bookings.declineCta', { defaultValue: 'Decline' })}
-              variant="ghost"
-              size="md"
-              fullWidth
-              disabled={busy}
-              onPress={onDecline}
             />
           </View>
         </Stack>
@@ -751,14 +654,7 @@ function BookingActionBar({
     );
   }
 
-  if (role === 'TALENT' && booking.status === 'ACCEPTED') {
-    return terminalBanner(
-      'bookings.talentWaitingComplete',
-      'Booking confirmed. Waiting for the producer to mark it complete after the shoot.',
-    );
-  }
-
-  if (role === 'PRODUCER') {
+  if (role === 'PRODUCER' && booking.status === 'ACCEPTED') {
     // QA 2026-11-02: Mark complete is only offered once the shoot is over;
     // the server refuses it before then. Same "day after the last day" rule
     // the discovery feed uses. A booking with no dates stays completable.
@@ -766,44 +662,21 @@ function BookingActionBar({
     const tooEarly = shootEnd !== null && !hasShootEnded(shootEnd);
     return (
       <BarShell>
-        {booking.status === 'ACCEPTED' && tooEarly && shootEnd ? (
-          <Text
-            variant="caption"
-            tone="secondary"
-            align="center"
-            style={{ marginBottom: space[2] }}
-          >
-            {t('bookings.completeAfterShoot', { date: formatDate(shootEnd, lang) })}
-          </Text>
-        ) : null}
-        <Stack direction="row" gap={2}>
-          {booking.status === 'ACCEPTED' ? (
-            <View style={{ flex: 1 }}>
-              <Button
-                label={t('bookings.completeCta', {
-                  defaultValue: 'Mark complete',
-                })}
-                variant="primary"
-                size="md"
-                fullWidth
-                loading={busy}
-                disabled={busy || tooEarly}
-                onPress={onComplete}
-              />
-            </View>
+        <Stack gap={2}>
+          <Button
+            label={t('bookings.completeCta', { defaultValue: 'Mark complete' })}
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={busy}
+            disabled={busy || tooEarly}
+            onPress={onComplete}
+          />
+          {tooEarly && shootEnd ? (
+            <Text variant="footnote" tone="secondary" align="center">
+              {t('bookings.completeAfterShoot', { date: formatDayYear(shootEnd, lang) })}
+            </Text>
           ) : null}
-          <View style={{ flex: 1 }}>
-            <Button
-              label={t('bookings.cancelCta', {
-                defaultValue: 'Cancel booking',
-              })}
-              variant="ghost"
-              size="md"
-              fullWidth
-              disabled={busy}
-              onPress={onCancel}
-            />
-          </View>
         </Stack>
       </BarShell>
     );
@@ -813,156 +686,20 @@ function BookingActionBar({
 }
 
 function BarShell({ children }: { children: React.ReactNode }) {
-  return (
-    <View
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        paddingHorizontal: space[5],
-        paddingBottom: space[6],
-        paddingTop: space[3],
-      }}
-    >
-      {children}
-    </View>
-  );
-}
-
-// Shared ON-SET sheet grabber — 36×4 pill in the hairline color, centered
-// above the sheet content.
-function SheetGrabber() {
   const theme = useTheme();
   return (
-    <View
+    <SafeAreaView
+      edges={['bottom']}
       style={{
-        alignSelf: 'center',
-        width: 36,
-        height: 4,
-        borderRadius: radius.pill,
-        backgroundColor: theme.border,
-        marginBottom: space[3],
+        backgroundColor: theme.bg,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: theme.border,
       }}
-    />
-  );
-}
-
-// =============================================================================
-// ReasonSheet — collects a free-text reason for decline / cancel.
-// =============================================================================
-function ReasonSheet({
-  mode,
-  busy,
-  onCancel,
-  onConfirm,
-}: {
-  mode: ReasonSheetMode;
-  busy: boolean;
-  onCancel: () => void;
-  onConfirm: (reason: string) => void;
-}) {
-  const { t } = useTranslation();
-  const [reason, setReason] = useState('');
-
-  const visible = mode !== null;
-  const titleKey =
-    mode === 'decline' ? 'bookings.declineSheetTitle' : 'bookings.cancelSheetTitle';
-  const titleDefault =
-    mode === 'decline' ? 'Decline this booking?' : 'Cancel this booking?';
-  const ctaKey =
-    mode === 'decline' ? 'bookings.declineCta' : 'bookings.cancelCta';
-  const ctaDefault = mode === 'decline' ? 'Decline' : 'Cancel booking';
-
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onCancel}
     >
-      <View
-        style={{
-          flex: 1,
-          justifyContent: 'flex-end',
-        }}
-      >
-        {/* Scrim — tapping outside the sheet dismisses it. Blocked while a
-            mutation is in flight so the sheet can't vanish mid-request. */}
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
-          onPress={() => {
-            if (busy) return;
-            setReason('');
-            onCancel();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-          <Surface
-            padding={5}
-            radiusKey="lg"
-            variant="outlined"
-            bordered={false}
-            style={{
-              borderBottomLeftRadius: 0,
-              borderBottomRightRadius: 0,
-              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
-            }}
-          >
-            <SheetGrabber />
-            <ScrollView keyboardShouldPersistTaps="handled">
-              <Stack gap={4}>
-                <Text variant="h2" tone="primary">
-                  {t(titleKey, { defaultValue: titleDefault })}
-                </Text>
-                <Input
-                  value={reason}
-                  onChangeText={setReason}
-                  placeholder={t('bookings.reasonPlaceholder', {
-                    defaultValue: 'Optional reason',
-                  })}
-                  multiline
-                  numberOfLines={3}
-                />
-                <Stack direction="row" gap={2}>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      label={t('common.back')}
-                      variant="ghost"
-                      size="md"
-                      fullWidth
-                      disabled={busy}
-                      onPress={() => {
-                        setReason('');
-                        onCancel();
-                      }}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      label={t(ctaKey, { defaultValue: ctaDefault })}
-                      variant="primary"
-                      size="md"
-                      fullWidth
-                      disabled={busy}
-                      loading={busy}
-                      onPress={() => {
-                        onConfirm(reason);
-                        setReason('');
-                      }}
-                    />
-                  </View>
-                </Stack>
-              </Stack>
-            </ScrollView>
-          </Surface>
-        </KeyboardAvoidingView>
+      <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[2] }}>
+        {children}
       </View>
-    </Modal>
+    </SafeAreaView>
   );
 }
 
@@ -987,10 +724,15 @@ function RatingSection({
 
   return (
     <Stack gap={2}>
-      <Text variant="caption" tone="tertiary" weight="600">
-        {t('rating.sectionLabel').toUpperCase()}
+      <Text
+        variant="footnote"
+        tone="secondary"
+        accessibilityRole="header"
+        style={{ paddingHorizontal: space[4] }}
+      >
+        {t('rating.sectionLabel')}
       </Text>
-      <Surface padding={4} radiusKey="lg" variant="outlined">
+      <Surface padding={4}>
         <Stack gap={5}>
           {ratings.mine ? (
             <RatingReadBlock
@@ -1006,7 +748,7 @@ function RatingSection({
               rating={ratings.counterparty}
             />
           ) : ratings.counterpartySubmitted ? (
-            <Text variant="caption" tone="tertiary">
+            <Text variant="footnote" tone="secondary">
               {t('rating.pendingReveal')}
             </Text>
           ) : null}
@@ -1025,7 +767,7 @@ function RatingReadBlock({
 }) {
   return (
     <Stack gap={2}>
-      <Text variant="label" tone="secondary" weight="600">
+      <Text variant="subhead" tone="secondary">
         {label}
       </Text>
       <RatingStars value={rating.score} />
@@ -1051,7 +793,7 @@ function RatingForm({
 
   return (
     <Stack gap={3}>
-      <Text variant="h3" tone="primary" weight="600">
+      <Text variant="headline" tone="primary">
         {t('rating.title')}
       </Text>
       <RatingInput value={score} onChange={setScore} disabled={busy} />
@@ -1066,7 +808,6 @@ function RatingForm({
       <Button
         label={t('rating.submit')}
         variant="primary"
-        size="md"
         fullWidth
         loading={busy}
         disabled={busy || score < RATING_MIN_SCORE}
@@ -1075,37 +816,5 @@ function RatingForm({
     </Stack>
   );
 }
-
-// =============================================================================
-// Helpers
-// =============================================================================
-function KeyValueRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-      }}
-    >
-      <Text variant="caption" tone="tertiary" weight="600">
-        {label.toUpperCase()}
-      </Text>
-      <Text variant="body" tone="primary" weight="600">
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function formatDate(iso: string, lang: 'en' | 'ar'): string {
-  const date = new Date(iso);
-  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
 
 export default withAuthRoute(BookingDetailScreen);

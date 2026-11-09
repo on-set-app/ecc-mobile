@@ -2,8 +2,13 @@
 // DateField + DateRangeField
 // -----------------------------------------------------------------------------
 // ON-SET-themed wrappers around react-native-calendars (pure JS,
-// Expo-Go compatible). Exposes a chip-style trigger that opens a bottom-
-// anchored sheet containing an accent-themed calendar.
+// Expo-Go compatible). Exposes a field-style trigger that opens a bottom-
+// anchored sheet containing the calendar.
+//
+// ON-SET 2: ink does the selecting. A picked day is an ink disc with a paper
+// numeral (a range: ink ends, chip-grey days between); today is an ink ring,
+// never amber text. The sheet follows the form-sheet grammar: Cancel leading,
+// the title, Done trailing — no second Done button at the bottom.
 //
 // Why react-native-calendars (not @react-native-community/datetimepicker)?
 //   - Pure JS — works in Expo Go without prebuild (the user is testing on
@@ -42,14 +47,15 @@ import {
   View,
 } from 'react-native';
 import { Calendar, LocaleConfig, type DateData } from 'react-native-calendars';
+import Svg, { Path, Rect } from 'react-native-svg';
 
-import { rangeSeparator } from '@/src/i18n/glyphs';
 
 import { useTheme } from '../theme';
-import { color, radius, space } from '../tokens';
-import { Button } from './Button';
+import { MIN_TOUCH_TARGET, radius, size, space, typography } from '../tokens';
+import { HeaderTextButton } from './HeaderTextButton';
 import { Stack } from './Stack';
 import { Text } from './Text';
+import { formatDateRange } from '@/src/lib/date-format';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // -----------------------------------------------------------------------------
@@ -117,15 +123,14 @@ function formatRange(
   end: string | null | undefined,
   locale: 'en' | 'ar',
 ): string {
-  const a = formatDisplay(start, locale);
-  const b = formatDisplay(end, locale);
-  // The arrow is RTL-aware so a Cairo producer reads "from … to" in the
-  // correct direction. rangeSeparator returns '→' in EN and '←' in AR.
-  const arrow = rangeSeparator(locale);
-  if (!a && !b) return '';
-  if (a && !b) return `${a} ${arrow}`;
-  if (!a && b) return `${arrow} ${b}`;
-  return `${a}  ${arrow}  ${b}`;
+  // The shared range format ("22–24 Dec", "16 Dec 2026 – 20 Jan 2027"),
+  // bidi-isolated for RTL — no arrows.
+  if (!start) return '';
+  return formatDateRange(
+    ymdToDate(start.slice(0, 10)),
+    end ? ymdToDate(end.slice(0, 10)) : null,
+    locale,
+  );
 }
 
 // =============================================================================
@@ -135,6 +140,8 @@ function formatRange(
 // =============================================================================
 interface TriggerProps {
   label?: string;
+  /** Spoken name when the visible label lives in a section heading instead. */
+  accessibilityLabel?: string;
   helper?: string;
   error?: string;
   placeholder?: string;
@@ -144,8 +151,21 @@ interface TriggerProps {
   testID?: string;
 }
 
+const CALENDAR_GLYPH_SIZE = 20;
+
+/** Outline calendar glyph — drawn, not the 📅 emoji (no emoji as icons). */
+function CalendarGlyph({ color }: { color: string }) {
+  return (
+    <Svg width={CALENDAR_GLYPH_SIZE} height={CALENDAR_GLYPH_SIZE} viewBox="0 0 24 24" fill="none">
+      <Rect x={3.5} y={5} width={17} height={15.5} rx={3} stroke={color} strokeWidth={1.8} />
+      <Path d="M3.5 10h17M8 3v4M16 3v4" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 export function Trigger({
   label,
+  accessibilityLabel,
   helper,
   error,
   placeholder,
@@ -156,12 +176,15 @@ export function Trigger({
 }: TriggerProps) {
   const { i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
-  const borderColor = error ? theme.danger : theme.border;
+  // Same anatomy as Input: subhead label, a 50 pt field outlined in
+  // borderControl (1.5 pt; 2 pt danger on error), footnote helper.
+  const borderColor = error ? theme.danger : theme.borderControl;
+  const spoken = accessibilityLabel ?? label;
 
   return (
-    <View style={{ gap: space[2] }}>
+    <View style={{ gap: 6 }}>
       {label ? (
-        <Text variant="label" tone="secondary">
+        <Text variant="subhead" tone="secondary">
           {label}
         </Text>
       ) : null}
@@ -169,39 +192,37 @@ export function Trigger({
         onPress={onPress}
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={value && spoken ? `${spoken}, ${value}` : spoken}
+        accessibilityState={{ disabled }}
         testID={testID}
-        style={{
+        style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
+          gap: space[2],
           borderRadius: radius.md,
-          borderColor,
-          borderWidth: error ? 2 : StyleSheet.hairlineWidth,
+          borderColor: disabled ? theme.border : borderColor,
+          borderWidth: error ? 2 : 1.5,
           paddingHorizontal: space[4],
-          height: 52,
-          backgroundColor: theme.surface,
-          opacity: disabled ? 0.5 : 1,
-        }}
+          minHeight: size.control,
+          backgroundColor: disabled ? theme.chip : pressed ? theme.pressedFill : theme.surface,
+        })}
       >
         <Text
-          variant="body"
-          tone={value ? 'primary' : 'tertiary'}
+          variant="callout"
+          tone={disabled ? 'tertiary' : value ? 'primary' : 'tertiary'}
           numberOfLines={1}
           style={{ flex: 1 }}
         >
           {value || placeholder || ''}
         </Text>
-        {/* Calendar glyph — pure unicode, no icon dep needed. */}
-        <Text variant="body" tone="secondary" style={{ marginStart: space[2] }}>
-          {'\u{1F4C5}'}
-        </Text>
+        <CalendarGlyph color={theme.text.secondary} />
       </Pressable>
       {error ? (
-        <Text variant="caption" tone="danger">
+        <Text variant="footnote" tone="danger">
           {error}
         </Text>
       ) : helper ? (
-        <Text variant="caption" tone="tertiary">
+        <Text variant="footnote" tone="secondary">
           {helper}
         </Text>
       ) : null}
@@ -211,20 +232,21 @@ export function Trigger({
 
 // =============================================================================
 // Sheet shell — the bottom-anchored Modal that contains the calendar. Reused
-// by both DateField and DateRangeField so the visual chrome (grabber, header,
-// primary CTA, close affordance, scrim) stays identical.
+// by DateField, DateRangeField and MultiDateField so the chrome stays one.
 //
-// ON-SET bottom sheet: opaque theme.surface, top radius 20, a 36×4 grabber
-// in theme.border, scrim = tokens color.scrim.strong. No blur.
+// ON-SET 2 sheet: opaque surface, 24 pt top corners, a grabber, the sheet
+// scrim. Form-sheet grammar in the header: Cancel leading (regular), title,
+// Done trailing (semibold, tertiary until there is something to confirm).
 // =============================================================================
 
 const GRABBER_WIDTH = 36;
-const GRABBER_HEIGHT = 4;
+const GRABBER_HEIGHT = 5;
+const SHEET_HEADER_HEIGHT = 52;
 interface SheetProps {
   visible: boolean;
   onClose: () => void;
   title: string;
-  /** Disables the primary "Done" CTA when the user hasn't selected enough. */
+  /** Disables Done when the user hasn't selected enough. */
   canConfirm: boolean;
   onConfirm: () => void;
   children: React.ReactNode;
@@ -245,27 +267,29 @@ export function Sheet({ visible, onClose, title, canConfirm, onConfirm, children
       <Pressable
         // Tap-on-scrim closes — standard iOS / Material pattern.
         onPress={onClose}
+        accessibilityLabel={t('common.cancel')}
         style={{
           flex: 1,
           justifyContent: 'flex-end',
-          backgroundColor: color.scrim.strong,
+          backgroundColor: theme.scrimSheet,
         }}
       >
         <Pressable
           // Inner pressable swallows the tap so it doesn't bubble up to the
           // scrim and dismiss the sheet when the user taps the calendar.
           onPress={(e) => e.stopPropagation()}
+          accessible={false}
           style={{ backgroundColor: 'transparent' }}
         >
           <View
+            accessibilityViewIsModal
             style={{
               backgroundColor: theme.surface,
-              borderTopLeftRadius: radius.lg,
-              borderTopRightRadius: radius.lg,
+              borderTopLeftRadius: radius.xl,
+              borderTopRightRadius: radius.xl,
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}
           >
-            {/* Grabber — the ON-SET sheet affordance. */}
             <View
               style={{
                 alignSelf: 'center',
@@ -276,40 +300,36 @@ export function Sheet({ visible, onClose, title, canConfirm, onConfirm, children
                 marginTop: space[2],
               }}
             />
-            <View style={{ paddingHorizontal: space[5], paddingTop: space[3] }}>
-              <Stack gap={4}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <Pressable
-                    onPress={onClose}
-                    hitSlop={12}
-                    accessibilityRole="button"
-                  >
-                    <Text variant="label" tone="secondary">
-                      {t('common.cancel')}
-                    </Text>
-                  </Pressable>
-                  <Text variant="label" tone="primary" weight="600">
-                    {title}
-                  </Text>
-                  {/* Symmetric spacer keeps title visually centered. */}
-                  <View style={{ width: 56 }} />
-                </View>
-                {children}
-                <Button
+            <View
+              style={{
+                minHeight: SHEET_HEADER_HEIGHT,
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: space[3],
+              }}
+            >
+              <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                <HeaderTextButton label={t('common.cancel')} onPress={onClose} />
+              </View>
+              <Text
+                variant="headline"
+                numberOfLines={1}
+                accessibilityRole="header"
+                style={{ flexShrink: 1, textAlign: 'center' }}
+              >
+                {title}
+              </Text>
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <HeaderTextButton
                   label={t('common.done')}
-                  variant="primary"
-                  size="md"
-                  fullWidth
+                  emphasized
                   disabled={!canConfirm}
                   onPress={onConfirm}
                 />
-              </Stack>
+              </View>
+            </View>
+            <View style={{ paddingHorizontal: space[4] }}>
+              <Stack gap={3}>{children}</Stack>
             </View>
           </View>
         </Pressable>
@@ -347,50 +367,56 @@ function initialVisibleYmd(
 
 export function useCalendarTheme() {
   const theme = useTheme();
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const day = typography.scale.callout;
+    const todayRing = {
+      backgroundColor: 'transparent',
+      borderWidth: 1.5,
+      borderColor: theme.text.primary,
+    };
+    const todayText = { color: theme.text.primary, fontWeight: '600' as const };
+    return {
       backgroundColor: 'transparent',
       calendarBackground: 'transparent',
       textSectionTitleColor: theme.text.secondary,
-      selectedDayBackgroundColor: theme.accent,
-      selectedDayTextColor: theme.accentContrast,
-      todayTextColor: theme.accent,
+      // Ink does the selecting (ON-SET 2): an ink disc with a paper numeral.
+      selectedDayBackgroundColor: theme.text.primary,
+      selectedDayTextColor: theme.bg,
+      // Today is an ink ring with an ink numeral, never amber text.
+      todayTextColor: theme.text.primary,
       dayTextColor: theme.text.primary,
       textDisabledColor: theme.text.tertiary,
-      dotColor: theme.accent,
-      selectedDotColor: theme.accentContrast,
-      arrowColor: theme.accent,
+      dotColor: theme.text.primary,
+      selectedDotColor: theme.bg,
+      arrowColor: theme.text.primary,
       disabledArrowColor: theme.text.tertiary,
       monthTextColor: theme.text.primary,
-      indicatorColor: theme.accent,
+      indicatorColor: theme.text.secondary,
       textDayFontFamily: theme.fontFamily,
       textMonthFontFamily: theme.fontFamily,
       textDayHeaderFontFamily: theme.fontFamily,
-      textDayFontSize: 16,
-      textMonthFontSize: 18,
-      textDayHeaderFontSize: 13,
+      textDayFontSize: day.size,
+      textMonthFontSize: typography.scale.headline.size,
+      textDayHeaderFontSize: typography.scale.footnote.size,
       textDayFontWeight: '500' as const,
       textMonthFontWeight: '600' as const,
-      textDayHeaderFontWeight: '600' as const,
-      // Style overrides — react-native-calendars supports these direct
-      // style escape hatches. Setting `lineHeight: fontSize` keeps the
-      // day number's bounding box snug to the glyph so the highlighted
-      // day's accent pill centers around the digit instead of around
-      // empty space above it (Cairo lineHeight problem).
+      textDayHeaderFontWeight: '500' as const,
+      // Style overrides — react-native-calendars' direct style escape hatches.
+      // `lineHeight` snug to the glyph keeps the numeral centred in its disc.
       'stylesheet.day.basic': {
         base: {
-          width: 32,
-          height: 32,
+          width: 36,
+          height: 36,
           alignItems: 'center',
           justifyContent: 'center',
         },
+        today: { ...todayRing, borderRadius: 18 },
+        selected: { backgroundColor: theme.text.primary, borderRadius: 18 },
+        todayText,
         text: {
           marginTop: 0,
-          fontSize: 16,
-          // 22 = ceil(16 × 1.4) — Cairo-safe compact lineHeight, same
-          // formula as <Text compact>. Anything tighter clips digit
-          // descenders or cap tops on the highlighted day.
-          lineHeight: 22,
+          fontSize: day.size,
+          lineHeight: day.lineHeight,
           fontFamily: theme.fontFamily,
           fontWeight: '500',
           color: theme.text.primary,
@@ -398,9 +424,12 @@ export function useCalendarTheme() {
           textAlign: 'center',
         },
       },
-    }),
-    [theme],
-  );
+      'stylesheet.day.period': {
+        today: { ...todayRing, borderRadius: 17 },
+        todayText,
+      },
+    };
+  }, [theme]);
 }
 
 // =============================================================================
@@ -416,8 +445,8 @@ export function useCalendarTheme() {
 // honored so months outside the allowed range are disabled.
 //
 // Visually mirrors the iOS UIDatePicker quick-jump pattern, translated to
-// ON-SET: accent border + accentSoft fill on the focused year and the
-// selected month.
+// ON-SET 2: the picked year is an ink pill, the current month an ink outline
+// (ink does the selecting; amber is for the one primary action).
 // =============================================================================
 interface MonthYearOverlayProps {
   /** The currently-displayed month (YYYY-MM-DD); only year+month used. */
@@ -440,7 +469,7 @@ export function MonthYearOverlay({
   yearWindow = { back: 60, forward: 5 },
 }: MonthYearOverlayProps) {
   const theme = useTheme();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
 
   const [parsedY, parsedM] = currentYmd.split('-').map(Number);
@@ -492,7 +521,7 @@ export function MonthYearOverlay({
       style={{
         backgroundColor: theme.surface,
         borderRadius: radius.md,
-        borderWidth: 1,
+        borderWidth: StyleSheet.hairlineWidth,
         borderColor: theme.border,
         overflow: 'hidden',
       }}
@@ -516,18 +545,18 @@ export function MonthYearOverlay({
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 style={{
-                  paddingHorizontal: space[3],
-                  paddingVertical: space[2],
+                  minHeight: MIN_TOUCH_TARGET,
+                  justifyContent: 'center',
+                  paddingHorizontal: space[4],
                   borderRadius: radius.pill,
-                  backgroundColor: selected ? theme.accentSoft : 'transparent',
-                  borderWidth: 1,
-                  borderColor: selected ? theme.accent : theme.border,
+                  backgroundColor: selected ? theme.text.primary : theme.chip,
                 }}
               >
                 <Text
                   variant="label"
-                  weight={selected ? '700' : '500'}
-                  style={{ color: selected ? theme.accent : theme.text.primary }}
+                  tabular
+                  compact
+                  style={{ color: selected ? theme.bg : theme.text.primary }}
                 >
                   {y}
                 </Text>
@@ -557,22 +586,20 @@ export function MonthYearOverlay({
                 accessibilityRole="button"
                 accessibilityState={{ selected: isCurrent, disabled }}
                 style={{
-                  paddingVertical: space[3],
+                  minHeight: MIN_TOUCH_TARGET,
+                  justifyContent: 'center',
                   alignItems: 'center',
                   borderRadius: radius.md,
-                  backgroundColor: isCurrent ? theme.accentSoft : 'transparent',
-                  borderWidth: 1,
-                  borderColor: isCurrent ? theme.accent : theme.border,
-                  opacity: disabled ? 0.35 : 1,
+                  borderWidth: isCurrent ? 1.5 : 0,
+                  borderColor: theme.text.primary,
+                  backgroundColor: isCurrent ? 'transparent' : theme.chip,
                 }}
               >
                 <Text
                   variant="label"
-                  weight={isCurrent ? '700' : '500'}
-                  style={{
-                    color: isCurrent ? theme.accent : theme.text.primary,
-                    textAlign: 'center',
-                  }}
+                  weight={isCurrent ? '600' : '500'}
+                  tone={disabled ? 'tertiary' : 'primary'}
+                  style={{ textAlign: 'center' }}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.8}
@@ -592,7 +619,7 @@ export function MonthYearOverlay({
           paddingBottom: space[3],
         }}
       >
-        <Button label={'×'} variant="ghost" size="sm" onPress={onCancel} />
+        <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />
       </View>
     </View>
   );
@@ -620,25 +647,29 @@ export function JumpHeaderTitle({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={8}
       accessibilityRole="button"
-      style={{
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: space[2],
-        paddingVertical: 4,
+        gap: space[1],
+        minHeight: MIN_TOUCH_TARGET,
+        paddingHorizontal: space[3],
         borderRadius: radius.pill,
-        // Neutral meta chip — theme.chip fill, borderless (ON-SET).
-        backgroundColor: theme.chip,
-      }}
+        backgroundColor: pressed ? theme.pressedFill : 'transparent',
+      })}
     >
-      <Text variant="label" tone="primary" weight="600">
-        {label}
-      </Text>
-      <Text variant="caption" tone="accent" weight="700">
-        ▾
-      </Text>
+      <Text variant="headline">{label}</Text>
+      {/* Drawn chevron (not the ▾ character) in secondary ink. */}
+      <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M6 9l6 6 6-6"
+          stroke={theme.text.secondary}
+          strokeWidth={2.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
     </Pressable>
   );
 }
@@ -648,6 +679,8 @@ export function JumpHeaderTitle({
 // =============================================================================
 export interface DateFieldProps {
   label?: string;
+  /** Spoken name (and sheet title) when the visible label is a section heading. */
+  accessibilityLabel?: string;
   helper?: string;
   error?: string;
   placeholder?: string;
@@ -664,6 +697,7 @@ export interface DateFieldProps {
 
 export function DateField({
   label,
+  accessibilityLabel,
   helper,
   error,
   placeholder,
@@ -694,11 +728,11 @@ export function DateField({
     return {
       [draft]: {
         selected: true,
-        selectedColor: theme.accent,
-        selectedTextColor: theme.accentContrast,
+        selectedColor: theme.text.primary,
+        selectedTextColor: theme.bg,
       },
     };
-  }, [draft, theme.accent, theme.accentContrast]);
+  }, [draft, theme.text.primary, theme.bg]);
 
   const onConfirm = () => {
     if (!draft) return;
@@ -710,6 +744,7 @@ export function DateField({
     <>
       <Trigger
         label={label}
+        accessibilityLabel={accessibilityLabel}
         helper={helper}
         error={error}
         placeholder={placeholder ?? t('common.pickDate', { defaultValue: 'Pick a date' })}
@@ -727,7 +762,7 @@ export function DateField({
       <Sheet
         visible={open}
         onClose={() => setOpen(false)}
-        title={label ?? t('common.pickDate', { defaultValue: 'Pick a date' })}
+        title={label ?? accessibilityLabel ?? t('common.pickDate', { defaultValue: 'Pick a date' })}
         canConfirm={Boolean(draft)}
         onConfirm={onConfirm}
       >
@@ -776,6 +811,8 @@ export function DateField({
 // =============================================================================
 export interface DateRangeFieldProps {
   label?: string;
+  /** Spoken name (and sheet title) when the visible label is a section heading. */
+  accessibilityLabel?: string;
   helper?: string;
   error?: string;
   placeholder?: string;
@@ -790,6 +827,7 @@ export interface DateRangeFieldProps {
 
 export function DateRangeField({
   label,
+  accessibilityLabel,
   helper,
   error,
   placeholder,
@@ -815,34 +853,24 @@ export function DateRangeField({
 
   const display = formatRange(start, end, lang);
 
-  // Build the "period" markedDates object: start + intermediate days + end,
-  // each painted with the accent. RN-calendars draws connected pills
-  // when adjacent days share the `color` value with startingDay/endingDay
-  // flags on the boundaries.
+  // Build the "period" markedDates object: ink ends, chip-grey days between
+  // (ink does the selecting; the grey run reads as "and every day between").
+  // RN-calendars draws connected pills when adjacent days share the `color`
+  // value with startingDay/endingDay flags on the boundaries.
   const markedDates = useMemo(() => {
     if (!draftStart) return {};
+    const end = { color: theme.text.primary, textColor: theme.bg };
+    const between = { color: theme.chip, textColor: theme.text.primary };
     const out: Record<string, object> = {};
-    if (!draftEnd) {
-      out[draftStart] = {
-        startingDay: true,
-        endingDay: true,
-        color: theme.accent,
-        textColor: theme.accentContrast,
-      };
+    const single = () => {
+      out[draftStart] = { startingDay: true, endingDay: true, ...end };
       return out;
-    }
+    };
+    if (!draftEnd) return single();
     const startD = ymdToDate(draftStart);
     const endD = ymdToDate(draftEnd);
-    if (endD.getTime() < startD.getTime()) {
-      // Reversed — paint just the new start.
-      out[draftStart] = {
-        startingDay: true,
-        endingDay: true,
-        color: theme.accent,
-        textColor: theme.accentContrast,
-      };
-      return out;
-    }
+    // Reversed — paint just the new start.
+    if (endD.getTime() < startD.getTime()) return single();
     const cursor = new Date(startD);
     while (cursor.getTime() <= endD.getTime()) {
       const ymd = dateToYmd(cursor);
@@ -851,13 +879,12 @@ export function DateRangeField({
       out[ymd] = {
         startingDay: isStart,
         endingDay: isEnd,
-        color: theme.accent,
-        textColor: theme.accentContrast,
+        ...(isStart || isEnd ? end : between),
       };
       cursor.setDate(cursor.getDate() + 1);
     }
     return out;
-  }, [draftStart, draftEnd, theme.accent, theme.accentContrast]);
+  }, [draftStart, draftEnd, theme.text.primary, theme.bg, theme.chip]);
 
   const onDayPress = (d: DateData) => {
     const ymd = d.dateString;
@@ -893,6 +920,7 @@ export function DateRangeField({
     <>
       <Trigger
         label={label}
+        accessibilityLabel={accessibilityLabel}
         helper={helper}
         error={error}
         placeholder={placeholder ?? t('common.pickRange', { defaultValue: 'Pick a date range' })}
@@ -912,7 +940,7 @@ export function DateRangeField({
       <Sheet
         visible={open}
         onClose={() => setOpen(false)}
-        title={label ?? t('common.pickRange', { defaultValue: 'Pick a date range' })}
+        title={label ?? accessibilityLabel ?? t('common.pickRange', { defaultValue: 'Pick a date range' })}
         canConfirm={Boolean(draftStart && draftEnd)}
         onConfirm={onConfirm}
       >
@@ -953,8 +981,8 @@ export function DateRangeField({
           )}
           {helperText ? (
             <Text
-              variant="caption"
-              tone="tertiary"
+              variant="footnote"
+              tone="secondary"
               align="center"
               style={{ marginTop: space[2] }}
             >

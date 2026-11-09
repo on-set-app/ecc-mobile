@@ -5,20 +5,19 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   Chip,
+  HeaderTextButton,
   Input,
+  NativeHeader,
   OptionRow,
   Stack,
-  Surface,
   Text,
   useToast,
 } from '@/src/design/components';
@@ -26,7 +25,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
+import { cityLabel, governorateLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -42,7 +41,16 @@ import {
   MajorCities,
   type EgyptGovernorate,
 } from '@/src/shared/taxonomy/egypt';
+import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
+import { FieldLabel } from '@/src/screens/profile-edit/EditSection';
 import { clearSession } from '@/src/store/session';
+
+// =============================================================================
+// Edit company profile (R-26) — a form sheet: Cancel leading, Save trailing
+// in the native header (modal grammar), every field flat on the canvas in
+// one column. The logo changes here too; it saves on its own as soon as it
+// uploads, like the talent gallery.
+// =============================================================================
 
 const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
   'Cairo',
@@ -82,6 +90,7 @@ export default function ProducerProfileEditScreen() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const toast = useToast();
 
   // The fetch lives in the effect and only sets state once it settles, so
@@ -93,6 +102,7 @@ export default function ProducerProfileEditScreen() {
       .then((profile) => {
         if (!active) return;
         setForm(fromProfile(profile));
+        setLogoUrl(profile.logoUrl);
         setLoadError(null);
         setLoading(false);
       })
@@ -171,11 +181,16 @@ export default function ProducerProfileEditScreen() {
     }
   };
 
+  const cancelButton = () => (
+    <HeaderTextButton label={t('common.cancel')} onPress={() => safeBack(router, '/(tabs)')} />
+  );
+
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </View>
     );
@@ -184,12 +199,13 @@ export default function ProducerProfileEditScreen() {
   if (loadError || !form) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}>
+        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary" align="center">
+            <Text variant="headline" align="center">
               {t('profile.errors.title')}
             </Text>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {loadError}
             </Text>
             <Button label={t('common.back')} variant="secondary" size="md" onPress={() => safeBack(router, '/(tabs)')} />
@@ -199,9 +215,6 @@ export default function ProducerProfileEditScreen() {
     );
   }
 
-  const canSave =
-    patch?.success === true && form.companyName.trim().length >= 2 && form.city.trim().length >= 1 && !saving;
-
   const isFreelance = form.companyType === ProducerCompanyTypes.FREELANCE;
   const nameLabel = isFreelance
     ? t('producerWizard.identity.freelanceName')
@@ -209,128 +222,90 @@ export default function ProducerProfileEditScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        {/* Cancel (not back) — discards unsaved edits, so the visible label
-            and the a11y label both say Cancel. */}
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)')}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.cancel')}
-          </Text>
-        </Pressable>
-        <Text variant="label" tone="primary" weight="600">
-          {t('profile.editTitle')}
-        </Text>
-        <View style={{ width: 48 }} />
-      </View>
-
+      {/* Save stays tappable while not saving — onSave surfaces the reasons. */}
+      <NativeHeader
+        title={t('profile.editTitle')}
+        left={cancelButton}
+        right={() => (
+          <HeaderTextButton
+            label={t('profile.saveShort')}
+            emphasized
+            disabled={saving}
+            onPress={() => void onSave()}
+          />
+        )}
+      />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
       >
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[16] }}
           keyboardShouldPersistTaps="handled"
         >
-          <Stack gap={4}>
-            {/* ROLE — single decision: company archetype. */}
-            <ExpandableCard
-              title={t('profile.editSections.role')}
-              summary={t(`producerWizard.role.options.${form.companyType}.title`)}
-            >
-              <Stack gap={3}>
-                {ProducerCompanyTypeValues.map((ct) => (
-                  <OptionRow
-                    key={ct}
-                    title={t(`producerWizard.role.options.${ct}.title`)}
-                    subtitle={t(`producerWizard.role.options.${ct}.subtitle`)}
-                    selected={form.companyType === ct}
-                    onPress={() => setForm((p) => (p ? { ...p, companyType: ct } : p))}
-                  />
-                ))}
-              </Stack>
-            </ExpandableCard>
+          <Stack gap={6}>
+            {/* The Account tab re-reads the profile on focus, so the new
+                logo shows there as soon as this sheet closes. */}
+            <ProducerLogoRow logoUrl={logoUrl} onChanged={(updated) => setLogoUrl(updated.logoUrl)} />
 
-            {/* PROFILE — name + location + website (matches the wizard's "profile" step). */}
-            <ExpandableCard
-              title={t('profile.editSections.profile')}
-              summary={[
-                form.companyName,
-                locationLabel(form.city, form.governorate, lang),
-                form.website || null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            >
-              <Stack gap={4}>
-                <Input
-                  label={nameLabel}
-                  value={form.companyName}
-                  onChangeText={(v) => setForm((p) => (p ? { ...p, companyName: v } : p))}
-                  maxLength={120}
-                  autoCapitalize="words"
-                />
-                <GovernorateChips
-                  selected={form.governorate}
-                  onChange={(g) => setForm((p) => (p ? { ...p, governorate: g, city: '' } : p))}
-                />
-                <CityChips
-                  governorate={form.governorate}
-                  selected={form.city}
-                  onChange={(c) => setForm((p) => (p ? { ...p, city: c } : p))}
-                />
-                <Input
-                  label={t('profile.producer.foundedYearLabel')}
-                  value={form.foundedYear}
-                  onChangeText={(v) =>
-                    setForm((p) =>
-                      p ? { ...p, foundedYear: v.replace(/[^\d]/g, '').slice(0, 4) } : p,
-                    )
-                  }
-                  keyboardType="numeric"
-                  placeholder={t('profile.producer.foundedYearPlaceholder')}
-                  helper={t('profile.producer.foundedYearHelper')}
-                />
-                <Input
-                  label={t('producerWizard.presence.website')}
-                  value={form.website}
-                  onChangeText={(v) => setForm((p) => (p ? { ...p, website: v } : p))}
-                  placeholder={t('producerWizard.presence.websitePlaceholder')}
-                  autoCapitalize="none"
-                  keyboardType="url"
-                />
-              </Stack>
-            </ExpandableCard>
+            <Stack gap={4}>
+              <Input
+                label={nameLabel}
+                value={form.companyName}
+                onChangeText={(v) => setForm((p) => (p ? { ...p, companyName: v } : p))}
+                maxLength={120}
+                autoCapitalize="words"
+              />
+              <Input
+                label={t('profile.producer.foundedYearLabel')}
+                value={form.foundedYear}
+                onChangeText={(v) =>
+                  setForm((p) =>
+                    p ? { ...p, foundedYear: v.replace(/[^\d]/g, '').slice(0, 4) } : p,
+                  )
+                }
+                keyboardType="numeric"
+                placeholder={t('profile.producer.foundedYearPlaceholder')}
+                helper={t('profile.producer.foundedYearHelper')}
+              />
+              <Input
+                label={t('producerWizard.presence.website')}
+                value={form.website}
+                onChangeText={(v) => setForm((p) => (p ? { ...p, website: v } : p))}
+                placeholder={t('producerWizard.presence.websitePlaceholder')}
+                autoCapitalize="none"
+                keyboardType="url"
+              />
+            </Stack>
 
-            <Button
-              label={t('profile.save')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={saving}
-              // Always tappable while not saving — onSave surfaces the reasons.
-              disabled={saving}
-              onPress={onSave}
+            <GovernorateChips
+              selected={form.governorate}
+              onChange={(g) => setForm((p) => (p ? { ...p, governorate: g, city: '' } : p))}
             />
+            <CityChips
+              governorate={form.governorate}
+              selected={form.city}
+              onChange={(c) => setForm((p) => (p ? { ...p, city: c } : p))}
+            />
+
+            {/* Company archetype — single choice. */}
+            <Stack gap={2}>
+              <FieldLabel>{t('profile.editSections.role')}</FieldLabel>
+              {ProducerCompanyTypeValues.map((ct) => (
+                <OptionRow
+                  key={ct}
+                  title={t(`producerWizard.role.options.${ct}.title`)}
+                  subtitle={t(`producerWizard.role.options.${ct}.subtitle`)}
+                  selected={form.companyType === ct}
+                  onPress={() => setForm((p) => (p ? { ...p, companyType: ct } : p))}
+                />
+              ))}
+            </Stack>
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
-      </SafeAreaView>
     </View>
   );
 }
@@ -359,9 +334,7 @@ function GovernorateChips({
 
   return (
     <Stack gap={2}>
-      <Text variant="label" tone="secondary">
-        {t('wizard.location.governorate')}
-      </Text>
+      <FieldLabel>{t('wizard.location.governorate')}</FieldLabel>
       <View style={styles.chipWrap}>
         {visible.map((g) => (
           <Chip key={g} label={governorateLabel(g, lang)} selected={selected === g} size="sm" onPress={() => onChange(g)} />
@@ -393,9 +366,7 @@ function CityChips({
   const cities = MajorCities[governorate];
   return (
     <Stack gap={2}>
-      <Text variant="label" tone="secondary">
-        {t('wizard.location.city')}
-      </Text>
+      <FieldLabel>{t('wizard.location.city')}</FieldLabel>
       <View style={styles.chipWrap}>
         {cities.map((c) => (
           <Chip
@@ -408,56 +379,6 @@ function CityChips({
         ))}
       </View>
     </Stack>
-  );
-}
-
-// =============================================================================
-// ExpandableCard — same pattern used in profile-edit.tsx. Inline duplicate
-// for now; extract to src/design/components/ExpandableCard.tsx if a third
-// caller appears.
-// =============================================================================
-function ExpandableCard({
-  title,
-  summary,
-  children,
-}: {
-  title: string;
-  summary: string;
-  children: React.ReactNode;
-}) {
-  const theme = useTheme();
-  const [open, setOpen] = useState(false);
-  // Solid Surface — see profile-edit.tsx ExpandableCard rationale: live
-  // BlurView inside a ScrollView re-renders per scroll frame on iOS.
-  return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
-      <Pressable onPress={() => setOpen((s) => !s)} hitSlop={4}>
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: space[3],
-          }}
-        >
-          <View style={{ flex: 1 }}>
-            <Text variant="label" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-              {title.toUpperCase()}
-            </Text>
-            <View style={{ height: 4 }} />
-            <Text variant="body" tone="primary" numberOfLines={open ? undefined : 1}>
-              {summary || ' '}
-            </Text>
-          </View>
-          <Text variant="h2" tone="accent" weight="700" style={{ color: theme.accent }}>
-            {open ? '−' : '+'}
-          </Text>
-        </View>
-      </Pressable>
-      {open ? (
-        <View style={{ marginTop: space[4], gap: space[4] }}>{children}</View>
-      ) : null}
-    </Surface>
   );
 }
 

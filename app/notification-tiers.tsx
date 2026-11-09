@@ -1,16 +1,10 @@
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import {
-  ScrollView,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, View } from 'react-native';
 
-import { BackLink, Stack, Surface, Tag, Text } from '@/src/design/components';
+import { ListGroup, ListRow, NativeHeader, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import {
   NotificationPriorities,
   type NotificationPriority,
@@ -19,7 +13,7 @@ import {
 // =============================================================================
 // Notification tiers (ON-SET Phase 8, E4) — informational, read-only.
 // -----------------------------------------------------------------------------
-// Three cards, no toggles, on purpose.
+// Three rows, no toggles, on purpose.
 //
 // A per-tier switch would be a promise the platform cannot keep: the tier is
 // decided server-side at write time from the notification's type, and the
@@ -32,6 +26,10 @@ import {
 // What this screen does instead is explain what already happens, and point
 // at the two controls that genuinely exist: the OS notification settings,
 // and the in-app bell, which shows everything regardless of tier.
+//
+// ON-SET 2: native header; the tiers are an inset grouped list (name as the
+// row title, what + how as its second line). Tier names are not statuses,
+// so they carry no tag.
 // =============================================================================
 
 const TIERS: NotificationPriority[] = [
@@ -40,73 +38,36 @@ const TIERS: NotificationPriority[] = [
   NotificationPriorities.Silent,
 ];
 
-const TONE_BY_TIER = {
-  INSTANT: 'accent',
-  STANDARD: 'neutral',
-  SILENT: 'neutral',
-} as const satisfies Record<NotificationPriority, 'accent' | 'neutral'>;
-
 function NotificationTiersScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const router = useRouter();
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: space[2],
-            paddingHorizontal: space[5],
-            paddingTop: space[2],
-            paddingBottom: space[3],
-          }}
-        >
-          <BackLink onPress={() => safeBack(router, '/settings')} />
-        </View>
+      <NativeHeader title={t('notifTiers.title')} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[4],
+          paddingBottom: space[16],
+          gap: space[6],
+        }}
+      >
+        <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+          {t('notifTiers.intro')}
+        </Text>
 
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: space[5],
-            paddingBottom: space[16],
-          }}
-        >
-          <Stack gap={5}>
-            <Stack gap={2}>
-              <Text variant="display">{t('notifTiers.title')}</Text>
-              <Text variant="body" tone="secondary">
-                {t('notifTiers.intro')}
-              </Text>
-            </Stack>
-
-            {TIERS.map((tier) => (
-              <Surface key={tier} padding={4} radiusKey="lg" variant="outlined">
-                <Stack gap={2}>
-                  <View style={{ flexDirection: 'row' }}>
-                    <Tag
-                      label={t(`notifTiers.${tier}.name`)}
-                      tone={TONE_BY_TIER[tier]}
-                      size="md"
-                    />
-                  </View>
-                  <Text variant="bodySm" tone="secondary">
-                    {t(`notifTiers.${tier}.what`)}
-                  </Text>
-                  <Text variant="bodySm" tone="tertiary">
-                    {t(`notifTiers.${tier}.how`)}
-                  </Text>
-                </Stack>
-              </Surface>
-            ))}
-
-            <Text variant="bodySm" tone="tertiary">
-              {t('notifTiers.footer')}
-            </Text>
-          </Stack>
-        </ScrollView>
-      </SafeAreaView>
+        <ListGroup footer={t('notifTiers.footer')}>
+          {TIERS.map((tier) => (
+            <ListRow
+              key={tier}
+              title={t(`notifTiers.${tier}.name`)}
+              subtitle={`${t(`notifTiers.${tier}.what`)} ${t(`notifTiers.${tier}.how`)}`}
+            />
+          ))}
+        </ListGroup>
+      </ScrollView>
     </View>
   );
 }

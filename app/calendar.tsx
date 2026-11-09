@@ -2,19 +2,19 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import {
-  BackLink,
   Button,
-  DrillInIcon,
-  Stack,
-  Surface,
+  HeaderTextButton,
+  ListGroup,
+  ListRow,
+  NativeHeader,
   Text,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
 import {
@@ -44,11 +44,10 @@ import {
   type ScheduleSources,
 } from '@/src/lib/schedule-events';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { DaySheet } from '@/src/screens/schedule/DaySheet';
-import { MonthGrid, MonthLegend } from '@/src/screens/schedule/MonthGrid';
+import { MonthGrid } from '@/src/screens/schedule/MonthGrid';
 
-// The arrow glyph is 24 pt; its box is padded to the 44 pt minimum.
+// The chevron is small; its box is padded to the 48 pt minimum.
 const MONTH_ARROW_STYLE = {
   minWidth: MIN_TOUCH_TARGET,
   minHeight: MIN_TOUCH_TARGET,
@@ -312,122 +311,142 @@ function CalendarBody() {
 
   const selectedEvents = selected ? (index.get(selected) ?? []) : [];
 
-  return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: space[4], gap: space[4] }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: space[3],
-          }}
-        >
-          <BackLink onPress={() => safeBack(router, '/(tabs)/hub')} />
-          <Text variant="h1" style={{ flex: 1 }}>
-            {t('schedule.title')}
-          </Text>
-        </View>
+  const thisMonth = startOfMonth(today);
 
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <NativeHeader
+        title={t('schedule.title')}
+        right={
+          anchor === thisMonth
+            ? undefined
+            : () => (
+                <HeaderTextButton
+                  label={t('home.when.today')}
+                  onPress={() => setAnchor(thisMonth)}
+                />
+              )
+        }
+      />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[4],
+          paddingBottom: space[16],
+          gap: space[6],
+        }}
+      >
         {loading ? (
           <View style={{ paddingVertical: space[10], alignItems: 'center' }}>
-            <ActivityIndicator color={theme.accent} />
+            <ActivityIndicator color={theme.text.secondary} />
           </View>
         ) : (
           <>
+            {/* A failed list is said, with a way to act on it — the one box
+                on this screen, because days may look free when they aren't. */}
             {loadError ? (
-              <Surface style={{ padding: space[4], gap: space[3] }}>
-                <Text variant="body" tone="secondary">
+              <View
+                style={{
+                  backgroundColor: theme.surface,
+                  borderRadius: radius.lg,
+                  padding: space[4],
+                  gap: space[3],
+                }}
+              >
+                <Text variant="callout" tone="secondary">
                   {loadError}
                 </Text>
                 <Button
                   label={t('common.retry')}
                   variant="secondary"
+                  size="sm"
                   onPress={() => void loadSubjects()}
                 />
-              </Surface>
+              </View>
             ) : null}
+
             <View
               style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: space[2],
+                backgroundColor: theme.surface,
+                borderRadius: radius.lg,
+                paddingHorizontal: space[2],
+                paddingBottom: space[3],
               }}
             >
-              <Pressable
-                onPress={() => setAnchor((prev) => addMonths(prev, -1))}
-                disabled={anchor <= earliestMonth}
-                accessibilityRole="button"
-                accessibilityLabel={t('schedule.prevMonth')}
-                style={MONTH_ARROW_STYLE}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: space[2],
+                }}
               >
-                <DrillInIcon direction="back" size={24} />
-              </Pressable>
-              <Text variant="h2">
-                {formatCalendarDay(anchor, lang, {
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </Text>
-              <Pressable
-                onPress={() => setAnchor((prev) => addMonths(prev, 1))}
-                disabled={endOfMonth(anchor) >= horizon}
-                accessibilityRole="button"
-                accessibilityLabel={t('schedule.nextMonth')}
-                style={MONTH_ARROW_STYLE}
-              >
-                <DrillInIcon direction="forward" size={24} />
-              </Pressable>
+                <Pressable
+                  onPress={() => setAnchor((prev) => addMonths(prev, -1))}
+                  disabled={anchor <= earliestMonth}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('schedule.prevMonth')}
+                  style={[MONTH_ARROW_STYLE, anchor <= earliestMonth ? { opacity: 0.3 } : null]}
+                >
+                  <MonthChevron direction="back" lang={lang} color={theme.text.primary} />
+                </Pressable>
+                <Text variant="headline" accessibilityRole="header">
+                  {formatCalendarDay(anchor, lang, {
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </Text>
+                <Pressable
+                  onPress={() => setAnchor((prev) => addMonths(prev, 1))}
+                  disabled={endOfMonth(anchor) >= horizon}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('schedule.nextMonth')}
+                  style={[MONTH_ARROW_STYLE, endOfMonth(anchor) >= horizon ? { opacity: 0.3 } : null]}
+                >
+                  <MonthChevron direction="forward" lang={lang} color={theme.text.primary} />
+                </Pressable>
+              </View>
+
+              <MonthGrid
+                anchor={anchor}
+                index={index}
+                today={today}
+                selected={rangeMode ? null : selected}
+                pending={pendingRange}
+                onPressDay={onPressDay}
+                // Past days and days past the API's horizon are inert in block
+                // mode; outside it every day of the month opens its sheet.
+                isEnabled={(day) => (rangeMode ? isBlockable(day, today) : true)}
+              />
             </View>
 
-            <MonthGrid
-              anchor={anchor}
-              index={index}
-              today={today}
-              selected={rangeMode ? null : selected}
-              pending={pendingRange}
-              onPressDay={onPressDay}
-              // Past days and days past the API's horizon are inert in block
-              // mode; outside it every day of the month opens its sheet.
-              isEnabled={(day) => (rangeMode ? isBlockable(day, today) : true)}
-            />
+            {/* Tapping a day opens it (and blocks it); a range is the one
+                extra action, a plain text row rather than a boxed CTA. */}
+            <ListGroup
+              footer={
+                rangeMode
+                  ? rangeStart
+                    ? t('schedule.range.pickEnd')
+                    : t('schedule.range.pickStart')
+                  : t('schedule.block.body')
+              }
+            >
+              <ListRow
+                title={rangeMode ? t('common.cancel') : t('schedule.block.cta')}
+                chevron={false}
+                disabled={busy}
+                onPress={() => {
+                  setRangeStart(null);
+                  setRangeMode((prev) => !prev);
+                }}
+              />
+            </ListGroup>
 
-            <MonthLegend />
-
-            <Surface padding={4} radiusKey="md" variant="outlined">
-              <Stack gap={2}>
-                <Text variant="h3">
-                  {rangeMode
-                    ? rangeStart
-                      ? t('schedule.range.pickEnd')
-                      : t('schedule.range.pickStart')
-                    : t('schedule.block.title')}
-                </Text>
-                <Text variant="bodySm" tone="tertiary">
-                  {t('schedule.block.body')}
-                </Text>
-                <Button
-                  label={
-                    rangeMode ? t('common.cancel') : t('schedule.block.cta')
-                  }
-                  variant={rangeMode ? 'secondary' : 'primary'}
-                  size="md"
-                  disabled={busy}
-                  onPress={() => {
-                    setRangeStart(null);
-                    setRangeMode((prev) => !prev);
-                  }}
-                />
-              </Stack>
-            </Surface>
-
-            {undated > 0 ? (
-              // Said out loud rather than silently omitted: a calendar
-              // missing four undated jobs looks like an empty calendar.
-              <Text variant="bodySm" tone="tertiary">
-                {t('schedule.undated', { count: undated })}
-              </Text>
-            ) : null}
+            <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+              {t('schedule.tapHint')}
+              {undated > 0 ? ` ${t('schedule.undated', { count: undated })}` : ''}
+            </Text>
           </>
         )}
       </ScrollView>
@@ -447,6 +466,32 @@ function CalendarBody() {
         }}
         onOpenEvent={openEvent}
       />
-    </SafeAreaView>
+    </View>
+  );
+}
+
+/** Month stepper chevron: one stroke, ink, mirrored for right-to-left. */
+function MonthChevron({
+  direction,
+  lang,
+  color,
+}: {
+  direction: 'back' | 'forward';
+  lang: 'en' | 'ar';
+  color: string;
+}) {
+  // "back" points left in English; RTL mirrors both.
+  const pointsLeft = (direction === 'back') !== (lang === 'ar');
+  return (
+    <Svg width={10} height={18} viewBox="0 0 10 18">
+      <Path
+        d={pointsLeft ? 'M9 1L1 9l8 8' : 'M1 1l8 8-8 8'}
+        stroke={color}
+        strokeWidth={2}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
   );
 }

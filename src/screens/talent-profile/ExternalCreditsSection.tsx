@@ -1,17 +1,16 @@
 import { useTranslation } from 'react-i18next';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking } from 'react-native';
 
-import { Stack, Surface, Text } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { ListGroup, ListRow } from '@/src/design/components';
 import type { ExternalCreditView } from '@/src/shared/dto/talent';
 
 // =============================================================================
 // ExternalCreditsSection — self-added "External work" credits (ON-SET
-// Phase 4 §1.8). Rendered under the platform-verified Work history with a
-// disclaimer sub so producers can tell the two apart. Cards carry
-// title / year / client / note; the url (https-only, validated server-side
-// but re-guarded here) opens externally via Linking.
+// Phase 4 §1.8), as inset list rows. They render under the ON-SET credits
+// with "Self-reported" trailing on each row and one footnote under the
+// group, so producers can tell them apart from booked work in words, not
+// colour (P-07 / P-09 acceptance). The https url, re-guarded here, opens
+// externally.
 // =============================================================================
 
 const HTTPS_PREFIX = 'https://';
@@ -26,79 +25,30 @@ export function ExternalCreditsSection({
   if (credits.length === 0) return null;
 
   return (
-    <Stack gap={2} style={{ paddingHorizontal: space[5] }}>
-      <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.8 }}>
-        {t('profile.external.title', { defaultValue: 'External work' }).toUpperCase()}
-      </Text>
-      <Text variant="caption" tone="tertiary">
-        {t('profile.external.sub', {
-          defaultValue:
-            'Links you add yourself — the ON-SET entries above are platform-verified',
-        })}
-      </Text>
-      <Stack gap={3} style={{ paddingTop: space[1] }}>
-        {credits.map((credit) => (
-          <ExternalCreditCard key={credit.id} credit={credit} />
-        ))}
-      </Stack>
-    </Stack>
+    <ListGroup header={t('profile.external.title')} footer={t('profile.external.footer')}>
+      {credits.map((credit) => {
+        // https-only guard — anything else is dropped silently (server
+        // validates on write; this is defense in depth on the render side).
+        const url = credit.url !== null && credit.url.startsWith(HTTPS_PREFIX) ? credit.url : null;
+        const subtitle = [
+          credit.year !== null ? String(credit.year) : null,
+          credit.client,
+          credit.note,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        return (
+          <ListRow
+            key={credit.id}
+            title={credit.title}
+            subtitle={subtitle.length > 0 ? subtitle : undefined}
+            value={t('profile.external.selfReported')}
+            onPress={
+              url !== null ? () => void Linking.openURL(url).catch(() => undefined) : undefined
+            }
+          />
+        );
+      })}
+    </ListGroup>
   );
-}
-
-function ExternalCreditCard({ credit }: { readonly credit: ExternalCreditView }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-
-  // https-only guard — anything else is dropped silently (server validates
-  // on write; this is defense in depth on the render side).
-  const url = credit.url !== null && credit.url.startsWith(HTTPS_PREFIX) ? credit.url : null;
-  const host = url !== null ? hostOf(url) : null;
-
-  return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
-      <Stack gap={1}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <Text variant="body" tone="primary" weight="700" style={{ flex: 1 }} numberOfLines={2}>
-            {credit.title}
-          </Text>
-          {credit.year !== null ? (
-            <Text variant="bodySm" tone="tertiary" weight="600" compact>
-              {String(credit.year)}
-            </Text>
-          ) : null}
-        </View>
-        {credit.client !== null ? (
-          <Text variant="bodySm" tone="secondary" numberOfLines={1}>
-            {t('profile.external.client', { defaultValue: 'Client' })}: {credit.client}
-          </Text>
-        ) : null}
-        {credit.note !== null ? (
-          <Text variant="caption" tone="tertiary" numberOfLines={3}>
-            {credit.note}
-          </Text>
-        ) : null}
-        {url !== null ? (
-          <Pressable
-            onPress={() => void Linking.openURL(url).catch(() => undefined)}
-            hitSlop={8}
-            accessibilityRole="link"
-            accessibilityLabel={host ?? url}
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, alignSelf: 'flex-start' })}
-          >
-            <Text variant="caption" weight="600" style={{ color: theme.accent }} numberOfLines={1}>
-              {host ?? url}
-            </Text>
-          </Pressable>
-        ) : null}
-      </Stack>
-    </Surface>
-  );
-}
-
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return null;
-  }
 }

@@ -21,7 +21,7 @@ export const CATEGORY_META: readonly CategoryMeta[] = [
   {
     value: 'COMMERCIAL_TALENT',
     iconPath: 'm3 11 18-5v12L3 14v-3zM11.6 16.8a3 3 0 1 1-5.8-1.6',
-    label: { ar: 'موهبة إعلانات', en: 'Commercial Talent' },
+    label: { ar: 'موهبة إعلانات', en: 'Commercial talent' },
     blurb: { ar: 'إعلانات تجارية', en: 'TV and online commercials' },
   },
   {
@@ -45,7 +45,7 @@ export const CATEGORY_META: readonly CategoryMeta[] = [
     value: 'CONTENT_CREATOR',
     iconPath:
       'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
-    label: { ar: 'صانع محتوى', en: 'Content Creator / UGC' },
+    label: { ar: 'صانع محتوى', en: 'Content creator / UGC' },
     blurb: {
       ar: 'محتوى سوشيال ميديا — بيتكلم للكاميرا',
       en: 'Social content — talks to camera',
@@ -55,7 +55,7 @@ export const CATEGORY_META: readonly CategoryMeta[] = [
     value: 'VOICE_OVER',
     iconPath:
       'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
-    label: { ar: 'تعليق صوتي', en: 'Voice Talent' },
+    label: { ar: 'تعليق صوتي', en: 'Voice talent' },
     blurb: { ar: 'تعليق صوتي ودبلجة', en: 'Voice over and dubbing' },
   },
   {

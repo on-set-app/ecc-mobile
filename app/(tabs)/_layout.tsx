@@ -1,75 +1,96 @@
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Text as RNText } from 'react-native';
+import { StyleSheet, Text as RNText } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/src/design/theme';
-import { cairoFontByWeight } from '@/src/design/tokens';
+import { fontFamilyFor, typography } from '@/src/design/tokens';
 import { useRouteGuard } from '@/src/lib/route-guard';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
-const TAB_LABEL_SIZE = 11;
-const TAB_LABEL_LINE_HEIGHT = 16;
-const TAB_BAR_CONTENT_HEIGHT = 58;
+// Caption 12 is the tab-label style (DS). The navigator's own label box was
+// sized to the font size, which clipped Plex Arabic marks, so the label is
+// our own element with an explicit line box.
+const TAB_LABEL = typography.scale.caption;
+const TAB_ICON_SIZE = 24;
+const TAB_BAR_CONTENT_HEIGHT = 60;
 const TAB_BAR_VERTICAL_PADDING = 4;
+
+// =============================================================================
+// Tab shell — ON-SET 2 information architecture (pilot v5):
+//   Talent:   Today · Roles · Applications · Messages · Profile
+//   Producer: Projects · Talent · Bookings · Messages · Account
+//
+// Ink does the selecting: the active tab is ink (label + filled symbol), the
+// rest secondary. No amber in the bar; amber is reserved for the one primary
+// action on the screen.
+//
+// Every route stays REGISTERED. A tab that is not in a role's bar is hidden
+// with tabBarItemStyle.display, never unmounted, so every stored
+// Notification.actionRoute keeps resolving (/(tabs)/tapes, /(tabs)/bookings
+// for talent, /(tabs)/index). Tapes now lives as a segment of Applications;
+// its tab route stays as an alias.
+//
+// Why not NativeTabs: in this expo-router version a `hidden` native tab
+// cannot be navigated to at all, which would break those stored routes and
+// the role-dependent bars. Revisit when hidden native tabs stay routable.
+// =============================================================================
 
 export default function TabLayout() {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const session = useSession();
   // Q2.5 (T-11): the tab shell is the widest authed surface in the app, so
-  // the guard sits on the layout rather than on five screens. A signed-out
-  // /hub or /settings used to render the shell and then show the raw
-  // "Missing access token" the first tab fetch came back with.
+  // the guard sits on the layout rather than on five screens.
   const access = useRouteGuard();
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
+  const locale = i18n.language === 'en' ? 'en' : 'ar';
 
   if (access.kind !== 'allow') return null;
+
+  const talentOnly = isProducer ? { display: 'none' as const } : undefined;
+  const producerOnly = isProducer ? undefined : { display: 'none' as const };
+  const never = { display: 'none' as const };
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: theme.accent,
-        tabBarInactiveTintColor: theme.text.tertiary,
+        tabBarActiveTintColor: theme.text.primary,
+        tabBarInactiveTintColor: theme.text.secondary,
         headerShown: false,
         tabBarButton: HapticTab,
-        // ON-SET: labeled tabs — a small caption under each icon names the
-        // destination. Active state is the violet accent tint on both.
         tabBarShowLabel: true,
-        // Own label element: the navigator's label box was sized to the
-        // font size (11 px tall for a 16 px line), which clipped Cairo's
-        // ascenders and Arabic marks whatever lineHeight was set.
-        // 11 pt is the HIG floor.
         tabBarLabel: ({ color, children }) => (
           <RNText
             numberOfLines={1}
-            allowFontScaling={false}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            maxFontSizeMultiplier={1.3}
             style={{
               color,
-              fontSize: TAB_LABEL_SIZE,
-              lineHeight: TAB_LABEL_LINE_HEIGHT,
-              minHeight: TAB_LABEL_LINE_HEIGHT,
-              fontFamily: cairoFontByWeight['600'],
+              fontSize: TAB_LABEL.size,
+              lineHeight: locale === 'en' ? TAB_LABEL.lineHeight : TAB_LABEL.arLineHeight,
+              // The navigator sizes the label box to the font size; an explicit
+              // min height keeps Arabic marks and descenders inside it.
+              minHeight: locale === 'en' ? TAB_LABEL.lineHeight : TAB_LABEL.arLineHeight,
+              fontFamily: fontFamilyFor(locale, '500'),
               textAlign: 'center',
             }}
           >
             {children}
           </RNText>
         ),
-        // Flat opaque bar: surface bg + opaque 1px top hairline. No blur,
-        // no translucency, no floating/absolute positioning.
-        // Explicit height: the default 49 pt bar has no room for a 24 pt
-        // icon plus an 11/16 Cairo label, which clipped the label's lower
-        // half. The safe-area inset is added back because setting a height
-        // replaces the navigator's own inset handling.
+        // Opaque canvas bar with the system hairline. Height is explicit so
+        // a 24 pt symbol plus a 12/16 label fit; the safe-area inset is added
+        // back because an explicit height replaces the navigator's own.
         tabBarStyle: {
-          backgroundColor: theme.surface,
-          borderTopWidth: 1,
+          backgroundColor: theme.bg,
+          borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: theme.border,
           height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
           paddingTop: TAB_BAR_VERTICAL_PADDING,
@@ -77,56 +98,15 @@ export default function TabLayout() {
         },
       }}
     >
-      {/* Tab order, LTR: [Home | Tapes | Search | Chat | Me] for talent,
-          [Projects | Discover | Chat | Me] for producer. RN
-          auto-flips the order in RTL with the layout direction so we don't
-          reverse manually here.
-
-          Nothing is ever unmounted to hide it — a hidden tab is hidden with
-          tabBarItemStyle.display so the route stays REGISTERED and every
-          persisted Notification.actionRoute keeps resolving. Phase 8 retires
-          the Applications tab from the talent's bar this way rather than by
-          renaming the file: production rows point at /(tabs)/applications,
-          and the screen is still reachable from the Home counter, from
-          notifications, and from role screens. */}
-
-      {/* ON-SET Phase 8: Home — the talent's landing screen. `app/index.tsx`
-          redirects talents here; producers keep landing on Me. */}
+      {/* Order = bar order (RN flips it under RTL). */}
       <Tabs.Screen
         name="hub"
         options={{
-          title: t('tabs.home'),
-          tabBarAccessibilityLabel: t('tabs.home'),
-          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={24} name="house" color={color} />
-          ),
-        }}
-      />
-      {/* ON-SET Phase 5: the self-tape studio gets its own tab. */}
-      <Tabs.Screen
-        name="tapes"
-        options={{
-          title: t('tabs.tapes'),
-          tabBarAccessibilityLabel: t('tabs.tapes'),
-          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={24} name="video.fill" color={color} />
-          ),
-        }}
-      />
-      {/* ON-SET Phase 7: the talent feed is now Search — role-fit ranking,
-          free text, filters, drafts. The ROUTE stays `explore` on purpose:
-          persisted Notification.actionRoute values point at /(tabs)/explore
-          and renaming the file would break every one of them. */}
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: t('tabs.search'),
-          tabBarAccessibilityLabel: t('tabs.search'),
-          tabBarItemStyle: isProducer ? { display: 'none' } : undefined,
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={24} name="magnifyingglass" color={color} />
+          title: t('tabs.today'),
+          tabBarAccessibilityLabel: t('tabs.today'),
+          tabBarItemStyle: talentOnly,
+          tabBarIcon: ({ color, focused }) => (
+            <IconSymbol size={TAB_ICON_SIZE} name={focused ? 'house.fill' : 'house'} color={color} />
           ),
         }}
       />
@@ -135,87 +115,92 @@ export default function TabLayout() {
         options={{
           title: t('tabs.projects'),
           tabBarAccessibilityLabel: t('tabs.projects'),
-          tabBarItemStyle: isProducer ? undefined : { display: 'none' },
-          tabBarIcon: ({ color }) => <IconSymbol size={24} name="film.fill" color={color} />,
+          tabBarItemStyle: producerOnly,
+          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="film.fill" color={color} />,
         }}
       />
-      {/* Talent Search Sprint: producer-only Discover tab. Hidden for talent
-          via tabBarItemStyle (kept registered so direct deep-links resolve). */}
+      {/* Talent "Roles". The ROUTE stays `explore`: stored notification
+          routes point at /(tabs)/explore. */}
+      <Tabs.Screen
+        name="explore"
+        options={{
+          title: t('tabs.roles'),
+          tabBarAccessibilityLabel: t('tabs.roles'),
+          tabBarItemStyle: talentOnly,
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={TAB_ICON_SIZE} name="magnifyingglass" color={color} />
+          ),
+        }}
+      />
+      {/* Producer "Talent" (talent search). Route stays `discover`. */}
       <Tabs.Screen
         name="discover"
         options={{
-          title: t('tabs.discover'),
-          tabBarAccessibilityLabel: t('tabs.discover'),
-          tabBarItemStyle: isProducer ? undefined : { display: 'none' },
+          title: t('tabs.talent'),
+          tabBarAccessibilityLabel: t('tabs.talent'),
+          tabBarItemStyle: producerOnly,
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={24} name="magnifyingglass" color={color} />
+            <IconSymbol size={TAB_ICON_SIZE} name="magnifyingglass" color={color} />
           ),
         }}
       />
-      {/* Applications: registered, never shown in the bar. Retired from the
-          talent's five tabs by Phase 8 (Home carries the counter that opens
-          it), and it was never a producer tab. Do NOT rename or delete this
-          file — stored notification routes point at it. */}
       <Tabs.Screen
         name="applications"
         options={{
-          title: t('tabs.applications'),
-          tabBarAccessibilityLabel: t('tabs.applications'),
-          tabBarItemStyle: { display: 'none' },
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={24} name="checkmark.seal.fill" color={color} />
-          ),
+          title: t('tabs.applicationsTab'),
+          tabBarAccessibilityLabel: t('tabs.applicationsTab'),
+          tabBarItemStyle: talentOnly,
+          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="folder.fill" color={color} />,
         }}
       />
-      {/* Bookings: registered, never shown in the bar. It was producer-only
-          (talents see BOOKED applications inline on Applications); production
-          round 1 retired it from the producer's bar too — bookings are
-          reached from the project's applicants, the applicant's "Open
-          booking" CTA, the chat offer card and notifications. Same pattern
-          as Applications above: do NOT delete or rename the file — stored
-          notification routes may point at /(tabs)/bookings, and
-          /bookings/[id] detail stays the canonical booking screen. */}
       <Tabs.Screen
         name="bookings"
         options={{
-          title: t('tabs.bookings'),
-          tabBarAccessibilityLabel: t('tabs.bookings'),
-          tabBarItemStyle: { display: 'none' },
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={24} name="calendar.badge.checkmark" color={color} />
-          ),
+          title: t('tabs.bookingsTab'),
+          tabBarAccessibilityLabel: t('tabs.bookingsTab'),
+          tabBarItemStyle: producerOnly,
+          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="calendar" color={color} />,
         }}
       />
-      {/* Sprint 6: Messages tab — visible to BOTH roles. Talent + producer
-          share the same inbox surface; rows are filtered server-side by
-          participant. Order: between content-tabs and Profile so the
-          icon sits where users instinctively expect a chat icon. */}
+      {/* Tapes: a segment of Applications in ON-SET 2. Registered, never
+          in the bar, so /(tabs)/tapes in stored routes still opens. */}
+      <Tabs.Screen
+        name="tapes"
+        options={{
+          title: t('tabs.tapes'),
+          tabBarAccessibilityLabel: t('tabs.tapes'),
+          tabBarItemStyle: never,
+          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="video.fill" color={color} />,
+        }}
+      />
       <Tabs.Screen
         name="messages"
         options={{
-          title: t('tabs.messages'),
-          tabBarAccessibilityLabel: t('tabs.messages'),
+          title: t('tabs.messagesTab'),
+          tabBarAccessibilityLabel: t('tabs.messagesTab'),
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={24} name="bubble.left.fill" color={color} />
+            <IconSymbol size={TAB_ICON_SIZE} name="bubble.left.fill" color={color} />
           ),
         }}
       />
       {/* Me lives at /me so a reload or deep link keeps you there — `/` is
-          the root gate (app/index.tsx), which sends a talent to Home. */}
+          the root gate (app/index.tsx). */}
       <Tabs.Screen
         name="me"
         options={{
-          title: t('tabs.profile'),
-          tabBarAccessibilityLabel: t('tabs.profile'),
-          tabBarIcon: ({ color }) => <IconSymbol size={24} name="person.fill" color={color} />,
+          title: isProducer ? t('tabs.account') : t('tabs.profileTab'),
+          tabBarAccessibilityLabel: isProducer ? t('tabs.account') : t('tabs.profileTab'),
+          tabBarIcon: ({ color }) => (
+            <IconSymbol size={TAB_ICON_SIZE} name="person.crop.circle.fill" color={color} />
+          ),
         }}
       />
       {/* Alias for Me (redirects); registered, never shown in the bar. */}
       <Tabs.Screen
         name="index"
         options={{
-          title: t('tabs.profile'),
-          tabBarItemStyle: { display: 'none' },
+          title: t('tabs.profileTab'),
+          tabBarItemStyle: never,
         }}
       />
     </Tabs>

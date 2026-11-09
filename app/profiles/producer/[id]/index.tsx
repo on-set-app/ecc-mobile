@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Image } from 'expo-image';
 import {
   ActivityIndicator,
   Pressable,
@@ -8,22 +9,21 @@ import {
   ScrollView,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  Avatar,
-  BackLink,
   Button,
-  RatingStars,
+  ListGroup,
+  ListRow,
+  NativeHeader,
   Stack,
-  Surface,
-  Tag,
   Text,
+  VerifiedMark,
+  pickInitials,
   useConfirmSheet,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { cityLabel } from '@/src/lib/location-labels';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
@@ -36,14 +36,17 @@ import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
-// Public producer profile screen — Phase 2 of the Credits/Productions refactor.
+// Public producer profile screen (T-09) — "is this producer legitimate?"
 // -----------------------------------------------------------------------------
-// Replaces the previous /profiles/producer/[id]/reviews destination.
-// Shows company identity + about + Productions panel (verified work history).
+// Native header with "…" (Report, Block) trailing. Content: logo, company
+// name with the verified check, one lead line; reputation as one sentence;
+// what ON-SET checked as an inset list with "paid on time" as a sentence
+// under it (never a hero metric); then Productions (verified work history).
 // =============================================================================
+
+const LOGO_SIZE = 72;
 
 type Load =
   | { status: 'loading' }
@@ -91,6 +94,7 @@ function ProducerPublicProfileScreen() {
   const companyName = load.status === 'ready' ? load.data.companyName : undefined;
   const openMenu = () => {
     confirmSheet.show({
+      presentation: 'menu',
       title: t('block.menuTitle'),
       cancelLabel: t('common.cancel'),
       actions: [
@@ -120,34 +124,28 @@ function ProducerPublicProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        <BackLink onPress={() => safeBack(router, '/(tabs)/explore')} />
-        {id ? (
-          <Pressable
-            onPress={openMenu}
-            accessibilityRole="button"
-            accessibilityLabel={t('block.moreA11y')}
-            style={{
-              minWidth: MIN_TOUCH_TARGET,
-              minHeight: MIN_TOUCH_TARGET,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <MoreIcon color={theme.text.secondary} />
-          </Pressable>
-        ) : null}
-      </View>
+      <NativeHeader
+        right={
+          id
+            ? () => (
+                <Pressable
+                  onPress={openMenu}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('block.moreA11y')}
+                  style={({ pressed }) => ({
+                    width: MIN_TOUCH_TARGET,
+                    height: MIN_TOUCH_TARGET,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: pressed ? 0.6 : 1,
+                  })}
+                >
+                  <MoreIcon size={22} color={theme.text.primary} />
+                </Pressable>
+              )
+            : undefined
+        }
+      />
 
       {id ? (
         <ReportSheet
@@ -163,7 +161,7 @@ function ProducerPublicProfileScreen() {
 
       {load.status === 'loading' ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       ) : load.status === 'error' ? (
         <View
@@ -171,11 +169,11 @@ function ProducerPublicProfileScreen() {
             flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[4],
           }}
         >
           <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {load.message}
             </Text>
             <Button
@@ -188,22 +186,23 @@ function ProducerPublicProfileScreen() {
         </View>
       ) : (
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[4],
+            paddingTop: space[4],
             paddingBottom: space[16],
           }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={theme.accent}
+              tintColor={theme.text.secondary}
             />
           }
         >
           <ProfileBody profile={load.data} lang={lang} />
         </ScrollView>
       )}
-      </SafeAreaView>
     </View>
   );
 }
@@ -218,96 +217,89 @@ function ProfileBody({
   lang: 'en' | 'ar';
 }) {
   const { t } = useTranslation();
+  const theme = useTheme(lang);
+
+  const lead = [
+    t(`profile.companyTypes.${profile.companyType}`, { defaultValue: profile.companyType }),
+    cityLabel(profile.city, lang),
+    t('profile.memberSince', { year: formatYear(profile.memberSince) }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <Stack gap={5}>
-      {/* Identity */}
-      <Stack gap={3} style={{ alignItems: 'center' }}>
-        <Avatar name={profile.companyName} size={120} />
-        <Stack gap={1} style={{ alignItems: 'center' }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: space[2],
-              flexWrap: 'wrap',
-              justifyContent: 'center',
-            }}
-          >
-            <Text variant="display" tone="primary" align="center">
+    <View style={{ gap: space[8] }}>
+      {/* Identity: logo, name + verified check, one lead line, and the
+          reputation as a sentence (hidden until the first rating lands). */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+        <View
+          style={{
+            width: LOGO_SIZE,
+            height: LOGO_SIZE,
+            borderRadius: radius.md,
+            overflow: 'hidden',
+            backgroundColor: theme.chip,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {profile.logoUrl ? (
+            <Image
+              source={{ uri: profile.logoUrl }}
+              style={{ width: '100%', height: '100%' }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              accessibilityLabel={profile.companyName}
+            />
+          ) : (
+            <Text variant="title3" tone="secondary">
+              {pickInitials(profile.companyName)}
+            </Text>
+          )}
+        </View>
+        <View style={{ flex: 1, gap: space[1] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <Text variant="title2" accessibilityRole="header" style={{ flexShrink: 1 }}>
               {profile.companyName}
             </Text>
-            {profile.verified ? (
-              <Tag
-                label={t('explore.verified', { defaultValue: 'Verified' })}
-                tone="success"
-                size="sm"
-              />
-            ) : null}
+            {profile.verified ? <VerifiedMark /> : null}
           </View>
-          {/* Reputation — hidden until the first rating lands (avg is
-              null at count 0). */}
+          <Text variant="subhead" tone="secondary">
+            {lead}
+          </Text>
           {profile.ratingCount > 0 && profile.ratingAvg !== null ? (
-            <RatingStars
-              value={profile.ratingAvg}
-              count={profile.ratingCount}
-              size="sm"
-            />
-          ) : null}
-          <Text variant="body" tone="secondary" align="center">
-            {[
-              cityLabel(profile.city, lang),
-              t('profile.memberSince', {
-                defaultValue: 'Member since {{year}}',
-                year: formatYear(profile.memberSince, lang),
-              }),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </Stack>
-      </Stack>
-
-      {/* About / company type */}
-      <Surface padding={4} radiusKey="lg" variant="outlined">
-        <Stack gap={2}>
-          <Text variant="label" tone="tertiary" weight="600">
-            {t('profile.about', { defaultValue: 'About' })}
-          </Text>
-          <Text variant="body" tone="primary">
-            {t(`profile.companyTypes.${profile.companyType}`, {
-              defaultValue: profile.companyType,
-            })}
-          </Text>
-          {profile.website ? (
-            <Text variant="body" tone="accent">
-              {profile.website}
+            <Text variant="footnote" tone="secondary">
+              {t('profile.ratedBy', {
+                avg: profile.ratingAvg.toFixed(1),
+                count: profile.ratingCount,
+              })}
             </Text>
           ) : null}
-        </Stack>
-      </Surface>
+        </View>
+      </View>
 
-      {/* What the platform checked (ON-SET Phase 6). Self-hides when there
-          is nothing verified to show. */}
+      {/* What the platform checked (ON-SET Phase 6), paid on time as the
+          sentence under it. */}
       <ProducerTrustCard profile={profile} lang={lang} audience="viewer" />
 
+      {profile.website ? (
+        <ListGroup>
+          <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
+        </ListGroup>
+      ) : null}
+
       {/* Productions — verified work history */}
-      <ProductionsPanel
-        productions={profile.productions}
-        total={profile.productionsTotal}
-      />
-    </Stack>
+      <ProductionsPanel productions={profile.productions} total={profile.productionsTotal} />
+    </View>
   );
 }
 
 // =============================================================================
 
-function formatYear(iso: string, lang: 'en' | 'ar'): string {
+/** The year alone ("Member since 2024"); digits stay Western in both locales. */
+function formatYear(iso: string): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
-    year: 'numeric',
-  });
+  return Number.isNaN(date.getTime()) ? iso : String(date.getFullYear());
 }
 
 export default withAuthRoute(ProducerPublicProfileScreen);

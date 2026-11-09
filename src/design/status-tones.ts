@@ -11,30 +11,24 @@ import type { TagTone } from './components/Tag';
 // -----------------------------------------------------------------------------
 // Every screen that renders an application / booking / tape-request status
 // inside a Tag must take its tone from here so the same lifecycle stage reads
-// identically everywhere. Canonical rules:
+// identically everywhere. ON-SET 2 allows three status tones (DESIGN.md
+// noise budget):
 //
-//   neutral  — initial / pending states (application SUBMITTED, WITHDRAWN)
-//              and terminal states self-withdrawn BY THE REQUESTER
-//              (booking + tape CANCELLED): nothing happened TO you, so no
-//              alarm color.
-//   accent   — in-progress / awaiting-response (SHORTLISTED, booking ISSUED,
-//              tape REQUESTED): the ball is in someone's court.
-//   success  — positive / completed outcomes (BOOKED, ACCEPTED, COMPLETED,
-//              tape SUBMITTED).
-//   danger   — terminal negative BY THE COUNTERPARTY (REJECTED, DECLINED —
-//              both booking and tape): the other party said no.
+//   neutral  — Sent, Seen, Not this time, Withdrawn, Cancelled, Declined,
+//              tape sent. "Not this time" is honest, not alarming: no red.
+//   accent   — the ball is in someone's court: Shortlisted, Tape requested,
+//              Offer.
+//   success  — Booked / accepted / completed.
 //
 // Relationship to booking-status.ts: that module's BookingTone is a COLOR-
-// TOKEN index (theme.booking.* — pending/active/completed/disputed) used by
-// screens that render bespoke tinted pills. This file is the canonical
-// mapping for Tag-based badges (BookingStatusBadge); prefer it for any new
-// status rendering.
+// TOKEN index (theme.booking.*) for calendar dots and timeline marks. This
+// file is the canonical mapping for Tag-based badges.
 // =============================================================================
 
 const APPLICATION_TONES: Record<ApplicationStatus, TagTone> = {
   SUBMITTED: 'neutral',
   SHORTLISTED: 'accent',
-  REJECTED: 'danger',
+  REJECTED: 'neutral',
   BOOKED: 'success',
   WITHDRAWN: 'neutral',
 };
@@ -42,15 +36,15 @@ const APPLICATION_TONES: Record<ApplicationStatus, TagTone> = {
 const BOOKING_TONES: Record<BookingStatus, TagTone> = {
   ISSUED: 'accent',
   ACCEPTED: 'success',
-  DECLINED: 'danger',
+  DECLINED: 'neutral',
   CANCELLED: 'neutral',
   COMPLETED: 'success',
 };
 
 const TAPE_TONES: Record<TapeRequestStatus, TagTone> = {
   REQUESTED: 'accent',
-  SUBMITTED: 'success',
-  DECLINED: 'danger',
+  SUBMITTED: 'neutral',
+  DECLINED: 'neutral',
   CANCELLED: 'neutral',
 };
 

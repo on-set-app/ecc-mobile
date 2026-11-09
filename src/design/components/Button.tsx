@@ -6,36 +6,41 @@ import {
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 
-import { motion, radius, space } from '../tokens';
+import { MIN_TOUCH_TARGET, motion, radius, size as controlSize, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
 // =============================================================================
-// Button — ON-SET CTA language.
+// Button — ON-SET 2.
 // -----------------------------------------------------------------------------
-//   primary     — theme.accent fill + white label (the one violet CTA)
-//   secondary   — surface fill + 1px theme.border outline
-//   ghost       — no fill, primary-ink label
-//   destructive — theme.danger fill + white label
-//   success     — success-morph ("Saved ✓"): successSoft fill + successInk label
-//   accentOutline — accentSoft fill + 1.5px accent border + accent label: a
-//                 HIGHLIGHTED secondary action (e.g. "Request self-tape") that
-//                 should stand out without competing with the one primary.
+//   primary     — Slate Amber fill + ink label. One per screen (DESIGN.md).
+//   secondary   — chip fill + ink label, no border.
+//   tinted      — accentSoft fill + accentText label: a highlighted secondary
+//                 action ("Request self-tape") that does not compete with the
+//                 primary. `accentOutline` is its v1 name.
+//   ghost       — text button: ink label, no fill, never underlined.
+//   destructive — danger fill + dangerContrast label.
+//   success     — success morph ("Saved"): successSoft fill + successInk.
 //
-// DISABLED is a state swap (theme.chip fill + tertiary label), NOT an
-// opacity fade — flat surfaces never go translucent.
+// Heights: sm 36 (hit area padded to 48), md 50, lg 52 (the one bottom
+// action). Label 17 semibold, 15 for sm. Radius 14 (concentric with 16 cards).
+// Disabled is a state swap (chip fill + tertiary label), never an opacity fade.
+// Press feedback starts on touch-down: scale 0.97 and the pressed fill.
 // =============================================================================
 
 type Variant =
   | 'primary'
   | 'secondary'
+  | 'tinted'
   | 'ghost'
   | 'destructive'
   | 'success'
+  /** @deprecated v1 name of `tinted`. */
   | 'accentOutline';
 type Size = 'sm' | 'md' | 'lg';
 
@@ -48,18 +53,17 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
   leadingIcon?: React.ReactNode;
 }
 
-// ON-SET CTA heights: 48–54 for the main sizes; sm stays compact for
-// inline/tertiary actions.
-const HEIGHTS: Record<Size, number> = { sm: 36, md: 48, lg: 54 };
-// A compact button still needs a 44 pt touch area (HIG): the extra is hit slop.
-const MIN_TOUCH = 44;
-const PADDING: Record<Size, number> = { sm: space[4], md: space[5], lg: space[6] };
+const HEIGHTS: Record<Size, number> = {
+  sm: controlSize.controlSm,
+  md: controlSize.control,
+  lg: controlSize.controlLg,
+};
+const PADDING: Record<Size, number> = { sm: space[4], md: space[5], lg: space[5] };
 
 interface ButtonPalette {
   bg: string;
+  pressedBg: string;
   ink: string;
-  borderWidth: number;
-  borderColor: string;
 }
 
 export function Button({
@@ -75,40 +79,37 @@ export function Button({
   ...rest
 }: Props) {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const pressed = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - pressed.value * 0.03 }],
-    opacity: 1 - pressed.value * 0.06,
+    transform: [{ scale: reduceMotion ? 1 : 1 - pressed.value * 0.03 }],
   }));
 
   const h = HEIGHTS[size];
   const px = PADDING[size];
+  const inactive = Boolean(disabled);
 
   const palette: ButtonPalette = (() => {
-    if (disabled) {
-      // State swap, not opacity: chip fill + tertiary ink (ghost keeps no fill).
-      return {
-        bg: variant === 'ghost' ? 'transparent' : theme.chip,
-        ink: theme.text.tertiary,
-        borderWidth: 0,
-        borderColor: 'transparent',
-      };
+    if (inactive) {
+      const bg = variant === 'ghost' ? 'transparent' : theme.chip;
+      return { bg, pressedBg: bg, ink: theme.text.tertiary };
     }
     switch (variant) {
       case 'destructive':
-        return { bg: theme.danger, ink: theme.accentContrast, borderWidth: 0, borderColor: 'transparent' };
+        return { bg: theme.danger, pressedBg: theme.danger, ink: theme.dangerContrast };
       case 'success':
-        return { bg: theme.successSoft, ink: theme.successInk, borderWidth: 0, borderColor: 'transparent' };
+        return { bg: theme.successSoft, pressedBg: theme.successSoft, ink: theme.successInk };
       case 'secondary':
-        return { bg: theme.surface, ink: theme.text.primary, borderWidth: 1, borderColor: theme.border };
+        return { bg: theme.chip, pressedBg: theme.pressedFill, ink: theme.text.primary };
+      case 'tinted':
       case 'accentOutline':
-        return { bg: theme.accentSoft, ink: theme.accent, borderWidth: 1.5, borderColor: theme.accent };
+        return { bg: theme.accentSoft, pressedBg: theme.accentSoft, ink: theme.accentText };
       case 'ghost':
-        return { bg: 'transparent', ink: theme.text.primary, borderWidth: 0, borderColor: 'transparent' };
+        return { bg: 'transparent', pressedBg: theme.pressedFill, ink: theme.text.primary };
       case 'primary':
       default:
-        return { bg: theme.accent, ink: theme.accentContrast, borderWidth: 0, borderColor: 'transparent' };
+        return { bg: theme.accent, pressedBg: theme.accentPressed, ink: theme.accentContrast };
     }
   })();
 
@@ -116,7 +117,7 @@ export function Button({
     <Animated.View style={[animatedStyle, fullWidth && { alignSelf: 'stretch' }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled: Boolean(disabled || loading) }}
+        accessibilityState={{ disabled: Boolean(disabled || loading), busy: loading }}
         disabled={disabled || loading}
         onPressIn={(e) => {
           pressed.value = withTiming(1, { duration: motion.duration.instant });
@@ -126,19 +127,18 @@ export function Button({
           pressed.value = withTiming(0, { duration: motion.duration.fast });
           onPressOut?.(e);
         }}
-        style={{
-          height: h,
+        style={({ pressed: isPressed }) => ({
+          minHeight: h,
           paddingHorizontal: px,
-          borderRadius: radius.md,
-          backgroundColor: palette.bg,
-          borderWidth: palette.borderWidth,
-          borderColor: palette.borderColor,
+          paddingVertical: space[2],
+          borderRadius: radius.button,
+          backgroundColor: isPressed ? palette.pressedBg : palette.bg,
           alignItems: 'center',
           justifyContent: 'center',
           flexDirection: 'row',
           gap: space[2],
-        }}
-        hitSlop={h < MIN_TOUCH ? (MIN_TOUCH - h) / 2 : undefined}
+        })}
+        hitSlop={h < MIN_TOUCH_TARGET ? (MIN_TOUCH_TARGET - h) / 2 : undefined}
         {...rest}
       >
         {loading ? (
@@ -146,17 +146,10 @@ export function Button({
         ) : (
           <>
             {leadingIcon ? <View>{leadingIcon}</View> : null}
-            {/* numberOfLines+adjustsFontSizeToFit so long labels (e.g. AR translations
-                of "Edit dates & location") shrink-to-fit instead of clipping when the
-                Button is constrained (half-width, side-by-side, etc.). flexShrink lets
-                the text node give space back to siblings instead of overflowing. */}
-            {/* compact prop collapses lineHeight to fontSize so the label
-                centers optically inside the button. Without compact,
-                Cairo's lineHeight (≥1.25× fontSize) leaves the glyph
-                floating above the visual middle. */}
+            {/* One line; long translations shrink slightly instead of
+                clipping when the button is constrained (half width). */}
             <Text
-              variant={size === 'lg' ? 'h3' : 'body'}
-              weight="600"
+              variant={size === 'sm' ? 'label' : 'headline'}
               compact
               numberOfLines={1}
               adjustsFontSizeToFit

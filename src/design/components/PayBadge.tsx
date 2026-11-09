@@ -2,19 +2,16 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { formatEgp, isPaidStatus, payDisplayOf } from '../../lib/pay-display';
-import { space } from '../tokens';
-import { useTheme } from '../theme';
+import { formatEgp, payDisplayOf } from '../../lib/pay-display';
 import { Text } from './Text';
 
 // =============================================================================
 // PayIcon / PayBadge (production round 1) — a role's pay at a glance.
 // -----------------------------------------------------------------------------
-// The banknote mark sits in the role's meta row beside location and dates.
-// Paid draws the note in the accent; anything else (UNPAID, legacy DEFERRED /
-// BARTER) draws it muted with a strike, so the two read apart without colour
-// too. Stroke-only, 1.8 weight — the same drawing language as
-// TapeCameraGlyph.
+// ON-SET 2: the fee is plain text in the role's meta line ("EGP 4,000 · 12–16
+// Dec"). No icon and no colour: fees are not a status (DESIGN.md noise
+// budget, "no green fees"). Unpaid roles say so in words. PayIcon stays
+// exported for the few places that still draw the note mark.
 // =============================================================================
 
 export function PayIcon({
@@ -41,7 +38,7 @@ export interface PayBadgeProps {
   readonly payStatus: string;
   readonly payAmountEgp: number | null;
   readonly lang: 'en' | 'ar';
-  /** caption for dense rows (cards), bodySm for the detail hero. */
+  /** footnote for dense rows (cards), subhead for the detail hero. */
   readonly size?: 'sm' | 'md';
 }
 
@@ -61,26 +58,10 @@ export function usePayLabel(payStatus: string, payAmountEgp: number | null, lang
 }
 
 export function PayBadge({ payStatus, payAmountEgp, lang, size = 'sm' }: PayBadgeProps) {
-  const theme = useTheme(lang);
-  const paid = isPaidStatus(payStatus);
   const { label, a11y } = usePayLabel(payStatus, payAmountEgp, lang);
   return (
-    <View
-      accessible
-      accessibilityLabel={a11y}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
-    >
-      <PayIcon
-        paid={paid}
-        color={paid ? theme.accent : theme.text.tertiary}
-        size={size === 'sm' ? 15 : 17}
-      />
-      <Text
-        variant={size === 'sm' ? 'caption' : 'bodySm'}
-        weight="600"
-        tone={paid ? 'accent' : 'secondary'}
-        numberOfLines={1}
-      >
+    <View accessible accessibilityLabel={a11y} style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Text variant={size === 'sm' ? 'footnote' : 'subhead'} tone="secondary" tabular numberOfLines={1}>
         {label}
       </Text>
     </View>

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,28 +9,29 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import {
-  BackLink,
+  Avatar,
   Button,
+  HeaderTextButton,
+  ListGroup,
+  NativeHeader,
   Stack,
-  Surface,
   Tag,
   Text,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { PayBadge } from '@/src/design/components/PayBadge';
 import { applicationStatusTone } from '@/src/design/status-tones';
-import { rangeSeparator } from '@/src/i18n/glyphs';
 import { useTheme } from '@/src/design/theme';
 import {
-  cairoFontByWeight,
-  color,
+  fontFamilyFor,
   MIN_TOUCH_TARGET,
   radius,
   space,
@@ -39,25 +41,25 @@ import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
 import { redactedFields } from '@/src/lib/redaction-notice';
-import { deadlineStateOf, hasShootEnded, visibleMatchTier } from '@/src/lib/discover-chips';
+import { hasShootEnded, visibleMatchTier } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { APPLICATION_ERROR_CODES } from '@/src/lib/application-error-codes';
 import { roleFitMismatches, talentFactsOf, type RoleFitMismatch } from '@/src/lib/role-fit';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { locationLabel } from '@/src/lib/location-labels';
-import { formatShootWindow } from '@/src/lib/shoot-window';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
-import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
+import { formatShootDates } from '@/src/screens/schedule/day-date';
+import { BookmarkButton, VerifiedMark } from '@/src/screens/search/RoleCard';
 import { RoleRequirements } from '@/src/screens/search/RoleRequirements';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
-import { numberRange } from '@/src/lib/bidi';
+import { isolate } from '@/src/lib/bidi';
+import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
 
 // =============================================================================
 // Talent role detail — Sprint 4.
@@ -317,8 +319,9 @@ function RoleDetailScreen() {
   if (load.status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <NativeHeader title="" />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </View>
     );
@@ -327,6 +330,7 @@ function RoleDetailScreen() {
   if (load.status === 'error') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <NativeHeader title="" />
         <View
           style={{
             flex: 1,
@@ -336,10 +340,10 @@ function RoleDetailScreen() {
           }}
         >
           <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary">
+            <Text variant="title3" tone="primary" align="center">
               {t('roles.errors.title')}
             </Text>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {load.message}
             </Text>
             <Button
@@ -359,7 +363,6 @@ function RoleDetailScreen() {
   const matchTier = visibleMatchTier(role.matchPct, {
     genderMismatch: mismatches.some((m) => m.kind === 'gender'),
   });
-  const deadline = deadlineStateOf(project.applyDeadline);
   // Q1 (T-18): the discovery endpoint's "open" filter is `closedAt: null`
   // and nothing else, so a call whose shoot finished in June is still
   // served in September — and used to be served with "Apply for this role"
@@ -369,225 +372,186 @@ function RoleDetailScreen() {
   const hasEnded = hasShootEnded(project.shootEnd);
   const isOpen = !hasEnded;
   const placeText = locationLabel(project.city, project.governorate, lang);
-  const shootText = formatShootWindow(project, lang, {
-    separator: rangeSeparator(lang),
-    daysCount: (count) => t('roles.shootDaysCount', { count }),
-  });
+  const shootText = formatShootDates(project, lang, (count) =>
+    t('roles.shootDaysCount', { count }),
+  );
+  // Lead with the answer: fee · dates · city, once, under the title.
+  // Each part is bidi-isolated so a Latin fee or date range never reorders
+  // the Arabic line around it.
+  const answer = [payLabel(role, lang, t), shootText, placeText]
+    .filter((part): part is string => Boolean(part))
+    .map(isolate)
+    .join(' · ');
 
   const footerStyle = {
-    paddingHorizontal: space[5],
+    paddingHorizontal: space[4],
     paddingTop: space[3],
     paddingBottom: space[3],
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.border,
     backgroundColor: theme.bg,
   } as const;
 
+  const openProducer = () =>
+    router.push({
+      pathname: '/profiles/producer/[id]',
+      params: { id: project.producer.id },
+    } as never);
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        <BackLink onPress={() => safeBack(router, '/(tabs)/explore')} />
-      </View>
+      {/* The title is the first line of content, so the bar carries only
+          Back and the bookmark (Save moved here from the footer). */}
+      <NativeHeader
+        title=""
+        right={() => (
+          <BookmarkButton
+            saved={role.savedByMe}
+            label={role.savedByMe ? t('search.saved.remove') : t('search.saved.add')}
+            onPress={() => void onToggleSave()}
+          />
+        )}
+      />
 
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          paddingHorizontal: space[5],
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
           paddingBottom: space[8],
+          gap: space[6],
         }}
       >
-        <Stack gap={5}>
-          {/* HERO — role title + project context */}
-          <Stack gap={3}>
-            {/* No uppercase/tracking: Arabic has no capitals and letterSpacing
-                breaks its joining. */}
-            <Text variant="label" tone="tertiary" weight="600">
-              {project.title}
+        {project.coverUrl ? (
+          <Image
+            source={{ uri: project.coverUrl }}
+            style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+        ) : null}
+
+        {/* Title, then project · producer ✓, then the answer line. */}
+        <Stack gap={2}>
+          <Text variant="title1" accessibilityRole="header" uiDirection>
+            {role.title}
+          </Text>
+          <Pressable
+            onPress={openProducer}
+            accessibilityRole="link"
+            accessibilityLabel={t('profile.openProducerProfile', {
+              defaultValue: 'View {{company}}',
+              company: project.producer.companyName,
+            })}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], alignSelf: 'flex-start' }}
+          >
+            <Text variant="subhead" tone="secondary" style={{ flexShrink: 1 }}>
+              {`${isolate(project.title)} · ${isolate(project.producer.companyName)}`}
             </Text>
-            <Text variant="display" tone="primary">
-              {role.title}
+            {project.producer.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
+          </Pressable>
+          <Text variant="callout" weight="600" tabular uiDirection>
+            {answer}
+          </Text>
+          {isOpen && matchTier !== 'NONE' ? (
+            <Text variant="subhead" weight="600" tone={matchTier === 'STRONG' ? 'accent' : 'secondary'}>
+              {matchTier === 'STRONG' ? t('search.match.strong') : t('search.match.good')}
             </Text>
-            <Text variant="caption" tone="secondary">
-              {[
-                t(`projects.role.categoryOptions.${role.category}`),
-                role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
-                role.ageMin && role.ageMax ? numberRange(role.ageMin, role.ageMax) : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
-            {/* Production round 1: where · when · pay, as one row. */}
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                columnGap: space[2],
-                rowGap: 2,
-              }}
-            >
-              <Text variant="bodySm" tone="secondary">
-                {shootText ? `${placeText} · ${shootText}` : placeText}
-              </Text>
-              <Text
-                variant="bodySm"
-                tone="tertiary"
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                ·
-              </Text>
-              <PayBadge
-                payStatus={role.payStatus}
-                payAmountEgp={role.payAmountEgp}
-                lang={lang}
-                size="md"
-              />
-            </View>
-          </Stack>
-
-          {/* Match + deadline chips. Chip order is the reading order of
-              the decision: is this for me, then how long have I got. */}
-          {matchTier !== 'NONE' || deadline?.urgent || deadline?.expired ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-              {matchTier === 'STRONG' ? (
-                <Tag label={t('search.match.strong')} tone="success" />
-              ) : matchTier === 'GOOD' ? (
-                <Tag label={t('search.match.good')} tone="accent" />
-              ) : null}
-              {deadline?.expired ? (
-                <Tag label={t('search.deadline.closing')} tone="warning" />
-              ) : deadline?.urgent ? (
-                <Tag
-                  label={t('search.deadline.daysLeft', { count: deadline.days })}
-                  tone="warning"
-                />
-              ) : null}
-            </View>
-          ) : null}
-
-          {/* Schedule check. Rendered only when the server actually ran one —
-              `conflict` is null for a caller with no talent profile, and a
-              chip there would be answering a question nobody asked. */}
-          {role.conflict ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-              <ConflictChip conflict={role.conflict} size="md" />
-            </View>
-          ) : null}
-
-          <Surface padding={5} radiusKey="lg" variant="outlined">
-            <Text variant="body" tone="primary">
-              {role.description}
-            </Text>
-          </Surface>
-
-          <RoleRequirements role={role} lang={lang} />
-
-          {/* Renders nothing when the platform has verified nothing about
-              this producer — an empty trust card reads as a finding. */}
-          {producer ? (
-            <ProducerTrustCard profile={producer} lang={lang} audience="viewer" />
           ) : null}
         </Stack>
+
+        <RoleRequirements
+          role={role}
+          lang={lang}
+          onOpenCalendar={() => router.push('/calendar')}
+        />
+
+        {role.description ? (
+          <Stack gap={2}>
+            <Text variant="headline" accessibilityRole="header">
+              {t('roles.detail.about')}
+            </Text>
+            <Text variant="body" uiDirection>
+              {role.description}
+            </Text>
+          </Stack>
+        ) : null}
+
+        {/* Who's casting: the name with its check, one line of trust, and
+            the full trust record one tap away on the producer profile. */}
+        <ListGroup
+          header={t('roles.detail.whosCasting')}
+          footer={producer?.paidOnTimePct != null ? t('roles.detail.paidOnTimeNote') : undefined}
+        >
+          <ProducerRow
+            name={project.producer.companyName}
+            verified={project.producer.verified}
+            profile={producer}
+            onPress={openProducer}
+          />
+        </ListGroup>
+
+        <Text variant="footnote" tone="secondary">
+          {t('roles.detail.addressNote')}
+        </Text>
       </ScrollView>
 
       {/* Bottom bar — docked in the layout, not floated over the scroll
-          view (QA: content showed through around the buttons). Three
-          branches:
-          1. Already applied → show status (no Apply CTA, can't re-apply)
-          2. Open + not applied → Apply CTA opens the sheet
-          3. Closed → nothing (the screen still renders for context) */}
-      {role.myApplicationStatus !== null ? (
-        <View style={footerStyle}>
-          <Surface padding={4} radiusKey="lg" variant="outlined">
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: space[3],
-              }}
-            >
-              <View style={{ flex: 1 }}>
-                <Text variant="caption" tone="tertiary" weight="600">
-                  {t('applications.alreadyAppliedLabel', {
-                    defaultValue: 'YOU APPLIED',
-                  })}
-                </Text>
-                <View style={{ height: 4 }} />
-                <View style={{ flexDirection: 'row' }}>
-                  <Tag
-                    label={t(`applications.status.${role.myApplicationStatus}`, {
-                      defaultValue: role.myApplicationStatus,
-                    })}
-                    tone={applicationStatusTone(role.myApplicationStatus)}
-                  />
-                </View>
-              </View>
-              {/* T-21 — withdraw is only offered while the application is
-                  still live and only when the list handed us its id. */}
-              {applicationId && WITHDRAWABLE_STATUSES.includes(role.myApplicationStatus) ? (
-                <Button
-                  label={t('applications.withdrawCta')}
-                  variant="ghost"
-                  size="md"
-                  disabled={withdrawing}
-                  onPress={onWithdraw}
-                />
-              ) : null}
+          view. Three branches:
+          1. Already applied → the status (no Apply, can't re-apply)
+          2. Ended → says what happened instead of a disabled Apply
+          3. Open + not applied → the one Apply button */}
+      <SafeAreaView edges={['bottom']} style={{ backgroundColor: theme.bg }}>
+        {role.myApplicationStatus !== null ? (
+          <View style={[footerStyle, { flexDirection: 'row', alignItems: 'center', gap: space[3] }]}>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              <Text variant="subhead" tone="secondary">
+                {t('applications.alreadyAppliedLabel', { defaultValue: 'You applied' })}
+              </Text>
+              <Tag
+                label={t(`applications.status.${role.myApplicationStatus}`, {
+                  defaultValue: role.myApplicationStatus,
+                })}
+                tone={applicationStatusTone(role.myApplicationStatus)}
+              />
             </View>
-          </Surface>
-        </View>
-      ) : hasEnded ? (
-        // Not a disabled Apply button: a greyed CTA invites tapping to find
-        // out why. The bar says what happened instead.
-        <View style={footerStyle}>
-          <Surface padding={4} radiusKey="lg" variant="outlined">
-            <Stack gap={1}>
-              <Text variant="body" tone="primary" weight="600">
-                {t('search.endedTitle')}
-              </Text>
-              <Text variant="caption" tone="secondary">
-                {t('search.endedBody')}
-              </Text>
-            </Stack>
-          </Surface>
-        </View>
-      ) : isOpen ? (
-        <View style={[footerStyle, { flexDirection: 'row', alignItems: 'center', gap: space[3] }]}>
-          {/* Save sits beside Apply, not inside a menu. "Not right now, but
-              don't lose it" is a real answer to a casting call, and burying
-              it makes the only visible answer "apply or leave". */}
-          <Button
-            label={
-              role.savedByMe ? t('search.saved.savedCta') : t('search.saved.saveCta')
-            }
-            variant="secondary"
-            size="lg"
-            disabled={saving}
-            onPress={() => void onToggleSave()}
-          />
-          <View style={{ flex: 1 }}>
+            {/* T-21 — withdraw is only offered while the application is
+                still live and only when the list handed us its id. */}
+            {applicationId && WITHDRAWABLE_STATUSES.includes(role.myApplicationStatus) ? (
+              <Button
+                label={t('roles.detail.withdraw')}
+                variant="ghost"
+                size="sm"
+                disabled={withdrawing}
+                onPress={onWithdraw}
+              />
+            ) : null}
+          </View>
+        ) : hasEnded ? (
+          <View style={[footerStyle, { gap: space[1] }]}>
+            <Text variant="headline">{t('search.endedTitle')}</Text>
+            <Text variant="footnote" tone="secondary">
+              {t('search.endedBody')}
+            </Text>
+          </View>
+        ) : isOpen ? (
+          <View style={[footerStyle, { gap: space[2] }]}>
             <Button
-              label={t('applications.applyCta')}
+              label={t('roles.detail.apply')}
               variant="primary"
               size="lg"
               fullWidth
               onPress={onApplyPressed}
             />
+            <Text variant="footnote" tone="secondary" align="center">
+              {t('roles.detail.freeToApply')}
+            </Text>
           </View>
-        </View>
-      ) : null}
+        ) : null}
+      </SafeAreaView>
 
-      {/* Apply sheet — modal with optional cover note */}
       <ApplySheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
@@ -596,14 +560,103 @@ function RoleDetailScreen() {
         submitting={submitting}
         onSubmit={onSubmit}
         conflict={role.conflict}
+        context={`${role.title} · ${project.title}`}
       />
-      </SafeAreaView>
     </View>
   );
 }
 
+/** The fee as text the producer wrote, or the localised pay status. */
+function payLabel(
+  role: DiscoverRoleView,
+  lang: 'en' | 'ar',
+  t: (key: string) => string,
+): string {
+  const pay = payDisplayOf(role.payStatus, role.payAmountEgp);
+  return pay.kind === 'amount'
+    ? formatEgp(pay.amountEgp, lang)
+    : t(`projects.role.payStatus.${pay.status}`);
+}
+
+/** Who's casting: avatar, name + verified check, one trust line, chevron. */
+function ProducerRow({
+  name,
+  verified,
+  profile,
+  onPress,
+}: {
+  name: string;
+  verified: boolean;
+  profile: ProducerPublicProfile | null;
+  onPress: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme();
+  // Counts go into a sentence: "4.8 · 96% paid on time".
+  const trust = profile
+    ? [
+        profile.ratingAvg !== null && profile.ratingCount > 0
+          ? t('roles.detail.rating', { rating: profile.ratingAvg.toFixed(1), count: profile.ratingCount })
+          : null,
+        profile.paidOnTimePct !== null
+          ? t('roles.detail.paidOnTime', { pct: profile.paidOnTimePct })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[name, verified ? t('explore.verified') : null, trust].filter(Boolean).join(', ')}
+      style={({ pressed }) => ({
+        minHeight: MIN_TOUCH_TARGET,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        paddingHorizontal: space[4],
+        paddingVertical: space[3],
+        backgroundColor: pressed ? theme.pressedFill : 'transparent',
+      })}
+    >
+      <Avatar name={name} photoUrl={profile?.logoUrl ?? undefined} size={40} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+          <Text variant="rowTitle" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {name}
+          </Text>
+          {verified ? <VerifiedMark label={t('explore.verified')} /> : null}
+        </View>
+        <Text variant="subhead" tone="secondary" tabular>
+          {trust || (verified ? t('roles.detail.verifiedProducer') : t('roles.detail.notVerified'))}
+        </Text>
+      </View>
+      {/* Same chevron as ListRow: one stroke, tertiary, mirrored in RTL. */}
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={lang === 'ar' ? { transform: [{ scaleX: -1 }] } : undefined}
+      >
+        <Svg width={8} height={14} viewBox="0 0 8 14">
+          <Path
+            d="M1 1l6 6-6 6"
+            stroke={theme.text.tertiary}
+            strokeWidth={2}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      </View>
+    </Pressable>
+  );
+}
+
 // =============================================================================
-// ApplySheet — bottom-anchored modal, flat ON-SET sheet, optional cover note.
+// ApplySheet — the high-stakes commit sheet (T-07): Cancel leading, the title,
+// one big footer button. The role it is for sits under the title once.
 // =============================================================================
 function ApplySheet({
   visible,
@@ -613,6 +666,7 @@ function ApplySheet({
   submitting,
   onSubmit,
   conflict,
+  context,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -621,6 +675,7 @@ function ApplySheet({
   submitting: boolean;
   onSubmit: () => void;
   conflict: ConflictInfo | null;
+  context: string;
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -633,134 +688,113 @@ function ApplySheet({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      {/* Keyboard handling: the avoider wraps the WHOLE modal viewport
-          so the bottom-anchored sheet rises with the keyboard instead
-          of sitting behind it. The inner ScrollView with
-          `keyboardShouldPersistTaps="handled"` lets the user keep
-          typing while seeing the field above the keyboard, and
-          auto-scrolls the focused input into view. */}
+      {/* The avoider wraps the whole modal viewport so the bottom-anchored
+          sheet rises with the keyboard instead of sitting behind it. */}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
         <Pressable
           onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
           style={{
             flex: 1,
             justifyContent: 'flex-end',
-            backgroundColor: color.scrim.strong,
+            backgroundColor: theme.scrimSheet,
           }}
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            style={{ backgroundColor: 'transparent' }}
+            accessible={false}
+            style={{
+              backgroundColor: theme.surface,
+              borderTopLeftRadius: radius.xl,
+              borderTopRightRadius: radius.xl,
+              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+            }}
           >
             <View
               style={{
-                backgroundColor: theme.surface,
-                borderTopLeftRadius: radius.lg,
-                borderTopRightRadius: radius.lg,
-                paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
+                alignSelf: 'center',
+                width: 36,
+                height: 5,
+                borderRadius: radius.pill,
+                backgroundColor: theme.borderControl,
+                marginTop: space[2],
               }}
-            >
-              {/* Grabber */}
-              <View
-                style={{
-                  alignSelf: 'center',
-                  width: 36,
-                  height: 4,
-                  borderRadius: radius.pill,
-                  backgroundColor: theme.border,
-                  marginTop: space[2],
-                }}
-              />
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{
-                  paddingHorizontal: space[5],
-                  paddingTop: space[4],
-                }}
-                showsVerticalScrollIndicator={false}
-              >
-                <Stack gap={4}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    {/* Equal flex on both sides keeps the title centred
-                        whatever the Cancel label's width. */}
-                    <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                      <Pressable
-                        onPress={onClose}
-                        accessibilityRole="button"
-                        style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-                      >
-                        <Text variant="label" tone="secondary">
-                          {t('common.cancel')}
-                        </Text>
-                      </Pressable>
-                    </View>
-                    <Text variant="label" tone="primary" weight="600" align="center">
-                      {t('applications.applyTitle')}
-                    </Text>
-                    <View style={{ flex: 1 }} />
-                  </View>
-                  <Text variant="body" tone="secondary">
-                    {t('applications.applySubtitle')}
-                  </Text>
-                  {/* The clash is shown here, one step before the commit,
-                      rather than as a second dialog on top of this one. The
-                      Apply button below stays enabled: this warns, never
-                      blocks. */}
-                  <ConflictNotice conflict={conflict} />
-                  <View style={{ gap: space[2] }}>
-                    <Text variant="label" tone="secondary">
-                      {t('applications.noteLabel')}
-                    </Text>
-                    <TextInput
-                      multiline
-                      value={note}
-                      onChangeText={(v) => onNoteChange(v.slice(0, NOTE_MAX))}
-                      placeholder={t('applications.notePlaceholder')}
-                      placeholderTextColor={theme.text.tertiary}
-                      textAlignVertical="top"
-                      style={{
-                        minHeight: 100,
-                        backgroundColor: theme.surface,
-                        borderRadius: radius.md,
-                        borderWidth: 1,
-                        borderColor: theme.border,
-                        paddingHorizontal: space[4],
-                        paddingVertical: space[3],
-                        fontFamily: cairoFontByWeight['400'],
-                        fontSize: typography.scale.body.size,
-                        lineHeight: typography.scale.body.lineHeight,
-                        color: theme.text.primary,
-                      }}
-                    />
-                    <Text variant="caption" tone="tertiary" align="end">
-                      {note.length}/{NOTE_MAX}
-                    </Text>
-                  </View>
-                  <Button
-                    label={
-                      submitting
-                        ? t('applications.submitting')
-                        : t('applications.submitCta')
-                    }
-                    variant="primary"
-                    size="lg"
-                    fullWidth
-                    loading={submitting}
-                    disabled={submitting}
-                    onPress={onSubmit}
-                  />
-                </Stack>
-              </ScrollView>
+            />
+            {/* Equal flex on both sides keeps the title centred whatever
+                the Cancel label's width. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[3] }}>
+              <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                <HeaderTextButton label={t('common.cancel')} onPress={onClose} />
+              </View>
+              <Text variant="headline" align="center" accessibilityRole="header">
+                {t('applications.applyTitle')}
+              </Text>
+              <View style={{ flex: 1 }} />
             </View>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingHorizontal: space[4], paddingBottom: space[2] }}
+              showsVerticalScrollIndicator={false}
+            >
+              <Stack gap={4}>
+                <Text variant="subhead" tone="secondary" align="center" numberOfLines={1}>
+                  {context}
+                </Text>
+                {/* The clash is shown here, one step before the commit, rather
+                    than as a second dialog. Send stays enabled: this warns,
+                    never blocks. */}
+                <ConflictNotice conflict={conflict} />
+                <Stack gap={2}>
+                  <Text variant="subhead" tone="secondary">
+                    {t('roles.apply.noteLabel')}
+                  </Text>
+                  <TextInput
+                    multiline
+                    value={note}
+                    onChangeText={(v) => onNoteChange(v.slice(0, NOTE_MAX))}
+                    placeholder={t('applications.notePlaceholder')}
+                    placeholderTextColor={theme.text.tertiary}
+                    textAlignVertical="top"
+                    accessibilityLabel={t('roles.apply.noteLabel')}
+                    style={{
+                      minHeight: 112,
+                      backgroundColor: theme.surface,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: theme.borderControl,
+                      paddingHorizontal: space[4],
+                      paddingVertical: space[3],
+                      fontFamily: fontFamilyFor(lang),
+                      fontSize: typography.scale.callout.size,
+                      lineHeight: typography.scale.callout.lineHeight,
+                      textAlign: lang === 'ar' ? 'right' : 'left',
+                      color: theme.text.primary,
+                    }}
+                  />
+                  <View style={{ flexDirection: 'row', gap: space[3] }}>
+                    <Text variant="footnote" tone="secondary" style={{ flex: 1 }}>
+                      {t('roles.apply.noteHint')}
+                    </Text>
+                    <Text variant="footnote" tone="secondary" tabular>
+                      {`${note.length} / ${NOTE_MAX}`}
+                    </Text>
+                  </View>
+                </Stack>
+                <Button
+                  label={submitting ? t('applications.submitting') : t('roles.apply.send')}
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  loading={submitting}
+                  disabled={submitting}
+                  onPress={onSubmit}
+                />
+              </Stack>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </KeyboardAvoidingView>

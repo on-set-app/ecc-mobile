@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/src/design/components';
-import { radius } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { formatDuration, PlayGlyph } from '@/src/screens/talent-profile/MediaGallery';
 
 // =============================================================================
@@ -21,7 +21,6 @@ import { formatDuration, PlayGlyph } from '@/src/screens/talent-profile/MediaGal
 const PLAYER_WIDTH = 240;
 const PLAYER_ASPECT = 3 / 4;
 const PLAYER_HEIGHT = PLAYER_WIDTH / PLAYER_ASPECT;
-const POSTER_BACKGROUND = '#000000';
 
 interface Props {
   readonly videoUrl: string;
@@ -63,7 +62,7 @@ export function TapeInlinePlayer({
         height: PLAYER_HEIGHT,
         borderRadius: radius.md,
         overflow: 'hidden',
-        backgroundColor: POSTER_BACKGROUND,
+        backgroundColor: color.slateInk,
       }}
     >
       {playing ? (
@@ -89,14 +88,16 @@ export function TapeInlinePlayer({
               pointerEvents="none"
               style={{
                 position: 'absolute',
-                bottom: 6,
-                end: 6,
-                paddingHorizontal: 6,
+                bottom: space[2],
+                end: space[2],
+                paddingHorizontal: space[2],
+                paddingVertical: 1,
                 borderRadius: radius.pill,
-                backgroundColor: 'rgba(0,0,0,0.6)',
+                backgroundColor: color.scrim.overlay,
               }}
             >
-              <Text variant="caption" compact style={{ color: '#FFFFFF' }}>
+              {/* Timecode: slate data, set in the mono slate style. */}
+              <Text variant="slate" compact style={{ color: color.onMedia.primary }}>
                 {formatDuration(durationMs)}
               </Text>
             </View>

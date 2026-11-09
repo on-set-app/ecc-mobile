@@ -26,7 +26,8 @@ function KnownPayLine({ pay }: { pay: OfferPay }) {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const { label } = usePayLabel(pay.payStatus, pay.payAmountEgp, lang);
   return (
-    <Text variant="body" tone="primary" weight="600">
+    // Fees are plain text (DESIGN.md noise budget), set as UI text.
+    <Text variant="callout" tone="primary" tabular>
       {t('bookings.offerPay', { pay: label })}
     </Text>
   );

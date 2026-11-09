@@ -1,0 +1,64 @@
+import { formatDateRange, formatDay, formatDayYear, formatTime, joinList } from './date-format';
+
+const NOW = new Date(2026, 10, 9); // 9 Nov 2026
+// Removes the bidi isolates (LRI U+2066, FSI U+2068, PDI U+2069).
+const strip = (s: string) => s.replace(/[\u2066\u2068\u2069]/g, '');
+
+describe('date-format', () => {
+  test('formatDay writes day and short month', () => {
+    expect(formatDay(new Date(2026, 11, 7), 'en')).toBe('7 Dec');
+  });
+
+  test('formatDayYear adds the year only outside the current year', () => {
+    expect(formatDayYear(new Date(2026, 11, 7), 'en', NOW)).toBe('7 Dec');
+    expect(formatDayYear(new Date(2027, 0, 20), 'en', NOW)).toBe('20 Jan 2027');
+  });
+
+  test('a range inside one month shares the month', () => {
+    expect(strip(formatDateRange(new Date(2026, 11, 7), new Date(2026, 11, 15), 'en', NOW))).toBe('7–15 Dec');
+  });
+
+  test('a range across months in this year uses a spaced dash', () => {
+    expect(strip(formatDateRange(new Date(2026, 10, 16), new Date(2026, 11, 2), 'en', NOW))).toBe('16 Nov – 2 Dec');
+  });
+
+  test('a range across years names both years', () => {
+    expect(strip(formatDateRange(new Date(2026, 11, 16), new Date(2027, 0, 20), 'en', NOW))).toBe(
+      '16 Dec 2026 – 20 Jan 2027',
+    );
+  });
+
+  test('a one-day range is one date; a missing end is the start', () => {
+    expect(strip(formatDateRange(new Date(2026, 11, 7), new Date(2026, 11, 7), 'en', NOW))).toBe('7 Dec');
+    expect(strip(formatDateRange(new Date(2026, 11, 7), null, 'en', NOW))).toBe('7 Dec');
+  });
+
+  test('ranges are isolated so they keep their order inside Arabic text', () => {
+    const r = formatDateRange(new Date(2026, 11, 7), new Date(2026, 11, 15), 'ar', NOW);
+    expect(r.startsWith('\u2068')).toBe(true);
+    expect(r.endsWith('\u2069')).toBe(true);
+    // The day pair is LTR-isolated so it never flips to "15–7"; Western
+    // digits in Arabic (intl-locale policy).
+    expect(r).toContain('\u20667–15\u2069');
+  });
+
+  test('times are 12-hour in both languages', () => {
+    const t = new Date(2026, 10, 9, 15, 36);
+    expect(formatTime(t, 'en').toLowerCase()).toMatch(/^3:36\s?pm$/);
+    expect(formatTime(t, 'ar')).toMatch(/3:36/);
+  });
+
+  test('joinList uses the Arabic comma in Arabic', () => {
+    expect(joinList(['a', 'b'], 'en')).toBe('a, b');
+    expect(joinList(['أ', 'ب'], 'ar')).toBe('أ، ب');
+  });
+});
+
+describe('date-format bidi', () => {
+  test('each end of a cross-year range is isolated so Arabic never scrambles it', () => {
+    const r = formatDateRange(new Date(2026, 11, 16), new Date(2027, 0, 20), 'ar', new Date(2026, 10, 9));
+    // outer isolate + one isolate per side
+    expect(r.split('\u2068').length - 1).toBe(3);
+    expect(r).toMatch(/\u2069 – \u2068/);
+  });
+});

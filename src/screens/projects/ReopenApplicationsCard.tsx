@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Button, DateField, Stack, Surface, Text, useToast } from '@/src/design/components';
-import { space } from '@/src/design/tokens';
+import { Button, DateField, Stack, Text, useToast } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
+import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { reopenApplications } from '@/src/lib/project-client';
 import type { ProjectView } from '@/src/shared/dto/project';
@@ -35,6 +36,7 @@ export function ReopenApplicationsCard({
   onReopened,
 }: ReopenApplicationsCardProps) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const toast = useToast();
   const [deadline, setDeadline] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -62,18 +64,13 @@ export function ReopenApplicationsCard({
     }
   };
 
+  // A box because the producer acts on it (DESIGN.md): headline, one
+  // sentence, the date and the action. No eyebrow above the heading.
   return (
-    <Surface padding={4} radiusKey="md" variant="outlined">
+    <View style={{ backgroundColor: theme.surface, borderRadius: radius.lg, padding: space[4] }}>
       <Stack gap={3}>
-        <Text
-          variant="caption"
-          tone="accent"
-          weight="600"
-          style={{ letterSpacing: 0.6 }}
-        >
-          {t('projects.reopen.label').toUpperCase()}
-        </Text>
-        <Text variant="body" tone="primary">
+        <Text variant="headline">{t('projects.reopen.label')}</Text>
+        <Text variant="callout" tone="secondary">
           {t('projects.reopen.body', { count: autoClosed.length })}
         </Text>
         <DateField
@@ -96,10 +93,11 @@ export function ReopenApplicationsCard({
             // sweep, so the server rejects it anyway — better to make that
             // unreachable than to explain it after the fact.
             disabled={!deadline || submitting}
+            loading={submitting}
             onPress={() => void onSubmit()}
           />
         </View>
       </Stack>
-    </Surface>
+    </View>
   );
 }

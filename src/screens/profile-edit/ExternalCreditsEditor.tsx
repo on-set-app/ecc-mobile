@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Input, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { addExternalCredit, deleteExternalCredit } from '@/src/lib/talent-client';
 import { formatZodIssue } from '@/src/lib/zod-i18n';
@@ -152,7 +152,7 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
 
   return (
     <Stack gap={4}>
-      <Text variant="caption" tone="tertiary">
+      <Text variant="footnote" tone="secondary">
         {t('profile.external.subEdit')}
       </Text>
 
@@ -172,35 +172,31 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
               flexDirection: 'row',
               alignItems: 'center',
               gap: space[3],
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: theme.border,
-              paddingVertical: space[3],
-              paddingHorizontal: space[4],
+              minHeight: size.row,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: theme.border,
             }}
           >
-            <View style={{ flex: 1 }}>
-              <Text variant="body" tone="primary" weight="600">
-                {credit.title}
-              </Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="rowTitle">{credit.title}</Text>
               {meta.length > 0 ? (
-                <Text variant="caption" tone="secondary" style={{ marginTop: 2 }}>
+                <Text variant="subhead" tone="secondary">
                   {meta}
                 </Text>
               ) : null}
             </View>
             <Pressable
               onPress={() => onDeletePress(credit)}
-              hitSlop={8}
               disabled={deletingId !== null}
               accessibilityRole="button"
               accessibilityLabel={t('profile.external.delete')}
+              style={({ pressed }) => ({
+                minHeight: MIN_TOUCH_TARGET,
+                justifyContent: 'center',
+                opacity: pressed || deletingId === credit.id ? 0.5 : 1,
+              })}
             >
-              <Text
-                variant="caption"
-                weight="600"
-                style={{ color: theme.danger, opacity: deletingId === credit.id ? 0.5 : 1 }}
-              >
+              <Text variant="label" tone="danger">
                 {t('profile.external.delete')}
               </Text>
             </Pressable>
@@ -278,23 +274,13 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
           </View>
         </Stack>
       ) : (
-        <Pressable
+        <Button
+          label={t('profile.external.add')}
+          variant="tinted"
+          size="md"
+          fullWidth
           onPress={onAddPress}
-          accessibilityRole="button"
-          accessibilityLabel={t('profile.external.add')}
-          style={{
-            borderRadius: radius.md,
-            borderWidth: 1,
-            borderStyle: 'dashed',
-            borderColor: theme.border,
-            paddingVertical: space[3],
-            alignItems: 'center',
-          }}
-        >
-          <Text variant="label" weight="600" style={{ color: theme.accent }}>
-            {t('profile.external.add')}
-          </Text>
-        </Pressable>
+        />
       )}
     </Stack>
   );

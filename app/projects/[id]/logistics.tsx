@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -10,10 +10,11 @@ import {
   DateRangeField,
   Input,
   KeyboardAvoider,
-  ProgressBar,
+  ListGroup,
+  ListRow,
+  NativeHeader,
   Segment,
   Stack,
-  Surface,
   Text,
   useToast,
 } from '@/src/design/components';
@@ -42,7 +43,8 @@ import {
   type PickedLocation,
 } from '@/src/screens/location/LocationPickerModal';
 import { LocationPreview } from '@/src/screens/location/LocationPreview';
-import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
+import { WizardSteps } from '@/src/screens/projects/WizardSteps';
+import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { UpdateProjectInput } from '@/src/shared/dto/project';
 import { ShootModes, type ShootMode } from '@/src/shared/enums';
@@ -60,8 +62,6 @@ import type { EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 // Cross-state validation against the DB shootStart/shootEnd is enforced by
 // the backend (409 PROJECT_NOT_EDITABLE) and surfaced in the bottom band.
 // =============================================================================
-
-const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
 type Load =
   | { status: 'loading' }
@@ -215,40 +215,33 @@ function LogisticsScreen() {
     }
   };
 
-  if (load.status === 'loading') {
+  const navTitle = isEditMode
+    ? t('projects.overview.editSchedule')
+    : t('projects.navTitles.logistics');
+
+  if (load.status !== 'ready') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
-        </View>
-      </View>
-    );
-  }
-  if (load.status === 'error') {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-          }}
-        >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary">
-              {t('projects.errors.title')}
-            </Text>
-            <Text variant="body" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="md"
-              onPress={() => safeBack(router, '/(tabs)/projects')}
-            />
-          </Stack>
+        <NativeHeader title={navTitle} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
+          {load.status === 'loading' ? (
+            <ActivityIndicator color={theme.text.secondary} />
+          ) : (
+            <Stack gap={3} style={{ alignItems: 'center' }}>
+              <Text variant="title3" align="center">
+                {t('projects.errors.title')}
+              </Text>
+              <Text variant="callout" tone="secondary" align="center">
+                {load.message}
+              </Text>
+              <Button
+                label={t('common.back')}
+                variant="secondary"
+                size="md"
+                onPress={() => safeBack(router, '/(tabs)/projects')}
+              />
+            </Stack>
+          )}
         </View>
       </View>
     );
@@ -290,211 +283,132 @@ function LogisticsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          {/* Cancel (not back) — abandons this wizard step, so the visible
-              label and the a11y label both say Cancel. */}
-          <Pressable
-            onPress={() =>
-              safeBack(router, isEditMode ? `/projects/${id}` : '/(tabs)/projects')
-            }
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.cancel')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.cancel')}
-            </Text>
-          </Pressable>
-          {isEditMode ? null : (
-            <Text variant="caption" tone="tertiary">
-              {t('projects.new.stepLabel', { current: 2, total: STEPS_TOTAL })}
-            </Text>
-          )}
-        </View>
-        {isEditMode ? null : <ProgressBar value={2} max={STEPS_TOTAL} />}
-      </View>
+      {/* Step 2 of the composer, or the live call's schedule editor. Either
+          way the producer came forward from somewhere: native Back leading,
+          never Back and Cancel together. */}
+      <NativeHeader title={navTitle} />
 
       <KeyboardAvoider>
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             flexGrow: 1,
-            paddingHorizontal: space[5],
-            paddingTop: space[6],
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
             paddingBottom: space[8],
+            gap: space[8],
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <Stack gap={6}>
-            <Stack gap={2}>
-              <Text variant="display" tone="primary">
-                {t('projects.logistics.title')}
-              </Text>
-              <Text variant="body" tone="secondary">
-                {t('projects.logistics.subtitle')}
-              </Text>
-            </Stack>
+          {isEditMode ? null : <WizardSteps current={PROJECT_WIZARD_STEPS.LOGISTICS} />}
 
-            {/* Dates section — single DateRangeField replaces the old pair of
-                free-text YYYY-MM-DD inputs. The picker enforces valid format,
-                start <= end, and emits ISO datetime directly. */}
-            <Stack gap={3}>
-              <Text
-                variant="caption"
-                tone="tertiary"
-                weight="600"
-                style={{ letterSpacing: 0.6 }}
-              >
-                {t('projects.logistics.datesHeader').toUpperCase()}
-              </Text>
-              {/* Decision 3: Continuous (every day start..end) or Separate
-                  days (an explicit list). Flipping carries the selection
-                  over — see switchShootMode. */}
-              <Segment<ShootMode>
-                value={form.schedule.mode}
-                onChange={onModeChange}
-                options={[
-                  { value: ShootModes.Range, label: t('projects.logistics.modeContinuous') },
-                  { value: ShootModes.Days, label: t('projects.logistics.modeSeparate') },
-                ]}
-              />
-              {form.schedule.mode === ShootModes.Days ? (
-                <MultiDateField
-                  label={t('projects.logistics.shootDaysLabel')}
-                  days={form.schedule.shootDays}
-                  onChange={(days) =>
-                    setForm((p) => ({ ...p, schedule: { ...p.schedule, shootDays: days } }))
-                  }
-                  minDate={new Date()}
-                  helper={t('projects.logistics.shootDaysHint')}
-                />
-              ) : (
-                <DateRangeField
-                  label={t('projects.logistics.shootRangeLabel', {
-                    defaultValue: 'Shoot dates',
-                  })}
-                  start={form.schedule.shootStart}
-                  end={form.schedule.shootEnd}
-                  onChange={({ start, end }) =>
-                    setForm((p) => ({
-                      ...p,
-                      schedule: { ...p.schedule, shootStart: start, shootEnd: end },
-                    }))
-                  }
-                  placeholder={t('common.pickRange')}
-                  helper={t('projects.logistics.datesHint')}
-                  // Past days used to be pickable and then failed at Save.
-                  minDate={new Date()}
-                />
-              )}
-              {/* ON-SET Phase 7. Optional on purpose: a producer who does
-                  not know when they will stop reading applications should
-                  not be forced to invent a date. Bounded above by
-                  shootStart — applications closing after the shoot has
-                  begun is not a state anyone wants. The past-date check
-                  runs at submit, not here, so a draft can sit for weeks
-                  without the form fighting the producer over a stale date. */}
-              <DateField
-                label={t('projects.logistics.applyDeadlineLabel')}
-                helper={t('projects.logistics.applyDeadlineHint')}
-                value={form.applyDeadline}
-                onChange={(iso) => setForm((p) => ({ ...p, applyDeadline: iso }))}
+          {/* Shoot days — Continuous (every day start..end) or Separate days
+              (an explicit list). Flipping carries the selection over — see
+              switchShootMode. The pickers enforce valid dates. */}
+          <Stack gap={3}>
+            <SectionTitle label={t('projects.logistics.datesHeader')} />
+            <Segment<ShootMode>
+              value={form.schedule.mode}
+              onChange={onModeChange}
+              options={[
+                { value: ShootModes.Range, label: t('projects.logistics.modeContinuous') },
+                { value: ShootModes.Days, label: t('projects.logistics.modeSeparate') },
+              ]}
+            />
+            {form.schedule.mode === ShootModes.Days ? (
+              <MultiDateField
+                accessibilityLabel={t('projects.logistics.shootDaysLabel')}
+                days={form.schedule.shootDays}
+                onChange={(days) =>
+                  setForm((p) => ({ ...p, schedule: { ...p.schedule, shootDays: days } }))
+                }
                 minDate={new Date()}
-                maxDate={deadlineMax ? new Date(deadlineMax) : undefined}
-                placeholder={t('common.pickDate')}
+                helper={t('projects.logistics.shootDaysHint')}
               />
-            </Stack>
+            ) : (
+              <DateRangeField
+                accessibilityLabel={t('projects.logistics.shootRangeLabel')}
+                start={form.schedule.shootStart}
+                end={form.schedule.shootEnd}
+                onChange={({ start, end }) =>
+                  setForm((p) => ({
+                    ...p,
+                    schedule: { ...p.schedule, shootStart: start, shootEnd: end },
+                  }))
+                }
+                placeholder={t('common.pickRange')}
+                helper={t('projects.logistics.datesHint')}
+                // Past days used to be pickable and then failed at Save.
+                minDate={new Date()}
+              />
+            )}
+          </Stack>
 
-            {/* Q2.7 (P-03): the location row is a way back to step 1, not a
-                dead end. It used to be read-only under "discard this draft
-                and start a new project" — the only instruction the app could
-                not carry out. /projects/new now takes an `id` and edits in
-                place, so the row is simply tappable. */}
-            <Stack gap={3}>
-              <Text
-                variant="caption"
-                tone="tertiary"
-                weight="600"
-                style={{ letterSpacing: 0.6 }}
-              >
-                {t('projects.logistics.locationHeader').toUpperCase()}
-              </Text>
-              <Pressable
+          {/* ON-SET Phase 7. Optional on purpose: a producer who does not
+              know when they will stop reading applications should not be
+              forced to invent a date. Bounded above by the first shoot day.
+              The past-date check runs at submit, so a draft can sit for weeks
+              without the form fighting the producer over a stale date. */}
+          <Stack gap={3}>
+            <SectionTitle label={t('projects.logistics.applyDeadlineLabel')} />
+            <DateField
+              accessibilityLabel={t('projects.logistics.applyDeadlineLabel')}
+              helper={t('projects.logistics.applyDeadlineHint')}
+              value={form.applyDeadline}
+              onChange={(iso) => setForm((p) => ({ ...p, applyDeadline: iso }))}
+              minDate={new Date()}
+              maxDate={deadlineMax ? new Date(deadlineMax) : undefined}
+              placeholder={t('common.pickDate')}
+            />
+          </Stack>
+
+          {/* Location. The governorate / city row is a way back to step 1
+              (Q2.7, P-03): /projects/new takes an `id` and edits in place.
+              The pin and the street address are the private half — only the
+              owner and an accepted booking ever see them, and both save
+              through this screen's PATCH (decision 2, P-44). */}
+          <Stack gap={3}>
+            <SectionTitle label={t('projects.logistics.locationHeader')} />
+            <ListGroup>
+              <ListRow
+                title={locationText}
                 onPress={() =>
                   router.push({ pathname: '/projects/new', params: { id } } as never)
                 }
-                accessibilityRole="button"
-                accessibilityLabel={`${t('projects.logistics.locationHeader')}: ${locationText}. ${t('projects.logistics.changeLocation')}`}
-              >
-                <Surface padding={4} radiusKey="md" variant="outlined">
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: space[3],
-                    }}
-                  >
-                    <Text variant="body" tone="primary" weight="500" style={{ flexShrink: 1 }}>
-                      {locationText}
-                    </Text>
-                    <Text variant="label" tone="accent" weight="600">
-                      {t('projects.logistics.changeLocation')}
-                    </Text>
-                  </View>
-                </Surface>
-              </Pressable>
-              <Text variant="caption" tone="tertiary">
-                {t('projects.logistics.locationEditHint')}
-              </Text>
-              {/* Decision 2: the map pin lives here, beside the address,
-                  because both are the private half of the location — only
-                  the owner and an accepted booking ever see them, and both
-                  save through this screen's PATCH. */}
-              {form.pin ? (
-                <LocationPreview
-                  pin={form.pin}
-                  onChange={() => setPickerOpen(true)}
-                  onRemove={() => setForm((p) => ({ ...p, pin: null }))}
-                />
-              ) : (
-                <Button
-                  label={t('location.pickOnMap')}
-                  variant="secondary"
-                  size="md"
-                  fullWidth
-                  onPress={() => setPickerOpen(true)}
-                />
-              )}
-              {/* P-44: the shoot address had no editor anywhere in the app.
-                  It applies immediately, on a live call too — it is not part
-                  of what an admin approved. */}
-              <Input
-                label={t('projects.logistics.addressLabel')}
-                helper={t('projects.logistics.addressHint')}
-                placeholder={t('projects.logistics.addressPlaceholder')}
-                value={form.addressLine}
-                onChangeText={(v) => setForm((p) => ({ ...p, addressLine: v }))}
-                maxLength={300}
+                accessibilityLabel={`${t('projects.logistics.locationHeader')}: ${locationText}`}
+                accessibilityHint={t('projects.logistics.locationEditHint')}
               />
-            </Stack>
+            </ListGroup>
+            {form.pin ? (
+              <LocationPreview
+                pin={form.pin}
+                onChange={() => setPickerOpen(true)}
+                onRemove={() => setForm((p) => ({ ...p, pin: null }))}
+              />
+            ) : (
+              <Button
+                label={t('location.pickOnMap')}
+                variant="secondary"
+                size="md"
+                fullWidth
+                onPress={() => setPickerOpen(true)}
+              />
+            )}
+            <Input
+              label={t('projects.logistics.addressLabel')}
+              helper={t('projects.logistics.addressHint')}
+              placeholder={t('projects.logistics.addressPlaceholder')}
+              value={form.addressLine}
+              onChangeText={(v) => setForm((p) => ({ ...p, addressLine: v }))}
+              maxLength={300}
+            />
           </Stack>
         </ScrollView>
       </KeyboardAvoider>
 
-      <View
-        style={{
-          paddingHorizontal: space[5],
-          paddingBottom: space[6],
-          paddingTop: space[3],
-        }}
+      <SafeAreaView
+        edges={['bottom']}
+        style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3] }}
       >
         <Button
           label={
@@ -508,7 +422,6 @@ function LogisticsScreen() {
           loading={submitting}
           onPress={onSubmit}
         />
-      </View>
       </SafeAreaView>
       <LocationPickerModal
         visible={pickerOpen}
@@ -518,6 +431,15 @@ function LogisticsScreen() {
         onConfirm={onPinPicked}
       />
     </View>
+  );
+}
+
+/** A section heading: headline, sentence case, no eyebrow (DESIGN.md). */
+function SectionTitle({ label }: { label: string }) {
+  return (
+    <Text variant="headline" accessibilityRole="header">
+      {label}
+    </Text>
   );
 }
 

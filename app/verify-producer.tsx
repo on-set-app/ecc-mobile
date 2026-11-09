@@ -5,18 +5,19 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
+  HeaderTextButton,
   Input,
+  ListGroup,
+  ListRow,
+  NativeHeader,
   OptionRow,
   Stack,
-  Surface,
   Text,
   useToast,
 } from '@/src/design/components';
@@ -52,7 +53,11 @@ import {
 //   - REFERENCE         — public LinkedIn-of-existing-producer / vouch link
 //
 // On success, navigate back to /(tabs); the producer home re-fetches its
-// verification list on focus and shows a "Pending review" card.
+// verification list on focus and shows a "Verification in review" row.
+//
+// ON-SET 2 (P-13): presented as a modal — Cancel leading in the native
+// header; Submit stays the one big button at the end of the form because it
+// uploads a document (a consequential, multi-field commit).
 // =============================================================================
 
 const NOTE_MAX = 500;
@@ -145,81 +150,56 @@ export default function VerifyProducerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      {/* Top bar — Cancel left, screen title centered. */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        {/* Cancel (not back) — abandons the verification form, so the
-            visible label and the a11y label both say Cancel. */}
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)')}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.cancel')}
-          </Text>
-        </Pressable>
-        <Text variant="label" tone="primary" weight="600">
-          {t('verifyProducer.headerTitle')}
-        </Text>
-        <View style={{ width: 48 }} />
-      </View>
+      {/* Cancel (not back) — abandons the verification form. */}
+      <NativeHeader
+        title={t('verifyProducer.headerTitle')}
+        left={() => (
+          <HeaderTextButton label={t('common.cancel')} onPress={() => safeBack(router, '/(tabs)')} />
+        )}
+        gestureEnabled={!submitting}
+      />
 
       {pending === 'checking' ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       ) : pending === 'pending' ? (
-        <View style={{ paddingHorizontal: space[5], paddingTop: space[4] }}>
-          <Surface padding={5} radiusKey="lg" variant="outlined">
-            <Stack gap={3}>
-              <Text variant="h3" tone="primary" weight="600">
-                {t('projects.verifyBanner.pendingTitle')}
-              </Text>
-              <Text variant="body" tone="secondary">
-                {t('projects.verifyBanner.pendingBody')}
-              </Text>
-              <Button
-                label={t('common.back')}
-                variant="secondary"
-                size="md"
-                fullWidth
-                onPress={() => safeBack(router, '/(tabs)')}
-              />
-            </Stack>
-          </Surface>
-        </View>
+        // A request in review blocks a second one: say so, nothing to do.
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{ padding: space[4] }}
+        >
+          <ListGroup>
+            <ListRow
+              title={t('projects.verifyBanner.pendingTitle')}
+              subtitle={t('projects.verifyBanner.pendingBody')}
+            />
+          </ListGroup>
+        </ScrollView>
       ) : (
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[8] }}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[8] }}
           keyboardShouldPersistTaps="handled"
         >
-          <Stack gap={6}>
-            <Stack gap={3}>
-              <Text variant="display" tone="primary">
-                {t('verifyProducer.title')}
-              </Text>
-              <Text variant="body" tone="secondary">
-                {t('verifyProducer.subtitle')}
-              </Text>
-            </Stack>
+          <Stack gap={8}>
+            {/* The bar names the screen; the content leads with the one
+                deciding sentence. */}
+            <Text variant="callout" tone="secondary">
+              {t('verifyProducer.subtitle')}
+            </Text>
 
-            <Stack gap={3}>
-              <Text variant="label" tone="secondary">
+            <Stack gap={2}>
+              <Text
+                variant="footnote"
+                tone="secondary"
+                accessibilityRole="header"
+                style={{ paddingHorizontal: space[4] }}
+              >
                 {t('verifyProducer.kindLabel')}
               </Text>
               {/* Producer kinds only. ON-SET Phase 6 added NATIONAL_ID and
@@ -273,27 +253,28 @@ export default function VerifyProducerScreen() {
               </Stack>
             ) : null}
 
-            <Button
-              label={t('verifyProducer.submit')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={submitting}
-              disabled={
-                !kind ||
-                (isLinkKind ? documentUrl.trim().length === 0 : !documentUri)
-              }
-              onPress={onSubmit}
-            />
+            <Stack gap={3}>
+              <Button
+                label={t('verifyProducer.submit')}
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={submitting}
+                disabled={
+                  !kind ||
+                  (isLinkKind ? documentUrl.trim().length === 0 : !documentUri)
+                }
+                onPress={onSubmit}
+              />
 
-            <Text variant="caption" tone="tertiary" align="center">
-              {t('verifyProducer.disclaimer')}
-            </Text>
+              <Text variant="footnote" tone="secondary" align="center">
+                {t('verifyProducer.disclaimer')}
+              </Text>
+            </Stack>
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
       )}
-      </SafeAreaView>
     </View>
   );
 }

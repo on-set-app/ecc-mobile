@@ -4,9 +4,9 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, Text } from '@/src/design/components';
+import { HeaderTextButton, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import {
   ROLE_SKILLS_MAX,
   roleSkillBlock,
@@ -48,6 +48,7 @@ export interface RoleSkillPickerProps {
 }
 
 const CHECKBOX_SIZE = 22;
+const HEADER_HEIGHT = 56;
 
 const adultGroups: readonly SkillGroup[] = SKILL_GROUPS.filter(
   (group) => group.kidOnly !== true,
@@ -86,40 +87,46 @@ export function RoleSkillPicker({
     >
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <SafeAreaView style={{ flex: 1 }}>
+          {/* Sheet grammar: Cancel leading, the title, Done trailing. The
+              edits are staged, so Cancel is a real cancel. */}
           <View
             style={{
+              minHeight: HEADER_HEIGHT,
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingHorizontal: space[5],
-              paddingVertical: space[3],
+              paddingHorizontal: space[3],
             }}
           >
-            <Pressable
-              onPress={onClose}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.cancel')}
-            >
-              <Text variant="label" tone="secondary">
-                {t('common.cancel')}
-              </Text>
-            </Pressable>
-            <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-              {(slot === 'required'
+            <View style={{ flex: 1, alignItems: 'flex-start' }}>
+              <HeaderTextButton label={t('common.cancel')} onPress={onClose} />
+            </View>
+            <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
+              {slot === 'required'
                 ? t('projects.role.skills.requiredLabel')
-                : t('projects.role.skills.preferredLabel')
-              ).toUpperCase()}
+                : t('projects.role.skills.preferredLabel')}
             </Text>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <HeaderTextButton label={t('common.done')} emphasized onPress={() => onDone(draft)} />
+            </View>
           </View>
 
           <ScrollView
             contentContainerStyle={{
-              paddingHorizontal: space[5],
-              paddingBottom: space[4],
+              paddingHorizontal: space[4],
+              paddingTop: space[2],
+              paddingBottom: space[8],
               gap: space[3],
             }}
           >
+            <Text variant="footnote" tone="secondary" tabular style={{ paddingHorizontal: space[4] }}>
+              {/* Deliberately NOT named `count` — i18next reads that name as a
+                  plural selector and would want the full Arabic CLDR set for
+                  a string that needs no plural agreement in either language. */}
+              {t('projects.role.skills.selectedCount', {
+                picked: draft.length,
+                max: ROLE_SKILLS_MAX,
+              })}
+            </Text>
             {adultGroups.map((group) => (
               <SkillGroupCard
                 key={group.id}
@@ -134,34 +141,6 @@ export function RoleSkillPicker({
               />
             ))}
           </ScrollView>
-
-          <View
-            style={{
-              paddingHorizontal: space[5],
-              paddingTop: space[3],
-              paddingBottom: space[4],
-              borderTopWidth: 1,
-              borderTopColor: theme.border,
-              gap: space[3],
-            }}
-          >
-            <Text variant="caption" tone="tertiary">
-              {/* Deliberately NOT named `count` — i18next reads that name as a
-                  plural selector and would want the full Arabic CLDR set for
-                  a string that needs no plural agreement in either language. */}
-              {t('projects.role.skills.selectedCount', {
-                picked: draft.length,
-                max: ROLE_SKILLS_MAX,
-              })}
-            </Text>
-            <Button
-              label={t('common.done')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              onPress={() => onDone(draft)}
-            />
-          </View>
         </SafeAreaView>
       </View>
     </Modal>
@@ -203,8 +182,6 @@ function SkillGroupCard({
     <View
       style={{
         borderRadius: radius.lg,
-        borderWidth: 1,
-        borderColor: theme.border,
         backgroundColor: theme.surface,
         overflow: 'hidden',
       }}
@@ -213,36 +190,25 @@ function SkillGroupCard({
         onPress={() => setOpen((prev) => !prev)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={group.name[lang]}
-        style={{
+        accessibilityLabel={count > 0 ? `${group.name[lang]}, ${count}` : group.name[lang]}
+        style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
           gap: space[3],
-          paddingVertical: space[3],
+          minHeight: MIN_TOUCH_TARGET + space[1],
           paddingHorizontal: space[4],
-        }}
+          backgroundColor: pressed ? theme.pressedFill : 'transparent',
+        })}
       >
-        <Text variant="h2" compact>
-          {group.icon}
-        </Text>
-        <Text variant="h3" tone="primary" style={{ flex: 1 }}>
+        {/* No emoji group icon: the name carries the group (no emoji as
+            icons). The picked count is a plain number, not a badge. */}
+        <Text variant="rowTitle" style={{ flex: 1 }}>
           {group.name[lang]}
         </Text>
         {count > 0 ? (
-          <View
-            style={{
-              minWidth: 24,
-              paddingHorizontal: space[2],
-              paddingVertical: 2,
-              borderRadius: radius.pill,
-              backgroundColor: theme.accentSoft,
-              alignItems: 'center',
-            }}
-          >
-            <Text variant="caption" weight="700" compact style={{ color: theme.accent }}>
-              {count}
-            </Text>
-          </View>
+          <Text variant="subhead" tone="secondary" tabular>
+            {count}
+          </Text>
         ) : null}
         <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
           <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
@@ -263,8 +229,8 @@ function SkillGroupCard({
             <View key={sub.title?.en ?? `sub-${subIndex}`}>
               {sub.title ? (
                 <Text
-                  variant="label"
-                  tone="tertiary"
+                  variant="footnote"
+                  tone="secondary"
                   style={{ marginTop: space[2], marginBottom: space[1] }}
                 >
                   {sub.title[lang]}
@@ -325,18 +291,20 @@ function PickerRow({
         flexDirection: 'row',
         alignItems: 'center',
         gap: space[3],
-        paddingVertical: space[2],
-        opacity: disabled ? 0.45 : 1,
+        minHeight: MIN_TOUCH_TARGET,
+        paddingVertical: space[1],
       }}
     >
+      {/* Ink does the selecting: an ink box with a paper check. Disabled is
+          a state swap (hairline box, tertiary text), never an opacity fade. */}
       <View
         style={{
           width: CHECKBOX_SIZE,
           height: CHECKBOX_SIZE,
           borderRadius: radius.xs,
           borderWidth: checked ? 0 : 1.5,
-          borderColor: theme.border,
-          backgroundColor: checked ? theme.accent : 'transparent',
+          borderColor: disabled ? theme.border : theme.borderControl,
+          backgroundColor: checked ? theme.text.primary : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
         }}
@@ -345,7 +313,7 @@ function PickerRow({
           <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
             <Path
               d="M4 12.5 L9.5 18 L20 6.5"
-              stroke={theme.accentContrast}
+              stroke={theme.bg}
               strokeWidth={3}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -354,11 +322,11 @@ function PickerRow({
         ) : null}
       </View>
       <View style={{ flex: 1 }}>
-        <Text variant="body" tone={checked ? 'primary' : 'secondary'}>
+        <Text variant="callout" tone={disabled ? 'tertiary' : 'primary'}>
           {label}
         </Text>
         {hint ? (
-          <Text variant="caption" tone="tertiary">
+          <Text variant="footnote" tone="secondary">
             {hint}
           </Text>
         ) : null}

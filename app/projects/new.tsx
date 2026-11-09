@@ -1,15 +1,16 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
   Chip,
+  HeaderTextButton,
   Input,
   KeyboardAvoider,
-  ProgressBar,
+  NativeHeader,
   Stack,
   Text,
   useConfirmSheet,
@@ -30,7 +31,8 @@ import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
-import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
+import { WizardSteps } from '@/src/screens/projects/WizardSteps';
+import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import { CreateProjectInput } from '@/src/shared/dto/project';
 import { ProjectTypeValues, type ProjectType } from '@/src/shared/enums';
 import { EgyptGovernorates, MajorCities, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
@@ -48,8 +50,11 @@ import { EgyptGovernorates, MajorCities, type EgyptGovernorate } from '@/src/sha
 // back to add roles in Sprint 2.
 //
 // Steps 2-3 (Logistics + Roles) and step 4 (Review/Submit) ship in
-// Sprints 2 and 3 respectively. The wizard infrastructure (step header,
-// ProgressBar, two-step shell) is in place so adding steps is mechanical.
+// Sprints 2 and 3 respectively.
+//
+// ON-SET 2 (R-03): native bar with Cancel leading (step 1 of a multi-step
+// flow), the shared WizardSteps bar, one content heading, and the one primary
+// action in the bottom bar.
 // =============================================================================
 
 const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
@@ -74,10 +79,6 @@ const INITIAL: FormState = {
   governorate: null,
   city: null,
 };
-
-// STEPS_TOTAL hoisted to a shared constant so all 4 wizard files
-// (identity / logistics / roles / review) stay in lockstep.
-const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
 function NewProjectScreen() {
   const { t, i18n } = useTranslation();
@@ -242,146 +243,118 @@ function NewProjectScreen() {
 
   const visibleGovernorates = showAllGovernorates ? EgyptGovernorates : POPULAR_GOVERNORATES;
   const cities = form.governorate ? MajorCities[form.governorate] : [];
+  // Cancel abandons the composer (step 1) or the edit; there is no Back here.
+  const onCancel = () =>
+    safeBack(router, editingId ? `/projects/${editingId}/logistics` : '/(tabs)/projects');
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          {/* Cancel (not back) — abandons the wizard, so the visible label
-              and the a11y label both say Cancel. */}
-          <Pressable
-            onPress={() =>
-              safeBack(
-                router,
-                editingId ? `/projects/${editingId}/logistics` : '/(tabs)/projects',
-              )
-            }
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.cancel')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.cancel')}
-            </Text>
-          </Pressable>
-          {/* Editing an existing project's identity is not "step 1 of 4" —
-              the producer came sideways from step 2, not forward through the
-              wizard, and a progress bar that reads 1/4 would suggest they
-              had lost the work behind them. */}
-          {editingId ? null : (
-            <Text variant="caption" tone="tertiary">
-              {t('projects.new.stepLabel', { current: 1, total: STEPS_TOTAL })}
-            </Text>
-          )}
-        </View>
-        {editingId ? null : <ProgressBar value={1} max={STEPS_TOTAL} />}
-      </View>
+      {/* Multi-step grammar: Cancel leading on step 1, never Back and X
+          together. Editing a saved project's identity is not "step 1 of 4"
+          — the producer came sideways, not forward through the composer —
+          so it gets its own title and no step bar. */}
+      <NativeHeader
+        title={editingId ? t('projects.new.editTitle') : t('projects.navTitles.new')}
+        hideBack
+        left={() => <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />}
+      />
 
       {prefilling ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       ) : (
       <KeyboardAvoider>
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             flexGrow: 1,
-            paddingHorizontal: space[5],
-            paddingTop: space[6],
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
             paddingBottom: space[8],
+            gap: space[6],
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <Stack gap={6}>
-            <Stack gap={2}>
-              <Text variant="display" tone="primary">
-                {editingId ? t('projects.new.editTitle') : t('projects.new.title')}
-              </Text>
-              <Text variant="body" tone="secondary">
-                {editingId ? t('projects.new.editSubtitle') : t('projects.new.subtitle')}
+          {editingId ? (
+            <Text variant="subhead" tone="secondary">
+              {t('projects.new.editSubtitle')}
+            </Text>
+          ) : (
+            <Stack gap={5}>
+              <WizardSteps current={PROJECT_WIZARD_STEPS.IDENTITY} />
+              <Text variant="title1" accessibilityRole="header">
+                {t('projects.new.title')}
               </Text>
             </Stack>
+          )}
 
-            <Input
-              label={t('projects.new.titleLabel')}
-              placeholder={t('projects.new.titlePlaceholder')}
-              value={form.title}
-              onChangeText={(v) => setForm((p) => ({ ...p, title: v }))}
-              maxLength={120}
-            />
+          <Input
+            label={t('projects.new.titleLabel')}
+            placeholder={t('projects.new.titlePlaceholder')}
+            value={form.title}
+            onChangeText={(v) => setForm((p) => ({ ...p, title: v }))}
+            maxLength={120}
+          />
 
-            <Stack gap={2}>
-              <Text variant="label" tone="secondary">
-                {t('projects.new.typeLabel')}
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {ProjectTypeValues.map((tp) => (
-                  <Chip
-                    key={tp}
-                    label={t(`projects.types.${tp}`)}
-                    selected={form.type === tp}
-                    onPress={() => setForm((p) => ({ ...p, type: tp }))}
-                  />
-                ))}
-              </View>
-            </Stack>
+          <ChipGroup label={t('projects.new.typeLabel')}>
+            {ProjectTypeValues.map((tp) => (
+              <Chip
+                key={tp}
+                label={t(`projects.types.${tp}`)}
+                selected={form.type === tp}
+                onPress={() => setForm((p) => ({ ...p, type: tp }))}
+              />
+            ))}
+          </ChipGroup>
 
-            <Input
-              label={t('projects.new.descriptionLabel')}
-              placeholder={t('projects.new.descriptionPlaceholder')}
-              value={form.description}
-              onChangeText={(v) => setForm((p) => ({ ...p, description: v.slice(0, 5000) }))}
-              multiline
-              maxLength={5000}
-            />
+          <Input
+            label={t('projects.new.descriptionLabel')}
+            placeholder={t('projects.new.descriptionPlaceholder')}
+            value={form.description}
+            onChangeText={(v) => setForm((p) => ({ ...p, description: v.slice(0, 5000) }))}
+            multiline
+            maxLength={5000}
+          />
 
-            <Stack gap={2}>
-              <Text variant="label" tone="secondary">
-                {t('projects.new.governorateLabel')}
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {visibleGovernorates.map((g) => (
-                  <Chip
-                    key={g}
-                    label={governorateLabel(g, lang)}
-                    selected={form.governorate === g}
-                    onPress={() => setForm((p) => ({ ...p, governorate: g, city: null }))}
-                  />
-                ))}
-                {!showAllGovernorates ? (
-                  <Chip
-                    label={t('wizard.identity.showAll')}
-                    selected={false}
-                    onPress={() => setShowAllGovernorates(true)}
-                  />
-                ) : null}
-              </View>
-            </Stack>
-
-            {form.governorate ? (
-              <Stack gap={2}>
-                <Text variant="label" tone="secondary">
-                  {t('projects.new.cityLabel')}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                  {cities.map((c) => (
-                    <Chip
-                      key={c}
-                      label={cityLabel(c, lang)}
-                      selected={form.city === c}
-                      onPress={() => setForm((p) => ({ ...p, city: c }))}
-                    />
-                  ))}
-                </View>
-              </Stack>
+          <ChipGroup label={t('projects.new.governorateLabel')}>
+            {visibleGovernorates.map((g) => (
+              <Chip
+                key={g}
+                label={governorateLabel(g, lang)}
+                selected={form.governorate === g}
+                onPress={() => setForm((p) => ({ ...p, governorate: g, city: null }))}
+              />
+            ))}
+            {!showAllGovernorates ? (
+              <Chip
+                label={t('wizard.identity.showAll')}
+                selected={false}
+                onPress={() => setShowAllGovernorates(true)}
+              />
             ) : null}
-          </Stack>
+          </ChipGroup>
+
+          {form.governorate ? (
+            <ChipGroup label={t('projects.new.cityLabel')}>
+              {cities.map((c) => (
+                <Chip
+                  key={c}
+                  label={cityLabel(c, lang)}
+                  selected={form.city === c}
+                  onPress={() => setForm((p) => ({ ...p, city: c }))}
+                />
+              ))}
+            </ChipGroup>
+          ) : null}
         </ScrollView>
       </KeyboardAvoider>
       )}
 
-      <View style={{ paddingHorizontal: space[5], paddingBottom: space[6], paddingTop: space[3] }}>
+      <SafeAreaView
+        edges={['bottom']}
+        style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3] }}
+      >
         <Button
           label={
             editingId
@@ -395,8 +368,19 @@ function NewProjectScreen() {
           disabled={prefilling}
           onPress={onSubmit}
         />
-      </View>
       </SafeAreaView>
+    </View>
+  );
+}
+
+/** A field label (same subhead as Input's) over a wrapping row of chips. */
+function ChipGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space[2] }}>
+      <Text variant="subhead" tone="secondary">
+        {label}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>{children}</View>
     </View>
   );
 }

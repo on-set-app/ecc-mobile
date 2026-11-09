@@ -1,44 +1,42 @@
-import { Stack as RouterStack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, ScreenShell, Stack, Text } from '@/src/design/components';
+import { Button, NativeHeader, Stack, Text } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { safeBack } from '@/src/lib/safe-back';
 
 // =============================================================================
-// Unknown route (N-8). Replaces Expo Router's English "Unmatched Route"
-// page with ON-SET copy in the user's language: what happened, then Back
-// (when there is history) and Home. Home is `/`, which routes by session.
+// Unknown route (N-08). Replaces Expo Router's English "Unmatched Route"
+// page with ON-SET copy in the user's language: what happened, then Home.
+// ON-SET 2: the native bar carries Back when there is history (so the screen
+// no longer draws a second Back button); Home is the one action. Home is `/`,
+// which routes by session and role.
 // =============================================================================
 
 const HOME_HREF = '/';
 
 export default function NotFoundScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
-  const canGoBack = router.canGoBack();
 
   return (
-    <ScreenShell>
-      <RouterStack.Screen options={{ headerShown: false, title: t('common.notFoundScreen.title') }} />
-      <View
-        style={{
-          flex: 1,
-          justifyContent: 'center',
-          paddingHorizontal: space[5],
-        }}
-      >
-        <Stack gap={3}>
-          <Text variant="displayLg" accessibilityRole="header">
-            {t('common.notFoundScreen.title')}
-          </Text>
-          <Text variant="body" tone="secondary">
-            {t('common.notFoundScreen.body')}
-          </Text>
-        </Stack>
-        <View style={{ height: space[8] }} />
-        <Stack gap={3}>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <NativeHeader title="" />
+      <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
+        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: space[4] }}>
+          <Stack gap={2}>
+            <Text variant="title1" accessibilityRole="header">
+              {t('common.notFoundScreen.title')}
+            </Text>
+            <Text variant="body" tone="secondary">
+              {t('common.notFoundScreen.body')}
+            </Text>
+          </Stack>
+        </View>
+        <View style={{ paddingHorizontal: space[4], paddingBottom: space[4] }}>
           <Button
             label={t('common.notFoundScreen.home')}
             variant="primary"
@@ -46,17 +44,8 @@ export default function NotFoundScreen() {
             fullWidth
             onPress={() => router.replace(HOME_HREF)}
           />
-          {canGoBack ? (
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="lg"
-              fullWidth
-              onPress={() => safeBack(router, HOME_HREF)}
-            />
-          ) : null}
-        </Stack>
-      </View>
-    </ScreenShell>
+        </View>
+      </SafeAreaView>
+    </View>
   );
 }

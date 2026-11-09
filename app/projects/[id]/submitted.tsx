@@ -5,9 +5,9 @@ import { BackHandler, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Stack, Text } from '@/src/design/components';
-import { RoleSplashArt } from '@/src/design/illustrations/RoleSplashArt';
+import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
 import { withProducerRoute } from '@/src/lib/route-guard';
 
 // =============================================================================
@@ -22,6 +22,7 @@ import { withProducerRoute } from '@/src/lib/route-guard';
 // =============================================================================
 
 const HOME_HREF = '/(tabs)/projects';
+const MARK_SIZE = 64;
 
 function SubmittedScreen() {
   const { t, i18n } = useTranslation();
@@ -66,35 +67,51 @@ function SubmittedScreen() {
             paddingHorizontal: space[6],
           }}
         >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <RoleSplashArt kind="producer" size={168} />
+          <Stack gap={3} style={{ alignItems: 'center', maxWidth: 360 }}>
+            {/* A quiet ink check on a chip disc — the moment is "done", not
+                a celebration (no hero art on a routine screen). */}
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={{
+                width: MARK_SIZE,
+                height: MARK_SIZE,
+                borderRadius: radius.pill,
+                backgroundColor: theme.chip,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: space[2],
+              }}
+            >
+              <CheckGlyph size={28} color={theme.text.primary} />
             </View>
-            <Text variant="display" tone="primary" align="center" accessibilityRole="header">
+            <Text variant="title2" align="center" accessibilityRole="header">
               {t('projects.submitted.title')}
             </Text>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {t('projects.submitted.body')}
             </Text>
           </Stack>
         </View>
         <Stack
-          gap={3}
-          style={{ paddingHorizontal: space[5], paddingBottom: space[6], paddingTop: space[3] }}
+          gap={2}
+          style={{ paddingHorizontal: space[4], paddingBottom: space[3], paddingTop: space[3] }}
         >
+          {/* Pilot R-10: the project is the next place worth going; the list
+              is the quiet way out. */}
           <Button
-            label={t('projects.submitted.home')}
+            label={t('projects.submitted.viewProject')}
             variant="primary"
             size="lg"
             fullWidth
-            onPress={goHome}
+            onPress={viewProject}
           />
           <Button
-            label={t('projects.submitted.viewProject')}
-            variant="secondary"
+            label={t('projects.submitted.home')}
+            variant="ghost"
             size="lg"
             fullWidth
-            onPress={viewProject}
+            onPress={goHome}
           />
         </Stack>
       </SafeAreaView>

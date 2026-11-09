@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   type ReactElement,
+  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -8,29 +9,29 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { Image } from 'expo-image';
 import {
   ActivityIndicator,
   FlatList,
   type ListRenderItemInfo,
   Pressable,
   RefreshControl,
+  ScrollView,
   View,
 } from 'react-native';
 
 import {
   Avatar,
   Button,
-  NotificationBell,
+  Chip,
   ScreenShell,
   Stack,
-  Surface,
-  Tag,
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { locationLabel } from '@/src/lib/location-labels';
+import { governorateLabel } from '@/src/lib/location-labels';
 import { searchTalent } from '@/src/lib/talent-client';
 import {
   TalentSearchFilterSheet,
@@ -40,9 +41,12 @@ import type { TalentSearchRow } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import { isolate } from '@/src/lib/bidi';
+import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 
 // =============================================================================
-// Discover — producer-side talent browse (Talent Search Sprint, Phase 3).
+// Talent — producer-side talent browse (Talent Search Sprint, Phase 3; the
+// route stays `discover`). ON-SET 2 (R-20): large title "Talent", one chip
+// row (Filters + the applied filters), then a two-column headshot grid.
 // -----------------------------------------------------------------------------
 // Producer-only tab. Calls GET /v1/talents (PRODUCER-gated) which returns a
 // cursor-paginated list of compact TalentSearchRow shapes sorted by
@@ -63,6 +67,10 @@ const PAGE_SIZE = 20;
 const END_REACHED_THRESHOLD = 0.4;
 const INITIAL_NUM_TO_RENDER = 8;
 const WINDOW_SIZE = 7;
+/** Two headshots per row (R-20). */
+const GRID_COLUMNS = 2;
+/** Headshot frame, width : height (4:5 portrait). */
+const HEADSHOT_RATIO = 4 / 5;
 
 type Load =
   | { status: 'idle' }
@@ -194,9 +202,9 @@ export default function DiscoverScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
-  const renderTalentRow = useCallback(
+  const renderTalentCard = useCallback(
     ({ item }: ListRenderItemInfo<TalentSearchRow>) => (
-      <TalentRowCard
+      <TalentCard
         row={item}
         lang={lang}
         onPress={() =>
@@ -210,11 +218,14 @@ export default function DiscoverScreen() {
     [lang, router],
   );
 
+  const filterCount = activeFilterCount(filters);
+
   if (load.status === 'loading' || load.status === 'idle') {
     return (
       <ScreenShell>
+        <LargeTitle />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </ScreenShell>
     );
@@ -223,39 +234,23 @@ export default function DiscoverScreen() {
   if (load.status === 'locked') {
     return (
       <ScreenShell>
-        <Header />
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-          }}
+        <LargeTitle />
+        <CenteredMessage
+          title={t('discover.locked.title', {
+            defaultValue: 'Talent search opens after your first project',
+          })}
+          body={t('discover.locked.body', {
+            defaultValue:
+              'Publish a casting call and our team approves it. Once your first project is live, you can browse talent directly.',
+          })}
         >
-          <Surface padding={5} radiusKey="lg" variant="outlined">
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="h3" tone="primary" align="center">
-                {t('discover.locked.title', {
-                  defaultValue: 'Talent search opens after your first project',
-                })}
-              </Text>
-              <Text variant="body" tone="secondary" align="center">
-                {t('discover.locked.body', {
-                  defaultValue:
-                    'Publish a casting call and our team approves it. Once your first project is live, you can browse talent directly.',
-                })}
-              </Text>
-              <Button
-                label={t('discover.locked.cta', {
-                  defaultValue: 'Create a project',
-                })}
-                variant="primary"
-                size="md"
-                onPress={() => router.push('/projects/new' as never)}
-              />
-            </Stack>
-          </Surface>
-        </View>
+          <Button
+            label={t('discover.locked.cta', { defaultValue: 'Create a project' })}
+            variant="primary"
+            size="md"
+            onPress={() => router.push('/projects/new' as never)}
+          />
+        </CenteredMessage>
       </ScreenShell>
     );
   }
@@ -263,35 +258,21 @@ export default function DiscoverScreen() {
   if (load.status === 'error') {
     return (
       <ScreenShell>
-        <Header />
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-          }}
+        <LargeTitle />
+        <CenteredMessage
+          title={t('discover.errors.load', { defaultValue: 'Could not load talents.' })}
+          body={load.message}
         >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary" align="center">
-              {t('discover.errors.load', {
-                defaultValue: 'Could not load talents.',
-              })}
-            </Text>
-            <Text variant="body" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('discover.errors.retry', { defaultValue: 'Try again' })}
-              variant="secondary"
-              size="md"
-              onPress={() => {
-                setLoad({ status: 'loading' });
-                void refresh();
-              }}
-            />
-          </Stack>
-        </View>
+          <Button
+            label={t('discover.errors.retry', { defaultValue: 'Try again' })}
+            variant="secondary"
+            size="md"
+            onPress={() => {
+              setLoad({ status: 'loading' });
+              void refresh();
+            }}
+          />
+        </CenteredMessage>
       </ScreenShell>
     );
   }
@@ -301,17 +282,18 @@ export default function DiscoverScreen() {
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
-        renderItem={renderTalentRow}
+        renderItem={renderTalentCard}
+        numColumns={GRID_COLUMNS}
+        columnWrapperStyle={{ gap: space[3] }}
         contentContainerStyle={{
-          paddingHorizontal: space[5],
-          paddingTop: space[3],
+          paddingHorizontal: space[4],
           paddingBottom: space[16],
         }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={theme.accent}
+            tintColor={theme.text.secondary}
           />
         }
         onEndReached={() => void loadMore()}
@@ -320,102 +302,71 @@ export default function DiscoverScreen() {
         windowSize={WINDOW_SIZE}
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={
-          <Stack gap={5} style={{ marginBottom: space[5] }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: space[3],
-              }}
+          <Stack gap={3} style={{ marginBottom: space[4] }}>
+            <LargeTitle inset={false} />
+            {/* One control row: Filters opens the sheet; each applied filter
+                is a selected chip that removes itself when tapped. */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -space[4] }}
+              contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
             >
-              <Stack gap={2} style={{ flex: 1 }}>
-                <Text variant="display" tone="primary">
-                  {t('discover.title', { defaultValue: 'Discover' })}
-                </Text>
-                <Text variant="body" tone="secondary">
-                  {t('discover.subtitle', {
-                    defaultValue: 'Browse talents on ON-SET.',
-                  })}
-                </Text>
-              </Stack>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: space[3],
-                  paddingTop: space[2],
-                }}
-              >
-                <Pressable
-                  onPress={() => setFilterSheetOpen(true)}
-                  hitSlop={12}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('discover.filters.openA11y', {
-                    defaultValue: 'Open filters',
-                  })}
-                >
-                  <Text variant="caption" tone="accent" weight="600">
-                    {t('discover.filters.cta', { defaultValue: 'Filter' })}
-                    {activeFilterCount(filters) > 0
-                      ? ` · ${activeFilterCount(filters)}`
-                      : ''}
-                  </Text>
-                </Pressable>
-                <NotificationBell />
-              </View>
-            </View>
-
-            {/* Applied filters chip row — each chip removes its own filter
-                when tapped; lets the producer adjust without re-opening
-                the sheet. */}
-            {activeFilterCount(filters) > 0 ? (
-              <View
-                style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}
-              >
-                <FilterChips filters={filters} onChange={applyFilters} t={t} />
-              </View>
+              <Chip
+                label={
+                  filterCount > 0
+                    ? `${t('discover.filters.title', { defaultValue: 'Filters' })} · ${filterCount}`
+                    : t('discover.filters.title', { defaultValue: 'Filters' })
+                }
+                onPress={() => setFilterSheetOpen(true)}
+                accessibilityLabel={t('discover.filters.openA11y', {
+                  defaultValue: 'Open filters',
+                })}
+              />
+              <FilterChips filters={filters} onChange={applyFilters} t={t} />
+            </ScrollView>
+            {load.items.length > 0 ? (
+              <Text variant="footnote" tone="secondary">
+                {t('discover.orderNote', { defaultValue: 'Recently active first' })}
+              </Text>
             ) : null}
           </Stack>
         }
         ListEmptyComponent={
-          <Surface padding={5} radiusKey="lg" variant="outlined">
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="h3" tone="primary" align="center">
-                {activeFilterCount(filters) > 0
-                  ? t('discover.empty.noResults', {
-                      defaultValue: 'No talents match these filters.',
-                    })
-                  : t('discover.empty.noTalents', {
-                      defaultValue: 'No talent profiles yet.',
-                    })}
-              </Text>
-              <Text variant="body" tone="secondary" align="center">
-                {activeFilterCount(filters) > 0
-                  ? t('discover.empty.hint', {
-                      defaultValue: 'Try removing one to widen the pool.',
-                    })
-                  : t('discover.empty.checkBack', {
-                      defaultValue: 'Check back as new talents join ON-SET.',
-                    })}
-              </Text>
-              {activeFilterCount(filters) > 0 ? (
-                <Button
-                  label={t('discover.empty.clearFilters', {
-                    defaultValue: 'Clear filters',
-                  })}
-                  variant="ghost"
-                  size="sm"
-                  onPress={() => applyFilters({})}
-                />
-              ) : null}
-            </Stack>
-          </Surface>
+          <CenteredMessage
+            title={
+              filterCount > 0
+                ? t('discover.empty.noResults', {
+                    defaultValue: 'No talents match these filters.',
+                  })
+                : t('discover.empty.noTalents', {
+                    defaultValue: 'No talent profiles yet.',
+                  })
+            }
+            body={
+              filterCount > 0
+                ? t('discover.empty.hint', {
+                    defaultValue: 'Try removing one to widen the pool.',
+                  })
+                : t('discover.empty.checkBack', {
+                    defaultValue: 'Check back as new talents join ON-SET.',
+                  })
+            }
+          >
+            {filterCount > 0 ? (
+              <Button
+                label={t('discover.empty.clearFilters', { defaultValue: 'Clear filters' })}
+                variant="secondary"
+                size="sm"
+                onPress={() => applyFilters({})}
+              />
+            ) : null}
+          </CenteredMessage>
         }
         ListFooterComponent={
           loadingMore ? (
             <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
-              <ActivityIndicator color={theme.accent} />
+              <ActivityIndicator color={theme.text.secondary} />
             </View>
           ) : undefined
         }
@@ -432,10 +383,9 @@ export default function DiscoverScreen() {
 
 // =============================================================================
 
-// Row separator — reproduces the Stack gap={3} spacing the pre-FlatList
-// layout used between cards.
+// Row separator between grid rows.
 function RowGap() {
-  return <View style={{ height: space[3] }} />;
+  return <View style={{ height: space[5] }} />;
 }
 
 function activeFilterCount(filters: TalentSearchFilters): number {
@@ -461,27 +411,26 @@ function FilterChips({
   t: TFunction;
 }): ReactElement {
   const chips: ReactElement[] = [];
-  const tag = (key: string, label: string, removeKey: keyof TalentSearchFilters) => (
-    <Pressable
+  // An applied filter is a selected (ink) chip; tapping it removes it.
+  const chip = (key: string, label: string, removeKey: keyof TalentSearchFilters) => (
+    <Chip
       key={key}
+      label={label}
+      selected
       onPress={() => {
         const next = { ...filters };
         delete next[removeKey];
         onChange(next);
       }}
-      hitSlop={6}
-      accessibilityRole="button"
       accessibilityLabel={t('discover.filters.removeA11y', {
         defaultValue: 'Remove filter {{label}}',
         label,
       })}
-    >
-      <Tag label={`${label} ×`} tone="accent" size="sm" />
-    </Pressable>
+    />
   );
   if (filters.category)
     chips.push(
-      tag(
+      chip(
         'cat',
         t(`projects.role.categoryOptions.${filters.category}`, {
           defaultValue: filters.category,
@@ -491,7 +440,7 @@ function FilterChips({
     );
   if (filters.gender)
     chips.push(
-      tag(
+      chip(
         'g',
         t(`projects.role.genderOptions.${filters.gender}`, {
           defaultValue: filters.gender,
@@ -499,14 +448,14 @@ function FilterChips({
         'gender',
       ),
     );
-  if (filters.governorate) chips.push(tag('gov', filters.governorate, 'governorate'));
+  if (filters.governorate) chips.push(chip('gov', filters.governorate, 'governorate'));
   if (filters.ageMin !== undefined)
-    chips.push(tag('amin', `${filters.ageMin}+`, 'ageMin'));
+    chips.push(chip('amin', t('discover.filters.ageFromChip', { defaultValue: 'From {{age}}', age: filters.ageMin }), 'ageMin'));
   if (filters.ageMax !== undefined)
-    chips.push(tag('amax', `≤${filters.ageMax}`, 'ageMax'));
+    chips.push(chip('amax', t('discover.filters.ageToChip', { defaultValue: 'Up to {{age}}', age: filters.ageMax }), 'ageMax'));
   if (filters.openToTravel)
     chips.push(
-      tag(
+      chip(
         'tr',
         t('discover.filters.openToTravel', { defaultValue: 'Open to travel' }),
         'openToTravel',
@@ -517,39 +466,64 @@ function FilterChips({
 
 // =============================================================================
 
-function Header() {
+/** Tab-root large title. No bell: it lives on Projects only. */
+function LargeTitle({ inset = true }: { inset?: boolean }) {
   const { t } = useTranslation();
+  return (
+    <Text
+      variant="largeTitle"
+      accessibilityRole="header"
+      style={{
+        paddingHorizontal: inset ? space[4] : 0,
+        paddingTop: space[2],
+      }}
+    >
+      {t('discover.title', { defaultValue: 'Talent' })}
+    </Text>
+  );
+}
+
+/** Empty, locked and error states: plain text on the canvas, no box. */
+function CenteredMessage({
+  title,
+  body,
+  children,
+}: {
+  title: string;
+  body: string;
+  children?: ReactNode;
+}) {
   return (
     <View
       style={{
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        paddingHorizontal: space[5],
-        paddingTop: space[3],
-        paddingBottom: space[2],
-        gap: space[3],
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: space[6],
+        paddingVertical: space[10],
       }}
     >
-      <Text variant="display" tone="primary">
-        {t('discover.title', { defaultValue: 'Discover' })}
-      </Text>
-      <View style={{ paddingTop: space[2] }}>
-        <NotificationBell />
-      </View>
+      <Stack gap={4} style={{ alignItems: 'center' }}>
+        <Stack gap={1} style={{ alignItems: 'center' }}>
+          <Text variant="headline" align="center">
+            {title}
+          </Text>
+          <Text variant="subhead" tone="secondary" align="center">
+            {body}
+          </Text>
+        </Stack>
+        {children}
+      </Stack>
     </View>
   );
 }
 
 // =============================================================================
+// TalentCard — headshot first (4:5), name with the verified check, one meta
+// line, then activity. Faces lead; no box around the card.
+// =============================================================================
 
-// The ★ glyph (not the icon component) keeps this a single cheap text node
-// in a virtualized list row. One decimal matches the profile display.
-function formatRatingSummary(avg: number, count: number): string {
-  return `★ ${avg.toFixed(1)} (${count})`;
-}
-
-function TalentRowCard({
+function TalentCard({
   row,
   lang,
   onPress,
@@ -559,82 +533,84 @@ function TalentRowCard({
   onPress: () => void;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme(lang);
   const meta = [
-    row.categories
-      .map((c) => t(`projects.role.categoryOptions.${c}`, { defaultValue: c }))
-      .slice(0, 2)
-      .join(' · '),
     row.ageBucket,
-    locationLabel(row.city, row.governorate, lang),
-    row.heightCm !== null
-      ? t('profile.heightCm', { value: row.heightCm })
+    // The place in the UI language only (stored cities are often Arabic).
+    isolate(governorateLabel(row.governorate, lang)),
+    row.heightCm !== null ? t('profile.heightCm', { value: row.heightCm }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const activity = [
+    t(`discover.lastActive.${row.lastActiveBucket}`, {
+      defaultValue: row.lastActiveBucket,
+    }),
+    // Reputation, as a sentence — hidden until the first rating lands
+    // (avg is null at count 0).
+    row.ratingCount > 0 && row.ratingAvg !== null
+      ? t('discover.ratedBy', {
+          defaultValue: 'rated {{value}} by {{count}}',
+          value: row.ratingAvg.toFixed(1),
+          count: row.ratingCount,
+        })
       : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
-  const lastActive = t(`discover.lastActive.${row.lastActiveBucket}`, {
-    defaultValue: row.lastActiveBucket,
-  });
-
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={t('profile.openTalentProfile', {
         defaultValue: 'View {{name}}',
         name: isolate(row.displayName),
       })}
+      style={({ pressed }) => ({ flex: 1 / GRID_COLUMNS, gap: space[2], opacity: pressed ? 0.85 : 1 })}
     >
-      <Surface padding={4} radiusKey="lg" variant="outlined">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <Avatar name={row.displayName} photoUrl={row.primaryPhotoUrl} size={56} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space[2],
-                flexWrap: 'wrap',
-              }}
-            >
-              <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
-                {row.displayName}
-              </Text>
-              {row.verified ? (
-                <Tag
-                  label={t('explore.verified', { defaultValue: 'Verified' })}
-                  tone="success"
-                  size="sm"
-                />
-              ) : null}
-            </View>
-            {/* Compact reputation line — hidden until the first rating
-                lands (avg is null at count 0). */}
-            {row.ratingCount > 0 && row.ratingAvg !== null ? (
-              <Text
-                variant="caption"
-                tone="accent"
-                weight="600"
-                numberOfLines={1}
-                accessibilityLabel={t('rating.starsWithCountA11y', {
-                  value: row.ratingAvg.toFixed(1),
-                  count: row.ratingCount,
-                })}
-              >
-                {formatRatingSummary(row.ratingAvg, row.ratingCount)}
-              </Text>
-            ) : null}
-            <Text variant="caption" tone="secondary" numberOfLines={1}>
-              {meta}
-            </Text>
-            <Text variant="caption" tone="tertiary" numberOfLines={1}>
-              {lastActive}
-            </Text>
-          </View>
+      <View
+        style={{
+          aspectRatio: HEADSHOT_RATIO,
+          borderRadius: radius.md,
+          overflow: 'hidden',
+          backgroundColor: theme.chip,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {row.primaryPhotoUrl ? (
+          <Image
+            source={{ uri: row.primaryPhotoUrl }}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="cover"
+            transition={150}
+            accessibilityLabel={t('discover.headshotA11y', {
+              defaultValue: 'Headshot of {{name}}',
+              name: row.displayName,
+            })}
+          />
+        ) : (
+          <Avatar name={row.displayName} size={72} />
+        )}
+      </View>
+      <View style={{ gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+          <Text variant="headline" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {row.displayName}
+          </Text>
+          {row.verified ? <VerifiedCheck size={15} /> : null}
         </View>
-      </Surface>
+        {meta ? (
+          <Text variant="footnote" tone="secondary" numberOfLines={1}>
+            {meta}
+          </Text>
+        ) : null}
+        <Text variant="footnote" tone="tertiary" numberOfLines={1}>
+          {activity}
+        </Text>
+      </View>
     </Pressable>
   );
 }

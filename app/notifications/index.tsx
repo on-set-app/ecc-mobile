@@ -6,16 +6,25 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackLink, Button, Stack, Surface, Text, useToast } from '@/src/design/components';
+import {
+  Button,
+  HeaderTextButton,
+  NativeHeader,
+  Stack,
+  Text,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { radius, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { isolate } from '@/src/lib/bidi';
+import { calendarDaysAgo } from '@/src/lib/chat-time';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
+import { listStamp } from '@/src/screens/messaging/list-stamp';
 import {
   listNotifications,
   markAllNotificationsAsRead,
@@ -24,7 +33,6 @@ import {
 import type { NotificationView } from '@/src/shared/dto/notification';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 
 // =============================================================================
 // Notifications screen — Sprint 5.
@@ -34,8 +42,9 @@ import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 // (/applications/:id, /bookings/:id, etc.). The read flip is optimistic so
 // the unread dot disappears immediately.
 //
-// "Mark all as read" lives in the header next to the back button — only
-// renders when there's at least one unread row.
+// ON-SET 2: native header with "Mark all read" in its trailing slot (only
+// while something is unread). Rows are an inset grouped list under Today /
+// This week / Earlier; unread = semibold title + tally dot.
 // =============================================================================
 
 type Load =
@@ -133,40 +142,26 @@ function NotificationsScreen() {
     }
   };
 
+  const unread = load.status === 'ready' ? load.unreadCount : 0;
+  const markAllButton = () => (
+    <HeaderTextButton
+      label={t('notifications.markAllRead', { defaultValue: 'Read all' })}
+      onPress={() => void onMarkAllRead()}
+    />
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      {/* Header */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        <BackLink onPress={() => safeBack(router, '/(tabs)/explore')} />
-        {load.status === 'ready' && load.unreadCount > 0 ? (
-          <Pressable
-            onPress={onMarkAllRead}
-            accessibilityRole="button"
-            // N-7: the label keeps its size; the box grows to 44 pt.
-            style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-          >
-            <Text variant="label" tone="accent" weight="600">
-              {t('notifications.markAllRead', {
-                defaultValue: 'Mark all read',
-              })}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
+      {/* "Read all" sits in the native bar's trailing slot, so the
+          title stays centred whatever the label's length. */}
+      <NativeHeader
+        title={t('notifications.title', { defaultValue: 'Notifications' })}
+        right={unread > 0 ? markAllButton : undefined}
+      />
 
       {load.status === 'loading' ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       ) : load.status === 'error' ? (
         <View
@@ -174,22 +169,21 @@ function NotificationsScreen() {
             flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[6],
           }}
         >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary" align="center">
+          <Stack gap={3} style={{ alignItems: 'center' }}>
+            <Text variant="headline" align="center">
               {t('notifications.errors.load', {
                 defaultValue: 'Could not load notifications.',
               })}
             </Text>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {load.message}
             </Text>
             <Button
               label={t('explore.retry')}
               variant="secondary"
-              size="md"
               onPress={() => {
                 setLoad({ status: 'loading' });
                 void refresh();
@@ -199,8 +193,10 @@ function NotificationsScreen() {
         </View>
       ) : (
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
             paddingBottom: space[16],
             flexGrow: 1,
           }}
@@ -208,149 +204,173 @@ function NotificationsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={theme.accent}
+              tintColor={theme.text.secondary}
             />
           }
         >
-          <Stack gap={4}>
-            <Stack gap={2}>
-              <Text variant="display" tone="primary">
-                {t('notifications.title', { defaultValue: 'Notifications' })}
-              </Text>
-              {load.unreadCount > 0 ? (
-                <Text variant="body" tone="secondary">
-                  {t('notifications.unreadSubtitle', {
-                    defaultValue: '{{count}} unread',
-                    count: load.unreadCount,
+          {load.items.length === 0 ? (
+            <View
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: space[6],
+                paddingVertical: space[16],
+              }}
+            >
+              <Stack gap={2} style={{ alignItems: 'center' }}>
+                <Text variant="headline" align="center">
+                  {t('notifications.empty', {
+                    defaultValue: 'No notifications yet',
                   })}
                 </Text>
-              ) : null}
-            </Stack>
-
-            {load.items.length === 0 ? (
-              <Surface padding={5} radiusKey="lg" variant="outlined">
-                <Stack gap={2} style={{ alignItems: 'center' }}>
-                  <Text variant="h3" tone="primary" align="center">
-                    {t('notifications.empty', {
-                      defaultValue: 'No notifications yet',
-                    })}
-                  </Text>
-                  <Text variant="body" tone="secondary" align="center">
-                    {isProducer
-                      ? t('notifications.emptyHintProducer', {
-                          defaultValue:
-                            'Updates on your projects, applicants and bookings will show up here.',
-                        })
-                      : t('notifications.emptyHint', {
-                          defaultValue:
-                            'Updates on your applications and bookings will show up here.',
-                        })}
-                  </Text>
-                </Stack>
-              </Surface>
-            ) : (
-              <Stack gap={2}>
-                {load.items.map((n) => (
-                  <NotificationRow
-                    key={n.id}
-                    n={n}
-                    lang={lang}
-                    onPress={() => onRowPress(n)}
-                  />
-                ))}
+                <Text variant="callout" tone="secondary" align="center">
+                  {isProducer
+                    ? t('notifications.emptyHintProducer', {
+                        defaultValue:
+                          'Updates on your projects, applicants and bookings will show up here.',
+                      })
+                    : t('notifications.emptyHint', {
+                        defaultValue:
+                          'Updates on your applications and bookings will show up here.',
+                      })}
+                </Text>
               </Stack>
-            )}
-          </Stack>
+            </View>
+          ) : (
+            <Stack gap={6}>
+              {groupByAge(load.items).map((group) => (
+                <Stack key={group.key} gap={2}>
+                  <Text
+                    variant="headline"
+                    accessibilityRole="header"
+                    style={{ paddingHorizontal: space[1] }}
+                  >
+                    {t(`notifications.group.${group.key}`)}
+                  </Text>
+                  <View
+                    style={{
+                      backgroundColor: theme.surface,
+                      borderRadius: radius.lg,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {group.items.map((n, i) => (
+                      <NotificationRow
+                        key={n.id}
+                        n={n}
+                        lang={lang}
+                        first={i === 0}
+                        onPress={() => onRowPress(n)}
+                      />
+                    ))}
+                  </View>
+                </Stack>
+              ))}
+            </Stack>
+          )}
         </ScrollView>
       )}
-      </SafeAreaView>
     </View>
   );
 }
 
 // =============================================================================
-// NotificationRow — single feed row. Unread rows carry an accent dot + heavier
-// title weight so the eye lands on them first.
+// Grouping — Today / This week / Earlier, in feed order (newest first).
+// =============================================================================
+
+type AgeGroupKey = 'today' | 'week' | 'earlier';
+const WEEK_DAYS = 7;
+
+function ageGroupOf(iso: string): AgeGroupKey {
+  const ago = calendarDaysAgo(iso);
+  if (ago <= 0) return 'today';
+  if (ago < WEEK_DAYS) return 'week';
+  return 'earlier';
+}
+
+function groupByAge(items: NotificationView[]): { key: AgeGroupKey; items: NotificationView[] }[] {
+  const order: AgeGroupKey[] = ['today', 'week', 'earlier'];
+  return order
+    .map((key) => ({ key, items: items.filter((n) => ageGroupOf(n.createdAt) === key) }))
+    .filter((group) => group.items.length > 0);
+}
+
+// =============================================================================
+// NotificationRow — one row of a grouped list. Unread rows set the title in
+// semibold and carry the tally dot under the time (tally red is reserved for
+// unread badges); the label tells screen readers what the dot shows.
 // =============================================================================
 function NotificationRow({
   n,
   lang,
+  first,
   onPress,
 }: {
   n: NotificationView;
   lang: 'en' | 'ar';
+  first: boolean;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
   const isUnread = n.readAt === null;
+  const stampText = listStamp(n.createdAt, lang, t);
 
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={4}
       accessibilityRole="button"
-      // The unread state is only conveyed visually (accent dot + weight), so
-      // surface it to screen readers through the label.
-      accessibilityLabel={
-        isUnread
-          ? `${t('notifications.unreadA11y', { defaultValue: 'Unread' })}. ${n.title}. ${n.body}`
-          : undefined
-      }
+      accessibilityLabel={[
+        isUnread ? t('notifications.unreadA11y', { defaultValue: 'Unread' }) : null,
+        n.title,
+        n.body,
+        stampText,
+      ]
+        .filter(Boolean)
+        .join('. ')}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: space[3],
+        paddingHorizontal: space[4],
+        paddingVertical: space[3],
+        minHeight: size.row,
+        backgroundColor: pressed ? theme.pressedFill : 'transparent',
+        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+        borderTopColor: theme.border,
+      })}
     >
-      <Surface padding={4} radiusKey="lg" variant="outlined">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          {/* Unread dot — only the dot tells the user "new", title weight
-              already shifts to 600 below for additional emphasis. */}
+      <View style={{ flex: 1, gap: 2 }}>
+        {/* The server writes these lines in the account's language; isolate
+            them so a line in the other script keeps its punctuation on its
+            own end instead of the paragraph's. */}
+        <Text variant="callout" weight={isUnread ? '600' : '400'} uiDirection>
+          {isolate(n.title)}
+        </Text>
+        <Text variant="subhead" tone="secondary" numberOfLines={2} uiDirection>
+          {isolate(n.body)}
+        </Text>
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: space[2], paddingTop: 2 }}>
+        <Text variant="footnote" tone="tertiary" tabular numberOfLines={1}>
+          {stampText}
+        </Text>
+        {isUnread ? (
           <View
             style={{
-              width: 8,
-              height: 8,
-              borderRadius: 4,
-              backgroundColor: isUnread ? theme.accent : 'transparent',
+              width: UNREAD_DOT,
+              height: UNREAD_DOT,
+              borderRadius: UNREAD_DOT / 2,
+              backgroundColor: theme.tally,
             }}
           />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text
-              variant="label"
-              tone="primary"
-              weight={isUnread ? '600' : '400'}
-              numberOfLines={1}
-            >
-              {n.title}
-            </Text>
-            <Text variant="body" tone="secondary" numberOfLines={2}>
-              {n.body}
-            </Text>
-            <Text
-              variant="caption"
-              tone="tertiary"
-              style={{ marginTop: 2 }}
-              numberOfLines={1}
-            >
-              {formatRelative(n.createdAt, lang)}
-            </Text>
-          </View>
-        </View>
-      </Surface>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
 
-function formatRelative(iso: string, lang: 'en' | 'ar'): string {
-  const ms = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(ms / 60_000);
-  if (min < 1) return lang === 'ar' ? 'الآن' : 'Just now';
-  if (min < 60) return lang === 'ar' ? `قبل ${min} دقيقة` : `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return lang === 'ar' ? `قبل ${hr} ساعة` : `${hr}h ago`;
-  const day = Math.floor(hr / 24);
-  if (day < 7) return lang === 'ar' ? `قبل ${day} يوم` : `${day}d ago`;
-  const date = new Date(iso);
-  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-  });
-}
+const UNREAD_DOT = 9;
 
 export default withAuthRoute(NotificationsScreen);
