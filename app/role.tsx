@@ -16,9 +16,10 @@ import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { setRole as setRoleApi } from '@/src/lib/auth-client';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 import { Roles } from '@/src/shared/enums';
 import { getPrelaunchRole } from '@/src/store/prelaunchRole';
-import { clearSession, markRoleConfirmed } from '@/src/store/session';
+import { markRoleConfirmed } from '@/src/store/session';
 
 // =============================================================================
 // Confirm account type (A-08) — a signed-in user whose account type is not
@@ -52,8 +53,7 @@ export default function RoleScreen() {
   }, []);
 
   const onSignOut = async () => {
-    await clearSession();
-    router.replace('/welcome');
+    await signOutToWelcome(router);
   };
 
   const onContinue = async () => {

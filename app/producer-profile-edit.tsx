@@ -28,6 +28,8 @@ import { cityLabel, governorateLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { signOutToWelcome } from '@/src/lib/sign-out';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import type { ProducerOwnView } from '@/src/shared/dto/producer';
 import { UpdateProducerProfileInput } from '@/src/shared/dto/producer';
 import {
@@ -42,7 +44,6 @@ import {
 } from '@/src/shared/taxonomy/egypt';
 import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
 import { FieldLabel } from '@/src/screens/profile-edit/EditSection';
-import { clearSession } from '@/src/store/session';
 
 // =============================================================================
 // Edit company profile (R-26) — a form sheet: Cancel leading, Save trailing
@@ -79,7 +80,7 @@ function fromProfile(p: ProducerOwnView): FormState {
   };
 }
 
-export default function ProducerProfileEditScreen() {
+function ProducerProfileEditScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -108,8 +109,7 @@ export default function ProducerProfileEditScreen() {
       .catch(async (err: unknown) => {
         if (!active) return;
         if (err instanceof ApiError && err.status === 401) {
-          await clearSession();
-          router.replace('/welcome');
+          await signOutToWelcome(router);
           return;
         }
         setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
@@ -168,8 +168,7 @@ export default function ProducerProfileEditScreen() {
       safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       toast.showServerError(
@@ -380,3 +379,5 @@ function CityChips({
 const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });
+
+export default withProducerRoute(ProducerProfileEditScreen);

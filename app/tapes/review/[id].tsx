@@ -24,6 +24,7 @@ import { submitTape, TAPE_ERROR_CODES } from '@/src/lib/tape-client';
 import { clearRequest, deleteTake, type Take } from '@/src/lib/take-store';
 import { uploadTapeVideo } from '@/src/lib/upload-tape';
 import { resolveVideoDurationMs } from '@/src/lib/video-duration';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import { formatTakeClock } from '@/src/screens/tape/studio/recording-limits';
 import { TAPES_HOME_HREF } from '@/src/screens/tape/applications-segments';
 import { readTakesSafely } from '@/src/screens/tape/studio/safe-takes';
@@ -50,7 +51,7 @@ import type { TapeSlateSnapshot } from '@/src/shared/dto/tape-request';
 const TAKE_TILE_WIDTH = 76;
 const TAKE_SELECTED_BORDER = 2;
 
-export default function ReviewTakeScreen() {
+function ReviewTakeScreen() {
   const { id, applicationId } = useLocalSearchParams<{
     id: string;
     applicationId?: string;
@@ -339,3 +340,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
 });
+
+export default withTalentRoute(ReviewTakeScreen);

@@ -26,6 +26,7 @@ import { useTheme } from '@/src/design/theme';
 import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import {
   listOpenRoles,
   listSavedRoles,
@@ -78,7 +79,7 @@ type Load =
       truncated: boolean;
     };
 
-export default function SearchScreen() {
+function SearchScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -658,3 +659,5 @@ function ScreenShell({ children }: { children?: ReactNode }) {
 function RowGap() {
   return <View style={{ height: space[3] }} />;
 }
+
+export default withTalentRoute(SearchScreen);

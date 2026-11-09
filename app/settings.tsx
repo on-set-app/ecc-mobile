@@ -20,7 +20,7 @@ import { ApiError, apiRequest } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { THEME_PREFERENCES } from '@/src/lib/theme-preference';
-import { clearSession } from '@/src/store/session';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 
 // =============================================================================
 // Settings screen — Sprint 10.
@@ -83,8 +83,7 @@ function SettingsScreen() {
   // ---------------------------------------------------------------------------
   const onSignOut = async () => {
     // Same flow as the profile tab (app/(tabs)/me.tsx).
-    await clearSession();
-    router.replace('/welcome');
+    await signOutToWelcome(router);
   };
 
   const deleteAccount = async () => {
@@ -93,8 +92,7 @@ function SettingsScreen() {
     try {
       await apiRequest<void>(ME_PATH, { method: 'DELETE' });
       toast.showSuccess(t('settings.deleteDone'));
-      await clearSession();
-      router.replace('/welcome');
+      await signOutToWelcome(router);
     } catch (err) {
       // A suspended account cannot delete itself (it would hide the
       // suspension); the server says so with ACCOUNT_SUSPENDED and the only

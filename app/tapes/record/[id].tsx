@@ -13,6 +13,7 @@ import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { safeBack } from '@/src/lib/safe-back';
 import { listApplicationTapeRequests } from '@/src/lib/tape-client';
 import { saveTake } from '@/src/lib/take-store';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import { TAPES_HOME_HREF } from '@/src/screens/tape/applications-segments';
 import {
   formatTakeClock,
@@ -58,7 +59,7 @@ const SHUTTER_STOP_RADIUS = 6;
 const TALLY_DOT = 8;
 const PROMPTER_MAX_HEIGHT = 200;
 
-export default function RecordTakeScreen() {
+function RecordTakeScreen() {
   const { id, applicationId } = useLocalSearchParams<{
     id: string;
     applicationId?: string;
@@ -534,3 +535,5 @@ const styles = StyleSheet.create({
   permissionBody: { flex: 1, justifyContent: 'center', paddingHorizontal: space[6] },
   permissionActions: { paddingHorizontal: space[6], paddingBottom: space[6] },
 });
+
+export default withTalentRoute(RecordTakeScreen);

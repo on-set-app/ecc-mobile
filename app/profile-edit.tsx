@@ -71,7 +71,7 @@ import {
 } from '@/src/shared/taxonomy/languages';
 import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
 import { redactedFields } from '@/src/lib/redaction-notice';
-import { clearSession } from '@/src/store/session';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 
 
 const HEIGHT_MIN = 100;
@@ -183,8 +183,7 @@ function ProfileEditScreen() {
       .catch(async (err: unknown) => {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
-          await clearSession();
-          router.replace('/welcome');
+          await signOutToWelcome(router);
           return;
         }
         setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
@@ -296,8 +295,7 @@ function ProfileEditScreen() {
       safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       toast.showServerError(

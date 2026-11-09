@@ -32,6 +32,7 @@ import {
   VerificationDocTooLargeError,
 } from '@/src/lib/verification-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { DocumentCapture } from '@/src/screens/verification/DocumentCapture';
 import { CreateVerificationInput } from '@/src/shared/dto/verification';
 import {
@@ -61,7 +62,7 @@ import {
 
 const NOTE_MAX = 500;
 
-export default function VerifyProducerScreen() {
+function VerifyProducerScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -274,3 +275,5 @@ export default function VerifyProducerScreen() {
     </View>
   );
 }
+
+export default withProducerRoute(VerifyProducerScreen);
