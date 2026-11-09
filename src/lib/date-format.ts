@@ -25,6 +25,12 @@ const DASH = '–';
 const FSI = String.fromCharCode(0x2068);
 const LRI = String.fromCharCode(0x2066);
 const PDI = String.fromCharCode(0x2069);
+/** No-break space: a date never wraps between its day, month and year. */
+const NBSP = String.fromCharCode(0xa0);
+
+function unbroken(text: string): string {
+  return text.replace(/ /g, NBSP);
+}
 
 function locale(lang: DateLang): string {
   return lang === 'ar' ? AR_INTL_LOCALE : EN_LOCALE;
@@ -44,7 +50,7 @@ function parts(d: Date) {
  * sits between two numbers and the Arabic bidi run scrambles both dates.
  */
 function side(text: string): string {
-  return `${FSI}${text}${PDI}`;
+  return `${FSI}${unbroken(text)}${PDI}`;
 }
 
 /** "7 Dec". */
@@ -88,7 +94,7 @@ export function formatDateRange(
     const year = pa.y === thisYear ? '' : ` ${a.toLocaleDateString(locale(lang), { year: 'numeric' })}`;
     // The day pair is its own LTR isolate: inside Arabic text the digits
     // around the dash otherwise resolve right-to-left and read "15–7".
-    text = `${LRI}${dayA}${DASH}${dayB}${PDI} ${month}${year}`;
+    text = unbroken(`${LRI}${dayA}${DASH}${dayB}${PDI} ${month}${year}`);
   } else if (pa.y === pb.y && pa.y === thisYear) {
     text = `${side(formatDay(a, lang))} ${DASH} ${side(formatDay(b, lang))}`;
   } else {

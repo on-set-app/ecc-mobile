@@ -1744,7 +1744,9 @@
       "hint": "Try removing one to widen the pool.",
       "clearFilters": "Clear filters",
       "noTalents": "No talent profiles yet.",
-      "checkBack": "Check back as new talents join ON-SET."
+      "checkBack": "Check back as new talents join ON-SET.",
+      "noNameMatch": "No one by that name.",
+      "noNameMatchHint": "Check the spelling, or clear the search."
     },
     "locked": {
       "title": "Talent search opens after your first project",
@@ -1753,7 +1755,8 @@
     },
     "errors": {
       "load": "Could not load talents.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "search": "We couldn't search just now. Try again."
     },
     "lastActive": {
       "today": "Active today",
@@ -1786,6 +1789,10 @@
       "reset": "Reset",
       "showResults": "Show results",
       "closeA11y": "Close filters"
+    },
+    "search": {
+      "placeholder": "Search by name",
+      "clear": "Clear search"
     }
   },
   "report": {
@@ -2211,7 +2218,8 @@
     "steps": {
       "tapeRequested": "Tape requested",
       "tapeSent": "Tape sent",
-      "offer": "Offer"
+      "offer": "Offer",
+      "seen": "Seen"
     },
     "line": {
       "sent": "We'll tell you when anything changes.",
@@ -2222,7 +2230,8 @@
       "offer": "You have an offer waiting for your answer.",
       "booked": "You're booked. The shoot details are in your booking.",
       "notThisTime": "They went another way this time. Thanks for applying.",
-      "withdrawn": "You withdrew this application. The producer no longer sees it."
+      "withdrawn": "You withdrew this application. The producer no longer sees it.",
+      "seen": "The producer has seen your application."
     },
     "whatYouSent": "What you sent",
     "viewRole": "View role",
@@ -2231,7 +2240,8 @@
       "viewOffer": "View offer",
       "viewBooking": "View booking"
     },
-    "notFound": "We couldn't find this application."
+    "notFound": "We couldn't find this application.",
+    "messageProducer": "Message the producer"
   },
   "tapeRequest": {
     "title": "Self-tape request",

@@ -25,14 +25,18 @@ import {
   Button,
   Chip,
   ScreenShell,
+  SearchField,
   Stack,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { governorateLabel } from '@/src/lib/location-labels';
 import { searchTalent } from '@/src/lib/talent-client';
+import { talentNameQuery } from '@/src/lib/talent-name-query';
+import { useDebouncedValue } from '@/src/lib/use-debounced-value';
 import {
   TalentSearchFilterSheet,
   type TalentSearchFilters,
@@ -55,6 +59,10 @@ import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 // PRODUCER_NOT_APPROVED_FOR_SEARCH); CTA routes them to publish.
 //
 // Filters land in Phase 4. v1 ships unfiltered chronological-by-active list.
+// 2026-11-09: a name search field above the filters (GET /v1/talents?q=).
+// Typing keeps the current grid on screen until the new results land, and
+// only the newest request may paint, so fast typing never flashes or
+// shows an older query's results.
 // =============================================================================
 
 // Backend error code → mobile state. Named so a typo at the comparison
@@ -62,6 +70,8 @@ import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 const ERR_NOT_APPROVED = 'PRODUCER_NOT_APPROVED_FOR_SEARCH';
 
 const PAGE_SIZE = 20;
+/** Wait this long after the last keystroke before searching. */
+const SEARCH_DEBOUNCE_MS = 300;
 // FlatList virtualization tuning — start paginating well before the user
 // hits the bottom, and keep the mounted window small.
 const END_REACHED_THRESHOLD = 0.4;
@@ -85,6 +95,7 @@ export default function DiscoverScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const session = useSession();
+  const toast = useToast();
   // Producer-only screen. The Discover tab is hidden for talents via
   // tabBarItemStyle, but a deep-link (push notification, external URL,
   // dev menu) could still land a talent here. Bounce them home rather
@@ -102,14 +113,20 @@ export default function DiscoverScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [filters, setFilters] = useState<TalentSearchFilters>({});
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const nameQuery = talentNameQuery(useDebouncedValue(searchText, SEARCH_DEBOUNCE_MS));
   const hasLoadedRef = useRef(false);
+  // Only the newest search may paint (responses can land out of order).
+  const requestSeqRef = useRef(0);
   // Synchronous in-flight guard for pagination — useState read in onScroll
   // is subject to stale closures, so we keep the lock in a ref.
   const loadingMoreRef = useRef(false);
 
   const refresh = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     try {
-      const result = await searchTalent({ ...filters, limit: PAGE_SIZE });
+      const result = await searchTalent({ ...filters, q: nameQuery, limit: PAGE_SIZE });
+      if (seq !== requestSeqRef.current) return;
       setLoad({
         status: 'ready',
         items: result.items,
@@ -117,6 +134,7 @@ export default function DiscoverScreen() {
       });
       hasLoadedRef.current = true;
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       // Locked state — surface explanation, not error toast.
       if (err instanceof ApiError && err.code === ERR_NOT_APPROVED) {
         setLoad({ status: 'locked' });
@@ -131,9 +149,21 @@ export default function DiscoverScreen() {
                 defaultValue: 'Could not load talents.',
               });
         setLoad({ status: 'error', message });
+        return;
       }
+      // The grid still shows the previous results; say this search failed
+      // rather than let them pass for its answer. The field stays put.
+      toast.showError(t('discover.errors.search'));
     }
-  }, [filters, t]);
+  }, [filters, nameQuery, t, toast]);
+
+  // The focus effect reads the latest refresh through a ref, so a new
+  // search (which changes refresh) fetches once, from the effect below,
+  // not a second time from here.
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   useFocusEffect(
     useCallback(() => {
@@ -142,8 +172,8 @@ export default function DiscoverScreen() {
       // double-fetch — `load.status` was previously in the dep array and
       // changed inside the effect body, creating a re-fire loop on retry.
       if (!hasLoadedRef.current) setLoad({ status: 'loading' });
-      void refresh();
-    }, [refresh]),
+      void refreshRef.current();
+    }, []),
   );
 
   const onRefresh = async () => {
@@ -158,12 +188,16 @@ export default function DiscoverScreen() {
     loadingMoreRef.current = true;
     setLoadingMore(true);
     const cursor = load.nextCursor;
+    // A newer search started after this page was asked for: drop the page.
+    const seqAtStart = requestSeqRef.current;
     try {
       const result = await searchTalent({
         ...filters,
+        q: nameQuery,
         cursor,
         limit: PAGE_SIZE,
       });
+      if (seqAtStart !== requestSeqRef.current) return;
       setLoad((prev) => {
         if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
         // Append + dedupe by id — a refresh racing a page fetch (or a talent
@@ -184,7 +218,7 @@ export default function DiscoverScreen() {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load, filters]);
+  }, [load, filters, nameQuery]);
 
   // When the user applies new filters, reset hasLoadedRef + load and
   // refetch. Don't keep the previous list — filter changes invalidate it.
@@ -195,12 +229,12 @@ export default function DiscoverScreen() {
     setLoad({ status: 'loading' });
   }, []);
 
-  // Re-run refresh when filters actually change.
+  // Re-run refresh when filters or the name search actually change.
   useEffect(() => {
-    if (Object.keys(filters).length === 0 && !hasLoadedRef.current) return;
+    if (Object.keys(filters).length === 0 && !nameQuery && !hasLoadedRef.current) return;
     void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters]);
+  }, [filters, nameQuery]);
 
   const renderTalentCard = useCallback(
     ({ item }: ListRenderItemInfo<TalentSearchRow>) => (
@@ -304,6 +338,12 @@ export default function DiscoverScreen() {
         ListHeaderComponent={
           <Stack gap={3} style={{ marginBottom: space[4] }}>
             <LargeTitle inset={false} />
+            <SearchField
+              value={searchText}
+              onChangeText={setSearchText}
+              placeholder={t('discover.search.placeholder')}
+              clearLabel={t('discover.search.clear')}
+            />
             {/* One control row: Filters opens the sheet; each applied filter
                 is a selected chip that removes itself when tapped. */}
             <ScrollView
@@ -333,6 +373,19 @@ export default function DiscoverScreen() {
           </Stack>
         }
         ListEmptyComponent={
+          nameQuery ? (
+            <CenteredMessage
+              title={t('discover.empty.noNameMatch')}
+              body={t('discover.empty.noNameMatchHint')}
+            >
+              <Button
+                label={t('discover.search.clear')}
+                variant="secondary"
+                size="sm"
+                onPress={() => setSearchText('')}
+              />
+            </CenteredMessage>
+          ) : (
           <CenteredMessage
             title={
               filterCount > 0
@@ -362,6 +415,7 @@ export default function DiscoverScreen() {
               />
             ) : null}
           </CenteredMessage>
+          )
         }
         ListFooterComponent={
           loadingMore ? (

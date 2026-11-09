@@ -6,6 +6,7 @@ import {
 } from './application-timeline';
 
 const CREATED = '2026-11-02T08:30:00.000Z';
+const SEEN_AT = '2026-11-03T09:00:00.000Z';
 const TAPE_AT = '2026-11-04T10:00:00.000Z';
 const TAPE_SENT_AT = '2026-11-05T10:00:00.000Z';
 
@@ -17,10 +18,41 @@ const keys = (i: TimelineInput) => buildApplicationTimeline(i).steps.map((s) => 
 const states = (i: TimelineInput) => buildApplicationTimeline(i).steps.map((s) => s.state);
 
 describe('buildApplicationTimeline', () => {
-  test('never shows a Seen step (the API has no viewedAt)', () => {
+  test('shows no Seen step without a seen time (unseen, or an older server)', () => {
     for (const status of ['SUBMITTED', 'SHORTLISTED', 'BOOKED', 'REJECTED', 'WITHDRAWN'] as const) {
-      expect(keys(input({ status }))).not.toContain('seen');
+      expect(keys(input({ status }))).not.toContain(TIMELINE_STEPS.SEEN);
+      expect(keys(input({ status, seenAt: null }))).not.toContain(TIMELINE_STEPS.SEEN);
     }
+  });
+
+  test('a seen application: Seen is current, dated, right after Sent', () => {
+    const timeline = buildApplicationTimeline(input({ seenAt: SEEN_AT }));
+    expect(timeline.steps.slice(0, 3)).toEqual([
+      { key: TIMELINE_STEPS.SENT, state: 'done', at: CREATED },
+      { key: TIMELINE_STEPS.SEEN, state: 'current', at: SEEN_AT },
+      { key: TIMELINE_STEPS.SHORTLISTED, state: 'upcoming', at: null },
+    ]);
+  });
+
+  test('Seen stays done under later steps', () => {
+    expect(states(input({ status: 'SHORTLISTED', seenAt: SEEN_AT })).slice(0, 3)).toEqual([
+      'done',
+      'done',
+      'current',
+    ]);
+  });
+
+  test('a closed application keeps the Seen it had', () => {
+    expect(keys(input({ status: 'REJECTED', seenAt: SEEN_AT }))).toEqual([
+      TIMELINE_STEPS.SENT,
+      TIMELINE_STEPS.SEEN,
+      TIMELINE_STEPS.NOT_THIS_TIME,
+    ]);
+    expect(keys(input({ status: 'WITHDRAWN', seenAt: SEEN_AT }))).toEqual([
+      TIMELINE_STEPS.SENT,
+      TIMELINE_STEPS.SEEN,
+      TIMELINE_STEPS.WITHDRAWN,
+    ]);
   });
 
   test('a fresh application: Sent is current, later steps upcoming without dates', () => {

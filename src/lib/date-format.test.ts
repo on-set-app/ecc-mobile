@@ -2,7 +2,7 @@ import { formatDateRange, formatDay, formatDayYear, formatTime, joinList } from 
 
 const NOW = new Date(2026, 10, 9); // 9 Nov 2026
 // Removes the bidi isolates (LRI U+2066, FSI U+2068, PDI U+2069).
-const strip = (s: string) => s.replace(/[\u2066\u2068\u2069]/g, '');
+const strip = (s: string) => s.replace(/[\u2066\u2068\u2069]/g, '').replace(/\u00a0/g, ' ');
 
 describe('date-format', () => {
   test('formatDay writes day and short month', () => {
@@ -51,6 +51,17 @@ describe('date-format', () => {
   test('joinList uses the Arabic comma in Arabic', () => {
     expect(joinList(['a', 'b'], 'en')).toBe('a, b');
     expect(joinList(['أ', 'ب'], 'ar')).toBe('أ، ب');
+  });
+});
+
+describe('date-format wrapping', () => {
+  test('a date in a range never breaks across lines; only the dash may', () => {
+    for (const lang of ['en', 'ar'] as const) {
+      const cross = formatDateRange(new Date(2026, 11, 24), new Date(2027, 0, 28), lang, NOW);
+      expect(cross.split(' ')).toHaveLength(3); // "<side> – <side>"
+      const month = formatDateRange(new Date(2026, 11, 7), new Date(2026, 11, 15), lang, NOW);
+      expect(month).not.toContain(' ');
+    }
   });
 });
 

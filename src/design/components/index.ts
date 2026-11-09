@@ -32,6 +32,7 @@ export { ProjectStatusBadge } from './ProjectStatusBadge';
 export { RatingInput } from './RatingInput';
 export { RatingStars } from './RatingStars';
 export { ScreenShell } from './ScreenShell';
+export { SearchField, type SearchFieldProps } from './SearchField';
 export { Segment } from './Segment';
 export {
   SkillProficiencyChip,
