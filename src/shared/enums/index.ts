@@ -329,6 +329,8 @@ export const NotificationTypeValues = [
   'REPORT_RESOLVED',
   // ON-SET 2 (T-05): roles went live for a saved search. Opens /saved?seg=searches.
   'SAVED_SEARCH_MATCH',
+  // ON-SET 2 (R-18): a client sent picks through a client link. Opens /client-links/:id.
+  'CLIENT_PICKS_RECEIVED',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -362,6 +364,7 @@ export const NotificationTypes = {
   ContentRestored: 'CONTENT_RESTORED',
   ReportResolved: 'REPORT_RESOLVED',
   SavedSearchMatch: 'SAVED_SEARCH_MATCH',
+  ClientPicksReceived: 'CLIENT_PICKS_RECEIVED',
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority. Mirror backend shared/enums ----
