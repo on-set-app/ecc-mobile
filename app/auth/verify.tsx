@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -27,6 +27,7 @@ import { requestOtp, setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-cli
 import { extractOtpCode, maskEmail } from '@/src/lib/otp-code';
 import { shouldKeepFunnelAfterVerify } from '@/src/lib/funnel-retention';
 import { safeBack } from '@/src/lib/safe-back';
+import { enterSignedIn } from '@/src/lib/sign-out';
 import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import type { OtpVerifyInput } from '@/src/shared/dto/auth';
 import { Roles } from '@/src/shared/enums';
@@ -74,6 +75,7 @@ export default function VerifyScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
+  const navigation = useNavigation();
   const { email, mode, code: codeParam } = useLocalSearchParams<{
     email: string;
     mode?: string;
@@ -191,7 +193,7 @@ export default function VerifyScreen() {
         }
       }
 
-      router.replace('/');
+      enterSignedIn(navigation, router);
     } catch (err) {
       // Right code, no account: collect name + consent, keep the code.
       if (isAuthError(err, AUTH_ERROR_CODES.SignupRequired)) {

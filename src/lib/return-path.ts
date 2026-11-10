@@ -62,6 +62,20 @@ export function takeReturnPath(): string | null {
   return path;
 }
 
+/**
+ * Whether a signed-out bounce should remember the screen. Only for a screen
+ * the user reached while already signed out (a deep link, a notification).
+ * A screen that was open while signed in and then lost the session (sign-out,
+ * expired refresh) is not a destination: remembering it sent the next login,
+ * possibly another account, straight to e.g. Settings.
+ */
+export function shouldRememberReturnPath(input: {
+  reason: string | null;
+  hadAccess: boolean;
+}): boolean {
+  return input.reason === 'signed-out' && !input.hadAccess;
+}
+
 /** Drop the pending path — on sign-out, so it can't leak into the next user. */
 export function clearReturnPath(): void {
   pending = null;

@@ -1,11 +1,11 @@
 import { useIsFocused, usePathname, useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type { ComponentType } from 'react';
 
 import { Roles, type UserRole } from '../shared/enums';
 import { useSession } from '../store/session';
-import { setReturnPath } from './return-path';
+import { setReturnPath, shouldRememberReturnPath } from './return-path';
 import { resolveRouteAccess, type RouteAccess } from './route-access';
 
 // =============================================================================
@@ -59,13 +59,24 @@ export function useRouteGuard(options: RouteGuardOptions = {}): RouteAccess {
 
   const redirectTo = access.kind === 'redirect' ? access.href : null;
   const reason = access.kind === 'redirect' ? access.reason : null;
+  // Set once this mount has been shown to a signed-in user. Recorded in an
+  // effect declared before the redirect effect: a sign-out arrives in a later
+  // commit than the allowed one, so the flag is already set by then.
+  const hadAccessRef = useRef(false);
+  const isAllowed = access.kind === 'allow';
+  useEffect(() => {
+    if (isAllowed) hadAccessRef.current = true;
+  }, [isAllowed]);
 
   useEffect(() => {
     if (!redirectTo || !isFocused) return;
-    // Only a signed-out bounce is worth coming back from: the other two
-    // reasons mean the user is signed in and this screen is simply not
-    // theirs, so there is nothing to return to.
-    if (reason === 'signed-out') setReturnPath(pathname);
+    // Only a signed-out bounce from a screen the user opened while signed
+    // out (a deep link) is worth coming back to. The other two reasons mean
+    // the screen is not theirs; and a screen that just lost its session
+    // (sign-out) must not become the next login's landing page.
+    if (shouldRememberReturnPath({ reason, hadAccess: hadAccessRef.current })) {
+      setReturnPath(pathname);
+    }
     router.replace(redirectTo as never);
   }, [redirectTo, reason, pathname, router, isFocused]);
 
