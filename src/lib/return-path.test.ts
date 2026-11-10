@@ -3,6 +3,7 @@ import {
   isReturnablePath,
   peekReturnPath,
   setReturnPath,
+  shouldRememberReturnPath,
   takeReturnPath,
 } from './return-path';
 
@@ -68,5 +69,20 @@ describe('return path store', () => {
     setReturnPath('/threads/t1');
     clearReturnPath();
     expect(peekReturnPath()).toBeNull();
+  });
+});
+
+describe('shouldRememberReturnPath', () => {
+  it('remembers a screen opened while signed out (a deep link)', () => {
+    expect(shouldRememberReturnPath({ reason: 'signed-out', hadAccess: false })).toBe(true);
+  });
+
+  it('never remembers a screen that just lost its session (sign-out from Settings)', () => {
+    expect(shouldRememberReturnPath({ reason: 'signed-out', hadAccess: true })).toBe(false);
+  });
+
+  it('never remembers a wrong-role or unconfirmed-role bounce', () => {
+    expect(shouldRememberReturnPath({ reason: 'wrong-role', hadAccess: false })).toBe(false);
+    expect(shouldRememberReturnPath({ reason: null, hadAccess: false })).toBe(false);
   });
 });
