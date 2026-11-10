@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
@@ -15,6 +16,15 @@ import {
 } from '../shared/enums';
 
 import { registerPushToken } from './device-client';
+import {
+  PUSH_PRIMER_STORAGE_KEY,
+  decidePushAction,
+  parsePrimerState,
+  recordPrimerShown,
+  type PrimerState,
+  type PushAction,
+  type PushPermission,
+} from './notification-primer';
 
 /**
  * An Android channel's light colour is fixed at creation and cannot follow
@@ -232,4 +242,59 @@ export async function ensurePushRegistration(): Promise<string | null> {
     // Silent fail — the user can still use the app without push.
     return null;
   }
+}
+
+// =============================================================================
+// Notification primer (A-16) plumbing. The decision itself is the pure
+// `decidePushAction` in ./notification-primer; these read its inputs.
+// =============================================================================
+
+/** The OS permission without asking; null when the API is unavailable. */
+export async function getPushPermission(): Promise<PushPermission | null> {
+  if (IS_EXPO_GO || Platform.OS === 'web') return null;
+  try {
+    const Notifications = loadNotifications();
+    if (!Notifications) return null;
+    const p = await Notifications.getPermissionsAsync();
+    const status = p.granted ? 'granted' : p.status === 'denied' ? 'denied' : 'undetermined';
+    return { status, canAskAgain: p.canAskAgain !== false };
+  } catch {
+    return null;
+  }
+}
+
+async function readPrimerState(): Promise<PrimerState> {
+  try {
+    return parsePrimerState(await AsyncStorage.getItem(PUSH_PRIMER_STORAGE_KEY));
+  } catch {
+    return parsePrimerState(null);
+  }
+}
+
+async function writePrimerState(state: PrimerState): Promise<void> {
+  try {
+    await AsyncStorage.setItem(PUSH_PRIMER_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Best-effort: at worst the primer can show once more.
+  }
+}
+
+/**
+ * What to do for a signed-in user right now. Already-granted installs
+ * register exactly as before; an undetermined one gets the primer at the
+ * home tab. A 'show-primer' answer is recorded as a show before returning,
+ * so the caller just opens the screen.
+ */
+export async function resolvePushAction(atHome: boolean): Promise<PushAction> {
+  const [permission, primer] = await Promise.all([getPushPermission(), readPrimerState()]);
+  const now = Date.now();
+  const action = decidePushAction({ permission, primer, atHome, now });
+  if (action === 'show-primer') await writePrimerState(recordPrimerShown(primer, now));
+  return action;
+}
+
+/** "Not now": restart the snooze window from this moment. */
+export async function notePrimerDismissed(): Promise<void> {
+  const primer = await readPrimerState();
+  await writePrimerState({ ...primer, lastShownAt: Date.now() });
 }

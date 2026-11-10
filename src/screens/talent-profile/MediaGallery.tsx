@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, Text } from '@/src/design/components';
+import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { FRESHNESS_BADGE_MIN_MONTHS, photoAgeMonths } from '@/src/lib/freshness';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 
@@ -15,11 +15,13 @@ import {
   GALLERY_INITIAL_COUNT,
   GALLERY_TILE_ASPECT,
 } from './constants';
+import { Section } from './ProfileSections';
 
 // =============================================================================
-// MediaGallery — 3-column grid of portrait 3:4 tiles, photos + videos
-// interleaved in the talent's chosen order. Six tiles show initially,
-// then "Show all (N)" (curation cap — Spotlight/Hinge pattern). Rendered
+// MediaGallery — the "Photos" section: a 3-column grid of portrait 3:4
+// tiles, photos + videos interleaved in the talent's chosen order. Six
+// tiles show initially, then a plain "Show all (N)" text action in the
+// section heading (curation cap — Spotlight/Hinge pattern). Rendered
 // as plain mapped rows: max 15 items, so no nested virtualized list
 // inside the profile ScrollView.
 //
@@ -40,7 +42,8 @@ export function MediaGallery({ media, onOpen }: Props) {
   if (media.length === 0) return null;
 
   const gap = space[1];
-  const horizontalPadding = space[5];
+  // The profile body carries the 16 screen margin; tiles fill what is left.
+  const horizontalPadding = space[4];
   const tileWidth =
     (width - horizontalPadding * 2 - gap * (GALLERY_COLUMNS - 1)) / GALLERY_COLUMNS;
   const tileHeight = tileWidth / GALLERY_TILE_ASPECT;
@@ -49,7 +52,26 @@ export function MediaGallery({ media, onOpen }: Props) {
   const hiddenCount = media.length - visible.length;
 
   return (
-    <View style={{ paddingHorizontal: horizontalPadding, gap: space[3] }}>
+    <Section
+      title={t('profile.sections.photos')}
+      trailing={
+        hiddenCount > 0 ? (
+          <Pressable
+            onPress={() => setExpanded(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => ({
+              minHeight: MIN_TOUCH_TARGET,
+              justifyContent: 'center',
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Text variant="footnote" tone="accent">
+              {t('profile.gallery.showAll', { count: media.length })}
+            </Text>
+          </Pressable>
+        ) : undefined
+      }
+    >
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
         {visible.map((item, index) => (
           <MediaTile
@@ -61,18 +83,7 @@ export function MediaGallery({ media, onOpen }: Props) {
           />
         ))}
       </View>
-      {hiddenCount > 0 ? (
-        <Button
-          label={t('profile.gallery.showAll', {
-            defaultValue: 'Show all ({{count}})',
-            count: media.length,
-          })}
-          variant="ghost"
-          size="sm"
-          onPress={() => setExpanded(true)}
-        />
-      ) : null}
-    </View>
+    </Section>
   );
 }
 
@@ -106,7 +117,7 @@ function MediaTile({
       style={({ pressed }) => ({
         width,
         height,
-        borderRadius: radius.sm,
+        borderRadius: radius.md,
         overflow: 'hidden',
         backgroundColor: theme.chip,
         opacity: pressed ? 0.85 : 1,
@@ -145,10 +156,10 @@ function MediaTile({
                 paddingHorizontal: 6,
                 paddingVertical: 1,
                 borderRadius: radius.pill,
-                backgroundColor: 'rgba(0,0,0,0.6)',
+                backgroundColor: color.scrim.overlay,
               }}
             >
-              <Text variant="caption" compact style={{ color: '#FFFFFF' }}>
+              <Text variant="caption" compact style={{ color: color.onMedia.primary }}>
                 {formatDuration(item.durationMs)}
               </Text>
             </View>
@@ -184,10 +195,10 @@ export function AgeBadge({
         paddingHorizontal: 6,
         paddingVertical: 1,
         borderRadius: radius.pill,
-        backgroundColor: 'rgba(0,0,0,0.6)',
+        backgroundColor: color.scrim.overlay,
       }}
     >
-      <Text variant="caption" compact style={{ color: '#FFFFFF' }}>
+      <Text variant="caption" compact style={{ color: color.onMedia.primary }}>
         {t('profile.gallery.ageBadge', { defaultValue: '{{count}} months old', count: months })}
       </Text>
     </View>
@@ -201,13 +212,13 @@ export function PlayGlyph({ size }: { size: number }) {
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: 'rgba(0,0,0,0.45)',
+        backgroundColor: color.scrim.overlay,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
       <Svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none">
-        <Path d="M8 5.5 L18.5 12 L8 18.5 Z" fill="#FFFFFF" />
+        <Path d="M8 5.5 L18.5 12 L8 18.5 Z" fill={color.onMedia.primary} />
       </Svg>
     </View>
   );

@@ -23,12 +23,15 @@ import {
   markTapeWatched,
   TAPE_ERROR_CODES,
 } from '@/src/lib/tape-client';
-import { formatTapeDate, isTapeOverdue } from '@/src/lib/tape-dates';
+import { formatDayYear } from '@/src/lib/date-format';
+import { isTapeOverdue } from '@/src/lib/tape-dates';
+import { dueText } from './tape-due';
 import { uploadTapeVideo } from '@/src/lib/upload-tape';
 import { resolveVideoDurationMs } from '@/src/lib/video-duration';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import { MEDIA_MAX_VIDEO_DURATION_MS } from '@/src/shared/dto/media';
 import { TapeRequestStatuses } from '@/src/shared/enums';
+import { VerifiedMark } from '@/src/screens/search/RoleCard';
 
 import { SlateCard } from './studio/SlateCard';
 import { TapeInlinePlayer } from './TapeInlinePlayer';
@@ -47,6 +50,10 @@ import { TapeSidesBlock } from './TapeSidesBlock';
 //               "Record / upload tape" (picker → ≤60s pre-check →
 //               uploadTapeVideo → submitTape) and "Decline" (confirm Alert)
 //   SUBMITTED → "Tape submitted" + the same inline player
+//
+// ON-SET 2: one status Tag at the top trailing edge; the producer's
+// verification is a check next to the name; the due date is a footnote, not
+// a second tag. No uppercase eyebrows.
 //
 // Actions run in here; the host screen owns the list. `onUpdated` swaps the
 // fresh view in, `onStale` fires on TAPE_REQUEST_INVALID_TRANSITION (the
@@ -199,14 +206,13 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
   // ----- Render --------------------------------------------------------------
 
   return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
+    <Surface padding={4}>
       <Stack gap={3}>
         {/* Header: context line + status tag. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
           <Text
-            variant="caption"
-            tone="secondary"
-            weight="600"
+            variant={viewer === 'TALENT' ? 'subhead' : 'headline'}
+            tone={viewer === 'TALENT' ? 'secondary' : 'primary'}
             numberOfLines={1}
             style={{ flexShrink: 1 }}
           >
@@ -215,9 +221,9 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
               : t('tape.sectionTitle')}
           </Text>
           {viewer === 'TALENT' && request.producer?.verified ? (
-            <Tag label={t('profile.verified')} tone="success" size="sm" />
+            <VerifiedMark label={t('profile.verified')} size={14} />
           ) : null}
-          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1, minWidth: space[2] }} />
           <Tag
             label={t(`tape.status.${request.status}`, {
               defaultValue: request.status,
@@ -230,17 +236,11 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
         {/* Talent seat: which role this tape is for. */}
         {viewer === 'TALENT' && request.role ? (
           <View style={{ gap: 2 }}>
-            <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
+            <Text variant="headline" numberOfLines={2} uiDirection>
               {request.role.title}
             </Text>
-            <Text
-              variant="caption"
-              tone="tertiary"
-              weight="600"
-              style={{ letterSpacing: 0.6 }}
-              numberOfLines={1}
-            >
-              {request.role.projectTitle.toUpperCase()}
+            <Text variant="subhead" tone="secondary" numberOfLines={1} uiDirection>
+              {request.role.projectTitle}
             </Text>
           </View>
         ) : null}
@@ -253,37 +253,20 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
             </Text>
             {request.sides ? <TapeSidesBlock sides={request.sides} /> : null}
             {request.dueAt ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-                <Tag
-                  label={
-                    overdue
-                      ? t('tape.overdue')
-                      : t('tape.dueBy', {
-                          date: formatTapeDate(request.dueAt, lang),
-                        })
-                  }
-                  tone={overdue ? 'danger' : 'neutral'}
-                  size="sm"
-                />
-                {overdue ? (
-                  <Text variant="caption" tone="danger" numberOfLines={1}>
-                    {formatTapeDate(request.dueAt, lang)}
-                  </Text>
-                ) : null}
-              </View>
+              <Text variant="footnote" tone={overdue ? 'danger' : 'secondary'}>
+                {overdue
+                  ? `${t('tape.overdue')} · ${dueText(request.dueAt, lang)}`
+                  : t('tape.dueBy', { date: dueText(request.dueAt, lang) })}
+              </Text>
             ) : null}
           </>
         ) : null}
 
         {/* SUBMITTED — inline player + timestamp on both seats. */}
         {request.status === TapeRequestStatuses.Submitted ? (
-          <Stack gap={2}>
-            {viewer === 'TALENT' ? (
-              <Text variant="body" tone="primary" weight="600">
-                {t('tape.submittedBanner')}
-              </Text>
-            ) : null}
-            {/* ON-SET Phase 5: the slate sits ABOVE the player so the
+          <Stack gap={3}>
+            {/* The status tag above already says it was delivered; no
+                second banner. ON-SET Phase 5: the slate sits ABOVE the player so the
                 producer reads who this is before pressing play — that is
                 the whole point of replacing spoken slates. */}
             {request.slate ? <SlateCard slate={request.slate} /> : null}
@@ -307,14 +290,14 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
             {/* Expired tapes keep their row but lose their media. Say so,
                 rather than rendering an empty frame. */}
             {!request.videoUrl && request.status === TapeRequestStatuses.Submitted ? (
-              <Text variant="bodySm" tone="tertiary">
+              <Text variant="callout" tone="secondary">
                 {t('tape.expired')}
               </Text>
             ) : null}
             {request.submittedAt ? (
-              <Text variant="caption" tone="tertiary">
+              <Text variant="footnote" tone="secondary">
                 {t('tape.submittedAtLabel', {
-                  date: formatTapeDate(request.submittedAt, lang),
+                  date: formatDayYear(request.submittedAt, lang),
                 })}
               </Text>
             ) : null}
@@ -323,7 +306,7 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
 
         {/* DECLINED — reason (producer cares most, shown to both). */}
         {request.status === TapeRequestStatuses.Declined ? (
-          <Text variant="body" tone="secondary">
+          <Text variant="callout" tone="secondary">
             {request.declineReason
               ? t('tape.declinedReason', { reason: request.declineReason })
               : t('tape.declinedNoReason')}
@@ -332,7 +315,7 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
 
         {/* CANCELLED — muted note. */}
         {request.status === TapeRequestStatuses.Cancelled ? (
-          <Text variant="caption" tone="tertiary">
+          <Text variant="footnote" tone="secondary">
             {t('tape.cancelledNote')}
           </Text>
         ) : null}

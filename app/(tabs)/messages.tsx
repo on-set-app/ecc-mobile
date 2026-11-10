@@ -7,23 +7,20 @@ import {
   type ListRenderItemInfo,
   Pressable,
   RefreshControl,
+  StyleSheet,
   View,
 } from 'react-native';
 
 import {
   Avatar,
   Button,
-  NotificationBell,
   ScreenShell,
   Segment,
   Stack,
-  Surface,
-  Tag,
   Text,
-  type TagTone,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listThreads } from '@/src/lib/messaging-client';
 import type { ThreadView } from '@/src/shared/dto/messaging';
@@ -34,18 +31,15 @@ import {
 } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import { isolate } from '@/src/lib/bidi';
-import { inboxStamp } from '@/src/lib/chat-time';
+import { listStamp } from '@/src/screens/messaging/list-stamp';
+import { VerifiedMark } from '@/src/screens/search/RoleCard';
 
 // =============================================================================
 // Messages inbox tab — Sprint 6.
 // -----------------------------------------------------------------------------
-// Same screen serves talent + producer. Each row is a single thread:
-//   - Counterparty avatar (talent's photo or producer's company initial)
-//   - Counterparty display name
-//   - Role · Project context line
-//   - Last message excerpt (with "system" tone for system messages)
-//   - Relative stamp (time today, then yesterday / weekday / date)
-//   - Unread: bold name + bold preview + accent dot (logical `end`, RTL-safe)
+// Same screen serves talent + producer. ON-SET 2 tab root: large title with
+// the unread count under it, the status Segment, then the threads as one inset
+// grouped list (see ThreadRow).
 //
 // The title + status Segment are pinned ABOVE the list so the filter is
 // always reachable, and stay mounted through loading and error states —
@@ -65,13 +59,13 @@ const PAGE_SIZE = 20;
 type InboxFilter = 'ALL' | ConversationStatus;
 const INBOX_FILTERS = ['ALL', ...ConversationStatusValues] as const;
 
-// Status Tag tone mapping — ON-SET soft+ink pairs (Tag resolves each tone
-// to the theme's soft bg / ink text): CONFIRMED = successSoft/successInk,
-// PENDING = warningSoft/warningInk, ARCHIVED = chip/neutral ink.
-const STATUS_TONE: Record<ConversationStatus, TagTone> = {
-  PENDING: 'warning',
-  CONFIRMED: 'success',
-  ARCHIVED: 'neutral',
+// One status per row, said as the first word of its context line. Pending is
+// the default state of a conversation, so it says nothing; Booked and Closed
+// are the two moments worth naming (PRODUCT.md vocabulary).
+const STATUS_PREFIX_KEY: Record<ConversationStatus, string | null> = {
+  PENDING: null,
+  CONFIRMED: 'messaging.rowStatus.CONFIRMED',
+  ARCHIVED: 'messaging.rowStatus.ARCHIVED',
 };
 
 const STATUS_LABEL_FALLBACK: Record<ConversationStatus, string> = {
@@ -223,10 +217,12 @@ export default function MessagesTab() {
   }, [load, statusFilter]);
 
   const renderThreadRow = useCallback(
-    ({ item }: ListRenderItemInfo<ThreadView>) => (
+    ({ item, index }: ListRenderItemInfo<ThreadView>, lastIndex: number) => (
       <ThreadRow
         thread={item}
         lang={lang}
+        first={index === 0}
+        last={index === lastIndex}
         onPress={() =>
           router.push({
             pathname: '/threads/[id]',
@@ -241,37 +237,27 @@ export default function MessagesTab() {
   const header = (
     <View
       style={{
-        paddingHorizontal: space[5],
-        paddingTop: space[5],
+        paddingHorizontal: space[4],
+        paddingTop: space[4],
         paddingBottom: space[4],
+        gap: space[4],
       }}
     >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: space[3],
-          marginBottom: space[4],
-        }}
-      >
-        <Stack gap={2} style={{ flex: 1 }}>
-          <Text variant="display" tone="primary">
-            {t('messaging.title', { defaultValue: 'Messages' })}
+      {/* Tab root: large title, the deciding fact (unread) in one line under
+          it. No bell here — the bell lives on the home tab only. */}
+      <Stack gap={1}>
+        <Text variant="largeTitle" accessibilityRole="header">
+          {t('messaging.title', { defaultValue: 'Messages' })}
+        </Text>
+        {load.status === 'ready' && load.totalUnreadCount > 0 ? (
+          <Text variant="subhead" tone="secondary">
+            {t('messaging.unreadSubtitle', {
+              defaultValue: '{{count}} unread',
+              count: load.totalUnreadCount,
+            })}
           </Text>
-          {load.status === 'ready' && load.totalUnreadCount > 0 ? (
-            <Text variant="body" tone="secondary">
-              {t('messaging.unreadSubtitle', {
-                defaultValue: '{{count}} unread',
-                count: load.totalUnreadCount,
-              })}
-            </Text>
-          ) : null}
-        </Stack>
-        <View style={{ paddingTop: space[2] }}>
-          <NotificationBell />
-        </View>
-      </View>
+        ) : null}
+      </Stack>
       {/* ON-SET Phase 2: conversation-status filter. 'ALL' drops the
           ?status= param; the rest pass through verbatim. */}
       <Segment<InboxFilter>
@@ -293,7 +279,7 @@ export default function MessagesTab() {
       <ScreenShell>
         {header}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </ScreenShell>
     );
@@ -308,22 +294,21 @@ export default function MessagesTab() {
             flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[6],
           }}
         >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary" align="center">
+          <Stack gap={3} style={{ alignItems: 'center' }}>
+            <Text variant="headline" align="center">
               {t('messaging.errors.loadInbox', {
                 defaultValue: 'Could not load messages.',
               })}
             </Text>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {load.message}
             </Text>
             <Button
               label={t('common.retry', { defaultValue: 'Try again' })}
               variant="secondary"
-              size="md"
               onPress={() => {
                 setLoad({ status: 'loading' });
                 void refresh();
@@ -335,16 +320,17 @@ export default function MessagesTab() {
     );
   }
 
+  const lastIndex = load.items.length - 1;
+
   return (
     <ScreenShell>
       {header}
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
-        renderItem={renderThreadRow}
+        renderItem={(info) => renderThreadRow(info, lastIndex)}
         contentContainerStyle={{
-          paddingHorizontal: space[5],
-          paddingTop: space[1],
+          paddingHorizontal: space[4],
           paddingBottom: space[16],
           flexGrow: 1,
         }}
@@ -352,23 +338,30 @@ export default function MessagesTab() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={theme.accent}
+            tintColor={theme.text.secondary}
           />
         }
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         initialNumToRender={INITIAL_NUM_TO_RENDER}
         windowSize={WINDOW_SIZE}
-        ItemSeparatorComponent={RowGap}
         ListEmptyComponent={
-          <Surface padding={5} radiusKey="lg" variant="outlined">
+          <View
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: space[6],
+              paddingVertical: space[12],
+            }}
+          >
             <Stack gap={2} style={{ alignItems: 'center' }}>
-              <Text variant="h3" tone="primary" align="center">
+              <Text variant="headline" align="center">
                 {t('messaging.empty', {
                   defaultValue: 'No conversations yet',
                 })}
               </Text>
-              <Text variant="body" tone="secondary" align="center">
+              <Text variant="callout" tone="secondary" align="center">
                 {statusFilter !== 'ALL'
                   ? t('messaging.emptyFiltered', {
                       defaultValue: 'No conversations match this filter.',
@@ -383,12 +376,12 @@ export default function MessagesTab() {
                     })}
               </Text>
             </Stack>
-          </Surface>
+          </View>
         }
         ListFooterComponent={
           loadingMore ? (
             <View style={{ paddingVertical: space[4], marginTop: space[2] }}>
-              <ActivityIndicator color={theme.accent} />
+              <ActivityIndicator color={theme.text.secondary} />
             </View>
           ) : undefined
         }
@@ -397,163 +390,152 @@ export default function MessagesTab() {
   );
 }
 
-// Row separator — reproduces the Stack gap={2} spacing the pre-FlatList
-// layout used between cards.
-function RowGap() {
-  return <View style={{ height: space[2] }} />;
-}
+// =============================================================================
+// ThreadRow — one row of the inbox's inset grouped list.
+// -----------------------------------------------------------------------------
+// Avatar leading (with the verified check beside the name, never a tag), name
+// + stamp on the first line, then "Role · Project" in ink and the last
+// message in secondary, two lines at most. One status per row: a booked
+// conversation says "Booked" and an archived one "Closed" at the start of its
+// context line; pending says nothing (it is the default). Unread: semibold
+// name and a tally count under the stamp.
+//
+// The FlatList draws the rows as one rounded group: the first row rounds its
+// top corners, the last its bottom ones, and a hairline inset to the text
+// separates neighbours.
+// =============================================================================
 
-// =============================================================================
-// ThreadRow — single inbox card.
-// =============================================================================
+const AVATAR_SIZE = 52;
+const COUNT_BADGE_SIZE = 20;
+
 function ThreadRow({
   thread,
   lang,
+  first,
+  last,
   onPress,
 }: {
   thread: ThreadView;
   lang: 'en' | 'ar';
+  first: boolean;
+  last: boolean;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
   const isUnread = thread.unreadCount > 0;
   const lastMessage = thread.lastMessageBody ?? '';
-  const isSystem = thread.lastMessageKind === 'SYSTEM';
-  const stamp = inboxStamp(thread.lastMessageAt, lang);
-  const stampText =
-    stamp.kind === 'yesterday'
-      ? t('messaging.yesterday')
-      : stamp.kind === 'today'
-      ? t('messaging.today')
-      : stamp.text;
-  // Latin small-caps idiom only — letterSpacing breaks Arabic joining.
-  const roleTitle =
-    lang === 'ar' ? thread.context.roleTitle : thread.context.roleTitle.toUpperCase();
+  const stampText = listStamp(thread.lastMessageAt, lang, t);
+  const statusWord = thread.conversationStatus
+    ? STATUS_PREFIX_KEY[thread.conversationStatus]
+    : null;
+  const context = [
+    statusWord ? t(statusWord) : null,
+    isolate(thread.context.roleTitle),
+    isolate(thread.context.projectTitle),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={[
         t('messaging.openThreadA11y', {
           defaultValue: 'Open conversation with {{name}}',
           name: isolate(thread.counterparty.displayName),
         }),
+        thread.counterparty.verified ? t('explore.verified') : null,
+        context,
         isUnread
           ? t('messaging.unreadSubtitle', { count: thread.unreadCount })
           : null,
+        stampText,
       ]
         .filter(Boolean)
         .join(', ')}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: space[3],
+        paddingStart: space[4],
+        backgroundColor: pressed ? theme.pressedFill : theme.surface,
+        borderTopStartRadius: first ? radius.lg : 0,
+        borderTopEndRadius: first ? radius.lg : 0,
+        borderBottomStartRadius: last ? radius.lg : 0,
+        borderBottomEndRadius: last ? radius.lg : 0,
+      })}
     >
-      <Surface padding={4} radiusKey="lg" variant="outlined">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <View>
-            <Avatar
-              photoUrl={thread.counterparty.avatarUrl}
-              name={thread.counterparty.displayName}
-              size={56}
-            />
-            {isUnread ? (
-              <View
-                style={{
-                  position: 'absolute',
-                  // Logical edge: top-end corner of the avatar in both
-                  // directions.
-                  end: 0,
-                  top: 0,
-                  width: 14,
-                  height: 14,
-                  borderRadius: 7,
-                  backgroundColor: theme.accent,
-                  borderWidth: 2,
-                  borderColor: theme.surface,
-                }}
-              />
+      <View style={{ paddingVertical: space[3] }}>
+        <Avatar
+          photoUrl={thread.counterparty.avatarUrl}
+          name={thread.counterparty.displayName}
+          size={AVATAR_SIZE}
+        />
+      </View>
+      <View
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          gap: space[2],
+          paddingVertical: space[3],
+          paddingEnd: space[4],
+          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+          borderTopColor: theme.border,
+        }}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+            <Text
+              variant="rowTitle"
+              weight={isUnread ? '600' : undefined}
+              numberOfLines={1}
+              style={{ flexShrink: 1 }}
+            >
+              {isolate(thread.counterparty.displayName)}
+            </Text>
+            {thread.counterparty.verified ? (
+              <VerifiedMark label={t('explore.verified')} />
             ) : null}
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
+          {/* Line 2: what the conversation is about, one line. Line 3: the
+              last message, up to two. Server and user text is isolated so
+              its punctuation stays on its own end in either direction. */}
+          <Text variant="subhead" weight="500" tone="secondary" numberOfLines={1} uiDirection>
+            {context}
+          </Text>
+          {lastMessage ? (
+            <Text variant="subhead" tone="secondary" numberOfLines={2} uiDirection>
+              {isolate(lastMessage)}
+            </Text>
+          ) : null}
+        </View>
+        <View style={{ alignItems: 'flex-end', gap: space[2], paddingTop: 2 }}>
+          {stampText ? (
+            <Text variant="footnote" tone={isUnread ? 'primary' : 'tertiary'} tabular numberOfLines={1}>
+              {stampText}
+            </Text>
+          ) : null}
+          {isUnread ? (
             <View
               style={{
-                flexDirection: 'row',
+                minWidth: COUNT_BADGE_SIZE,
+                height: COUNT_BADGE_SIZE,
+                paddingHorizontal: 6,
+                borderRadius: radius.pill,
+                backgroundColor: theme.tally,
                 alignItems: 'center',
-                gap: space[2],
+                justifyContent: 'center',
               }}
             >
-              <Text
-                variant="h3"
-                tone="primary"
-                weight={isUnread ? '700' : '400'}
-                numberOfLines={2}
-                style={{ flex: 1 }}
-              >
-                {isolate(thread.counterparty.displayName)}
+              <Text variant="caption" compact tabular style={{ color: color.onMedia.primary }}>
+                {thread.unreadCount}
               </Text>
-              {stampText ? (
-                <Text
-                  variant="caption"
-                  tone={isUnread ? 'accent' : 'tertiary'}
-                  weight={isUnread ? '600' : '400'}
-                  numberOfLines={1}
-                >
-                  {stampText}
-                </Text>
-              ) : null}
             </View>
-            {/* Tags on their own wrapping row: sharing the name's line, they
-                squeezed the counterpart's name to nothing at 320 pt or with
-                large text (QA 2026-11-02). */}
-            {thread.counterparty.verified || thread.conversationStatus ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
-                {thread.counterparty.verified ? (
-                  <Tag
-                    label={t('explore.verified', { defaultValue: 'Verified' })}
-                    tone="success"
-                    size="sm"
-                  />
-                ) : null}
-                {/* Defensive: older cached payloads may predate
-                    conversationStatus — render no tag rather than guess. */}
-                {thread.conversationStatus ? (
-                  <Tag
-                    label={t(`messaging.status.${thread.conversationStatus}`, {
-                      defaultValue: STATUS_LABEL_FALLBACK[thread.conversationStatus],
-                    })}
-                    tone={STATUS_TONE[thread.conversationStatus]}
-                    size="sm"
-                  />
-                ) : null}
-              </View>
-            ) : null}
-            <Text
-              variant="caption"
-              tone="tertiary"
-              weight="600"
-              numberOfLines={1}
-              uiDirection
-              style={lang === 'ar' ? undefined : { letterSpacing: 0.6 }}
-            >
-              {`${isolate(roleTitle)} · ${isolate(thread.context.projectTitle)}`}
-            </Text>
-            {lastMessage ? (
-              <Text
-                variant="body"
-                tone={isUnread ? 'primary' : isSystem ? 'tertiary' : 'secondary'}
-                weight={isUnread ? '600' : '400'}
-                numberOfLines={2}
-                style={{
-                  marginTop: 2,
-                  fontStyle: isSystem ? 'italic' : 'normal',
-                }}
-              >
-                {lastMessage}
-              </Text>
-            ) : null}
-          </View>
+          ) : null}
         </View>
-      </Surface>
+      </View>
     </Pressable>
   );
 }

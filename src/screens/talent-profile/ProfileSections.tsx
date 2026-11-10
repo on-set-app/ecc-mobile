@@ -2,89 +2,124 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Stack, Surface, Tag, Text } from '@/src/design/components';
+import { ListGroup, ListRow, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
-import { skillLabel } from '@/src/shared/taxonomy/skills';
+import { joinList } from '@/src/lib/date-format';
+import { languageLabel } from '@/src/shared/taxonomy/languages';
+
+import { displaySkill, skillLevelLabel } from './profile-lines';
 
 // =============================================================================
-// ProfileSections — the prose/detail body below the gallery: About (bio)
-// and Craft (categories + skills). Sections with no content don't render
-// at all — no empty shells. (Voice samples were dropped from the profile
-// by product decision 2026-07-21; the backend still stores/serves them.)
+// ProfileSections — the reading body of the comp card: About (bio as plain
+// reading text, no box), then Skills and Languages as inset list rows —
+// "Horse riding · Advanced" with the level trailing. DESIGN.md: fact rows
+// and skills are text; chips only where they are tappable filters.
+// Sections with no content don't render at all.
 // =============================================================================
 
 export function ProfileSections({ profile }: { profile: TalentPublicView }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
 
-  const hasCraft = profile.categories.length > 0 || profile.skills.length > 0;
+  // Structured picks carry levels; legacy rows only have bare `skills`.
+  const skills =
+    profile.skillsDetailed.length > 0
+      ? profile.skillsDetailed.map((pick) => ({ skill: pick.skill, level: pick.level }))
+      : profile.skills.map((skill) => ({ skill, level: undefined as string | undefined }));
 
   return (
-    <Stack gap={5} style={{ paddingHorizontal: space[5] }}>
+    <View style={{ gap: space[8] }}>
       {profile.bio ? (
-        <Section title={t('profile.sections.about', { defaultValue: 'About' })}>
-          <Surface padding={4} radiusKey="lg" variant="outlined">
-            <Text variant="body" tone="primary">
-              {profile.bio}
-            </Text>
-          </Surface>
+        <Section title={t('profile.sections.about')} prose>
+          {/* A bio typed in English inside the Arabic UI keeps its own
+              direction; the reading face is `body`. */}
+          <Text variant="body" align={startsLatin(profile.bio) ? 'left' : undefined}>
+            {profile.bio}
+          </Text>
         </Section>
       ) : null}
 
-      {hasCraft ? (
-        <Section title={t('profile.sections.craft', { defaultValue: 'Craft' })}>
-          <Stack gap={3}>
-            {profile.categories.length > 0 ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {profile.categories.map((category) => (
-                  <Tag
-                    key={category}
-                    label={t(`projects.role.categoryOptions.${category}`, {
-                      defaultValue: category,
-                    })}
-                    tone="accent"
-                    size="md"
-                  />
-                ))}
-              </View>
-            ) : null}
-            {profile.skills.length > 0 ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {profile.skills.map((skill) => (
-                  // T-08: the stored value IS the Arabic label — it is the
-                  // canonical form — so an English profile listed 40 raw
-                  // Arabic strings. `skillLabel` maps the known vocabulary
-                  // and passes legacy free text through as stored.
-                  <Tag
-                    key={skill}
-                    label={skillLabel(skill, lang)}
-                    tone="neutral"
-                    size="sm"
-                  />
-                ))}
-              </View>
-            ) : null}
-          </Stack>
-        </Section>
+      {skills.length > 0 ? (
+        <ListGroup header={t('profile.sections.skills')}>
+          {skills.map(({ skill, level }) => (
+            // T-08: the stored value IS the Arabic label; `skillLabel` maps
+            // the known vocabulary and passes legacy free text through.
+            <ListRow
+              key={skill}
+              kind="fact"
+              title={displaySkill(skill, lang)}
+              value={skillLevelLabel(skill, level, lang)}
+            />
+          ))}
+        </ListGroup>
       ) : null}
 
-    </Stack>
+      {profile.languages.length > 0 || profile.dialects.length > 0 ? (
+        <ListGroup header={t('profile.sections.languages')}>
+          {profile.languages.map((language) => (
+            <ListRow key={language} kind="fact" title={languageLabel(language, lang)} />
+          ))}
+          {profile.dialects.length > 0 ? (
+            <ListRow
+              key="dialects"
+              kind="fact"
+              title={t('profile.stats.dialects')}
+              value={joinList(
+                profile.dialects.map((d) => t(`wizard.skills.dialects.${d}`)),
+                lang,
+              )}
+            />
+          ) : null}
+        </ListGroup>
+      ) : null}
+    </View>
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/** P-04: a bio written in English inside the Arabic UI stays left-aligned. */
+function startsLatin(text: string): boolean {
+  return /^[^\p{L}]*\p{Script=Latin}/u.test(text);
+}
+
+/**
+ * A content section. `prose` (About) gets a headline title; every other
+ * section sits beside inset grouped lists, so it uses the same header as
+ * ListGroup (footnote, secondary, 16 inset) — never both styles for
+ * sibling sections (HIG audit #7).
+ */
+export function Section({
+  title,
+  trailing,
+  prose = false,
+  children,
+}: {
+  title: string;
+  trailing?: ReactNode;
+  prose?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <Stack gap={2}>
-      <Text
-        variant="caption"
-        tone="tertiary"
-        weight="600"
-        style={{ letterSpacing: 0.8 }}
+    <View style={{ gap: prose ? space[3] : space[2] }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          paddingHorizontal: prose ? 0 : space[4],
+        }}
       >
-        {title.toUpperCase()}
-      </Text>
+        <Text
+          variant={prose ? 'headline' : 'footnote'}
+          tone={prose ? 'primary' : 'secondary'}
+          accessibilityRole="header"
+          style={{ flex: 1 }}
+        >
+          {title}
+        </Text>
+        {trailing}
+      </View>
       {children}
-    </Stack>
+    </View>
   );
 }

@@ -1,76 +1,74 @@
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
 
-import { Text } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { ListGroup, ListRow } from '@/src/design/components';
+import { freshnessState, oldestTypedSlotAgeMonths } from '@/src/lib/freshness';
+import { TRUST_LADDER_MAX } from '@/src/shared/constants/trust';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 // =============================================================================
-// CompletenessCard v2 — owner-only warn-soft card driven by the server's
-// completeness score + missingItems keys (ON-SET Phase 4 §1.4). Replaces
-// the old client-side pickNextStep hint in the own tab. Shows the first
-// (highest-weight) missing item, localized per stable key with a generic
-// fallback for unknown/forward-compat keys. Tap → complete-profile hub.
+// ProfileProgressRow — the owner's ONE progress row (HIG audit #15).
+// -----------------------------------------------------------------------------
+// The profile used to carry three progress messages at once ("3 of 4 checks
+// done", "missing your appearance details / 96% complete", "photos up to
+// date"), and the percentage read as done while the sentence said it wasn't.
+// Now one row says the single next thing to do, as a verb ("Add your
+// appearance details"); the checks count stays under the name, where it
+// opens the Trust checks sheet (P-12). Priority:
+//   1. a missing comp-card item (server missingItems, highest weight first)
+//   2. stale photos (freshness state 1–3, client-side from typed slots)
+//   3. the ID check, when it isn't done
+// Nothing left to do → no row.
 // =============================================================================
 
-const GENERIC_KEY = 'profile.complete.generic';
-const GENERIC_DEFAULT = 'Complete your profile — complete profiles appear first';
+export type ProgressNext =
+  | { kind: 'missing'; key: string | undefined }
+  | { kind: 'stale'; months: number; state: 1 | 2 | 3 }
+  | { kind: 'verify' }
+  | null;
 
-export function CompletenessCard({
+/** What the owner should do next, or null when the comp card is done. */
+export function nextProfileStep(profile: TalentPublicView): ProgressNext {
+  if (profile.completeness < 100) return { kind: 'missing', key: profile.missingItems[0] };
+  const months = oldestTypedSlotAgeMonths(profile.media);
+  if (months !== null) {
+    const state = freshnessState(months);
+    if (state !== 0) return { kind: 'stale', months, state };
+  }
+  if (!profile.idVerifiedAt && profile.verifiedCount < TRUST_LADDER_MAX) return { kind: 'verify' };
+  return null;
+}
+
+export function ProfileProgressRow({
   profile,
-  onPress,
+  onCompleteProfile,
 }: {
   readonly profile: TalentPublicView;
-  readonly onPress: () => void;
+  readonly onCompleteProfile: () => void;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
+  const router = useRouter();
+  const next = nextProfileStep(profile);
+  if (next === null) return null;
 
-  if (profile.completeness >= 100) return null;
-
-  const firstMissing = profile.missingItems[0];
-  // Key-array fallback: unknown keys (forward-compat) drop to the generic
-  // line instead of rendering a raw key path.
-  const missingLine =
-    firstMissing !== undefined
-      ? t([`profile.complete.items.${firstMissing}`, GENERIC_KEY], {
-          defaultValue: GENERIC_DEFAULT,
-        })
-      : t(GENERIC_KEY, { defaultValue: GENERIC_DEFAULT });
+  const title =
+    next.kind === 'missing'
+      ? next.key !== undefined
+        ? t([`profile.next.${next.key}`, 'profile.next.generic'])
+        : t('profile.next.generic')
+      : next.kind === 'stale'
+        ? t(`profile.fresh.s${next.state}`, { count: next.months })
+        : t('profile.next.verify');
+  const onPress =
+    next.kind === 'missing'
+      ? onCompleteProfile
+      : next.kind === 'stale'
+        ? () => router.push('/reminders' as never)
+        : () => router.push('/verify-identity');
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={missingLine}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[3],
-        borderRadius: radius.md,
-        backgroundColor: theme.warningSoft,
-        paddingHorizontal: space[4],
-        paddingVertical: space[3],
-        opacity: pressed ? 0.85 : 1,
-      })}
-    >
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text
-          variant="caption"
-          weight="600"
-          compact
-          style={{ color: theme.warningInk }}
-        >
-          {t('profile.complete.headline', {
-            defaultValue: 'Portfolio is {{n}}% complete',
-            n: profile.completeness,
-          })}
-        </Text>
-        <Text variant="bodySm" weight="600" style={{ color: theme.warningInk }}>
-          {missingLine}
-        </Text>
-      </View>
-    </Pressable>
+    <ListGroup>
+      <ListRow title={title} onPress={onPress} />
+    </ListGroup>
   );
 }

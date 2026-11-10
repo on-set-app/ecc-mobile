@@ -14,43 +14,36 @@ import {
   type ListRenderItemInfo,
   Pressable,
   RefreshControl,
+  ScrollView,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
-import {
-  Button,
-  Chip,
-  NotificationBell,
-  Segment,
-  Stack,
-  Surface,
-  Text,
-  useToast,
-} from '@/src/design/components';
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Button, Chip, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { cairoFontByWeight, radius, space, typography } from '@/src/design/tokens';
+import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import {
   listOpenRoles,
   listSavedRoles,
   saveRole,
   unsaveRole,
 } from '@/src/lib/discovery-client';
-import { RoleCard } from '@/src/screens/search/RoleCard';
+import { BookmarkButton, RoleCard } from '@/src/screens/search/RoleCard';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import type { DiscoverSort } from '@/src/shared/enums';
 
 // =============================================================================
-// Talent Search tab (ON-SET Phase 7).
+// Talent Roles tab (ON-SET Phase 7, restyled for ON-SET 2 / T-02).
 // -----------------------------------------------------------------------------
-// Was the chronological "Explore" feed. Now: role-fit ranking with a
-// Best match / Newest toggle, free-text search, a filter sheet, bookmark
-// toggles, and a Drafts segment.
+// Role-fit ranking with a Best match / Newest order, free-text search, a
+// filter sheet, bookmark toggles, and the saved list behind the bookmark in
+// the title row. No bell here: it lives on Today only.
 //
 // The route file is still `explore.tsx` on purpose. Persisted
 // `Notification.actionRoute` values point at /(tabs)/explore, and renaming
@@ -86,7 +79,7 @@ type Load =
       truncated: boolean;
     };
 
-export default function SearchScreen() {
+function SearchScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -387,153 +380,131 @@ export default function SearchScreen() {
     [lang, router, onToggleSave],
   );
 
+  const sortChip = (value: DiscoverSort, label: string) => (
+    <Chip
+      label={label}
+      selected={sort === value}
+      size="sm"
+      onPress={() => {
+        if (sort === value) return;
+        setSort(value);
+        restart();
+      }}
+    />
+  );
+
   const header = useMemo(
     () => (
-      <Stack gap={4} style={{ marginBottom: space[4] }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: space[3],
-          }}
-        >
-          <Stack gap={2} style={{ flex: 1 }}>
-            <Text variant="display" tone="primary">
-              {t('search.title')}
-            </Text>
-            <Text variant="body" tone="secondary">
-              {t('search.subtitle')}
-            </Text>
-          </Stack>
-          <View style={{ paddingTop: space[2] }}>
-            <NotificationBell />
-          </View>
+      <Stack gap={3} style={{ marginBottom: space[4] }}>
+        {/* Tab root: large title, bar item trailing on the same row. The
+            bookmark switches the list to the roles you saved (T-02). */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
+            {t('search.title')}
+          </Text>
+          <BookmarkButton
+            saved={tab === 'drafts'}
+            label={
+              savedCount !== null && savedCount > 0
+                ? `${t('search.tabs.drafts')}, ${savedCount}`
+                : t('search.tabs.drafts')
+            }
+            onPress={() => {
+              setTab(tab === 'drafts' ? 'open' : 'drafts');
+              restart();
+            }}
+          />
         </View>
 
-        <Segment
-          options={[
-            { value: 'open', label: t('search.tabs.open') },
-            {
-              value: 'drafts',
-              label:
-                savedCount !== null && savedCount > 0
-                  ? `${t('search.tabs.drafts')} · ${savedCount}`
-                  : t('search.tabs.drafts'),
-            },
-          ]}
-          value={tab}
-          onChange={(v) => {
-            setTab(v as Tab);
-            restart();
-          }}
-        />
-
-        {tab === 'open' ? (
-          <Stack gap={3}>
-            <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
-              <View
+        {tab === 'drafts' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+            <Text variant="headline" style={{ flex: 1 }}>
+              {savedCount !== null && savedCount > 0
+                ? t('search.savedTitleCount', { count: savedCount })
+                : t('search.tabs.drafts')}
+            </Text>
+            <Pressable
+              onPress={() => {
+                setTab('open');
+                restart();
+              }}
+              accessibilityRole="button"
+              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+            >
+              <Text variant="label" tone="accent">
+                {t('search.allRoles')}
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space[2],
+                backgroundColor: theme.chip,
+                borderRadius: radius.md,
+                paddingHorizontal: space[3],
+                minHeight: MIN_TOUCH_TARGET,
+              }}
+            >
+              <IconSymbol name="magnifyingglass" size={17} color={theme.text.tertiary} />
+              <TextInput
+                value={queryText}
+                onChangeText={onChangeQuery}
+                placeholder={t('search.placeholder')}
+                placeholderTextColor={theme.text.tertiary}
+                returnKeyType="search"
+                autoCorrect={false}
                 style={{
                   flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: space[2],
-                  backgroundColor: theme.surface,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  borderRadius: radius.pill,
-                  paddingHorizontal: space[4],
-                  height: 44,
+                  minHeight: MIN_TOUCH_TARGET,
+                  color: theme.text.primary,
+                  fontFamily: fontFamilyFor(lang),
+                  fontSize: typography.scale.callout.size,
+                  textAlign: lang === 'ar' ? 'right' : 'left',
+                  paddingVertical: 0,
                 }}
-              >
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                  <Path
-                    d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
-                    stroke={theme.text.tertiary}
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                  />
-                </Svg>
-                <TextInput
-                  value={queryText}
-                  onChangeText={onChangeQuery}
-                  placeholder={t('search.placeholder')}
-                  placeholderTextColor={theme.text.tertiary}
-                  returnKeyType="search"
-                  autoCorrect={false}
-                  style={{
-                    flex: 1,
-                    color: theme.text.primary,
-                    fontFamily: cairoFontByWeight['400'],
-                    fontSize: typography.scale.body.size,
-                    // Cairo's tall line box clips inside a fixed-height
-                    // pill without an explicit padding reset.
-                    paddingVertical: 0,
-                  }}
-                  accessibilityLabel={t('search.placeholder')}
-                />
-              </View>
-              <Pressable
-                onPress={() => setFiltersOpen(true)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('search.filters.title')}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: radius.pill,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: filterCount > 0 ? theme.accent : theme.surface,
-                  borderWidth: 1,
-                  borderColor: filterCount > 0 ? theme.accent : theme.border,
-                }}
-              >
-                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                  <Path
-                    d="M3 5h18M6 12h12M10 19h4"
-                    stroke={filterCount > 0 ? theme.accentContrast : theme.text.secondary}
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                  />
-                </Svg>
-              </Pressable>
+                accessibilityLabel={t('search.placeholder')}
+              />
             </View>
 
-            <View style={{ flexDirection: 'row', gap: space[2] }}>
+            {/* One control row: the filter sheet, then the two orders. */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -space[4] }}
+              contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
+            >
               <Chip
-                label={t('search.sort.match')}
-                selected={sort === 'MATCH'}
+                label={
+                  filterCount > 0
+                    ? t('search.filters.titleCount', { count: filterCount })
+                    : t('search.filters.title')
+                }
+                selected={filterCount > 0}
                 size="sm"
-                onPress={() => {
-                  if (sort === 'MATCH') return;
-                  setSort('MATCH');
-                  restart();
-                }}
+                onPress={() => setFiltersOpen(true)}
+                accessibilityLabel={t('search.filters.title')}
               />
-              <Chip
-                label={t('search.sort.newest')}
-                selected={sort === 'NEWEST'}
-                size="sm"
-                onPress={() => {
-                  if (sort === 'NEWEST') return;
-                  setSort('NEWEST');
-                  restart();
-                }}
-              />
-            </View>
-          </Stack>
-        ) : null}
+              {sortChip('MATCH', t('search.sort.match'))}
+              {sortChip('NEWEST', t('search.sort.newest'))}
+            </ScrollView>
+          </>
+        )}
       </Stack>
     ),
-    [t, tab, sort, queryText, filterCount, theme, restart, savedCount, onChangeQuery],
+    // sortChip closes over sort/restart, both listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, tab, sort, queryText, filterCount, theme, restart, savedCount, onChangeQuery, lang],
   );
 
   if (load.status === 'loading' || load.status === 'idle') {
     return (
       <ScreenShell>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </ScreenShell>
     );
@@ -551,10 +522,10 @@ export default function SearchScreen() {
           }}
         >
           <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary" align="center">
+            <Text variant="title3" tone="primary" align="center">
               {t('explore.errorLoad')}
             </Text>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {load.message}
             </Text>
             <Button
@@ -583,15 +554,15 @@ export default function SearchScreen() {
         renderItem={renderRow}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingHorizontal: space[5],
-          paddingTop: space[3],
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
           paddingBottom: space[16],
         }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={theme.accent}
+            tintColor={theme.text.secondary}
           />
         }
         onEndReached={() => void loadMore()}
@@ -601,9 +572,10 @@ export default function SearchScreen() {
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <Surface padding={5} radiusKey="lg" variant="outlined">
+          // No box: nothing here to act on except the one button.
+          <View style={{ paddingVertical: space[8], paddingHorizontal: space[4] }}>
             <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="h3" tone="primary" align="center">
+              <Text variant="title3" tone="primary" align="center">
                 {tab === 'drafts'
                   ? t('search.emptyDrafts')
                   : isFiltered && filterCount === 0
@@ -612,7 +584,7 @@ export default function SearchScreen() {
                       ? t('search.emptyFiltered')
                       : t('explore.empty')}
               </Text>
-              <Text variant="body" tone="secondary" align="center">
+              <Text variant="callout" tone="secondary" align="center">
                 {tab === 'drafts'
                   ? t('search.emptyDraftsHint')
                   : isFiltered && filterCount === 0
@@ -635,13 +607,13 @@ export default function SearchScreen() {
                 />
               ) : null}
             </Stack>
-          </Surface>
+          </View>
         }
         ListFooterComponent={
           <>
             {loadingMore ? (
               <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
-                <ActivityIndicator color={theme.accent} />
+                <ActivityIndicator color={theme.text.secondary} />
               </View>
             ) : null}
             {/* Best match ranks within a bounded window. Saying so beats
@@ -649,7 +621,7 @@ export default function SearchScreen() {
                 there ARE older open roles, they just weren't scored. */}
             {!loadingMore && load.truncated && !load.nextCursor ? (
               <View style={{ paddingVertical: space[5], paddingHorizontal: space[2] }}>
-                <Text variant="caption" tone="tertiary" align="center">
+                <Text variant="footnote" tone="secondary" align="center">
                   {t('search.truncated')}
                 </Text>
               </View>
@@ -677,7 +649,9 @@ function ScreenShell({ children }: { children?: ReactNode }) {
   const theme = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        {children}
+      </SafeAreaView>
     </View>
   );
 }
@@ -685,3 +659,5 @@ function ScreenShell({ children }: { children?: ReactNode }) {
 function RowGap() {
   return <View style={{ height: space[3] }} />;
 }
+
+export default withTalentRoute(SearchScreen);

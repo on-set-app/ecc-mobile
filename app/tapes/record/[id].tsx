@@ -3,14 +3,18 @@ import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackLink, Button, Stack, Surface, Text, useToast } from '@/src/design/components';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { BackLink, Button, Stack, Text, useToast } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
+import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { safeBack } from '@/src/lib/safe-back';
 import { listApplicationTapeRequests } from '@/src/lib/tape-client';
 import { saveTake } from '@/src/lib/take-store';
+import { withTalentRoute } from '@/src/lib/route-guard';
+import { TAPES_HOME_HREF } from '@/src/screens/tape/applications-segments';
 import {
   formatTakeClock,
   isTakeTooShort,
@@ -18,7 +22,8 @@ import {
   RECORDING_VIDEO_QUALITY,
   resolveTapeLimitSec,
 } from '@/src/screens/tape/studio/recording-limits';
-import { TapeSidesBlock } from '@/src/screens/tape/TapeSidesBlock';
+import { readTakesSafely } from '@/src/screens/tape/studio/safe-takes';
+import { CloseGlyph, FlipCameraGlyph, SidesGlyph } from '@/src/screens/tape/studio/StudioGlyphs';
 import { TAPE_MIN_TAKE_SEC } from '@/src/shared/constants/tape';
 import { MEDIA_MAX_VIDEO_DURATION_MS } from '@/src/shared/dto/media';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
@@ -37,11 +42,24 @@ import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 //   - Leaving the screen mid-record stops and SAVES rather than discarding.
 //     Someone who taps away has not agreed to lose the take they just did.
 //   - Takes under TAPE_MIN_TAKE_SEC are discarded with an explanation.
+//
+// ON-SET 2 (pilot T-16): full-bleed camera that keeps its own chrome. Close
+// leading and flip + sides grouped trailing, as glyphs on scrim pills; the
+// sides read as a prompter over the frame; timecode and take number sit on
+// pills above the shutter (timecode in the slate mono). The shutter and the
+// REC dot are the tally red — the only red in the app.
 // =============================================================================
 
 const TICK_MS = 250;
+const SHUTTER_SIZE = 76;
+const SHUTTER_RING = 4;
+const SHUTTER_CORE = 60;
+const SHUTTER_STOP = 28;
+const SHUTTER_STOP_RADIUS = 6;
+const TALLY_DOT = 8;
+const PROMPTER_MAX_HEIGHT = 200;
 
-export default function RecordTakeScreen() {
+function RecordTakeScreen() {
   const { id, applicationId } = useLocalSearchParams<{
     id: string;
     applicationId?: string;
@@ -60,6 +78,8 @@ export default function RecordTakeScreen() {
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [showSides, setShowSides] = useState(false);
+  // Takes already on this phone for the request, for the "Take N" pill.
+  const [takeCount, setTakeCount] = useState(() => readTakesSafely(id).length);
 
   // Refs the unmount cleanup reads. State would be stale by then.
   const recordingRef = useRef(false);
@@ -103,6 +123,7 @@ export default function RecordTakeScreen() {
       }
       try {
         saveTake(id, { uri, durationMs });
+        setTakeCount((count) => count + 1);
         return true;
       } catch {
         toast.showError(t('tapes.studio.saveFailed'));
@@ -189,7 +210,7 @@ export default function RecordTakeScreen() {
   // Q2.10 (T-27): the only way off this screen used to be the browser's
   // back button — every control on the permission view was part of the
   // flow. Leaving is a real answer to "may we use your camera".
-  const leave = () => safeBack(router, '/(tabs)/tapes');
+  const leave = () => safeBack(router, TAPES_HOME_HREF);
 
   // ---- Permission gate ---------------------------------------------------
   const needsPermission = !cameraPermission?.granted || !micPermission?.granted;
@@ -211,39 +232,17 @@ export default function RecordTakeScreen() {
     };
 
     return (
-      // HIG pre-permission: explain in context, then ONE primary
-      // "Continue" that triggers the system prompt — never a custom
-      // "Allow access" that mimics it. Back sits in the header, where every
-      // other screen has it, not floating mid-screen.
-      <SafeAreaView style={styles.permissionRoot}>
-        <View style={styles.permissionHeader}>
-          <BackLink onPress={leave} />
-        </View>
-        <Stack gap={4} style={styles.permissionBody}>
-          <Text variant="h1">{t('tapes.studio.permTitle')}</Text>
-          <Text variant="body" tone="secondary">
-            {t('tapes.studio.permBody')}
-          </Text>
-        </Stack>
-        <Stack gap={2} style={styles.permissionActions}>
-          <Button
-            label={t('common.continue')}
-            size="lg"
-            fullWidth
-            onPress={() => void requestPermissions()}
-          />
-          <Button
-            label={t('tapes.studio.importInstead')}
-            variant="ghost"
-            fullWidth
-            onPress={() => void importFromLibrary()}
-          />
-        </Stack>
-      </SafeAreaView>
+      <PermissionGate
+        onBack={leave}
+        onContinue={() => void requestPermissions()}
+        onImport={() => void importFromLibrary()}
+      />
     );
   }
 
   const elapsedSec = Math.floor(elapsedMs / 1000);
+  const clock = `${formatTakeClock(elapsedSec)} / ${formatTakeClock(limitSec)}`;
+  const takeLabel = t('tapes.review.takeN', { n: takeCount + 1 });
 
   return (
     <View style={styles.root}>
@@ -256,36 +255,51 @@ export default function RecordTakeScreen() {
       />
 
       <SafeAreaView style={styles.overlay}>
-        {/* Top: status pill + clock */}
+        {/* Top: close leading; flip and sides grouped trailing. No title —
+            the role rides on the slate the producer sees. */}
         <View style={styles.topRow}>
           {/* T-27: an exit from the camera too — but never mid-take, where
               it would sit next to the shutter and lose the recording. */}
-          {isRecording ? null : (
-            <Pressable
-              onPress={leave}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.back')}
-              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-            >
-              <Surface style={styles.pill}>
-                <Text variant="label">{t('common.back')}</Text>
-              </Surface>
-            </Pressable>
+          {isRecording ? (
+            <View style={styles.glyphSlot} />
+          ) : (
+            <View style={styles.glass}>
+              <GlassIconButton label={t('tapes.studio.closeA11y')} onPress={leave}>
+                <CloseGlyph color={color.onMedia.primary} />
+              </GlassIconButton>
+            </View>
           )}
-          <Surface style={styles.pill}>
-            <View
-              style={[styles.dot, isRecording ? styles.dotLive : styles.dotIdle]}
-            />
-            <Text variant="label">
-              {isRecording ? t('tapes.studio.rec') : t('tapes.studio.ready')}
-            </Text>
-          </Surface>
-          <Surface style={styles.pill}>
-            <Text variant="label">
-              {formatTakeClock(elapsedSec)} / {formatTakeClock(limitSec)}
-            </Text>
-          </Surface>
+          <View style={[styles.glass, styles.glassGroup]}>
+            {isRecording ? null : (
+              <GlassIconButton
+                label={t('tapes.studio.flip')}
+                onPress={() => setFacing((f) => (f === 'front' ? 'back' : 'front'))}
+              >
+                <FlipCameraGlyph color={color.onMedia.primary} />
+              </GlassIconButton>
+            )}
+            {request?.sides ? (
+              <GlassIconButton
+                label={showSides ? t('tapes.studio.hideSides') : t('tapes.studio.showSides')}
+                selected={showSides}
+                onPress={() => setShowSides((v) => !v)}
+              >
+                <SidesGlyph color={color.onMedia.primary} />
+              </GlassIconButton>
+            ) : null}
+          </View>
         </View>
+
+        {/* Sides as a prompter over the frame. */}
+        {showSides && request?.sides ? (
+          <View style={styles.prompter}>
+            <ScrollView>
+              <Text variant="title3" weight="500" style={styles.onMediaPrimary}>
+                {request.sides}
+              </Text>
+            </ScrollView>
+          </View>
+        ) : null}
 
         {/* Framing guide — a plain centred box, not a face outline: the
             point is headroom and centring, and a silhouette would imply we
@@ -294,34 +308,30 @@ export default function RecordTakeScreen() {
           <View style={styles.guide} />
         </View>
 
-        {showSides && request?.sides ? (
-          <Surface style={styles.sides}>
-            <TapeSidesBlock sides={request.sides} />
-          </Surface>
-        ) : null}
-
-        {/* Bottom controls */}
+        {/* Bottom: timecode + take, then the shutter row. */}
         <Stack gap={3} style={styles.controls}>
-          {!isRecording && request?.sides ? (
-            <Button
-              label={
-                showSides ? t('tapes.studio.hideSides') : t('tapes.studio.showSides')
-              }
-              variant="secondary"
-              onPress={() => setShowSides((v) => !v)}
-            />
-          ) : null}
+          <View style={styles.pillRow}>
+            <View
+              style={styles.pill}
+              accessible
+              accessibilityLabel={`${
+                isRecording ? t('tapes.studio.rec') : t('tapes.studio.ready')
+              }, ${clock}`}
+            >
+              {isRecording ? <View style={styles.tallyDot} /> : null}
+              <Text variant="slate" compact style={styles.onMediaPrimary}>
+                {clock}
+              </Text>
+            </View>
+            <View style={styles.pill}>
+              <Text variant="footnote" weight="600" compact style={styles.onMediaPrimary}>
+                {takeLabel}
+              </Text>
+            </View>
+          </View>
 
           <View style={styles.shutterRow}>
-            {!isRecording ? (
-              <Button
-                label={t('tapes.studio.flip')}
-                variant="secondary"
-                onPress={() => setFacing((f) => (f === 'front' ? 'back' : 'front'))}
-              />
-            ) : (
-              <View style={styles.shutterSpacer} />
-            )}
+            <View style={styles.shutterSide} />
 
             <Pressable
               accessibilityRole="button"
@@ -329,24 +339,28 @@ export default function RecordTakeScreen() {
                 isRecording ? t('tapes.studio.stop') : t('tapes.studio.start')
               }
               onPress={() => (isRecording ? stopRecording() : void startRecording())}
-              style={[styles.shutter, isRecording && styles.shutterRecording]}
+              style={styles.shutter}
             >
               <View style={isRecording ? styles.shutterStop : styles.shutterGo} />
             </Pressable>
 
-            {!isRecording ? (
-              <Button
-                label={t('tapes.studio.done')}
-                variant="secondary"
-                onPress={finish}
-              />
-            ) : (
-              <View style={styles.shutterSpacer} />
-            )}
+            <View style={[styles.shutterSide, styles.shutterSideEnd]}>
+              {isRecording ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={finish}
+                  style={({ pressed }) => [styles.glass, styles.donePill, pressed && styles.pressed]}
+                >
+                  <Text variant="label" compact style={styles.onMediaPrimary}>
+                    {t('tapes.studio.done')}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           </View>
 
           {!isRecording ? (
-            <Text variant="bodySm" tone="tertiary" style={styles.tip}>
+            <Text variant="footnote" align="center" style={styles.onMediaSecondary}>
               {t('tapes.studio.tip')}
             </Text>
           ) : null}
@@ -356,62 +370,170 @@ export default function RecordTakeScreen() {
   );
 }
 
+/** A 48 pt glyph button inside a scrim pill. Selected = filled white ring. */
+function GlassIconButton({
+  label,
+  selected,
+  onPress,
+  children,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
+      style={({ pressed }) => [
+        styles.glyphButton,
+        selected && styles.glyphSelected,
+        pressed && styles.pressed,
+      ]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+// HIG pre-permission: explain in context, then ONE primary "Continue" that
+// triggers the system prompt — never a custom "Allow access" that mimics it.
+// Back sits at the top leading edge, where every other screen has it. This
+// view keeps the studio's own chrome (no native header): the camera that
+// follows is full-bleed.
+function PermissionGate({
+  onBack,
+  onContinue,
+  onImport,
+}: {
+  onBack: () => void;
+  onContinue: () => void;
+  onImport: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <SafeAreaView style={[styles.permissionRoot, { backgroundColor: theme.bg }]}>
+      <View style={styles.permissionHeader}>
+        <BackLink onPress={onBack} />
+      </View>
+      <Stack gap={3} style={styles.permissionBody}>
+        <Text variant="title1" accessibilityRole="header">
+          {t('tapes.studio.permTitle')}
+        </Text>
+        {/* uiDirection: the Arabic copy opens with the Latin "ON-SET". */}
+        <Text variant="body" tone="secondary" uiDirection>
+          {t('tapes.studio.permBody')}
+        </Text>
+      </Stack>
+      <Stack gap={2} style={styles.permissionActions}>
+        <Button label={t('common.continue')} size="lg" fullWidth onPress={onContinue} />
+        <Button
+          label={t('tapes.studio.importInstead')}
+          variant="ghost"
+          fullWidth
+          onPress={onImport}
+        />
+      </Stack>
+    </SafeAreaView>
+  );
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
-  overlay: { flex: 1, justifyContent: 'space-between' },
+  root: { flex: 1, backgroundColor: color.slateInk },
+  overlay: { flex: 1 },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: space[4],
-    paddingTop: space[3],
-  },
-  pill: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: space[1],
     paddingHorizontal: space[3],
-    paddingVertical: space[1],
-    borderRadius: radius.pill,
+    paddingTop: space[1],
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  dotLive: { backgroundColor: '#EF4444' },
-  dotIdle: { backgroundColor: '#8E8E93' },
+  glass: { backgroundColor: color.scrim.overlay, borderRadius: radius.pill },
+  glassGroup: { flexDirection: 'row' },
+  glyphSlot: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET },
+  glyphButton: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glyphSelected: { borderWidth: 1.5, borderColor: color.onMedia.primary },
+  pressed: { opacity: 0.7 },
+  prompter: {
+    marginHorizontal: space[3],
+    marginTop: space[3],
+    padding: space[3],
+    borderRadius: radius.lg,
+    backgroundColor: color.scrim.overlay,
+    maxHeight: PROMPTER_MAX_HEIGHT,
+  },
+  onMediaPrimary: { color: color.onMedia.primary },
+  onMediaSecondary: { color: color.onMedia.secondary },
   guideWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   guide: {
     width: '70%',
     aspectRatio: 3 / 4,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
+    borderColor: color.onMedia.faint,
     borderRadius: radius.lg,
   },
-  sides: {
-    marginHorizontal: space[4],
-    padding: space[3],
-    borderRadius: radius.lg,
-    maxHeight: 200,
-  },
-  controls: { padding: space[4] },
-  shutterRow: {
+  controls: { paddingHorizontal: space[6], paddingBottom: space[4] },
+  pillRow: { flexDirection: 'row', justifyContent: 'center', gap: space[2] },
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: space[1] + 2,
+    paddingHorizontal: space[3],
+    paddingVertical: space[1],
+    borderRadius: radius.pill,
+    backgroundColor: color.scrim.overlay,
   },
-  shutterSpacer: { width: 88 },
+  tallyDot: {
+    width: TALLY_DOT,
+    height: TALLY_DOT,
+    borderRadius: TALLY_DOT / 2,
+    backgroundColor: color.tally,
+  },
+  shutterRow: { flexDirection: 'row', alignItems: 'center' },
+  shutterSide: { flex: 1, alignItems: 'flex-start' },
+  shutterSideEnd: { alignItems: 'flex-end' },
   shutter: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 4,
-    borderColor: '#fff',
+    width: SHUTTER_SIZE,
+    height: SHUTTER_SIZE,
+    borderRadius: SHUTTER_SIZE / 2,
+    borderWidth: SHUTTER_RING,
+    borderColor: color.onMedia.primary,
+    backgroundColor: color.scrim.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shutterRecording: { borderColor: '#EF4444' },
-  shutterGo: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#EF4444' },
-  shutterStop: { width: 30, height: 30, borderRadius: 4, backgroundColor: '#EF4444' },
-  tip: { textAlign: 'center' },
+  shutterGo: {
+    width: SHUTTER_CORE,
+    height: SHUTTER_CORE,
+    borderRadius: SHUTTER_CORE / 2,
+    backgroundColor: color.tally,
+  },
+  shutterStop: {
+    width: SHUTTER_STOP,
+    height: SHUTTER_STOP,
+    borderRadius: SHUTTER_STOP_RADIUS,
+    backgroundColor: color.tally,
+  },
+  donePill: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: space[5],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   permissionRoot: { flex: 1 },
-  permissionHeader: { paddingHorizontal: space[5], paddingTop: space[2] },
+  permissionHeader: { paddingHorizontal: space[4], paddingTop: space[2] },
   permissionBody: { flex: 1, justifyContent: 'center', paddingHorizontal: space[6] },
   permissionActions: { paddingHorizontal: space[6], paddingBottom: space[6] },
 });
+
+export default withTalentRoute(RecordTakeScreen);

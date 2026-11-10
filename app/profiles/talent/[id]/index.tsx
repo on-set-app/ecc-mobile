@@ -1,12 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { Button, Stack, Text } from '@/src/design/components';
+import { Button, NativeHeader, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { color, MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -28,11 +29,11 @@ import { useSession } from '@/src/store/session';
 import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
-// Public talent profile screen — the canonical "view a talent" surface.
-// Renders the shared cinematic TalentProfileView (full-bleed hero, stats,
-// gallery, credits, socials); this file owns only load/error/refresh
-// state plus the viewer affordances: report, share, and — for producers —
-// the invite-to-apply CTA (Sprint 10).
+// Public talent profile screen (P-08) — the canonical "view a talent" surface.
+// Renders the shared comp-card TalentProfileView; this file owns only
+// load/error/refresh state plus the viewer affordances in the native bar
+// (share, "…" → report) and — for producers — Invite to apply, the one
+// committing action, in a bottom bar (DESIGN.md: two bars never stack).
 // =============================================================================
 
 type Load =
@@ -47,6 +48,7 @@ function TalentPublicProfileScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const session = useSession();
+  const insets = useSafeAreaInsets();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -102,11 +104,27 @@ function TalentPublicProfileScreen() {
     );
   }, [id, load, t]);
 
+  const header = (
+    <NativeHeader
+      right={
+        load.status === 'ready'
+          ? () => (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {IS_PUBLIC_PROFILE_WEB_LIVE ? <ShareButton onPress={onShare} /> : null}
+                <ReportButton onPress={() => setReportOpen(true)} />
+              </View>
+            )
+          : undefined
+      }
+    />
+  );
+
   if (load.status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        {header}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </View>
     );
@@ -115,6 +133,7 @@ function TalentPublicProfileScreen() {
   if (load.status === 'error') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        {header}
         <View
           style={{
             flex: 1,
@@ -127,7 +146,7 @@ function TalentPublicProfileScreen() {
               out. Say what happened in the producer's language, offer the
               next step when there is one, and always a Back. */}
           <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {load.kind === 'generic'
                 ? load.message
                 : t(`profile.errors.talentLoad.${load.kind}`)}
@@ -152,41 +171,50 @@ function TalentPublicProfileScreen() {
     );
   }
 
+  // Bottom bar height: the button plus the bar's own padding.
+  const barHeight = size.controlLg + space[3] * 2;
+
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {header}
       <TalentProfileView
         profile={load.data}
         mode="viewer"
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
-        onBack={() => safeBack(router, '/(tabs)/explore')}
-        topEndAction={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            {IS_PUBLIC_PROFILE_WEB_LIVE ? <ShareButton onPress={onShare} /> : null}
-            <ReportButton onPress={() => setReportOpen(true)} />
-          </View>
-        }
-        footerSlot={
-          // Primary producer action lives in the scroll flow's footer — a
-          // full-width CTA after the producer has seen the whole comp card
-          // (photos, stats, credits), which is exactly when the invite
-          // decision happens. The hero top row stays reserved for the
-          // quiet utilities (share / report).
-          isProducerViewer ? (
-            <Button
-              label={t('invitations.inviteCta', { defaultValue: 'Invite to apply' })}
-              variant="primary"
-              size="lg"
-              fullWidth
-              onPress={() => setInviteOpen(true)}
-              accessibilityLabel={t('invitations.inviteCtaA11y', {
-                defaultValue: 'Invite this talent to apply to one of your roles',
-              })}
-            />
-          ) : undefined
+        bottomInset={isProducerViewer ? barHeight + insets.bottom : 0}
+        onTrustPress={() =>
+          router.push({ pathname: '/trust-checks', params: { id: load.data.id } } as never)
         }
         refreshing={refreshing}
         onRefresh={() => void onRefresh()}
       />
+      {/* Invite is the producer's one committing action here: a bottom bar
+          over the scroll, keeping the bottom safe area. */}
+      {isProducerViewer ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            paddingHorizontal: space[4],
+            paddingTop: space[3],
+            paddingBottom: insets.bottom + space[3],
+            backgroundColor: theme.bg,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: theme.border,
+          }}
+        >
+          <Button
+            label={t('invitations.inviteCta')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={() => setInviteOpen(true)}
+            accessibilityLabel={t('invitations.inviteCtaA11y')}
+          />
+        </View>
+      ) : null}
       {id ? (
         <ReportSheet
           visible={reportOpen}
@@ -205,50 +233,46 @@ function TalentPublicProfileScreen() {
           onClose={() => setInviteOpen(false)}
         />
       ) : null}
-    </>
+    </View>
   );
 }
 
-/** Overflow button, scrim-backed to stay legible over the hero photo. */
+/** Bar glyph button: ink on the canvas, a full touch target. */
+const barButtonStyle = {
+  width: MIN_TOUCH_TARGET,
+  height: MIN_TOUCH_TARGET,
+  alignItems: 'center',
+  justifyContent: 'center',
+} as const;
+
+/** Overflow ("…") — opens Report. */
 function ReportButton({ onPress }: { onPress: () => void }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={t('report.openA11y', { defaultValue: 'Report this profile' })}
-      style={{
-        width: MIN_TOUCH_TARGET,
-        height: MIN_TOUCH_TARGET,
-        borderRadius: MIN_TOUCH_TARGET / 2,
-        backgroundColor: 'rgba(0,0,0,0.35)',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
+      accessibilityLabel={t('report.openA11y')}
+      style={({ pressed }) => [barButtonStyle, { opacity: pressed ? 0.6 : 1 }]}
     >
-      <MoreIcon color={color.onMedia.primary} />
+      <MoreIcon size={22} color={theme.text.primary} />
     </Pressable>
   );
 }
 
-/** Share icon button — same scrim disc as the report action beside it. */
+/** Share glyph button beside "…". */
 function ShareButton({ onPress }: { onPress: () => void }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={t('share.openA11y', { defaultValue: 'Share this profile' })}
-      style={{
-        width: MIN_TOUCH_TARGET,
-        height: MIN_TOUCH_TARGET,
-        borderRadius: MIN_TOUCH_TARGET / 2,
-        backgroundColor: 'rgba(0,0,0,0.35)',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
+      accessibilityLabel={t('share.openA11y')}
+      style={({ pressed }) => [barButtonStyle, { opacity: pressed ? 0.6 : 1 }]}
     >
-      <ShareGlyph />
+      <ShareGlyph color={theme.text.primary} />
     </Pressable>
   );
 }
@@ -256,14 +280,14 @@ function ShareButton({ onPress }: { onPress: () => void }) {
 // Standard "share node" glyph (three dots joined by two struts) drawn
 // inline like the filter sheet's ✕ — src/design/icons has no share icon
 // yet and a one-off doesn't justify a new design-system entry.
-function ShareGlyph() {
+function ShareGlyph({ color }: { color: string }) {
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Circle cx={18} cy={5} r={3} stroke="#FFFFFF" strokeWidth={2} />
-      <Circle cx={6} cy={12} r={3} stroke="#FFFFFF" strokeWidth={2} />
-      <Circle cx={18} cy={19} r={3} stroke="#FFFFFF" strokeWidth={2} />
-      <Line x1={8.6} y1={10.5} x2={15.4} y2={6.6} stroke="#FFFFFF" strokeWidth={2} />
-      <Line x1={8.6} y1={13.5} x2={15.4} y2={17.4} stroke="#FFFFFF" strokeWidth={2} />
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+      <Circle cx={18} cy={5} r={3} stroke={color} strokeWidth={2} />
+      <Circle cx={6} cy={12} r={3} stroke={color} strokeWidth={2} />
+      <Circle cx={18} cy={19} r={3} stroke={color} strokeWidth={2} />
+      <Line x1={8.6} y1={10.5} x2={15.4} y2={6.6} stroke={color} strokeWidth={2} />
+      <Line x1={8.6} y1={13.5} x2={15.4} y2={17.4} stroke={color} strokeWidth={2} />
     </Svg>
   );
 }

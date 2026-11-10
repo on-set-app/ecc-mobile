@@ -51,7 +51,8 @@ export function RatingStars({ value, count, size = 'md', onMedia = false }: Prop
   const { t } = useTranslation();
   const theme = useTheme();
   const px = STAR_SIZE_PX[size];
-  const filledColor = onMedia ? ON_MEDIA_FILLED : theme.accent;
+  // Amber as an icon on a ground is `accentText`; the raw fill fails contrast.
+  const filledColor = onMedia ? ON_MEDIA_FILLED : theme.accentText;
   const emptyColor = onMedia ? ON_MEDIA_EMPTY : theme.text.tertiary;
   // Round to the nearest half so 4.3 renders 4.5 and 4.1 renders 4.0.
   const rounded = Math.round(value * 2) / 2;
@@ -88,8 +89,9 @@ export function RatingStars({ value, count, size = 'md', onMedia = false }: Prop
       })}
       {count !== undefined && count !== null ? (
         <Text
-          variant={size === 'sm' ? 'caption' : 'label'}
+          variant={size === 'sm' ? 'footnote' : 'subhead'}
           tone="secondary"
+          tabular
           compact
           style={onMedia ? { color: ON_MEDIA_COUNT } : undefined}
         >

@@ -40,55 +40,66 @@ interface Pair {
   level: 'normal' | 'large' | 'ui';
 }
 
-const pairs: Pair[] = [
-  // ---- Light scheme ----
-  { label: 'text.primary on bg (light)', fg: color.text.primary.light, bg: color.bg.light, level: 'normal' },
-  { label: 'text.secondary on bg (light)', fg: color.text.secondary.light, bg: color.bg.light, level: 'normal' },
-  { label: 'text.tertiary on bg (light)', fg: color.text.tertiary.light, bg: color.bg.light, level: 'large' },
-  { label: 'text.primary on surface (light)', fg: color.text.primary.light, bg: color.surface.light, level: 'normal' },
-  { label: 'accent on bg (light)', fg: color.accent.light, bg: color.bg.light, level: 'large' },
-  { label: 'accentContrast on accent (light)', fg: color.accentContrast.light, bg: color.accent.light, level: 'normal' },
-  { label: 'success on bg (light)', fg: color.success.light, bg: color.bg.light, level: 'large' },
-  { label: 'warning on bg (light)', fg: color.warning.light, bg: color.bg.light, level: 'large' },
-  { label: 'danger on bg (light)', fg: color.danger.light, bg: color.bg.light, level: 'normal' },
-  { label: 'verified on bg (light)', fg: color.verified.light, bg: color.bg.light, level: 'large' },
-  { label: 'minor on bg (light)', fg: color.minor.light, bg: color.bg.light, level: 'normal' },
-  // seasonHighlight rides the accent family and is used as banner/badge
-  // accent (its text sits on accentSoft fills), same class as accent-on-bg.
-  { label: 'seasonHighlight on bg (light)', fg: color.seasonHighlight.light, bg: color.bg.light, level: 'large' },
-  { label: 'successInk on successSoft (light)', fg: color.successInk.light, bg: color.successSoft.light, level: 'normal' },
-  { label: 'warningInk on warningSoft (light)', fg: color.warningInk.light, bg: color.warningSoft.light, level: 'normal' },
-  { label: 'text.secondary on chip (light)', fg: color.text.secondary.light, bg: color.chip.light, level: 'normal' },
-  { label: 'accent on accentSoft (light)', fg: color.accent.light, bg: color.accentSoft.light, level: 'large' },
-  { label: 'info on bg (light)', fg: color.info.light, bg: color.bg.light, level: 'large' },
-  { label: 'booking.pending on bg (light)', fg: color.booking.pending.light, bg: color.bg.light, level: 'large' },
-  { label: 'booking.active on bg (light)', fg: color.booking.active.light, bg: color.bg.light, level: 'large' },
-  { label: 'booking.completed on bg (light)', fg: color.booking.completed.light, bg: color.bg.light, level: 'large' },
-  { label: 'booking.disputed on bg (light)', fg: color.booking.disputed.light, bg: color.bg.light, level: 'normal' },
-
-  // ---- Dark scheme ----
-  { label: 'text.primary on bg (dark)', fg: color.text.primary.dark, bg: color.bg.dark, level: 'normal' },
-  { label: 'text.secondary on bg (dark)', fg: color.text.secondary.dark, bg: color.bg.dark, level: 'normal' },
-  { label: 'text.tertiary on bg (dark)', fg: color.text.tertiary.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'text.primary on surface (dark)', fg: color.text.primary.dark, bg: color.surface.dark, level: 'normal' },
-  { label: 'accent on bg (dark)', fg: color.accent.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'accentContrast on accent (dark)', fg: color.accentContrast.dark, bg: color.accent.dark, level: 'normal' },
-  { label: 'success on bg (dark)', fg: color.success.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'warning on bg (dark)', fg: color.warning.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'danger on bg (dark)', fg: color.danger.dark, bg: color.bg.dark, level: 'normal' },
-  { label: 'verified on bg (dark)', fg: color.verified.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'minor on bg (dark)', fg: color.minor.dark, bg: color.bg.dark, level: 'normal' },
-  { label: 'seasonHighlight on bg (dark)', fg: color.seasonHighlight.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'successInk on successSoft (dark)', fg: color.successInk.dark, bg: color.successSoft.dark, level: 'normal' },
-  { label: 'warningInk on warningSoft (dark)', fg: color.warningInk.dark, bg: color.warningSoft.dark, level: 'normal' },
-  { label: 'text.secondary on chip (dark)', fg: color.text.secondary.dark, bg: color.chip.dark, level: 'normal' },
-  { label: 'accent on accentSoft (dark)', fg: color.accent.dark, bg: color.accentSoft.dark, level: 'large' },
-  { label: 'info on bg (dark)', fg: color.info.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'booking.pending on bg (dark)', fg: color.booking.pending.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'booking.active on bg (dark)', fg: color.booking.active.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'booking.completed on bg (dark)', fg: color.booking.completed.dark, bg: color.bg.dark, level: 'large' },
-  { label: 'booking.disputed on bg (dark)', fg: color.booking.disputed.dark, bg: color.bg.dark, level: 'normal' },
+// Every pair a token's usage note promises (mirrors the design system's
+// tokens.mjs check), in both schemes.
+type Scheme = 'light' | 'dark';
+type Duo = { light: Hex; dark: Hex };
+const grounds: Record<string, Duo> = {
+  bg: color.bg,
+  surface: color.surface,
+  chip: color.chip,
+};
+const textOnGrounds: Record<string, Duo> = {
+  'text.primary': color.text.primary,
+  'text.secondary': color.text.secondary,
+  'text.tertiary': color.text.tertiary,
+  accentText: color.accentText,
+};
+const inkOnCanvas: Record<string, Duo> = {
+  danger: color.danger,
+  info: color.info,
+  successInk: color.successInk,
+  warningInk: color.warningInk,
+  verified: color.verified,
+  'booking.pending': color.booking.pending,
+  'booking.active': color.booking.active,
+  'booking.completed': color.booking.completed,
+  'booking.cancelled': color.booking.cancelled,
+};
+const fixedPairs: [string, Duo, string, Duo, Pair['level']][] = [
+  ['accentText', color.accentText, 'accentSoft', color.accentSoft, 'normal'],
+  ['accentContrast', color.accentContrast, 'accent', color.accent, 'normal'],
+  ['accentContrast', color.accentContrast, 'accentPressed', color.accentPressed, 'normal'],
+  ['dangerContrast', color.dangerContrast, 'danger', color.danger, 'normal'],
+  ['successInk', color.successInk, 'successSoft', color.successSoft, 'normal'],
+  ['warningInk', color.warningInk, 'warningSoft', color.warningSoft, 'normal'],
+  ['danger', color.danger, 'dangerSoft', color.dangerSoft, 'normal'],
+  ['info', color.info, 'infoSoft', color.infoSoft, 'normal'],
 ];
+
+const schemes: Scheme[] = ['light', 'dark'];
+const pairs: Pair[] = schemes.flatMap((sc) => [
+  ...Object.entries(grounds).flatMap(([g, gv]) =>
+    Object.entries(textOnGrounds).map(([f, fv]) => ({
+      label: `${f} on ${g} (${sc})`, fg: fv[sc], bg: gv[sc], level: 'normal' as const,
+    })),
+  ),
+  ...Object.entries(grounds).map(([g, gv]) => ({
+    label: `borderControl on ${g} (${sc})`, fg: color.borderControl[sc], bg: gv[sc], level: 'ui' as const,
+  })),
+  ...Object.entries(grounds).map(([g, gv]) => ({
+    label: `focusRing on ${g} (${sc})`, fg: color.focusRing[sc], bg: gv[sc], level: 'ui' as const,
+  })),
+  ...['bg', 'surface'].flatMap((g) =>
+    Object.entries(inkOnCanvas).map(([f, fv]) => ({
+      label: `${f} on ${g} (${sc})`, fg: fv[sc], bg: grounds[g][sc], level: 'normal' as const,
+    })),
+  ),
+  ...fixedPairs.map(([f, fv, g, gv, level]) => ({
+    label: `${f} on ${g} (${sc})`, fg: fv[sc], bg: gv[sc], level,
+  })),
+  { label: `slatePaper on slateInk (${sc})`, fg: color.slatePaper, bg: color.slateInk, level: 'normal' as const },
+]);
 
 const thresholds = { normal: 4.5, large: 3.0, ui: 3.0 };
 

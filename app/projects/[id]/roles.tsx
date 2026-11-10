@@ -1,37 +1,33 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  ProgressBar,
+  ListGroup,
+  ListRow,
+  NativeHeader,
   Stack,
-  Surface,
   Text,
   useToast,
   useConfirmSheet,
 } from '@/src/design/components';
-import { useTheme, type Theme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { usePayLabel } from '@/src/design/components/PayBadge';
+import { PlusGlyph } from '@/src/design/icons/glyphs';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
+import { useTheme } from '@/src/design/theme';
+import { size, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
 import { closeRole, deleteRole } from '@/src/lib/role-client';
-import {
-  isRoleNotDeletable,
-  roleRemovalAction,
-  type RoleRemovalAction,
-} from '@/src/lib/role-removal';
-import { PROJECT_WIZARD_STEPS_TOTAL } from '@/src/shared/constants/wizard';
+import { isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
+import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
+import { WizardSteps } from '@/src/screens/projects/WizardSteps';
+import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 import { isolate, numberRange } from '@/src/lib/bidi';
 
@@ -41,15 +37,13 @@ import { isolate, numberRange } from '@/src/lib/bidi';
 // with a toast — actual submit lands in Sprint 3 (honest UX over disabled
 // button per the UX spec).
 //
-// Each row carries a visible Delete (a role that never went anywhere) or
-// Close (one with history, which can never be deleted). Long-press still
-// works as a shortcut. Tap a row to edit via the role-builder modal.
+// Each row carries a trailing "…" that opens Delete (a role that never went
+// anywhere) or Close (one with history, which can never be deleted) as a
+// confirmation sheet. Tap a row to edit via the role-builder modal.
 //
 // The same screen lists a live call's roles from the project page, where it
 // is not a wizard step: the "Step 3 of 4" header only shows on a draft.
 // =============================================================================
-
-const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
 type Load =
   | { status: 'loading' }
@@ -200,344 +194,223 @@ function RolesScreen() {
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
-  if (load.status === 'loading') {
+  const isDraft =
+    load.status === 'ready' && load.project.status === 'DRAFT' && !load.project.rolesFrozen;
+
+  if (load.status !== 'ready') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
-        </View>
-      </View>
-    );
-  }
-  if (load.status === 'error') {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-          }}
-        >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary">
-              {t('projects.errors.title')}
-            </Text>
-            <Text variant="body" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="md"
-              onPress={() => safeBack(router, '/(tabs)/projects')}
-            />
-          </Stack>
+        <NativeHeader title={t('projects.navTitles.roles')} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
+          {load.status === 'loading' ? (
+            <ActivityIndicator color={theme.text.secondary} />
+          ) : (
+            <Stack gap={3} style={{ alignItems: 'center' }}>
+              <Text variant="title3" align="center">
+                {t('projects.errors.title')}
+              </Text>
+              <Text variant="callout" tone="secondary" align="center">
+                {load.message}
+              </Text>
+              <Button
+                label={t('common.back')}
+                variant="secondary"
+                size="md"
+                onPress={() => safeBack(router, '/(tabs)/projects')}
+              />
+            </Stack>
+          )}
         </View>
       </View>
     );
   }
 
   const { project } = load;
-  const isDraft = project.status === 'DRAFT' && !project.rolesFrozen;
   const roles = project.roles;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <Pressable
-            onPress={() => safeBack(router, '/(tabs)/projects')}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.back')}
-            </Text>
-          </Pressable>
-          {isDraft ? (
-            <Text variant="caption" tone="tertiary">
-              {t('projects.new.stepLabel', { current: 3, total: STEPS_TOTAL })}
-            </Text>
-          ) : null}
-        </View>
-        {isDraft ? <ProgressBar value={3} max={STEPS_TOTAL} /> : null}
-      </View>
+      {/* Step 3 of the composer (Back leading), or a live call's role list
+          opened from the project. The step bar shows only on a draft. */}
+      <NativeHeader title={t('projects.navTitles.roles')} />
 
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          paddingHorizontal: space[5],
-          paddingTop: space[6],
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
           paddingBottom: space[10],
+          gap: space[6],
         }}
       >
-        <Stack gap={5}>
-          <Stack gap={2}>
-            <Text variant="display" tone="primary">
-              {t('projects.roles.title')}
+        {isDraft ? <WizardSteps current={PROJECT_WIZARD_STEPS.ROLES} /> : null}
+
+        {roles.length === 0 ? (
+          <Stack gap={3} style={{ alignItems: 'center', paddingTop: space[8], paddingHorizontal: space[4] }}>
+            <Text variant="title3" align="center">
+              {t('projects.roles.empty.title')}
             </Text>
-            <Text variant="body" tone="secondary">
-              {t('projects.roles.subtitle')}
+            <Text variant="callout" tone="secondary" align="center">
+              {t('projects.roles.empty.subtitle')}
             </Text>
+            {isDraft ? (
+              <View style={{ paddingTop: space[2] }}>
+                <Button
+                  label={t('projects.roles.addFirstCta')}
+                  variant="tinted"
+                  size="md"
+                  onPress={onAddRole}
+                />
+              </View>
+            ) : null}
           </Stack>
-
-          {/* Eyebrow + inline add CTA — twin pattern to projects.tsx header */}
-          {roles.length > 0 ? (
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <Text
-                variant="caption"
-                tone="tertiary"
-                weight="600"
-                style={{ letterSpacing: 0.6 }}
-              >
-                {t('projects.roles.header', { count: roles.length }).toUpperCase()}
-              </Text>
-              {isDraft ? (
-                <Pressable onPress={onAddRole} hitSlop={12}>
-                  <Text variant="label" tone="accent" weight="700">
-                    {t('projects.roles.addCta')}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
-
-          {roles.length === 0 ? (
-            <Surface padding={5} radiusKey="lg" variant="outlined">
-              <Stack gap={3} style={{ alignItems: 'center' }}>
-                <Text variant="h2" tone="primary" weight="700" align="center">
-                  {t('projects.roles.empty.title')}
-                </Text>
-                <Text variant="body" tone="secondary" align="center">
-                  {t('projects.roles.empty.subtitle')}
-                </Text>
-                {isDraft ? (
-                  <Button
-                    label={t('projects.roles.addFirstCta')}
-                    variant="primary"
-                    size="md"
-                    onPress={onAddRole}
-                  />
-                ) : null}
-              </Stack>
-            </Surface>
-          ) : (
-            <Stack gap={3}>
-              {roles.map((r) => {
-                const removal = roleRemovalAction(project, r);
-                const onRemove =
-                  removal === 'delete'
-                    ? () => onDeleteRequest(r)
-                    : removal === 'close'
-                      ? () => onCloseRequest(r)
-                      : null;
-                return (
-                  <Pressable
-                    key={r.id}
-                    onPress={() => (isDraft ? onEditRole(r) : null)}
-                    onLongPress={onRemove ?? undefined}
-                    delayLongPress={350}
-                  >
-                    <RoleRow
-                      role={r}
-                      theme={theme}
-                      t={t}
-                      removal={removal}
-                      removing={deleting}
-                      onRemove={onRemove}
-                    />
-                  </Pressable>
-                );
-              })}
-            </Stack>
-          )}
-
-        </Stack>
+        ) : (
+          <ListGroup header={t('projects.roles.header', { count: roles.length })}>
+            {roles.map((r) => {
+              const removal = roleRemovalAction(project, r);
+              const onRemove =
+                removal === 'delete'
+                  ? () => onDeleteRequest(r)
+                  : removal === 'close'
+                    ? () => onCloseRequest(r)
+                    : null;
+              return (
+                <RoleRow
+                  key={r.id}
+                  role={r}
+                  // Same rule as the role builder: a draft's roles and a live
+                  // call's roles can be edited (decision G); review and closed
+                  // cannot.
+                  onPress={isDraft || project.status === 'PUBLISHED' ? () => onEditRole(r) : undefined}
+                  removeLabel={t(
+                    removal === 'delete' ? 'projects.role.modal.deleteCta' : 'projects.roles.close.cta',
+                  )}
+                  removing={deleting}
+                  onRemove={onRemove}
+                />
+              );
+            })}
+            {isDraft ? (
+              <ListRow
+                title={t('projects.roles.addCta')}
+                tone="accent"
+                chevron={false}
+                leading={<PlusGlyph size={18} color={theme.accentText} />}
+                onPress={onAddRole}
+              />
+            ) : null}
+          </ListGroup>
+        )}
       </ScrollView>
 
-      {/* Footer: Review & Submit CTA. Only meaningful for editable DRAFT
-          projects — same gate as the add-role CTAs above, since a
-          non-DRAFT (or roles-frozen) project can't be resubmitted from
-          this step. */}
+      {/* Review & submit — only meaningful for an editable DRAFT. Disabled
+          until there is a role, with the reason under it rather than a toast
+          after the tap. */}
       {isDraft ? (
-        <View
-          style={{
-            paddingHorizontal: space[5],
-            paddingBottom: space[6],
-            paddingTop: space[3],
-            gap: space[2],
-          }}
+        <SafeAreaView
+          edges={['bottom']}
+          style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3], gap: space[2] }}
         >
           <Button
             label={t('projects.roles.reviewCta')}
             variant="primary"
             size="lg"
             fullWidth
+            disabled={roles.length === 0}
             onPress={onSubmitTapped}
           />
-        </View>
+          {roles.length === 0 ? (
+            <Text variant="footnote" tone="secondary" align="center">
+              {t('projects.review.errors.minOneRole')}
+            </Text>
+          ) : null}
+        </SafeAreaView>
       ) : null}
-
-      </SafeAreaView>
     </View>
   );
 }
 
 // =============================================================================
-// RoleRow — surface md with title + PayPill + meta line + 2-line description.
-// Inline composition; not exported as a primitive (per UX spec §4).
+// RoleRow — one role in the inset list: title, one meta line with the pay,
+// and a trailing "…" that opens the delete / close confirmation. A role that
+// can be neither has no trailing control at all.
 // =============================================================================
 function RoleRow({
   role,
-  theme,
-  t,
-  removal,
+  onPress,
+  removeLabel,
   removing,
   onRemove,
 }: {
   role: RoleView;
-  theme: Theme;
-  t: (k: string, opts?: Record<string, unknown>) => string;
-  removal: RoleRemovalAction;
+  onPress?: () => void;
+  removeLabel: string;
   removing: boolean;
   onRemove: (() => void) | null;
 }) {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme();
+  // A PAID role without an amount reads "Paid", never "— EGP" (pay-display).
+  const { label: pay } = usePayLabel(role.payStatus, role.payAmountEgp, lang);
   const meta = [
     t(`projects.role.categoryOptions.${role.category}`),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     formatAgeRange(role.ageMin, role.ageMax, t),
     t('projects.role.headcountInline', { count: role.headcount }),
+    pay,
+    role.closedAt ? t('projects.roles.close.closedLabel') : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
-  return (
-    <Surface padding={4} radiusKey="md" variant="outlined">
-      <Stack gap={2}>
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: space[3],
-          }}
-        >
-          <Text
-            variant="h3"
-            tone="primary"
-            weight="600"
-            numberOfLines={1}
-            style={{ flex: 1 }}
-          >
-            {role.title}
-          </Text>
-          <PayPill role={role} theme={theme} t={t} />
-        </View>
-        <Text variant="caption" tone="secondary" numberOfLines={1}>
-          {meta}
-        </Text>
-        <Text variant="caption" tone="tertiary" numberOfLines={2}>
-          {role.description}
-        </Text>
-        {role.closedAt ? (
-          <Text variant="caption" tone="secondary" weight="600">
-            {t('projects.roles.close.closedLabel')}
-          </Text>
-        ) : null}
-        {onRemove ? (
-          <View style={{ alignItems: 'flex-end' }}>
-            <Button
-              label={t(
-                removal === 'delete'
-                  ? 'projects.role.modal.deleteCta'
-                  : 'projects.roles.close.cta',
-              )}
-              variant="ghost"
-              size="sm"
-              disabled={removing}
-              onPress={onRemove}
-            />
-          </View>
-        ) : null}
-      </Stack>
-    </Surface>
-  );
-}
+  // No "…": a plain list row (drills in on a draft).
+  if (!onRemove) return <ListRow title={role.title} subtitle={meta} onPress={onPress} />;
 
-function PayPill({
-  role,
-  theme,
-  t,
-}: {
-  role: RoleView;
-  theme: Theme;
-  t: (k: string, opts?: Record<string, unknown>) => string;
-}) {
-  const { i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  // A PAID role without an amount reads "Paid", never "— EGP"; legacy
-  // DEFERRED / BARTER keep their own labels (see pay-display.ts).
-  const display = payDisplayOf(role.payStatus, role.payAmountEgp);
-  let label: string;
-  let dotColor: string;
-  if (display.kind === 'amount') {
-    // One money helper for every surface (Western digits in both locales).
-    label = formatEgp(display.amountEgp, lang);
-    dotColor = theme.accent;
-  } else if (display.status === 'PAID') {
-    label = t('projects.role.payStatus.PAID');
-    dotColor = theme.accent;
-  } else if (display.status === 'DEFERRED') {
-    label = t('projects.role.deferredPill');
-    dotColor = theme.warning;
-  } else if (display.status === 'BARTER') {
-    label = t('projects.role.payStatus.BARTER');
-    dotColor = theme.text.tertiary;
-  } else {
-    label = t('projects.role.unpaidPill');
-    dotColor = theme.text.tertiary;
-  }
-
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[2],
-        paddingHorizontal: space[3],
-        paddingVertical: 4,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: theme.border,
-        backgroundColor: theme.surface,
-      }}
-    >
-      <View
-        style={{
-          width: 6,
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: dotColor,
-        }}
-      />
-      <Text variant="caption" tone="primary" weight="600">
-        {label}
+  // With "…": the row's text and the "…" are sibling buttons, never nested
+  // (a button inside a button is invalid on web and confuses VoiceOver).
+  const body = (
+    <View style={{ flex: 1, gap: 2 }}>
+      <Text variant="rowTitle">{role.title}</Text>
+      <Text variant="subhead" tone="secondary">
+        {meta}
       </Text>
+    </View>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: size.row }}>
+      {onPress ? (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${role.title}, ${meta}`}
+          style={({ pressed }) => ({
+            flex: 1,
+            paddingVertical: space[3],
+            paddingStart: space[4],
+            backgroundColor: pressed ? theme.pressedFill : 'transparent',
+          })}
+        >
+          {body}
+        </Pressable>
+      ) : (
+        <View
+          accessible
+          accessibilityLabel={`${role.title}, ${meta}`}
+          style={{ flex: 1, paddingVertical: space[3], paddingStart: space[4] }}
+        >
+          {body}
+        </View>
+      )}
+      <View style={{ paddingHorizontal: space[1] }}>
+        <BarGlyphButton
+          accessibilityLabel={`${removeLabel}: ${role.title}`}
+          onPress={onRemove}
+          disabled={removing}
+        >
+          <MoreIcon size={20} color={theme.text.secondary} />
+        </BarGlyphButton>
+      </View>
     </View>
   );
 }

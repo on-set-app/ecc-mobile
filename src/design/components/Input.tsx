@@ -1,7 +1,6 @@
 import { forwardRef, useState } from 'react';
 import {
   Platform,
-  StyleSheet,
   Text as RNText,
   TextInput,
   type TextInputInstance,
@@ -10,11 +9,11 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { cairoFontByWeight, radius, space, typography } from '../tokens';
+import { fontFamilyFor, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
-const FIELD_MIN_HEIGHT = 52;
+const FIELD_MIN_HEIGHT = 50;
 const MULTILINE_MIN_HEIGHT = 72;
 
 interface Props extends TextInputProps {
@@ -48,13 +47,15 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   // spilled above the border. Multiline grows the box and top-aligns text.
   const multiline = rest.multiline === true;
 
-  const borderColor = error ? theme.danger : focused ? theme.accent : theme.border;
-  const borderWidth = focused || error ? 2 : StyleSheet.hairlineWidth;
+  // ON-SET 2: the outline identifies the control (borderControl, 1.5 pt,
+  // 3:1 on every ground). Focus and error thicken it to 2 pt.
+  const borderColor = error ? theme.danger : focused ? theme.focusRing : theme.borderControl;
+  const borderWidth = focused || error ? 2 : 1.5;
 
   return (
-    <View style={{ gap: space[2] }}>
+    <View style={{ gap: 6 }}>
       {label ? (
-        <Text variant="label" tone="secondary">
+        <Text variant="subhead" tone="secondary">
           {label}
         </Text>
       ) : null}
@@ -65,11 +66,12 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
           borderRadius: radius.md,
           borderColor,
           borderWidth,
-          paddingHorizontal: space[4],
+          // Keep the text in place when the border thickens on focus.
+          paddingHorizontal: space[4] - (borderWidth - 1.5),
           paddingVertical: multiline ? space[3] : 0,
           minHeight: FIELD_MIN_HEIGHT,
           backgroundColor: theme.surface,
-          opacity: disabled ? 0.5 : 1,
+          ...(disabled ? { backgroundColor: theme.chip, borderColor: theme.border } : null),
         }}
       >
         {prefix ? (
@@ -80,12 +82,12 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
           // weight than the user-typed digits, which read as a noticeable
           // misalignment on real devices.
           <RNText
-            allowFontScaling={false}
+            maxFontSizeMultiplier={1.6}
             style={{
               marginEnd: prefixVariant === 'inline-content' ? space[1] : space[2],
-              fontFamily: cairoFontByWeight['400'],
-              fontSize: typography.scale.body.size,
-              lineHeight: typography.scale.body.lineHeight,
+              fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar'),
+              fontSize: typography.scale.callout.size,
+              lineHeight: typography.scale.callout.lineHeight,
               color:
                 prefixVariant === 'inline-content'
                   ? theme.text.primary
@@ -117,14 +119,14 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
             onBlur?.(e);
           }}
           placeholderTextColor={theme.text.tertiary}
-          allowFontScaling={false}
+          maxFontSizeMultiplier={1.6}
           textAlignVertical={multiline ? 'top' : rest.textAlignVertical}
           style={[
             {
               flex: 1,
-              fontFamily: cairoFontByWeight['400'],
-              fontSize: typography.scale.body.size,
-              lineHeight: typography.scale.body.lineHeight,
+              fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar'),
+              fontSize: typography.scale.callout.size,
+              lineHeight: typography.scale.callout.lineHeight,
               color: theme.text.primary,
               paddingVertical: 0,
               ...(multiline ? { minHeight: MULTILINE_MIN_HEIGHT } : null),
@@ -137,11 +139,11 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
         />
       </View>
       {error ? (
-        <Text variant="caption" tone="danger">
+        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
           {error}
         </Text>
       ) : helper ? (
-        <Text variant="caption" tone="tertiary">
+        <Text variant="footnote" tone="secondary">
           {helper}
         </Text>
       ) : null}

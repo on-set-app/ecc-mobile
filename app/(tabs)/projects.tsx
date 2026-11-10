@@ -1,15 +1,8 @@
+import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  I18nManager,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
   Button,
@@ -18,21 +11,12 @@ import {
   ScreenShell,
   Segment,
   Stack,
-  Surface,
   Text,
-  useToast,
-  useConfirmSheet,
 } from '@/src/design/components';
+import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { listProducerBookings } from '@/src/lib/booking-client';
-import {
-  blockersFromBookings,
-  parseCloseBlockers,
-  unnamedBlockerCount,
-  type CloseBlockers,
-} from '@/src/lib/close-blockers';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
@@ -40,14 +24,10 @@ import {
   type ProducerVerificationState,
 } from '@/src/lib/producer-verification-state';
 import { listOwnVerifications } from '@/src/lib/verification-client';
-import {
-  closeProject,
-  listOwnProjects,
-  listOwnProjectStats,
-} from '@/src/lib/project-client';
+import { listOwnProjects, listOwnProjectStats } from '@/src/lib/project-client';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import {
   DEFAULT_PROJECT_SEGMENT,
-  isClosable,
   partitionProjects,
   PROJECT_SEGMENTS,
   type ProjectSegment,
@@ -60,16 +40,25 @@ import {
   type CardCounters,
   type StatsIndex,
 } from '@/src/lib/project-stats';
+import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
+import { formatProjectWhen } from '@/src/screens/projects/format-date';
+import { funnelSentence } from '@/src/screens/projects/funnel';
+import { VerifyBanner, VerifyPendingNote } from '@/src/screens/projects/VerifyBanner';
 import type { ProjectView } from '@/src/shared/dto/project';
-import { Roles } from '@/src/shared/enums';
+import { Roles, type ProjectStatus } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
-import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
-// Producer's projects dashboard. Talents who navigate to /(tabs)/projects
-// directly land on a quiet "this is for producers" view — but the tab bar
-// in _layout.tsx hides this tab from talent users so it shouldn't normally
-// be reachable.
+// R-01 Projects — the producer's tab root (ON-SET 2).
+// -----------------------------------------------------------------------------
+// Large title with the bar items trailing on the same row: the bell (this is
+// the producer's home tab) and a plain ink "+" for a new project. The old
+// floating amber "+ New" pill is gone (DESIGN.md: no floating primary on a
+// tab root). One segmented control, then one card per project: title, one
+// meta line, at most one status tag, and the counts as a sentence. Wrapping
+// a project up moved into the project's own "…" menu, so the cards carry no
+// per-card buttons. Talents who reach this route directly see a quiet "this
+// is for producers" view; the tab bar hides the tab from them.
 // =============================================================================
 
 type Load =
@@ -77,112 +66,49 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; projects: ProjectView[] };
 
-/** One page of live bookings is enough to name the blockers (server max 50). */
-const CLOSE_PRECHECK_LIMIT = 50;
+/** The status a whole shelf shares: repeating it on every card is noise. */
+const SHELF_STATUS: Partial<Record<ProjectSegment, ProjectStatus>> = {
+  live: 'PUBLISHED',
+  finished: 'CLOSED',
+};
 
-export default function ProjectsTab() {
+const THUMB_SIZE = 64;
+const ADD_GLYPH_SIZE = 22;
+
+function ProjectsTab() {
   const theme = useTheme();
-  const router = useRouter();
   const session = useSession();
 
-  // Three states matter here. During hydration we hold the screen quiet
-  // (a spinner, not the NotProducer splash) so a deep link landing during
-  // app start doesn't flash "for producers" before the session resolves.
+  // During hydration hold the screen quiet (a spinner, not the NotProducer
+  // splash) so a deep link landing during app start doesn't flash "for
+  // producers" before the session resolves.
   if (session.status === 'loading') {
     return (
       <ScreenShell>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </ScreenShell>
     );
   }
 
   const isProducer = session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
-
-  if (!isProducer) {
-    return <NotProducerView />;
-  }
-
-  const onCreate = () => router.push('/projects/new' as never);
+  if (!isProducer) return <NotProducerView />;
 
   return (
     <ScreenShell>
-      <ProjectsList
-        onCreate={onCreate}
-        onOpen={(id) => router.push({ pathname: '/projects/[id]', params: { id } } as never)}
-        onVerify={() => router.push('/verify-producer' as never)}
-        accent={theme.accent}
-      />
-      {/* Sprint 6 polish: persistent accent FAB anchored to the trailing
-          edge. Visible whether the projects list is empty or populated;
-          discovers the primary action without competing with project
-          titles. RTL-safe via I18nManager.isRTL switch on left/right. */}
-      <NewProjectFab onPress={onCreate} />
+      <ProjectsList />
     </ScreenShell>
   );
 }
 
-function NewProjectFab({ onPress }: { onPress: () => void }) {
+function ProjectsList() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  // Clear the bottom tab bar (≈49pt iOS / 56dp Android) on top of the
-  // home-indicator inset.
-  const TAB_BAR_HEIGHT = 56;
-  const bottom = insets.bottom + TAB_BAR_HEIGHT + space[3];
-  const horizontal = space[5];
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={8}
-      accessibilityRole="button"
-      accessibilityLabel={t('projects.newCta')}
-      style={({ pressed }) => ({
-        position: 'absolute',
-        bottom,
-        // RTL-aware: parks on the trailing edge in both directions.
-        ...(I18nManager.isRTL ? { left: horizontal } : { right: horizontal }),
-        height: 56,
-        paddingHorizontal: space[5],
-        borderRadius: 28,
-        backgroundColor: theme.accent,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[2],
-        shadowColor: '#000',
-        shadowOpacity: 0.25,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 8,
-        transform: [{ scale: pressed ? 0.97 : 1 }],
-      })}
-    >
-      <Text variant="label" tone="onAccent" weight="700">
-        ＋  {t('projects.newCta')}
-      </Text>
-    </Pressable>
-  );
-}
-
-function ProjectsList({
-  onCreate,
-  onOpen,
-  onVerify,
-  accent,
-}: {
-  onCreate: () => void;
-  onOpen: (id: string) => void;
-  onVerify: () => void;
-  accent: string;
-}) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const confirmSheet = useConfirmSheet();
+  const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
-  const [closingId, setClosingId] = useState<string | null>(null);
   const [stats, setStats] = useState<StatsIndex | null>(null);
   // Q2.2 (P-17): whether the producer's own account is verified yet. Kept
   // separate from `load` — a failure to fetch it must not block the list,
@@ -190,6 +116,12 @@ function ProjectsList({
   // rather than flashing an incorrect "verify" prompt.
   const [verification, setVerification] = useState<ProducerVerificationState | null>(null);
   const hasLoadedRef = useRef(false);
+
+  const onCreate = useCallback(() => router.push('/projects/new' as never), [router]);
+  const onOpen = useCallback(
+    (id: string) => router.push({ pathname: '/projects/[id]', params: { id } } as never),
+    [router],
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -214,8 +146,7 @@ function ProjectsList({
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
-        const message =
-          err instanceof ApiError ? err.message : t('projects.errors.load');
+        const message = err instanceof ApiError ? err.message : t('projects.errors.load');
         setLoad({ status: 'error', message });
       }
       // else: keep existing data (stale-while-revalidate)
@@ -237,105 +168,40 @@ function ProjectsList({
   const projects = load.status === 'ready' ? load.projects : null;
   const shelves = useMemo(() => partitionProjects(projects ?? []), [projects]);
 
-  // Close is a two-step: confirm, then handle the server's refusal by NAMING
-  // the bookings in the way. A bare "couldn't close" would leave the producer
-  // guessing which of a dozen bookings to deal with.
-  const showCloseBlocked = useCallback(
-    (blockers: CloseBlockers) => {
-      const extra = unnamedBlockerCount(blockers);
-      const lines = blockers.named.map((b) =>
-        t('projects.close.blockerLine', {
-          talent: isolate(b.talentDisplayName),
-          role: isolate(b.roleTitle),
-        }),
-      );
-      if (extra > 0) {
-        lines.push(t('projects.close.blockerMore', { count: extra }));
-      }
-      confirmSheet.show({
-        title: t('projects.close.blockedTitle', { count: blockers.total }),
-        message: `${t('projects.close.blockedBody')}\n\n${lines.join('\n')}`,
-        actions: [{ label: t('common.ok'), variant: 'secondary' }],
-      });
-    },
-    [confirmSheet, t],
-  );
-
-  const onClose = useCallback(
-    async (project: ProjectView) => {
-      // QA 2026-11-02: name the live bookings BEFORE asking "are you sure?",
-      // instead of confirming an action that was always going to fail. A
-      // failed pre-check just falls through to the confirm; the server's
-      // 409 still names the blockers then.
-      try {
-        const active = await listProducerBookings({
-          folder: 'active',
-          projectId: project.id,
-          limit: CLOSE_PRECHECK_LIMIT,
-        });
-        const blockers = blockersFromBookings(active.items);
-        if (blockers) {
-          showCloseBlocked(blockers);
-          return;
-        }
-      } catch {
-        // Fall through to the confirm.
-      }
-      confirmSheet.show({
-        title: t('projects.close.confirmTitle'),
-        message: t('projects.close.confirmBody', { title: isolate(project.title) }),
-        cancelLabel: t('common.cancel'),
-        actions: [
-          {
-            label: t('projects.close.confirmCta'),
-            variant: 'destructive',
-            onPress: async () => {
-              setClosingId(project.id);
-              try {
-                await closeProject(project.id);
-                await refresh();
-                // Land the producer where the project just went, so the
-                // card does not appear to have vanished.
-                setSegment('finished');
-                toast.showSuccess(t('projects.close.done'));
-              } catch (err) {
-                const blockers = parseCloseBlockers(err);
-                if (blockers) {
-                  showCloseBlocked(blockers);
-                } else {
-                  toast.showError(
-                    err instanceof ApiError ? err.message : t('common.errorGeneric'),
-                  );
-                }
-              } finally {
-                setClosingId(null);
-              }
-            },
-          },
-        ],
-      });
-    },
-    [confirmSheet, refresh, showCloseBlocked, t, toast],
+  // The title row is the screen's bar: large title leading, bell and "+"
+  // trailing. "+" hides on the empty state, whose own button says the same.
+  const titleRow = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+      <Text variant="largeTitle" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>
+        {t('projects.title')}
+      </Text>
+      <NotificationBell />
+      {projects && projects.length > 0 ? (
+        <BarGlyphButton accessibilityLabel={t('projects.addA11y')} onPress={onCreate}>
+          <PlusGlyph size={ADD_GLYPH_SIZE} color={theme.text.primary} />
+        </BarGlyphButton>
+      ) : null}
+    </View>
   );
 
   if (load.status === 'loading') {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={accent} />
+        <ActivityIndicator color={theme.text.secondary} />
       </View>
     );
   }
   if (load.status === 'error') {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}>
-        <Stack gap={4} style={{ alignItems: 'center' }}>
-          <Text variant="h3" tone="primary">
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
+        <Stack gap={3} style={{ alignItems: 'center' }}>
+          <Text variant="title3" align="center">
             {t('projects.errors.title')}
           </Text>
-          <Text variant="body" tone="secondary" align="center">
+          <Text variant="callout" tone="secondary" align="center">
             {load.message}
           </Text>
-          <Button label={t('projects.errors.retry')} variant="primary" size="md" onPress={refresh} />
+          <Button label={t('projects.errors.retry')} variant="secondary" size="md" onPress={refresh} />
         </Stack>
       </View>
     );
@@ -344,257 +210,209 @@ function ProjectsList({
   return (
     <ScrollView
       contentContainerStyle={{
-        paddingHorizontal: space[5],
-        paddingTop: space[3],
+        paddingHorizontal: space[4],
+        paddingTop: space[2],
         paddingBottom: space[16],
+        gap: space[6],
       }}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={accent} />
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={theme.text.secondary}
+          colors={[theme.text.secondary]}
+        />
       }
     >
-      <Stack gap={5}>
-        {/* Single header row — display title with the NotificationBell on
-            the same line, matching the explore/discover tab header
-            structure. The old tiny eyebrow row above it was retired. The
-            primary "new project" action lives in <NewProjectFab/> in the
-            parent. */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: space[3],
-          }}
-        >
-          <Text variant="display" tone="primary" style={{ flex: 1 }}>
-            {t('projects.title')}
-          </Text>
-          <View style={{ paddingTop: space[2] }}>
-            <NotificationBell />
-          </View>
-        </View>
+      {titleRow}
 
-        {/* Q2.2 (P-17): say up front that verification gates publishing,
-            before a producer walks the whole wizard and gets refused at
-            Submit. Only rendered once we know for sure the account is
-            unverified with nothing pending, never during the initial
-            fetch. */}
-        {verification === 'none' ? <VerifyBanner onPress={onVerify} /> : null}
-        {verification === 'pending' ? <VerifyPendingBanner /> : null}
+      {/* Q2.2 (P-17): say up front that verification gates publishing,
+          before a producer walks the whole composer and gets refused at
+          Submit. Only once we know for sure — never during the first fetch. */}
+      {verification === 'none' ? (
+        <VerifyBanner onPress={() => router.push('/verify-producer' as never)} />
+      ) : null}
+      {verification === 'pending' ? <VerifyPendingNote /> : null}
 
-        {load.projects.length === 0 ? (
-          <EmptyState onCreate={onCreate} />
-        ) : (
-          <Stack gap={4}>
-            {/* Counts live on the tabs so an empty shelf reads as "nothing
-                here yet" rather than "the list failed to load". */}
-            <Segment
-              value={segment}
-              onChange={setSegment}
-              options={PROJECT_SEGMENTS.map((key) => ({
-                value: key,
-                label: `${t(`projects.segments.${key}`)} ${shelves[key].length}`,
-              }))}
-            />
-            {shelves[segment].length === 0 ? (
-              <SegmentEmpty segment={segment} />
-            ) : (
-              <Stack gap={3}>
-                {shelves[segment].map((p) => (
-                  <Pressable key={p.id} onPress={() => onOpen(p.id)}>
-                    <ProjectListItem
-                      project={p}
-                      counters={toCardCounters(statsByProjectId(stats, p.id))}
-                      onClose={isClosable(p) ? () => void onClose(p) : undefined}
-                      closing={closingId === p.id}
-                    />
-                  </Pressable>
-                ))}
-              </Stack>
-            )}
-          </Stack>
-        )}
-      </Stack>
+      {load.projects.length === 0 ? (
+        <EmptyState onCreate={onCreate} />
+      ) : (
+        <Stack gap={4}>
+          {/* Counts live on the segments so an empty shelf reads as "nothing
+              here yet" rather than "the list failed to load". */}
+          <Segment
+            value={segment}
+            onChange={setSegment}
+            options={PROJECT_SEGMENTS.map((key) => ({
+              value: key,
+              label: `${t(`projects.segments.${key}`)} ${shelves[key].length}`,
+            }))}
+          />
+          {shelves[segment].length === 0 ? (
+            <Text
+              variant="callout"
+              tone="secondary"
+              align="center"
+              style={{ paddingVertical: space[8], paddingHorizontal: space[4] }}
+            >
+              {t(`projects.segmentEmpty.${segment}`)}
+            </Text>
+          ) : (
+            <Stack gap={3}>
+              {shelves[segment].map((p) => (
+                <ProjectCard
+                  key={p.id}
+                  project={p}
+                  showStatus={SHELF_STATUS[segment] !== p.status}
+                  counters={toCardCounters(statsByProjectId(stats, p.id))}
+                  onPress={() => onOpen(p.id)}
+                />
+              ))}
+            </Stack>
+          )}
+        </Stack>
+      )}
     </ScrollView>
   );
 }
 
-// Q2.2 (P-17): unverified producers previously discovered the verification
-// requirement only after walking the full 4-step wizard and getting a 403
-// at Submit. This banner says it up front, on the tab they land on first.
-function VerifyBanner({ onPress }: { onPress: () => void }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={t('projects.verifyBanner.cta')}
-    >
-      <Surface padding={4} radiusKey="lg" variant="outlined">
-        <Stack gap={1}>
-          <Text variant="body" tone="primary" weight="600">
-            {t('projects.verifyBanner.title')}
-          </Text>
-          <Text variant="caption" tone="secondary">
-            {t('projects.verifyBanner.body')}
-          </Text>
-          <View style={{ paddingTop: space[2] }}>
-            <Text variant="label" tone="accent" weight="700" style={{ color: theme.accent }}>
-              {t('projects.verifyBanner.cta')}
-            </Text>
-          </View>
-        </Stack>
-      </Surface>
-    </Pressable>
-  );
-}
-
-// A submitted verification waiting for an admin: nothing to tap, just the
-// state, so the producer is not sent to submit a second one (QA 2026-11-02).
-function VerifyPendingBanner() {
-  const { t } = useTranslation();
-  return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
-      <Stack gap={1}>
-        <Text variant="body" tone="primary" weight="600">
-          {t('projects.verifyBanner.pendingTitle')}
-        </Text>
-        <Text variant="caption" tone="secondary">
-          {t('projects.verifyBanner.pendingBody')}
-        </Text>
-      </Stack>
-    </Surface>
-  );
-}
-
-// A shelf with nothing on it. Distinct from the whole-dashboard empty state
-// above: that one sells posting a first project, this one just says the
-// producer has nothing at this stage right now.
-function SegmentEmpty({ segment }: { segment: ProjectSegment }) {
-  const { t } = useTranslation();
-  return (
-    <Surface padding={5} radiusKey="lg" variant="outlined">
-      <Text variant="body" tone="secondary" align="center">
-        {t(`projects.segmentEmpty.${segment}`)}
-      </Text>
-    </Surface>
-  );
-}
-
-function ProjectListItem({
+// One project, tapped as a whole. Cover thumbnail leading (faces and posters
+// lead), then title, one meta line, and the counts as a sentence. A status
+// tag only where it tells the producer something the shelf does not.
+function ProjectCard({
   project,
+  showStatus,
   counters,
-  onClose,
-  closing = false,
+  onPress,
 }: {
   project: ProjectView;
+  showStatus: boolean;
   counters: CardCounters;
-  /** Omitted when the project is not closable — the server enforces this too. */
-  onClose?: () => void;
-  closing?: boolean;
+  onPress: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
+
+  const when = formatProjectWhen(project, lang, t);
   const meta = [
-    locationLabel(project.city, project.governorate, lang),
-    project.roles.length === 0
-      ? t('projects.list.noRoles')
-      : t('projects.list.roleCount', { count: project.roles.length }),
+    t(`projects.types.${project.type}`),
+    when ?? locationLabel(project.city, project.governorate, lang),
   ]
     .filter(Boolean)
     .join(' · ');
+
+  // "6 to review · 1 shortlisted" — the same partitioned counts, in the same
+  // words, as the project screen (funnel.ts). Nothing yet: no line at all.
+  const counts = hasAnyCount(counters)
+    ? funnelSentence(t, {
+        submitted: counters.applied,
+        shortlisted: counters.shortlisted,
+        booked: counters.booked,
+      })
+    : '';
+  const fresh =
+    counters.newCount > 0 ? t('projects.dashboard.roleNew', { count: counters.newCount }) : null;
+  const statusLabel = showStatus ? t(`projects.status.${project.status}`) : null;
+
   return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
-      <Stack gap={2}>
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: space[3],
-          }}
-        >
-          <Text
-            variant="h3"
-            tone="primary"
-            weight="600"
-            numberOfLines={1}
-            uiDirection
-            style={{ flex: 1 }}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[project.title, statusLabel, meta, counts, fresh].filter(Boolean).join(', ')}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        gap: space[3],
+        padding: space[3],
+        borderRadius: radius.lg,
+        backgroundColor: pressed ? theme.pressedFill : theme.surface,
+      })}
+    >
+      <View
+        style={{
+          width: THUMB_SIZE,
+          height: THUMB_SIZE,
+          borderRadius: radius.md,
+          overflow: 'hidden',
+          backgroundColor: theme.chip,
+        }}
+      >
+        {project.coverUrl ? (
+          <Image
+            source={{ uri: project.coverUrl }}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            accessibilityIgnoresInvertColors
+          />
+        ) : (
+          // No cover: the title's monogram, so every card has a poster and
+          // none reads as a broken image.
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
           >
+            <Text variant="title3" tone="secondary" compact>
+              {monogram(project.title)}
+            </Text>
+          </View>
+        )}
+      </View>
+      <View style={{ flex: 1, gap: 2, justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
+          <Text variant="title3" numberOfLines={2} uiDirection style={{ flex: 1 }}>
             {project.title}
           </Text>
-          {counters.newCount > 0 ? (
-            // Unseen applicants are the one number worth interrupting for —
-            // a badge, beside the status, not buried in the meta line.
-            <View
-              style={{
-                minWidth: 22,
-                paddingHorizontal: space[2],
-                paddingVertical: 2,
-                borderRadius: 11,
-                backgroundColor: theme.accent,
-              }}
-              accessibilityLabel={t('projects.counts.newA11y', { count: counters.newCount })}
-            >
-              <Text variant="caption" tone="onAccent" weight="700" align="center">
-                {counters.newCount}
-              </Text>
+          {showStatus ? (
+            <View style={{ paddingTop: 3 }}>
+              <ProjectStatusBadge status={project.status} />
             </View>
           ) : null}
-          <ProjectStatusBadge status={project.status} />
         </View>
-        <Text variant="caption" tone="secondary" numberOfLines={1}>
+        <Text variant="subhead" tone="secondary" numberOfLines={1}>
           {meta}
         </Text>
-        {hasAnyCount(counters) ? (
-          <Text variant="caption" tone="tertiary" numberOfLines={1}>
-            {[
-              t('projects.counts.applied', { count: counters.applied }),
-              t('projects.counts.shortlisted', { count: counters.shortlisted }),
-              t('projects.counts.booked', { count: counters.booked }),
-            ].join(' · ')}
+        {counts || fresh ? (
+          <Text variant="subhead" weight="500" numberOfLines={1}>
+            {counts}
+            {counts && fresh ? '  ' : ''}
+            {fresh ? (
+              <Text variant="subhead" weight="600" tone="accent">
+                {fresh}
+              </Text>
+            ) : null}
           </Text>
         ) : null}
-        {onClose ? (
-          // Secondary, and never the whole card's tap target — the card
-          // opens the project; wrapping it is a deliberate, separate press.
-          <View style={{ alignSelf: 'flex-start', paddingTop: space[1] }}>
-            <Button
-              label={closing ? t('projects.close.working') : t('projects.close.cta')}
-              variant="ghost"
-              size="sm"
-              disabled={closing}
-              onPress={onClose}
-            />
-          </View>
-        ) : null}
-      </Stack>
-    </Surface>
+      </View>
+    </Pressable>
   );
+}
+
+/** "Short Film" → "SF", "سوق الليل" → "سل": first letters of two words. */
+function monogram(title: string): string {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((w) => Array.from(w)[0] ?? '')
+    .join('')
+    .toLocaleUpperCase();
 }
 
 function EmptyState({ onCreate }: { onCreate: () => void }) {
   const { t } = useTranslation();
   return (
-    <Surface padding={5} radiusKey="lg" variant="outlined">
-      <Stack gap={3} style={{ alignItems: 'center' }}>
-        <Text variant="h2" tone="primary" weight="700" align="center">
-          {t('projects.empty.title')}
-        </Text>
-        <Text variant="body" tone="secondary" align="center">
-          {t('projects.empty.subtitle')}
-        </Text>
-        <Button
-          label={t('projects.newCta')}
-          variant="primary"
-          size="md"
-          onPress={onCreate}
-        />
-      </Stack>
-    </Surface>
+    <Stack gap={3} style={{ alignItems: 'center', paddingTop: space[10], paddingHorizontal: space[4] }}>
+      <Text variant="title3" align="center">
+        {t('projects.empty.title')}
+      </Text>
+      <Text variant="callout" tone="secondary" align="center">
+        {t('projects.empty.subtitle')}
+      </Text>
+      <View style={{ paddingTop: space[2] }}>
+        <Button label={t('projects.addA11y')} variant="primary" size="md" onPress={onCreate} />
+      </View>
+    </Stack>
   );
 }
 
@@ -602,19 +420,12 @@ function NotProducerView() {
   const { t } = useTranslation();
   return (
     <ScreenShell>
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: space[6],
-        }}
-      >
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
         <Stack gap={3} style={{ alignItems: 'center', maxWidth: 360 }}>
-          <Text variant="display" tone="primary" align="center">
+          <Text variant="title2" align="center" accessibilityRole="header">
             {t('projects.notProducer.title')}
           </Text>
-          <Text variant="body" tone="secondary" align="center">
+          <Text variant="callout" tone="secondary" align="center">
             {t('projects.notProducer.subtitle')}
           </Text>
         </Stack>
@@ -622,3 +433,5 @@ function NotProducerView() {
     </ScreenShell>
   );
 }
+
+export default withProducerRoute(ProjectsTab);

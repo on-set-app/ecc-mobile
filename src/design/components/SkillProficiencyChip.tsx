@@ -6,7 +6,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useTheme } from '../theme';
-import { radius, space } from '../tokens';
+import { MIN_TOUCH_TARGET, radius, size, space } from '../tokens';
 import { Text } from './Text';
 
 // =============================================================================
@@ -14,8 +14,10 @@ import { Text } from './Text';
 // -----------------------------------------------------------------------------
 // P2.1 (Backstage pattern, DNA-translated): casting platforms commonly
 // surface "how well do you know this skill" via a 3-dot scale (beginner /
-// intermediate / experienced). ON-SET renders flat accent dots — lit dots
-// take the violet accent, unlit dots stay tertiary; no glow, no halo.
+// intermediate / experienced). ON-SET 2: ink does the selecting — a
+// selected chip has an ink outline, ink label and ink dots; unlit dots stay
+// tertiary. Amber is kept for the one primary action. The 36 pt pill sits
+// in a 48 pt hit box.
 //
 // Tap-to-cycle: each tap advances the level (0 → 1 → 2 → 3 → 0). Holding
 // shows the label so screen-readers and slow taps don't lose context.
@@ -56,10 +58,10 @@ export function SkillProficiencyChip({ label, level, onChange, disabled }: Props
   };
 
   const isSelected = level > 0;
-  const ink = isSelected ? theme.accent : theme.text.secondary;
-  // Selected = 1px accent border on accentSoft; resting = borderless chip
-  // fill (transparent border keeps the layout box stable across states).
-  const borderColor = isSelected ? theme.accent : 'transparent';
+  const ink = isSelected ? theme.text.primary : theme.text.secondary;
+  // Selected = ink outline; resting = borderless chip fill (transparent
+  // border keeps the layout box stable across states).
+  const borderColor = isSelected ? theme.text.primary : 'transparent';
 
   return (
     <Animated.View style={animatedStyle}>
@@ -79,30 +81,33 @@ export function SkillProficiencyChip({ label, level, onChange, disabled }: Props
         }}
         onPress={handlePress}
         disabled={disabled}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space[2],
-          backgroundColor: isSelected ? theme.accentSoft : theme.chip,
-          borderColor,
-          borderWidth: 1,
-          borderRadius: radius.pill,
-          paddingHorizontal: space[3],
-          paddingVertical: space[2],
-          opacity: disabled ? 0.5 : 1,
-        }}
+        style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
       >
-        <Text variant="caption" weight={isSelected ? '600' : '500'} style={{ color: ink }}>
-          {label}
-        </Text>
-        <Dots level={level} accent={theme.accent} muted={theme.text.tertiary} />
+        <View
+          style={{
+            minHeight: size.controlSm,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space[2],
+            backgroundColor: theme.chip,
+            borderColor,
+            borderWidth: 1,
+            borderRadius: radius.pill,
+            paddingHorizontal: space[3],
+          }}
+        >
+          <Text variant="label" weight={isSelected ? '600' : '500'} compact style={{ color: disabled ? theme.text.tertiary : ink }}>
+            {label}
+          </Text>
+          <Dots level={level} accent={theme.text.primary} muted={theme.text.tertiary} />
+        </View>
       </Pressable>
     </Animated.View>
   );
 }
 
 // =============================================================================
-// Dots — 3 flat dots; lit ones take the accent, unlit stay muted.
+// Dots — 3 flat dots; lit ones take ink, unlit stay muted.
 // =============================================================================
 function Dots({
   level,

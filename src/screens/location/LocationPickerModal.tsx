@@ -1,13 +1,13 @@
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Modal, Platform, StyleSheet, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Stack, Text } from '@/src/design/components';
+import { Button, HeaderTextButton, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { PIN_REGION_DELTA, initialMapRegion, regionAround, type LatLng } from '@/src/lib/geo-egypt';
 import type { GeocodedAddress } from '@/src/lib/geo-match';
 
@@ -48,6 +48,7 @@ const round = (n: number): number => Number(n.toFixed(COORD_DECIMALS));
 
 const PIN_HEAD = 28;
 const PIN_STEM = 14;
+const BAR_HEIGHT = 52;
 
 type Notice = { kind: 'denied' | 'blocked' | 'failed' } | null;
 
@@ -154,107 +155,92 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFill}
-        initialRegion={initialRegion}
-        onRegionChangeComplete={(r) => {
-          centerRef.current = { lat: r.latitude, lng: r.longitude };
-        }}
-        userInterfaceStyle={theme.scheme}
-        customMapStyle={
-          Platform.OS === 'android' && theme.scheme === 'dark' ? DARK_MAP_STYLE : undefined
-        }
-        showsUserLocation={false}
-        toolbarEnabled={false}
-        rotateEnabled={false}
-        pitchEnabled={false}
-      />
-
-      {/* Centre crosshair — the stem's tip sits exactly on the map centre. */}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center]}>
-        <View style={{ alignItems: 'center', marginBottom: PIN_HEAD + PIN_STEM }}>
-          <View
-            style={{
-              width: PIN_HEAD,
-              height: PIN_HEAD,
-              borderRadius: PIN_HEAD / 2,
-              backgroundColor: theme.accent,
-              borderWidth: 3,
-              borderColor: theme.accentContrast,
-            }}
-          />
-          <View
-            style={{
-              width: 3,
-              height: PIN_STEM,
-              backgroundColor: theme.accent,
-            }}
-          />
-        </View>
-      </View>
-
-      {/* Top bar */}
-      <View
-        style={{
-          position: 'absolute',
-          top: insets.top + space[2],
-          start: space[4],
-          end: space[4],
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <Pressable
-          onPress={cancel}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-          style={[styles.pill, { backgroundColor: theme.surface }]}
+      {/* Bar: Cancel leading, the title centred (R-05). Drawn because an RN
+          Modal has no navigation bar of its own; it copies the native bar's
+          anatomy rather than floating pills over the map. */}
+      <View style={{ paddingTop: insets.top, backgroundColor: theme.bg }}>
+        <View
+          style={{
+            minHeight: BAR_HEIGHT,
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: space[2],
+          }}
         >
-          <Text variant="label" tone="primary" weight="600">
-            {t('common.cancel')}
-          </Text>
-        </Pressable>
-        <View style={[styles.pill, { backgroundColor: theme.surface }]}>
-          <Text variant="label" tone="primary" weight="600">
+          <View style={{ flex: 1, alignItems: 'flex-start' }}>
+            <HeaderTextButton label={t('common.cancel')} onPress={cancel} />
+          </View>
+          <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
             {t('location.pickerTitle')}
           </Text>
+          <View style={{ flex: 1 }} />
         </View>
       </View>
 
-      {/* Bottom card */}
+      <View style={{ flex: 1 }}>
+        <MapView
+          ref={mapRef}
+          style={StyleSheet.absoluteFill}
+          initialRegion={initialRegion}
+          onRegionChangeComplete={(r) => {
+            centerRef.current = { lat: r.latitude, lng: r.longitude };
+          }}
+          userInterfaceStyle={theme.scheme}
+          customMapStyle={
+            Platform.OS === 'android' && theme.scheme === 'dark' ? DARK_MAP_STYLE : undefined
+          }
+          showsUserLocation={false}
+          toolbarEnabled={false}
+          rotateEnabled={false}
+          pitchEnabled={false}
+        />
+
+        {/* Centre pin — ink, not amber (amber is the one primary action).
+            The stem's tip sits exactly on the map centre. */}
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center]}>
+          <View style={{ alignItems: 'center', marginBottom: PIN_HEAD + PIN_STEM }}>
+            <View
+              style={{
+                width: PIN_HEAD,
+                height: PIN_HEAD,
+                borderRadius: PIN_HEAD / 2,
+                backgroundColor: theme.text.primary,
+                borderWidth: 3,
+                borderColor: theme.surface,
+              }}
+            />
+            <View style={{ width: 3, height: PIN_STEM, backgroundColor: theme.text.primary }} />
+          </View>
+        </View>
+      </View>
+
+      {/* Bottom panel: the hint, any location notice, then the actions. */}
       <View
         style={{
-          position: 'absolute',
-          start: 0,
-          end: 0,
-          bottom: 0,
           backgroundColor: theme.surface,
-          borderTopLeftRadius: radius.lg,
-          borderTopRightRadius: radius.lg,
-          paddingHorizontal: space[5],
+          paddingHorizontal: space[4],
           paddingTop: space[4],
-          paddingBottom: insets.bottom + space[4],
+          paddingBottom: insets.bottom + space[3],
         }}
       >
         <Stack gap={3}>
-          <Text variant="body" tone="secondary">
+          <Text variant="footnote" tone="secondary">
             {t('location.pickerHint')}
           </Text>
           {noticeText ? (
-            <Stack gap={2}>
-              <Text variant="caption" tone="danger">
+            <Stack gap={1}>
+              <Text variant="footnote" tone="danger">
                 {noticeText}
               </Text>
               {notice?.kind === 'blocked' ? (
-                <Button
-                  label={t('location.openSettings')}
-                  variant="ghost"
-                  size="sm"
-                  onPress={() => void Linking.openSettings()}
-                />
+                <View style={{ alignSelf: 'flex-start' }}>
+                  <Button
+                    label={t('location.openSettings')}
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => void Linking.openSettings()}
+                  />
+                </View>
               ) : null}
             </Stack>
           ) : null}
@@ -284,9 +270,4 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
-  pill: {
-    paddingHorizontal: space[4],
-    paddingVertical: space[2],
-    borderRadius: radius.pill,
-  },
 });

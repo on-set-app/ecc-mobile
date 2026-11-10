@@ -2,9 +2,10 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from '../theme';
-import { space } from '../tokens';
+import { MIN_TOUCH_TARGET, radius, size, space } from '../tokens';
 import { Text } from './Text';
 
 // =============================================================================
@@ -55,28 +56,38 @@ export function VoiceSamplePlayer({ url, label, durationMs }: Props) {
   };
 
   return (
-    <Pressable onPress={onPress}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[label, seconds].filter(Boolean).join(', ')}
+      accessibilityState={{ selected: playing }}
+      style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignSelf: 'flex-start' }}
+    >
       <View
         style={{
+          minHeight: size.controlSm,
           flexDirection: 'row',
           alignItems: 'center',
           gap: space[2],
-          paddingVertical: space[2],
           paddingHorizontal: space[3],
-          borderRadius: 999,
+          borderRadius: radius.pill,
           borderWidth: 1,
-          borderColor: playing ? theme.accent : theme.border,
-          backgroundColor: playing ? theme.accentSoft : 'transparent',
+          borderColor: playing ? theme.text.primary : 'transparent',
+          backgroundColor: theme.chip,
         }}
       >
-        <Text variant="label" tone="accent" weight="700" style={{ color: theme.accent }}>
-          {playing ? '❚❚' : '▶'}
-        </Text>
-        <Text variant="label" tone="primary" weight="600">
+        <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+          {playing ? (
+            <Path d="M6 4h4v16H6zM14 4h4v16h-4z" fill={theme.text.primary} />
+          ) : (
+            <Path d="M7 4.5L20 12 7 19.5z" fill={theme.text.primary} />
+          )}
+        </Svg>
+        <Text variant="label" compact>
           {label}
         </Text>
         {seconds ? (
-          <Text variant="caption" tone="tertiary">
+          <Text variant="footnote" tone="secondary" tabular compact>
             {seconds}
           </Text>
         ) : null}

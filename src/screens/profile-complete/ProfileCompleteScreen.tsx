@@ -7,16 +7,14 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  BackLink,
   Button,
   Chip,
   Input,
+  NativeHeader,
   ProgressBar,
   Stack,
   Surface,
@@ -24,13 +22,14 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { cairoFontByWeight, space, typography } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { safeBack } from '@/src/lib/safe-back';
 import { redactedFields } from '@/src/lib/redaction-notice';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import {
@@ -54,7 +53,6 @@ import {
   type FearChip,
   type LookChangeChip,
 } from '@/src/shared/taxonomy/attributes';
-import { clearSession } from '@/src/store/session';
 
 import {
   EnumChipRow,
@@ -99,11 +97,16 @@ import {
 // =============================================================================
 // /profile-complete — the "Complete your profile" hub (ON-SET Phase 4 §1.1).
 // -----------------------------------------------------------------------------
-// Look-change event card → info note → real n/22 progress → two accordions
-// (G1 contact & bio, G2 appearance & details) with per-group filled badges.
+// ON-SET 2: native bar (Back, title, Save trailing as text). Content leads
+// with the completeness line + bar + the "all optional" footnote, then the
+// look-change card (the user acts on it), then two accordions (G1 contact &
+// bio, G2 appearance & details) with a plain "n of N" per group.
 // Save = single PATCH /v1/talents/me carrying ONLY changed fields; hub
 // socials merge-preserve every non-IG/TikTok/WEBSITE platform.
 // =============================================================================
+
+/** The bio box fits about five lines before it scrolls. */
+const BIO_MIN_HEIGHT = 120;
 
 export function ProfileCompleteScreen() {
   const { t, i18n } = useTranslation();
@@ -131,8 +134,7 @@ export function ProfileCompleteScreen() {
       .catch(async (err: unknown) => {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
-          await clearSession();
-          router.replace('/welcome');
+          await signOutToWelcome(router);
           return;
         }
         setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
@@ -266,8 +268,7 @@ export function ProfileCompleteScreen() {
       safeBack(router, '/');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.save' }));
@@ -279,8 +280,9 @@ export function ProfileCompleteScreen() {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <NativeHeader title={t('hub.title', { defaultValue: 'Complete your profile' })} />
         <View style={styles.center}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </View>
     );
@@ -289,12 +291,13 @@ export function ProfileCompleteScreen() {
   if (loadError || !form || !profile) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <View style={[styles.center, { paddingHorizontal: space[5] }]}>
+        <NativeHeader title={t('hub.title', { defaultValue: 'Complete your profile' })} />
+        <View style={[styles.center, { paddingHorizontal: space[4] }]}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary" align="center">
+            <Text variant="headline" align="center">
               {t('profile.errors.title')}
             </Text>
-            <Text variant="body" tone="secondary" align="center">
+            <Text variant="callout" tone="secondary" align="center">
               {loadError}
             </Text>
             <Button
@@ -313,82 +316,77 @@ export function ProfileCompleteScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-        {/* Top bar — Back / title / primary Save. */}
-        <View style={styles.topBar}>
-          <BackLink onPress={() => safeBack(router, '/')} />
-          <Text variant="label" tone="primary" weight="600" style={{ flex: 1 }} align="center">
-            {t('hub.title', { defaultValue: 'Complete your profile' })}
-          </Text>
-          <Button
-            label={t('hub.save', { defaultValue: 'Save' })}
-            variant="primary"
-            size="sm"
-            loading={saving}
-            disabled={saving}
-            onPress={onSave}
-          />
-        </View>
-
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
+      {/* Pushed form: native bar with Back and the verb trailing (plain
+          text, not a filled button in the bar). */}
+      <NativeHeader
+        title={t('hub.title', { defaultValue: 'Complete your profile' })}
+        rightAction={{
+          label: t('hub.save', { defaultValue: 'Save' }),
+          emphasized: true,
+          disabled: saving,
+          onPress: () => void onSave(),
+        }}
+      />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
+      >
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{
+            paddingHorizontal: space[4],
+            paddingTop: space[4],
+            paddingBottom: space[16],
+          }}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView
-            contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
-            keyboardShouldPersistTaps="handled"
-          >
-            <Stack gap={4}>
-              {/* Look-change event card — every chip routes to the gallery. */}
-              <Surface padding={4} radiusKey="lg" variant="outlined">
-                <Stack gap={2}>
-                  <Text variant="body" tone="primary" weight="700">
+          <Stack gap={6}>
+            {/* Lead with the answer: one number for "how complete" — the
+                server's score, the same one the profile card and ring show —
+                and the promise as a footnote under it (no boxed note). */}
+            <Stack gap={2}>
+              <Text variant="headline">
+                {t('profile.complete.headline', {
+                  defaultValue: 'Portfolio is {{n}}% complete',
+                  n: profile.completeness,
+                })}
+              </Text>
+              <ProgressBar value={profile.completeness} max={100} height={6} />
+              <Text variant="footnote" tone="secondary">
+                {t('hub.note', {
+                  defaultValue:
+                    'All optional — the more you complete, the more opportunities you appear in',
+                })}
+              </Text>
+            </Stack>
+
+            {/* Look-change prompt — a card because the user acts on it:
+                every chip routes to the gallery. */}
+            <Surface padding={4}>
+              <Stack gap={3}>
+                <Stack gap={1}>
+                  <Text variant="headline">
                     {t('hub.event.title', { defaultValue: 'Has your look changed?' })}
                   </Text>
-                  <Text variant="caption" tone="secondary">
+                  <Text variant="footnote" tone="secondary">
                     {t('hub.event.body', {
                       defaultValue: 'If any of these happened, update your photos now',
                     })}
                   </Text>
-                  <View style={styles.chipWrap}>
-                    {EVENT_CHIPS.map((chip) => (
-                      <Chip
-                        key={chip.key}
-                        label={t(chip.key, { defaultValue: chip.defaultEn })}
-                        size="sm"
-                        onPress={goGallery}
-                      />
-                    ))}
-                  </View>
                 </Stack>
-              </Surface>
-
-              {/* Info note. */}
-              <Surface padding={3} radiusKey="md" variant="outlined">
-                <Text variant="caption" tone="secondary">
-                  {t('hub.note', {
-                    defaultValue:
-                      'All optional — the more you complete, the more opportunities you appear in',
-                  })}
-                </Text>
-              </Surface>
-
-              {/* One number for "how complete": the server's score, the same
-                  one the profile's card and ring show (QA: this said "9 of 30
-                  fields" next to "62% complete"). Section counts below stay
-                  — they answer "what's left in here", not "how complete". */}
-              {profile ? (
-                <Stack gap={2}>
-                  <Text variant="label" tone="secondary">
-                    {t('profile.complete.headline', {
-                      defaultValue: 'Portfolio is {{n}}% complete',
-                      n: profile.completeness,
-                    })}
-                  </Text>
-                  <ProgressBar value={profile.completeness} max={100} height={6} />
-                </Stack>
-              ) : null}
+                <View style={styles.chipWrap}>
+                  {EVENT_CHIPS.map((chip) => (
+                    <Chip
+                      key={chip.key}
+                      label={t(chip.key, { defaultValue: chip.defaultEn })}
+                      size="sm"
+                      onPress={goGallery}
+                    />
+                  ))}
+                </View>
+              </Stack>
+            </Surface>
 
               {/* G1 — contact & bio. */}
               <HubAccordion
@@ -398,7 +396,7 @@ export function ProfileCompleteScreen() {
                 initiallyOpen
               >
                 <BioField value={form.bio} onChange={(v) => set('bio', v)} />
-                <Text variant="bodySm" tone="secondary">
+                <Text variant="footnote" tone="secondary">
                   {t('profile.social.hiddenUntilBooking')}
                 </Text>
                 <Input
@@ -623,10 +621,9 @@ export function ProfileCompleteScreen() {
                   labelFor={(v) => opt('educationLevel', v, EDUCATION_LEVEL_LABELS_EN[v])}
                 />
               </HubAccordion>
-            </Stack>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+          </Stack>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -638,11 +635,10 @@ export function ProfileCompleteScreen() {
 // as "379 / 150" with no error and saved anyway.
 // -----------------------------------------------------------------------------
 function BioField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const { t } = useTranslation();
   const over = value.length >= TALENT_BIO_MAX;
   return (
-    <View style={{ gap: space[2] }}>
+    <View style={{ gap: 6 }}>
       <View
         style={{
           flexDirection: 'row',
@@ -651,32 +647,26 @@ function BioField({ value, onChange }: { value: string; onChange: (v: string) =>
           gap: space[3],
         }}
       >
-        <Text variant="label" tone="secondary">
+        <Text variant="subhead" tone="secondary">
           {t('hub.field.bio', { defaultValue: 'Short bio' })}
         </Text>
         <Text
-          variant="caption"
-          tone={over ? 'danger' : 'tertiary'}
+          variant="footnote"
+          tone={over ? 'danger' : 'secondary'}
+          tabular
           style={{ writingDirection: 'ltr' }}
         >
           {`${value.length} / ${TALENT_BIO_MAX}`}
         </Text>
       </View>
-      <TextInput
+      <Input
         value={value}
         onChangeText={(v) => onChange(v.slice(0, TALENT_BIO_MAX))}
         placeholder={t('wizard.bio.placeholder')}
-        placeholderTextColor={theme.text.tertiary}
+        accessibilityLabel={t('hub.field.bio', { defaultValue: 'Short bio' })}
         multiline
         maxLength={TALENT_BIO_MAX}
-        textAlignVertical="top"
-        style={{
-          minHeight: 120,
-          color: theme.text.primary,
-          fontFamily: cairoFontByWeight['400'],
-          fontSize: typography.scale.body.size,
-          lineHeight: typography.scale.body.lineHeight,
-        }}
+        style={{ minHeight: BIO_MIN_HEIGHT }}
       />
     </View>
   );
@@ -684,14 +674,6 @@ function BioField({ value, onChange }: { value: string; onChange: (v: string) =>
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    paddingHorizontal: space[5],
-    paddingTop: space[2],
-    paddingBottom: space[3],
-  },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   // `writingDirection` alone makes the LTR island (same as the shared Input
   // "+20" prefix). A physical `textAlign: 'left'` would be rewritten to

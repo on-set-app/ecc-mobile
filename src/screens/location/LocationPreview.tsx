@@ -4,7 +4,7 @@ import MapView, { Marker } from 'react-native-maps';
 
 import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { PIN_REGION_DELTA, regionAround, type LatLng } from '@/src/lib/geo-egypt';
 
 import { DARK_MAP_STYLE } from './map-style';
@@ -30,9 +30,7 @@ export function LocationPreview({ pin, onChange, onRemove }: Props) {
   return (
     <View
       style={{
-        borderRadius: radius.md,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: theme.border,
+        borderRadius: radius.lg,
         backgroundColor: theme.surface,
         overflow: 'hidden',
       }}
@@ -52,35 +50,49 @@ export function LocationPreview({ pin, onChange, onRemove }: Props) {
             Platform.OS === 'android' && theme.scheme === 'dark' ? DARK_MAP_STYLE : undefined
           }
         >
-          <Marker coordinate={{ latitude: pin.lat, longitude: pin.lng }} pinColor={theme.accent} />
+          {/* The system's own marker colour — never amber (amber is the one
+              primary action on the screen). */}
+          <Marker coordinate={{ latitude: pin.lat, longitude: pin.lng }} />
         </MapView>
       </View>
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: space[4],
-          paddingVertical: space[3],
-          gap: space[3],
+          paddingStart: space[4],
+          paddingEnd: space[2],
+          gap: space[2],
         }}
       >
-        <Text variant="caption" tone="secondary" style={{ flexShrink: 1 }}>
+        <Text variant="footnote" tone="secondary" style={{ flex: 1 }}>
           {t('location.pinSet')}
         </Text>
-        <View style={{ flexDirection: 'row', gap: space[4] }}>
-          <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button">
-            <Text variant="label" tone="danger" weight="600">
-              {t('location.removePin')}
-            </Text>
-          </Pressable>
-          <Pressable onPress={onChange} hitSlop={8} accessibilityRole="button">
-            <Text variant="label" tone="accent" weight="600">
-              {t('location.changePin')}
-            </Text>
-          </Pressable>
-        </View>
+        <TextAction label={t('location.removePin')} tone="danger" onPress={onRemove} />
+        <TextAction label={t('location.changePin')} tone="accent" onPress={onChange} />
       </View>
     </View>
+  );
+}
+
+/** A plain text action (never underlined) with a full 48 pt hit box. */
+function TextAction({
+  label,
+  tone,
+  onPress,
+}: {
+  label: string;
+  tone: 'danger' | 'accent';
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space[2] }}
+    >
+      <Text variant="label" tone={tone}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }

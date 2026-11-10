@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Button, Stack, Surface, Tag, Text, useToast } from '@/src/design/components';
+import { Button, ListGroup, ListRow, Stack, Surface, Text, useToast } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { attestBookingPayment } from '@/src/lib/booking-client';
@@ -41,23 +41,20 @@ export function PaidAttestationCard({ booking, onAnswered }: PaidAttestationCard
     booking.status === 'COMPLETED' && booking.agreedPayStatus === 'PAID';
   if (!eligible) return null;
 
+  // Answered: a fact row, not a coloured tag. The answer is the user's own
+  // report, so it reads as a sentence they said, in plain secondary text.
   if (booking.paidOnTime !== null) {
     return (
-      <Surface padding={4} radiusKey="lg" variant="outlined">
-        <Stack gap={2}>
-          <Text variant="caption" tone="tertiary" weight="600">
-            {t('paidAttestation.title').toUpperCase()}
-          </Text>
-          <Tag
-            label={t(
-              booking.paidOnTime
-                ? 'paidAttestation.answeredYes'
-                : 'paidAttestation.answeredNo',
-            )}
-            tone={booking.paidOnTime ? 'success' : 'warning'}
-          />
-        </Stack>
-      </Surface>
+      <ListGroup header={t('paidAttestation.title')}>
+        <ListRow
+          kind="fact"
+          title={t(
+            booking.paidOnTime
+              ? 'paidAttestation.answeredYes'
+              : 'paidAttestation.answeredNo',
+          )}
+        />
+      </ListGroup>
     );
   }
 
@@ -77,22 +74,27 @@ export function PaidAttestationCard({ booking, onAnswered }: PaidAttestationCard
     }
   };
 
+  // The question is a card because the user acts on it; it goes away once
+  // answered. Yes and No are equal answers, so neither takes the amber fill.
   return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
+    <Surface padding={4}>
       <Stack gap={3}>
-        <Text variant="h3" tone="primary">
-          {t('paidAttestation.question')}
-        </Text>
-        <Text variant="bodySm" tone="secondary">
-          {t('paidAttestation.explainer')}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: space[3] }}>
+        <Stack gap={1}>
+          <Text variant="headline" tone="primary">
+            {t('paidAttestation.question')}
+          </Text>
+          <Text variant="footnote" tone="secondary">
+            {t('paidAttestation.explainer')} {t('paidAttestation.onceOnly')}
+          </Text>
+        </Stack>
+        <View style={{ flexDirection: 'row', gap: space[2] }}>
           <View style={{ flex: 1 }}>
             <Button
               label={t('paidAttestation.yes')}
-              variant="primary"
+              variant="secondary"
               fullWidth
               loading={busy}
+              disabled={busy}
               onPress={() => void answer(true)}
             />
           </View>
@@ -106,9 +108,6 @@ export function PaidAttestationCard({ booking, onAnswered }: PaidAttestationCard
             />
           </View>
         </View>
-        <Text variant="caption" tone="tertiary">
-          {t('paidAttestation.onceOnly')}
-        </Text>
       </Stack>
     </Surface>
   );

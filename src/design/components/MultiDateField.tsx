@@ -2,8 +2,9 @@
 // MultiDateField — separate shoot days (production round 1, decision 3).
 // -----------------------------------------------------------------------------
 // The DAYS half of the logistics "Continuous / Separate days" toggle. Same
-// trigger + bottom sheet + accent calendar as DateField / DateRangeField (it
-// borrows their exported parts), but every tap toggles one day. Values are
+// trigger + bottom sheet + calendar as DateField / DateRangeField (it borrows
+// their exported parts), but every tap toggles one day. Picked days are ink
+// discs (ON-SET 2: ink does the selecting). Values are
 // `YYYY-MM-DD` strings in and out — the shape `shootDays` travels in.
 // =============================================================================
 import { useMemo, useState } from 'react';
@@ -50,6 +51,8 @@ export function useShootDaysSummary(days: readonly string[]): string {
 
 export interface MultiDateFieldProps {
   label?: string;
+  /** Spoken name (and sheet title) when the visible label is a section heading. */
+  accessibilityLabel?: string;
   helper?: string;
   error?: string;
   placeholder?: string;
@@ -66,6 +69,7 @@ export interface MultiDateFieldProps {
 
 export function MultiDateField({
   label,
+  accessibilityLabel,
   helper,
   error,
   placeholder,
@@ -97,12 +101,12 @@ export function MultiDateField({
           d,
           {
             selected: true,
-            selectedColor: theme.accent,
-            selectedTextColor: theme.accentContrast,
+            selectedColor: theme.text.primary,
+            selectedTextColor: theme.bg,
           },
         ]),
       ),
-    [draft, theme.accent, theme.accentContrast],
+    [draft, theme.text.primary, theme.bg],
   );
 
   const onDayPress = (d: DateData) => {
@@ -122,6 +126,7 @@ export function MultiDateField({
     <>
       <Trigger
         label={label}
+        accessibilityLabel={accessibilityLabel}
         helper={helper}
         error={error}
         placeholder={placeholder ?? t('dates.pickDays')}
@@ -139,7 +144,7 @@ export function MultiDateField({
       <Sheet
         visible={open}
         onClose={() => setOpen(false)}
-        title={label ?? t('dates.pickDays')}
+        title={label ?? accessibilityLabel ?? t('dates.pickDays')}
         canConfirm={draft.length > 0}
         onConfirm={() => {
           onChange(draft);
@@ -174,8 +179,8 @@ export function MultiDateField({
             />
           )}
           <Text
-            variant="caption"
-            tone={capped ? 'danger' : 'tertiary'}
+            variant="footnote"
+            tone={capped ? 'danger' : 'secondary'}
             align="center"
             style={{ marginTop: space[2] }}
           >

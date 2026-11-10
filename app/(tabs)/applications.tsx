@@ -1,19 +1,19 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { TFunction } from 'i18next';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  FlatList,
-  type ListRenderItemInfo,
   Pressable,
   RefreshControl,
+  SectionList,
+  type SectionListRenderItemInfo,
+  StyleSheet,
   View,
 } from 'react-native';
 
 import {
   Button,
-  NotificationBell,
   ScreenShell,
   Segment,
   Stack,
@@ -25,41 +25,69 @@ import {
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { radius, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
+import { formatDayYear } from '@/src/lib/date-format';
+import { rememberApplications } from '@/src/screens/my-application/application-cache';
 import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
+import { VerifiedMark } from '@/src/screens/search/RoleCard';
+import {
+  APPLICATIONS_SEGMENT_PARAM,
+  APPLICATIONS_SEGMENTS,
+  isApplicationsSegment,
+  type ApplicationsSegment,
+} from '@/src/screens/tape/applications-segments';
+import { TapesView } from '@/src/screens/tape/TapesView';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
-import { InvitationStatuses } from '@/src/shared/enums';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
+import {
+  ApplicationStatuses,
+  InvitationStatuses,
+  type ApplicationStatus,
+} from '@/src/shared/enums';
 
 // =============================================================================
-// Talent "my applications" tab — Sprint 4 polish.
+// Talent Applications tab (ON-SET 2 pilot T-10 / T-13).
 // -----------------------------------------------------------------------------
-// Dual-duty talent inbox behind a Segment control: Applications (cursor-
-// paginated list) and Invitations (invite-to-apply cards). Self-tapes moved
-// to their own tab in ON-SET Phase 5. Each segment renders its own body
-// inside the single FlatList scroll container.
+// Tab root: large title, then one segmented control with three views of the
+// talent's casting pipeline:
+//   Applied     — everything applied to, grouped "In progress" / "Closed",
+//                 one inset list row each: role, project · when, status
+//                 trailing (status-tones). Cursor-paginated.
+//   Invitations — invite-to-apply cards (View role / Decline).
+//   Tapes       — the self-tape home (TapesView). Tapes used to be its own
+//                 tab; /(tabs)/tapes now redirects here with ?segment=tapes.
 //
-// Applications list: everything the talent has applied to, newest first.
-// Each row carries the embedded role+project preview returned by
-// GET /v1/applications/me, so no per-row fetching is needed.
-//
-// Tap a row → routes to the role detail screen so the talent can see the
-// role they applied to (with the Apply CTA disabled if they're already in
-// the application list there — handled server-side by the unique-pair
-// guard which prevents re-applies).
+// Tap an application → its status screen (T-11, app/my-applications/[id]),
+// which links on to the role, the tape request, the offer or the booking.
 // =============================================================================
 
 // Cursor pagination — first page seeds the list, onEndReached appends.
 const PAGE_SIZE = 20;
-// FlatList virtualization tuning — start paginating well before the user
-// hits the bottom, and keep the mounted window small.
+// Virtualization tuning — start paginating well before the user hits the
+// bottom, and keep the mounted window small.
 const END_REACHED_THRESHOLD = 0.4;
 const INITIAL_NUM_TO_RENDER = 8;
 const WINDOW_SIZE = 7;
+
+const MS_PER_MINUTE = 60_000;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
+const DAYS_PER_WEEK = 7;
+
+// Unicode first-strong isolate: a Latin project title inside an Arabic line
+// ("Last Call · 2 نوفمبر") must not reorder the words around it.
+const FSI = '\u2068';
+const PDI = '\u2069';
+const isolate = (text: string): string => `${FSI}${text}${PDI}`;
+
+/** Applications that are over: they sit under "Closed". */
+const CLOSED_STATUSES: ReadonlySet<ApplicationStatus> = new Set([
+  ApplicationStatuses.REJECTED,
+  ApplicationStatuses.WITHDRAWN,
+]);
 
 type Load =
   | { status: 'idle' }
@@ -67,13 +95,13 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; items: ApplicationView[]; nextCursor: string | null };
 
-// The talent view triple-duty inbox — a Segment control switches the list
-// body between the three slices instead of stacking them all above the
-// fold. Applications keeps its cursor pagination; invitations
-// are small in-memory lists.
-type TalentSection = 'applications' | 'invitations';
-
 type TalentRow = ApplicationView | InvitationView;
+
+interface RowSection {
+  key: string;
+  title: string | null;
+  data: TalentRow[];
+}
 
 export default function MyApplicationsScreen() {
   const { t, i18n } = useTranslation();
@@ -82,17 +110,35 @@ export default function MyApplicationsScreen() {
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  const params = useLocalSearchParams<{ [APPLICATIONS_SEGMENT_PARAM]?: string }>();
+  const segmentParam = isApplicationsSegment(params.segment) ? params.segment : null;
+
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   // Pending invites — independent slice so an invitation API hiccup never
   // blocks the applications list (and vice versa).
   const [invites, setInvites] = useState<InvitationView[]>([]);
-  const [section, setSection] = useState<TalentSection>('applications');
+  const [section, setSection] = useState<ApplicationsSegment>(
+    segmentParam ?? APPLICATIONS_SEGMENTS.APPLIED,
+  );
+  // A deep link (/(tabs)/tapes → ?segment=tapes) selects a segment; adjusted
+  // during render so the first frame already shows it.
+  const [seenSegmentParam, setSeenSegmentParam] = useState(segmentParam);
+  if (segmentParam !== seenSegmentParam) {
+    setSeenSegmentParam(segmentParam);
+    if (segmentParam) setSection(segmentParam);
+  }
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
   // Synchronous in-flight guard for pagination — useState read in
   // onEndReached is subject to stale closures, so the lock lives in a ref.
   const loadingMoreRef = useRef(false);
+
+  // Consume the param once applied, so the next link to the same segment
+  // still registers as a change after the talent switched segments by hand.
+  useEffect(() => {
+    if (segmentParam) router.setParams({ [APPLICATIONS_SEGMENT_PARAM]: undefined });
+  }, [router, segmentParam]);
 
   const refreshInvites = useCallback(async () => {
     try {
@@ -119,8 +165,7 @@ export default function MyApplicationsScreen() {
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
-        const message =
-          apiErrorCopy(err, t, { fallbackKey: 'applications.errors.load' });
+        const message = apiErrorCopy(err, t, { fallbackKey: 'applications.errors.load' });
         setLoad({ status: 'error', message });
       }
     }
@@ -155,10 +200,7 @@ export default function MyApplicationsScreen() {
         const seen = new Set(prev.items.map((item) => item.id));
         return {
           status: 'ready',
-          items: [
-            ...prev.items,
-            ...result.items.filter((item) => !seen.has(item.id)),
-          ],
+          items: [...prev.items, ...result.items.filter((item) => !seen.has(item.id))],
           nextCursor: result.nextCursor,
         };
       });
@@ -188,9 +230,7 @@ export default function MyApplicationsScreen() {
                   await declineInvitation(invite.id);
                   setInvites((prev) => prev.filter((row) => row.id !== invite.id));
                   toast.showSuccess(
-                    t('invitations.declineSuccess', {
-                      defaultValue: 'Invitation declined.',
-                    }),
+                    t('invitations.declineSuccess', { defaultValue: 'Invitation declined.' }),
                   );
                 } catch (err) {
                   toast.showServerError(
@@ -206,126 +246,106 @@ export default function MyApplicationsScreen() {
     [confirmSheet, t, toast],
   );
 
-  // One renderItem for all three segments — the section discriminates the
-  // union. Casts are safe because `rows` below is sourced per-section.
+  const openApplication = useCallback(
+    (app: ApplicationView) => {
+      // Pilot T-11: every row opens the application's own status screen
+      // (timeline + next step). The booking and the role are one tap from
+      // there. The row is remembered so that screen paints immediately.
+      rememberApplications([app]);
+      router.push({ pathname: '/my-applications/[id]', params: { id: app.id } });
+    },
+    [router],
+  );
+
   const renderRow = useCallback(
-    ({ item }: ListRenderItemInfo<TalentRow>) => {
-      if (section === 'invitations') {
+    ({ item, index, section: rowSection }: SectionListRenderItemInfo<TalentRow, RowSection>) => {
+      if (section === APPLICATIONS_SEGMENTS.INVITATIONS) {
         return (
           <InvitationCard
             invite={item as InvitationView}
             lang={lang}
             onViewRole={(roleId) =>
-              router.push({
-                pathname: '/roles/[id]',
-                params: { id: roleId },
-              } as never)
+              router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)
             }
             onDecline={onDeclineInvite}
           />
         );
       }
-      const app = item as ApplicationView;
       return (
         <ApplicationRow
-          app={app}
+          app={item as ApplicationView}
           lang={lang}
-          onPress={() => {
-            // Sprint 9 UX: when the application has graduated
-            // into a booking (BOOKED + activeBookingId set),
-            // tap routes directly to the booking detail. Until
-            // then, tap goes to the role detail so the talent
-            // can re-read what they applied to. This makes the
-            // booking reachable without notifications and
-            // matches the "applications graduate into bookings"
-            // mental model.
-            if (app.status === 'BOOKED' && app.activeBookingId) {
-              router.push({
-                pathname: '/bookings/[id]',
-                params: { id: app.activeBookingId },
-              } as never);
-              return;
-            }
-            if (app.role) {
-              router.push({
-                pathname: '/roles/[id]',
-                params: {
-                  id: app.role.id,
-                  projectId: app.role.projectId,
-                  // T-21 — the role screen doubles as the application
-                  // detail; it needs the application id to offer Withdraw.
-                  applicationId: app.id,
-                },
-              } as never);
-            }
-          }}
+          isFirst={index === 0}
+          isLast={index === rowSection.data.length - 1}
+          onPress={openApplication}
         />
       );
     },
-    [section, lang, router, onDeclineInvite],
+    [section, lang, router, onDeclineInvite, openApplication],
   );
 
-  if (load.status === 'loading' || load.status === 'idle') {
+  const segmentOptions = [
+    {
+      value: APPLICATIONS_SEGMENTS.APPLIED,
+      label: t('applications.segmentApplied'),
+    },
+    {
+      value: APPLICATIONS_SEGMENTS.INVITATIONS,
+      // The one count worth showing: invitations wait on the talent.
+      label:
+        invites.length > 0
+          ? `${t('applications.segmentInvitations')} (${invites.length})`
+          : t('applications.segmentInvitations'),
+    },
+    { value: APPLICATIONS_SEGMENTS.TAPES, label: t('applications.segmentTapes') },
+  ];
+
+  const header = (
+    <View style={{ gap: space[4] }}>
+      <Text variant="largeTitle" accessibilityRole="header">
+        {t('tabs.applicationsTab')}
+      </Text>
+      <Segment<ApplicationsSegment>
+        value={section}
+        onChange={setSection}
+        options={segmentOptions}
+        widths="content"
+      />
+    </View>
+  );
+
+  if (section === APPLICATIONS_SEGMENTS.TAPES) {
     return (
       <ScreenShell>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
-        </View>
+        <TapesView header={header} />
       </ScreenShell>
     );
   }
 
-  if (load.status === 'error') {
-    return (
-      <ScreenShell>
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-          }}
-        >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary" align="center">
-              {t('applications.errors.load')}
-            </Text>
-            <Text variant="body" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('explore.retry')}
-              variant="secondary"
-              size="md"
-              onPress={() => {
-                setLoad({ status: 'loading' });
-                void refresh();
-              }}
-            />
-          </Stack>
-        </View>
-      </ScreenShell>
-    );
-  }
-
-  // Body rows for the selected segment — applications is the paginated
-  // slice; invitations is the small in-memory inbox slice.
-  const rows: TalentRow[] =
-    section === 'applications' ? load.items : invites;
-
-  const withCount = (label: string, count: number) =>
-    count > 0 ? `${label} (${count})` : label;
+  const sections: RowSection[] =
+    section === APPLICATIONS_SEGMENTS.INVITATIONS
+      ? invites.length > 0
+        ? [{ key: 'invitations', title: null, data: invites }]
+        : []
+      : groupApplications(load.status === 'ready' ? load.items : [], t);
 
   return (
     <ScreenShell>
-      <FlatList
-        data={rows}
+      <SectionList<TalentRow, RowSection>
+        sections={sections}
         extraData={section}
         keyExtractor={(item) => item.id}
         renderItem={renderRow}
+        renderSectionHeader={({ section: rowSection }) =>
+          rowSection.title ? <SectionHeader label={rowSection.title} /> : null
+        }
+        stickySectionHeadersEnabled={false}
+        ItemSeparatorComponent={
+          section === APPLICATIONS_SEGMENTS.INVITATIONS ? CardGap : undefined
+        }
         contentContainerStyle={{
-          paddingHorizontal: space[5],
-          paddingTop: space[5],
+          paddingHorizontal: space[4],
+          paddingTop: space[4],
           paddingBottom: space[16],
           flexGrow: 1,
         }}
@@ -333,108 +353,35 @@ export default function MyApplicationsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={theme.accent}
+            tintColor={theme.text.secondary}
           />
         }
         onEndReached={
-          section === 'applications' ? () => void loadMore() : undefined
+          section === APPLICATIONS_SEGMENTS.APPLIED ? () => void loadMore() : undefined
         }
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         initialNumToRender={INITIAL_NUM_TO_RENDER}
         windowSize={WINDOW_SIZE}
-        ItemSeparatorComponent={RowGap}
         ListHeaderComponent={
-          <View style={{ marginBottom: space[5], gap: space[4] }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: space[3],
-              }}
-            >
-              <Stack gap={2} style={{ flex: 1 }}>
-                <Text variant="display" tone="primary">
-                  {t('applications.myTitle')}
-                </Text>
-                {section === 'applications' && load.items.length > 0 ? (
-                  <Text variant="body" tone="secondary">
-                    {t('applications.subtitle', {
-                      defaultValue: 'Tap any to revisit the role.',
-                    })}
-                  </Text>
-                ) : null}
-              </Stack>
-              <View style={{ paddingTop: space[2] }}>
-                <NotificationBell />
-              </View>
-            </View>
-            <Segment<TalentSection>
-              value={section}
-              onChange={setSection}
-              options={[
-                {
-                  value: 'applications',
-                  label: withCount(
-                    t('applications.segmentApplications', {
-                      defaultValue: 'Applications',
-                    }),
-                    load.items.length,
-                  ),
-                },
-                {
-                  value: 'invitations',
-                  label: withCount(
-                    t('applications.segmentInvitations', {
-                      defaultValue: 'Invitations',
-                    }),
-                    invites.length,
-                  ),
-                },
-              ]}
-            />
+          <View style={{ marginBottom: section === APPLICATIONS_SEGMENTS.INVITATIONS ? space[6] : 0 }}>
+            {header}
           </View>
         }
         ListEmptyComponent={
-          section === 'applications' ? (
-            <Surface padding={5} radiusKey="lg" variant="outlined">
-              <Stack gap={3} style={{ alignItems: 'center' }}>
-                <Text variant="h3" tone="primary" align="center">
-                  {t('applications.myEmpty')}
-                </Text>
-                <Text variant="body" tone="secondary" align="center">
-                  {t('applications.myEmptyHint')}
-                </Text>
-                <Button
-                  label={t('explore.title')}
-                  variant="primary"
-                  size="md"
-                  onPress={() => router.replace('/(tabs)/explore' as never)}
-                />
-              </Stack>
-            </Surface>
-          ) : (
-            <Surface padding={5} radiusKey="lg" variant="outlined">
-              <Stack gap={3} style={{ alignItems: 'center' }}>
-                <Text variant="h3" tone="primary" align="center">
-                  {t('applications.invitationsEmpty', {
-                    defaultValue: 'No invitations right now.',
-                  })}
-                </Text>
-                <Text variant="body" tone="secondary" align="center">
-                  {t('applications.invitationsEmptyHint', {
-                    defaultValue:
-                      'When a producer invites you to a role, it appears here.',
-                  })}
-                </Text>
-              </Stack>
-            </Surface>
-          )
+          <EmptyBody
+            section={section}
+            load={load}
+            onRetry={() => {
+              setLoad({ status: 'loading' });
+              void refresh();
+            }}
+            onExplore={() => router.replace('/(tabs)/explore' as never)}
+          />
         }
         ListFooterComponent={
-          section === 'applications' && loadingMore ? (
+          section === APPLICATIONS_SEGMENTS.APPLIED && loadingMore ? (
             <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
-              <ActivityIndicator color={theme.accent} />
+              <ActivityIndicator color={theme.text.secondary} />
             </View>
           ) : undefined
         }
@@ -443,17 +390,110 @@ export default function MyApplicationsScreen() {
   );
 }
 
-// Row separator — reproduces the Stack gap={3} spacing the pre-FlatList
-// layout used between cards.
-function RowGap() {
+/** In progress first, then the closed ones; empty groups are dropped. */
+function groupApplications(items: ApplicationView[], t: TFunction): RowSection[] {
+  const active = items.filter((app) => app.role && !CLOSED_STATUSES.has(app.status));
+  const closed = items.filter((app) => app.role && CLOSED_STATUSES.has(app.status));
+  return [
+    { key: 'active', title: t('applications.sectionInProgress'), data: active },
+    { key: 'closed', title: t('applications.sectionClosed'), data: closed },
+  ].filter((group) => group.data.length > 0);
+}
+
+function SectionHeader({ label }: { label: string }) {
+  return (
+    <Text
+      variant="footnote"
+      tone="secondary"
+      accessibilityRole="header"
+      style={{ paddingHorizontal: space[4], paddingTop: space[6], paddingBottom: space[2] }}
+    >
+      {label}
+    </Text>
+  );
+}
+
+function CardGap() {
   return <View style={{ height: space[3] }} />;
 }
 
 // =============================================================================
-// InvitationCard — Sprint 10 invite-to-apply inbox card, now rendered as a
-// row of the Invitations segment. Acceptance is implicit — "View role"
-// routes to the role where applying resolves the invite server-side; only
-// decline is an explicit action here.
+// EmptyBody — loading, error and empty states under the header. No box
+// around them: a box is only for something the talent can act on.
+// =============================================================================
+function EmptyBody({
+  section,
+  load,
+  onRetry,
+  onExplore,
+}: {
+  section: ApplicationsSegment;
+  load: Load;
+  onRetry: () => void;
+  onExplore: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+
+  if (section === APPLICATIONS_SEGMENTS.INVITATIONS) {
+    return (
+      <EmptyMessage
+        title={t('applications.invitationsEmpty')}
+        body={t('applications.invitationsEmptyHint')}
+      />
+    );
+  }
+  if (load.status === 'loading' || load.status === 'idle') {
+    return (
+      <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
+        <ActivityIndicator color={theme.text.secondary} />
+      </View>
+    );
+  }
+  if (load.status === 'error') {
+    return (
+      <EmptyMessage title={t('applications.errors.load')} body={load.message}>
+        <Button label={t('explore.retry')} variant="secondary" size="md" onPress={onRetry} />
+      </EmptyMessage>
+    );
+  }
+  return (
+    <EmptyMessage title={t('applications.myEmpty')} body={t('applications.myEmptyHint')}>
+      <Button label={t('explore.title')} variant="primary" size="md" onPress={onExplore} />
+    </EmptyMessage>
+  );
+}
+
+function EmptyMessage({
+  title,
+  body,
+  children,
+}: {
+  title: string;
+  body: string;
+  children?: ReactNode;
+}) {
+  return (
+    <Stack
+      gap={3}
+      style={{ alignItems: 'center', paddingTop: space[10], paddingHorizontal: space[4] }}
+    >
+      <Text variant="title3" align="center">
+        {title}
+      </Text>
+      <Text variant="callout" tone="secondary" align="center">
+        {body}
+      </Text>
+      {children}
+    </Stack>
+  );
+}
+
+// =============================================================================
+// InvitationCard — Sprint 10 invite-to-apply inbox card, rendered as a row
+// of the Invitations segment. Acceptance is implicit — "View role" routes to
+// the role where applying resolves the invite server-side; only decline is
+// an explicit action here.
 // =============================================================================
 function InvitationCard({
   invite,
@@ -472,44 +512,31 @@ function InvitationCard({
   if (!role) return null;
 
   return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
+    <Surface padding={4}>
       <Stack gap={3}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <Text variant="caption" tone="secondary" weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {producer?.companyName ??
-              t('invitations.unknownProducer', { defaultValue: 'A producer' })}
-          </Text>
-          {producer?.verified ? (
-            <Tag label={t('profile.verified')} tone="success" size="sm" />
-          ) : null}
-          <View style={{ flex: 1 }} />
-          <Text variant="caption" tone="tertiary" numberOfLines={1}>
-            {formatInviteRelative(invite.createdAt, lang, t)}
-          </Text>
-        </View>
-
         <View style={{ gap: 2 }}>
-          <Text variant="h3" tone="primary" weight="600" numberOfLines={1} uiDirection>
+          <Text variant="headline" numberOfLines={2} uiDirection>
             {role.title}
           </Text>
-          <Text
-            variant="caption"
-            tone="tertiary"
-            weight="600"
-            style={{ letterSpacing: 0.6 }}
-            numberOfLines={1}
-            uiDirection
-          >
-            {role.projectTitle.toUpperCase()}
+          <Text variant="subhead" tone="secondary" numberOfLines={1} uiDirection>
+            {role.projectTitle}
           </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+            <Text variant="footnote" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {producer?.companyName ??
+                t('invitations.unknownProducer', { defaultValue: 'A producer' })}
+            </Text>
+            {/* Verification is a check next to the name, not a tag. */}
+            {producer?.verified ? <VerifiedMark label={t('profile.verified')} size={14} /> : null}
+            <Text variant="footnote" tone="tertiary" numberOfLines={1}>
+              {`· ${formatRelative(invite.createdAt, lang, t)}`}
+            </Text>
+          </View>
         </View>
 
         {invite.note ? (
-          <Text variant="body" tone="secondary" numberOfLines={3}>
-            {t('invitations.noteQuote', {
-              defaultValue: '“{{note}}”',
-              note: invite.note,
-            })}
+          <Text variant="callout" tone="secondary" numberOfLines={3}>
+            {t('invitations.noteQuote', { defaultValue: '“{{note}}”', note: invite.note })}
           </Text>
         ) : null}
 
@@ -521,31 +548,25 @@ function InvitationCard({
           <ConflictChip conflict={invite.conflict} />
         </View>
 
-        <View style={{ flexDirection: 'row', gap: space[2] }}>
-          <View style={{ flex: 1 }}>
-            <Button
-              label={t('invitations.viewRoleCta', { defaultValue: 'View role' })}
-              variant="primary"
-              size="md"
-              fullWidth
-              onPress={() => onViewRole(role.id)}
-              accessibilityLabel={t('invitations.viewRoleA11y', {
-                defaultValue: 'View the role you were invited to',
-              })}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button
-              label={t('invitations.declineCta', { defaultValue: 'Decline' })}
-              variant="ghost"
-              size="md"
-              fullWidth
-              onPress={() => onDecline(invite)}
-              accessibilityLabel={t('invitations.declineA11y', {
-                defaultValue: 'Decline this invitation',
-              })}
-            />
-          </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <Button
+            label={t('invitations.viewRoleCta', { defaultValue: 'View role' })}
+            variant="tinted"
+            size="sm"
+            onPress={() => onViewRole(role.id)}
+            accessibilityLabel={t('invitations.viewRoleA11y', {
+              defaultValue: 'View the role you were invited to',
+            })}
+          />
+          <Button
+            label={t('invitations.declineCta', { defaultValue: 'Decline' })}
+            variant="ghost"
+            size="sm"
+            onPress={() => onDecline(invite)}
+            accessibilityLabel={t('invitations.declineA11y', {
+              defaultValue: 'Decline this invitation',
+            })}
+          />
         </View>
       </Stack>
     </Surface>
@@ -555,97 +576,89 @@ function InvitationCard({
 // Compact relative timestamp, matching the notifications feed treatment.
 // Copy comes from the time.* i18n namespace (CLDR plural forms handled by
 // i18next per-locale) instead of hardcoded EN/AR literals.
-function formatInviteRelative(
-  iso: string,
-  lang: 'en' | 'ar',
-  t: TFunction,
-): string {
-  const ms = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(ms / 60_000);
+function formatRelative(iso: string, lang: 'en' | 'ar', t: TFunction): string {
+  const min = Math.floor((Date.now() - new Date(iso).getTime()) / MS_PER_MINUTE);
   if (min < 1) return t('time.justNow', { defaultValue: 'Just now' });
-  if (min < 60)
+  if (min < MINUTES_PER_HOUR)
     return t('time.minutesAgo', { defaultValue: '{{count}}m ago', count: min });
-  const hr = Math.floor(min / 60);
-  if (hr < 24)
-    return t('time.hoursAgo', { defaultValue: '{{count}}h ago', count: hr });
-  const day = Math.floor(hr / 24);
-  if (day < 7)
+  const hr = Math.floor(min / MINUTES_PER_HOUR);
+  if (hr < HOURS_PER_DAY) return t('time.hoursAgo', { defaultValue: '{{count}}h ago', count: hr });
+  const day = Math.floor(hr / HOURS_PER_DAY);
+  if (day < DAYS_PER_WEEK)
     return t('time.daysAgo', { defaultValue: '{{count}}d ago', count: day });
-  const date = new Date(iso);
-  return date.toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-  });
+  return formatDayYear(iso, lang);
 }
 
 // =============================================================================
-// ApplicationRow — single talent-side application card. Status tag in the
-// top-right corner, project context line above the role title.
+// ApplicationRow — one row of the inset grouped list (pilot T-10): role
+// title, "project · when" under it, the status as one Tag trailing. The
+// group's rounded corners and hairlines are drawn here because a
+// SectionList renders rows one by one.
 // =============================================================================
 function ApplicationRow({
   app,
   lang,
+  isFirst,
+  isLast,
   onPress,
 }: {
   app: ApplicationView;
   lang: 'en' | 'ar';
-  onPress: () => void;
+  isFirst: boolean;
+  isLast: boolean;
+  onPress: (app: ApplicationView) => void;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme(lang);
   const role = app.role;
   if (!role) return null;
-  const statusLabel = t(`applications.status.${app.status}`, {
-    defaultValue: app.status,
-  });
+  const statusLabel = t(`applications.status.${app.status}`, { defaultValue: app.status });
+  const subtitle = `${isolate(role.projectTitle)} · ${formatRelative(app.updatedAt, lang, t)}`;
 
   return (
-    <Pressable onPress={onPress} hitSlop={4}>
-      <Surface padding={4} radiusKey="lg" variant="outlined">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text
-              variant="caption"
-              tone="tertiary"
-              weight="600"
-              style={{ letterSpacing: 0.6 }}
-              numberOfLines={1}
-              uiDirection
-            >
-              {role.projectTitle.toUpperCase()}
-            </Text>
-            <Text variant="h3" tone="primary" weight="600" numberOfLines={1} uiDirection>
-              {role.title}
-            </Text>
-            <View
-              style={{
-                flexDirection: 'row',
-                gap: space[2],
-                marginTop: 4,
-                alignItems: 'center',
-              }}
-            >
-              <Tag label={statusLabel} tone={applicationStatusTone(app.status)} />
-            </View>
-            {/* Sprint 9 UX: when the application has graduated into a
-                booking, surface a "View booking" cue so the talent
-                knows the row routes to the booking detail (not the
-                role). Visually distinct from the status tag so the
-                tap target intent is unambiguous. */}
-            {app.status === 'BOOKED' && app.activeBookingId ? (
-              <Text
-                variant="caption"
-                tone="accent"
-                weight="600"
-                style={{ marginTop: space[1], letterSpacing: 0.4 }}
-              >
-                {t('applications.row.viewBooking', {
-                  defaultValue: 'View booking',
-                })}
-              </Text>
-            ) : null}
-          </View>
+    <View
+      style={{
+        backgroundColor: theme.surface,
+        overflow: 'hidden',
+        borderTopLeftRadius: isFirst ? radius.lg : 0,
+        borderTopRightRadius: isFirst ? radius.lg : 0,
+        borderBottomLeftRadius: isLast ? radius.lg : 0,
+        borderBottomRightRadius: isLast ? radius.lg : 0,
+      }}
+    >
+      {isFirst ? null : (
+        <View
+          style={{
+            height: StyleSheet.hairlineWidth,
+            backgroundColor: theme.border,
+            marginStart: space[4],
+          }}
+        />
+      )}
+      <Pressable
+        onPress={() => onPress(app)}
+        accessibilityRole="button"
+        accessibilityLabel={`${role.title}, ${subtitle}, ${statusLabel}`}
+        style={({ pressed }) => ({
+          minHeight: size.row,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          paddingHorizontal: space[4],
+          paddingVertical: space[3],
+          backgroundColor: pressed ? theme.pressedFill : 'transparent',
+        })}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="rowTitle" numberOfLines={1} uiDirection>
+            {role.title}
+          </Text>
+          <Text variant="subhead" tone="secondary" numberOfLines={1} uiDirection>
+            {subtitle}
+          </Text>
         </View>
-      </Surface>
-    </Pressable>
+        <Tag label={statusLabel} tone={applicationStatusTone(app.status)} />
+      </Pressable>
+    </View>
   );
 }

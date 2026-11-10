@@ -2,11 +2,11 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { color, MIN_TOUCH_TARGET, radius } from '@/src/design/tokens';
 import { updateProducerProfile } from '@/src/lib/producer-client';
 import { UploadError } from '@/src/lib/upload-asset';
 import { uploadProducerLogo } from '@/src/lib/upload-logo';
@@ -98,8 +98,8 @@ export function ProducerLogoRow({ logoUrl, onChanged }: ProducerLogoRowProps) {
           borderRadius: radius.md,
           overflow: 'hidden',
           backgroundColor: theme.chip,
-          borderWidth: shown ? 0 : 1,
-          borderColor: theme.border,
+          borderWidth: shown ? 0 : StyleSheet.hairlineWidth,
+          borderColor: theme.borderControl,
           alignItems: 'center',
           justifyContent: 'center',
         }}
@@ -112,7 +112,7 @@ export function ProducerLogoRow({ logoUrl, onChanged }: ProducerLogoRowProps) {
             cachePolicy="memory-disk"
           />
         ) : (
-          <Text variant="caption" tone="tertiary">
+          <Text variant="footnote" tone="tertiary">
             {t('profile.producer.logo.empty')}
           </Text>
         )}
@@ -126,23 +126,34 @@ export function ProducerLogoRow({ logoUrl, onChanged }: ProducerLogoRowProps) {
               bottom: 0,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'rgba(0,0,0,0.35)',
+              backgroundColor: color.scrim.soft,
             }}
           >
-            <ActivityIndicator color={theme.accent} />
+            <ActivityIndicator color={theme.text.secondary} />
           </View>
         ) : null}
       </Pressable>
 
-      <View style={{ flex: 1, gap: space[1] }}>
-        <Pressable onPress={pick} disabled={busy} hitSlop={6}>
-          <Text variant="label" tone="accent" weight="600">
+      {/* Plain text actions, each padded to a full touch target. */}
+      <View style={{ flex: 1, alignItems: 'flex-start' }}>
+        <Pressable
+          onPress={pick}
+          disabled={busy}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+        >
+          <Text variant="label" tone="accent">
             {shown ? t('profile.producer.logo.replace') : t('profile.producer.logo.add')}
           </Text>
         </Pressable>
         {shown ? (
-          <Pressable onPress={remove} disabled={busy} hitSlop={6}>
-            <Text variant="caption" tone="tertiary">
+          <Pressable
+            onPress={remove}
+            disabled={busy}
+            accessibilityRole="button"
+            style={({ pressed }) => ({ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+          >
+            <Text variant="label" tone="danger">
               {t('profile.producer.logo.remove')}
             </Text>
           </Pressable>

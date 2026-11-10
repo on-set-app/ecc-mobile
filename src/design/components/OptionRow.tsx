@@ -12,9 +12,9 @@ import { Text } from './Text';
 // =============================================================================
 // OptionRow — selectable list row (radio semantics).
 // -----------------------------------------------------------------------------
-// ON-SET outlined card: theme.surface fill + 1px theme.border, radius 16.
-// Selected state = 1.5px theme.accent border (the universal selection
-// signal), radio dot fills with the accent.
+// ON-SET 2: white card on the canvas, radius 16, no outline at rest. Ink does
+// the selecting: a selected row gets a 1.5 pt ink outline and a filled ink
+// radio. State is never colour alone (outline + filled radio + a11y state).
 // =============================================================================
 
 interface Props {
@@ -38,15 +38,15 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
       <View
         style={{
           backgroundColor: theme.surface,
-          borderRadius: radius.md,
-          borderWidth: selected ? 1.5 : 1,
-          borderColor: selected ? theme.accent : theme.border,
+          borderRadius: radius.lg,
+          borderWidth: 1.5,
+          borderColor: selected ? theme.text.primary : theme.surface,
           overflow: 'hidden',
         }}
       >
         <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected }}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: selected, selected }}
           onPress={onPress}
           onPressIn={() => (pressed.value = withTiming(1, { duration: 80 }))}
           onPressOut={() => (pressed.value = withTiming(0, { duration: 140 }))}
@@ -54,16 +54,17 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
             flexDirection: 'row',
             alignItems: 'center',
             gap: space[3],
-            paddingVertical: space[4],
+            minHeight: 52,
+            paddingVertical: space[3],
             paddingHorizontal: space[4],
           }}
         >
           <View style={{ flex: 1 }}>
-            <Text variant="body" tone="primary" weight="600">
+            <Text variant="rowTitle" tone="primary">
               {title}
             </Text>
             {subtitle ? (
-              <Text variant="caption" tone="secondary" style={{ marginTop: 4 }}>
+              <Text variant="subhead" tone="secondary" style={{ marginTop: 2 }}>
                 {subtitle}
               </Text>
             ) : null}
@@ -71,12 +72,12 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
           {trailing ?? (
             <View
               style={{
-                width: 22,
-                height: 22,
-                borderRadius: 11,
+                width: 24,
+                height: 24,
+                borderRadius: 12,
                 borderWidth: selected ? 0 : 1.5,
-                borderColor: theme.border,
-                backgroundColor: selected ? theme.accent : 'transparent',
+                borderColor: theme.borderControl,
+                backgroundColor: selected ? theme.text.primary : 'transparent',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -87,7 +88,7 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
                     width: 8,
                     height: 8,
                     borderRadius: 4,
-                    backgroundColor: theme.accentContrast,
+                    backgroundColor: theme.bg,
                   }}
                 />
               ) : null}

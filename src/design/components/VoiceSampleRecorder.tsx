@@ -11,7 +11,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { uploadAsset } from '../../lib/upload-asset';
 import type { Dialect } from '../../shared/enums';
 import { useTheme } from '../theme';
-import { space } from '../tokens';
+import { color, MIN_TOUCH_TARGET, space } from '../tokens';
 import { Text } from './Text';
 
 // =============================================================================
@@ -35,7 +35,6 @@ interface Props {
 
 export function VoiceSampleRecorder({ dialect, label, onUploaded, onError }: Props) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const state = useAudioRecorderState(recorder, 250);
   const [uploading, setUploading] = useState(false);
@@ -93,25 +92,29 @@ export function VoiceSampleRecorder({ dialect, label, onUploaded, onError }: Pro
       : t('voice.recorder.tapToRecord');
 
   return (
-    <Pressable onPress={onPress}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${subtitle}`}
+      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+    >
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           gap: space[3],
+          minHeight: MIN_TOUCH_TARGET,
           paddingVertical: space[3],
         }}
       >
         <MicDot active={isRecording} uploading={uploading} />
-        <View style={{ flex: 1 }}>
-          <Text variant="body" tone="primary" weight="600">
-            {label}
-          </Text>
-          <Text variant="caption" tone="tertiary" style={{ marginTop: 2 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="rowTitle">{label}</Text>
+          <Text variant="footnote" tone="secondary">
             {subtitle}
           </Text>
         </View>
-        <Text variant="label" tone="accent" weight="600" style={{ color: theme.accent }}>
+        <Text variant="label" tone={isRecording ? 'danger' : 'accent'}>
           {isRecording ? t('voice.recorder.stop') : t('voice.recorder.record')}
         </Text>
       </View>
@@ -130,17 +133,21 @@ function MicDot({ active, uploading }: { active: boolean; uploading: boolean }) 
         borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: active ? theme.danger : theme.accentSoft,
-        borderWidth: 1,
-        borderColor: theme.border,
+        backgroundColor: theme.chip,
       }}
     >
       {uploading ? (
-        <ActivityIndicator color={theme.accent} size="small" />
+        <ActivityIndicator color={theme.text.secondary} size="small" />
       ) : (
-        <Text variant="label" tone={active ? 'onAccent' : 'accent'} weight="700">
-          ●
-        </Text>
+        // The tally light: red only while recording (DESIGN.md).
+        <View
+          style={{
+            width: 12,
+            height: 12,
+            borderRadius: 6,
+            backgroundColor: active ? color.tally : theme.text.secondary,
+          }}
+        />
       )}
     </View>
   );

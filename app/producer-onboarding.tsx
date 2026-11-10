@@ -4,20 +4,20 @@ import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import FunnelHeader from '@/src/components/FunnelHeader';
 import {
   Button,
   Chip,
   Input,
+  ListGroup,
+  ListRow,
   OptionRow,
-  ProgressBar,
   Stack,
-  Surface,
   Text,
   useToast,
 } from '@/src/design/components';
@@ -69,6 +69,23 @@ interface FormState {
   phone: string;
 }
 
+/** Profile-step problems, each shown under its own field. */
+interface ProfileErrors {
+  companyName?: string;
+  location?: string;
+  website?: string;
+  phone?: string;
+}
+
+/** Which error a form edit clears. */
+const FIELD_FOR_KEY: Partial<Record<keyof FormState, keyof ProfileErrors>> = {
+  companyName: 'companyName',
+  governorate: 'location',
+  city: 'location',
+  website: 'website',
+  phone: 'phone',
+};
+
 const INITIAL_FORM: FormState = {
   companyType: null,
   companyName: '',
@@ -86,43 +103,44 @@ export default function ProducerOnboardingScreen() {
   const [stepIdx, setStepIdx] = useState(0);
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
-  const [phoneError, setPhoneError] = useState<string | undefined>(undefined);
+  const [errors, setErrors] = useState<ProfileErrors>({});
   const toast = useToast();
 
   const step: Step = STEPS[stepIdx];
 
   const patch = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
-    if (key === 'phone') setPhoneError(undefined);
+    const field = FIELD_FOR_KEY[key];
+    if (field) setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
   };
 
-  const validateStep = (s: Step): string | null => {
-    switch (s) {
-      case 'role':
-        if (!form.companyType) return t('producerWizard.errors.role');
-        return null;
-      case 'profile':
-        if (form.companyName.trim().length < 2) return t('producerWizard.errors.companyName');
-        if (!form.governorate || !form.city) return t('producerWizard.errors.location');
-        if (phoneInputToE164(form.phone) === null) return t('validation.phone.invalidFormat');
-        if (form.website.trim().length > 0) {
-          try {
-            new URL(form.website.trim());
-          } catch {
-            return t('producerWizard.errors.website');
-          }
-        }
-        return null;
-      case 'review':
-        return null;
+  /**
+   * Every problem on the profile step, keyed by the field it belongs to —
+   * shown under that field, all at once (A-14: errors under the field, not
+   * toasts). The type step needs no message: Continue is disabled until a
+   * type is picked.
+   */
+  const validateProfile = (): ProfileErrors => {
+    const next: ProfileErrors = {};
+    if (form.companyName.trim().length < 2) next.companyName = t('producerWizard.errors.companyName');
+    if (!form.governorate || !form.city) next.location = t('producerWizard.errors.location');
+    if (phoneInputToE164(form.phone) === null) next.phone = t('validation.phone.invalidFormat');
+    if (form.website.trim().length > 0) {
+      try {
+        new URL(form.website.trim());
+      } catch {
+        next.website = t('producerWizard.errors.website');
+      }
     }
+    return next;
   };
 
   const goNext = () => {
-    const err = validateStep(step);
-    if (err) {
-      toast.showError(err, { id: `producer-step-${step}` });
-      return;
+    if (step === 'role' && !form.companyType) return;
+    if (step === 'profile') {
+      const found = validateProfile();
+      setErrors(found);
+      if (Object.keys(found).length > 0) return;
     }
     if (stepIdx < STEPS.length - 1) setStepIdx(stepIdx + 1);
   };
@@ -162,8 +180,8 @@ export default function ProducerOnboardingScreen() {
         const message = isAuthError(err, AUTH_ERROR_CODES.PhoneInUse)
           ? t('auth.phoneInUse')
           : t('auth.phoneSaveFailed');
-        setPhoneError(message);
-        toast.showError(message, { id: 'producer-phone' });
+        // Back to the step that owns the field, with the reason under it.
+        setErrors({ phone: message });
         setStepIdx(STEPS.indexOf('profile'));
         return;
       }
@@ -195,59 +213,59 @@ export default function ProducerOnboardingScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
-        <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Pressable
-              onPress={goBack}
-              hitSlop={12}
-              accessibilityRole="button"
-              // QA 2026-11-02: step 0 was labelled "Sign out" but (on purpose)
-              // keeps the session and returns to the account-type chooser.
-              // Say what it does.
-              accessibilityLabel={t('common.back')}
-            >
-              <Text variant="label" tone="secondary">
-                {t('common.back')}
-              </Text>
-            </Pressable>
-            <Text variant="caption" tone="tertiary">
-              {t('wizard.step', { current: stepIdx + 1, total: STEPS.length })}
-            </Text>
-          </View>
-          <ProgressBar value={stepIdx + 1} max={STEPS.length} />
-        </View>
-
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingHorizontal: space[5],
-            paddingTop: space[6],
-            paddingBottom: space[8],
-          }}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
         >
-          {step === 'role' ? <RoleStep form={form} patch={patch} /> : null}
-          {step === 'profile' ? (
-            <ProfileStep form={form} patch={patch} phoneError={phoneError} />
-          ) : null}
-          {step === 'review' ? <ReviewStep form={form} /> : null}
-        </ScrollView>
-
-        <View style={{ paddingHorizontal: space[5], paddingBottom: space[6], paddingTop: space[3] }}>
-          <Button
-            label={isLast ? t('producerWizard.review.submit') : t('common.continue')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={submitting}
-            onPress={isLast ? submit : goNext}
+          {/* Wizard chrome: Cancel on the first step (it leaves the wizard,
+              keeping the session), Back after; one labelled step bar. */}
+          <FunnelHeader
+            onCancel={stepIdx === 0 ? goBack : undefined}
+            onBack={stepIdx > 0 ? goBack : undefined}
+            steps={{
+              label: t('producerWizard.steps.label'),
+              value: stepIdx,
+              items: [
+                t('producerWizard.steps.type'),
+                t('producerWizard.steps.about'),
+                t('producerWizard.steps.check'),
+              ],
+            }}
           />
-        </View>
-      </KeyboardAvoidingView>
+
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingHorizontal: space[4],
+              paddingTop: space[5],
+              paddingBottom: space[6],
+            }}
+          >
+            {step === 'role' ? <RoleStep form={form} patch={patch} /> : null}
+            {step === 'profile' ? (
+              <ProfileStep form={form} patch={patch} errors={errors} />
+            ) : null}
+            {step === 'review' ? (
+              <ReviewStep
+                form={form}
+                onEdit={(target) => setStepIdx(STEPS.indexOf(target))}
+              />
+            ) : null}
+          </ScrollView>
+
+          <View style={{ paddingHorizontal: space[4], paddingBottom: space[4], paddingTop: space[3] }}>
+            <Button
+              label={isLast ? t('producerWizard.review.submit') : t('common.continue')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={submitting}
+              disabled={step === 'role' && !form.companyType}
+              onPress={isLast ? submit : goNext}
+            />
+          </View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
   );
@@ -255,14 +273,14 @@ export default function ProducerOnboardingScreen() {
 
 type PatchFn = <K extends keyof FormState>(key: K, value: FormState[K]) => void;
 
-// Display-typography step header — same hero hierarchy as the talent wizard.
+// Step header — the same title1 + callout hierarchy as the talent wizard.
 function StepHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <Stack gap={2}>
-      <Text variant="display" tone="primary">
+    <Stack gap={1}>
+      <Text variant="title1" accessibilityRole="header">
         {title}
       </Text>
-      <Text variant="body" tone="secondary">
+      <Text variant="callout" tone="secondary">
         {subtitle}
       </Text>
     </Stack>
@@ -299,11 +317,11 @@ function RoleStep({ form, patch }: { form: FormState; patch: PatchFn }) {
 function ProfileStep({
   form,
   patch,
-  phoneError,
+  errors,
 }: {
   form: FormState;
   patch: PatchFn;
-  phoneError?: string;
+  errors: ProfileErrors;
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -334,10 +352,11 @@ function ProfileStep({
         onChangeText={(v) => patch('companyName', v)}
         maxLength={120}
         autoCapitalize="words"
+        error={errors.companyName}
       />
 
-      <View style={{ gap: space[2] }}>
-        <Text variant="label" tone="secondary">
+      <View style={{ gap: 6 }}>
+        <Text variant="subhead" tone="secondary">
           {t('wizard.location.governorate')}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
@@ -363,8 +382,8 @@ function ProfileStep({
       </View>
 
       {form.governorate ? (
-        <View style={{ gap: space[2] }}>
-          <Text variant="label" tone="secondary">
+        <View style={{ gap: 6 }}>
+          <Text variant="subhead" tone="secondary">
             {t('wizard.location.city')}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
@@ -379,6 +398,11 @@ function ProfileStep({
           </View>
         </View>
       ) : null}
+      {errors.location ? (
+        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite" style={{ marginTop: -space[4] }}>
+          {errors.location}
+        </Text>
+      ) : null}
 
       <Input
         label={t('producerWizard.presence.website')}
@@ -388,21 +412,30 @@ function ProfileStep({
         helper={t('producerWizard.presence.websiteHelper')}
         autoCapitalize="none"
         keyboardType="url"
+        error={errors.website}
       />
 
       <PhoneField
         value={form.phone}
         onChange={(digits) => patch('phone', digits)}
-        error={phoneError}
+        error={errors.phone}
       />
     </Stack>
   );
 }
 
 // =============================================================================
-// Step 3 — Review.
+// Step 3 — Check & finish (A-15): the answers as an inset grouped list, label
+// leading and value trailing. Each row reopens the step that owns it, with
+// the values kept.
 // =============================================================================
-function ReviewStep({ form }: { form: FormState }) {
+function ReviewStep({
+  form,
+  onEdit,
+}: {
+  form: FormState;
+  onEdit: (step: Step) => void;
+}) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const roleLabel = form.companyType
@@ -411,43 +444,33 @@ function ReviewStep({ form }: { form: FormState }) {
   const location =
     form.governorate === null ? '—' : locationLabel(form.city, form.governorate, lang);
   return (
-    <Stack gap={5}>
+    <Stack gap={6}>
       <StepHeader
         title={t('producerWizard.review.title')}
         subtitle={t('producerWizard.review.subtitle')}
       />
-      <Surface padding={5} radiusKey="lg" variant="outlined">
-        <Stack gap={3}>
-          <Row label={t('producerWizard.review.role')} value={roleLabel} />
-          <Row label={t('producerWizard.review.companyName')} value={form.companyName || '—'} />
-          <Row label={t('producerWizard.review.location')} value={location} />
-          <Row label={t('producerWizard.review.website')} value={form.website || '—'} />
-          <Row
-            label={t('producerWizard.review.phone')}
-            value={'\u2066' + (phoneInputToE164(form.phone) ?? '—') + '\u2069'}
-          />
-        </Stack>
-      </Surface>
+      <ListGroup>
+        <ListRow kind="fact" title={t('producerWizard.review.role')} value={roleLabel} onPress={() => onEdit('role')} />
+        <ListRow
+          kind="fact"
+          title={t('producerWizard.review.companyName')}
+          value={form.companyName || '—'}
+          onPress={() => onEdit('profile')}
+        />
+        <ListRow kind="fact" title={t('producerWizard.review.location')} value={location} onPress={() => onEdit('profile')} />
+        <ListRow
+          kind="fact"
+          title={t('producerWizard.review.website')}
+          value={form.website || '—'}
+          onPress={() => onEdit('profile')}
+        />
+        <ListRow
+          kind="fact"
+          title={t('producerWizard.review.phone')}
+          value={'\u2066' + (phoneInputToE164(form.phone) ?? '—') + '\u2069'}
+          onPress={() => onEdit('profile')}
+        />
+      </ListGroup>
     </Stack>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  const { i18n } = useTranslation();
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[3] }}>
-      <Text variant="label" tone="secondary">
-        {label}
-      </Text>
-      {/* Logical end alignment — RN textAlign is physical, so flip per
-          language (same pattern as threads/[id]). */}
-      <Text
-        variant="body"
-        tone="primary"
-        style={{ flex: 1, textAlign: i18n.language === 'ar' ? 'left' : 'right' }}
-      >
-        {value}
-      </Text>
-    </View>
   );
 }

@@ -1,26 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { View } from 'react-native';
 
-import {
-  Button,
-  Chip,
-  Input,
-  KeyboardAvoider,
-  Stack,
-  Text,
-  useSheetBottomPadding,
-  useToast,
-} from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { Avatar, Input, Segment, Stack, Text, useToast } from '@/src/design/components';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { createTapeRequest, TAPE_ERROR_CODES } from '@/src/lib/tape-client';
@@ -42,20 +25,20 @@ import {
 } from '@/src/shared/dto/tape-request';
 import { isolate } from '@/src/lib/bidi';
 import { useSession } from '@/src/store/session';
+import { FormSheet } from '@/src/screens/casting/FormSheet';
 
 // =============================================================================
 // TapeRequestSheet — producer asks an applicant for a self-tape.
 // -----------------------------------------------------------------------------
-// Same bottom-sheet chrome as TalentSearchFilterSheet / InviteToApplySheet:
-// scrim tap-to-close, grabber, ✕ / centered title header, scrollable body,
-// sticky full-width CTA footer.
+// ON-SET 2 form sheet (R-14): Cancel leading, "Send" trailing in the sheet
+// header (FormSheet), recipient row, then the brief.
 //
 // Body: required instructions (the brief), optional sides (scene text) and
-// a due-date choice as preset chips (None / 3 days / 7 days — materialized
-// client-side to an ISO datetime; no date-picker dependency).
+// a due-date choice as a segmented control (None / 3 days / 7 days —
+// materialized client-side to an ISO datetime; no date-picker dependency).
 //
 // Drafts (production round 1): whatever the producer typed survives the
-// scrim, ✕, Android back and a TAPE_REQUEST_EXISTS bounce — see
+// scrim, Cancel, Android back and a TAPE_REQUEST_EXISTS bounce — see
 // tape-draft-store. Only a successful send clears it. With no draft, the
 // sheet opens with the producer's last brief on this application, or the
 // last one they sent on the same role this session.
@@ -89,9 +72,7 @@ export function TapeRequestSheet({
   onAlreadyExists,
 }: Props) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const toast = useToast();
-  const bottomPadding = useSheetBottomPadding();
   const session = useSession();
   // Drafts are scoped to the signed-in producer (see tape-draft-store).
   const ownerId = session.status === 'signed-in' ? session.pair.user.id : null;
@@ -144,7 +125,7 @@ export function TapeRequestSheet({
   }, [visible, ownerId, applicationId, roleId, draftKey]);
 
   // Every edit is the draft. Saved while open, so however the sheet is
-  // dismissed — scrim, ✕, hardware back, or the host unmounting — the text
+  // dismissed — scrim, Cancel, hardware back, or the host unmounting — the text
   // is already safe. Only the producer's own edits on the seeded sheet count.
   useEffect(() => {
     if (!visible || sentRef.current || !editedRef.current) return;
@@ -191,174 +172,62 @@ export function TapeRequestSheet({
   };
 
   return (
-    <Modal
+    <FormSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
+      title={t('tape.sheetTitle')}
+      onCancel={onClose}
+      scrimLabel={t('tape.closeA11y')}
+      verb={{
+        label: t('tape.sendVerb'),
+        onPress: () => void handleSubmit(),
+        disabled: !canSubmit,
+        busy,
+      }}
     >
-      <View style={{ flex: 1 }}>
-        {/* Scrim — tapping outside the sheet dismisses. */}
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel={t('tape.closeA11y')}
-        />
-        <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderTopLeftRadius: radius.lg,
-              borderTopRightRadius: radius.lg,
-              maxHeight: '88%',
-              paddingBottom: bottomPadding,
-            }}
-          >
-            {/* Grabber */}
-            <View style={{ alignItems: 'center', paddingTop: space[2] }}>
-              <View
-                style={{
-                  width: 36,
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: theme.border,
-                }}
-              />
-            </View>
-
-            {/* Header: ✕ / centered title / spacer */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: space[5],
-                paddingTop: space[3],
-                paddingBottom: space[3],
-              }}
-            >
-              <Pressable
-                onPress={onClose}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={t('tape.closeA11y')}
-                style={{ width: 56, alignItems: 'flex-start' }}
-              >
-                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                  <Path
-                    d="M6 6 L18 18 M18 6 L6 18"
-                    stroke={theme.text.secondary}
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                  />
-                </Svg>
-              </Pressable>
-              <Text variant="h3" tone="primary" weight="600" align="center" style={{ flex: 1 }}>
-                {t('tape.sheetTitle')}
-              </Text>
-              <View style={{ width: 56 }} />
-            </View>
-
-            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border }} />
-
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{
-                paddingHorizontal: space[5],
-                paddingTop: space[4],
-                paddingBottom: space[4],
-              }}
-            >
-              <Stack gap={5}>
-                <Text variant="body" tone="secondary">
-                  {t('tape.sheetSubtitle', { name: isolate(talentName) })}
-                </Text>
-
-                <Stack gap={2}>
-                  <Text
-                    variant="caption"
-                    tone="tertiary"
-                    weight="600"
-                    style={{ letterSpacing: 0.6 }}
-                  >
-                    {t('tape.instructions').toUpperCase()}
-                  </Text>
-                  <Input
-                    value={instructions}
-                    onChangeText={edit(setInstructions)}
-                    placeholder={t('tape.instructionsPlaceholder')}
-                    multiline
-                    numberOfLines={4}
-                    maxLength={TAPE_INSTRUCTIONS_MAX_LENGTH}
-                  />
-                </Stack>
-
-                <Stack gap={2}>
-                  <Text
-                    variant="caption"
-                    tone="tertiary"
-                    weight="600"
-                    style={{ letterSpacing: 0.6 }}
-                  >
-                    {t('tape.sidesOptional').toUpperCase()}
-                  </Text>
-                  <Input
-                    value={sides}
-                    onChangeText={edit(setSides)}
-                    placeholder={t('tape.sidesPlaceholder')}
-                    multiline
-                    numberOfLines={4}
-                    maxLength={TAPE_SIDES_MAX_LENGTH}
-                  />
-                </Stack>
-
-                <Stack gap={2}>
-                  <Text
-                    variant="caption"
-                    tone="tertiary"
-                    weight="600"
-                    style={{ letterSpacing: 0.6 }}
-                  >
-                    {t('tape.dueDate').toUpperCase()}
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                    {TAPE_DUE_PRESETS.map((preset) => (
-                      <Chip
-                        key={preset.key}
-                        label={t(`tape.${preset.key}`)}
-                        selected={duePreset === preset.key}
-                        onPress={() => edit(setDuePreset)(preset.key)}
-                      />
-                    ))}
-                  </View>
-                </Stack>
-              </Stack>
-            </ScrollView>
-
-            {/* Sticky footer CTA */}
-            <View
-              style={{
-                paddingHorizontal: space[5],
-                paddingTop: space[3],
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: theme.border,
-              }}
-            >
-              <Button
-                label={t('tape.sendCta')}
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={busy}
-                disabled={!canSubmit}
-                onPress={() => void handleSubmit()}
-              />
-            </View>
-          </View>
-        </KeyboardAvoider>
+      {/* Who the request goes to, then the brief. The sentence that used to
+          explain the sheet is gone: the title and the recipient say it. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+        <Avatar name={talentName} size={40} />
+        <Text variant="headline" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {talentName}
+        </Text>
       </View>
-    </Modal>
+
+      <Input
+        label={t('tape.instructions')}
+        value={instructions}
+        onChangeText={edit(setInstructions)}
+        placeholder={t('tape.instructionsPlaceholder')}
+        multiline
+        numberOfLines={4}
+        maxLength={TAPE_INSTRUCTIONS_MAX_LENGTH}
+      />
+
+      <Input
+        label={t('tape.sidesOptional')}
+        value={sides}
+        onChangeText={edit(setSides)}
+        placeholder={t('tape.sidesPlaceholder')}
+        multiline
+        numberOfLines={4}
+        maxLength={TAPE_SIDES_MAX_LENGTH}
+      />
+
+      {/* An exclusive choice of three: a segmented control, not chips. */}
+      <Stack gap={2}>
+        <Text variant="subhead" tone="secondary">
+          {t('tape.dueDate')}
+        </Text>
+        <Segment<TapeDuePresetKey>
+          value={duePreset}
+          onChange={(key) => edit(setDuePreset)(key)}
+          options={TAPE_DUE_PRESETS.map((preset) => ({
+            value: preset.key,
+            label: t(`tape.${preset.key}`),
+          }))}
+          widths="content"
+        />
+      </Stack>
+    </FormSheet>
   );
 }

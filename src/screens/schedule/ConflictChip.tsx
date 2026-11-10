@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { Tag } from '@/src/design/components';
-import { formatDayRange } from '@/src/lib/calendar-days';
+import { formatSpan } from './day-date';
 import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
 import { isolate } from '@/src/lib/bidi';
@@ -9,9 +9,10 @@ import { isolate } from '@/src/lib/bidi';
 // =============================================================================
 // ConflictChip — the one place a conflict result becomes pixels.
 // -----------------------------------------------------------------------------
-// Used on the Hub's invitation cards, the role card in Search, the booking
-// offer, and the accept dialog. One component so the three states stay
-// visually distinct everywhere:
+// Used on Today's invitation rows, the Applications invitations and the
+// booking offer. Role detail says the same thing as a "Your calendar" fact
+// row (RoleRequirements). One component so the three states stay visually
+// distinct everywhere:
 //
 //   clash     warning tone, names what it clashes with and when
 //   unchecked neutral tone, says the dates aren't published — never a tick
@@ -58,7 +59,7 @@ export function ConflictChip({
     return <Tag label={t('schedule.conflict.generic')} tone="warning" size={size} />;
   }
 
-  const when = formatDayRange(primary.start, primary.end, lang);
+  const when = formatSpan(primary.start, primary.end, lang);
   const label = isSelfBlocked(primary)
     ? t('schedule.conflict.blocked', { when })
     : t('schedule.conflict.booked', {

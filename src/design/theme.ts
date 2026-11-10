@@ -16,7 +16,7 @@ import {
   THEME_PREFERENCES,
   type ThemePreference,
 } from '../lib/theme-preference';
-import { color, typography } from './tokens';
+import { color, fontFamilyFor } from './tokens';
 
 export type Scheme = 'light' | 'dark';
 export type RoleMode = 'talent' | 'producer';
@@ -26,6 +26,7 @@ export interface BookingTheme {
   active: string;
   completed: string;
   disputed: string;
+  cancelled: string;
 }
 
 export interface ShadowTheme {
@@ -42,12 +43,26 @@ export interface Theme {
   surface: string;
   /** Third neutral surface (segment tracks, meta chips, disabled buttons). */
   chip: string;
+  /** Pressed state of full-width rows on `surface`. */
+  pressedFill: string;
+  /** Selected segment thumb on the chip track. */
+  segmentThumb: string;
+  /** Decorative hairline. Too faint to mark a control. */
   border: string;
+  /** Outline that identifies a control (fields, unselected checkboxes). */
+  borderControl: string;
+  focusRing: string;
+  /** Dim behind a sheet or dialog. */
+  scrimSheet: string;
 
-  // Brand accent
+  // The one accent. `accent` is a FILL; text in amber uses `accentText`.
   accent: string;
-  accentSoft: string;
+  accentPressed: string;
+  /** Ink on an accent fill. */
   accentContrast: string;
+  accentSoft: string;
+  /** Amber as text or icon colour on bg, surface, chip and accentSoft. */
+  accentText: string;
 
   // Status (strong color + Soft fill + Ink-on-Soft triplets)
   success: string;
@@ -57,8 +72,14 @@ export interface Theme {
   warningSoft: string;
   warningInk: string;
   danger: string;
-  /** Deadline/informational blue — the only blue in the app. */
+  /** Text on a danger fill. */
+  dangerContrast: string;
+  dangerSoft: string;
+  /** Links inside running text only. Not a status colour. */
   info: string;
+  infoSoft: string;
+  /** Tally red: recording and unread badges only. */
+  tally: string;
 
   // Casting-domain semantics
   verified: string;
@@ -75,6 +96,7 @@ export interface Theme {
     tertiary: string;
   };
 
+  /** Regular-weight body face for the locale (Plex Sans / Plex Sans Arabic). */
   fontFamily: string;
 }
 
@@ -149,17 +171,24 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       : preference;
 
   return useMemo<Theme>(() => {
-    const fam = typography[localeFontKey].family;
+    const fam = fontFamilyFor(localeFontKey, '400');
     return {
       scheme,
       bg: color.bg[scheme],
       surface: color.surface[scheme],
       chip: color.chip[scheme],
+      pressedFill: color.pressedFill[scheme],
+      segmentThumb: color.segmentThumb[scheme],
       border: color.border[scheme],
+      borderControl: color.borderControl[scheme],
+      focusRing: color.focusRing[scheme],
+      scrimSheet: color.scrimSheet[scheme],
 
       accent: color.accent[scheme],
-      accentSoft: color.accentSoft[scheme],
+      accentPressed: color.accentPressed[scheme],
       accentContrast: color.accentContrast[scheme],
+      accentSoft: color.accentSoft[scheme],
+      accentText: color.accentText[scheme],
 
       success: color.success[scheme],
       successSoft: color.successSoft[scheme],
@@ -168,7 +197,11 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       warningSoft: color.warningSoft[scheme],
       warningInk: color.warningInk[scheme],
       danger: color.danger[scheme],
+      dangerContrast: color.dangerContrast[scheme],
+      dangerSoft: color.dangerSoft[scheme],
       info: color.info[scheme],
+      infoSoft: color.infoSoft[scheme],
+      tally: color.tally,
 
       verified: color.verified[scheme],
       minor: color.minor[scheme],
@@ -178,6 +211,7 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
         active: color.booking.active[scheme],
         completed: color.booking.completed[scheme],
         disputed: color.booking.disputed[scheme],
+        cancelled: color.booking.cancelled[scheme],
       },
 
       shadow: {

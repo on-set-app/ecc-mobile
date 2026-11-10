@@ -7,17 +7,17 @@ import { Text } from './Text';
 // =============================================================================
 // Segment — exclusive toggle between a small set of options.
 // -----------------------------------------------------------------------------
-// ON-SET segmented control: theme.chip track (the third neutral) with 4px
-// inner padding and pill radius; the active option is a theme.surface thumb
-// lifted by a subtle theme.shadow.sm — no accent fill, the lift IS the
-// selection signal.
+// ON-SET 2 / iOS segmented control: chip track with 3 pt inner padding and
+// pill radius; the active option is a surface thumb with a hairline lift and
+// ink label. No accent fill: the thumb IS the selection. Views of the same
+// content only; top-level sections are tabs.
 // =============================================================================
 
-const TRACK_PADDING = 4;
-// The thumb is ~32 pt tall (8 pt padding + a 16 pt label line). N-7: each
-// option's hit box is 44 pt; the extra height hangs over the track padding
+const TRACK_PADDING = 3;
+// Track 36 pt (size-control-sm) = 30 pt thumb + 2×3 padding. N-7: each
+// option's hit box is 48 pt; the extra height hangs over the track padding
 // through a negative margin, so the control keeps its drawn size.
-const THUMB_HEIGHT = 32;
+const THUMB_HEIGHT = 30;
 const HIT_OVERHANG = (MIN_TOUCH_TARGET - THUMB_HEIGHT) / 2;
 
 interface Option<T extends string> {
@@ -79,16 +79,16 @@ export function Segment<T extends string>({
             <View
               style={{
                 minHeight: THUMB_HEIGHT,
-                paddingVertical: space[2],
-                paddingHorizontal: widths === 'content' ? space[3] : space[4],
+                paddingVertical: space[1],
+                paddingHorizontal: space[3],
                 borderRadius: radius.pill,
-                backgroundColor: active ? theme.surface : 'transparent',
+                backgroundColor: active ? theme.segmentThumb : 'transparent',
                 alignItems: 'center',
                 justifyContent: 'center',
                 ...(active
                   ? {
-                      shadowColor: theme.shadow.sm,
-                      shadowOpacity: 1,
+                      shadowColor: '#000',
+                      shadowOpacity: 0.12,
                       shadowRadius: 3,
                       shadowOffset: { width: 0, height: 1 },
                       elevation: 1,
@@ -99,9 +99,9 @@ export function Segment<T extends string>({
               {/* `compact` keeps the bounding box hugging the glyph so the
                   segment tab centers optically inside its pill. */}
               <Text
-                variant="label"
+                variant="subhead"
                 tone={active ? 'primary' : 'secondary'}
-                weight="600"
+                weight={active ? '600' : '500'}
                 compact
                 numberOfLines={1}
               >

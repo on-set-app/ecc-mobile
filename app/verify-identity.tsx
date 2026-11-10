@@ -1,24 +1,21 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ScrollView,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  BackLink,
   Button,
+  ListGroup,
+  ListRow,
+  NativeHeader,
   OptionRow,
   Stack,
-  Surface,
-  Tag,
   Text,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -44,6 +41,10 @@ import {
 // because "we'll delete it" is the reason a talent agrees to hand over a
 // national ID at all.
 //
+// ON-SET 2 (P-11): native header titled "Verify your ID"; the retention
+// promise is one footnote under the submit button, at the moment of
+// decision, not a grey box.
+//
 // Face matching is NOT here. That needs a vendor and is a fast-follow; the
 // wizard checklist still shows it as "soon" rather than pretending
 // otherwise.
@@ -57,6 +58,7 @@ function VerifyIdentityScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
+  const insets = useSafeAreaInsets();
 
   const [kind, setKind] = useState<VerificationKind>('NATIONAL_ID');
   const [frontUri, setFrontUri] = useState<string | null>(null);
@@ -122,66 +124,61 @@ function VerifyIdentityScreen() {
 
   if (existing?.status === 'PENDING') {
     return (
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-        <Stack gap={4} style={{ padding: space[5] }}>
-          <Text variant="display">{t('verifyIdentity.title')}</Text>
-          <Surface style={{ padding: space[4], gap: space[2] }}>
-            <Tag label={t('verifyIdentity.status.pending')} tone="neutral" />
-            <Text variant="body" tone="secondary">
-              {t('verifyIdentity.pendingBody')}
-            </Text>
-          </Surface>
-          <Button
-            label={t('common.back')}
-            variant="secondary"
-            onPress={() => safeBack(router, '/(tabs)')}
-          />
-        </Stack>
-      </SafeAreaView>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <NativeHeader title={t('verifyIdentity.title')} />
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{ padding: space[4] }}
+        >
+          <ListGroup>
+            <ListRow
+              title={t('verifyIdentity.status.pending')}
+              subtitle={t('verifyIdentity.pendingBody')}
+            />
+          </ListGroup>
+        </ScrollView>
+      </View>
     );
   }
 
+  const missingSide = !frontUri || (needsBack && !backUri);
+
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-      {/* T-35: the screen had no way out at all. Every pressable on it was
-          part of the form — including a box labelled "Back" that is the
-          ID's reverse side, not navigation — so anyone who opened it from
-          the onboarding checklist was stuck with the browser's back button.
-          Same "Back" text link as the rest of the app. */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[1],
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {/* T-35: the screen had no way out. The native header's Back is it. */}
+      <NativeHeader title={t('verifyIdentity.title')} gestureEnabled={!busy} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[4],
+          paddingBottom: insets.bottom + space[8],
+          gap: space[8],
         }}
       >
-        <BackLink onPress={() => safeBack(router, '/(tabs)')} />
-      </View>
-      <ScrollView
-        contentContainerStyle={{ padding: space[5], gap: space[5], paddingBottom: space[6] }}
-      >
-        <Stack gap={2}>
-          <Text variant="display">{t('verifyIdentity.title')}</Text>
-          <Text variant="body" tone="secondary">
-            {t('verifyIdentity.sub')}
-          </Text>
-        </Stack>
+        <Text variant="callout" tone="secondary">
+          {t('verifyIdentity.sub')}
+        </Text>
 
         {existing?.status === 'REJECTED' && existing.rejectionReason ? (
-          <Surface style={{ padding: space[4], gap: space[2] }}>
-            <Tag label={t('verifyIdentity.status.rejected')} tone="danger" />
-            {/* The reason carries real weight: the original document was
-                deleted at review, so re-submitting means a fresh capture. */}
-            <Text variant="bodySm" tone="secondary">
-              {existing.rejectionReason}
-            </Text>
-          </Surface>
+          // The reason carries real weight: the original document was
+          // deleted at review, so re-submitting means a fresh capture.
+          <ListGroup>
+            <ListRow
+              title={t('verifyIdentity.status.rejected')}
+              subtitle={existing.rejectionReason}
+              tone="danger"
+            />
+          </ListGroup>
         ) : null}
 
         <Stack gap={2}>
-          <Text variant="label" tone="secondary">
+          <Text
+            variant="footnote"
+            tone="secondary"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: space[4] }}
+          >
             {t('verifyIdentity.kindLabel')}
           </Text>
           {VERIFICATION_TALENT_KINDS.map((k) => (
@@ -218,37 +215,30 @@ function VerifyIdentityScreen() {
           />
         ) : null}
 
-        <View
-          style={{
-            borderRadius: radius.sm,
-            backgroundColor: theme.chip,
-            padding: space[4],
-          }}
-        >
-          {/* Not marketing copy — this is the retention promise the platform
-              actually keeps, implemented by the hourly sweep. */}
-          <Text variant="caption" tone="secondary">
+        <Stack gap={3}>
+          <Button
+            label={t('verifyIdentity.submit')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={busy}
+            disabled={missingSide}
+            onPress={() => void onSubmit()}
+          />
+          {/* A disabled button says why (QA 2026-11-02). */}
+          {missingSide ? (
+            <Text variant="footnote" tone="secondary" align="center">
+              {!frontUri ? t('verifyIdentity.needFront') : t('verifyIdentity.needBack')}
+            </Text>
+          ) : null}
+          {/* The retention promise the hourly sweep actually keeps, once,
+              under the action it explains. */}
+          <Text variant="footnote" tone="secondary">
             {t('verifyIdentity.privacyNote')}
           </Text>
-        </View>
-
-        {/* A disabled button says why (QA 2026-11-02). */}
-        {!frontUri || (needsBack && !backUri) ? (
-          <Text variant="bodySm" tone="secondary" align="center">
-            {!frontUri ? t('verifyIdentity.needFront') : t('verifyIdentity.needBack')}
-          </Text>
-        ) : null}
-        <Button
-          label={t('verifyIdentity.submit')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          loading={busy}
-          disabled={!frontUri || (needsBack && !backUri)}
-          onPress={() => void onSubmit()}
-        />
+        </Stack>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

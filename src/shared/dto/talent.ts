@@ -325,6 +325,9 @@ export type VoiceSample = z.infer<typeof VoiceSample>;
 // Producer-side talent search query + paginated result. Filters mirror the
 // backend; row shape is intentionally smaller than TalentPublicView (drops
 // bio / skills / voiceSamples) to keep list rendering cheap.
+/** Longest name query the talent search accepts (matches the API). */
+export const TALENT_SEARCH_QUERY_MAX = 60;
+
 export const TalentSearchQuery = z
   .object({
     category: TalentCategoryField.optional(),
@@ -333,6 +336,13 @@ export const TalentSearchQuery = z
     ageMin: z.coerce.number().int().min(13).max(99).optional(),
     ageMax: z.coerce.number().int().min(13).max(99).optional(),
     openToTravel: z.coerce.boolean().optional(),
+    // Name search (display or stage name, any case). Blank = absent.
+    q: z
+      .string()
+      .trim()
+      .max(TALENT_SEARCH_QUERY_MAX)
+      .optional()
+      .transform((v) => (v ? v : undefined)),
     cursor: z.string().optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })

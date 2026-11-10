@@ -8,9 +8,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackLink, ProgressBar, Text } from '@/src/design/components';
+import FunnelHeader from '@/src/components/FunnelHeader';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
 import { BasicsStep } from '@/src/screens/talent-wizard/BasicsStep';
 import {
   EMPTY_PHOTO_SLOTS,
@@ -29,8 +28,9 @@ import {
 // =============================================================================
 // Talent onboarding — ON-SET Phase 3 rebuild (funnel step 4/4).
 // -----------------------------------------------------------------------------
-// Thin 3-step shell: basics → photos → get-verified checklist. The step
-// components live in src/screens/talent-wizard/.
+// Thin 3-step shell: basics → photos → get-verified checklist (pilot A-09 to
+// A-12; the phone of A-10 lives in Basics). The step components live in
+// src/screens/talent-wizard/.
 //
 // SEQUENCING PIN: the profile is CREATED at the end of BasicsStep (its
 // Continue press) — media register resolves talentId from the authed user
@@ -105,21 +105,22 @@ export default function TalentOnboardingScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}
         >
-          <View style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <BackLink onPress={goBack} />
-              <Text variant="caption" tone="tertiary">
-                {t('wizard.step', { current: stepIdx + 1, total: STEPS.length })}
-              </Text>
-            </View>
-            <ProgressBar value={stepIdx + 1} max={STEPS.length} />
-          </View>
+          {/* Wizard chrome (pilot A-09…A-12): Cancel on the first step —
+              it leaves the wizard — and Back after it; never both. One
+              labelled step bar; no "Step n of 3" caption. */}
+          <FunnelHeader
+            onCancel={stepIdx === 0 ? goBack : undefined}
+            onBack={stepIdx > 0 ? goBack : undefined}
+            steps={{
+              label: t('wizard.stepsLabel'),
+              value: stepIdx,
+              items: [
+                t('wizard.stepLabels.basics'),
+                t('wizard.stepLabels.photos'),
+                t('wizard.stepLabels.trust'),
+              ],
+            }}
+          />
 
           {step === 'basics' ? <BasicsStep onDone={() => setStepIdx(1)} /> : null}
           {step === 'photos' ? (

@@ -5,34 +5,38 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import FunnelHeader from '@/src/components/FunnelHeader';
+import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
 import { Button, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { safeBack } from '@/src/lib/safe-back';
 import { TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
-import { CATEGORY_META, categoryLabel } from '@/src/shared/taxonomy/categories';
+import { CATEGORY_META, categoryLabel, type CategoryMeta } from '@/src/shared/taxonomy/categories';
 import type { TalentCategory } from '@/src/shared/enums';
 import { getFunnel, patchFunnel } from '@/src/store/funnel';
 
 // =============================================================================
-// Funnel step 2/4 — "What do you do?" category picker.
+// What do you do? (A-03) — funnel step 1 of the talent sign-up bar.
 // -----------------------------------------------------------------------------
-// Six selectable cards in CATEGORY_META's prototype order (c1..c6 — NOT enum
-// order). Selection is min-1 gated; the running count reads "N of 6". State
-// persists to the AsyncStorage funnel store on Continue so it survives the
-// RTL bundle reload and reappears on remount.
+// ON-SET 2 (pilot A-03): labelled step bar, title1 + one-line sub, the six
+// categories as a two-column grid of checkbox tiles in CATEGORY_META's
+// prototype order (c1..c6 — NOT enum order). Selection is ink: a 2 pt ink
+// outline and an ink check badge. Footer: the running count leading, one
+// Continue trailing, disabled until one is picked. Every tap persists to the
+// AsyncStorage funnel store so it survives the RTL language reload.
 // =============================================================================
 
-const CHECKBOX_SIZE = 24;
-const SELECTED_BORDER_WIDTH = 1.5;
-const ICON_TILE_SIZE = 44;
+const TILE_MIN_HEIGHT = 112;
+const SELECTED_BORDER_WIDTH = 2;
+const CHECK_BADGE_SIZE = 22;
+const COLUMNS = 2;
 
 export default function FunnelCatsScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
+  const steps = useSignupSteps(0);
 
   const [selected, setSelected] = useState<TalentCategory[]>([]);
   const [saving, setSaving] = useState(false);
@@ -53,7 +57,7 @@ export default function FunnelCatsScreen() {
       const next = prev.includes(value)
         ? prev.filter((v) => v !== value)
         : [...prev, value];
-      // Persist every tap (not just Continue): the language pill reloads
+      // Persist every tap (not just Continue): the language button reloads
       // the whole JS bundle, and unsaved taps would be lost (review
       // finding). Fire-and-forget — storage failure only costs resilience.
       void patchFunnel({ categories: next });
@@ -74,57 +78,68 @@ export default function FunnelCatsScreen() {
     }
   };
 
+  // Rows of two, so both tiles in a row share the taller one's height.
+  const rows: CategoryMeta[][] = [];
+  for (let i = 0; i < CATEGORY_META.length; i += COLUMNS) {
+    rows.push(CATEGORY_META.slice(i, i + COLUMNS));
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-        <FunnelHeader step={2} onBack={() => safeBack(router, '/welcome')} />
+        <FunnelHeader onBack={() => safeBack(router, '/welcome')} steps={steps} />
 
         <ScrollView
           contentContainerStyle={{
-            paddingHorizontal: space[5],
-            paddingTop: space[4],
+            paddingHorizontal: space[4],
+            paddingTop: space[5],
             paddingBottom: space[6],
+            gap: space[5],
           }}
         >
-          <Stack gap={2}>
-            <Text variant="display" tone="primary">
+          <Stack gap={1}>
+            <Text variant="title1" accessibilityRole="header">
               {t('funnel.cats.title')}
             </Text>
-            <Text variant="body" tone="secondary">
+            <Text variant="callout" tone="secondary">
               {t('funnel.cats.sub')}
             </Text>
           </Stack>
 
-          <View style={{ height: space[5] }} />
-
-          <Stack gap={3}>
-            {CATEGORY_META.map((meta) => (
-              <CategoryCard
-                key={meta.value}
-                iconPath={meta.iconPath}
-                label={categoryLabel(meta.value, lang)}
-                blurb={meta.blurb[lang]}
-                selected={selected.includes(meta.value)}
-                onPress={() => toggle(meta.value)}
-              />
+          <View style={{ gap: space[3] }}>
+            {rows.map((row) => (
+              <View key={row[0].value} style={{ flexDirection: 'row', gap: space[3] }}>
+                {row.map((meta) => (
+                  <CategoryTile
+                    key={meta.value}
+                    iconPath={meta.iconPath}
+                    label={categoryLabel(meta.value, lang)}
+                    blurb={meta.blurb[lang]}
+                    selected={selected.includes(meta.value)}
+                    onPress={() => toggle(meta.value)}
+                  />
+                ))}
+              </View>
             ))}
-          </Stack>
+          </View>
         </ScrollView>
 
         <View
           style={{
-            paddingHorizontal: space[5],
-            paddingBottom: space[6],
-            paddingTop: space[3],
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
             gap: space[3],
+            paddingHorizontal: space[4],
+            paddingTop: space[3],
+            paddingBottom: space[4],
           }}
         >
           <Text
-            variant="caption"
-            align="center"
-            // A hint, not a warning: amber before the user has done anything
-            // read as an error on arrival (QA 2026-11-02).
-            style={{ color: theme.text.tertiary }}
+            variant="footnote"
+            tone="secondary"
+            style={{ flex: 1 }}
+            accessibilityLiveRegion="polite"
           >
             {canContinue
               ? t('funnel.cats.count', { n: selected.length, max: TALENT_CATEGORIES_MAX })
@@ -134,7 +149,6 @@ export default function FunnelCatsScreen() {
             label={t('common.continue')}
             variant="primary"
             size="lg"
-            fullWidth
             disabled={!canContinue}
             loading={saving}
             onPress={() => void onContinue()}
@@ -146,9 +160,9 @@ export default function FunnelCatsScreen() {
 }
 
 // =============================================================================
-// One selectable category card: icon tile + label/blurb + checkbox square.
+// One checkbox tile: stroke icon, label, one-line blurb, ink check badge.
 // =============================================================================
-function CategoryCard({
+function CategoryTile({
   iconPath,
   label,
   blurb,
@@ -170,76 +184,60 @@ function CategoryCard({
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
       accessibilityLabel={label}
+      accessibilityHint={blurb}
       style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[3],
-        paddingVertical: space[3],
-        paddingHorizontal: space[4],
+        flex: 1,
+        minHeight: TILE_MIN_HEIGHT,
+        gap: space[2],
+        padding: space[3],
         borderRadius: radius.lg,
         borderWidth: SELECTED_BORDER_WIDTH,
-        borderColor: selected ? theme.accent : theme.border,
-        backgroundColor: theme.surface,
-        opacity: pressed ? 0.85 : 1,
+        borderColor: selected ? theme.text.primary : 'transparent',
+        backgroundColor: pressed ? theme.pressedFill : theme.surface,
       })}
     >
-      {/* 24x24 stroke icon from the prototype, on a soft neutral tile. */}
-      <View
-        style={{
-          width: ICON_TILE_SIZE,
-          height: ICON_TILE_SIZE,
-          borderRadius: radius.sm,
-          backgroundColor: selected ? theme.accentSoft : theme.chip,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-          <Path
-            d={iconPath}
-            stroke={selected ? theme.accent : theme.text.secondary}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </Svg>
-      </View>
-
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="h3" tone="primary">
-          {label}
-        </Text>
-        <Text variant="bodySm" tone="secondary">
+      <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+        <Path
+          d={iconPath}
+          stroke={theme.text.primary}
+          strokeWidth={1.7}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </Svg>
+      <View style={{ gap: 2 }}>
+        <Text variant="label">{label}</Text>
+        <Text variant="footnote" tone="secondary">
           {blurb}
         </Text>
       </View>
 
-      {/* 24px checkbox square with a ✓ when selected. */}
-      <View
-        style={{
-          width: CHECKBOX_SIZE,
-          height: CHECKBOX_SIZE,
-          borderRadius: radius.xs,
-          borderWidth: selected ? 0 : SELECTED_BORDER_WIDTH,
-          borderColor: theme.border,
-          backgroundColor: selected ? theme.accent : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {selected ? (
-          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+      {selected ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: space[2],
+            end: space[2],
+            width: CHECK_BADGE_SIZE,
+            height: CHECK_BADGE_SIZE,
+            borderRadius: CHECK_BADGE_SIZE / 2,
+            backgroundColor: theme.text.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
             <Path
               d="M4 12.5 L9.5 18 L20 6.5"
-              stroke={theme.accentContrast}
-              strokeWidth={3}
+              stroke={theme.bg}
+              strokeWidth={3.2}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
           </Svg>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
     </Pressable>
   );
 }

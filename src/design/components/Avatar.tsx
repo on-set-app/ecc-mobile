@@ -17,8 +17,9 @@ import { Text } from './Text';
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 // =============================================================================
-// Avatar — accent (violet) disc with white initials when no photo,
-// rendered headshot when a photoUrl is present. Keeps the accent-disc
+// Avatar — neutral chip disc with ink initials when there is no photo (ON-SET 2:
+// amber is for the one primary action, not decoration), the headshot when a
+// photoUrl is present. Keeps the disc
 // look consistent across the app (home, edit, future cards).
 // =============================================================================
 
@@ -47,13 +48,9 @@ export function Avatar({ name, photoUrl, size = DEFAULT_SIZE }: AvatarProps) {
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: theme.accent,
+        backgroundColor: theme.chip,
         alignItems: 'center',
         justifyContent: 'center',
-        // Subtle hairline — frames the disc against the bg without
-        // competing with the initials inside.
-        borderWidth: 1,
-        borderColor: theme.border,
         overflow: 'hidden',
       }}
     >
@@ -70,9 +67,9 @@ export function Avatar({ name, photoUrl, size = DEFAULT_SIZE }: AvatarProps) {
         // avatar under ~64 pt) and ignore Dynamic Type, which would push
         // them out of a fixed-size circle; the name is always shown beside.
         <Text
-          variant="display"
-          tone="onAccent"
-          weight="700"
+          variant="title2"
+          tone="secondary"
+          weight="600"
           allowFontScaling={false}
           numberOfLines={1}
           style={{
@@ -89,9 +86,9 @@ export function Avatar({ name, photoUrl, size = DEFAULT_SIZE }: AvatarProps) {
 }
 
 // =============================================================================
-// CompletenessAvatar — Avatar wrapped in an accent progress arc that fills
-// clockwise as profile completeness grows. Track sits in accentSoft (visible
-// but quiet); progress arc uses the full brand accent. Starts at 12 o'clock.
+// CompletenessAvatar — Avatar wrapped in a progress arc that fills clockwise
+// as profile completeness grows. Track in the chip neutral; the arc is the
+// amber "current step" mark. Starts at 12 o'clock.
 // =============================================================================
 
 const RING_PADDING = 8; // px between avatar edge and ring stroke
@@ -144,7 +141,7 @@ export function CompletenessAvatar({
           cx={cx}
           cy={cy}
           r={r}
-          stroke={theme.accentSoft}
+          stroke={theme.chip}
           strokeWidth={RING_STROKE}
           fill="none"
         />

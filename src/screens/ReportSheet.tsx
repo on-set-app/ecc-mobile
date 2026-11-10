@@ -1,28 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { View } from 'react-native';
 
-import {
-  Button,
-  Chip,
-  Input,
-  Stack,
-  Surface,
-  Text,
-  useToast,
-} from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { color, space } from '@/src/design/tokens';
+import { Chip, Input, Stack, Text, useToast } from '@/src/design/components';
+import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { submitReport } from '@/src/lib/report-client';
+import { FormSheet } from '@/src/screens/booking/FormSheet';
 import {
   ReportReasonValues,
   type ReportReason,
@@ -30,11 +14,13 @@ import {
 } from '@/src/shared/dto/report';
 
 // =============================================================================
-// ReportSheet — bottom-sheet modal for submitting a safety report.
+// ReportSheet — form sheet for submitting a safety report.
 // -----------------------------------------------------------------------------
-// Reason chip group + optional notes (anti-leakage runs server-side; the
-// hint here just nudges the user to keep contact info off-platform).
-// Submit is idempotent on the backend so accidental double-tap is safe.
+// Modal grammar: Cancel leading, Send trailing (enabled once a reason is
+// picked). Reason chips are a picker, so chips are right here; selection is
+// ink. Optional notes (anti-leakage runs server-side; the field's helper
+// nudges the user to keep contact info off the report). Submit is idempotent
+// on the backend so an accidental double tap is safe.
 // =============================================================================
 
 export interface ReportSheetProps {
@@ -54,7 +40,6 @@ export function ReportSheet({
   onClose,
 }: ReportSheetProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const toast = useToast();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [notes, setNotes] = useState('');
@@ -97,127 +82,59 @@ export function ReportSheet({
   };
 
   return (
-    <Modal
+    <FormSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={handleClose}
+      title={t('report.title', { defaultValue: 'Report a problem' })}
+      cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
+      onCancel={handleClose}
+      busy={busy}
+      verb={{
+        label: t('report.submit', { defaultValue: 'Send' }),
+        onPress: () => void handleSubmit(),
+        disabled: !reason,
+      }}
     >
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        {/* Scrim — tapping outside the sheet dismisses (locked while submitting). */}
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
-          onPress={handleClose}
-          disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={t('report.closeA11y', {
-            defaultValue: 'Close report sheet',
-          })}
-        />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      {subjectLabel ? (
+        <Text variant="callout" tone="secondary">
+          {subjectLabel}
+        </Text>
+      ) : null}
+
+      <Stack gap={2}>
+        <Text variant="footnote" tone="secondary" accessibilityRole="header">
+          {t('report.reasonLabel', { defaultValue: 'What happened?' })}
+        </Text>
+        <View
+          accessibilityRole="radiogroup"
+          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}
         >
-          <Surface
-            padding={5}
-            radiusKey="lg"
-            variant="outlined"
-            bordered={false}
-            style={{
-              borderBottomLeftRadius: 0,
-              borderBottomRightRadius: 0,
-              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
-            }}
-          >
-            {/* Grabber */}
-            <View style={{ alignItems: 'center', paddingBottom: space[2] }}>
-              <View
-                style={{
-                  width: 36,
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: theme.border,
-                }}
-              />
-            </View>
-            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 600 }}>
-              <Stack gap={4}>
-                <Stack gap={1}>
-                  <Text variant="h2" tone="primary">
-                    {t('report.title', { defaultValue: 'Report a problem' })}
-                  </Text>
-                  {subjectLabel ? (
-                    <Text variant="body" tone="secondary">
-                      {subjectLabel}
-                    </Text>
-                  ) : null}
-                </Stack>
+          {ReportReasonValues.map((r) => (
+            <Chip
+              key={r}
+              label={t(`report.reasons.${r}`, { defaultValue: r })}
+              selected={reason === r}
+              size="sm"
+              disabled={busy}
+              onPress={() => setReason(r)}
+            />
+          ))}
+        </View>
+      </Stack>
 
-                <Stack gap={2}>
-                  <Text variant="caption" tone="tertiary" weight="600">
-                    {t('report.reasonLabel', { defaultValue: 'WHAT HAPPENED?' }).toUpperCase()}
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                    {ReportReasonValues.map((r) => (
-                      <Chip
-                        key={r}
-                        label={t(`report.reasons.${r}`, { defaultValue: r })}
-                        selected={reason === r}
-                        size="sm"
-                        onPress={() => setReason(r)}
-                      />
-                    ))}
-                  </View>
-                </Stack>
-
-                <Stack gap={2}>
-                  <Text variant="caption" tone="tertiary" weight="600">
-                    {t('report.notesLabel', { defaultValue: 'DETAILS (OPTIONAL)' }).toUpperCase()}
-                  </Text>
-                  <Input
-                    value={notes}
-                    onChangeText={setNotes}
-                    placeholder={t('report.notesPlaceholder', {
-                      defaultValue: 'Anything else our team should know?',
-                    })}
-                    multiline
-                    numberOfLines={4}
-                  />
-                  <Text variant="caption" tone="tertiary">
-                    {t('report.notesHint', {
-                      defaultValue:
-                        'Keep contact details off the report — admins read this on-platform.',
-                    })}
-                  </Text>
-                </Stack>
-
-                <Stack direction="row" gap={2}>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      label={t('common.cancel', { defaultValue: 'Cancel' })}
-                      variant="ghost"
-                      size="md"
-                      fullWidth
-                      disabled={busy}
-                      onPress={handleClose}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      label={t('report.submit', { defaultValue: 'Submit' })}
-                      variant="primary"
-                      size="md"
-                      fullWidth
-                      loading={busy}
-                      disabled={!reason || busy}
-                      onPress={handleSubmit}
-                    />
-                  </View>
-                </Stack>
-              </Stack>
-            </ScrollView>
-          </Surface>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+      <Input
+        value={notes}
+        onChangeText={setNotes}
+        label={t('report.notesLabel', { defaultValue: 'Details (optional)' })}
+        placeholder={t('report.notesPlaceholder', {
+          defaultValue: 'Anything else our team should know?',
+        })}
+        helper={t('report.notesHint', {
+          defaultValue: 'Keep contact details off the report — admins read this on-platform.',
+        })}
+        multiline
+        numberOfLines={4}
+        editable={!busy}
+      />
+    </FormSheet>
   );
 }

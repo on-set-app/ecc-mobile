@@ -1,4 +1,4 @@
-import { usePathname, useRouter } from 'expo-router';
+import { useIsFocused, usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 import type { ComponentType } from 'react';
@@ -42,6 +42,11 @@ export function useRouteGuard(options: RouteGuardOptions = {}): RouteAccess {
   const router = useRouter();
   const pathname = usePathname();
   const session = useSession();
+  // Only the screen the user is looking at may redirect. Screens stay
+  // mounted under the one on top (the tabs under Welcome after a sign-out),
+  // and usePathname changes for all of them, so an unfocused guard used to
+  // fire on every navigation and drag the user back to Welcome.
+  const isFocused = useIsFocused();
 
   const access = resolveRouteAccess({
     status: session.status,
@@ -56,13 +61,13 @@ export function useRouteGuard(options: RouteGuardOptions = {}): RouteAccess {
   const reason = access.kind === 'redirect' ? access.reason : null;
 
   useEffect(() => {
-    if (!redirectTo) return;
+    if (!redirectTo || !isFocused) return;
     // Only a signed-out bounce is worth coming back from: the other two
     // reasons mean the user is signed in and this screen is simply not
     // theirs, so there is nothing to return to.
     if (reason === 'signed-out') setReturnPath(pathname);
     router.replace(redirectTo as never);
-  }, [redirectTo, reason, pathname, router]);
+  }, [redirectTo, reason, pathname, router, isFocused]);
 
   return access;
 }

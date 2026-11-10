@@ -11,15 +11,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { Button, Input, Stack, Text, useToast } from '@/src/design/components';
+import { Button, Input, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { AUTH_ERROR_CODES, authErrorCopyKey, isAuthError } from '@/src/lib/auth-error-codes';
 import { requestOtp } from '@/src/lib/auth-client';
 import { LoginEmail } from '@/src/shared/dto/auth';
 
 // =============================================================================
-// Login — returning-user path. Email → 6-digit code by email (2026-11-02;
+// Log in (A-06) — returning-user path. ON-SET 2: Back, "Welcome back", one
+// email field with its helper underneath, the sign-up link, and the one
+// action at the bottom. Email → 6-digit code by email (2026-11-02;
 // was phone → SMS). No password, no signup block on verify. An email with
 // no account is sent on to signup by the verify screen (SIGNUP_REQUIRED),
 // never given an account silently.
@@ -78,23 +80,17 @@ export default function LoginScreen() {
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
-              flexGrow: 1,
-              paddingHorizontal: space[5],
+              paddingHorizontal: space[4],
               paddingTop: space[5],
-              paddingBottom: space[8],
+              paddingBottom: space[6],
+              gap: space[6],
             }}
           >
-            <Stack gap={3}>
-              <Text variant="display" tone="primary">
-                {t('auth.login.title')}
-              </Text>
-              <Text variant="body" tone="secondary">
-                {t('auth.login.sub')}
-              </Text>
-            </Stack>
+            <Text variant="title1" accessibilityRole="header">
+              {t('auth.login.title')}
+            </Text>
 
-            <View style={{ height: space[6] }} />
-
+            {/* The one explanation sits under the field it explains. */}
             <Input
               label={t('auth.emailLabel')}
               value={rawEmail}
@@ -111,6 +107,7 @@ export default function LoginScreen() {
               // Addresses are LTR even inside the Arabic layout.
               style={{ writingDirection: 'ltr', textAlign: lang === 'ar' ? 'right' : 'left' }}
               maxLength={254}
+              helper={t('auth.login.noPassword')}
               error={
                 (touched || rawEmail.length > SHOW_INVALID_AFTER) && rawEmail.includes('@') && !parsed.success
                   ? t('validation.generic.invalidFormat')
@@ -118,40 +115,35 @@ export default function LoginScreen() {
               }
             />
 
-            <View style={{ flex: 1 }} />
-
-            <Stack gap={4} style={{ paddingTop: space[8] }}>
-              <Button
-                label={t('auth.login.cta')}
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={submitting}
-                disabled={!parsed.success}
-                onPress={onSubmit}
-              />
-              <Text variant="caption" tone="tertiary" align="center">
-                {t('auth.login.noPassword')}
-              </Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  gap: space[2],
-                }}
-              >
-                <Text variant="bodySm" tone="secondary">
-                  {t('auth.login.new')}
+            <Pressable
+              onPress={goWelcome}
+              accessibilityRole="button"
+              style={{
+                alignSelf: 'center',
+                minHeight: MIN_TOUCH_TARGET,
+                justifyContent: 'center',
+                paddingHorizontal: space[4],
+              }}
+            >
+              {({ pressed }) => (
+                <Text variant="label" tone={pressed ? 'secondary' : 'primary'}>
+                  {`${t('auth.login.new')} ${t('auth.login.signup')}`}
                 </Text>
-                <Pressable onPress={goWelcome} hitSlop={8}>
-                  <Text variant="bodySm" tone="accent" weight="600">
-                    {t('auth.login.signup')}
-                  </Text>
-                </Pressable>
-              </View>
-            </Stack>
+              )}
+            </Pressable>
           </ScrollView>
+
+          <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
+            <Button
+              label={t('auth.login.cta')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={submitting}
+              disabled={!parsed.success}
+              onPress={onSubmit}
+            />
+          </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>

@@ -1,36 +1,33 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  Avatar,
   Button,
-  CompletenessAvatar,
+  HeaderTextButton,
+  ListGroup,
+  ListRow,
   ScreenShell,
   Stack,
-  Surface,
   Text,
+  VerifiedMark,
+  pickInitials,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
-import { setAppLocale, type AppLocale } from '@/src/i18n';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { isolate } from '@/src/lib/bidi';
+import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import {
   getOwnProducerProfile,
   getProducerLifetimeStats,
   getProducerPlan,
 } from '@/src/lib/producer-client';
-import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import {
   buildTalentProfileUrl,
   IS_PUBLIC_PROFILE_WEB_LIVE,
@@ -38,21 +35,29 @@ import {
 } from '@/src/lib/share-profile';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { listOwnVerifications } from '@/src/lib/verification-client';
+import { signOutToWelcome } from '@/src/lib/sign-out';
+import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
+import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
+import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
 import type {
   ProducerLifetimeStats,
   ProducerOwnView,
   ProducerPlanView,
 } from '@/src/shared/dto/producer';
-import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
-import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
-import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
-import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { VerificationView } from '@/src/shared/dto/verification';
 import { Roles } from '@/src/shared/enums';
-import { clearSession, useSession } from '@/src/store/session';
-import { isolate } from '@/src/lib/bidi';
+import { useSession } from '@/src/store/session';
+
+// =============================================================================
+// Profile tab (talent, P-01) and Account tab (producer, R-25).
+// -----------------------------------------------------------------------------
+// Tab roots: a large title ("Profile" / "Account") at the top of the scroll
+// with the bar items trailing on the same row — plain "Edit" text and the
+// settings glyph. No sticky primary button, no floating gear over a photo.
+// Sign out lives in Settings, one tap away.
+// =============================================================================
 
 type TalentLoad =
   | { status: 'loading' }
@@ -64,62 +69,21 @@ type ProducerLoad =
   | { status: 'error'; message: string }
   | { status: 'ready'; profile: ProducerOwnView };
 
+const LOGO_SIZE = 72;
+
 export default function ProfileScreen() {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const session = useSession();
-  const router = useRouter();
-
-  const toggleLanguage = async () => {
-    const next: AppLocale = i18n.language === 'en' ? 'ar' : 'en';
-    await setAppLocale(next);
-  };
-
-  const onSignOut = async () => {
-    await clearSession();
-    router.replace('/welcome');
-  };
 
   if (session.status !== 'signed-in') {
     return <ScreenShell />;
   }
 
-  const isProducer = session.pair.user.role === Roles.PRODUCER;
-
-  // Talent gets the full-bleed profile (its hero extends under the status
-  // bar, so no backdrop/header chrome — the settings gear floats over it).
-  // Producer keeps the classic framed pane until its own redesign pass.
-  if (!isProducer) {
-    return <TalentPane lang={lang} onSignOut={onSignOut} />;
-  }
-
-  return (
-    <ScreenShell>
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        <Text variant="label" tone="tertiary">
-          {t('profile.header.title')}
-        </Text>
-        {/* Language toggle hidden for now — it lives in /settings. The
-            handler is kept so future re-enabling is one line. */}
-        {/* <Pressable onPress={toggleLanguage} hitSlop={12}>
-          <Text variant="label" tone="secondary">
-            {t('locale.toggle')}
-          </Text>
-        </Pressable> */}
-        <SettingsButton />
-      </View>
-
-      <ProducerPane lang={lang} onSignOut={onSignOut} />
-    </ScreenShell>
+  return session.pair.user.role === Roles.PRODUCER ? (
+    <ProducerPane lang={lang} />
+  ) : (
+    <TalentPane lang={lang} />
   );
 }
 
@@ -127,59 +91,46 @@ export default function ProfileScreen() {
 // Screen chrome
 // =============================================================================
 
-// 44px circular settings entry. Inline in the producer header row; floated
-// over the full-bleed talent hero (safe-area aware, trailing edge — `end`
-// is a logical offset so it flips in RTL). Routes to /settings (built in a
-// parallel pass); sign-out stays on this screen for now, duplicated there.
-function SettingsButton({ floating = false }: { floating?: boolean }) {
+/** Large title + trailing bar items (Edit, settings) on one row. */
+function TitleRow({ title, onEdit }: { title: string; onEdit: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   return (
-    <Pressable
-      onPress={() => router.push('/settings' as never)}
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={t('settings.title')}
-      style={({ pressed }) => [
-        {
-          width: 44,
-          height: 44,
-          borderRadius: 22,
-          alignItems: 'center' as const,
-          justifyContent: 'center' as const,
-          backgroundColor: theme.surface,
-          borderWidth: 1,
-          borderColor: theme.border,
-          opacity: pressed ? 0.7 : 1,
-        },
-        floating
-          ? {
-              position: 'absolute' as const,
-              top: insets.top + space[2],
-              end: space[5],
-            }
-          : null,
-      ]}
-    >
-      <MaterialIcons name="settings" size={22} color={theme.text.secondary} />
-    </Pressable>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+      <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
+        {title}
+      </Text>
+      <HeaderTextButton label={t('profile.editShort')} emphasized onPress={onEdit} />
+      <Pressable
+        onPress={() => router.push('/settings' as never)}
+        accessibilityRole="button"
+        accessibilityLabel={t('settings.title')}
+        style={({ pressed }) => ({
+          width: MIN_TOUCH_TARGET,
+          height: MIN_TOUCH_TARGET,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <MaterialIcons name="settings" size={24} color={theme.text.primary} />
+      </Pressable>
+    </View>
   );
 }
 
 // =============================================================================
-// Talent
+// Talent — P-01 My profile (comp card)
 // =============================================================================
-function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => void }) {
+function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
   const router = useRouter();
   const [load, setLoad] = useState<TalentLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
-  // Tracks whether we've ever rendered fresh data. Subsequent fetches that
-  // fail leave the existing data on screen instead of flipping to an error
-  // state — typical pattern: stale-while-revalidate.
+  // Stale-while-revalidate: once fresh data rendered, a failed refetch keeps
+  // it on screen instead of flipping to an error state.
   const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
@@ -189,20 +140,18 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
       hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       if (!hasLoadedRef.current) {
         const message = apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' });
         setLoad({ status: 'error', message });
       }
-      // else: silently keep the previously-rendered profile.
     }
   }, [router, t]);
 
   // Fire on mount AND every time the screen regains focus (e.g. returning
-  // from /profile-edit). Keeps the home in sync with backend updates.
+  // from /profile-edit).
   useFocusEffect(
     useCallback(() => {
       void load_();
@@ -215,109 +164,77 @@ function TalentPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => v
     setRefreshing(false);
   }, [load_]);
 
-  if (load.status === 'loading')
+  const onEdit = () => router.push('/profile-edit' as never);
+
+  if (load.status !== 'ready') {
     return (
-      <ScreenShell>
-        <CenteredLoader theme={theme} />
-      </ScreenShell>
+      <TabStateShell title={t('profile.header.title')} onEdit={onEdit}>
+        {load.status === 'loading' ? (
+          <CenteredLoader color={theme.text.secondary} />
+        ) : (
+          <CenteredError
+            message={load.message}
+            onRetry={() => {
+              setLoad({ status: 'loading' });
+              void load_();
+            }}
+          />
+        )}
+      </TabStateShell>
     );
-  if (load.status === 'error')
-    return (
-      <ScreenShell>
-        <CenteredError
-          message={load.message}
-          onRetry={() => {
-            setLoad({ status: 'loading' });
-            void load_();
-          }}
-        />
-      </ScreenShell>
+  }
+
+  const profile = load.profile;
+  const onShare = () =>
+    // Slug URL when backfilled (on-set.app/p/{slug}); id URL otherwise. The
+    // caption sells the no-signup web page.
+    void shareTalentProfile(
+      `${t('share.talentMessage', {
+        name: isolate(profile.displayName),
+        url: buildTalentProfileUrl(profile.id, profile.slug),
+      })} — ${t('share.caption')}`,
     );
 
   return (
-    <View style={{ flex: 1 }}>
-      <TalentProfileView
-        profile={load.profile}
-        mode="owner"
-        // Phase 4: the server-driven completeness card inside
-        // TalentProfileView (missingItems) routes here — replaces the old
-        // client-side CompletenessHint that lived in this file.
-        onCompleteProfile={() => router.push('/profile-complete' as never)}
-        ownerSlot={
-          <>
-            <Button
-              label={t('profile.edit')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              onPress={() => router.push('/profile-edit' as never)}
+    <TalentProfileView
+      profile={profile}
+      mode="owner"
+      titleRow={<TitleRow title={t('profile.header.title')} onEdit={onEdit} />}
+      // The server-driven completeness row routes to the complete-profile hub.
+      onCompleteProfile={() => router.push('/profile-complete' as never)}
+      onTrustPress={() => router.push('/trust-checks' as never)}
+      ownerSlot={
+        // Sprint 10: the talent shares their own comp card.
+        IS_PUBLIC_PROFILE_WEB_LIVE ? (
+          <ListGroup>
+            <ListRow
+              title={t('share.ownProfileCta')}
+              chevron={false}
+              tone="accent"
+              accessibilityLabel={t('share.ownProfileA11y')}
+              onPress={onShare}
             />
-            {/* Sprint 10: owner shares their own comp card — the profile is
-                the talent's marketing asset, so the CTA sits right under
-                Edit in the owner slot. */}
-            {IS_PUBLIC_PROFILE_WEB_LIVE ? (
-              <Button
-                label={t('share.ownProfileCta', { defaultValue: 'Share my profile' })}
-                variant="secondary"
-                size="lg"
-                fullWidth
-                accessibilityLabel={t('share.ownProfileA11y', {
-                  defaultValue: 'Share your profile link',
-                })}
-                onPress={() =>
-                  // Slug URL when backfilled (on-set.app/p/{slug}); id URL
-                  // otherwise. The caption sells the no-signup web page.
-                  void shareTalentProfile(
-                    `${t('share.talentMessage', {
-                      defaultValue: 'Check out {{name}} on ON-SET: {{url}}',
-                      name: isolate(load.profile.displayName),
-                      url: buildTalentProfileUrl(load.profile.id, load.profile.slug),
-                    })} — ${t('share.caption', {
-                      defaultValue: 'opens without signing up',
-                    })}`,
-                  )
-                }
-              />
-            ) : null}
-          </>
-        }
-        footerSlot={
-          <Pressable
-            onPress={onSignOut}
-            hitSlop={12}
-            style={{ alignItems: 'center', paddingTop: space[3] }}
-          >
-            <Text variant="label" tone="tertiary">
-              {t('common.signOut')}
-            </Text>
-          </Pressable>
-        }
-        refreshing={refreshing}
-        onRefresh={() => void onRefresh()}
-      />
-      {/* Settings entry floats over the full-bleed hero — the talent
-          profile has no header bar to host it. */}
-      <SettingsButton floating />
-    </View>
+          </ListGroup>
+        ) : undefined
+      }
+      refreshing={refreshing}
+      onRefresh={() => void onRefresh()}
+    />
   );
 }
 
 // =============================================================================
-// Producer
+// Producer — R-25 Account
 // =============================================================================
-function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () => void }) {
+function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
   const router = useRouter();
   const [load, setLoad] = useState<ProducerLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
-  // Latest verification state — independent fetch so a verification API
-  // hiccup never blocks rendering the profile.
+  // Independent fetches that fall back to null: a verification, stats or
+  // plan hiccup never blocks rendering the account.
   const [latestVerification, setLatestVerification] = useState<VerificationView | null>(null);
-  // ON-SET Phase 9 — lifetime numbers and the plan preview. Both are
-  // independent fetches that fall back to null: neither is worth blocking
-  // the account screen over, and the tiles render an em dash rather than a
-  // zero while they are missing.
   const [stats, setStats] = useState<ProducerLifetimeStats | null>(null);
   const [plan, setPlan] = useState<ProducerPlanView | null>(null);
   const hasLoadedRef = useRef(false);
@@ -337,15 +254,13 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
       hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       if (!hasLoadedRef.current) {
         const message = apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' });
         setLoad({ status: 'error', message });
       }
-      // else: silently keep the previously-rendered profile.
     }
   }, [router, t]);
 
@@ -363,241 +278,152 @@ function ProducerPane({ lang, onSignOut }: { lang: 'en' | 'ar'; onSignOut: () =>
     setRefreshing(false);
   }, [load_]);
 
-  if (load.status === 'loading') return <CenteredLoader theme={theme} />;
-  if (load.status === 'error')
+  const onEdit = () => router.push('/producer-profile-edit' as never);
+  const title = t('profile.accountTitle');
+
+  if (load.status !== 'ready') {
     return (
-      <CenteredError
-        message={load.message}
-        onRetry={() => {
-          setLoad({ status: 'loading' });
-          void load_();
-        }}
-      />
+      <TabStateShell title={title} onEdit={onEdit}>
+        {load.status === 'loading' ? (
+          <CenteredLoader color={theme.text.secondary} />
+        ) : (
+          <CenteredError
+            message={load.message}
+            onRetry={() => {
+              setLoad({ status: 'loading' });
+              void load_();
+            }}
+          />
+        )}
+      </TabStateShell>
     );
+  }
+
+  const profile = load.profile;
 
   return (
-    <ScrollView
-      contentContainerStyle={{ paddingHorizontal: space[5], paddingBottom: space[16] }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />
-      }
-    >
-      <ProducerBody
-        profile={load.profile}
-        latestVerification={latestVerification}
-        stats={stats}
-        plan={plan}
-        lang={lang}
-        onLogoChanged={(updated) => setLoad({ status: 'ready', profile: updated })}
-        onEdit={() => router.push('/producer-profile-edit' as never)}
-        onVerify={() => router.push('/verify-producer' as never)}
-        onSignOut={onSignOut}
-      />
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: space[16],
+            gap: space[8],
+          }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
+          }
+        >
+          <View style={{ gap: space[4] }}>
+            <TitleRow title={title} onEdit={onEdit} />
+            <CompanyHeader profile={profile} lang={lang} />
+          </View>
+
+          <VerificationRow
+            verified={profile.verified}
+            latest={latestVerification}
+            onPress={() => router.push('/verify-producer' as never)}
+          />
+
+          {/* How talent see you, then the work that happened, then the plan. */}
+          <ProducerTrustCard profile={profile} lang={lang} />
+
+          <ListGroup>
+            <ListRow
+              title={t('profile.producer.viewAsTalent')}
+              subtitle={t('profile.producer.viewAsTalentSub')}
+              onPress={() =>
+                router.push({
+                  pathname: '/profiles/producer/[id]',
+                  params: { id: profile.id },
+                } as never)
+              }
+            />
+            {profile.website ? (
+              <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
+            ) : null}
+          </ListGroup>
+
+          <ProducerLifetimeTiles stats={stats} />
+          <ProducerPlanCard plan={plan} />
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
-function ProducerBody({
-  profile,
-  latestVerification,
-  stats,
-  plan,
-  lang,
-  onLogoChanged,
-  onEdit,
-  onVerify,
-  onSignOut,
-}: {
-  profile: ProducerOwnView;
-  latestVerification: VerificationView | null;
-  stats: ProducerLifetimeStats | null;
-  plan: ProducerPlanView | null;
-  lang: 'en' | 'ar';
-  onLogoChanged: (updated: ProducerOwnView) => void;
-  onEdit: () => void;
-  onVerify: () => void;
-  onSignOut: () => void;
-}) {
+/** Logo, company name with the verified check, one lead line. */
+function CompanyHeader({ profile, lang }: { profile: ProducerOwnView; lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
-  const [showDetails, setShowDetails] = useState(false);
+  const theme = useTheme(lang);
 
   const locationText = profile.city
     ? locationLabel(profile.city, profile.governorate, lang)
     : governorateLabel(profile.governorate, lang);
-
-  const meta = [
+  const lead = [
     t(`producerWizard.role.options.${profile.companyType}.title`),
     locationText,
-    // ON-SET Phase 9. Absent when the producer never said — "since —" reads
-    // worse than saying nothing.
-    profile.foundedYear !== null
-      ? t('profile.producer.foundedSince', { year: profile.foundedYear })
-      : null,
+    // Absent when the producer never said — "since —" reads worse than nothing.
+    profile.foundedYear !== null ? t('profile.producer.foundedSince', { year: profile.foundedYear }) : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
   return (
-    <Stack gap={6}>
-      <HeroBlock
-        name={profile.companyName}
-        meta={meta}
-        verified={profile.verified}
-        verifiedLabel={t('profile.verified')}
-      />
-
-      <ProducerLogoRow logoUrl={profile.logoUrl} onChanged={onLogoChanged} />
-
-      <VerificationCard
-        verified={profile.verified}
-        latest={latestVerification}
-        onPress={onVerify}
-      />
-
-      {/* ON-SET Phase 9 — work that happened, then what the platform
-          checked, then the plan preview. */}
-      <ProducerLifetimeTiles stats={stats} />
-      <ProducerTrustCard profile={profile} lang={lang} />
-      <ProducerPlanCard plan={plan} />
-
-      <Pressable onPress={() => setShowDetails((s) => !s)} hitSlop={4}>
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingVertical: space[2],
-          }}
-        >
-          <Text variant="label" tone="secondary" weight="600">
-            {showDetails ? t('profile.hideDetails') : t('profile.showDetails')}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={t('profile.producer.logo.empty')}
+        style={{
+          width: LOGO_SIZE,
+          height: LOGO_SIZE,
+          borderRadius: radius.md,
+          overflow: 'hidden',
+          backgroundColor: theme.chip,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {profile.logoUrl ? (
+          <Image
+            source={{ uri: profile.logoUrl }}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+        ) : (
+          <Text variant="title3" tone="secondary">
+            {pickInitials(profile.companyName)}
           </Text>
-          <Text variant="label" tone="accent" weight="600">
-            {showDetails ? '−' : '+'}
+        )}
+      </View>
+      <View style={{ flex: 1, gap: space[1] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <Text variant="title2" style={{ flexShrink: 1 }}>
+            {profile.companyName}
           </Text>
+          {profile.verified ? <VerifiedMark /> : null}
         </View>
-      </Pressable>
-
-      {showDetails ? (
-        <Surface padding={5} radiusKey="lg" variant="outlined">
-          <Stack gap={4}>
-            {profile.website ? (
-              <DetailRow label={t('profile.producer.website')} value={profile.website} />
-            ) : null}
-            <DetailRow
-              label={t('profile.producer.status')}
-              value={
-                profile.verified
-                  ? t('profile.producer.verifiedBody')
-                  : t('profile.producer.pendingBody')
-              }
-            />
-          </Stack>
-        </Surface>
-      ) : null}
-
-      <Button
-        label={t('profile.edit')}
-        variant="primary"
-        size="lg"
-        fullWidth
-        onPress={onEdit}
-      />
-
-      <Pressable onPress={onSignOut} hitSlop={12} style={{ alignItems: 'center', paddingTop: space[3] }}>
-        <Text variant="label" tone="tertiary">
-          {t('common.signOut')}
+        <Text variant="subhead" tone="secondary">
+          {lead}
         </Text>
-      </Pressable>
-    </Stack>
-  );
-}
-
-// =============================================================================
-// Hero block — shared by talent + producer.
-// One big avatar in saturated brass, display-type name, single meta line.
-// Verified tick inline (not a separate chip), so the hero stays uncluttered.
-// When `completeness` is provided (talent), the avatar is wrapped in a
-// progress ring — single iconic visual that makes "complete your profile"
-// a built-in part of identity rather than a separate dashboard card.
-// =============================================================================
-function HeroBlock({
-  name,
-  photoUrl,
-  meta,
-  verified,
-  verifiedLabel,
-  completeness,
-}: {
-  name: string;
-  /** Headshot URL — replaces the brass-initials disc when present. */
-  photoUrl?: string | null;
-  meta: string;
-  verified: boolean;
-  verifiedLabel: string;
-  completeness?: number;
-}) {
-  return (
-    <View style={{ alignItems: 'center', paddingTop: space[6], paddingBottom: space[2] }}>
-      {completeness !== undefined ? (
-        <CompletenessAvatar name={name} photoUrl={photoUrl} completeness={completeness} />
-      ) : (
-        <Avatar name={name} photoUrl={photoUrl} />
-      )}
-      <View style={{ height: space[5] }} />
-      <Text variant="display" tone="primary" align="center">
-        {name}
-      </Text>
-      <View style={{ height: space[2] }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <Text variant="body" tone="secondary" align="center">
-          {meta}
-        </Text>
-        {verified ? <VerifiedDot label={verifiedLabel} /> : null}
       </View>
     </View>
   );
 }
 
-// Avatar + CompletenessAvatar live in src/design/components/Avatar.tsx now
-// so profile-edit (and future cards) can reuse the same look. They accept
-// an optional photoUrl and render the headshot when present, falling back
-// to deep-ink initials over saturated brass when not.
-
-// Small inline theme.verified dot signaling verified status — fits next to
-// the meta line without adding a chip. Becomes high-leverage once producer
-// verification ships (see Sprint 2C).
-function VerifiedDot({ label }: { label: string }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <View
-        style={{
-          width: 8,
-          height: 8,
-          borderRadius: 4,
-          backgroundColor: theme.verified,
-        }}
-      />
-      <Text variant="caption" tone="secondary" weight="600">
-        {label}
-      </Text>
-    </View>
-  );
-}
-
 // =============================================================================
-// VerificationCard — producer-only trust state surface.
+// VerificationRow — producer trust state as ONE row, not a card.
 // -----------------------------------------------------------------------------
-// Renders one of four states based on the latest verification + the
-// profile.verified flag:
-//   - profile.verified true       → null (the verified dot already shows in HeroBlock)
-//   - latest === null             → "Verify your account" CTA
-//   - latest.status === 'PENDING' → "Pending review · {age}"
-//   - latest.status === 'REJECTED'→ "Try again" + reason
+//   - verified                    → nothing (the check beside the name says it)
+//   - latest === null             → "Verify your company" ›
+//   - latest.status === 'PENDING' → "Verification in review" (not actionable)
+//   - latest.status === 'REJECTED'→ "Verification needs a fix" + reason ›
 // Tap routes to /verify-producer.
 // =============================================================================
-function VerificationCard({
+function VerificationRow({
   verified,
   latest,
   onPress,
@@ -607,108 +433,73 @@ function VerificationCard({
   onPress: () => void;
 }) {
   const { t } = useTranslation();
-
   if (verified) return null;
 
-  // Pending: show status, not actionable (admin must act).
   if (latest?.status === 'PENDING') {
     return (
-      <Surface padding={4} radiusKey="md" variant="outlined">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <View style={{ flex: 1 }}>
-            <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
-              {t('verification.statusPendingLabel').toUpperCase()}
-            </Text>
-            <View style={{ height: 4 }} />
-            <Text variant="body" tone="primary" weight="600">
-              {t('verification.pending')}
-            </Text>
-          </View>
-        </View>
-      </Surface>
+      <ListGroup>
+        <ListRow
+          title={t('profile.producer.verifyPendingTitle')}
+          subtitle={t('verification.pending')}
+        />
+      </ListGroup>
     );
   }
 
-  // Rejected: show reason + retry CTA.
   if (latest?.status === 'REJECTED') {
     return (
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={t('verification.tryAgain')}
-      >
-        <Surface padding={4} radiusKey="md" variant="outlined">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="caption" tone="danger" weight="600" style={{ letterSpacing: 0.6 }}>
-                {t('verification.statusRejectedLabel').toUpperCase()}
-              </Text>
-              <View style={{ height: 4 }} />
-              <Text variant="body" tone="primary" weight="600">
-                {t('verification.tryAgain')}
-              </Text>
-              {latest.rejectionReason ? (
-                <Text variant="caption" tone="secondary" style={{ marginTop: space[1] }}>
-                  {latest.rejectionReason}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        </Surface>
-      </Pressable>
+      <ListGroup>
+        <ListRow
+          title={t('profile.producer.verifyRejectedTitle')}
+          subtitle={latest.rejectionReason ?? t('verification.tryAgain')}
+          tone="danger"
+          onPress={onPress}
+        />
+      </ListGroup>
     );
   }
 
-  // Default (no submission yet): primary CTA to verify.
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={t('verification.verifyCta')}
-    >
-      <Surface padding={4} radiusKey="md" variant="outlined">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <View style={{ flex: 1 }}>
-            <Text variant="caption" tone="accent" weight="600" style={{ letterSpacing: 0.6 }}>
-              {t('verification.statusUnverifiedLabel').toUpperCase()}
-            </Text>
-            <View style={{ height: 4 }} />
-            <Text variant="body" tone="primary" weight="600">
-              {t('verification.verifyCta')}
-            </Text>
-            <Text variant="caption" tone="secondary" style={{ marginTop: space[1] }}>
-              {t('verification.verifyHint')}
-            </Text>
-          </View>
+    <ListGroup>
+      <ListRow
+        title={t('profile.producer.verifyTitle')}
+        subtitle={t('verification.verifyHint')}
+        tone="accent"
+        onPress={onPress}
+      />
+    </ListGroup>
+  );
+}
+
+// =============================================================================
+// Loading / error states keep the tab root's title row.
+// =============================================================================
+function TabStateShell({
+  title,
+  onEdit,
+  children,
+}: {
+  title: string;
+  onEdit: () => void;
+  children: React.ReactNode;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
+          <TitleRow title={title} onEdit={onEdit} />
         </View>
-      </Surface>
-    </Pressable>
+        {children}
+      </SafeAreaView>
+    </View>
   );
 }
 
-// =============================================================================
-// Detail rows
-// =============================================================================
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <Stack gap={1}>
-      <Text variant="caption" tone="tertiary" weight="500" style={{ letterSpacing: 0.6 }}>
-        {label.toUpperCase()}
-      </Text>
-      <Text variant="body" tone="primary">
-        {value}
-      </Text>
-    </Stack>
-  );
-}
-
-// =============================================================================
-// Loaders / errors
-// =============================================================================
-function CenteredLoader({ theme }: { theme: { accent: string } }) {
+function CenteredLoader({ color }: { color: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <ActivityIndicator color={theme.accent} />
+      <ActivityIndicator color={color} />
     </View>
   );
 }
@@ -716,24 +507,16 @@ function CenteredLoader({ theme }: { theme: { accent: string } }) {
 function CenteredError({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: space[5],
-      }}
-    >
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
       <Stack gap={4} style={{ width: '100%', alignItems: 'center' }}>
-        <Text variant="h3" tone="primary" align="center">
+        <Text variant="headline" align="center">
           {t('profile.errors.title')}
         </Text>
-        <Text variant="body" tone="secondary" align="center">
+        <Text variant="callout" tone="secondary" align="center">
           {message}
         </Text>
-        <Button label={t('profile.errors.retry')} variant="primary" size="md" onPress={onRetry} />
+        <Button label={t('profile.errors.retry')} variant="secondary" size="md" onPress={onRetry} />
       </Stack>
     </View>
   );
 }
-

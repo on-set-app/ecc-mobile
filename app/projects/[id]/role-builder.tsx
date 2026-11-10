@@ -1,20 +1,20 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  Button,
   Chip,
   Input,
+  ListGroup,
+  ListRow,
+  SheetHeader,
   Segment,
   Stack,
   Text,
@@ -56,7 +56,8 @@ import {
 import { skillLabel } from '@/src/shared/taxonomy/skills';
 
 // =============================================================================
-// RoleBuilderForm — full-screen modal route. Two modes:
+// RoleBuilderForm — modal route (R-07). Native bar: Cancel leading, Add or
+// Save trailing; headline section titles; skills as list rows. Two modes:
 //   /projects/[id]/role-builder                      → create
 //   /projects/[id]/role-builder?roleId=<id>          → edit
 //
@@ -260,14 +261,6 @@ function RoleBuilderScreen() {
     },
     [],
   );
-
-  const removeSkill = useCallback((slot: RoleSkillSlot, skill: string) => {
-    setForm((prev) =>
-      slot === 'required'
-        ? { ...prev, requiredSkills: prev.requiredSkills.filter((s) => s !== skill) }
-        : { ...prev, preferredSkills: prev.preferredSkills.filter((s) => s !== skill) },
-    );
-  }, []);
 
   // ---------------------------------------------------------------------------
   // Submit
@@ -477,277 +470,211 @@ function RoleBuilderScreen() {
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
+  // Presented as a modal: form-sheet grammar in the native bar — Cancel
+  // leading, the verb trailing (Add for a new role, Save for an edit). No
+  // second save button at the bottom.
+  const onCancel = () => safeBack(router, '/(tabs)/projects');
+  const header = (
+    <SheetHeader
+      title={isEdit ? t('projects.role.modal.editTitle') : t('projects.role.modal.createTitle')}
+      leftAction={{ label: t('common.cancel'), onPress: onCancel }}
+      rightAction={{
+        label: isEdit ? t('projects.roleModal.save') : t('projects.roleModal.add'),
+        emphasized: true,
+        disabled: loading || submitting,
+        onPress: onSubmit,
+      }}
+    />
+  );
+
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        {header}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </View>
     );
   }
 
+  const skillsSummary = (skills: readonly string[]) =>
+    skills.length > 0
+      ? skills.map((s) => skillLabel(s, lang)).join(lang === 'ar' ? '، ' : ', ')
+      : t('projects.role.skills.none');
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      {/* Header sliver — modals don't show step counter, just title + cancel */}
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          paddingHorizontal: space[5],
-          paddingTop: space[3],
-          paddingBottom: space[3],
-        }}
-      >
-        {/* Cancel (not back) — abandons the role form, so the visible label
-            and the a11y label both say Cancel. */}
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)/projects')}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.cancel')}
-          </Text>
-        </Pressable>
-        <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-          {(isEdit
-            ? t('projects.role.modal.editTitle')
-            : t('projects.role.modal.createTitle')).toUpperCase()}
-        </Text>
-      </View>
+      {header}
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[4],
             paddingTop: space[2],
-            paddingBottom: space[10],
+            paddingBottom: space[12],
+            gap: space[8],
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <Stack gap={5}>
-            {/* SECTION 1 — basics ----------------------------------------- */}
-            <SectionHeader label={t('projects.role.section.basics')} />
+          {/* Basics ---------------------------------------------------- */}
+          <Stack gap={4}>
+            <SectionTitle label={t('projects.role.section.basics')} />
             {isLive ? (
-              <Text variant="caption" tone="tertiary">
+              <Text variant="footnote" tone="secondary">
                 {t('projects.role.liveEdit.note')}
               </Text>
             ) : null}
-            <Stack gap={3}>
-              <Input
-                label={t('projects.role.titleLabel')}
-                placeholder={t('projects.role.titlePlaceholder')}
-                value={form.title}
-                onChangeText={(v) => setField('title', v)}
-                maxLength={120}
-                error={fieldErrors.title}
+            <Input
+              label={t('projects.role.titleLabel')}
+              placeholder={t('projects.role.titlePlaceholder')}
+              value={form.title}
+              onChangeText={(v) => setField('title', v)}
+              maxLength={120}
+              error={fieldErrors.title}
+            />
+            <FieldBlock label={t('projects.role.categoryLabel')} error={fieldErrors.category}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                {TalentCategoryValues.map((c) => (
+                  <Chip
+                    key={c}
+                    label={t(`projects.role.categoryOptions.${c}`)}
+                    selected={form.category === c}
+                    onPress={() => setField('category', c)}
+                  />
+                ))}
+              </View>
+            </FieldBlock>
+            <Input
+              label={t('projects.role.headcountLabel')}
+              value={form.headcount}
+              onChangeText={(v) => setField('headcount', v.replace(/[^\d]/g, '').slice(0, 2))}
+              keyboardType="numeric"
+              helper={t('projects.role.headcountHelper')}
+              error={fieldErrors.headcount}
+            />
+          </Stack>
+
+          {/* Who ------------------------------------------------------- */}
+          <Stack gap={4}>
+            <SectionTitle label={t('projects.role.section.specs')} />
+            {/* Men or women: two views of one answer, so a segmented
+                control (pilot R-07). Unset until the producer picks. */}
+            <FieldBlock label={t('projects.role.genderLabel')} error={fieldErrors.gender}>
+              <Segment<RoleGender>
+                value={form.gender}
+                onChange={(g) => setField('gender', g)}
+                options={RoleGenderValues.map((g) => ({
+                  value: g,
+                  label: t(`projects.role.genderOptions.${g}`),
+                }))}
               />
+            </FieldBlock>
+            <FieldBlock label={t('projects.role.ageLabel')} helper={t('projects.role.ageHelper')}>
+              <Stack direction="row" gap={3}>
+                <View style={{ flex: 1 }}>
+                  <Input
+                    placeholder={t('projects.role.ageMinPlaceholder')}
+                    accessibilityLabel={`${t('projects.role.ageLabel')}: ${t('projects.role.ageMinPlaceholder')}`}
+                    value={form.ageMin}
+                    onChangeText={(v) => setField('ageMin', v.replace(/[^\d]/g, '').slice(0, 3))}
+                    keyboardType="numeric"
+                    error={fieldErrors.ageMin}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Input
+                    placeholder={t('projects.role.ageMaxPlaceholder')}
+                    accessibilityLabel={`${t('projects.role.ageLabel')}: ${t('projects.role.ageMaxPlaceholder')}`}
+                    value={form.ageMax}
+                    onChangeText={(v) => setField('ageMax', v.replace(/[^\d]/g, '').slice(0, 3))}
+                    keyboardType="numeric"
+                    error={fieldErrors.ageMax}
+                  />
+                </View>
+              </Stack>
+            </FieldBlock>
+          </Stack>
+
+          {/* Skills + dialects ----------------------------------------- */}
+          <Stack gap={4}>
+            <SectionTitle label={t('projects.role.section.skillsDialects')} />
+            {/* Skills are facts, not chips (HIG audit S14): one row per slot
+                with the chosen skills as its subtitle; the picker sheet does
+                the adding and removing. */}
+            <ListGroup footer={t('projects.role.skills.requiredHelper')}>
+              <ListRow
+                title={t('projects.role.skills.requiredLabel')}
+                subtitle={skillsSummary(form.requiredSkills)}
+                onPress={() => setOpenSlot('required')}
+                accessibilityHint={t('projects.role.skills.choose')}
+              />
+              <ListRow
+                title={t('projects.role.skills.preferredLabel')}
+                subtitle={skillsSummary(form.preferredSkills)}
+                onPress={() => setOpenSlot('preferred')}
+                accessibilityHint={t('projects.role.skills.choose')}
+              />
+            </ListGroup>
+            <ChecklistField<Dialect>
+              label={t('projects.role.dialectsLabel')}
+              helper={t('projects.role.dialectsHelper')}
+              options={DialectValues.map((d) => ({
+                value: d,
+                label: t(`projects.role.dialectOptions.${d}`),
+              }))}
+              selected={form.dialects}
+              onToggle={toggleDialect}
+              max={MAX_DIALECTS}
+            />
+          </Stack>
+
+          {/* Pay ------------------------------------------------------- */}
+          <Stack gap={4}>
+            <SectionTitle label={t('projects.role.section.pay')} />
+            <Segment<RolePayStatus>
+              value={form.payStatus}
+              onChange={(v) => {
+                setField('payStatus', v);
+                if (v !== 'PAID') setField('payAmountEgp', '');
+              }}
+              options={RolePayStatusValues.map((v) => ({
+                value: v,
+                label: t(`projects.role.payStatus.${v}`),
+              }))}
+            />
+            {form.payStatus === 'PAID' ? (
               <Input
-                label={t('projects.role.headcountLabel')}
-                value={form.headcount}
-                onChangeText={(v) => setField('headcount', v.replace(/[^\d]/g, '').slice(0, 2))}
+                label={t('projects.role.payAmountLabel')}
+                prefix={t('common.currencyEgp')}
+                value={form.payAmountEgp}
+                onChangeText={(v) => setField('payAmountEgp', v.replace(/[^\d]/g, '').slice(0, 8))}
                 keyboardType="numeric"
-                helper={t('projects.role.headcountHelper')}
-                error={fieldErrors.headcount}
+                helper={t('projects.role.payAmountHelper')}
+                error={fieldErrors.payAmountEgp}
               />
-            </Stack>
+            ) : null}
+          </Stack>
 
-            {/* SECTION 2 — specs ------------------------------------------ */}
-            <SectionHeader label={t('projects.role.section.specs')} />
-            <Stack gap={4}>
-              <Stack gap={2}>
-                <Text variant="label" tone="secondary">
-                  {t('projects.role.genderLabel')}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                  {RoleGenderValues.map((g) => (
-                    <Chip
-                      key={g}
-                      label={t(`projects.role.genderOptions.${g}`)}
-                      selected={form.gender === g}
-                      onPress={() => setField('gender', g)}
-                    />
-                  ))}
-                </View>
-                {fieldErrors.gender ? (
-                  <Text variant="caption" tone="danger">
-                    {fieldErrors.gender}
-                  </Text>
-                ) : null}
-              </Stack>
-
-              <Stack gap={2}>
-                <Text variant="label" tone="secondary">
-                  {t('projects.role.ageLabel')}
-                </Text>
-                <Stack direction="row" gap={3}>
-                  <View style={{ flex: 1 }}>
-                    <Input
-                      placeholder={t('projects.role.ageMinPlaceholder')}
-                      value={form.ageMin}
-                      onChangeText={(v) =>
-                        setField('ageMin', v.replace(/[^\d]/g, '').slice(0, 3))
-                      }
-                      keyboardType="numeric"
-                      error={fieldErrors.ageMin}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Input
-                      placeholder={t('projects.role.ageMaxPlaceholder')}
-                      value={form.ageMax}
-                      onChangeText={(v) =>
-                        setField('ageMax', v.replace(/[^\d]/g, '').slice(0, 3))
-                      }
-                      keyboardType="numeric"
-                      error={fieldErrors.ageMax}
-                    />
-                  </View>
-                </Stack>
-                <Text variant="caption" tone="tertiary">
-                  {t('projects.role.ageHelper')}
-                </Text>
-              </Stack>
-
-              <Stack gap={2}>
-                <Text variant="label" tone="secondary">
-                  {t('projects.role.categoryLabel')}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                  {TalentCategoryValues.map((c) => (
-                    <Chip
-                      key={c}
-                      label={t(`projects.role.categoryOptions.${c}`)}
-                      selected={form.category === c}
-                      onPress={() => setField('category', c)}
-                    />
-                  ))}
-                </View>
-                {fieldErrors.category ? (
-                  <Text variant="caption" tone="danger">
-                    {fieldErrors.category}
-                  </Text>
-                ) : null}
-              </Stack>
-            </Stack>
-
-            {/* SECTION 3 — skills + dialects ------------------------------- */}
-            <SectionHeader label={t('projects.role.section.skillsDialects')} />
-            <Stack gap={4}>
-              <SkillSlotField
-                label={t('projects.role.skills.requiredLabel')}
-                helper={t('projects.role.skills.requiredHelper')}
-                skills={form.requiredSkills}
-                lang={lang}
-                onEdit={() => setOpenSlot('required')}
-                onRemove={(s) => removeSkill('required', s)}
-                removeLabel={(skill) => t('projects.role.skills.removeA11y', { skill })}
-                editLabel={t('projects.role.skills.choose')}
-                emptyLabel={t('projects.role.skills.none')}
-              />
-
-              <SkillSlotField
-                label={t('projects.role.skills.preferredLabel')}
-                helper={t('projects.role.skills.preferredHelper')}
-                skills={form.preferredSkills}
-                lang={lang}
-                onEdit={() => setOpenSlot('preferred')}
-                onRemove={(s) => removeSkill('preferred', s)}
-                removeLabel={(skill) => t('projects.role.skills.removeA11y', { skill })}
-                editLabel={t('projects.role.skills.choose')}
-                emptyLabel={t('projects.role.skills.none')}
-              />
-
-              <ChecklistField<Dialect>
-                label={t('projects.role.dialectsLabel')}
-                helper={t('projects.role.dialectsHelper')}
-                options={DialectValues.map((d) => ({
-                  value: d,
-                  label: t(`projects.role.dialectOptions.${d}`),
-                }))}
-                selected={form.dialects}
-                onToggle={toggleDialect}
-                max={MAX_DIALECTS}
-              />
-            </Stack>
-
-            {/* SECTION 4 — pay ------------------------------------------- */}
-            <SectionHeader label={t('projects.role.section.pay')} />
-            <Stack gap={3}>
-              <Text variant="label" tone="secondary">
-                {t('projects.role.payStatusLabel')}
-              </Text>
-              <Segment<RolePayStatus>
-                value={form.payStatus}
-                onChange={(v) => {
-                  setField('payStatus', v);
-                  if (v !== 'PAID') setField('payAmountEgp', '');
-                }}
-                options={RolePayStatusValues.map((v) => ({
-                  value: v,
-                  label: t(`projects.role.payStatus.${v}`),
-                }))}
-              />
-              {form.payStatus === 'PAID' ? (
-                <Input
-                  label={t('projects.role.payAmountLabel')}
-                  prefix={t('common.currencyEgp')}
-                  value={form.payAmountEgp}
-                  onChangeText={(v) =>
-                    setField('payAmountEgp', v.replace(/[^\d]/g, '').slice(0, 8))
-                  }
-                  keyboardType="numeric"
-                  helper={t('projects.role.payAmountHelper')}
-                  error={fieldErrors.payAmountEgp}
-                />
-              ) : null}
-            </Stack>
-
-            {/* SECTION 5 — description ----------------------------------- */}
-            <SectionHeader label={t('projects.role.section.description')} />
-            <Stack gap={3}>
-              <Input
-                label={t('projects.role.descriptionLabel')}
-                placeholder={t('projects.role.descriptionPlaceholder')}
-                value={form.description}
-                onChangeText={(v) => setField('description', v.slice(0, 5000))}
-                multiline
-                style={{ minHeight: 100, paddingTop: space[3] }}
-                error={fieldErrors.description}
-              />
-            </Stack>
+          {/* Description ----------------------------------------------- */}
+          <Stack gap={4}>
+            <SectionTitle label={t('projects.role.section.description')} />
+            <Input
+              accessibilityLabel={t('projects.role.descriptionLabel')}
+              placeholder={t('projects.role.descriptionPlaceholder')}
+              value={form.description}
+              onChangeText={(v) => setField('description', v.slice(0, 5000))}
+              multiline
+              style={{ minHeight: 120 }}
+              error={fieldErrors.description}
+            />
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      <View
-        style={{
-          paddingHorizontal: space[5],
-          paddingBottom: space[6],
-          paddingTop: space[3],
-        }}
-      >
-        <Button
-          label={
-            isEdit
-              ? t('projects.role.modal.saveEdit')
-              : t('projects.role.modal.saveCreate')
-          }
-          variant="primary"
-          size="lg"
-          fullWidth
-          loading={submitting}
-          onPress={onSubmit}
-        />
-      </View>
-      </SafeAreaView>
 
       {/* Keyed on the slot so reopening always stages from the committed
           list — a Modal that keeps its state would hand the producer back
@@ -767,80 +694,43 @@ function RoleBuilderScreen() {
   );
 }
 
-// =============================================================================
-// One skill slot: the chips already chosen (each removable in place) plus the
-// button that opens the picker. Values a producer typed as free text before
-// the composer existed render here through skillLabel's fallback — they are
-// removable but not re-addable, which is the only way to keep them from
-// vanishing on the first edit of an old role.
-// =============================================================================
-function SkillSlotField({
-  label,
-  helper,
-  skills,
-  lang,
-  editLabel,
-  emptyLabel,
-  onEdit,
-  onRemove,
-  removeLabel,
-}: {
-  label: string;
-  helper: string;
-  skills: readonly string[];
-  lang: 'ar' | 'en';
-  editLabel: string;
-  emptyLabel: string;
-  onEdit: () => void;
-  onRemove: (skill: string) => void;
-  removeLabel: (skill: string) => string;
-}) {
+/** A section heading: headline, sentence case, no eyebrow (DESIGN.md). */
+function SectionTitle({ label }: { label: string }) {
   return (
-    <Stack gap={2}>
-      <Text variant="label" tone="secondary">
-        {label}
-      </Text>
-      {skills.length > 0 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {skills.map((s) => (
-            // onPress goes to the Chip itself: a Pressable wrapped around it
-            // never fired, because the Chip's own Pressable took the touch.
-            <Chip
-              key={s}
-              label={`${skillLabel(s, lang)}  ✕`}
-              selected
-              size="sm"
-              hitSlop={4}
-              onPress={() => onRemove(s)}
-              accessibilityLabel={removeLabel(skillLabel(s, lang))}
-            />
-          ))}
-        </View>
-      ) : (
-        <Text variant="caption" tone="tertiary">
-          {emptyLabel}
-        </Text>
-      )}
-      <View style={{ alignSelf: 'flex-start' }}>
-        <Button label={editLabel} variant="secondary" size="md" onPress={onEdit} />
-      </View>
-      <Text variant="caption" tone="tertiary">
-        {helper}
-      </Text>
-    </Stack>
+    <Text variant="headline" accessibilityRole="header">
+      {label}
+    </Text>
   );
 }
 
-function SectionHeader({ label }: { label: string }) {
+/** A non-text field (chips, segment, paired inputs) with Input's label anatomy. */
+function FieldBlock({
+  label,
+  helper,
+  error,
+  children,
+}: {
+  label: string;
+  helper?: string;
+  error?: string;
+  children: ReactNode;
+}) {
   return (
-    <Text
-      variant="caption"
-      tone="tertiary"
-      weight="600"
-      style={{ letterSpacing: 0.6 }}
-    >
-      {label.toUpperCase()}
-    </Text>
+    <View style={{ gap: 6 }}>
+      <Text variant="subhead" tone="secondary">
+        {label}
+      </Text>
+      {children}
+      {error ? (
+        <Text variant="footnote" tone="danger">
+          {error}
+        </Text>
+      ) : helper ? (
+        <Text variant="footnote" tone="secondary">
+          {helper}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 

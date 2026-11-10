@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Chip, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
 import type { SkillPick } from '@/src/shared/dto/talent';
 import { TALENT_SKILLS_DETAILED_MAX } from '@/src/shared/dto/talent';
 import {
@@ -29,14 +29,24 @@ import {
 // English strings are display-only via skillLabel/SKILL_LEVELS[scale].en.
 // Picking a leveled skill defaults to the FIRST canonical Arabic level.
 //
-// warn-flagged skills carry an amber triangle; tapping it opens a single
-// inline tooltip (funnel.skills.warnTip) — one open at a time.
+// ON-SET 2 (pilot A-04): one inset group, a headline row per group with the
+// picked count as plain text and a chevron, hairlines between groups. Ink
+// does the selecting (checkbox fill and level chips). warn-flagged skills
+// carry an info glyph; tapping it shows the safety note as a footnote under
+// the row — one open at a time — not a coloured box.
 // =============================================================================
 
 export interface SkillsAccordionProps {
   mode: 'adult' | 'kid';
   value: SkillPick[];
   onChange: (next: SkillPick[]) => void;
+  /** Rendered at the top of the accordion's own scroll (a screen title). */
+  header?: ReactNode;
+  /**
+   * The "Selected · n skills" line under the list. Off when the host screen
+   * already says the count (the funnel's footer).
+   */
+  showSummary?: boolean;
 }
 
 const CHECKBOX_SIZE = 22;
@@ -66,7 +76,13 @@ function visibleGroupsForMode(mode: 'adult' | 'kid'): VisibleGroup[] {
     .filter((group) => group.subs.length > 0);
 }
 
-export function SkillsAccordion({ mode, value, onChange }: SkillsAccordionProps) {
+export function SkillsAccordion({
+  mode,
+  value,
+  onChange,
+  header,
+  showSummary = true,
+}: SkillsAccordionProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -74,7 +90,7 @@ export function SkillsAccordion({ mode, value, onChange }: SkillsAccordionProps)
 
   const groups = useMemo(() => visibleGroupsForMode(mode), [mode]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  // Single-open warn tooltip, keyed by canonical skill value.
+  // Single-open warn note, keyed by canonical skill value.
   const [warnOpenFor, setWarnOpenFor] = useState<string | null>(null);
 
   const pickedBySkill = useMemo(() => {
@@ -136,143 +152,138 @@ export function SkillsAccordion({ mode, value, onChange }: SkillsAccordionProps)
     <View style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: space[5],
+          paddingHorizontal: space[4],
           paddingBottom: space[4],
-          gap: space[3],
+          gap: space[5],
         }}
       >
-        {groups.map((group) => {
-          const isOpen = expanded.has(group.id);
-          const count = countInGroup(group);
-          return (
-            <View
-              key={group.id}
-              style={{
-                borderRadius: radius.lg,
-                borderWidth: 1,
-                borderColor: theme.border,
-                backgroundColor: theme.surface,
-                overflow: 'hidden',
-              }}
-            >
-              {/* Group header: name, count pill, rotating chevron. The
-                  taxonomy's emoji icons are no longer drawn — emoji render
-                  differently on every platform and read as decoration, not
-                  as icons (QA 2026-11-02). */}
-              <Pressable
-                onPress={() => toggleGroup(group.id)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: isOpen }}
-                accessibilityLabel={group.name[lang]}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: space[3],
-                  paddingVertical: space[3],
-                  paddingHorizontal: space[4],
-                }}
-              >
-                <Text variant="h3" tone="primary" style={{ flex: 1 }}>
-                  {group.name[lang]}
-                </Text>
-                {count > 0 ? (
+        {header}
+        <View style={{ backgroundColor: theme.surface, borderRadius: radius.lg, overflow: 'hidden' }}>
+          {groups.map((group, groupIndex) => {
+            const isOpen = expanded.has(group.id);
+            const count = countInGroup(group);
+            return (
+              <Fragment key={group.id}>
+                {groupIndex > 0 ? (
                   <View
                     style={{
-                      minWidth: 24,
-                      paddingHorizontal: space[2],
-                      paddingVertical: 2,
-                      borderRadius: radius.pill,
-                      backgroundColor: theme.accentSoft,
-                      alignItems: 'center',
+                      height: StyleSheet.hairlineWidth,
+                      backgroundColor: theme.border,
+                      marginStart: space[4],
                     }}
-                  >
-                    <Text variant="caption" weight="700" compact style={{ color: theme.accent }}>
+                  />
+                ) : null}
+                {/* Group header: name, picked count as text, chevron. The
+                    taxonomy's emoji icons are not drawn — emoji render
+                    differently on every platform and read as decoration. */}
+                <Pressable
+                  onPress={() => toggleGroup(group.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isOpen }}
+                  accessibilityLabel={
+                    count > 0
+                      ? `${group.name[lang]}, ${t('funnel.skills.count', { count })}`
+                      : group.name[lang]
+                  }
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space[3],
+                    minHeight: size.row,
+                    paddingVertical: space[3],
+                    paddingHorizontal: space[4],
+                    backgroundColor: pressed ? theme.pressedFill : 'transparent',
+                  })}
+                >
+                  <Text variant="headline" style={{ flex: 1 }}>
+                    {group.name[lang]}
+                  </Text>
+                  {count > 0 ? (
+                    <Text variant="footnote" tone="secondary" tabular>
                       {count}
                     </Text>
+                  ) : null}
+                  <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}>
+                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+                      <Path
+                        d="M6 9 L12 15 L18 9"
+                        stroke={theme.text.tertiary}
+                        strokeWidth={2.2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </Svg>
+                  </View>
+                </Pressable>
+
+                {isOpen ? (
+                  <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
+                    {group.subs.map((sub, subIndex) => (
+                      <View key={sub.title?.en ?? `sub-${subIndex}`}>
+                        {sub.title ? (
+                          <Text
+                            variant="footnote"
+                            tone="secondary"
+                            style={{ marginTop: space[2], marginBottom: space[1] }}
+                          >
+                            {sub.title[lang]}
+                          </Text>
+                        ) : null}
+                        {sub.items.map((item) => {
+                          const pick = pickedBySkill.get(item.value);
+                          return (
+                            <SkillRow
+                              key={item.value}
+                              label={skillLabel(item.value, lang)}
+                              picked={pick !== undefined}
+                              level={pick?.level}
+                              scale={sub.levels}
+                              warn={item.warn === true}
+                              warnOpen={warnOpenFor === item.value}
+                              lang={lang}
+                              warnTip={t('funnel.skills.warnTip')}
+                              onToggle={() => toggleSkill(item.value, sub)}
+                              onLevel={(level) => setLevel(item.value, level)}
+                              onWarnPress={() =>
+                                setWarnOpenFor((prev) => (prev === item.value ? null : item.value))
+                              }
+                            />
+                          );
+                        })}
+                      </View>
+                    ))}
                   </View>
                 ) : null}
-                <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}>
-                  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                    <Path
-                      d="M6 9 L12 15 L18 9"
-                      stroke={theme.text.tertiary}
-                      strokeWidth={2.2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Svg>
-                </View>
-              </Pressable>
-
-              {isOpen ? (
-                <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
-                  {group.subs.map((sub, subIndex) => (
-                    <View key={sub.title?.en ?? `sub-${subIndex}`}>
-                      {sub.title ? (
-                        <Text
-                          variant="label"
-                          tone="tertiary"
-                          style={{ marginTop: space[2], marginBottom: space[1] }}
-                        >
-                          {sub.title[lang]}
-                        </Text>
-                      ) : null}
-                      {sub.items.map((item) => {
-                        const pick = pickedBySkill.get(item.value);
-                        return (
-                          <SkillRow
-                            key={item.value}
-                            label={skillLabel(item.value, lang)}
-                            picked={pick !== undefined}
-                            level={pick?.level}
-                            scale={sub.levels}
-                            warn={item.warn === true}
-                            warnOpen={warnOpenFor === item.value}
-                            lang={lang}
-                            warnTip={t('funnel.skills.warnTip')}
-                            onToggle={() => toggleSkill(item.value, sub)}
-                            onLevel={(level) => setLevel(item.value, level)}
-                            onWarnPress={() =>
-                              setWarnOpenFor((prev) => (prev === item.value ? null : item.value))
-                            }
-                          />
-                        );
-                      })}
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </View>
-          );
-        })}
+              </Fragment>
+            );
+          })}
+        </View>
       </ScrollView>
 
-      {/* Sticky summary bar — pinned below the scroll area. */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: space[5],
-          paddingVertical: space[3],
-          borderTopWidth: 1,
-          borderTopColor: theme.border,
-          backgroundColor: theme.surface,
-        }}
-      >
-        <Text variant="label" tone="secondary">
-          {t('funnel.skills.selected')}
-        </Text>
-        <Text variant="label" weight="700" style={{ color: theme.accent }}>
-          {t('funnel.skills.count', { count: value.length })}
-        </Text>
-      </View>
+      {showSummary ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: space[4],
+            paddingVertical: space[2],
+          }}
+        >
+          <Text variant="footnote" tone="secondary">
+            {t('funnel.skills.selected')}
+          </Text>
+          <Text variant="footnote" tone="secondary" tabular accessibilityLiveRegion="polite">
+            {t('funnel.skills.count', { count: value.length })}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 // =============================================================================
-// One skill row: checkbox + label (+ warn triangle) and, when picked on a
+// One skill row: checkbox + label (+ info glyph) and, when picked on a
 // leveled subgroup, an inline level chip row. Localized level labels are
 // display-only — the STORED value is always the canonical Arabic string.
 // =============================================================================
@@ -304,8 +315,8 @@ function SkillRow({
   const theme = useTheme(lang);
 
   return (
-    <View style={{ paddingVertical: space[1] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
         <Pressable
           onPress={onToggle}
           accessibilityRole="checkbox"
@@ -317,7 +328,7 @@ function SkillRow({
             alignItems: 'center',
             gap: space[3],
             flex: 1,
-            paddingVertical: space[2],
+            minHeight: MIN_TOUCH_TARGET,
           }}
         >
           <View
@@ -326,8 +337,8 @@ function SkillRow({
               height: CHECKBOX_SIZE,
               borderRadius: radius.xs,
               borderWidth: picked ? 0 : 1.5,
-              borderColor: theme.border,
-              backgroundColor: picked ? theme.accent : 'transparent',
+              borderColor: theme.borderControl,
+              backgroundColor: picked ? theme.text.primary : 'transparent',
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -336,7 +347,7 @@ function SkillRow({
               <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
                 <Path
                   d="M4 12.5 L9.5 18 L20 6.5"
-                  stroke={theme.accentContrast}
+                  stroke={theme.bg}
                   strokeWidth={3}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -344,7 +355,7 @@ function SkillRow({
               </Svg>
             ) : null}
           </View>
-          <Text variant="body" tone={picked ? 'primary' : 'secondary'} style={{ flex: 1 }}>
+          <Text variant="callout" style={{ flex: 1 }}>
             {label}
           </Text>
         </Pressable>
@@ -352,48 +363,44 @@ function SkillRow({
         {warn ? (
           <Pressable
             onPress={onWarnPress}
-            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={warnTip}
+            accessibilityState={{ expanded: warnOpen }}
+            style={{
+              width: MIN_TOUCH_TARGET,
+              height: MIN_TOUCH_TARGET,
+              marginEnd: -space[3],
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M12 3 L22 20 L2 20 Z"
-                stroke={theme.warning}
-                strokeWidth={1.8}
-                strokeLinejoin="round"
-                fill="none"
-              />
-              <Path d="M12 10 V15" stroke={theme.warning} strokeWidth={1.8} strokeLinecap="round" />
-              <Path d="M12 17.4 V17.5" stroke={theme.warning} strokeWidth={2.4} strokeLinecap="round" />
+              <Circle cx={12} cy={12} r={9} stroke={theme.text.secondary} strokeWidth={1.8} />
+              <Path d="M12 11 V16.5" stroke={theme.text.secondary} strokeWidth={1.8} strokeLinecap="round" />
+              <Path d="M12 7.6 V7.7" stroke={theme.text.secondary} strokeWidth={2.4} strokeLinecap="round" />
             </Svg>
           </Pressable>
         ) : null}
       </View>
 
       {warn && warnOpen ? (
-        <View
-          style={{
-            backgroundColor: theme.warningSoft,
-            borderRadius: radius.sm,
-            paddingVertical: space[2],
-            paddingHorizontal: space[3],
-            marginBottom: space[1],
-          }}
+        <Text
+          variant="footnote"
+          tone="secondary"
+          style={{ paddingStart: CHECKBOX_SIZE + space[3], marginBottom: space[2] }}
         >
-          <Text variant="caption" style={{ color: theme.warningInk }}>
-            {warnTip}
-          </Text>
-        </View>
+          {warnTip}
+        </Text>
       ) : null}
 
       {picked && scale ? (
         <View
           style={{
             flexDirection: 'row',
+            flexWrap: 'wrap',
             gap: space[2],
             paddingStart: CHECKBOX_SIZE + space[3],
-            paddingBottom: space[1],
+            paddingBottom: space[2],
           }}
         >
           {SKILL_LEVELS[scale].ar.map((canonical, index) => (
