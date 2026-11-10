@@ -9,6 +9,7 @@ import { Roles, type UserRole } from '../shared/enums';
 import { clearSyncedLocale } from '../lib/locale-preference';
 import { clearFunnel } from './funnel';
 import { clearPrelaunchRole } from './prelaunchRole';
+import { parseStoredPair } from './stored-pair';
 
 const TOKEN_KEY = 'ecc.session.v1';
 const ONBOARDED_KEY = 'ecc.onboarded.v1';
@@ -50,15 +51,15 @@ export async function hydrateSession(): Promise<void> {
   ]);
   const onboarded = rawOnboarded === '1';
   if (rawPair) {
-    try {
-      const pair = JSON.parse(rawPair) as TokenPair;
+    const pair = parseStoredPair(rawPair);
+    if (pair) {
       state = { status: 'signed-in', pair, onboarded: true, profileStatus: 'loading' };
       emit();
       void probeProfile();
       return;
-    } catch {
-      await AsyncStorage.removeItem(TOKEN_KEY);
     }
+    // Unreadable (corrupt, or not a session at all): start signed out.
+    await AsyncStorage.removeItem(TOKEN_KEY);
   }
   state = { status: 'signed-out', onboarded };
   emit();
@@ -160,14 +161,37 @@ async function probeProfile(): Promise<void> {
     return;
   }
   try {
-    await apiRequest(path);
+    await withTimeout(apiRequest(path), PROFILE_PROBE_TIMEOUT_MS);
     updateProfileStatus('present');
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
       updateProfileStatus('missing');
       return;
     }
+    // No answer (offline, server down, slow network): don't hold the start
+    // screen blank forever. Carry on as if the profile exists; Home reads
+    // the profile itself and sends a talent without one to onboarding.
+    updateProfileStatus('present');
   }
+}
+
+/** How long app start waits for the profile check before moving on. */
+const PROFILE_PROBE_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
 }
 
 function profileProbePath(role: UserRole): string | null {

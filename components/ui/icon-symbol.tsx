@@ -32,6 +32,8 @@ const MAPPING = {
   'calendar.badge.checkmark': 'event-available',
   // Talent Search sprint: producer Discover tab
   'magnifyingglass': 'search',
+  // ON-SET 2: the search field's clear button.
+  'xmark.circle.fill': 'cancel',
   // ON-SET Phase 8: the talent Home tab and the availability calendar.
   'house': 'home',
   'calendar': 'calendar-today',

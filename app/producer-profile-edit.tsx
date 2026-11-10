@@ -13,9 +13,8 @@ import {
 import {
   Button,
   Chip,
-  HeaderTextButton,
   Input,
-  NativeHeader,
+  SheetHeader,
   OptionRow,
   Stack,
   Text,
@@ -29,6 +28,8 @@ import { cityLabel, governorateLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { signOutToWelcome } from '@/src/lib/sign-out';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import type { ProducerOwnView } from '@/src/shared/dto/producer';
 import { UpdateProducerProfileInput } from '@/src/shared/dto/producer';
 import {
@@ -43,7 +44,6 @@ import {
 } from '@/src/shared/taxonomy/egypt';
 import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
 import { FieldLabel } from '@/src/screens/profile-edit/EditSection';
-import { clearSession } from '@/src/store/session';
 
 // =============================================================================
 // Edit company profile (R-26) — a form sheet: Cancel leading, Save trailing
@@ -80,7 +80,7 @@ function fromProfile(p: ProducerOwnView): FormState {
   };
 }
 
-export default function ProducerProfileEditScreen() {
+function ProducerProfileEditScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -109,8 +109,7 @@ export default function ProducerProfileEditScreen() {
       .catch(async (err: unknown) => {
         if (!active) return;
         if (err instanceof ApiError && err.status === 401) {
-          await clearSession();
-          router.replace('/welcome');
+          await signOutToWelcome(router);
           return;
         }
         setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
@@ -169,8 +168,7 @@ export default function ProducerProfileEditScreen() {
       safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       toast.showServerError(
@@ -181,14 +179,12 @@ export default function ProducerProfileEditScreen() {
     }
   };
 
-  const cancelButton = () => (
-    <HeaderTextButton label={t('common.cancel')} onPress={() => safeBack(router, '/(tabs)')} />
-  );
+  const cancelAction = { label: t('common.cancel'), onPress: () => safeBack(router, '/(tabs)') };
 
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
+        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -199,7 +195,7 @@ export default function ProducerProfileEditScreen() {
   if (loadError || !form) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
+        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="headline" align="center">
@@ -223,17 +219,15 @@ export default function ProducerProfileEditScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Save stays tappable while not saving — onSave surfaces the reasons. */}
-      <NativeHeader
+      <SheetHeader
         title={t('profile.editTitle')}
-        left={cancelButton}
-        right={() => (
-          <HeaderTextButton
-            label={t('profile.saveShort')}
-            emphasized
-            disabled={saving}
-            onPress={() => void onSave()}
-          />
-        )}
+        leftAction={cancelAction}
+        rightAction={{
+          label: t('profile.saveShort'),
+          emphasized: true,
+          disabled: saving,
+          onPress: () => void onSave(),
+        }}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -385,3 +379,5 @@ function CityChips({
 const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });
+
+export default withProducerRoute(ProducerProfileEditScreen);

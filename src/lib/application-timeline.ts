@@ -11,7 +11,9 @@ import {
 // Application timeline (pilot T-11) — pure, so the honesty rules are tested.
 // -----------------------------------------------------------------------------
 // The talent sees only stages the data can prove:
-//   - "Seen" is never shown: the API has no viewedAt.
+//   - "Seen" appears only once the producer has looked (producerSeenAt),
+//     with that time. Never as an upcoming step: "not seen yet" is noise,
+//     and an older server that sends no time must not read as unseen.
 //   - A tape step appears only when a tape was actually requested.
 //   - Future steps are "upcoming" (drawn inactive) and carry no date.
 //   - A step carries a date only when a timestamp exists for it.
@@ -21,6 +23,7 @@ import {
 
 export const TIMELINE_STEPS = {
   SENT: 'sent',
+  SEEN: 'seen',
   SHORTLISTED: 'shortlisted',
   TAPE_REQUESTED: 'tapeRequested',
   TAPE_SENT: 'tapeSent',
@@ -58,6 +61,8 @@ export interface TimelineTape {
 export interface TimelineInput {
   readonly status: ApplicationStatus;
   readonly createdAt: string;
+  /** When the producer first looked; null/absent when not (or not known). */
+  readonly seenAt?: string | null;
   /** The newest tape request on this application, if any. */
   readonly tape: TimelineTape | null;
   /** Status of the application's active booking, if one was issued. */
@@ -95,18 +100,22 @@ function liveTape(tape: TimelineTape | null): TimelineTape | null {
 export function buildApplicationTimeline(input: TimelineInput): Timeline {
   const { status, createdAt, booking } = input;
   const tape = liveTape(input.tape);
+  const seenAt = input.seenAt ?? null;
   const sent: TimelineStep = { key: TIMELINE_STEPS.SENT, state: 'done', at: createdAt };
+  const opened: TimelineStep[] = seenAt
+    ? [sent, { key: TIMELINE_STEPS.SEEN, state: 'done', at: seenAt }]
+    : [sent];
 
   if (status === ApplicationStatuses.REJECTED) {
     return {
-      steps: [sent, { key: TIMELINE_STEPS.NOT_THIS_TIME, state: 'current', at: null }],
+      steps: [...opened, { key: TIMELINE_STEPS.NOT_THIS_TIME, state: 'current', at: null }],
       next: null,
       canWithdraw: false,
     };
   }
   if (status === ApplicationStatuses.WITHDRAWN) {
     return {
-      steps: [sent, { key: TIMELINE_STEPS.WITHDRAWN, state: 'current', at: null }],
+      steps: [...opened, { key: TIMELINE_STEPS.WITHDRAWN, state: 'current', at: null }],
       next: null,
       canWithdraw: false,
     };
@@ -118,6 +127,7 @@ export function buildApplicationTimeline(input: TimelineInput): Timeline {
 
   const canonical: { key: TimelineStepKey; done: boolean; at: string | null }[] = [
     { key: TIMELINE_STEPS.SENT, done: true, at: createdAt },
+    ...(seenAt ? [{ key: TIMELINE_STEPS.SEEN, done: true, at: seenAt }] : []),
     { key: TIMELINE_STEPS.SHORTLISTED, done: shortlisted, at: null },
     ...(tape ? [{ key: TIMELINE_STEPS.TAPE_REQUESTED, done: true, at: tape.createdAt }] : []),
     ...(tape?.status === TapeRequestStatuses.Submitted

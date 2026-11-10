@@ -4,10 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import {
-  HeaderTextButton,
   ListGroup,
   ListRow,
-  NativeHeader,
+  SheetHeader,
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -81,11 +80,9 @@ function TrustChecksScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Present as a sheet even when the root stack has no entry for it. */}
       <RouterStack.Screen options={{ presentation: 'modal' }} />
-      <NativeHeader
+      <SheetHeader
         title={t('profile.trustChecks.title')}
-        hideBack
-        left={() => null}
-        right={() => <HeaderTextButton label={t('common.done')} emphasized onPress={close} />}
+        rightAction={{ label: t('common.done'), emphasized: true, onPress: close }}
       />
       {load.status === 'loading' ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

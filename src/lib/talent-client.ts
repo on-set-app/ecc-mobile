@@ -54,6 +54,7 @@ export function searchTalent(
   if (query.ageMax !== undefined) search.set('ageMax', String(query.ageMax));
   if (query.openToTravel !== undefined)
     search.set('openToTravel', String(query.openToTravel));
+  if (query.q) search.set('q', query.q);
   if (query.cursor) search.set('cursor', query.cursor);
   search.set('limit', String(query.limit ?? 20));
   // Backend route: GET /v1/talents (PRODUCER-gated, query-string only).

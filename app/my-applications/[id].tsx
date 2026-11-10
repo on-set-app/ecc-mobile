@@ -46,11 +46,12 @@ import type { BookingStatus } from '@/src/shared/enums';
 // -----------------------------------------------------------------------------
 // Lead line (role; project · shoot dates) with the ONE status Tag at the
 // top trailing edge, a sentence saying what it means, then the honest
-// timeline (src/lib/application-timeline.ts: no "Seen" — the API has no
-// viewedAt; a tape step only when a tape was asked for; future steps
+// timeline (src/lib/application-timeline.ts: "Seen" only once the producer
+// has looked; a tape step only when a tape was asked for; future steps
 // inactive and undated). The next step, when there is one, is the single
 // primary action in the bottom bar: the tape request, the offer, or the
-// booking. Withdraw sits in the list below, only while the API allows it
+// booking. Below: the chat with the producer (it exists from the
+// shortlist on), the role, and Withdraw while the API allows it
 // (SUBMITTED / SHORTLISTED — never once booked).
 //
 // The API has no talent-side GET /applications/:id, so the application is
@@ -163,6 +164,7 @@ function MyApplicationScreen() {
   const timeline = buildApplicationTimeline({
     status: app.status,
     createdAt: app.createdAt,
+    seenAt: app.producerSeenAt ?? null,
     tape: tape ? { status: tape.status, createdAt: tape.createdAt, submittedAt: tape.submittedAt } : null,
     booking,
   });
@@ -176,6 +178,8 @@ function MyApplicationScreen() {
 
   const lineFor = (key: TimelineStepKey): string => {
     switch (key) {
+      case TIMELINE_STEPS.SEEN:
+        return t('myApplication.line.seen');
       case TIMELINE_STEPS.SHORTLISTED:
         return t('myApplication.line.shortlisted');
       case TIMELINE_STEPS.TAPE_REQUESTED:
@@ -288,6 +292,14 @@ function MyApplicationScreen() {
           ) : null}
 
           <ListGroup>
+            {app.threadId ? (
+              <ListRow
+                title={t('myApplication.messageProducer')}
+                onPress={() =>
+                  router.push({ pathname: '/threads/[id]', params: { id: app.threadId as string } } as never)
+                }
+              />
+            ) : null}
             {role ? (
               <ListRow
                 title={t('myApplication.viewRole')}

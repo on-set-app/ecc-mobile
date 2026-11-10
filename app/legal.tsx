@@ -9,10 +9,9 @@ import {
 } from 'react-native';
 
 import {
-  HeaderTextButton,
   ListGroup,
   ListRow,
-  NativeHeader,
+  SheetHeader,
   Segment,
   Text,
 } from '@/src/design/components';
@@ -122,13 +121,9 @@ export default function LegalScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Presented as a modal and read-only: the native bar with Done only
           (modal grammar), no Back and no hand-drawn header row. */}
-      <NativeHeader
+      <SheetHeader
         title={t('legal.label')}
-        hideBack
-        // An empty leading item: the JS stack (web) still draws its back
-        // arrow when only hideBack is set.
-        left={() => null}
-        right={() => <HeaderTextButton label={t('common.done')} emphasized onPress={onBack} />}
+        rightAction={{ label: t('common.done'), emphasized: true, onPress: onBack }}
       />
       <ScrollView
         ref={scrollRef}

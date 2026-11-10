@@ -135,6 +135,11 @@ export const ApplicationView = z.object({
   // ON-SET Phase 9 — null on the talent's own view and on the bare write
   // response.
   skillMatch: ApplicationSkillMatch.nullable(),
+  // When the producer first looked at the application; shown to the talent
+  // as "Seen". Optional: servers before 2026-11-09 don't send it.
+  producerSeenAt: z.string().datetime().nullish(),
+  // The chat opened on shortlist; null until then. Optional like above.
+  threadId: z.string().nullish(),
 });
 export type ApplicationView = z.infer<typeof ApplicationView>;
 

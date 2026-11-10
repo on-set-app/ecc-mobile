@@ -13,7 +13,6 @@ import {
 import {
   Button,
   Chip,
-  HeaderTextButton,
   Input,
   NativeHeader,
   ProgressBar,
@@ -30,6 +29,7 @@ import { safeBack } from '@/src/lib/safe-back';
 import { redactedFields } from '@/src/lib/redaction-notice';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import {
@@ -53,7 +53,6 @@ import {
   type FearChip,
   type LookChangeChip,
 } from '@/src/shared/taxonomy/attributes';
-import { clearSession } from '@/src/store/session';
 
 import {
   EnumChipRow,
@@ -135,8 +134,7 @@ export function ProfileCompleteScreen() {
       .catch(async (err: unknown) => {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
-          await clearSession();
-          router.replace('/welcome');
+          await signOutToWelcome(router);
           return;
         }
         setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
@@ -270,8 +268,7 @@ export function ProfileCompleteScreen() {
       safeBack(router, '/');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.save' }));
@@ -323,14 +320,12 @@ export function ProfileCompleteScreen() {
           text, not a filled button in the bar). */}
       <NativeHeader
         title={t('hub.title', { defaultValue: 'Complete your profile' })}
-        right={() => (
-          <HeaderTextButton
-            label={t('hub.save', { defaultValue: 'Save' })}
-            emphasized
-            disabled={saving}
-            onPress={() => void onSave()}
-          />
-        )}
+        rightAction={{
+          label: t('hub.save', { defaultValue: 'Save' }),
+          emphasized: true,
+          disabled: saving,
+          onPress: () => void onSave(),
+        }}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

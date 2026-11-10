@@ -25,6 +25,8 @@ export function useStepLabel(): (key: TimelineStepKey) => string {
     switch (key) {
       case TIMELINE_STEPS.SENT:
         return t('applications.status.SUBMITTED');
+      case TIMELINE_STEPS.SEEN:
+        return t('myApplication.steps.seen');
       case TIMELINE_STEPS.SHORTLISTED:
         return t('applications.status.SHORTLISTED');
       case TIMELINE_STEPS.BOOKED:

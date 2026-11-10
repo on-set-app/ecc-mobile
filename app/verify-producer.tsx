@@ -11,11 +11,10 @@ import {
 
 import {
   Button,
-  HeaderTextButton,
   Input,
   ListGroup,
   ListRow,
-  NativeHeader,
+  SheetHeader,
   OptionRow,
   Stack,
   Text,
@@ -33,6 +32,7 @@ import {
   VerificationDocTooLargeError,
 } from '@/src/lib/verification-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import { DocumentCapture } from '@/src/screens/verification/DocumentCapture';
 import { CreateVerificationInput } from '@/src/shared/dto/verification';
 import {
@@ -62,7 +62,7 @@ import {
 
 const NOTE_MAX = 500;
 
-export default function VerifyProducerScreen() {
+function VerifyProducerScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -151,12 +151,9 @@ export default function VerifyProducerScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Cancel (not back) — abandons the verification form. */}
-      <NativeHeader
+      <SheetHeader
         title={t('verifyProducer.headerTitle')}
-        left={() => (
-          <HeaderTextButton label={t('common.cancel')} onPress={() => safeBack(router, '/(tabs)')} />
-        )}
-        gestureEnabled={!submitting}
+        leftAction={{ label: t('common.cancel'), onPress: () => safeBack(router, '/(tabs)') }}
       />
 
       {pending === 'checking' ? (
@@ -278,3 +275,5 @@ export default function VerifyProducerScreen() {
     </View>
   );
 }
+
+export default withProducerRoute(VerifyProducerScreen);

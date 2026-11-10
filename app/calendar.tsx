@@ -6,7 +6,6 @@ import Svg, { Path } from 'react-native-svg';
 
 import {
   Button,
-  HeaderTextButton,
   ListGroup,
   ListRow,
   NativeHeader,
@@ -317,15 +316,10 @@ function CalendarBody() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <NativeHeader
         title={t('schedule.title')}
-        right={
+        rightAction={
           anchor === thisMonth
             ? undefined
-            : () => (
-                <HeaderTextButton
-                  label={t('home.when.today')}
-                  onPress={() => setAnchor(thisMonth)}
-                />
-              )
+            : { label: t('home.when.today'), onPress: () => setAnchor(thisMonth) }
         }
       />
       <ScrollView

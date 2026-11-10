@@ -1,30 +1,45 @@
 import { Stack as RouterStack } from 'expo-router';
 import type { ReactNode } from 'react';
 
+import { HeaderTextButton } from './HeaderTextButton';
+
 // =============================================================================
-// NativeHeader — opt a pushed screen into the platform navigation bar.
+// NativeHeader — opt a PUSHED screen into the platform navigation bar.
 // -----------------------------------------------------------------------------
 // DESIGN.md: the platform owns the navigation bar; it is configured, never
 // redrawn. Render this once at the top of a pushed screen's JSX:
 //
-//   <NativeHeader title={t('settings.title')} right={<HeaderTextButton … />} />
+//   <NativeHeader title={t('settings.title')} rightAction={{ label: t('common.done'), onPress }} />
 //
 // The root stack (app/_layout.tsx) styles every native header: canvas
 // background, no hairline, ink chevron (Back on the leading side with the
-// edge swipe), Plex 17 semibold title. The title says where you are, so the
-// screen does not repeat it as a big heading in its content.
+// edge swipe), Plex 17 semibold title.
 //
-// Tab roots do not use this: they sit in the tab navigator and show their
-// large title in content (see the tab screens).
+// Never in a modal route: those use SheetHeader (see its note — switching
+// the native header on inside a modal froze the screen on iPhone).
+// Tab roots do not use this either; they show their large title in content.
 // =============================================================================
+
+export interface HeaderAction {
+  label: string;
+  onPress: () => void;
+  /** The confirming verb (Save, Send, Done). */
+  emphasized?: boolean;
+  disabled?: boolean;
+  tone?: 'primary' | 'danger';
+}
 
 interface NativeHeaderProps {
   title?: string;
-  /** Trailing bar items: plain text or a glyph, never a filled button. */
+  /** Leading text action replacing Back. */
+  leftAction?: HeaderAction;
+  /** Trailing text action (Done, Read all, Today). */
+  rightAction?: HeaderAction;
+  /** Trailing custom item: a glyph or a menu, never a filled button. */
   right?: () => ReactNode;
-  /** Leading bar item replacing Back (a form sheet's Cancel). */
+  /** Leading custom item replacing Back. */
   left?: () => ReactNode;
-  /** Hide the back button (first step of a modal flow that shows Cancel). */
+  /** Hide the back button. */
   hideBack?: boolean;
   /** Block the swipe-back gesture (unsaved input, in-flight upload). */
   gestureEnabled?: boolean;
@@ -32,17 +47,34 @@ interface NativeHeaderProps {
   titleView?: () => ReactNode;
 }
 
-export function NativeHeader({ title, right, left, hideBack, gestureEnabled, titleView }: NativeHeaderProps) {
+function actionButton(action: HeaderAction) {
+  return function HeaderActionButton() {
+    return <HeaderTextButton {...action} />;
+  };
+}
+
+export function NativeHeader({
+  title,
+  leftAction,
+  rightAction,
+  right,
+  left,
+  hideBack,
+  gestureEnabled,
+  titleView,
+}: NativeHeaderProps) {
+  const leading = leftAction ? actionButton(leftAction) : left;
+  const trailing = rightAction ? actionButton(rightAction) : right;
   return (
     <RouterStack.Screen
       options={{
         headerShown: true,
         title: title ?? '',
-        headerRight: right,
+        headerRight: trailing,
         headerTitle: titleView,
         // The JS stack on web ignores headerBackVisible, so hiding Back also
         // replaces the leading slot with nothing.
-        headerLeft: left ?? (hideBack ? () => null : undefined),
+        headerLeft: leading ?? (hideBack ? () => null : undefined),
         headerBackVisible: hideBack ? false : undefined,
         gestureEnabled,
       }}

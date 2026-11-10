@@ -35,6 +35,7 @@ import {
 } from '@/src/lib/share-profile';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { listOwnVerifications } from '@/src/lib/verification-client';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
 import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
@@ -47,7 +48,7 @@ import type {
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { VerificationView } from '@/src/shared/dto/verification';
 import { Roles } from '@/src/shared/enums';
-import { clearSession, useSession } from '@/src/store/session';
+import { useSession } from '@/src/store/session';
 
 // =============================================================================
 // Profile tab (talent, P-01) and Account tab (producer, R-25).
@@ -139,8 +140,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       if (!hasLoadedRef.current) {
@@ -254,8 +254,7 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
       hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       if (!hasLoadedRef.current) {

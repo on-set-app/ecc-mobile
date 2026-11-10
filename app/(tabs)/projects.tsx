@@ -25,6 +25,7 @@ import {
 } from '@/src/lib/producer-verification-state';
 import { listOwnVerifications } from '@/src/lib/verification-client';
 import { listOwnProjects, listOwnProjectStats } from '@/src/lib/project-client';
+import { withProducerRoute } from '@/src/lib/route-guard';
 import {
   DEFAULT_PROJECT_SEGMENT,
   partitionProjects,
@@ -74,7 +75,7 @@ const SHELF_STATUS: Partial<Record<ProjectSegment, ProjectStatus>> = {
 const THUMB_SIZE = 64;
 const ADD_GLYPH_SIZE = 22;
 
-export default function ProjectsTab() {
+function ProjectsTab() {
   const theme = useTheme();
   const session = useSession();
 
@@ -432,3 +433,5 @@ function NotProducerView() {
     </ScreenShell>
   );
 }
+
+export default withProducerRoute(ProjectsTab);

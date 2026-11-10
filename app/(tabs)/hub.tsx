@@ -32,6 +32,7 @@ import {
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
 import { isolate } from '@/src/lib/bidi';
+import { withTalentRoute } from '@/src/lib/route-guard';
 
 // =============================================================================
 // Today (ON-SET Phase 8, restyled for ON-SET 2 / T-01) — the talent's
@@ -56,7 +57,7 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; hub: HubView };
 
-export default function HubScreen() {
+function HubScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const theme = useTheme();
@@ -350,3 +351,5 @@ function PendingOffer({
     </Stack>
   );
 }
+
+export default withTalentRoute(HubScreen);

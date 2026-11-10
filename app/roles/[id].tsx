@@ -694,19 +694,17 @@ function ApplySheet({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-          style={{
-            flex: 1,
-            justifyContent: 'flex-end',
-            backgroundColor: theme.scrimSheet,
-          }}
-        >
+        {/* The scrim is a sibling behind the sheet, not its parent: a
+            button wrapping the sheet hid every control in it from
+            VoiceOver and nested <button>s on web. */}
+        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable
-            onPress={(e) => e.stopPropagation()}
-            accessible={false}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.cancel')}
+            style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
+          />
+          <View
             style={{
               backgroundColor: theme.surface,
               borderTopLeftRadius: radius.xl,
@@ -795,8 +793,8 @@ function ApplySheet({
                 />
               </Stack>
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );

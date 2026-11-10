@@ -19,10 +19,9 @@ import {
   AvatarPicker,
   Button,
   Chip,
-  HeaderTextButton,
   Input,
   ListGroup,
-  NativeHeader,
+  SheetHeader,
   OptionRow,
   Stack,
   Text,
@@ -72,7 +71,7 @@ import {
 } from '@/src/shared/taxonomy/languages';
 import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
 import { redactedFields } from '@/src/lib/redaction-notice';
-import { clearSession } from '@/src/store/session';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 
 
 const HEIGHT_MIN = 100;
@@ -184,8 +183,7 @@ function ProfileEditScreen() {
       .catch(async (err: unknown) => {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
-          await clearSession();
-          router.replace('/welcome');
+          await signOutToWelcome(router);
           return;
         }
         setLoadError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }));
@@ -297,8 +295,7 @@ function ProfileEditScreen() {
       safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        await clearSession();
-        router.replace('/welcome');
+        await signOutToWelcome(router);
         return;
       }
       toast.showServerError(
@@ -321,12 +318,12 @@ function ProfileEditScreen() {
 
   // Modal grammar: Cancel leading, the verb trailing. The swipe-down is
   // blocked while there are unsaved edits so they can't be lost by accident.
-  const cancelButton = () => <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />;
+  const cancelAction = { label: t('common.cancel'), onPress: onCancel };
 
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
+        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -337,7 +334,7 @@ function ProfileEditScreen() {
   if (loadError || !form) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('profile.editTitle')} left={cancelButton} />
+        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="headline" align="center">
@@ -363,18 +360,15 @@ function ProfileEditScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Save stays tappable while not saving: onSave surfaces every
           blocking reason in a toast instead of a silently dead verb. */}
-      <NativeHeader
+      <SheetHeader
         title={t('profile.editTitle')}
-        left={cancelButton}
-        right={() => (
-          <HeaderTextButton
-            label={t('profile.saveShort')}
-            emphasized
-            disabled={saving}
-            onPress={() => void onSave()}
-          />
-        )}
-        gestureEnabled={!isDirty}
+        leftAction={cancelAction}
+        rightAction={{
+          label: t('profile.saveShort'),
+          emphasized: true,
+          disabled: saving,
+          onPress: () => void onSave(),
+        }}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
