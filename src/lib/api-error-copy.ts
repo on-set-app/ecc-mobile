@@ -41,6 +41,7 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   APPLICATION_INVALID_TRANSITION: 'applications.errors.invalidTransition',
   BOOKING_ACTIVE_CONFLICT: 'bookings.errors.activeConflict',
   TALENT_BLOCK_LIMIT: 'block.errors.limit',
+  SAVED_SEARCH_LIMIT: 'savedSearches.errors.limit',
 };
 
 /**

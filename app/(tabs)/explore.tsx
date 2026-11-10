@@ -27,6 +27,12 @@ import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import {
+  decodeFiltersParam,
+  encodeFiltersParam,
+  feedFromFilters,
+  filtersFromFeed,
+} from '@/src/lib/saved-search';
+import {
   listOpenRoles,
   listSavedRoles,
   saveRole,
@@ -50,6 +56,10 @@ import type { DiscoverSort } from '@/src/shared/enums';
 // (Home / Tapes / Search / Chat / Me) together with the deep-link aliases
 // that make the rename safe — they are the same change and belong in the
 // same phase. Only the visible label moves now.
+//
+// ON-SET 2 (T-04 / T-05): a narrowed feed offers "Save search" (T-05 sheet,
+// filters carried as one encoded param), and opening a saved search lands
+// here with `?savedFilters=…&savedName=…`, applied exactly, then cleared.
 // =============================================================================
 
 const PAGE_SIZE = 20;
@@ -83,7 +93,11 @@ function SearchScreen() {
   const router = useRouter();
   const toast = useToast();
 
-  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  const {
+    tab: tabParam,
+    savedFilters: savedFiltersParam,
+    savedName: savedNameParam,
+  } = useLocalSearchParams<{ tab?: string; savedFilters?: string; savedName?: string }>();
 
   const [sort, setSort] = useState<DiscoverSort>('MATCH');
   const [queryText, setQueryText] = useState('');
@@ -235,6 +249,36 @@ function SearchScreen() {
       router.push('/saved' as never);
     }, [tabParam, router]),
   );
+
+  // A saved search opened from Saved › Searches: apply its exact filters and
+  // text, then clear the params so a later return to the tab keeps whatever
+  // the talent changes next.
+  useFocusEffect(
+    useCallback(() => {
+      if (!savedFiltersParam) return;
+      const decoded = decodeFiltersParam(savedFiltersParam);
+      router.setParams({ savedFilters: '', savedName: '' });
+      if (!decoded) return;
+      const state = feedFromFilters(decoded);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      setFilters(state.filters);
+      setQueryText(state.q);
+      setAppliedQuery(state.q);
+      restart();
+      if (savedNameParam) {
+        toast.showInfo(t('savedSearches.showing', { name: isolate(savedNameParam) }));
+      }
+    }, [savedFiltersParam, savedNameParam, router, restart, toast, t]),
+  );
+
+  /** T-05: save what the feed is showing now. */
+  const openSaveSearch = useCallback(() => {
+    const current = filtersFromFeed({ filters, q: appliedQuery });
+    router.push({
+      pathname: '/saved-searches/edit',
+      params: { filters: encodeFiltersParam(current) },
+    } as never);
+  }, [filters, appliedQuery, router]);
 
   const onChangeQuery = useCallback(
     (value: string) => {
@@ -423,12 +467,20 @@ function SearchScreen() {
           />
           {sortChip('MATCH', t('search.sort.match'))}
           {sortChip('NEWEST', t('search.sort.newest'))}
+          {filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH ? (
+            <Chip
+              label={t('savedSearches.saveSearch')}
+              size="sm"
+              onPress={openSaveSearch}
+              accessibilityLabel={t('savedSearches.saveSearchA11y')}
+            />
+          ) : null}
         </ScrollView>
       </Stack>
     ),
     // sortChip closes over sort/restart, both listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, sort, queryText, filterCount, theme, restart, router, savedCount, onChangeQuery, lang],
+    [t, sort, queryText, filterCount, theme, restart, router, savedCount, onChangeQuery, lang, appliedQuery, openSaveSearch],
   );
 
   if (load.status === 'loading' || load.status === 'idle') {
@@ -531,6 +583,17 @@ function SearchScreen() {
                     setAppliedQuery('');
                     restart();
                   }}
+                />
+              ) : null}
+              {/* Pilot T-03: zero results offer to save the search, so the
+                  talent hears when a matching role is posted. */}
+              {isFiltered ? (
+                <Button
+                  label={t('savedSearches.saveSearch')}
+                  variant="ghost"
+                  size="md"
+                  onPress={openSaveSearch}
+                  accessibilityLabel={t('savedSearches.saveSearchA11y')}
                 />
               ) : null}
             </Stack>

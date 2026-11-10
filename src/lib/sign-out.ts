@@ -2,6 +2,7 @@ import { CommonActions, type NavigationAction } from '@react-navigation/native';
 import type { useRouter } from 'expo-router';
 
 import { clearSession } from '../store/session';
+import { appDeferredCommits } from './deferred-commit';
 import { clearReturnPath } from './return-path';
 import { SIGNED_OUT_HREF } from './route-access';
 
@@ -16,6 +17,9 @@ type AppRouter = ReturnType<typeof useRouter>;
  */
 export async function signOutToWelcome(router: AppRouter): Promise<void> {
   clearReturnPath();
+  // Deletes still inside their Undo window were asked for: send them while
+  // the session can still authorise them.
+  appDeferredCommits.flush();
   await clearSession();
   if (router.canDismiss()) router.dismissAll();
   router.replace(SIGNED_OUT_HREF as never);

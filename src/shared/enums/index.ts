@@ -327,6 +327,8 @@ export const NotificationTypeValues = [
   'CONTENT_HIDDEN',
   'CONTENT_RESTORED',
   'REPORT_RESOLVED',
+  // ON-SET 2 (T-05): roles went live for a saved search. Opens /saved?seg=searches.
+  'SAVED_SEARCH_MATCH',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -359,6 +361,7 @@ export const NotificationTypes = {
   ContentHidden: 'CONTENT_HIDDEN',
   ContentRestored: 'CONTENT_RESTORED',
   ReportResolved: 'REPORT_RESOLVED',
+  SavedSearchMatch: 'SAVED_SEARCH_MATCH',
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority. Mirror backend shared/enums ----
@@ -426,6 +429,8 @@ export const NotificationSubjectTypeValues = [
   'profile',
   'message',
   'report',
+  // ON-SET 2 (T-05) — a saved search's new-roles alert.
+  'saved_search',
 ] as const;
 export type NotificationSubjectType = (typeof NotificationSubjectTypeValues)[number];
 
