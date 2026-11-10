@@ -83,6 +83,12 @@ export interface ListRowProps {
   titleAccessory?: ReactNode;
   /** Trailing element replacing value + chevron (a Switch, a Tag). */
   trailing?: ReactNode;
+  /**
+   * A second button at the row's end (a "…" options button). Rendered BESIDE
+   * the row's own button, never inside it: a button in a button is invalid on
+   * web and VoiceOver reads them as one element.
+   */
+  trailingAction?: ReactNode;
   disabled?: boolean;
   /** `fact` = label/value pair (callout label); `row` = navigable item (rowTitle). */
   kind?: 'row' | 'fact';
@@ -100,6 +106,7 @@ export function ListRow({
   leading,
   titleAccessory,
   trailing,
+  trailingAction,
   disabled = false,
   kind = 'row',
   accessibilityLabel,
@@ -169,7 +176,7 @@ export function ListRow({
       </View>
     );
   }
-  return (
+  const row = (
     <Pressable
       onPress={onPress}
       disabled={disabled}
@@ -177,9 +184,20 @@ export function ListRow({
       accessibilityState={{ disabled }}
       accessibilityLabel={accessibilityLabel ?? [title, subtitle, value].filter(Boolean).join(', ')}
       accessibilityHint={accessibilityHint}
-      style={({ pressed }) => [rowStyle, pressed && { backgroundColor: theme.pressedFill }]}
+      style={({ pressed }) => [
+        rowStyle,
+        trailingAction ? { flex: 1, paddingEnd: space[1] } : null,
+        pressed && { backgroundColor: theme.pressedFill },
+      ]}
     >
       {body}
     </Pressable>
+  );
+  if (!trailingAction) return row;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      {row}
+      <View style={{ paddingEnd: space[2] }}>{trailingAction}</View>
+    </View>
   );
 }

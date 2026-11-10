@@ -239,14 +239,12 @@ export function SavedSearchesSegment({ segmentControl }: Props) {
                 subtitle={t(frequencyRowKey(search.frequency))}
                 leading={<IconSymbol name="magnifyingglass" size={GLYPH_SIZE} color={theme.text.secondary} />}
                 trailing={
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-                    {count > 0 ? (
-                      <Tag label={t('savedSearches.newCount', { count })} tone="accent" size="sm" />
-                    ) : null}
-                    <BarGlyphButton accessibilityLabel={t('savedSearches.optionsA11y')} onPress={() => openMenu(search)}>
-                      <MoreIcon size={MORE_SIZE} color={theme.text.primary} />
-                    </BarGlyphButton>
-                  </View>
+                  count > 0 ? <Tag label={t('savedSearches.newCount', { count })} tone="accent" size="sm" /> : undefined
+                }
+                trailingAction={
+                  <BarGlyphButton accessibilityLabel={t('savedSearches.optionsA11y')} onPress={() => openMenu(search)}>
+                    <MoreIcon size={MORE_SIZE} color={theme.text.primary} />
+                  </BarGlyphButton>
                 }
                 chevron={false}
                 onPress={() => openSearch(search)}
