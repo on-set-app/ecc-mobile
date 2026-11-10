@@ -1,0 +1,102 @@
+name: Dev build
+
+# Builds "ON-SET Dev" (bundle app.on-set.dev): a Debug build with expo-dev-client that loads its
+# JavaScript from Metro, so changes reach the phone in seconds instead of a TestFlight round trip.
+# Rebuild only when native code changes (a new native module, app.json plugins, SDK upgrade).
+#
+# Development signing: Xcode creates the development certificate and a profile covering every
+# device registered to team LY8LHRDJ97. A new phone must be registered in the developer portal
+# first. The signed .ipa is kept as a run artifact; `eas upload` turns it into an install link.
+#
+# Secrets: the same ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 as testflight.yml.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: dev-build
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: Build ON-SET Dev
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APP_VARIANT: development
+      ARCHIVE: ${{ github.workspace }}/build/ONSETDev.xcarchive
+      EXPORT_DIR: ${{ github.workspace }}/build/export
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Write the App Store Connect key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate the iOS project
+        run: |
+          pnpm exec expo prebuild --platform ios --clean
+          # Prebuild names the project after the app name without punctuation.
+          project=$(basename ios/*.xcworkspace .xcworkspace)
+          echo "IOS_PROJECT=$project" >> "$GITHUB_ENV"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "ios/$project/Info.plist"
+
+      - name: Archive (Debug)
+        run: |
+          xcodebuild archive \
+            -workspace "ios/$IOS_PROJECT.xcworkspace" \
+            -scheme "$IOS_PROJECT" \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM=LY8LHRDJ97 \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            -quiet
+
+      - name: Export the signed .ipa
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportPath "$EXPORT_DIR" \
+            -exportOptionsPlist scripts/ios-export-options-dev.plist \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -la "$EXPORT_DIR"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: on-set-dev-${{ env.BUILD_NUMBER }}
+          path: ${{ env.EXPORT_DIR }}/*.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"

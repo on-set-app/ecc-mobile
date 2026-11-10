@@ -8,14 +8,31 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 // TODO(sentry): the app has no Sentry SDK yet. When it is added (@sentry/react-native, org
 // `on-set-fq`, EU region de.sentry.io, project `mobile`), read EXPO_PUBLIC_SENTRY_DSN here or at
 // init and add the plugin; the workflow already passes vars.EXPO_PUBLIC_SENTRY_DSN through.
+//
+// APP_VARIANT=development: the dev-build workflow makes "ON-SET Dev", a development build
+// (expo-dev-client) that loads JS from Metro. It has its own bundle ID and URL scheme, so it
+// installs next to the TestFlight app instead of replacing it.
 const BUILD_NUMBER_ENV = 'BUILD_NUMBER';
+const APP_VARIANT_ENV = 'APP_VARIANT';
+const DEV_VARIANT = 'development';
+const DEV_BUNDLE_SUFFIX = '.dev';
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const buildNumber = process.env[BUILD_NUMBER_ENV]?.trim() || config.ios?.buildNumber;
+  const isDev = process.env[APP_VARIANT_ENV] === DEV_VARIANT;
+  const name = config.name ?? 'ON-SET';
+  const scheme = typeof config.scheme === 'string' ? config.scheme : 'onset';
   return {
     ...config,
-    name: config.name ?? 'ON-SET',
+    name: isDev ? `${name} Dev` : name,
     slug: config.slug ?? 'on-set',
-    ios: { ...config.ios, buildNumber },
+    scheme: isDev ? `${scheme}-dev` : config.scheme,
+    ios: {
+      ...config.ios,
+      buildNumber,
+      bundleIdentifier: isDev
+        ? `${config.ios?.bundleIdentifier}${DEV_BUNDLE_SUFFIX}`
+        : config.ios?.bundleIdentifier,
+    },
   };
 };
