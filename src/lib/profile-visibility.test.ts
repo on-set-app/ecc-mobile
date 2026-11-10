@@ -1,11 +1,14 @@
 import en from '../i18n/locales/en.json';
 import ar from '../i18n/locales/ar.json';
-import type { BlockedProducerView } from '../shared/dto/talent';
+import type { BlockedProducerView, TalentPublicView } from '../shared/dto/talent';
 import { ProfileVisibilityValues } from '../shared/enums';
 
 import {
   PROFILE_VISIBILITY_OPTIONS,
   canShareProfileLink,
+  isAgeLocked,
+  privacyPatchOf,
+  privacyPrefsOf,
   visibilityBodyKey,
   visibilityNeedsConfirm,
   visibilityTitleKey,
@@ -69,5 +72,53 @@ describe('withoutBlockedProducer', () => {
     const next = withoutBlockedProducer(items, 'p2');
     expect(next.map((i) => i.producerId)).toEqual(['p3', 'p1']);
     expect(items).toHaveLength(3);
+  });
+});
+
+describe('privacy switches', () => {
+  const view = (fields: Partial<TalentPublicView>) => fields as TalentPublicView;
+
+  test('reads the stored switches from the owner view', () => {
+    expect(privacyPrefsOf(view({ hideAge: true, locationPrecision: 'GOVERNORATE' }))).toEqual({
+      hideAge: true,
+      governorateOnly: true,
+    });
+    expect(privacyPrefsOf(view({ hideAge: false, locationPrecision: 'CITY' }))).toEqual({
+      hideAge: false,
+      governorateOnly: false,
+    });
+  });
+
+  test('keeps the switches out when an older server does not send them', () => {
+    expect(privacyPrefsOf(view({}))).toBeNull();
+    expect(privacyPrefsOf(view({ hideAge: null, locationPrecision: 'CITY' }))).toBeNull();
+    expect(privacyPrefsOf(view({ hideAge: true }))).toBeNull();
+  });
+
+  test('locks the age switch only for a minor', () => {
+    expect(isAgeLocked(view({ ageAlwaysHidden: true }))).toBe(true);
+    expect(isAgeLocked(view({ ageAlwaysHidden: false }))).toBe(false);
+    expect(isAgeLocked(view({}))).toBe(false);
+  });
+
+  test('sends only the switch that changed', () => {
+    expect(privacyPatchOf({ hideAge: true })).toEqual({ hideAge: true });
+    expect(privacyPatchOf({ governorateOnly: true })).toEqual({ locationPrecision: 'GOVERNORATE' });
+    expect(privacyPatchOf({ governorateOnly: false })).toEqual({ locationPrecision: 'CITY' });
+  });
+
+  test('has the switch copy in both languages', () => {
+    for (const key of [
+      'visibility.seeGroupHeader',
+      'visibility.hideAge.title',
+      'visibility.hideAge.body',
+      'visibility.hideAge.minorBody',
+      'visibility.governorateOnly.title',
+      'visibility.governorateOnly.body',
+      'visibility.errors.savePrivacy',
+    ]) {
+      expect(typeof lookup(en, key)).toBe('string');
+      expect(typeof lookup(ar, key)).toBe('string');
+    }
   });
 });

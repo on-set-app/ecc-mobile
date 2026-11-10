@@ -1,5 +1,5 @@
-import type { BlockedProducerView } from '../shared/dto/talent';
-import type { ProfileVisibility } from '../shared/enums';
+import type { BlockedProducerView, TalentPublicView } from '../shared/dto/talent';
+import type { LocationPrecision, ProfileVisibility } from '../shared/enums';
 
 // =============================================================================
 // P-10 Share & visibility + N-07 Blocked accounts — pure rules.
@@ -69,4 +69,53 @@ export function withoutBlockedProducer(
   producerId: string,
 ): BlockedProducerView[] {
   return items.filter((item) => item.producerId !== producerId);
+}
+
+// =============================================================================
+// What producers see: hide age, governorate only (PATCH talents/me/privacy).
+// -----------------------------------------------------------------------------
+// hideAge            — age and age range are null on every non-owner view.
+// GOVERNORATE        — city is null on every non-owner view; the governorate
+//                      still shows.
+// A minor's age is hidden by the server whatever hideAge says, so the switch
+// shows on and locked.
+// =============================================================================
+
+export interface PrivacyPrefs {
+  readonly hideAge: boolean;
+  readonly governorateOnly: boolean;
+}
+
+export const LOCATION_PRECISION = {
+  CITY: 'CITY',
+  GOVERNORATE: 'GOVERNORATE',
+} as const satisfies Record<LocationPrecision, LocationPrecision>;
+
+/** The stored switches, or null when the server does not send them yet. */
+export function privacyPrefsOf(profile: TalentPublicView): PrivacyPrefs | null {
+  if (profile.hideAge == null || profile.locationPrecision == null) return null;
+  return {
+    hideAge: profile.hideAge,
+    governorateOnly: profile.locationPrecision === LOCATION_PRECISION.GOVERNORATE,
+  };
+}
+
+/** True when the server hides the age regardless of the switch (a minor). */
+export function isAgeLocked(profile: TalentPublicView): boolean {
+  return profile.ageAlwaysHidden === true;
+}
+
+/** The PATCH body for one switch change. */
+export function privacyPatchOf(change: Partial<PrivacyPrefs>): {
+  hideAge?: boolean;
+  locationPrecision?: LocationPrecision;
+} {
+  return {
+    ...(change.hideAge !== undefined && { hideAge: change.hideAge }),
+    ...(change.governorateOnly !== undefined && {
+      locationPrecision: change.governorateOnly
+        ? LOCATION_PRECISION.GOVERNORATE
+        : LOCATION_PRECISION.CITY,
+    }),
+  };
 }
