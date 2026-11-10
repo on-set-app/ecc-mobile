@@ -3,7 +3,14 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
-import { NativeHeader, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import {
+  Button,
+  NativeHeader,
+  Stack,
+  Text,
+  useConfirmSheet,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -80,6 +87,13 @@ function ApplicantCompareScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busyId, setBusyId] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
+  // Bumped by Try again to rerun the load below.
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    hasLoadedRef.current = false;
+    setLoad({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  };
 
   // Refetch on focus: coming back from an applicant's screen may have
   // changed their status.
@@ -94,6 +108,9 @@ function ApplicantCompareScreen() {
             Promise.all(idsKey.split(',').filter(Boolean).map(loadSource)),
           ]);
           const sources = loaded.filter((s): s is CompareSource => s !== null);
+          // Every applicant failed: an error with Try again, not an empty
+          // table that looks like a finished screen.
+          if (sources.length === 0) throw new Error('no applicants loaded');
           const roleId = roleIdParam ?? sources[0]?.app.roleId ?? null;
           const role = project.roles.find((r) => r.id === roleId);
           if (!role) throw new Error('role not found');
@@ -120,7 +137,10 @@ function ApplicantCompareScreen() {
       return () => {
         cancelled = true;
       };
-    }, [projectId, roleIdParam, idsKey, t]),
+      // `attempt` is the Try again trigger: it is read by nothing, but
+      // changing it must rerun this load.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [projectId, roleIdParam, idsKey, t, attempt]),
   );
 
   /** Swap one applicant's application in place after an action. */
@@ -213,9 +233,12 @@ function ApplicantCompareScreen() {
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} />
           ) : (
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
+            <Stack gap={4} style={{ alignItems: 'center' }}>
+              <Text variant="callout" tone="secondary" align="center">
+                {load.message}
+              </Text>
+              <Button label={t('common.retry')} variant="secondary" size="md" onPress={retry} />
+            </Stack>
           )}
         </View>
       </View>

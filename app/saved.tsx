@@ -22,6 +22,8 @@ import {
   SAVED_UNDO_WINDOW_MS,
   appendPage,
   buildSavedEntries,
+  withIds,
+  withoutIds,
   withoutRoles,
   type PendingRemoval,
   type SavedEntry,
@@ -60,12 +62,14 @@ function SavedScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [pending, setPending] = useState<PendingRemoval[]>([]);
+  /** Roles whose DELETE is in flight: hidden, so they can't flicker back or be tapped again. */
+  const [committing, setCommitting] = useState<ReadonlySet<string>>(() => new Set());
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreRef = useRef(false);
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pendingRef = useRef<PendingRemoval[]>([]);
-  /** The last batch of DELETEs; a reload waits for it so removed roles stay gone. */
+  /** Every DELETE batch sent so far, chained; a reload waits for all of them so removed roles stay gone. */
   const inflightRef = useRef<Promise<unknown>>(Promise.resolve());
   const keySeq = useRef(0);
 
@@ -87,13 +91,17 @@ function SavedScreen() {
     }
   }, [t]);
 
-  /** Send the DELETEs for one removal; failures come back into the list. */
+  /**
+   * Send the DELETEs for one removal. The roles stay hidden while in flight;
+   * successes leave the list, failures come back with an error toast.
+   */
   const commit = useCallback(
     (removal: PendingRemoval) => {
       const timer = timersRef.current.get(removal.key);
       if (timer) clearTimeout(timer);
       timersRef.current.delete(removal.key);
       setPending((prev) => prev.filter((p) => p.key !== removal.key));
+      setCommitting((prev) => withIds(prev, removal.ids));
 
       const request = Promise.allSettled(removal.ids.map((roleId) => unsaveRole(roleId))).then(
         (results) => {
@@ -101,13 +109,15 @@ function SavedScreen() {
           setLoad((prev) =>
             prev.status === 'ready' ? { ...prev, items: withoutRoles(prev.items, removed) } : prev,
           );
+          // Same tick as the list update, so a removed role never shows in between.
+          setCommitting((prev) => withoutIds(prev, removal.ids));
           const failure = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
           if (failure) {
             toast.showError(apiErrorCopy(failure.reason, t, { fallbackKey: 'search.saved.error' }));
           }
         },
       );
-      inflightRef.current = request;
+      inflightRef.current = Promise.allSettled([inflightRef.current, request]);
     },
     [t, toast],
   );
@@ -170,8 +180,8 @@ function SavedScreen() {
   }, [load]);
 
   const entries = useMemo(
-    () => (load.status === 'ready' ? buildSavedEntries(load.items, pending) : []),
-    [load, pending],
+    () => (load.status === 'ready' ? buildSavedEntries(load.items, pending, committing) : []),
+    [load, pending, committing],
   );
 
   const openRole = useCallback(

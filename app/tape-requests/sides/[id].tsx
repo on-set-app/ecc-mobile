@@ -102,13 +102,16 @@ function SidesReaderScreen() {
     };
   }, [applicationId, id, t]);
 
-  const changeSize = useCallback((delta: number) => {
-    setSizeIndex((current) => {
-      const next = clampReaderSizeIndex(current + delta);
+  // The write stays outside the state updater: an updater may run twice.
+  const changeSize = useCallback(
+    (delta: number) => {
+      const next = clampReaderSizeIndex(sizeIndex + delta);
+      if (next === sizeIndex) return;
+      setSizeIndex(next);
       void setReaderSizeIndex(next);
-      return next;
-    });
-  }, []);
+    },
+    [sizeIndex],
+  );
 
   const canShrink = sizeIndex > 0;
   const canGrow = sizeIndex < READER_TEXT_SIZES.length - 1;

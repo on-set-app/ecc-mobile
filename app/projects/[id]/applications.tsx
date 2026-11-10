@@ -473,14 +473,13 @@ function ProjectApplicationsScreen() {
       }
       exitSelect();
       await Promise.all([refresh(folder, sort), refreshCounts()]);
-    } catch (err) {
-      // The server refused the whole batch; nothing changed.
-      toast.showServerError(
-        apiErrorCopy(err, t, {
-          fallbackKey: 'applications.errors.rejectFailed',
-          audience: API_ERROR_AUDIENCES.PRODUCER,
-        }),
-      );
+    } catch {
+      // A refused batch changes nothing, but a dropped connection or a 5xx
+      // may land after the server committed. Never claim either way: say we
+      // could not confirm, and reload so the list shows where everyone is.
+      toast.showServerError(t('applications.producer.select.bulkUncertain'));
+      exitSelect();
+      await Promise.all([refresh(folder, sort), refreshCounts()]);
     } finally {
       setBulkBusy(false);
     }

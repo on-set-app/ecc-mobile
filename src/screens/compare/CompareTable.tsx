@@ -32,10 +32,11 @@ import { languageLabel } from '@/src/shared/taxonomy/languages';
 // not fit a phone. The label column names each requirement and, under it,
 // what the role asks for; each cell is that applicant's value.
 //
-// The label column is an overlay above the horizontal scroller, so it never
+// The label column sits beside the horizontal scroller in a plain flex row
+// (no absolute offsets, so it is on the leading edge in RTL too) and never
 // scrolls away. Rows are measured (one onLayout per row, not per cell) and
-// the overlay's cells take the same heights, so labels line up with their
-// row at any Dynamic Type size.
+// the label cells take the same heights, so labels line up with their row
+// at any Dynamic Type size.
 // =============================================================================
 
 /** Leading label column (pilot: 92). */
@@ -97,11 +98,47 @@ export function CompareTable({
   const rowKeys = [HEAD_ROW, ...rows.map((r) => r.key)];
 
   return (
-    <View style={{ position: 'relative' }}>
+    // Plain flex, no absolute positioning: a row lays out from the reading
+    // edge in both directions (native RTL and web `dir="rtl"`), so the label
+    // column is at the start (right in Arabic) and the applicant columns
+    // flow toward the end. Header and body rows are children of ONE
+    // horizontal scroller, so they always share its scroll position.
+    <View style={{ flexDirection: 'row' }}>
+      <View style={{ width: LABEL_WIDTH }}>
+        {rowKeys.map((key) => {
+          const row = rows.find((r) => r.key === key);
+          return (
+            <View
+              key={key}
+              style={[{ height: rowHeights[key] }, key === HEAD_ROW ? null : hairline]}
+            >
+              <View
+                onLayout={measure(setLabelHeights, key)}
+                style={{ paddingVertical: space[3], paddingEnd: space[2], gap: 2 }}
+              >
+                {row ? (
+                  <>
+                    <Text variant="footnote" tone="secondary">
+                      {row.label}
+                    </Text>
+                    {row.requirement ? (
+                      <Text variant="footnote" tabular>
+                        {row.requirement}
+                      </Text>
+                    ) : null}
+                  </>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+
       <ScrollView
         horizontal
         scrollEnabled={scrolls}
         showsHorizontalScrollIndicator={false}
+        style={{ flex: 1 }}
         contentContainerStyle={{ flexDirection: 'column' }}
       >
         <TableRow onLayout={measure(setRowHeights, HEAD_ROW)} minHeight={labelHeights[HEAD_ROW]}>
@@ -139,44 +176,11 @@ export function CompareTable({
           </TableRow>
         ))}
       </ScrollView>
-
-      {/* The label column, pinned to the leading edge above the scroller. */}
-      <View
-        pointerEvents="none"
-        style={{ position: 'absolute', top: 0, start: 0, width: LABEL_WIDTH, backgroundColor: theme.bg }}
-      >
-        {rowKeys.map((key) => {
-          const row = rows.find((r) => r.key === key);
-          return (
-            <View
-              key={key}
-              style={[{ height: rowHeights[key] }, key === HEAD_ROW ? null : hairline]}
-            >
-              <View
-                onLayout={measure(setLabelHeights, key)}
-                style={{ paddingVertical: space[3], paddingEnd: space[2], gap: 2 }}
-              >
-                {row ? (
-                  <>
-                    <Text variant="footnote" tone="secondary">
-                      {row.label}
-                    </Text>
-                    {row.requirement ? (
-                      <Text variant="footnote" tabular>
-                        {row.requirement}
-                      </Text>
-                    ) : null}
-                  </>
-                ) : null}
-              </View>
-            </View>
-          );
-        })}
-      </View>
     </View>
   );
 }
 
+/** One table row inside the scroller; its measured height sizes the label beside it. */
 function TableRow({
   children,
   style,
@@ -190,8 +194,6 @@ function TableRow({
 }) {
   return (
     <View onLayout={onLayout} style={[{ flexDirection: 'row', minHeight }, style]}>
-      {/* Room for the pinned label column. */}
-      <View style={{ width: LABEL_WIDTH }} />
       {children}
     </View>
   );

@@ -321,8 +321,14 @@ export type UpdateTalentPrivacyInput = z.infer<typeof UpdateTalentPrivacyInput>;
 // newest first, capped at BLOCKED_PRODUCERS_LIST_MAX; no contact details.
 // =============================================================================
 
-/** Most rows the block list returns; older blocks beyond it stay in force. */
-export const BLOCKED_PRODUCERS_LIST_MAX = 100;
+/**
+ * Most producers one talent can block; past it the server answers 409
+ * TALENT_BLOCK_LIMIT, so every block in force fits the list.
+ */
+export const BLOCKED_PRODUCERS_MAX = 200;
+
+/** The block list returns every block, so its cap is the blocking cap. */
+export const BLOCKED_PRODUCERS_LIST_MAX = BLOCKED_PRODUCERS_MAX;
 
 export const BlockedProducerView = z.object({
   producerId: z.string(),

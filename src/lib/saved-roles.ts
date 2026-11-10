@@ -13,7 +13,10 @@ import { hasShootEnded } from './discover-chips';
 // being sent and reverted with a second save, because the backend refuses to
 // save a role that is no longer open: an "undo" that re-saved a closed role
 // would fail exactly where "Remove all closed" needs it most. While a removal
-// is pending, its roles are replaced in the list by one undo entry.
+// is pending, its roles are replaced in the list by one undo entry. Once the
+// window runs out the roles stay hidden while their DELETE is in flight, so
+// they cannot flicker back as a card (and be tapped into a second DELETE);
+// a failed DELETE un-hides them.
 // =============================================================================
 
 /** How long a removal can be undone before the DELETE is sent. */
@@ -37,15 +40,20 @@ export function isInactiveSavedRole(role: DiscoverRoleView, now: Date = new Date
   return role.closedAt !== null || hasShootEnded(role.project.shootEnd, now);
 }
 
+const NO_IDS: ReadonlySet<string> = new Set();
+
 /**
  * The rows to render, in order: active roles, then the closed header and the
  * closed roles. A pending removal shows once, where its first role was.
+ * `committing` roles (DELETE in flight) are left out entirely.
  */
 export function buildSavedEntries(
-  items: readonly DiscoverRoleView[],
+  allItems: readonly DiscoverRoleView[],
   pending: readonly PendingRemoval[],
+  committing: ReadonlySet<string> = NO_IDS,
   now: Date = new Date(),
 ): SavedEntry[] {
+  const items = allItems.filter((role) => !committing.has(role.id));
   const removalOf = new Map<string, PendingRemoval>();
   for (const removal of pending) {
     for (const id of removal.ids) removalOf.set(id, removal);
@@ -79,6 +87,17 @@ export function withoutRoles(
 ): DiscoverRoleView[] {
   const gone = new Set(ids);
   return items.filter((role) => !gone.has(role.id));
+}
+
+/** The set with `ids` added (a commit starts). */
+export function withIds(set: ReadonlySet<string>, ids: readonly string[]): ReadonlySet<string> {
+  return new Set([...set, ...ids]);
+}
+
+/** The set with `ids` removed (a commit settled, either way). */
+export function withoutIds(set: ReadonlySet<string>, ids: readonly string[]): ReadonlySet<string> {
+  const drop = new Set(ids);
+  return new Set([...set].filter((id) => !drop.has(id)));
 }
 
 /** Append a page, skipping roles already listed (a save can shift pages). */

@@ -29,7 +29,7 @@ const HTTP_CONFLICT = 409;
 /** A single reject on an application that is already final. */
 const INVALID_TRANSITION_CODE = 'APPLICATION_INVALID_TRANSITION';
 
-/** Client-side outcome: the server's two, plus a call that failed. */
+/** Client-side outcome: the server's two, plus a call that errored (result unconfirmed). */
 export const BULK_REJECT_CLIENT_OUTCOMES = {
   ...BULK_REJECT_OUTCOMES,
   FAILED: 'FAILED',
@@ -137,9 +137,10 @@ function summarise(
 
 /**
  * Reject `ids` (de-duplicated, batched by MAX_BULK_REJECT). An error from
- * the first bulk batch other than a missing route is rethrown untouched (the
- * server changed nothing), so the screen shows the server's copy. A later
- * batch's error marks that batch FAILED, keeping what earlier ones did.
+ * the first bulk batch other than a missing route is rethrown untouched; it
+ * may or may not have been committed, so the caller must reload the list.
+ * A later batch's error marks that batch FAILED (unconfirmed), keeping what
+ * earlier ones did.
  */
 export async function rejectApplicationsInBulk(
   ids: readonly string[],
@@ -160,10 +161,12 @@ export async function rejectApplicationsInBulk(
       );
     } catch (err) {
       if (!isMissingBulkRoute(err)) {
-        // Nothing done yet: let the screen show the server's own copy.
+        // First batch: rethrow; the caller cannot know whether the server
+        // committed (a refusal changes nothing, a dropped response may
+        // have), so it reloads rather than guessing.
         if (results.length === 0) throw err;
-        // Earlier batches already landed; report this one as failed
-        // rather than hiding what did happen.
+        // Earlier batches already landed; report this one as unconfirmed
+        // (FAILED) rather than hiding what did happen.
         results.push(
           ...chunk.map((applicationId) => ({
             applicationId,

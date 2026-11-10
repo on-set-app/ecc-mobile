@@ -1508,7 +1508,8 @@
         "bulkCta_other": "Not this time for {{count}} people",
         "bulkDone_one": "Moved 1 person to Not this time.",
         "bulkDone_other": "Moved {{count}} people to Not this time.",
-        "bulkFailed": "Couldn't move {{count}}. Try again."
+        "bulkFailed": "Couldn't confirm {{count}}. The list shows where everyone stands now.",
+        "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now."
       },
       "compare": {
         "title": "Compare",
@@ -2757,7 +2758,8 @@
     "blockedToast": "Blocked.",
     "unblockedToast": "Unblocked.",
     "errors": {
-      "failed": "Couldn't update the block. Try again."
+      "failed": "Couldn't update the block. Try again.",
+      "limit": "You've blocked as many producers as you can. Unblock one in Settings, Blocked accounts, to block someone else."
     }
   }
 }
