@@ -10,7 +10,6 @@ import {
   ListRow,
   NativeHeader,
   Stack,
-  Surface,
   Tag,
   Text,
 } from '@/src/design/components';
@@ -20,14 +19,15 @@ import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import { isolateLines } from '@/src/lib/isolate-lines';
+import { countTextLines } from '@/src/lib/reader-text';
 import { formatDayYear } from '@/src/lib/date-format';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { listApplicationTapeRequests, listMyTapeRequests } from '@/src/lib/tape-client';
 import { isTapeOverdue } from '@/src/lib/tape-dates';
 import { VerifiedMark } from '@/src/screens/search/RoleCard';
 import { TAPES_HOME_HREF } from '@/src/screens/tape/applications-segments';
 import { DeclineTapeSheet } from '@/src/screens/tape/DeclineTapeSheet';
+import { findTapeRequest } from '@/src/screens/tape/find-tape-request';
 import { readTakesSafely } from '@/src/screens/tape/studio/safe-takes';
 import { dueText } from '@/src/screens/tape/tape-due';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
@@ -49,20 +49,8 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; request: TapeRequestView };
 
-
-/** The talent-visible routes to one request: its application's list, else the inbox. */
-async function findRequest(id: string, applicationId?: string): Promise<TapeRequestView | null> {
-  if (applicationId) {
-    const rows = await listApplicationTapeRequests(applicationId);
-    const hit = rows.find((row) => row.id === id);
-    if (hit) return hit;
-  }
-  const inbox = await listMyTapeRequests();
-  const open = inbox.items.find((row) => row.id === id);
-  if (open) return open;
-  const sent = await listMyTapeRequests({ status: TapeRequestStatuses.Submitted });
-  return sent.items.find((row) => row.id === id) ?? null;
-}
+/** Lines of instructions shown here; the reader (T-08) has the rest. */
+const INSTRUCTIONS_PREVIEW_LINES = 4;
 
 function TapeRequestScreen() {
   const { id, applicationId } = useLocalSearchParams<{ id: string; applicationId?: string }>();
@@ -77,7 +65,7 @@ function TapeRequestScreen() {
 
   const refresh = useCallback(async () => {
     try {
-      const request = await findRequest(id, applicationId);
+      const request = await findTapeRequest(id, applicationId);
       if (!request) {
         setLoad({ status: 'error', message: t('tapeRequest.notFound') });
         return;
@@ -129,6 +117,11 @@ function TapeRequestScreen() {
       pathname: '/tapes/record/[id]',
       params: { id: request.id, applicationId: request.applicationId },
     });
+  const openReader = (show: 'instructions' | 'sides') =>
+    router.push({
+      pathname: '/tape-requests/sides/[id]',
+      params: { id: request.id, applicationId: request.applicationId, show },
+    } as never);
   const openReview = () =>
     router.push({
       pathname: '/tapes/review/[id]',
@@ -187,22 +180,27 @@ function TapeRequestScreen() {
 
           <Stack gap={2}>
             <SectionLabel label={t('tapeRequest.instructions')} />
-            {/* The producer's words keep their own direction (isolated). */}
-            <Text variant="body">
+            {/* A preview only; the full brief and the sides open in the
+                reader (T-08), with adjustable text size. The producer's
+                words keep their own direction (isolated). */}
+            <Text variant="body" numberOfLines={INSTRUCTIONS_PREVIEW_LINES}>
               {isolateLines(request.instructions)}
             </Text>
           </Stack>
 
-          {request.sides ? (
-            <Stack gap={2}>
-              <SectionLabel label={t('tapeRequest.sides')} />
-              <Surface padding={4}>
-                <Text variant="body">
-                  {isolateLines(request.sides)}
-                </Text>
-              </Surface>
-            </Stack>
-          ) : null}
+          <ListGroup>
+            <ListRow
+              title={t('sidesReader.readInstructions')}
+              onPress={() => openReader('instructions')}
+            />
+            {request.sides ? (
+              <ListRow
+                title={t('tapeRequest.sides')}
+                subtitle={t('sidesReader.sidesRowHint', { count: countTextLines(request.sides) })}
+                onPress={() => openReader('sides')}
+              />
+            ) : null}
+          </ListGroup>
         </Stack>
       </ScrollView>
 

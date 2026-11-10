@@ -315,6 +315,35 @@ export const UpdateTalentPrivacyInput = z.object({
 });
 export type UpdateTalentPrivacyInput = z.infer<typeof UpdateTalentPrivacyInput>;
 
+// =============================================================================
+// BlockedProducerList — N-07 Blocked accounts (GET /v1/talents/me/blocks).
+// Mirror of ecc-backend src/shared/dto/talent.ts. The talent's own blocks,
+// newest first, capped at BLOCKED_PRODUCERS_LIST_MAX; no contact details.
+// =============================================================================
+
+/**
+ * Most producers one talent can block; past it the server answers 409
+ * TALENT_BLOCK_LIMIT, so every block in force fits the list.
+ */
+export const BLOCKED_PRODUCERS_MAX = 200;
+
+/** The block list returns every block, so its cap is the blocking cap. */
+export const BLOCKED_PRODUCERS_LIST_MAX = BLOCKED_PRODUCERS_MAX;
+
+export const BlockedProducerView = z.object({
+  producerId: z.string(),
+  companyName: z.string(),
+  companyType: z.string(),
+  logoUrl: z.string().nullable(),
+  verified: z.boolean(),
+});
+export type BlockedProducerView = z.infer<typeof BlockedProducerView>;
+
+export const BlockedProducerList = z.object({
+  items: z.array(BlockedProducerView).max(BLOCKED_PRODUCERS_LIST_MAX),
+});
+export type BlockedProducerList = z.infer<typeof BlockedProducerList>;
+
 export const VoiceSample = z.object({
   dialect: z.enum(DialectValues),
   url: z.string().url(),
@@ -459,5 +488,8 @@ export const TalentPublicView = z.object({
   //                       Block/Unblock action shows the right state.
   gender: z.enum(GenderValues).nullable().optional(),
   blockedProducerIds: z.array(z.string()).optional(),
+  // Owner-only (P-10 Share & visibility): who can see the profile. Nullish so
+  // a server that does not send it yet reads as "unknown", not a parse error.
+  visibility: z.enum(ProfileVisibilityValues).nullish(),
 });
 export type TalentPublicView = z.infer<typeof TalentPublicView>;

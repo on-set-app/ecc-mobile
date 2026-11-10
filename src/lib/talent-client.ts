@@ -1,10 +1,12 @@
 import type {
+  BlockedProducerList,
   CreateTalentProfileInput,
   ExternalCreditInput,
   ExternalCreditView,
   TalentPublicView,
   TalentSearchQuery,
   TalentSearchResult,
+  UpdateTalentPrivacyInput,
   UpdateTalentProfileInput,
 } from '../shared/dto/talent';
 import { apiRequest } from './api';
@@ -78,4 +80,17 @@ export function unblockProducer(producerId: string): Promise<void> {
   return apiRequest<void>(`/talents/me/block/${encodeURIComponent(producerId)}`, {
     method: 'DELETE',
   });
+}
+
+/**
+ * P-10: who can see the profile (and the other privacy settings). Answers
+ * with the owner view, which carries the saved `visibility`.
+ */
+export function updateTalentPrivacy(input: UpdateTalentPrivacyInput): Promise<TalentPublicView> {
+  return apiRequest<TalentPublicView>('/talents/me/privacy', { method: 'PATCH', body: input });
+}
+
+/** N-07: the talent's own blocks, newest first (server-capped). */
+export function listBlockedProducers(): Promise<BlockedProducerList> {
+  return apiRequest<BlockedProducerList>('/talents/me/blocks', { method: 'GET' });
 }

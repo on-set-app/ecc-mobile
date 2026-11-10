@@ -1493,7 +1493,44 @@
       "offerFooter": "Pay comes from the role as it stands, and you settle it directly with {{name}}. They can accept or decline.",
       "offerNoteLabel": "Note, optional",
       "viewFullProfile": "View full profile",
-      "headshotA11y": "Headshot of {{name}}"
+      "headshotA11y": "Headshot of {{name}}",
+      "select": {
+        "cta": "Select",
+        "done": "Done",
+        "titleNone": "Select people",
+        "titleCount": "{{count}} selected",
+        "rowA11y": "Select {{name}}",
+        "compareCta": "Compare",
+        "bulkTitle": "Not this time?",
+        "bulkBody_one": "1 person will be told “Not this time” for this role. The message is kind and final, and no reason is shared.",
+        "bulkBody_other": "{{count}} people will be told “Not this time” for this role. The message is kind and final, and no reason is shared.",
+        "bulkCta_one": "Not this time for 1 person",
+        "bulkCta_other": "Not this time for {{count}} people",
+        "bulkDone_one": "Moved 1 person to Not this time.",
+        "bulkDone_other": "Moved {{count}} people to Not this time.",
+        "bulkFailed": "Couldn't confirm {{count}}. The list shows where everyone stands now.",
+        "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now."
+      },
+      "compare": {
+        "title": "Compare",
+        "loadError": "Couldn't load these applicants.",
+        "tooFew": "Pick at least 2 people to compare.",
+        "age": "Age",
+        "height": "Height",
+        "location": "Based in",
+        "dialects": "Dialects",
+        "languages": "Languages",
+        "skills": "Must-have skills",
+        "tape": "Tape",
+        "ageFrom": "{{min}} and up",
+        "ageUpTo": "Up to {{max}}",
+        "heightValue": "{{value}} cm",
+        "hits": "{{hits}} of {{total}}",
+        "tapeReceived": "Received",
+        "tapeRequested": "Requested",
+        "tapeNone": "None yet",
+        "openA11y": "Open {{name}}"
+      }
     }
   },
   "bookings": {
@@ -2243,6 +2280,14 @@
     "notFound": "We couldn't find this application.",
     "messageProducer": "Message the producer"
   },
+  "sidesReader": {
+    "readInstructions": "Read instructions",
+    "sidesRowHint_one": "{{count}} line · read in the app",
+    "sidesRowHint_other": "{{count}} lines · read in the app",
+    "smaller": "Smaller text",
+    "larger": "Larger text",
+    "private": "Sides are private to you and this producer."
+  },
   "tapeRequest": {
     "title": "Self-tape request",
     "due": "Due",
@@ -2425,6 +2470,16 @@
     "errors": {
       "failed": "We couldn't record your answer. Try again."
     }
+  },
+  "savedRoles": {
+    "title": "Saved",
+    "closedHeader": "Closed",
+    "removeClosed": "Remove all",
+    "removedOne": "Removed {{title}}",
+    "removedMany_one": "Removed {{count}} role",
+    "removedMany_other": "Removed {{count}} roles",
+    "undo": "Undo",
+    "browse": "Browse roles"
   },
   "search": {
     "title": "Roles",
@@ -2647,6 +2702,49 @@
     "moreRuns_one": "+1 more",
     "moreRuns_other": "+{{count}} more"
   },
+  "visibility": {
+    "title": "Share & visibility",
+    "rowTitle": "Visibility",
+    "settingsGroup": "Privacy",
+    "groupHeader": "Who can see your profile",
+    "footer": "Producers you blocked never see your profile, whatever you choose.",
+    "shareFooter": "The link opens your comp card without signing up.",
+    "selectedA11y": "Selected",
+    "options": {
+      "public": {
+        "title": "Public",
+        "body": "Producers can find you in search and open your profile."
+      },
+      "applicationsOnly": {
+        "title": "Applications only",
+        "body": "You're out of search. Producers see you when you apply to their roles."
+      },
+      "hidden": {
+        "title": "Hidden",
+        "body": "Nobody can find you, and you can't apply to new roles."
+      }
+    },
+    "hideConfirm": {
+      "title": "Hide your profile?",
+      "body": "Producers won't find you in search, and you can't apply to new roles until you show your profile again. Applications you already sent stay with the producers.",
+      "cta": "Hide profile"
+    },
+    "errors": {
+      "save": "Couldn't change who can see your profile. Try again.",
+      "moderation": "ON-SET hid your profile, so only support can change this. Contact support@on-set.app."
+    }
+  },
+  "blockedList": {
+    "title": "Blocked accounts",
+    "footer": "They can't find you in search or invite you, and they aren't told you blocked them.",
+    "capped": "Showing your {{count}} most recent blocks.",
+    "emptyTitle": "You haven't blocked anyone",
+    "emptyBody": "If you block a producer from their profile or a chat, they show up here.",
+    "rowA11y": "{{name}}, blocked. Double-tap to unblock.",
+    "errors": {
+      "load": "Couldn't load your blocked accounts. Try again."
+    }
+  },
   "block": {
     "menuTitle": "Options",
     "moreA11y": "More options",
@@ -2660,7 +2758,8 @@
     "blockedToast": "Blocked.",
     "unblockedToast": "Unblocked.",
     "errors": {
-      "failed": "Couldn't update the block. Try again."
+      "failed": "Couldn't update the block. Try again.",
+      "limit": "You've blocked as many producers as you can. Unblock one in Settings, Blocked accounts, to block someone else."
     }
   }
 }

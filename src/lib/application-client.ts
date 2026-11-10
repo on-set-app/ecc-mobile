@@ -1,10 +1,12 @@
 import type {
   ApplicationListResult,
   ApplicationView,
+  BulkRejectApplicationsResult,
   CreateApplicationInput,
   ListProjectApplicationsQuery,
 } from '../shared/dto/application';
 import { apiRequest } from './api';
+import { rejectApplicationsInBulk, type BulkRejectSummary } from './bulk-reject';
 
 // =============================================================================
 // Application client SDK (Sprint 4).
@@ -97,6 +99,30 @@ export function rejectApplication(id: string): Promise<ApplicationView> {
     `/applications/${encodeURIComponent(id)}/reject`,
     { method: 'POST' },
   );
+}
+
+/**
+ * ON-SET 2 (R-17) — bulk "Not this time": `POST /applications/reject`.
+ * 404 NOT_FOUND (nothing written) when any id is not this producer's.
+ */
+function rejectApplicationsBulkRequest(
+  applicationIds: readonly string[],
+): Promise<BulkRejectApplicationsResult> {
+  return apiRequest<BulkRejectApplicationsResult>('/applications/reject', {
+    method: 'POST',
+    body: { applicationIds },
+  });
+}
+
+/**
+ * Reject several applications, falling back to one call per id on a server
+ * that predates the bulk route. See src/lib/bulk-reject.ts.
+ */
+export function rejectApplications(ids: readonly string[]): Promise<BulkRejectSummary> {
+  return rejectApplicationsInBulk(ids, {
+    rejectBulk: rejectApplicationsBulkRequest,
+    rejectOne: rejectApplication,
+  });
 }
 
 /**
