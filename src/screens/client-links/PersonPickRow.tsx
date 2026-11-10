@@ -12,6 +12,7 @@ import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
 
 import { ArrowGlyph } from './glyphs';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Rows of the R-18-new sheet.
@@ -56,7 +57,8 @@ export function PersonPickRow({
 }: PersonPickRowProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const title = position !== null ? `${position}. ${name}` : name;
+  // Isolated so an Arabic name can't pull the number to the wrong side.
+  const title = position !== null ? `${position}. ${isolate(name)}` : name;
 
   const a11yActions = [
     { name: ACTION_ACTIVATE },

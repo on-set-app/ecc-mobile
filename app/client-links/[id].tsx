@@ -38,6 +38,7 @@ import { StarGlyph } from '@/src/screens/client-links/glyphs';
 import { LinkUrl } from '@/src/screens/client-links/LinkCard';
 import { useClientLinkActions } from '@/src/screens/client-links/useClientLinkActions';
 import type { ClientLinkDetail, ClientLinkView } from '@/src/shared/dto/client-link';
+import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Client link detail (producer) — pushed from R-18, and the target of the
@@ -291,7 +292,7 @@ function ClientLinkDetailScreen() {
               return (
                 <ListRow
                   key={entry.applicationId}
-                  title={shown !== undefined ? `${shown}. ${entry.talentName}` : entry.talentName}
+                  title={shown !== undefined ? `${shown}. ${isolate(entry.talentName)}` : entry.talentName}
                   subtitle={shown === undefined ? t('clientLinks.detail.notShown') : undefined}
                 />
               );
