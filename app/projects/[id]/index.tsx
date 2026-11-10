@@ -24,6 +24,8 @@ import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { listProducerBookings } from '@/src/lib/booking-client';
+import { listClientLinks } from '@/src/lib/client-link-client';
+import { projectRowSubtitle } from '@/src/lib/client-links';
 import {
   blockersFromBookings,
   parseCloseBlockers,
@@ -42,11 +44,13 @@ import { isClosable } from '@/src/lib/project-segments';
 import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { LinkGlyph } from '@/src/screens/client-links/glyphs';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { funnelSentence } from '@/src/screens/projects/funnel';
 import { ProjectCover, useProjectCover } from '@/src/screens/projects/ProjectCover';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
+import type { ClientLinkView } from '@/src/shared/dto/client-link';
 import type { ProjectStats, ProjectView, RoleStats, RoleView } from '@/src/shared/dto/project';
 
 // =============================================================================
@@ -64,7 +68,8 @@ import type { ProjectStats, ProjectView, RoleStats, RoleView } from '@/src/share
 //   6. Roles            — ONE list: "All applicants", then each role with its
 //                         brief and its funnel sentence; "Add role" last
 //   7. Details          — deadline and the private address
-//   8. Description      — reading text, last
+//   8. Client links     — live or closed projects: share a shortlist (R-18)
+//   9. Description      — reading text, last
 // =============================================================================
 
 type Load =
@@ -86,6 +91,9 @@ function ProjectDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [stats, setStats] = useState<ProjectStats | null>(null);
+  // R-18's row subtitle ("2 active"). Null until loaded or when it fails:
+  // the row then invites sharing instead.
+  const [clientLinks, setClientLinks] = useState<ClientLinkView[] | null>(null);
   const [busy, setBusy] = useState(false);
   const hasLoadedRef = useRef(false);
   const confirmSheet = useConfirmSheet();
@@ -107,6 +115,11 @@ function ProjectDetailScreen() {
       setLoad({ status: 'ready', project });
       if (statRows) setStats(statRows);
       hasLoadedRef.current = true;
+      if (project.status === 'PUBLISHED' || project.status === 'CLOSED') {
+        listClientLinks(id)
+          .then((result) => setClientLinks(result.items))
+          .catch(() => undefined);
+      }
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message = err instanceof ApiError ? err.message : t('projects.errors.load');
@@ -531,6 +544,18 @@ function ProjectDetailScreen() {
             value={project.addressLine ?? t('projects.review.noAddress')}
           />
         </ListGroup>
+
+        {/* R-18: a shortlist only exists once the call has been live. */}
+        {hasFunnel ? (
+          <ListGroup>
+            <ListRow
+              title={t('clientLinks.row.title')}
+              subtitle={projectRowSubtitle(clientLinks, t)}
+              leading={<LinkGlyph color={theme.text.primary} />}
+              onPress={() => go('/projects/[id]/client-links')}
+            />
+          </ListGroup>
+        ) : null}
 
         {project.description ? (
           <Stack gap={2}>

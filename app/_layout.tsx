@@ -241,6 +241,9 @@ function RootLayoutInner() {
         <Stack.Screen name="applications/[id]" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="applications/[id]/notes" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="saved-searches/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="projects/[id]/client-links" options={{ animation: FORWARD_ANIMATION }} />
+        <Stack.Screen name="client-links/[id]" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="bookings/[id]" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="threads/[id]" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen
