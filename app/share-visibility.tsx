@@ -20,6 +20,10 @@ import {
   CONTENT_HIDDEN_BY_MODERATION_CODE,
   PROFILE_VISIBILITY_OPTIONS,
   canShareProfileLink,
+  isAgeLocked,
+  privacyPatchOf,
+  privacyPrefsOf,
+  type PrivacyPrefs,
   visibilityBodyKey,
   visibilityNeedsConfirm,
   visibilityTitleKey,
@@ -32,6 +36,7 @@ import {
 } from '@/src/lib/share-profile';
 import { getOwnTalentProfile, updateTalentPrivacy } from '@/src/lib/talent-client';
 import { LoadStateView } from '@/src/screens/privacy/LoadStateView';
+import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { ProfileVisibility } from '@/src/shared/enums';
 
@@ -43,6 +48,11 @@ import type { ProfileVisibility } from '@/src/shared/enums';
 // a failed save puts the check back and says why in a toast. Hidden stops
 // new applications, so it asks first and says what happens to the ones
 // already sent (story AC, C-09 confirm).
+//
+// What producers see: "Hide my age" and "Show governorate only" switches,
+// saved on toggle the same way (optimistic, put back on failure). A minor's
+// age is hidden by the server anyway, so that switch shows on and locked.
+// The group stays out when the server does not send the settings yet.
 //
 // Share a link: the public web profile does not exist yet
 // (IS_PUBLIC_PROFILE_WEB_LIVE = false in src/lib/share-profile.ts), so the
@@ -71,6 +81,10 @@ function ShareVisibilityScreen() {
   const requestSeqRef = useRef(0);
   const savesInFlightRef = useRef(0);
   const hasLoadedRef = useRef(false);
+  // The two switches: shown state, last confirmed, latest-tap guard.
+  const [prefs, setPrefs] = useState<PrivacyPrefs | null>(null);
+  const confirmedPrefsRef = useRef<PrivacyPrefs | null>(null);
+  const prefsSeqRef = useRef(0);
 
   const fetchProfile = useCallback(async () => {
     try {
@@ -78,6 +92,8 @@ function ShareVisibilityScreen() {
       if (savesInFlightRef.current === 0) {
         confirmedRef.current = visibilityOf(profile);
         setVisibility(visibilityOf(profile));
+        confirmedPrefsRef.current = privacyPrefsOf(profile);
+        setPrefs(privacyPrefsOf(profile));
       }
       setLoad({ status: 'ready', profile });
       hasLoadedRef.current = true;
@@ -111,6 +127,31 @@ function ShareVisibilityScreen() {
           err instanceof ApiError && err.code === CONTENT_HIDDEN_BY_MODERATION_CODE
             ? t('visibility.errors.moderation')
             : apiErrorCopy(err, t, { fallbackKey: 'visibility.errors.save' }),
+        );
+      } finally {
+        savesInFlightRef.current -= 1;
+      }
+    },
+    [t, toast],
+  );
+
+  const savePrefs = useCallback(
+    async (change: Partial<PrivacyPrefs>) => {
+      const seq = prefsSeqRef.current + 1;
+      prefsSeqRef.current = seq;
+      savesInFlightRef.current += 1;
+      setPrefs((prev) => (prev ? { ...prev, ...change } : prev));
+      try {
+        const updated = await updateTalentPrivacy(privacyPatchOf(change));
+        const saved = privacyPrefsOf(updated);
+        if (saved) confirmedPrefsRef.current = saved;
+        if (prefsSeqRef.current === seq && saved) setPrefs(saved);
+      } catch (err) {
+        if (prefsSeqRef.current === seq) setPrefs(confirmedPrefsRef.current);
+        toast.showError(
+          err instanceof ApiError && err.code === CONTENT_HIDDEN_BY_MODERATION_CODE
+            ? t('visibility.errors.moderation')
+            : apiErrorCopy(err, t, { fallbackKey: 'visibility.errors.savePrivacy' }),
         );
       } finally {
         savesInFlightRef.current -= 1;
@@ -155,6 +196,7 @@ function ShareVisibilityScreen() {
   }
 
   const profile = load.profile;
+  const ageLocked = isAgeLocked(profile);
   const onShare = () =>
     void shareTalentProfile(
       `${t('share.talentMessage', {
@@ -195,6 +237,24 @@ function ShareVisibilityScreen() {
             );
           })}
         </ListGroup>
+
+        {prefs ? (
+          <ListGroup header={t('visibility.seeGroupHeader')}>
+            <PrivacySwitchRow
+              title={t('visibility.hideAge.title')}
+              hint={t(ageLocked ? 'visibility.hideAge.minorBody' : 'visibility.hideAge.body')}
+              value={ageLocked || prefs.hideAge}
+              disabled={ageLocked}
+              onValueChange={(next) => void savePrefs({ hideAge: next })}
+            />
+            <PrivacySwitchRow
+              title={t('visibility.governorateOnly.title')}
+              hint={t('visibility.governorateOnly.body')}
+              value={prefs.governorateOnly}
+              onValueChange={(next) => void savePrefs({ governorateOnly: next })}
+            />
+          </ListGroup>
+        ) : null}
 
         {canShareProfileLink(visibility, IS_PUBLIC_PROFILE_WEB_LIVE) ? (
           <ListGroup footer={t('visibility.shareFooter')}>

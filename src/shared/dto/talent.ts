@@ -491,5 +491,11 @@ export const TalentPublicView = z.object({
   // Owner-only (P-10 Share & visibility): who can see the profile. Nullish so
   // a server that does not send it yet reads as "unknown", not a parse error.
   visibility: z.enum(ProfileVisibilityValues).nullish(),
+  // Owner-only (P-10): the stored privacy switches. `hideAge` is the talent's
+  // choice; `ageAlwaysHidden` = a minor, whose age is hidden whatever it says.
+  // Nullish: an older server does not send them and the switches stay out.
+  hideAge: z.boolean().nullish(),
+  ageAlwaysHidden: z.boolean().nullish(),
+  locationPrecision: z.enum(LocationPrecisionValues).nullish(),
 });
 export type TalentPublicView = z.infer<typeof TalentPublicView>;

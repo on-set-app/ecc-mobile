@@ -2710,6 +2710,16 @@
     "footer": "Producers you blocked never see your profile, whatever you choose.",
     "shareFooter": "The link opens your comp card without signing up.",
     "selectedA11y": "Selected",
+    "seeGroupHeader": "What producers see",
+    "hideAge": {
+      "title": "Hide my age",
+      "body": "Your age and age range stay off your profile.",
+      "minorBody": "Always hidden for under-18s."
+    },
+    "governorateOnly": {
+      "title": "Show governorate only",
+      "body": "Producers see your governorate, not your city."
+    },
     "options": {
       "public": {
         "title": "Public",
@@ -2731,6 +2741,7 @@
     },
     "errors": {
       "save": "Couldn't change who can see your profile. Try again.",
+      "savePrivacy": "Couldn't save that change. Try again.",
       "moderation": "ON-SET hid your profile, so only support can change this. Contact support@on-set.app."
     }
   },
