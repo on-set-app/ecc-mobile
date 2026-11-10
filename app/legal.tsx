@@ -2,26 +2,29 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Pressable,
   ScrollView,
   type ScrollViewInstance,
-  StyleSheet,
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackLink, Segment, Surface, Text } from '@/src/design/components';
+import {
+  ListGroup,
+  ListRow,
+  SheetHeader,
+  Segment,
+  Text,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { formatDayYear } from '@/src/lib/date-format';
+import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import {
-  LEGAL_LAST_UPDATED,
   PRIVACY_SECTIONS,
   TERMS_SECTIONS,
   type LegalSection,
 } from '@/src/screens/legal/content';
 import {
-  LEGAL_LAST_UPDATED_AR,
   PRIVACY_SECTIONS_AR,
   TERMS_SECTIONS_AR,
 } from '@/src/screens/legal/content.ar';
@@ -33,16 +36,18 @@ import {
 // only, forced LTR, with a placeholder footer). The document follows the app
 // language and its direction; the chrome goes through i18n as usual.
 //
-// Params: { tab?: 'terms' | 'privacy', from?: string }. Back returns to `from`
-// when provided (the consent line on signup passes it) else pops the stack.
+// N-05. Presented as a modal: native bar, title "Legal", Done trailing (a
+// read-only sheet has only Done). Params: { tab?: 'terms' | 'privacy',
+// from?: string }. Done pops the stack; with no history (a deep link) it goes
+// to `from` (the signup consent line passes it), else home.
 // =============================================================================
 
 type LegalTab = 'terms' | 'privacy';
 
+/** "YYYY-MM-DD" prefix of a legal version id. */
+const VERSION_DATE_LENGTH = 10;
 /** Extra breathing room above a section heading after an index-tap scroll. */
 const SCROLL_ANCHOR_PADDING = space[4];
-/** Back link and its balancing spacer share one width, centring the title. */
-const LEGAL_SIDE_WIDTH = 64;
 
 export default function LegalScreen() {
   const { t, i18n } = useTranslation();
@@ -61,6 +66,10 @@ export default function LegalScreen() {
   // as a scrollTo target. Ids are unique across both tabs (t1…t15 / p1…p12)
   // so stale entries from the other tab can never collide.
   const sectionOffsets = useRef<Record<string, number>>({});
+  // The document block sits under the sticky segment, so section offsets
+  // (measured inside it) are shifted by its own top.
+  const documentTop = useRef(0);
+  const segmentHeight = useRef(0);
 
   const sections: LegalSection[] =
     lang === 'ar'
@@ -70,7 +79,11 @@ export default function LegalScreen() {
       : tab === 'terms'
         ? TERMS_SECTIONS
         : PRIVACY_SECTIONS;
-  const lastUpdated = lang === 'ar' ? LEGAL_LAST_UPDATED_AR : LEGAL_LAST_UPDATED;
+  // The date comes from the consent version itself ("2026-07-27-…"), so the
+  // date shown always matches what the user agreed to (N-05), formatted like
+  // every other date in the app.
+  const version = tab === 'terms' ? LEGAL_DOC_VERSIONS.TERMS : LEGAL_DOC_VERSIONS.PRIVACY;
+  const lastUpdated = formatDayYear(`${version.slice(0, VERSION_DATE_LENGTH)}T12:00:00`, lang);
 
   const onBack = () => {
     // Pop when we can: replace(from) would mount a FRESH origin screen and
@@ -79,10 +92,8 @@ export default function LegalScreen() {
     // fallback for a stack with no history.
     if (router.canGoBack()) {
       router.back();
-    } else if (params.from) {
-      router.replace(params.from as never);
     } else {
-      router.back();
+      router.replace((params.from ?? '/') as never);
     }
   };
 
@@ -92,14 +103,15 @@ export default function LegalScreen() {
   };
 
   const rememberOffset = (id: string) => (event: LayoutChangeEvent) => {
-    sectionOffsets.current[id] = event.nativeEvent.layout.y;
+    sectionOffsets.current[id] = documentTop.current + event.nativeEvent.layout.y;
   };
 
   const scrollToSection = (id: string) => {
     const y = sectionOffsets.current[id];
     if (y !== undefined) {
       scrollRef.current?.scrollTo({
-        y: Math.max(y - SCROLL_ANCHOR_PADDING, 0),
+        // Land below the sticky segment, not under it.
+        y: Math.max(y - segmentHeight.current - SCROLL_ANCHOR_PADDING, 0),
         animated: true,
       });
     }
@@ -107,36 +119,31 @@ export default function LegalScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        {/* Sticky header: back + "Legal" + Terms/Privacy segment. Lives
-            outside the ScrollView so it stays pinned while the document
-            scrolls underneath. Chrome follows the app's layout direction. */}
+      {/* Presented as a modal and read-only: the native bar with Done only
+          (modal grammar), no Back and no hand-drawn header row. */}
+      <SheetHeader
+        title={t('legal.label')}
+        rightAction={{ label: t('common.done'), emphasized: true, onPress: onBack }}
+      />
+      <ScrollView
+        ref={scrollRef}
+        style={{ flex: 1 }}
+        contentInsetAdjustmentBehavior="automatic"
+        stickyHeaderIndices={[0]}
+      >
+        {/* Sticky: the Terms / Privacy segment stays reachable while the
+            document scrolls under it. */}
         <View
+          onLayout={(e) => {
+            segmentHeight.current = e.nativeEvent.layout.height;
+          }}
           style={{
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[4],
             paddingTop: space[2],
             paddingBottom: space[3],
-            gap: space[3],
             backgroundColor: theme.bg,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: theme.border,
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <BackLink onPress={onBack} style={{ width: LEGAL_SIDE_WIDTH }} />
-            <Text
-              variant="h2"
-              tone="primary"
-              weight="600"
-              compact
-              style={{ flex: 1, textAlign: 'center' }}
-            >
-              {t('legal.label')}
-            </Text>
-            {/* Spacer balancing the back button so the label stays centered. */}
-            <View style={{ width: LEGAL_SIDE_WIDTH }} />
-          </View>
-
           <Segment<LegalTab>
             value={tab}
             onChange={onTabChange}
@@ -147,97 +154,58 @@ export default function LegalScreen() {
           />
         </View>
 
-        <ScrollView ref={scrollRef} style={{ flex: 1 }}>
-          {/* All padding lives here (not on the contentContainer) so
-              children's onLayout y-offsets are directly content-relative for
-              the index anchor scroll. */}
-          <View
-            style={{
-              paddingHorizontal: space[5],
-              paddingTop: space[5],
-              paddingBottom: space[16],
-              gap: space[5],
-            }}
-          >
-            <View style={{ gap: space[2] }}>
-              <Text variant="displayLg" tone="primary">
-                {tab === 'terms' ? t('legal.tab.terms') : t('legal.tab.privacy')}
-              </Text>
-              <Text variant="bodySm" tone="tertiary">
-                {t('legal.lastUpdated', { date: lastUpdated })}
-              </Text>
-            </View>
+        {/* All padding lives here (not on the contentContainer) so
+            children's onLayout y-offsets are directly content-relative for
+            the index anchor scroll. The segment above already names the
+            document, so there is no big repeated title — just its date. */}
+        <View
+          onLayout={(e) => {
+            documentTop.current = e.nativeEvent.layout.y;
+          }}
+          style={{
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: space[16],
+            gap: space[6],
+          }}
+        >
+          <Text variant="footnote" tone="secondary">
+            {t('legal.lastUpdated', { date: lastUpdated })}
+          </Text>
 
-            {/* Numbered section index — tapping a row smooth-scrolls to the
-                measured offset of that section. */}
-            <View style={{ gap: space[3] }}>
-              <Text variant="label" tone="secondary">
-                {t('legal.sections')}
-              </Text>
-              <Surface variant="outlined" padding={0}>
-                {sections.map((section, index) => (
-                  <Pressable
-                    key={section.id}
-                    onPress={() => scrollToSection(section.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${index + 1}. ${section.title}`}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: space[3],
-                      paddingHorizontal: space[4],
-                      paddingVertical: space[3],
-                      borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                      borderTopColor: theme.border,
-                    }}
-                  >
-                    <Text
-                      variant="label"
-                      tone="accent"
-                      weight="600"
-                      compact
-                     
-                      style={{ width: 22 }}
-                    >
-                      {index + 1}
-                    </Text>
-                    <Text
-                      variant="bodySm"
-                      tone="primary"
-                      weight="500"
-                      compact
-                     
-                      style={{ flex: 1 }}
-                    >
-                      {section.title}
-                    </Text>
-                  </Pressable>
-                ))}
-              </Surface>
-            </View>
-
-            {/* Full document — each section anchors the index above. */}
+          {/* Section index — tapping a row smooth-scrolls to the measured
+              offset of that section. */}
+          <ListGroup header={t('legal.sections')}>
             {sections.map((section, index) => (
-              <View
+              <ListRow
                 key={section.id}
-                onLayout={rememberOffset(section.id)}
-                style={{ gap: space[2] }}
-              >
-                <Text variant="h2" tone="primary">
-                  {`${index + 1}. ${section.title}`}
-                </Text>
-                <Text variant="body" tone="secondary">
-                  {section.body}
-                </Text>
-              </View>
+                title={`${index + 1}. ${section.title}`}
+                chevron={false}
+                onPress={() => scrollToSection(section.id)}
+                accessibilityLabel={`${index + 1}. ${section.title}`}
+              />
             ))}
+          </ListGroup>
 
-            <Text variant="caption" tone="tertiary">
-              {t('legal.footer')}
-            </Text>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
+          {/* Full document — each section anchors the index above. */}
+          {sections.map((section, index) => (
+            <View
+              key={section.id}
+              onLayout={rememberOffset(section.id)}
+              style={{ gap: space[2] }}
+            >
+              <Text variant="headline" accessibilityRole="header">
+                {`${index + 1}. ${section.title}`}
+              </Text>
+              <Text variant="body">{section.body}</Text>
+            </View>
+          ))}
+
+          <Text variant="footnote" tone="secondary">
+            {t('legal.footer')}
+          </Text>
+        </View>
+      </ScrollView>
     </View>
   );
 }

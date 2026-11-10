@@ -9,9 +9,12 @@ import {
 } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { color, space } from '../tokens';
+import Svg, { Path } from 'react-native-svg';
+
+import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Button } from './Button';
+import { ListRow } from './ListGroup';
 import { Stack } from './Stack';
 import { Surface } from './Surface';
 import { Text } from './Text';
@@ -41,6 +44,8 @@ export interface ConfirmSheetAction {
   label: string;
   variant?: 'primary' | 'secondary' | 'destructive';
   onPress?: () => void;
+  /** Menu presentation only: marks the current choice with a checkmark. */
+  selected?: boolean;
 }
 
 export interface ConfirmSheetOptions {
@@ -53,6 +58,13 @@ export interface ConfirmSheetOptions {
   /** Fired on scrim tap, hardware back, or the cancel button — not on
    *  action presses. */
   onDismiss?: () => void;
+  /**
+   * `confirm` (default): a decision — title, message, stacked buttons.
+   * `menu`: an action sheet for "…" menus and pickers — the actions are a
+   * grouped list (destructive rows red, the current choice checked) and
+   * Cancel is its own row below, like the iOS action sheet.
+   */
+  presentation?: 'confirm' | 'menu';
 }
 
 export interface ConfirmSheetApi {
@@ -121,16 +133,14 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
       >
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable
-            style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
+            style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
             onPress={dismiss}
             accessibilityRole="button"
             accessibilityLabel={options?.cancelLabel ?? options?.title ?? ''}
           />
           <Surface
             padding={5}
-            radiusKey="lg"
-            variant="outlined"
-            bordered={false}
+            radiusKey="xl"
             style={{
               borderBottomLeftRadius: 0,
               borderBottomRightRadius: 0,
@@ -148,13 +158,53 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                 }}
               />
             </View>
+            {options?.presentation === 'menu' ? (
+              <Stack gap={3}>
+                {options.title || options.message ? (
+                  <Stack gap={1} style={{ paddingHorizontal: space[2] }}>
+                    {options.title ? (
+                      <Text variant="headline" tone="primary" align="center">
+                        {options.title}
+                      </Text>
+                    ) : null}
+                    {options.message ? (
+                      <Text variant="footnote" tone="secondary" align="center">
+                        {options.message}
+                      </Text>
+                    ) : null}
+                  </Stack>
+                ) : null}
+                <View style={{ borderRadius: radius.lg, overflow: 'hidden', backgroundColor: theme.bg }}>
+                  {(options.actions ?? []).map((action, index) => (
+                    <View key={`${index}-${action.label}`}>
+                      {index > 0 ? (
+                        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginStart: space[4] }} />
+                      ) : null}
+                      <ListRow
+                        title={action.label}
+                        tone={action.variant === 'destructive' ? 'danger' : 'primary'}
+                        chevron={false}
+                        onPress={() => runAction(action)}
+                        trailing={action.selected ? <CheckGlyph color={theme.text.primary} /> : undefined}
+                        accessibilityLabel={action.label}
+                      />
+                    </View>
+                  ))}
+                </View>
+                {options.cancelLabel ? (
+                  <View style={{ borderRadius: radius.lg, overflow: 'hidden', backgroundColor: theme.bg }}>
+                    <ListRow title={options.cancelLabel} chevron={false} onPress={dismiss} />
+                  </View>
+                ) : null}
+              </Stack>
+            ) : (
             <Stack gap={4}>
               <Stack gap={1}>
-                <Text variant="h2" tone="primary">
+                <Text variant="title3" tone="primary">
                   {options?.title ?? ''}
                 </Text>
                 {options?.message ? (
-                  <Text variant="body" tone="secondary">
+                  <Text variant="callout" tone="secondary">
                     {options.message}
                   </Text>
                 ) : null}
@@ -181,9 +231,18 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                 ) : null}
               </Stack>
             </Stack>
+            )}
           </Surface>
         </View>
       </Modal>
     </ConfirmSheetContext.Provider>
+  );
+}
+
+function CheckGlyph({ color }: { color: string }) {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24">
+      <Path d="M5 12.5l4.5 4.5L19 7.5" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
   );
 }

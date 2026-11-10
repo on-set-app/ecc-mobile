@@ -54,7 +54,7 @@ export function SocialLinksEditor({ value, onChange }: Props) {
     <Stack gap={3}>
       {/* Same rule as contact details in the bio (QA 2026-11-02): producers
           only see these once a booking is accepted. */}
-      <Text variant="bodySm" tone="secondary">
+      <Text variant="footnote" tone="secondary">
         {t('profile.social.hiddenUntilBooking')}
       </Text>
       {SocialPlatformValues.map((platform) => {
@@ -66,19 +66,9 @@ export function SocialLinksEditor({ value, onChange }: Props) {
             key={platform}
             style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}
           >
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: theme.surface,
-                borderWidth: 1,
-                borderColor: theme.border,
-              }}
-            >
-              <SocialIcon platform={platform} size={15} color={theme.accent} />
+            {/* A quiet platform mark beside its field, no disc around it. */}
+            <View style={{ width: 24, alignItems: 'center' }}>
+              <SocialIcon platform={platform} size={20} color={theme.text.secondary} />
             </View>
             <View style={{ flex: 1 }}>
               <Input

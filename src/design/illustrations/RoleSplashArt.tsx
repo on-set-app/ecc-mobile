@@ -1,17 +1,15 @@
 import { View } from 'react-native';
-import Svg, {
-  Circle,
-  Defs,
-  Ellipse,
-  G,
-  LinearGradient as SvgLinearGradient,
-  Path,
-  RadialGradient,
-  Rect,
-  Stop,
-} from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import { useTheme } from '../theme';
+
+// =============================================================================
+// RoleSplashArt — talent spotlight / producer clapperboard spot art (ON-SET 2).
+// -----------------------------------------------------------------------------
+// Flat shapes in theme roles only (ink, paper, chip, one amber fill). No
+// gradients, glows or hardcoded colours, so light and dark both hold. Amber
+// is a fill only: the lamp, the hinge.
+// =============================================================================
 
 export type RoleSplashArtKind = 'talent' | 'producer';
 
@@ -32,133 +30,57 @@ export function RoleSplashArt({ kind, size }: Props) {
 
 function TalentSpotlight() {
   const theme = useTheme();
-  const accent = theme.accent;
-  // Rim light = cool white (dark) / violet accent (light).
-  const rim = theme.scheme === 'dark' ? '#F4F5F8' : theme.accent;
-  // Stage = violet wash on the floor (cooler than the cone above).
-  const stage = theme.scheme === 'dark' ? 'rgba(105,92,247,0.20)' : 'rgba(90,75,242,0.12)';
-  // Figure = deep cool ink (matches the brand text color).
-  const figure = '#14161C';
-
   return (
     <G>
-      <Defs>
-        <RadialGradient id="spotGlow" cx="100" cy="60" rx="110" ry="110" fx="100" fy="60">
-          <Stop offset="0" stopColor={accent} stopOpacity={theme.scheme === 'dark' ? 0.55 : 0.35} />
-          <Stop offset="1" stopColor={accent} stopOpacity="0" />
-        </RadialGradient>
-        <SvgLinearGradient id="coneGrad" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={accent} stopOpacity="0.35" />
-          <Stop offset="1" stopColor={accent} stopOpacity="0" />
-        </SvgLinearGradient>
-      </Defs>
-
-      {/* Ambient glow */}
-      <Circle cx="100" cy="70" r="90" fill="url(#spotGlow)" />
-
-      {/* Spotlight cone — symmetric trapezoid */}
-      <Path d="M 82 28 L 118 28 L 150 170 L 50 170 Z" fill="url(#coneGrad)" />
-
-      {/* Stage ellipse */}
-      <Ellipse cx="100" cy="168" rx="62" ry="10" fill={stage} />
-
-      {/* Figure silhouette — symmetric */}
-      <G>
-        {/* Head */}
-        <Circle cx="100" cy="92" r="14" fill={figure} />
-        {/* Torso */}
-        <Path
-          d="M 78 160 Q 78 124 100 112 Q 122 124 122 160 Z"
-          fill={figure}
-        />
-        {/* Rim light on shoulders */}
-        <Path
-          d="M 80 140 Q 80 126 92 118"
-          stroke={rim}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          fill="none"
-          opacity="0.55"
-        />
-        <Path
-          d="M 120 140 Q 120 126 108 118"
-          stroke={rim}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          fill="none"
-          opacity="0.55"
-        />
-      </G>
-
-      {/* Top pin light */}
-      <Circle cx="100" cy="22" r="4" fill={accent} />
-      <Circle cx="100" cy="22" r="8" fill={accent} opacity="0.35" />
+      {/* Light pool */}
+      <Path d="M 82 28 L 118 28 L 158 172 L 42 172 Z" fill={theme.accentSoft} />
+      {/* Stage */}
+      <Ellipse cx="100" cy="168" rx="62" ry="10" fill={theme.chip} />
+      {/* Figure */}
+      <Circle cx="100" cy="92" r="14" fill={theme.text.primary} />
+      <Path d="M 78 160 Q 78 124 100 112 Q 122 124 122 160 Z" fill={theme.text.primary} />
+      {/* Lamp */}
+      <Rect x="84" y="18" width="32" height="10" rx="5" fill={theme.accent} />
     </G>
   );
 }
 
 function ProducerClapperboard() {
   const theme = useTheme();
-  const accent = theme.accent;
-  // Body = deep cool ink (matches text.primary) — symmetric with the brand.
-  const dark = theme.scheme === 'dark' ? '#20242E' : '#14161C';
-  // Stripes / face = cool white — high-contrast against ink.
-  const light = theme.scheme === 'dark' ? '#F4F5F8' : '#FFFFFF';
-  // Film strip = cool neutral so it reads as "metal", not "concrete".
-  const film = theme.scheme === 'dark' ? '#252936' : '#20242E';
-
+  // Board in ink, marks in the canvas colour — inverts cleanly in dark mode.
+  const board = theme.text.primary;
+  const mark = theme.bg;
   return (
     <G>
-      <Defs>
-        <RadialGradient id="clapGlow" cx="100" cy="100" rx="110" ry="110" fx="100" fy="100">
-          <Stop offset="0" stopColor={accent} stopOpacity={theme.scheme === 'dark' ? 0.30 : 0.18} />
-          <Stop offset="1" stopColor={accent} stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
+      <Circle cx="100" cy="104" r="88" fill={theme.chip} />
 
-      {/* Ambient glow */}
-      <Circle cx="100" cy="100" r="92" fill="url(#clapGlow)" />
+      {/* Body */}
+      <Rect x="36" y="76" width="128" height="84" rx="8" ry="8" fill={board} />
+      {/* Top flap */}
+      <Rect x="36" y="48" width="128" height="26" rx="6" ry="6" fill={board} />
+      {/* Hinge — centred so RTL mirroring is a no-op */}
+      <Circle cx="100" cy="74" r="4" fill={theme.accent} />
 
-      {/* Clapperboard body */}
-      <Rect x="36" y="76" width="128" height="84" rx="8" ry="8" fill={dark} />
-
-      {/* Top flap (closed, symmetric, centered hinge) */}
-      <Rect x="36" y="48" width="128" height="26" rx="6" ry="6" fill={dark} />
-
-      {/* Hinge dot — centered so RTL mirroring is a no-op */}
-      <Circle cx="100" cy="74" r="3.5" fill={accent} />
-
-      {/* Diagonal stripes on top flap — symmetric pairs */}
+      {/* Flap stripes */}
       {[-48, -24, 0, 24, 48].map((o) => (
         <Path
           key={o}
           d={`M ${90 + o} 48 L ${110 + o} 74`}
-          stroke={light}
+          stroke={mark}
           strokeWidth="4"
           strokeLinecap="square"
-          opacity="0.9"
         />
       ))}
 
-      {/* Scene / Take text rows — centered */}
-      <Rect x="54" y="94" width="44" height="6" rx="2" fill={light} opacity="0.75" />
-      <Rect x="102" y="94" width="44" height="6" rx="2" fill={light} opacity="0.75" />
-      <Rect x="54" y="108" width="92" height="4" rx="2" fill={light} opacity="0.35" />
-      <Rect x="54" y="120" width="92" height="4" rx="2" fill={light} opacity="0.25" />
+      {/* Scene / take rows */}
+      <Rect x="54" y="94" width="44" height="6" rx="2" fill={mark} />
+      <Rect x="102" y="94" width="44" height="6" rx="2" fill={mark} />
+      <Rect x="54" y="108" width="92" height="4" rx="2" fill={mark} opacity="0.5" />
+      <Rect x="54" y="120" width="92" height="4" rx="2" fill={mark} opacity="0.35" />
 
-      {/* Film strip at bottom */}
-      <Rect x="36" y="138" width="128" height="22" fill={film} />
+      {/* Film strip */}
       {Array.from({ length: 7 }).map((_, i) => (
-        <Rect
-          key={i}
-          x={46 + i * 17}
-          y="144"
-          width="9"
-          height="10"
-          rx="1.5"
-          fill={light}
-          opacity="0.85"
-        />
+        <Rect key={i} x={46 + i * 17} y="144" width="9" height="10" rx="1.5" fill={mark} />
       ))}
     </G>
   );

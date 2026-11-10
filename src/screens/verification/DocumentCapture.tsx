@@ -1,11 +1,11 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Pressable } from 'react-native';
 
-import { Stack, Tag, Text } from '@/src/design/components';
+import { Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius } from '@/src/design/tokens';
 
 // =============================================================================
 // DocumentCapture — one side of an identity or licence document.
@@ -73,26 +73,22 @@ export function DocumentCapture({
 
   return (
     <Stack gap={2}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <Text variant="label" tone="secondary">
-          {label}
-        </Text>
-        {uri ? (
-          <Tag label={t('verifyIdentity.captured')} tone="success" size="sm" />
-        ) : null}
-      </View>
+      {/* The preview itself shows the side is captured; no extra status tag. */}
+      <Text variant="footnote" tone="secondary">
+        {label}
+      </Text>
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={uri ? `${label}, ${t('verifyIdentity.captured')}` : label}
         onPress={() => void pick('camera')}
         disabled={disabled || busy}
         style={{
           height: PREVIEW_HEIGHT,
-          borderRadius: radius.lg,
-          borderWidth: 1,
-          borderStyle: uri ? 'solid' : 'dashed',
-          borderColor: theme.border,
+          borderRadius: radius.md,
+          borderWidth: uri ? 0 : 1,
+          borderStyle: 'dashed',
+          borderColor: theme.borderControl,
           backgroundColor: theme.surface,
           alignItems: 'center',
           justifyContent: 'center',
@@ -107,29 +103,33 @@ export function DocumentCapture({
             resizeMode="cover"
           />
         ) : (
-          <Text variant="bodySm" tone="tertiary">
+          <Text variant="callout" tone="secondary">
             {t('verifyIdentity.takePhoto')}
           </Text>
         )}
       </Pressable>
 
-      <View style={{ flexDirection: 'row', gap: space[3] }}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void pick('library')}
-          disabled={disabled || busy}
-        >
-          <Text variant="caption" tone="accent">
-            {t('verifyIdentity.chooseFromLibrary')}
-          </Text>
-        </Pressable>
-      </View>
-
       {hint ? (
-        <Text variant="caption" tone="tertiary">
+        <Text variant="footnote" tone="secondary">
           {hint}
         </Text>
       ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => void pick('library')}
+        disabled={disabled || busy}
+        style={({ pressed }) => ({
+          minHeight: MIN_TOUCH_TARGET,
+          justifyContent: 'center',
+          alignSelf: 'flex-start',
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Text variant="label" tone="accent">
+          {t('verifyIdentity.chooseFromLibrary')}
+        </Text>
+      </Pressable>
     </Stack>
   );
 }

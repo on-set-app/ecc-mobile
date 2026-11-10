@@ -93,7 +93,12 @@ export function AvatarPicker({
 
   return (
     <View style={{ alignItems: 'center' }}>
-      <Pressable onPress={onPress} disabled={status !== 'idle'} accessibilityRole="button">
+      <Pressable
+        onPress={onPress}
+        disabled={status !== 'idle'}
+        accessibilityRole="button"
+        accessibilityLabel={t(photoUrl ? 'profile.editSections.photoChange' : 'profile.editSections.photoAdd')}
+      >
         <View>
           {completeness !== undefined ? (
             <CompletenessAvatar
@@ -106,21 +111,22 @@ export function AvatarPicker({
             <Avatar name={name} photoUrl={photoUrl} size={size} />
           )}
 
-          {/* Camera-icon pip at the bottom-right edge — tells the user the
-              avatar is editable without crowding the accent disc. */}
+          {/* Edit pip at the bottom-end edge — tells the user the avatar is
+              editable. Ink on the surface: amber is kept for the screen's one
+              primary action. */}
           <View
             style={[
               styles.cameraPip,
               {
-                backgroundColor: theme.accent,
+                backgroundColor: theme.surface,
                 borderColor: theme.bg,
               },
             ]}
           >
             {photoUrl ? (
-              <PencilGlyph color={theme.accentContrast} />
+              <PencilGlyph color={theme.text.primary} />
             ) : (
-              <PlusGlyph color={theme.accentContrast} />
+              <PlusGlyph color={theme.text.primary} />
             )}
           </View>
 
@@ -128,7 +134,7 @@ export function AvatarPicker({
               the user gets clear feedback the progress ring won't lie about. */}
           {status === 'uploading' ? (
             <View style={[StyleSheet.absoluteFill, styles.scrim]}>
-              <ActivityIndicator color={theme.accentContrast} />
+              <ActivityIndicator color={color.onMedia.primary} />
             </View>
           ) : null}
         </View>
@@ -140,7 +146,7 @@ export function AvatarPicker({
 const styles = StyleSheet.create({
   cameraPip: {
     position: 'absolute',
-    right: 4,
+    end: 4,
     bottom: 4,
     width: 28,
     height: 28,

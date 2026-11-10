@@ -2,20 +2,15 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  ProgressBar,
+  ListGroup,
+  ListRow,
+  NativeHeader,
   Stack,
-  Surface,
   Text,
   useConfirmSheet,
   useToast,
@@ -23,27 +18,24 @@ import {
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { rangeSeparator } from '@/src/i18n/glyphs';
 import { ApiError } from '@/src/lib/api';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
 import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { PROJECT_ERROR_CODES, getProject, submitProject } from '@/src/lib/project-client';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import {
-  PROJECT_WIZARD_STEPS,
-  PROJECT_WIZARD_STEPS_TOTAL,
-} from '@/src/shared/constants/wizard';
+import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
+import { VerifyBanner } from '@/src/screens/projects/VerifyBanner';
+import { WizardSteps } from '@/src/screens/projects/WizardSteps';
+import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
-import { formatShootWindow } from '@/src/lib/shoot-window';
 
 // =============================================================================
 // Wizard step 4 — Review & submit (Sprint 3).
 // -----------------------------------------------------------------------------
-// Final read-only confirmation screen of the producer wizard. Surfaces the
-// full project body (identity / logistics / roles) in a scannable column,
-// then a single primary CTA submits to moderation.
+// Final read-only confirmation screen of the producer wizard (R-09). The
+// project body as inset lists (label leading, value trailing), then the one
+// primary action — Submit for review — in the bottom bar.
 //
 // Server contract (POST /v1/projects/:id/submit):
 //   - Producer must be verified         → 403 PRODUCER_NOT_VERIFIED
@@ -55,8 +47,6 @@ import { formatShootWindow } from '@/src/lib/shoot-window';
 // On success: replaces this step with /projects/[id]/submitted, which says
 // what happens next and leads home or to the (now PENDING_REVIEW) project.
 // =============================================================================
-
-const STEPS_TOTAL = PROJECT_WIZARD_STEPS_TOTAL;
 
 type Load =
   | { status: 'loading' }
@@ -154,41 +144,29 @@ function ReviewScreen() {
     }
   }, [confirmSheet, id, load, router, submitting, t, toast]);
 
-  if (load.status === 'loading') {
+  if (load.status !== 'ready') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
-        </View>
-      </View>
-    );
-  }
-
-  if (load.status === 'error') {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-          }}
-        >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary">
-              {t('projects.errors.title')}
-            </Text>
-            <Text variant="body" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="md"
-              onPress={() => safeBack(router, '/(tabs)/projects')}
-            />
-          </Stack>
+        <NativeHeader title={t('projects.navTitles.review')} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
+          {load.status === 'loading' ? (
+            <ActivityIndicator color={theme.text.secondary} />
+          ) : (
+            <Stack gap={3} style={{ alignItems: 'center' }}>
+              <Text variant="title3" align="center">
+                {t('projects.errors.title')}
+              </Text>
+              <Text variant="callout" tone="secondary" align="center">
+                {load.message}
+              </Text>
+              <Button
+                label={t('common.back')}
+                variant="secondary"
+                size="md"
+                onPress={() => safeBack(router, '/(tabs)/projects')}
+              />
+            </Stack>
+          )}
         </View>
       </View>
     );
@@ -198,227 +176,112 @@ function ReviewScreen() {
   const locationText = project.city
     ? locationLabel(project.city, project.governorate, lang)
     : governorateLabel(project.governorate, lang);
-  const dateRange = formatShootWindow(project, lang, {
-    year: 'always',
-    separator: rangeSeparator(lang),
-    daysCount: (count) => t('roles.shootDaysCount', { count }),
-  });
+  const dateRange = formatProjectWhen(project, lang, t);
   const canSubmit = project.roles.length > 0 && !submitting;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      {/* Step counter row — same pattern as logistics/roles. */}
-      <View
-        style={{ paddingHorizontal: space[5], paddingTop: space[3], gap: space[3] }}
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <Pressable
-            onPress={() => safeBack(router, '/(tabs)/projects')}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.back')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('common.back')}
-            </Text>
-          </Pressable>
-          <Text variant="caption" tone="tertiary">
-            {t('projects.new.stepLabel', {
-              current: PROJECT_WIZARD_STEPS.REVIEW,
-              total: STEPS_TOTAL,
-            })}
-          </Text>
-        </View>
-        <ProgressBar value={PROJECT_WIZARD_STEPS.REVIEW} max={STEPS_TOTAL} />
-      </View>
+      <NativeHeader title={t('projects.navTitles.review')} />
 
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          paddingHorizontal: space[5],
-          paddingTop: space[6],
-          paddingBottom: space[16],
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[10],
+          gap: space[6],
         }}
-        keyboardShouldPersistTaps="handled"
       >
-        <Stack gap={6}>
-          {/* Title block */}
-          <Stack gap={2}>
-            <Text variant="display" tone="primary">
-              {t('projects.review.title')}
-            </Text>
-            <Text variant="body" tone="secondary">
-              {t('projects.review.subtitle')}
-            </Text>
-          </Stack>
+        <WizardSteps current={PROJECT_WIZARD_STEPS.REVIEW} />
 
-          {/* SECTION — Identity. The cover leads, as it will on the call. */}
-          <ReviewSection title={t('projects.review.sectionIdentity')}>
-            <Stack gap={3}>
-              {project.coverUrl ? (
-                <Image
-                  source={{ uri: project.coverUrl }}
-                  style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md }}
-                  contentFit="cover"
-                  accessibilityLabel={t('projects.review.coverA11y')}
-                />
-              ) : (
-                <Text variant="caption" tone="tertiary">
-                  {t('projects.review.noCover')}
-                </Text>
-              )}
-              <Text variant="h2" tone="primary" weight="600">
-                {project.title}
-              </Text>
-              <Text variant="caption" tone="secondary">
-                {t(`projects.types.${project.type}`)}
-              </Text>
-              <Text variant="body" tone="primary">
-                {project.description}
-              </Text>
-            </Stack>
-          </ReviewSection>
-
-          {/* SECTION — Logistics */}
-          <ReviewSection title={t('projects.review.sectionLogistics')}>
-            <Stack gap={3}>
-              <KeyValueRow
-                label={t('projects.detail.shootDatesLabel')}
-                value={dateRange ?? t('projects.detail.tbd')}
-              />
-              <KeyValueRow
-                label={t('projects.logistics.locationHeader', {
-                  defaultValue: 'Location',
-                })}
-                value={locationText}
-              />
-              <KeyValueRow
-                label={t('projects.logistics.applyDeadlineLabel')}
-                value={
-                  project.applyDeadline
-                    ? formatReviewDate(project.applyDeadline, lang)
-                    : t('projects.review.noDeadline')
-                }
-              />
-              {/* Private: shown to the producer here, to talent only once a
-                  booking is accepted. */}
-              <KeyValueRow
-                label={t('projects.logistics.addressLabel')}
-                value={project.addressLine ?? t('projects.review.noAddress')}
-              />
-            </Stack>
-          </ReviewSection>
-
-          {/* SECTION — Roles */}
-          <ReviewSection
-            title={t('projects.review.sectionRoles', {
-              count: project.roles.length,
-            })}
-          >
-            {project.roles.length === 0 ? (
-              <Text variant="caption" tone="danger">
-                {t('projects.review.errors.minOneRole')}
-              </Text>
-            ) : (
-              <Stack gap={3}>
-                {project.roles.map((role) => (
-                  <RoleSummary key={role.id} role={role} />
-                ))}
-              </Stack>
-            )}
-          </ReviewSection>
-
-          {/* Q2.2 (P-17): say up front, before the tap, that Submit will be
-              refused until the account is verified. */}
-          {verified === false ? (
-            <Pressable
-              onPress={() => router.push('/verify-producer' as never)}
-              accessibilityRole="button"
-              accessibilityLabel={t('projects.verifyBanner.cta')}
-            >
-              <Surface padding={4} radiusKey="lg" variant="outlined">
-                <Stack gap={1}>
-                  <Text variant="body" tone="primary" weight="600">
-                    {t('projects.verifyBanner.title')}
-                  </Text>
-                  <Text variant="caption" tone="secondary">
-                    {t('projects.verifyBanner.body')}
-                  </Text>
-                  <View style={{ paddingTop: space[2] }}>
-                    <Text variant="label" tone="accent" weight="700">
-                      {t('projects.verifyBanner.cta')}
-                    </Text>
-                  </View>
-                </Stack>
-              </Surface>
-            </Pressable>
-          ) : null}
-
-          {/* CTA */}
-          <Button
-            label={
-              submitting
-                ? t('projects.review.submitting')
-                : t('projects.review.submitCta')
-            }
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={submitting}
-            disabled={!canSubmit}
-            onPress={onSubmit}
+        {/* Project — the cover leads, as it will on the call. */}
+        {project.coverUrl ? (
+          <Image
+            source={{ uri: project.coverUrl }}
+            style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md }}
+            contentFit="cover"
+            accessibilityLabel={t('projects.review.coverA11y')}
           />
-        </Stack>
+        ) : null}
+        <ListGroup header={t('projects.review.sectionIdentity')}>
+          <ListRow kind="fact" title={t('projects.new.titleLabel')} value={project.title} />
+          <ListRow kind="fact" title={t('projects.new.typeLabel')} value={t(`projects.types.${project.type}`)} />
+          {project.coverUrl ? null : (
+            <ListRow
+              kind="fact"
+              title={t('projects.cover.label')}
+              value={t('projects.cover.empty')}
+            />
+          )}
+        </ListGroup>
+        {project.description ? (
+          <Text variant="body" style={{ paddingHorizontal: space[4] }}>
+            {project.description}
+          </Text>
+        ) : null}
+
+        <ListGroup
+          header={t('projects.review.sectionLogistics')}
+          footer={t('projects.logistics.addressHint')}
+        >
+          <ListRow
+            kind="fact"
+            title={t('projects.detail.shootDatesLabel')}
+            value={dateRange ?? t('projects.detail.tbd')}
+          />
+          <ListRow kind="fact" title={t('projects.logistics.locationHeader')} value={locationText} />
+          <ListRow
+            kind="fact"
+            title={t('projects.logistics.applyDeadlineLabel')}
+            value={
+              project.applyDeadline
+                ? formatProjectDate(project.applyDeadline, lang)
+                : t('projects.overview.noDeadline')
+            }
+          />
+          {/* Private: shown to the producer here, to talent only once a
+              booking is accepted (the footer says so, once). */}
+          <ListRow
+            kind="fact"
+            title={t('projects.logistics.addressLabel')}
+            value={project.addressLine ?? t('projects.review.noAddress')}
+          />
+        </ListGroup>
+
+        {project.roles.length === 0 ? (
+          <Text variant="footnote" tone="danger" style={{ paddingHorizontal: space[4] }}>
+            {t('projects.review.errors.minOneRole')}
+          </Text>
+        ) : (
+          <ListGroup header={t('projects.review.sectionRoles', { count: project.roles.length })}>
+            {project.roles.map((role) => (
+              <RoleSummary key={role.id} role={role} />
+            ))}
+          </ListGroup>
+        )}
+
+        {/* Q2.2 (P-17): say up front, before the tap, that Submit will be
+            refused until the account is verified. */}
+        {verified === false ? (
+          <VerifyBanner onPress={() => router.push('/verify-producer' as never)} />
+        ) : null}
       </ScrollView>
-      </SafeAreaView>
-    </View>
-  );
-}
 
-// =============================================================================
-// Local primitives — kept inline because they're specific to the review
-// screen's content shape; not yet promoted to the design system.
-// =============================================================================
-function ReviewSection({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Stack gap={3}>
-      <Text
-        variant="caption"
-        tone="tertiary"
-        weight="600"
-        style={{ letterSpacing: 0.6 }}
+      {/* The step's one committing action, in the bottom bar. */}
+      <SafeAreaView
+        edges={['bottom']}
+        style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3] }}
       >
-        {title.toUpperCase()}
-      </Text>
-      <Surface padding={5} radiusKey="lg" variant="outlined">
-        {children}
-      </Surface>
-    </Stack>
-  );
-}
-
-function KeyValueRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View>
-      <Text variant="caption" tone="tertiary">
-        {label}
-      </Text>
-      <View style={{ height: 4 }} />
-      <Text variant="body" tone="primary" weight="500">
-        {value}
-      </Text>
+        <Button
+          label={submitting ? t('projects.review.submitting') : t('projects.review.submitCta')}
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={submitting}
+          disabled={!canSubmit}
+          onPress={onSubmit}
+        />
+      </SafeAreaView>
     </View>
   );
 }
@@ -426,52 +289,16 @@ function KeyValueRow({ label, value }: { label: string; value: string }) {
 function RoleSummary({ role }: { role: RoleView }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme();
   const { label: payLabel } = usePayLabel(role.payStatus, role.payAmountEgp, lang);
   const meta = [
     t(`projects.role.categoryOptions.${role.category}`),
-    t('projects.review.headcountInline', { count: role.headcount }),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
+    t('projects.review.headcountInline', { count: role.headcount }),
     payLabel,
   ]
     .filter(Boolean)
     .join(' · ');
-
-  return (
-    <View
-      style={{
-        borderTopColor: theme.border,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        paddingTop: space[3],
-      }}
-    >
-      <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
-        {role.title}
-      </Text>
-      <View style={{ height: 4 }} />
-      <Text variant="caption" tone="secondary">
-        {meta}
-      </Text>
-      {role.description ? (
-        <>
-          <View style={{ height: space[2] }} />
-          <Text variant="bodySm" tone="primary" numberOfLines={3}>
-            {role.description}
-          </Text>
-        </>
-      ) : null}
-    </View>
-  );
-}
-
-/** Stored as midnight UTC (the DateField encoding), so format in UTC. */
-function formatReviewDate(iso: string, lang: 'en' | 'ar'): string {
-  return new Date(iso).toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return <ListRow title={role.title} subtitle={meta} />;
 }
 
 export default withProducerRoute(ReviewScreen);

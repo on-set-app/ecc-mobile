@@ -14,7 +14,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/src/design/components';
-import { space } from '@/src/design/tokens';
+import { color, MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 
 import { PlayGlyph } from './MediaGallery';
@@ -116,7 +116,7 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={{ flex: 1, backgroundColor: '#000000' }}>
+      <View style={{ flex: 1, backgroundColor: color.slateInk }}>
         <FlatList
           ref={listRef}
           data={media}
@@ -155,32 +155,41 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
             justifyContent: 'space-between',
           }}
         >
+          {/* 48 hit box around a 36 scrim disc (touch target, not hitSlop). */}
           <Pressable
             onPress={onClose}
-            hitSlop={12}
             accessibilityRole="button"
-            accessibilityLabel={t('profile.gallery.closeViewerA11y', {
-              defaultValue: 'Close media viewer',
-            })}
+            accessibilityLabel={t('profile.gallery.closeViewerA11y')}
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: 'rgba(255,255,255,0.14)',
+              width: MIN_TOUCH_TARGET,
+              height: MIN_TOUCH_TARGET,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M6 6 L18 18 M18 6 L6 18"
-                stroke="#FFFFFF"
-                strokeWidth={2.2}
-                strokeLinecap="round"
-              />
-            </Svg>
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: color.scrim.overlay,
+                borderWidth: 1,
+                borderColor: color.onMedia.faint,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M6 6 L18 18 M18 6 L6 18"
+                  stroke={color.onMedia.primary}
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                />
+              </Svg>
+            </View>
           </Pressable>
-          <Text variant="label" weight="600" compact style={{ color: 'rgba(255,255,255,0.85)' }}>
+          <Text variant="label" compact tabular style={{ color: color.onMedia.secondary }}>
             {activeIndex + 1} / {media.length}
           </Text>
         </View>

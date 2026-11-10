@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { RATING_MAX_SCORE, RATING_MIN_SCORE } from '@/src/shared/dto/rating';
 
-import { space } from '../tokens';
+import { MIN_TOUCH_TARGET } from '../tokens';
 import { useTheme } from '../theme';
 
 // =============================================================================
@@ -16,7 +16,6 @@ import { useTheme } from '../theme';
 // =============================================================================
 
 const STAR_ICON_SIZE = 28;
-const STAR_TAP_TARGET = 40;
 
 interface Props {
   /** Current score; 0 (or anything < RATING_MIN_SCORE) renders all-empty. */
@@ -32,7 +31,7 @@ export function RatingInput({ value, onChange, disabled = false }: Props) {
   return (
     <View
       accessibilityRole="radiogroup"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
+      style={{ flexDirection: 'row', alignItems: 'center' }}
     >
       {Array.from({ length: RATING_MAX_SCORE }, (_, i) => {
         const score = i + RATING_MIN_SCORE;
@@ -42,23 +41,23 @@ export function RatingInput({ value, onChange, disabled = false }: Props) {
             key={score}
             onPress={() => onChange(score)}
             disabled={disabled}
-            hitSlop={4}
             accessibilityRole="radio"
             accessibilityLabel={t('rating.starInputA11y', { score })}
             accessibilityState={{ selected: value === score, disabled }}
             style={{
-              width: STAR_TAP_TARGET,
-              height: STAR_TAP_TARGET,
+              // Each star is its own 48 pt target, touching its neighbours.
+              width: MIN_TOUCH_TARGET,
+              height: MIN_TOUCH_TARGET,
               alignItems: 'center',
               justifyContent: 'center',
-              opacity: disabled ? 0.5 : 1,
             }}
           >
             <FontAwesome6
               name={'star' as never}
               solid={filled}
               size={STAR_ICON_SIZE}
-              color={filled ? theme.accent : theme.text.tertiary}
+              // Disabled is a colour swap, never an opacity fade.
+              color={filled ? (disabled ? theme.text.secondary : theme.accentText) : theme.borderControl}
             />
           </Pressable>
         );

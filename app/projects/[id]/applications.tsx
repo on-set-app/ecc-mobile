@@ -2,26 +2,27 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import {
   Avatar,
   Button,
-  Chip,
+  ListGroup,
+  NativeHeader,
   Segment,
   Stack,
-  Surface,
   Tag,
   Text,
   useConfirmSheet,
   useToast,
+  type TagTone,
 } from '@/src/design/components';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
-import { locationLabel } from '@/src/lib/location-labels';
+import { governorateLabel } from '@/src/lib/location-labels';
 import { withProducerRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import {
   listProjectApplications,
   rejectApplication,
@@ -32,7 +33,7 @@ import {
   projectAcceptsCastingActions,
   type ApplicantRoleHint,
 } from '@/src/lib/applicant-role-context';
-import { isolate, numberRange } from '@/src/lib/bidi';
+import { isolate } from '@/src/lib/bidi';
 import {
   getProject,
   getProjectStats,
@@ -40,21 +41,21 @@ import {
 } from '@/src/lib/project-client';
 import { folderCounts as toFolderCounts } from '@/src/lib/project-stats';
 import { isMinorApplicant } from '@/src/lib/role-fit';
-import { skillLabel } from '@/src/shared/taxonomy/skills';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import { skillMatchTags } from '@/src/lib/skill-match';
 import type { ApplicationFolder } from '@/src/shared/enums';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
 import type { ProjectView } from '@/src/shared/dto/project';
+import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 
 // =============================================================================
 // Producer applications list — Sprint 4 marketplace review surface.
 // -----------------------------------------------------------------------------
-// Folder-segmented list of applications to a single project. Tap a row to
-// open the application detail (shortlist / reject buttons live there). Quick
-// actions (✓ shortlist / ✕ reject) inline on each SUBMITTED row so the
-// producer can triage without leaving the list — matches Backstage's
-// triage-card pattern.
+// ON-SET 2 (R-11): native header whose title is the role (a pull-down when
+// the project has several), "…" for sort and the Not this time folder, one
+// stage segment, then an inset list of applicants. Tap a row to open the
+// applicant; long press (or a VoiceOver action) triages a SUBMITTED row
+// without leaving the list.
 // =============================================================================
 
 type Load =
@@ -62,7 +63,10 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; items: ApplicationView[]; nextCursor: string | null };
 
-const FOLDER_OPTIONS: ApplicationFolder[] = ['to_review', 'shortlist', 'booked', 'no'];
+/** The stage segment. The fourth folder, Not this time, is reached from "…". */
+const STAGE_OPTIONS: ApplicationFolder[] = ['to_review', 'shortlist', 'booked'];
+const AVATAR_SIZE = 52;
+const ROW_MIN_HEIGHT = 72;
 
 /** Server caps this at 50; 20 is a screenful with room to page. */
 const PAGE_SIZE = 20;
@@ -74,7 +78,10 @@ function ProjectApplicationsScreen() {
   const router = useRouter();
   // roleId arrives from a project-dashboard row ("3 new · 2 with tapes") so
   // the list opens on the role whose numbers the producer just tapped.
-  const { id, roleId } = useLocalSearchParams<{ id: string; roleId?: string }>();
+  const params = useLocalSearchParams<{ id: string; roleId?: string }>();
+  const id = params.id;
+  // The title pull-down clears the role with an empty string.
+  const roleId = params.roleId ? params.roleId : undefined;
   const toast = useToast();
 
   const [folder, setFolder] = useState<ApplicationFolder>('to_review');
@@ -292,111 +299,183 @@ function ProjectApplicationsScreen() {
   // A role-scoped list already says which role in its title; repeating it on
   // every row is noise.
   const showRoleTitle = !roleId && (project?.roles.length ?? 0) > 1;
+  const currentRole = roleId ? rolesById.get(roleId) ?? null : null;
+  const screenTitle =
+    currentRole?.title ?? project?.title ?? t('applications.producer.title');
+  const canSwitchRole = (project?.roles.length ?? 0) > 1;
+
+  // The role is switched from the title (pull-down), not a control row.
+  const openRoleMenu = () => {
+    if (!project) return;
+    confirmSheet.show({
+      title: t('applications.producer.switchRoleTitle'),
+      actions: [
+        ...project.roles.map((role) => ({
+          label: role.title,
+          variant: 'secondary' as const,
+          onPress: () => router.setParams({ roleId: role.id }),
+        })),
+        {
+          label: t('applications.producer.allRoles'),
+          variant: 'secondary' as const,
+          onPress: () => router.setParams({ roleId: '' }),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
+  // "…": sort and the Not this time folder. The message names the ranking
+  // inputs — a producer can only trust the order if they can read what
+  // produced it, and see that money isn't in it.
+  const openMoreMenu = () => {
+    confirmSheet.show({
+      presentation: 'menu',
+      title: t('applications.producer.moreTitle'),
+      message: t(
+        sort === 'TRUST' ? 'applications.sort.trustFooter' : 'applications.sort.newestFooter',
+      ),
+      actions: [
+        {
+          label:
+            sort === 'TRUST'
+              ? t('applications.producer.sortNewest')
+              : t('applications.producer.sortTrust'),
+          variant: 'secondary',
+          onPress: () => setSort(sort === 'TRUST' ? 'NEWEST' : 'TRUST'),
+        },
+        folder === 'no'
+          ? {
+              label: t('applications.producer.backToReview'),
+              variant: 'secondary',
+              onPress: () => setFolder('to_review'),
+            }
+          : {
+              label: counts
+                ? t('applications.producer.notThisTimeCount', { count: counts.no })
+                : t('applications.folderNo'),
+              variant: 'secondary',
+              onPress: () => setFolder('no'),
+            },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
+  // Row quick actions (long press / VoiceOver actions): the triage the old
+  // inline Shortlist / Pass buttons gave, without a button pair on every row.
+  const openRowActions = (app: ApplicationView) => {
+    confirmSheet.show({
+      title: app.talent?.displayName ?? '',
+      actions: [
+        {
+          label: t('applications.shortlistCta'),
+          variant: 'secondary',
+          onPress: () => void onShortlist(app),
+        },
+        {
+          label: t('applications.rejectCta'),
+          variant: 'destructive',
+          onPress: () => onReject(app),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: space[5],
-          paddingTop: space[2],
-          paddingBottom: space[3],
-        }}
-      >
-        <Pressable
-          onPress={() => safeBack(router, '/(tabs)/projects')}
-          hitSlop={14}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.back')}
-          </Text>
-        </Pressable>
-      </View>
-
-      <View style={{ paddingHorizontal: space[5], paddingBottom: space[3] }}>
-        <Stack gap={3}>
-          <Text variant="display" tone="primary">
-            {t('applications.tabTitle')}
-          </Text>
-          {/* Folder tabs as a single scrolling row of chips. Four labels plus
-              counts in a fixed-width segmented control wrapped onto two or
-              three lines in Arabic. */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: space[2] }}
+      <NativeHeader
+        title={screenTitle}
+        titleView={
+          canSwitchRole
+            ? () => <RoleTitleButton title={screenTitle} onPress={openRoleMenu} />
+            : undefined
+        }
+        right={() => (
+          <Pressable
+            onPress={openMoreMenu}
+            accessibilityRole="button"
+            accessibilityLabel={t('applications.producer.moreA11y')}
+            style={{
+              minWidth: MIN_TOUCH_TARGET,
+              minHeight: MIN_TOUCH_TARGET,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
-            {FOLDER_OPTIONS.map((f) => {
-              const label = t(`applications.folder${capitalize(f)}`);
-              return (
-                <Chip
-                  key={f}
-                  size="sm"
-                  selected={folder === f}
-                  onPress={() => setFolder(f)}
-                  label={counts ? `${label} · ${counts[f]}` : label}
-                />
-              );
-            })}
-          </ScrollView>
-          <Segment<ApplicantSort>
-            value={sort}
-            onChange={setSort}
-            options={[
-              { value: 'TRUST', label: t('applications.sort.trust') },
-              { value: 'NEWEST', label: t('applications.sort.newest') },
-            ]}
-          />
-        </Stack>
-      </View>
-
+            <MoreIcon color={theme.text.primary} size={22} />
+          </Pressable>
+        )}
+      />
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          paddingHorizontal: space[5],
+          paddingHorizontal: space[4],
+          paddingTop: space[3],
           paddingBottom: space[16],
+          gap: space[4],
         }}
       >
+        {/* One control row: the stages. "Not this time" lives in "…". */}
+        <Segment<ApplicationFolder>
+          value={folder === 'no' ? null : folder}
+          onChange={setFolder}
+          options={STAGE_OPTIONS.map((f) => ({
+            value: f,
+            label: t(`applications.folder${capitalize(f)}`),
+          }))}
+          widths="content"
+        />
+
         {load.status === 'loading' ? (
           <View style={{ paddingVertical: space[10], alignItems: 'center' }}>
-            <ActivityIndicator color={theme.accent} />
+            <ActivityIndicator color={theme.text.secondary} />
           </View>
         ) : load.status === 'error' ? (
-          <Surface padding={4} radiusKey="md" variant="outlined">
-            <Text variant="body" tone="primary">
-              {load.message}
-            </Text>
-          </Surface>
+          <Text variant="callout" tone="secondary" align="center" style={{ paddingVertical: space[8] }}>
+            {load.message}
+          </Text>
         ) : load.items.length === 0 ? (
-          <Surface padding={5} radiusKey="lg" variant="outlined">
-            <Text variant="body" tone="primary" align="center">
-              {t('applications.emptyForProducer')}
+          <Stack gap={1} style={{ alignItems: 'center', paddingVertical: space[10] }}>
+            <Text variant="headline" align="center">
+              {folder === 'to_review'
+                ? t('applications.producer.emptyReviewTitle')
+                : t('applications.producer.emptyFolderTitle')}
             </Text>
-          </Surface>
+            <Text variant="subhead" tone="secondary" align="center">
+              {folder === 'to_review'
+                ? t('applications.producer.emptyReviewBody')
+                : t('applications.emptyForProducer')}
+            </Text>
+          </Stack>
         ) : (
-          <Stack gap={3}>
-            {load.items.map((app) => (
-              <ApplicationRow
-                key={app.id}
-                app={app}
-                lang={lang}
-                busy={busyId === app.id}
-                castingOpen={castingOpen}
-                roleHint={roleHintFor(app, rolesById)}
-                showRoleTitle={showRoleTitle}
-                onShortlist={() => onShortlist(app)}
-                onReject={() => onReject(app)}
-                onPress={() =>
-                  router.push({
-                    pathname: '/applications/[id]',
-                    params: { id: app.id },
-                  } as never)
-                }
-              />
-            ))}
+          <Stack gap={4}>
+            <ListGroup header={folder === 'no' ? t('applications.folderNo') : undefined}>
+              {load.items.map((app) => (
+                <ApplicantRow
+                  key={app.id}
+                  app={app}
+                  lang={lang}
+                  busy={busyId === app.id}
+                  roleHint={roleHintFor(app, rolesById)}
+                  showRoleTitle={showRoleTitle}
+                  onTriage={
+                    app.status === 'SUBMITTED' && castingOpen && !busyId
+                      ? () => openRowActions(app)
+                      : undefined
+                  }
+                  onShortlist={() => void onShortlist(app)}
+                  onReject={() => onReject(app)}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/applications/[id]',
+                      params: { id: app.id },
+                    } as never)
+                  }
+                />
+              ))}
+            </ListGroup>
             {load.nextCursor ? (
               <Button
                 label={loadingMore ? t('common.loading') : t('applications.loadMore')}
@@ -407,10 +486,7 @@ function ProjectApplicationsScreen() {
                 onPress={loadMore}
               />
             ) : null}
-            {/* Naming the ranking inputs is part of the anti-pay-to-win
-                commitment: a producer can only trust the order if they can
-                read what produced it — and see that money isn't in it. */}
-            <Text variant="caption" tone="tertiary" align="center">
+            <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
               {t(
                 sort === 'TRUST'
                   ? 'applications.sort.trustFooter'
@@ -420,21 +496,59 @@ function ProjectApplicationsScreen() {
           </Stack>
         )}
       </ScrollView>
-      </SafeAreaView>
     </View>
   );
 }
 
 // =============================================================================
-// ApplicationRow — single application card with talent preview + quick actions.
+// RoleTitleButton — the navigation-bar title as a pull-down: the role name and
+// a small chevron. Switching the role happens here, not in a control row.
 // =============================================================================
-function ApplicationRow({
+function RoleTitleButton({ title, onPress }: { title: string; onPress: () => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={t('applications.producer.switchRoleHint')}
+      style={{
+        minHeight: MIN_TOUCH_TARGET,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[1],
+        maxWidth: 240,
+      }}
+    >
+      <Text variant="headline" numberOfLines={1} uiDirection style={{ flexShrink: 1 }}>
+        {title}
+      </Text>
+      <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M6 9l6 6 6-6"
+          stroke={theme.text.primary}
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </Pressable>
+  );
+}
+
+// =============================================================================
+// ApplicantRow — headshot, name with the verified check, one meta line, one
+// status tag trailing. Long press (and the VoiceOver actions) offer the quick
+// triage: Shortlist / Not this time.
+// =============================================================================
+function ApplicantRow({
   app,
   lang,
   busy,
-  castingOpen,
   roleHint,
   showRoleTitle,
+  onTriage,
   onShortlist,
   onReject,
   onPress,
@@ -442,164 +556,108 @@ function ApplicationRow({
   app: ApplicationView;
   lang: 'en' | 'ar';
   busy: boolean;
-  castingOpen: boolean;
   roleHint: ApplicantRoleHint | null;
   showRoleTitle: boolean;
+  /** Present only while the row can be triaged (SUBMITTED, casting open). */
+  onTriage?: () => void;
   onShortlist: () => void;
   onReject: () => void;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   if (!app.talent) return null;
   const { talent } = app;
 
+  // Q1 (P-27): a minor in an adult role's inbox is something the producer
+  // has to see before opening the row, so it leads the meta line in the
+  // danger tone. An age outside the role's range is advisory (casting is
+  // their call): it follows the age as plain words, not a colour alarm.
+  const outsideAge = roleHint?.ageFit === 'below' || roleHint?.ageFit === 'above';
+  const warnings = isMinorApplicant(talent)
+    ? [t('applications.minor', { defaultValue: 'Minor' })]
+    : [];
+  // UI-language place only (the governorate): the stored city is often
+  // Arabic, and "الأقصر, Luxor" in an English row truncates mid-word.
   const meta = [
-    talent.gender ? t(`projects.role.genderOptions.${talent.gender}`, { defaultValue: talent.gender }) : null,
     talent.ageYears !== null ? `${talent.ageYears}` : null,
-    locationLabel(talent.city, talent.governorate, lang),
+    talent.governorate ? isolate(governorateLabel(talent.governorate, lang)) : null,
+    // Only on rows where it is true, and short.
+    outsideAge ? t('applications.producer.outsideAgeShort') : null,
+    showRoleTitle && roleHint ? isolate(roleHint.roleTitle) : null,
+    // The ranking inputs, shown on the row they ordered.
+    ...skillMatchTags(app.skillMatch).map((tag) =>
+      t(`applications.trust.${tag.kind}Skills`, { hits: tag.hits, total: tag.total }),
+    ),
   ]
     .filter(Boolean)
     .join(' · ');
 
+  // Trailing status only when it adds to the folder: an offer out, a
+  // withdrawal, else the tape if there is one.
+  const status: { label: string; tone: TagTone } | null =
+    app.status === 'SHORTLISTED' && app.activeBookingId
+      ? { label: t('applications.producer.offerSent'), tone: 'accent' }
+      : app.status === 'WITHDRAWN'
+        ? { label: t('applications.status.WITHDRAWN'), tone: 'neutral' }
+        : app.hasTape
+          ? { label: t('applications.trust.hasTape'), tone: 'neutral' }
+          : null;
+
   return (
-    <Pressable onPress={onPress} hitSlop={4}>
-      <Surface padding={4} radiusKey="lg" variant="outlined">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <Avatar
-            photoUrl={talent.primaryPhotoUrl}
-            name={talent.displayName}
-            size={56}
-          />
-          <View style={{ flex: 1, gap: 2 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space[2],
-                flexWrap: 'wrap',
-              }}
-            >
-              <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
-                {talent.displayName}
-              </Text>
-              {/* The two visible ranking inputs, shown on the row that they
-                  ordered. A producer seeing an applicant ranked first should
-                  be able to see why without opening anything. */}
-              {talent.verifiedAt ? (
-                <Tag label={t('applications.trust.verified')} tone="success" size="sm" />
-              ) : null}
-              {app.hasTape ? (
-                <Tag label={t('applications.trust.hasTape')} tone="neutral" size="sm" />
-              ) : null}
-              {/* Q1 (P-27): a 16-year-old was sitting unbadged in an 18–54
-                  role's inbox. Kid accounts are not live, so a minor here is
-                  something the producer has to see before they open the row,
-                  not a filter to apply afterwards. */}
-              {isMinorApplicant(talent) ? (
-                <Tag
-                  label={t('applications.minor', { defaultValue: 'Minor' })}
-                  tone="warning"
-                  size="sm"
-                />
-              ) : null}
-              {/* The other two ranking inputs. Absent entirely when the role
-                  asked for no skills — a tag reading "0 of 0" would look
-                  like something the applicant failed to do. */}
-              {skillMatchTags(app.skillMatch).map((tag) => (
-                <Tag
-                  key={tag.kind}
-                  label={t(`applications.trust.${tag.kind}Skills`, {
-                    hits: tag.hits,
-                    total: tag.total,
-                  })}
-                  tone={tag.complete ? 'success' : 'neutral'}
-                  size="sm"
-                />
-              ))}
-            </View>
-            <Text variant="caption" tone="secondary" numberOfLines={1}>
-              {meta}
-            </Text>
-            {roleHint ? <RoleHintLine hint={roleHint} showTitle={showRoleTitle} /> : null}
-            {talent.highlightSkills.length > 0 ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: space[1],
-                  marginTop: 4,
-                }}
-              >
-                {talent.highlightSkills.map((s) => (
-                  <Tag key={s} label={skillLabel(s, lang)} />
-                ))}
-              </View>
-            ) : null}
-          </View>
+    <Pressable
+      onPress={onPress}
+      onLongPress={onTriage}
+      accessibilityRole="button"
+      accessibilityLabel={[talent.displayName, talent.verifiedAt ? t('applications.trust.verified') : null, ...warnings, meta, status?.label]
+        .filter(Boolean)
+        .join(', ')}
+      accessibilityActions={
+        onTriage
+          ? [
+              { name: 'shortlist', label: t('applications.shortlistCta') },
+              { name: 'reject', label: t('applications.rejectCta') },
+            ]
+          : undefined
+      }
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'shortlist') onShortlist();
+        if (e.nativeEvent.actionName === 'reject') onReject();
+      }}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        minHeight: ROW_MIN_HEIGHT,
+        paddingHorizontal: space[4],
+        paddingVertical: space[3],
+        backgroundColor: pressed ? theme.pressedFill : 'transparent',
+      })}
+    >
+      <Avatar photoUrl={talent.primaryPhotoUrl} name={talent.displayName} size={AVATAR_SIZE} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+          <Text variant="rowTitle" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {talent.displayName}
+          </Text>
+          {talent.verifiedAt ? <VerifiedCheck size={15} /> : null}
         </View>
-
-        {/* Quick actions — only on SUBMITTED rows (the to_review folder). */}
-        {app.status === 'SUBMITTED' && castingOpen ? (
-          <View style={{ marginTop: space[3] }}>
-            <Stack direction="row" gap={2}>
-              <View style={{ flex: 1 }}>
-                <Button
-                  label={t('applications.shortlistCta')}
-                  variant="primary"
-                  size="sm"
-                  fullWidth
-                  loading={busy}
-                  disabled={busy}
-                  onPress={onShortlist}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button
-                  label={t('applications.rejectCta')}
-                  variant="ghost"
-                  size="sm"
-                  fullWidth
-                  disabled={busy}
-                  onPress={onReject}
-                />
-              </View>
-            </Stack>
-          </View>
-        ) : null}
-      </Surface>
-    </Pressable>
-  );
-}
-
-/**
- * "For: Lead · role age 25–35". The age range turns warning-toned when the
- * applicant sits outside it, so the producer sees the mismatch on the row
- * instead of after opening it. Advisory only: casting is the producer's call.
- */
-function RoleHintLine({
-  hint,
-  showTitle,
-}: {
-  hint: ApplicantRoleHint;
-  showTitle: boolean;
-}) {
-  const { t } = useTranslation();
-  const hasRange = hint.ageMin !== null || hint.ageMax !== null;
-  if (!showTitle && !hasRange) return null;
-  const outside = hint.ageFit === 'below' || hint.ageFit === 'above';
-  return (
-    <Text variant="caption" tone="tertiary" numberOfLines={1}>
-      {showTitle ? t('applications.appliedFor', { role: isolate(hint.roleTitle) }) : ''}
-      {showTitle && hasRange ? ' · ' : ''}
-      {hasRange ? (
-        <Text variant="caption" tone={outside ? 'danger' : 'tertiary'}>
-          {t('applications.roleAgeRange', {
-            range: numberRange(hint.ageMin ?? '–', hint.ageMax ?? '–'),
-          })}
-          {outside ? ` · ${t('applications.outsideAgeRange')}` : ''}
+        <Text variant="subhead" tone="secondary" numberOfLines={1}>
+          {warnings.length > 0 ? (
+            <Text variant="subhead" tone="danger">
+              {warnings.join(' · ')}
+              {meta ? ' · ' : ''}
+            </Text>
+          ) : null}
+          {meta}
         </Text>
+      </View>
+      {busy ? (
+        <ActivityIndicator color={theme.text.secondary} />
+      ) : status ? (
+        <Tag label={status.label} tone={status.tone} />
       ) : null}
-    </Text>
+    </Pressable>
   );
 }
 

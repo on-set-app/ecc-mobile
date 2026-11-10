@@ -1,21 +1,23 @@
 import { Pressable, StyleSheet, type PressableProps } from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 
-import { MIN_TOUCH_TARGET, motion, radius, space } from '../tokens';
+import { MIN_TOUCH_TARGET, motion, radius, size as controlSize, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
 // =============================================================================
-// Chip — interactive selectable pill (filters, toggles).
+// Chip — selectable pill for filters and pickers. Chips exist only where they
+// are tappable (DESIGN.md); static labels are Tags or plain text.
 // -----------------------------------------------------------------------------
-// ON-SET chip language:
-//   resting  — theme.chip fill (third neutral) + secondary ink, ~12.5px/600
-//   selected — theme.accent fill + white ink
-//   disabled — chip fill + tertiary ink (state swap, no opacity fade)
+//   resting  — surface fill + hairline control outline + ink label
+//   selected — ink fill + canvas label ("ink does the selecting")
+//   disabled — canvas fill + hairline + tertiary label (a shape, not a button)
+// Visual height 36 (32 for sm); the hit area always reaches 48.
 // =============================================================================
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
@@ -26,30 +28,22 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
 
 export function Chip({ label, selected = false, size = 'md', disabled, onPressIn, onPressOut, ...rest }: Props) {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const pressed = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - pressed.value * 0.03 }],
+    transform: [{ scale: reduceMotion ? 1 : 1 - pressed.value * 0.03 }],
   }));
 
-  const height = size === 'sm' ? 32 : 38;
-  const paddingHorizontal = size === 'sm' ? space[3] : space[4];
+  const height = size === 'sm' ? 32 : controlSize.controlSm;
+  const paddingHorizontal = size === 'sm' ? space[3] : 14;
 
-  // Q2.11 (T-04): a disabled chip used to differ from a live one only in
-  // ink (tertiary vs secondary) on the same chip fill, so the future months
-  // in the photo-date sheet read as ordinary options — a tap that did
-  // nothing looked like a broken sheet. A disabled chip now sits on the
-  // screen background with a hairline outline: a shape, not a button. No
-  // opacity fade — flat surfaces never go translucent (see Button).
-  const bg = disabled ? theme.bg : selected ? theme.accent : theme.chip;
-  const ink = disabled
-    ? theme.text.tertiary
-    : selected
-      ? theme.accentContrast
-      : theme.text.secondary;
+  const bg = disabled ? theme.bg : selected ? theme.text.primary : theme.surface;
+  const ink = disabled ? theme.text.tertiary : selected ? theme.bg : theme.text.primary;
+  const outline = selected ? theme.text.primary : disabled ? theme.border : theme.borderControl;
 
-  // N-7: the pill keeps its drawn height (32 / 38); the Pressable around it
-  // is 44 pt tall and hangs the difference over its neighbours through a
+  // The pill keeps its drawn height; the Pressable around it reaches the
+  // 48 pt hit area and hangs the difference over its neighbours through a
   // negative margin, so rows of chips keep their rhythm.
   const hitOverhang = (MIN_TOUCH_TARGET - height) / 2;
 
@@ -80,20 +74,15 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
             paddingHorizontal,
             borderRadius: radius.pill,
             backgroundColor: bg,
-            borderWidth: disabled ? StyleSheet.hairlineWidth : 0,
-            borderColor: theme.border,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: outline,
             alignItems: 'center',
             justifyContent: 'center',
           },
           animatedStyle,
         ]}
       >
-        <Text
-          variant={size === 'sm' ? 'label' : 'bodySm'}
-          weight="600"
-          compact
-          style={{ color: ink }}
-        >
+        <Text variant="subhead" weight={selected ? '600' : '500'} compact numberOfLines={1} style={{ color: ink }}>
           {label}
         </Text>
       </Animated.View>

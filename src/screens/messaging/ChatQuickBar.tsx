@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { Chip } from '@/src/design/components';
+import { Button, Chip } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import {
   quickActionKeys,
@@ -21,7 +21,9 @@ import {
 // for.
 //
 // Producer quick actions do open their existing sheets directly, because
-// those sheets are themselves the confirmation step.
+// those sheets are themselves the confirmation step. They are actions, not
+// choices, so they render as tinted buttons ahead of the reply chips; a
+// "selected" chip would claim a state that does not exist (selection is ink).
 //
 // Renders nothing when there is nothing to offer, rather than an empty bar.
 // =============================================================================
@@ -52,18 +54,19 @@ export function ChatQuickBar({
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
-        paddingHorizontal: space[5],
+        paddingHorizontal: space[4],
         paddingBottom: space[2],
         gap: space[2],
         flexDirection: 'row',
+        alignItems: 'center',
       }}
     >
       {actions.map((key) => (
-        <Chip
+        <Button
           key={`action-${key}`}
           label={t(`messaging.quickAction.${key}`)}
+          variant="tinted"
           size="sm"
-          selected
           onPress={() => onPickAction(key)}
         />
       ))}

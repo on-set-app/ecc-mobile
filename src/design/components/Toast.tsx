@@ -17,12 +17,10 @@ import { Text } from './Text';
 // =============================================================================
 // Toast — single-instance view. Owned by ToastProvider's queue.
 //
-// ON-SET flat card: opaque severity fill + soft shadow + 8pt severity dot +
-// bodySm message + decorative ✕ glyph. Soft+ink pairs carry the severity:
-//   success — successSoft fill + successInk text (never the raw green)
-//   warning — warningSoft fill + warningInk text
-//   error   — surface fill + 1px theme.danger border, danger dot
-//   info    — surface fill + 1px theme.border, info-blue dot
+// ON-SET 2: an ink capsule (text-primary fill, canvas-coloured text) with the
+// float shadow, radius 12, min 50 high — the same in every severity, so a
+// toast reads as one quiet system voice. Only an error gets a mark: a danger
+// dot before the message (never colour alone: the words say what failed).
 // Tap anywhere on the card to dismiss. Reduced-motion users get an opacity-
 // only fallback (no translate/scale).
 // =============================================================================
@@ -66,19 +64,11 @@ export function Toast({
         });
   }, [enter, reduceMotion]);
 
-  const palette = (() => {
-    switch (severity) {
-      case 'success':
-        return { bg: theme.successSoft, border: theme.successSoft, ink: theme.successInk, dot: theme.success };
-      case 'warning':
-        return { bg: theme.warningSoft, border: theme.warningSoft, ink: theme.warningInk, dot: theme.warning };
-      case 'info':
-        return { bg: theme.surface, border: theme.border, ink: theme.text.primary, dot: theme.info };
-      case 'error':
-      default:
-        return { bg: theme.surface, border: theme.danger, ink: theme.text.primary, dot: theme.danger };
-    }
-  })();
+  const palette = {
+    bg: theme.text.primary,
+    ink: theme.bg,
+    dot: severity === 'error' ? theme.tally : null,
+  };
 
   const slot = STACK_OFFSETS[Math.min(stackIndex, STACK_OFFSETS.length - 1)];
 
@@ -104,14 +94,12 @@ export function Toast({
       accessibilityLiveRegion="assertive"
       style={[
         {
-          borderRadius: radius.lg,
-          borderWidth: 1,
-          borderColor: palette.border,
+          borderRadius: radius.md,
           backgroundColor: palette.bg,
-          shadowColor: theme.shadow.lg,
+          shadowColor: theme.shadow.md,
           shadowOpacity: 1,
           shadowRadius: 16,
-          shadowOffset: { width: 0, height: 6 },
+          shadowOffset: { width: 0, height: 4 },
           elevation: 4,
         },
         animatedStyle,
@@ -122,7 +110,7 @@ export function Toast({
         accessibilityRole="button"
         accessibilityHint={t('common.dismiss')}
         style={{
-          minHeight: 56,
+          minHeight: 50,
           paddingHorizontal: space[4],
           paddingVertical: space[3],
           flexDirection: 'row',
@@ -130,16 +118,18 @@ export function Toast({
           gap: space[3],
         }}
       >
-        <View
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: palette.dot,
-          }}
-        />
+        {palette.dot ? (
+          <View
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: palette.dot,
+            }}
+          />
+        ) : null}
         <Text
-          variant="bodySm"
+          variant="subhead"
           weight="500"
           numberOfLines={3}
           ellipsizeMode="tail"

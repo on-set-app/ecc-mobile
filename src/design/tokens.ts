@@ -1,260 +1,288 @@
 // =============================================================================
-// ON-SET token system
+// ON-SET 2 "Call Sheet" token system
 // -----------------------------------------------------------------------------
-// Brand thesis (from the ON-SET design doc): "Red is gone. One calm violet
-// carries the interface and green is reserved for verification. Rounded
-// corners, softly shadowed cards, icons, and large targets — every screen has
-// a single clear goal."
+// Source of truth: the ON-SET design system (tokens.json, generated from
+// onset-ds2/src/tokens.mjs) and ecc-mobile/DESIGN.md. Paper and ink grounds so
+// skin tones in headshots read true, one Slate Amber accent taken from the
+// logo's hyphen, ink for selection, green only for verified and confirmed,
+// tally red only for recording and unread badges.
 //
-// Flat, cool-neutral surfaces on a violet accent. Light is the default look;
-// dark is a first-class attribute-swap of the same variables. Every color has
-// explicit light/dark variants, AA-verified against the surfaces they pair
-// with (see scripts/check-contrast.ts).
-//
-// Migration note (2026-08): this file replaced the "Cinematic Gold — Liquid
-// Glass" system. Token NAMES were kept stable so consumers kept compiling
-// through the migration; the `glass`, `glassBorder`, `blur`, and `role`
-// aliases that bridged it were swept in Phase 9 P0 and are gone.
+// Migration (2026-11, v1 → v2): v1 was violet + white-on-accent + Cairo. Token
+// NAMES were kept so every consumer keeps compiling; values are v2 and the new
+// roles v2 needs were added. Two rules changed meaning and are load-bearing:
+//   1. Amber is a FILL. Text and icons on an amber fill are ink
+//      (`accentContrast`). Amber used as TEXT must be `accentText`, which holds
+//      4.5:1 on bg, surface, chip and accentSoft; raw `accent` as text fails.
+//   2. Light-mode cards are flat. Separation comes from the white surface on
+//      the paper canvas; shadows are for floating chrome only.
+// Every pair a usage note promises is checked by scripts/check-contrast.ts.
 // =============================================================================
-
-const brand = {
-  // Violet accent — CTAs, active tab, selected borders, own chat bubbles.
-  violetLight: '#5A4BF2',
-  // Lifted violet for dark mode. The doc's #7D71FF fails AA for white CTA
-  // text (3.70:1); deepened to #695CF7 (4.69:1 white, 4.02:1 on bg).
-  violetDark: '#695CF7',
-  // Ink on accent fills: white in BOTH schemes (violet carries white; the
-  // old gold carried dark ink — this flip is intentional and load-bearing).
-  onAccent: '#FFFFFF',
-} as const;
 
 export const color = {
   // ==========================================================================
-  // Surfaces
+  // Grounds
   // ==========================================================================
-  bg: {
-    // Cool near-white canvas.
-    light: '#F5F6F9',
-    // Cool near-black (blue-shifted, not pure black).
-    dark: '#0F1116',
-  },
-  surface: {
-    // Cards, inputs, sheets, keypad keys.
-    light: '#FFFFFF',
-    dark: '#181B23',
-  },
-  // Third neutral surface between bg and surface — segmented-control tracks,
-  // meta chips, disabled buttons, icon tiles. Load-bearing in the ON-SET
-  // component language; nothing may substitute accentSoft for it.
-  chip: {
-    light: '#F1F2F7',
-    dark: '#20242E',
-  },
+  /** Page canvas behind every screen: paper in light, booth charcoal in dark. */
+  bg: { light: '#F6F5F3', dark: '#0C0C0D' },
+  /** Cards, inputs, sheets and list groups, set on `bg`. */
+  surface: { light: '#FFFFFF', dark: '#18181A' },
+  /** Third neutral: segment tracks, chips at rest, icon tiles, disabled buttons, skeletons. */
+  chip: { light: '#EEEDEA', dark: '#232326' },
+  /** Pressed state of full-width rows on `surface`. */
+  pressedFill: { light: '#ECEBE7', dark: '#26262A' },
+  /** Selected thumb of a segmented control on its chip track (iOS lifts it lighter in dark). */
+  segmentThumb: { light: '#FFFFFF', dark: '#4A4A4F' },
 
   // ==========================================================================
-  // Text hierarchy
+  // Text
   // ==========================================================================
   text: {
-    primary: { light: '#14161C', dark: '#F4F5F8' },
-    secondary: { light: '#5B6172', dark: '#A2A8BA' },
-    tertiary: { light: '#6C7285', dark: '#71778A' },
+    primary: { light: '#121212', dark: '#F2F1EE' },
+    secondary: { light: '#5A5650', dark: '#A9A6A0' },
+    tertiary: { light: '#66625B', dark: '#8F8C86' },
   },
 
-  border: {
-    // Opaque hairlines (the old system used alpha borders; ON-SET is opaque).
-    light: '#E8EAF0',
-    dark: '#252936',
-  },
-
-  // ==========================================================================
-  // Brand accent
-  // ==========================================================================
-  accent: { light: brand.violetLight, dark: brand.violetDark },
-  // Opaque violet tint — count badges, selected calendar day, soft banners.
-  accentSoft: {
-    light: '#EEECFF',
-    dark: '#241F47',
-  },
-  // White on violet in both schemes (AA: 5.9:1 light, 4.8:1 dark).
-  accentContrast: {
-    light: brand.onAccent,
-    dark: brand.onAccent,
-  },
+  /** Decorative hairlines between rows. Too faint to mark a control. */
+  border: { light: '#E4E2DE', dark: '#2B2B2F' },
+  /** Outlines that identify a control (text fields, unselected checkboxes). 3:1 on every ground. */
+  borderControl: { light: '#8A867F', dark: '#7A7873' },
+  /** Keyboard / Switch Control focus outline. */
+  focusRing: { light: '#8A5600', dark: '#F0B23E' },
 
   // ==========================================================================
-  // Status colors
-  // -----------------------------------------------------------------------
-  // ON-SET pattern: each status is a triplet — a strong color for icons/dots,
-  // an opaque *Soft fill, and an *Ink text color that stays AA on its Soft.
-  // Green is reserved for verification/confirmed. In dark mode ok and okInk
-  // deliberately collapse to the same value (prototype parity).
+  // The one accent
   // ==========================================================================
-  success: {
-    // The doc's #12B076 fails AA-large on bg (2.59:1); deepened to #0D9A65
-    // (3.33:1). Text on soft fills must use successInk, never this.
-    light: '#0D9A65',
-    dark: '#2BC78C',
-  },
-  successSoft: {
-    light: '#E3F7EE',
-    dark: '#12312A',
-  },
-  successInk: {
-    light: '#0B7A52',
-    dark: '#2BC78C',
-  },
-  warning: {
-    // The amber "ink" doubles as the strong color — the prototype has no
-    // separate strong amber.
-    light: '#8F5400',
-    dark: '#F0B45C',
-  },
-  warningSoft: {
-    light: '#FFF3E6',
-    dark: '#33260F',
-  },
-  warningInk: {
-    light: '#8F5400',
-    dark: '#F0B45C',
-  },
-  danger: {
-    // Kept AA-safe for text (prototype's #E05252 is a dot color, not text).
-    light: '#C53030',
-    dark: '#F87171',
-  },
-  // Deadline / informational blue — calendar deadline events, active-booking
-  // lifecycle. The only blue in the app; not theme-switched in the prototype.
-  info: {
-    light: '#4787E6',
-    dark: '#4787E6',
-  },
+  /** Slate Amber. Fill of the one primary button, selected segment, current step, Booked moment. */
+  accent: { light: '#E8A33D', dark: '#F0B23E' },
+  accentPressed: { light: '#D18E28', dark: '#D99C2B' },
+  /** Text and icons on an `accent` fill. Always ink: white on amber fails. */
+  accentContrast: { light: '#121212', dark: '#121212' },
+  /** Tinted fill for selected chips, count badges, tinted buttons. Carries `accentText`. */
+  accentSoft: { light: '#FBEFD9', dark: '#33270F' },
+  /** Amber as text: links, selected labels, the Shortlisted word. */
+  accentText: { light: '#8A5600', dark: '#F0B23E' },
 
   // ==========================================================================
-  // Casting-domain semantics
-  // -----------------------------------------------------------------------
-  // Remapped onto the ON-SET families: verification is green (the reserved
-  // meaning of green), minor flags are amber advisories, seasonal highlights
-  // ride the accent, booking states map to status families.
+  // Semantic
   // ==========================================================================
+  /** Green marks for verified and booked only. For text use `successInk`. */
+  success: { light: '#12845A', dark: '#34C38A' },
+  successSoft: { light: '#E2F5EC', dark: '#10302A' },
+  successInk: { light: '#0D6E4B', dark: '#34C38A' },
+  /** Waiting-on-someone marks. Always paired with a word. */
+  warning: { light: '#8A5300', dark: '#E9B35B' },
+  warningSoft: { light: '#FCF0DE', dark: '#33260F' },
+  warningInk: { light: '#7A4900', dark: '#E9B35B' },
+  /** Destructive actions and errors. */
+  danger: { light: '#C2362F', dark: '#F2706A' },
+  /** Text on a `danger` fill (dark ink in dark mode because the fill lightens). */
+  dangerContrast: { light: '#FFFFFF', dark: '#1A0605' },
+  dangerSoft: { light: '#FBE9E7', dark: '#381A19' },
+  /**
+   * The only blue: links inside running text. Not a status colour (DESIGN.md
+   * noise budget allows three status tones: neutral, accent text, green).
+   */
+  info: { light: '#2357B8', dark: '#86B2F4' },
+  infoSoft: { light: '#E7EEFB', dark: '#16243C' },
+  /** The verified tick beside a name. Green means checked by ON-SET. */
+  verified: { light: '#0D6E4B', dark: '#34C38A' },
+  /** @deprecated v2 removed the minor flag colour; kept as warning ink for old call sites. */
+  minor: { light: '#7A4900', dark: '#E9B35B' },
+  /** @deprecated v1 seasonal highlight; rides accent text in v2. */
+  seasonHighlight: { light: '#8A5600', dark: '#F0B23E' },
 
-  // Talent/producer verification — success family (green = verification).
-  verified: {
-    light: '#0B7A52',
-    dark: '#2BC78C',
-  },
-
-  // Under-18 flag — amber advisory (warning family).
-  minor: {
-    light: '#8F5400',
-    dark: '#F0B45C',
-  },
-
-  // Seasonal-cycle highlight (Ramadan casting season) — accent family.
-  seasonHighlight: {
-    light: brand.violetLight,
-    dark: brand.violetDark,
-  },
-
-  // Booking lifecycle states.
+  // Booking lifecycle (calendar dots and timeline marks).
   booking: {
-    pending: { light: '#8F5400', dark: '#F0B45C' },   // amber (warning family)
-    active: { light: '#4787E6', dark: '#4787E6' },    // info blue
-    completed: { light: '#0D9A65', dark: '#2BC78C' }, // success
-    disputed: { light: '#C53030', dark: '#F87171' },  // danger
+    pending: { light: '#7A4900', dark: '#E9B35B' },
+    active: { light: '#121212', dark: '#F2F1EE' },
+    completed: { light: '#0D6E4B', dark: '#34C38A' },
+    disputed: { light: '#C2362F', dark: '#F2706A' },
+    cancelled: { light: '#5A5650', dark: '#A9A6A0' },
   },
 
-  // Camera recording — shutter, REC pill. Scheme-independent by design and
-  // the ONLY sanctioned red fill in the app ("red is gone" except recording).
-  recording: '#EF4444',
-
   // ==========================================================================
-  // On-media overlays
-  // -----------------------------------------------------------------------
-  // Scheme-INDEPENDENT: content over photos/video sits on the media's own
-  // pixels. Scrims are cool-ink based to match the new neutrals.
+  // Slate and media: the same in every theme
   // ==========================================================================
+  /** The tally light: REC dot, record button, unread badges. */
+  tally: '#E5484D',
+  /** @deprecated use `tally`. */
+  recording: '#E5484D',
+  slateInk: '#121212',
+  slatePaper: '#F6F5F3',
   onMedia: {
     primary: '#FFFFFF',
-    secondary: 'rgba(255, 255, 255, 0.85)',
-    faint: 'rgba(255, 255, 255, 0.35)',
+    secondary: 'rgba(255, 255, 255, 0.86)',
+    faint: 'rgba(255, 255, 255, 0.38)',
   },
   scrim: {
-    soft: 'rgba(10, 12, 16, 0.30)',
-    strong: 'rgba(10, 12, 16, 0.45)',
-    // Recorder overlay pill (REC/Ready) — heavier so white ink stays legible
-    // over any camera frame.
-    overlay: 'rgba(10, 12, 16, 0.62)',
+    /** Dim behind a sheet or dialog (light value; dark uses scrimSheet.dark). */
+    soft: 'rgba(12, 12, 13, 0.32)',
+    strong: 'rgba(12, 12, 13, 0.45)',
+    /** Bottom stop under text on a photo, and pills over a camera frame. */
+    overlay: 'rgba(12, 12, 13, 0.60)',
   },
+  scrimSheet: { light: 'rgba(12, 12, 13, 0.32)', dark: 'rgba(0, 0, 0, 0.5)' },
 
   // ==========================================================================
-  // Shadows (per-scheme)
-  // -----------------------------------------------------------------------
-  // ON-SET's ambient two-layer shadow, expressed as per-scheme colors the
-  // existing components consume. Light: cool-ink at low opacity; dark: black
-  // at high opacity so edges register on near-black.
+  // Shadows: floating chrome only (tab bar, toast, floating buttons, sheets).
   // ==========================================================================
   shadow: {
-    sm: { light: 'rgba(20, 22, 28, 0.05)', dark: 'rgba(0, 0, 0, 0.35)' },
-    md: { light: 'rgba(20, 22, 28, 0.08)', dark: 'rgba(0, 0, 0, 0.45)' },
-    lg: { light: 'rgba(20, 22, 28, 0.12)', dark: 'rgba(0, 0, 0, 0.55)' },
+    sm: { light: 'rgba(18, 18, 18, 0.06)', dark: 'rgba(0, 0, 0, 0.40)' },
+    md: { light: 'rgba(18, 18, 18, 0.08)', dark: 'rgba(0, 0, 0, 0.50)' },
+    lg: { light: 'rgba(18, 18, 18, 0.14)', dark: 'rgba(0, 0, 0, 0.60)' },
   },
-
 } as const;
 
 // =============================================================================
 // Typography
 // -----------------------------------------------------------------------------
-// ON-SET is small and dense: nothing inside the app exceeds ~28px. The old
-// hero scale (64/48) is gone; variant NAMES survive with compressed values so
-// screens keep compiling and re-rank automatically.
-// =============================================================================
-// Cairo is a Google Font that ships full Latin + Arabic glyphs in a single
-// typeface. We use it for BOTH locales to guarantee identical letter spacing,
-// line height, and weight rendering across EN and AR — eliminating font-
-// mismatch baseline drift. (The ON-SET doc pairs Plus Jakarta Sans with Cairo
-// keyed by direction; we deliberately keep Cairo-for-both — the app is
-// Arabic-first and dual-font reintroduces the drift bug. Flagged in the
-// redesign master plan §3.)
+// IBM Plex in both scripts at the iOS text-style sizes (Plex has the same
+// x-height as SF, measured). Arabic uses the SAME sizes with taller lines:
+// Plex Sans Arabic letters stand ~30% taller than Latin lowercase at equal
+// size, so a size bump reads oversized.
 //
-// On iOS each weight is a separate asset (Cairo_400Regular, Cairo_500Medium,
-// Cairo_600SemiBold, Cairo_700Bold). On Android the system can resolve weights
-// from a single family name + numeric `fontWeight`, but we use the explicit
-// asset name for cross-platform parity.
-export const cairoFontByWeight = {
-  '400': 'Cairo_400Regular',
-  '500': 'Cairo_500Medium',
-  '600': 'Cairo_600SemiBold',
-  '700': 'Cairo_700Bold',
+// Families by role and locale:
+//   sans     — Plex Sans (en) / Plex Sans Arabic (ar, which also carries Latin)
+//   display  — Plex Sans Condensed (en) / Plex Sans Arabic Bold (ar); one line per screen
+//   mono     — Plex Mono; slate data only (scene, take, timecode, reference). Never Arabic words.
+// =============================================================================
+
+export type FontWeight = '400' | '500' | '600' | '700';
+export type FontRole = 'sans' | 'display' | 'mono';
+export type FontLocale = 'en' | 'ar';
+
+const FONT_ASSETS: Record<FontLocale, Record<FontRole, Record<FontWeight, string>>> = {
+  en: {
+    sans: {
+      '400': 'IBMPlexSans_400Regular',
+      '500': 'IBMPlexSans_500Medium',
+      '600': 'IBMPlexSans_600SemiBold',
+      '700': 'IBMPlexSans_700Bold',
+    },
+    display: {
+      // Display is set heavy; lighter requests resolve to the lightest loaded face.
+      '400': 'IBMPlexSansCondensed_600SemiBold',
+      '500': 'IBMPlexSansCondensed_600SemiBold',
+      '600': 'IBMPlexSansCondensed_600SemiBold',
+      '700': 'IBMPlexSansCondensed_700Bold',
+    },
+    mono: {
+      // Only Medium and SemiBold are loaded (app/_layout.tsx).
+      '400': 'IBMPlexMono_500Medium',
+      '500': 'IBMPlexMono_500Medium',
+      '600': 'IBMPlexMono_600SemiBold',
+      '700': 'IBMPlexMono_600SemiBold',
+    },
+  },
+  ar: {
+    sans: {
+      '400': 'IBMPlexSansArabic_400Regular',
+      '500': 'IBMPlexSansArabic_500Medium',
+      '600': 'IBMPlexSansArabic_600SemiBold',
+      '700': 'IBMPlexSansArabic_700Bold',
+    },
+    display: {
+      '400': 'IBMPlexSansArabic_400Regular',
+      '500': 'IBMPlexSansArabic_500Medium',
+      '600': 'IBMPlexSansArabic_600SemiBold',
+      '700': 'IBMPlexSansArabic_700Bold',
+    },
+    // Slate data is Latin and digits; mono stays Plex Mono in both locales.
+    mono: {
+      // Only Medium and SemiBold are loaded (app/_layout.tsx).
+      '400': 'IBMPlexMono_500Medium',
+      '500': 'IBMPlexMono_500Medium',
+      '600': 'IBMPlexMono_600SemiBold',
+      '700': 'IBMPlexMono_600SemiBold',
+    },
+  },
+};
+
+/**
+ * The exact font asset for a role, weight and locale. Each weight is its own
+ * asset, so callers set `fontFamily` only (never `fontWeight`, which makes iOS
+ * synthesise bold on an already-bold face).
+ */
+export function fontFamilyFor(
+  locale: FontLocale,
+  weight: FontWeight = '400',
+  role: FontRole = 'sans',
+): string {
+  return FONT_ASSETS[locale][role][weight];
+}
+
+interface TypeStyle {
+  size: number;
+  lineHeight: number;
+  /** Arabic line height at the same size (taller for dots and marks). */
+  arLineHeight: number;
+  letterSpacing: number;
+  weight: FontWeight;
+  role: FontRole;
+}
+
+const style = (
+  size: number,
+  lineHeight: number,
+  arLineHeight: number,
+  weight: FontWeight,
+  role: FontRole = 'sans',
+  letterSpacing = 0,
+): TypeStyle => ({ size, lineHeight, arLineHeight, letterSpacing, weight, role });
+
+// The v2 ramp (iOS text styles). Use these names in new and migrated code.
+const ramp = {
+  /** Hero moments only (role hero, booked, onboarding). One per screen. */
+  hero: style(44, 48, 56, '700', 'display'),
+  /** Tab-root titles. iOS Large Title. */
+  largeTitle: style(34, 40, 48, '700', 'sans', 0.2),
+  /** Screen titles inside flows. iOS Title 1. */
+  title1: style(28, 34, 40, '700'),
+  /** Sheet titles and section heads. iOS Title 2. */
+  title2: style(22, 28, 34, '700'),
+  /** Card titles: roles, projects, people. iOS Title 3. */
+  title3: style(20, 26, 30, '600'),
+  /** Nav bar titles, card titles. iOS Headline. */
+  headline: style(17, 22, 26, '600'),
+  /** List row titles (Plex Medium reads like SF Semibold). */
+  rowTitle: style(17, 22, 26, '500'),
+  /** Reading text: role briefs, sides, bios, messages. iOS Body. */
+  body: style(17, 26, 28, '400'),
+  /** Running UI text and text people type. iOS Callout. */
+  callout: style(16, 22, 26, '400'),
+  /** Buttons, tabs, chips, segment labels, text buttons. iOS Subheadline semibold. */
+  label: style(15, 20, 22, '600'),
+  /** Secondary row text. iOS Subheadline. */
+  subhead: style(15, 20, 24, '400'),
+  /** Metadata, field hints, timestamps. iOS Footnote. */
+  footnote: style(13, 18, 22, '400'),
+  /** Fees, counts and dates that line up (tabular figures). */
+  figure: style(15, 20, 24, '500'),
+  /** Badges, tags and tab labels only, never sentences. iOS Caption 1. */
+  caption: style(12, 16, 18, '500'),
+  /** Slate data: scene, take, timecode, booking reference. Uppercase Latin. */
+  slate: style(13, 16, 18, '500', 'mono', 0.5),
 } as const;
-export type CairoWeight = keyof typeof cairoFontByWeight;
+
+// v1 names, kept so screens compile while they are migrated. Each maps to the
+// nearest v2 style; new code must not use them.
+const legacy = {
+  /** @deprecated use `title1`. */
+  displayLg: ramp.title1,
+  /** @deprecated use `title2`. */
+  display: ramp.title2,
+  /** @deprecated use `title2`. */
+  h1: ramp.title2,
+  /** @deprecated use `headline`. */
+  h2: ramp.headline,
+  /** @deprecated use `rowTitle` (or `headline` for a card title). */
+  h3: ramp.rowTitle,
+  /** @deprecated use `subhead` (secondary text) or `footnote` (metadata). */
+  bodySm: ramp.subhead,
+} as const;
 
 export const typography = {
-  ar: { family: 'Cairo', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },
-  en: { family: 'Cairo', weights: { regular: '400', medium: '500', semibold: '600', bold: '700' } },
-  // Cairo has notably tall ascenders + extended Arabic glyphs (نقاط above
-  // letters like ت / ث / ن). RN's text-box uses lineHeight to bound
-  // rendering; if lineHeight ≤ fontSize * ~1.18, those ascenders clip.
-  //
-  // Cairo-safe minimums (unchanged from the previous system):
-  //   - Headings   ≥ 1.25 × fontSize
-  //   - Body+below ≥ 1.40 × fontSize
-  scale: {
-    // Screen-level titles ("Create your account") — the largest in-app size.
-    displayLg: { size: 28, lineHeight: 36, letterSpacing: -0.5, weight: '700' as const },
-    // Secondary screen titles / OTP digits scale.
-    display: { size: 24, lineHeight: 31, letterSpacing: -0.4, weight: '700' as const },
-    // Section heads.
-    h1: { size: 22, lineHeight: 28, letterSpacing: -0.3, weight: '600' as const },
-    // Card titles.
-    h2: { size: 17, lineHeight: 22, letterSpacing: -0.2, weight: '600' as const },
-    // Sub-card titles / list-row titles.
-    h3: { size: 15, lineHeight: 20, letterSpacing: -0.1, weight: '600' as const },
-    body: { size: 14, lineHeight: 20, letterSpacing: 0.0, weight: '400' as const },
-    bodySm: { size: 12.5, lineHeight: 18, letterSpacing: 0.0, weight: '400' as const },
-    label: { size: 11.5, lineHeight: 17, letterSpacing: 0.2, weight: '500' as const },
-    // 11pt is the HIG floor (Caption 2) — nothing in the app renders smaller.
-    caption: { size: 11, lineHeight: 16, letterSpacing: 0.2, weight: '500' as const },
-  },
+  scale: { ...ramp, ...legacy },
 } as const;
 
 export type TypeVariant = keyof typeof typography.scale;
@@ -270,29 +298,56 @@ export const space = {
   8: 32,
   10: 40,
   12: 48,
+  14: 56,
   16: 64,
 } as const;
 
-// ON-SET radius language: 999 pills everywhere, 8 checkboxes, 12 small
-// surfaces, 16 inputs/dialogs/CTA-48, 20 list cards/sheet tops, 22 hero cards.
-export const radius = { xs: 8, sm: 12, md: 16, lg: 20, xl: 22, pill: 999 } as const;
+// Concentric corners (inner = outer − padding): fields and media 12, buttons
+// 14, cards and list groups 16, sheets 24, pills for chips, segments, avatars.
+export const radius = {
+  /** Checkboxes, tiny thumbnails. */
+  xs: 6,
+  /** Tags and the slate card. */
+  sm: 8,
+  /** Text fields, media inside a card, list thumbnails. */
+  md: 12,
+  /** In-content buttons. */
+  button: 14,
+  /** Cards and list groups. */
+  lg: 16,
+  /** Sheets and dialogs drawn by the app. */
+  xl: 24,
+  pill: 999,
+} as const;
 
-// DEPRECATED — ON-SET is flat; blur survives only on the camera-recorder
-// overlay pill, which owns its own constant. Zeroed so remaining BlurView
-// call sites render as plain views until swept.
+/** Control sizes (visual height; hit area always reaches MIN_TOUCH_TARGET). */
+export const size = {
+  /** Small buttons, chips, segments. */
+  controlSm: 36,
+  /** Buttons, text fields, select, search. */
+  control: 50,
+  /** The one large action at the bottom of a flow. */
+  controlLg: 52,
+  /** Minimum one-line list row. */
+  row: 52,
+  icon: 20,
+  iconLg: 24,
+  /** Hairline width on native (0.5 pt rendered as the device hairline). */
+  hairline: 1,
+} as const;
+
 export const motion = {
-  // `instant` is for press-feedback (press-in scale/opacity) where anything
-  // slower reads as lag rather than response.
-  duration: { instant: 80, fast: 120, base: 200, slow: 320 },
+  // `instant` is for press feedback, where anything slower reads as lag.
+  duration: { instant: 80, fast: 150, base: 220, slow: 360, skeletonDelay: 300 },
   easing: {
     standard: [0.2, 0, 0, 1] as const,
-    emphasized: [0.3, 0, 0, 1] as const,
+    emphasized: [0.16, 1, 0.3, 1] as const,
   },
 } as const;
 
 /**
- * Minimum hit area of anything tappable (HIG: 44 pt). A smaller visual gets
- * its own box padded up to this — never `hitSlop` alone, which
- * react-native-web ignores.
+ * Minimum hit area of anything tappable: 48 clears HIG 44 pt and Material
+ * 48 dp with one number. A smaller visual gets its own box padded up to this,
+ * never `hitSlop` alone, which react-native-web ignores.
  */
-export const MIN_TOUCH_TARGET = 44;
+export const MIN_TOUCH_TARGET = 48;

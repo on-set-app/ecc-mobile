@@ -9,9 +9,14 @@ import { Text } from './Text';
 // ChecklistField — multi-select list of checkbox rows.
 // -----------------------------------------------------------------------------
 // For a short set the producer picks several of (dialects): one full-width
-// row per option, ≥44pt tall, the whole row is the tap target. A `max` locks
+// row per option, ≥48pt tall, the whole row is the tap target. A `max` locks
 // the unpicked rows once it is reached — they stay visible (so the producer
 // sees what they'd have to drop) but read as disabled.
+//
+// ON-SET 2: an inset group (surface, radius 16, hairlines inset to the text,
+// no outline around the group). Ink does the selecting: a checked box is an
+// ink fill with a canvas tick; an empty box is the control outline. Label,
+// helper and error use the same styles and spots as Input.
 // =============================================================================
 
 export interface ChecklistOption<T extends string> {
@@ -45,17 +50,15 @@ export function ChecklistField<T extends string>({
   const atMax = max !== undefined && selected.size >= max;
 
   return (
-    <View style={{ gap: space[2] }}>
+    <View style={{ gap: 6 }}>
       {label ? (
-        <Text variant="label" tone="secondary">
+        <Text variant="subhead" tone="secondary">
           {label}
         </Text>
       ) : null}
       <View
         style={{
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: theme.border,
+          borderRadius: radius.lg,
           backgroundColor: theme.surface,
           overflow: 'hidden',
         }}
@@ -64,8 +67,17 @@ export function ChecklistField<T extends string>({
           const checked = selected.has(option.value);
           const disabled = !checked && atMax;
           return (
+            <View key={option.value}>
+              {index > 0 ? (
+                <View
+                  style={{
+                    height: StyleSheet.hairlineWidth,
+                    backgroundColor: theme.border,
+                    marginStart: space[4] + BOX_SIZE + space[3],
+                  }}
+                />
+              ) : null}
             <Pressable
-              key={option.value}
               onPress={() => onToggle(option.value)}
               disabled={disabled}
               accessibilityRole="checkbox"
@@ -78,19 +90,17 @@ export function ChecklistField<T extends string>({
                 gap: space[3],
                 paddingHorizontal: space[4],
                 paddingVertical: space[2],
-                borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                borderTopColor: theme.border,
-                backgroundColor: pressed && !disabled ? theme.chip : 'transparent',
+                backgroundColor: pressed && !disabled ? theme.pressedFill : 'transparent',
               })}
             >
               <View
                 style={{
                   width: BOX_SIZE,
                   height: BOX_SIZE,
-                  borderRadius: 6,
+                  borderRadius: radius.xs,
                   borderWidth: checked ? 0 : 1.5,
-                  borderColor: disabled ? theme.border : theme.text.tertiary,
-                  backgroundColor: checked ? theme.accent : 'transparent',
+                  borderColor: disabled ? theme.border : theme.borderControl,
+                  backgroundColor: checked ? theme.text.primary : 'transparent',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -99,7 +109,7 @@ export function ChecklistField<T extends string>({
                   <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
                     <Path
                       d="M5 12.5 10 17.5 19 7"
-                      stroke={theme.accentContrast}
+                      stroke={theme.bg}
                       strokeWidth={3}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -107,24 +117,20 @@ export function ChecklistField<T extends string>({
                   </Svg>
                 ) : null}
               </View>
-              <Text
-                variant="body"
-                tone={disabled ? 'tertiary' : 'primary'}
-                weight={checked ? '600' : '400'}
-                style={{ flex: 1 }}
-              >
+              <Text variant="callout" tone={disabled ? 'tertiary' : 'primary'} style={{ flex: 1 }}>
                 {option.label}
               </Text>
             </Pressable>
+            </View>
           );
         })}
       </View>
       {error ? (
-        <Text variant="caption" tone="danger">
+        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
           {error}
         </Text>
       ) : helper ? (
-        <Text variant="caption" tone="tertiary">
+        <Text variant="footnote" tone="secondary">
           {helper}
         </Text>
       ) : null}

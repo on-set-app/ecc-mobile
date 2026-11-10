@@ -9,9 +9,9 @@ import { useTheme } from '../theme';
 // -----------------------------------------------------------------------------
 // Directional control icon for FUNCTIONAL arrows only (calendar month
 // prev/next, applicant pager). Decorative uses — row chevrons, back-link
-// arrows — were removed in production round 1. Visually: a doubled accent
-// stroke chevron — two thin strokes offset by 4pt giving it weight and
-// editorial character without becoming busy.
+// arrows — were removed in production round 1. ON-SET 2: one plain chevron
+// stroke in secondary ink (the iOS disclosure weight); amber text tone only
+// when it sits inside an amber text action.
 //
 // Auto-flips for RTL when `direction="forward"` so the arrow always points
 // "into" the destination from the reader's perspective. Back variant is
@@ -23,7 +23,7 @@ export interface DrillInIconProps {
   direction?: 'forward' | 'back';
   /** Visual size in pt. Default 22 — substantially bigger than the old 16pt glyph. */
   size?: number;
-  /** Stroke colour. Defaults to `theme.accent`. */
+  /** Stroke colour. Defaults to secondary ink. `accent` = accentText. */
   tone?: 'accent' | 'secondary' | 'onAccent';
   /** Optional opacity override for hover/disabled states. */
   opacity?: number;
@@ -33,7 +33,7 @@ export interface DrillInIconProps {
 export function DrillInIcon({
   direction = 'forward',
   size = 22,
-  tone = 'accent',
+  tone = 'secondary',
   opacity = 1,
   style,
 }: DrillInIconProps) {
@@ -49,7 +49,7 @@ export function DrillInIcon({
 
   const strokeColor =
     tone === 'accent'
-      ? theme.accent
+      ? theme.accentText
       : tone === 'onAccent'
       ? theme.accentContrast
       : theme.text.secondary;
@@ -75,17 +75,9 @@ export function DrillInIcon({
     >
       <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
         <Path
-          d="M4 5 L12 12 L4 19"
+          d="M9 5 L16 12 L9 19"
           stroke={strokeColor}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          opacity={0.5}
-        />
-        <Path
-          d="M9 5 L17 12 L9 19"
-          stroke={strokeColor}
-          strokeWidth={2.4}
+          strokeWidth={2.2}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

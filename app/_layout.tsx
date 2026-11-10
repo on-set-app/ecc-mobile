@@ -1,15 +1,29 @@
 import {
-  Cairo_400Regular,
-  Cairo_500Medium,
-  Cairo_600SemiBold,
-  Cairo_700Bold,
+  IBMPlexMono_500Medium,
+  IBMPlexMono_600SemiBold,
+} from '@expo-google-fonts/ibm-plex-mono';
+import {
+  IBMPlexSans_400Regular,
+  IBMPlexSans_500Medium,
+  IBMPlexSans_600SemiBold,
+  IBMPlexSans_700Bold,
   useFonts,
-} from '@expo-google-fonts/cairo';
+} from '@expo-google-fonts/ibm-plex-sans';
+import {
+  IBMPlexSansArabic_400Regular,
+  IBMPlexSansArabic_500Medium,
+  IBMPlexSansArabic_600SemiBold,
+  IBMPlexSansArabic_700Bold,
+} from '@expo-google-fonts/ibm-plex-sans-arabic';
+import {
+  IBMPlexSansCondensed_600SemiBold,
+  IBMPlexSansCondensed_700Bold,
+} from '@expo-google-fonts/ibm-plex-sans-condensed';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import 'react-native-reanimated';
@@ -17,8 +31,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
-import { color } from '@/src/design/tokens';
-import { ensurePushRegistration } from '@/src/lib/push-registration';
+import { color, fontFamilyFor } from '@/src/design/tokens';
+import { isPrimerMoment } from '@/src/lib/notification-primer';
+import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
@@ -28,9 +43,10 @@ import { hydrateLocale, isLayoutRtl } from '@/src/i18n';
 
 // Hold the splash screen until both:
 //   1. The session is hydrated (so we don't bounce off /welcome)
-//   2. Cairo font weights are loaded (so we don't FOUT into system font)
-// Cairo carries Latin + Arabic glyphs in a single typeface — one font load
-// covers both locales and guarantees identical baseline/metrics across them.
+//   2. The IBM Plex faces are loaded (so we don't flash the system font).
+// Plex Sans (Latin) and Plex Sans Arabic share metrics by design; Condensed is
+// the one display line per screen and Mono is slate data only. Only the
+// weights the type ramp uses are loaded.
 SplashScreen.preventAutoHideAsync().catch(() => {
   // No-op: a stale splash lock can throw on Fast Refresh; safe to ignore.
 });
@@ -59,16 +75,26 @@ export default function RootLayout() {
 function RootLayoutInner() {
   // Resolved scheme = user preference ('light'/'dark') or OS scheme when the
   // preference is 'system' — see ThemePreferenceProvider in src/design/theme.ts.
-  const isDark = useTheme().scheme === 'dark';
+  const theme = useTheme();
+  const isDark = theme.scheme === 'dark';
   const [sessionReady, setSessionReady] = useState(false);
   const session = useSession();
   const { i18n } = useTranslation();
+  const uiLocale = i18n.language === 'en' ? 'en' : 'ar';
 
   const [fontsLoaded] = useFonts({
-    Cairo_400Regular,
-    Cairo_500Medium,
-    Cairo_600SemiBold,
-    Cairo_700Bold,
+    IBMPlexSans_400Regular,
+    IBMPlexSans_500Medium,
+    IBMPlexSans_600SemiBold,
+    IBMPlexSans_700Bold,
+    IBMPlexSansArabic_400Regular,
+    IBMPlexSansArabic_500Medium,
+    IBMPlexSansArabic_600SemiBold,
+    IBMPlexSansArabic_700Bold,
+    IBMPlexSansCondensed_600SemiBold,
+    IBMPlexSansCondensed_700Bold,
+    IBMPlexMono_500Medium,
+    IBMPlexMono_600SemiBold,
   });
 
   useEffect(() => {
@@ -106,20 +132,43 @@ function RootLayoutInner() {
     };
   }, [session.status, i18n.language]);
 
-  // Sprint 7: register Expo push token on first signed-in transition.
-  // Permission prompt fires here on iOS/Android — declined permission
-  // is silent (push won't work but the app still functions). The
-  // backend upserts on token so subsequent calls are idempotent + only
-  // useful when a token has rotated.
-  useEffect(() => {
-    if (session.status !== 'signed-in') return;
-    void ensurePushRegistration();
-  }, [session.status]);
-
   // Sprint 7: deep-link push taps via data.actionRoute. Covers cold
   // start (app killed → tap → launch + route) and warm-tap (app
   // backgrounded → tap → resume + route).
   const router = useRouter();
+
+  // Push registration with the A-16 primer. A user who already granted
+  // permission registers silently on every signed-in start, exactly as
+  // before (the backend upserts on token). One whose permission is still
+  // undetermined is never prompted cold: on first arrival at a home tab
+  // they get the primer, which asks the OS only after "Continue". Denied
+  // stays silent. The decision is `decidePushAction` (notification-primer).
+  const pathname = usePathname();
+  const atHome = isPrimerMoment(pathname);
+  const primerOpening = useRef(false);
+  const registered = useRef(false);
+  useEffect(() => {
+    if (session.status !== 'signed-in') {
+      registered.current = false;
+      primerOpening.current = false;
+      return;
+    }
+    // One primer check per signed-in session, claimed synchronously so two
+    // quick tab arrivals cannot both open it.
+    const offerPrimer = atHome && !primerOpening.current;
+    if (offerPrimer) primerOpening.current = true;
+    void (async () => {
+      const action = await resolvePushAction(offerPrimer);
+      if (action === 'register' && !registered.current) {
+        // Once per signed-in session, as before (not on every tab arrival).
+        registered.current = true;
+        void ensurePushRegistration();
+      }
+      if (action === 'show-primer') {
+        router.push('/notification-primer' as never);
+      }
+    })();
+  }, [session.status, atHome, router]);
   usePushTapHandler(router);
 
   const ready = sessionReady && fontsLoaded;
@@ -145,8 +194,29 @@ function RootLayoutInner() {
       <ConfirmSheetProvider>
       <Stack
         screenOptions={{
+          // Screens opt in to the native header with
+          // <Stack.Screen options={{ headerShown: true, title }} /> (DESIGN.md:
+          // the platform owns the navigation bar). These defaults make every
+          // native header ON-SET: canvas background, no hairline under it until
+          // content scrolls, ink back chevron, Plex titles.
           headerShown: false,
-          contentStyle: { backgroundColor: isDark ? color.bg.dark : color.bg.light },
+          contentStyle: { backgroundColor: theme.bg },
+          headerStyle: { backgroundColor: theme.bg },
+          headerShadowVisible: false,
+          headerTintColor: theme.text.primary,
+          headerTitleAlign: 'center',
+          headerTitleStyle: {
+            fontFamily: fontFamilyFor(uiLocale, '600'),
+            fontSize: 17,
+            color: theme.text.primary,
+          },
+          headerLargeTitleStyle: {
+            fontFamily: fontFamilyFor(uiLocale, '700'),
+            color: theme.text.primary,
+          },
+          headerLargeTitleShadowVisible: false,
+          headerBackTitleStyle: { fontFamily: fontFamilyFor(uiLocale, '400'), fontSize: 17 },
+          headerBackButtonDisplayMode: 'minimal',
         }}
       >
         <Stack.Screen name="index" />
@@ -190,6 +260,15 @@ function RootLayoutInner() {
         <Stack.Screen name="profile-complete" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="reminders" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen name="settings" options={{ animation: FORWARD_ANIMATION }} />
+        {/* Talent application status (T-11) and one tape request (T-14). */}
+        <Stack.Screen name="my-applications/[id]" options={{ animation: FORWARD_ANIMATION }} />
+        <Stack.Screen name="tape-requests/[id]" options={{ animation: FORWARD_ANIMATION }} />
+        {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
+        <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="notification-primer"
+          options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
+        />
         <Stack.Screen name="roles/[id]" options={{ animation: FORWARD_ANIMATION }} />
         <Stack.Screen
           name="projects/[id]/role-builder"

@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
-import { Button, Stack, Tag, Text } from '@/src/design/components';
+import { HeaderTextButton, ListGroup, ListRow, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { radius, size, space } from '@/src/design/tokens';
 import { formatCalendarDay } from '@/src/lib/calendar-days';
 import type { ScheduleEvent } from '@/src/lib/schedule-events';
 
@@ -34,11 +34,13 @@ export interface DaySheetProps {
   onOpenEvent: (event: ScheduleEvent) => void;
 }
 
+// Three status tones only: a confirmed shoot is green, the ball-in-your-court
+// deadline is accent text, an application is neutral. Blocked is the switch.
 const TONE_BY_KIND = {
-  shoot: 'accent',
+  shoot: 'success',
   application: 'neutral',
-  deadline: 'warning',
-  blocked: 'danger',
+  deadline: 'accent',
+  blocked: 'neutral',
 } as const;
 
 export function DaySheet({
@@ -68,16 +70,16 @@ export function DaySheet({
     >
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel={t('schedule.day.closeA11y')}
         />
         <View
           style={{
-            backgroundColor: theme.surface,
-            borderTopLeftRadius: radius.lg,
-            borderTopRightRadius: radius.lg,
+            backgroundColor: theme.bg,
+            borderTopLeftRadius: radius.xl,
+            borderTopRightRadius: radius.xl,
             maxHeight: '80%',
             paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
           }}
@@ -86,15 +88,18 @@ export function DaySheet({
             <View
               style={{
                 width: 36,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: theme.border,
+                height: 5,
+                borderRadius: radius.pill,
+                backgroundColor: theme.borderControl,
               }}
             />
           </View>
 
-          <ScrollView contentContainerStyle={{ padding: space[4], gap: space[3] }}>
-            <Text variant="h1">
+          {/* Read-only sheet: the day as the title, Done trailing, nothing
+              leading (modal grammar). */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[3] }}>
+            <View style={{ flex: 1 }} />
+            <Text variant="headline" align="center" accessibilityRole="header" style={{ flexShrink: 1 }}>
               {day
                 ? formatCalendarDay(day, lang, {
                     weekday: 'long',
@@ -103,59 +108,63 @@ export function DaySheet({
                   })
                 : ''}
             </Text>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <HeaderTextButton label={t('common.done')} emphasized onPress={onClose} />
+            </View>
+          </View>
 
-            {blocked ? (
-              <Tag label={t('schedule.day.blocked')} tone="danger" size="md" />
-            ) : null}
-
+          <ScrollView contentContainerStyle={{ padding: space[4], gap: space[6] }}>
             {subjects.length === 0 ? (
-              <Text variant="body" tone="tertiary">
+              <Text variant="callout" tone="secondary" align="center">
                 {t('schedule.day.empty')}
               </Text>
             ) : (
-              <Stack gap={2}>
+              <ListGroup>
                 {subjects.map((event) => (
-                  <Pressable
+                  <ListRow
                     key={event.id}
+                    title={event.title}
+                    subtitle={event.subtitle ?? undefined}
                     onPress={() => onOpenEvent(event)}
-                    hitSlop={4}
-                    style={{
-                      borderWidth: 1,
-                      borderColor: theme.border,
-                      borderRadius: radius.md,
-                      padding: space[3],
-                      gap: space[1],
-                    }}
-                  >
-                    <Tag
-                      label={t(`schedule.legend.${event.kind}`)}
-                      tone={TONE_BY_KIND[event.kind]}
-                      size="sm"
-                      alignSelf="flex-start"
-                    />
-                    <Text variant="h3">{event.title}</Text>
-                    {event.subtitle ? (
-                      <Text variant="bodySm" tone="tertiary">
-                        {event.subtitle}
-                      </Text>
-                    ) : null}
-                  </Pressable>
+                    trailing={
+                      <Tag label={t(`schedule.legend.${event.kind}`)} tone={TONE_BY_KIND[event.kind]} />
+                    }
+                  />
                 ))}
-              </Stack>
+              </ListGroup>
             )}
 
             {canBlock ? (
-              <Button
-                label={
-                  blocked ? t('schedule.day.unblock') : t('schedule.day.block')
-                }
-                variant={blocked ? 'secondary' : 'primary'}
-                size="md"
-                disabled={busy}
-                onPress={blocked ? onUnblock : onBlock}
-              />
+              <ListGroup footer={blocked && subjects.some((e) => e.kind === 'shoot') ? t('schedule.day.blockedWithShoot') : undefined}>
+                {/* A plain switch row (not ListRow: its accessible wrapper
+                    would hide the switch from VoiceOver). */}
+                <View
+                  style={{
+                    minHeight: size.row,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space[3],
+                    paddingHorizontal: space[4],
+                    paddingVertical: space[2],
+                  }}
+                >
+                  <Text variant="rowTitle" style={{ flex: 1 }} importantForAccessibility="no" accessibilityElementsHidden>
+                    {t('schedule.day.unavailable')}
+                  </Text>
+                  <Switch
+                    value={blocked}
+                    disabled={busy}
+                    onValueChange={(next) => (next ? onBlock() : onUnblock())}
+                    trackColor={{ false: theme.chip, true: theme.text.primary }}
+                    thumbColor={theme.surface}
+                    ios_backgroundColor={theme.chip}
+                    accessibilityLabel={t('schedule.day.unavailable')}
+                  />
+                </View>
+              </ListGroup>
             ) : (
-              <Text variant="bodySm" tone="tertiary">
+              <Text variant="footnote" tone="secondary">
+                {blocked ? `${t('schedule.day.blocked')}. ` : ''}
                 {t('schedule.day.notBlockable')}
               </Text>
             )}

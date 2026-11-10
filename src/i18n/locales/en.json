@@ -178,9 +178,12 @@
       "stagePh": "The name you work under",
       "stageHelp": "If different from your legal name",
       "consentAgree": "I agree to the ",
+      "consentLine": "By continuing you agree to the ",
       "consentTerms": "Terms & Conditions",
       "consentAnd": " and the ",
       "consentPrivacy": "Privacy Policy",
+      "consentEnd": ".",
+      "emailHelp": "We'll email you a 6-digit code. No password.",
       "cta": "Send verification code",
       "have": "Already registered?",
       "login": "Log in",
@@ -256,17 +259,30 @@
     "skills": {
       "title": "Your skills",
       "tagAdult": "Adult 18+",
-      "sub": "Every group is collapsed. Open only what applies to you, and pick only what you can really do.",
+      "sub": "Optional. Pick only what you can really do; better matches if you add a few.",
       "selected": "Selected",
       "warnTip": "This skill is checked at booking. Declaring it falsely leads to account suspension.",
       "skip": "Skip for now",
       "capReached": "You can pick up to {{max}} skills.",
       "count_one": "1 skill",
       "count_other": "{{count}} skills"
+    },
+    "steps": {
+      "label": "Sign-up steps",
+      "cats": "What you do",
+      "skills": "Skills",
+      "account": "Account",
+      "profile": "Profile"
     }
   },
   "wizard": {
     "step": "Step {{current}} of {{total}}",
+    "stepsLabel": "Profile steps",
+    "stepLabels": {
+      "basics": "Basics",
+      "photos": "Photos",
+      "trust": "Trust"
+    },
     "finishCta": "Finish and see my profile",
     "basics2": {
       "title": "Your basics",
@@ -416,6 +432,13 @@
     },
     "edit": "Edit profile",
     "editTitle": "Edit profile",
+    "editShort": "Edit",
+    "saveShort": "Save",
+    "accountTitle": "Account",
+    "checksDone": "{{n}} of {{max}} checks done",
+    "ratedBy": "rated {{avg}} by {{count}}",
+    "noHeadshot": "No headshot yet",
+    "headshotA11y": "Headshot of {{name}}",
     "discard": {
       "title": "Discard your changes?",
       "body": "What you've edited here hasn't been saved yet.",
@@ -432,6 +455,11 @@
       "verifiedBody": "Your account is verified. You can reach talent directly.",
       "pendingBody": "Your first project will be reviewed by our team. Once approved, you can reach talent directly.",
       "foundedSince": "Since {{year}}",
+      "viewAsTalent": "View as talent",
+      "viewAsTalentSub": "Your public company page",
+      "verifyTitle": "Verify your company",
+      "verifyPendingTitle": "Verification in review",
+      "verifyRejectedTitle": "Verification needs a fix",
       "foundedYearLabel": "Year founded",
       "foundedYearPlaceholder": "e.g. 2018",
       "foundedYearHelper": "Optional. Leave blank to keep it off your profile.",
@@ -459,6 +487,8 @@
         "paidOnTime": "Paid on time",
         "paidOnTimeValue": "{{pct}}%",
         "paidOnTimeNone": "Not enough answers yet",
+        "paidOnTimeSentence": "{{pct}}% paid on time, reported by talent.",
+        "paidOnTimeFew": "Paid on time shows after {{count}} talent reports.",
         "selfReportedNote": "Paid-on-time comes from talent you've worked with, not from us. It stays hidden until enough people have answered for no single answer to be identifiable.",
         "labelViewer": "About this producer",
         "selfReportedNoteViewer": "Paid-on-time is reported by talent who worked with them, not verified by us. It stays hidden until enough people have answered for no single answer to be identifiable.",
@@ -506,11 +536,17 @@
       "languages": "Languages",
       "location": "Based in",
       "travel": "Travel",
-      "travelYes": "Open to travel"
+      "travelYes": "Open to travel",
+      "dialects": "Dialects"
     },
     "sections": {
       "about": "About",
-      "craft": "Craft"
+      "craft": "Craft",
+      "details": "Details",
+      "skills": "Skills",
+      "languages": "Languages",
+      "photos": "Photos",
+      "links": "Links"
     },
     "gallery": {
       "showAll": "Show all ({{count}})",
@@ -634,7 +670,9 @@
       "title": "External work",
       "sub": "Links you add yourself — the ON-SET entries above are platform-verified",
       "subEdit": "Work you add yourself — not verified by ON-SET. Entries here save as soon as you add them.",
-      "add": "+ Add external work",
+      "footer": "Added by the talent. ON-SET hasn't checked these.",
+      "selfReported": "Self-reported",
+      "add": "Add external work",
       "client": "Client",
       "field": {
         "title": "Title",
@@ -665,6 +703,39 @@
       "s3": "Photos last updated: over a year ago",
       "update": "Update now"
     },
+    "next": {
+      "headshot": "Add a headshot",
+      "full_body": "Add a full-body photo",
+      "profile_shot": "Add a profile photo",
+      "three_quarter": "Add a three-quarter photo",
+      "digitals": "Add your digitals",
+      "showreel": "Add a showreel",
+      "bio": "Add a short bio",
+      "skills": "Add your skills",
+      "attributes": "Add your appearance details",
+      "primary_photo": "Pick a cover photo",
+      "voice_sample": "Add a voice sample",
+      "social_links": "Add your social links",
+      "languages": "Add your languages",
+      "height": "Add your height",
+      "categories": "Pick your categories",
+      "display_name": "Add your name",
+      "generic": "Finish your profile",
+      "verify": "Verify your ID",
+      "why": "Complete profiles appear first to producers."
+    },
+    "trustChecks": {
+      "title": "Trust checks",
+      "email": "Email confirmed",
+      "profile": "Profile complete enough",
+      "age": "Adult, or guardian consent",
+      "id": "Government ID checked",
+      "done": "Done",
+      "doneOn": "Done {{date}}",
+      "notYet": "Not yet",
+      "openA11y": "{{summary}}. Opens trust checks.",
+      "footer": "Every profile shows the same four checks, all done by ON-SET. Email: we sent a sign-in code to it. Profile: a headshot, the basics and at least {{min}}% of the comp card. Age: 18 or older, or a guardian's consent we approved. ID: a national ID or passport checked by one reviewer. Phone numbers aren't verified, so they don't count."
+    },
     "complete": {
       "headline": "Portfolio is {{n}}% complete",
       "items": {
@@ -689,7 +760,31 @@
     },
     "redactedOnSave": "Saved. We hid the phone numbers, emails or handles you wrote — producers see contact details only once a booking is accepted."
   },
+  "notifPrimer": {
+    "titleTalent": "Know the moment they reply",
+    "titleProducer": "Know when talent apply",
+    "talent": {
+      "shortlist": "Shortlists and offers, the moment they happen",
+      "tape": "Tape requests, with their deadline",
+      "messages": "Messages from producers"
+    },
+    "producer": {
+      "applicants": "New applicants for your roles",
+      "tapes": "Self-tapes as they arrive",
+      "offers": "Replies to your offers"
+    },
+    "footnote": "You can change this any time in Settings.",
+    "continue": "Continue",
+    "notNow": "Not now",
+    "turnedOn": "Notifications on. You can change this in Settings."
+  },
   "producerWizard": {
+    "steps": {
+      "label": "Profile steps",
+      "type": "Type",
+      "about": "About you",
+      "check": "Check"
+    },
     "role": {
       "title": "How do you cast?",
       "subtitle": "Choose what fits best. You can refine later.",
@@ -759,7 +854,15 @@
     "bookings": "Bookings",
     "tapes": "Tapes",
     "search": "Search",
-    "home": "Home"
+    "home": "Home",
+    "today": "Today",
+    "roles": "Roles",
+    "applicationsTab": "Applications",
+    "messagesTab": "Messages",
+    "profileTab": "Profile",
+    "talent": "Talent",
+    "bookingsTab": "Bookings",
+    "account": "Account"
   },
   "explore": {
     "title": "Open castings",
@@ -842,8 +945,39 @@
   },
   "projects": {
     "header": "Casting",
-    "title": "Your projects",
+    "title": "Projects",
     "newCta": "New",
+    "addA11y": "New project",
+    "steps": {
+      "basics": "Basics",
+      "dates": "Dates & place",
+      "roles": "Roles",
+      "review": "Review"
+    },
+    "navTitles": {
+      "new": "New project",
+      "logistics": "Dates & location",
+      "roles": "Roles",
+      "review": "Review"
+    },
+    "overview": {
+      "closesOn": "Applications close {{date}}",
+      "moreA11y": "Project actions",
+      "details": "Details",
+      "noDeadline": "None",
+      "editDetails": "Edit details",
+      "editSchedule": "Edit dates & address",
+      "editRoles": "Edit roles",
+      "addCover": "Add a cover",
+      "replaceCover": "Replace cover",
+      "removeCover": "Remove cover",
+      "continue": "Continue",
+      "casting": "Casting"
+    },
+    "roleModal": {
+      "save": "Save",
+      "add": "Add"
+    },
     "status": {
       "DRAFT": "Draft",
       "PENDING_REVIEW": "In review",
@@ -854,7 +988,7 @@
     "submitted": {
       "title": "Sent for review",
       "body": "Your casting call is in review. It's usually reviewed within a few hours — we'll notify you as soon as it's live.",
-      "home": "Back to home",
+      "home": "Back to projects",
       "viewProject": "View project"
     },
     "types": {
@@ -955,7 +1089,7 @@
       "title": "Who are you casting?",
       "subtitle": "Add the roles you need for this project.",
       "header": "Roles ({{count}})",
-      "addCta": "+ Add role",
+      "addCta": "Add role",
       "addFirstCta": "Add the first role",
       "empty": {
         "title": "No roles yet",
@@ -1139,7 +1273,7 @@
       "deleteDraft": {
         "cta": "Delete draft",
         "confirmTitle": "Delete this draft?",
-        "confirmMessage": "\u201c{{title}}\u201d and everything in it will be gone for good. This can't be undone.",
+        "confirmMessage": "“{{title}}” and everything in it will be gone for good. This can't be undone.",
         "confirmCta": "Delete draft",
         "done": "Draft deleted.",
         "errors": {
@@ -1209,6 +1343,7 @@
     },
     "counts": {
       "applied": "{{count}} applied",
+      "toReview": "{{count}} to review",
       "shortlisted": "{{count}} shortlisted",
       "booked": "{{count}} booked",
       "newA11y_one": "1 new applicant",
@@ -1240,6 +1375,9 @@
     "segmentApplications": "Applications",
     "segmentInvitations": "Invitations",
     "segmentTapes": "Tapes",
+    "segmentApplied": "Applied",
+    "sectionInProgress": "In progress",
+    "sectionClosed": "Closed",
     "invitationsEmpty": "No invitations right now.",
     "invitationsEmptyHint": "When a producer invites you to a role, it appears here.",
     "tapesEmpty": "No tape requests.",
@@ -1256,13 +1394,13 @@
     "folderToReview": "To review",
     "folderShortlist": "Shortlist",
     "folderBooked": "Booked",
-    "folderNo": "No",
+    "folderNo": "Not this time",
     "shortlistCta": "Shortlist",
-    "rejectCta": "Pass",
+    "rejectCta": "Not this time",
     "status": {
-      "SUBMITTED": "Submitted",
+      "SUBMITTED": "Sent",
       "SHORTLISTED": "Shortlisted",
-      "REJECTED": "Not selected",
+      "REJECTED": "Not this time",
       "BOOKED": "Booked",
       "WITHDRAWN": "Withdrawn"
     },
@@ -1272,15 +1410,15 @@
       "applyFailed": "Couldn't submit your application. Try again.",
       "withdrawFailed": "Couldn't withdraw your application. Try again.",
       "shortlistFailed": "Couldn't shortlist this application.",
-      "rejectFailed": "Couldn't reject this application.",
+      "rejectFailed": "Couldn't move them to Not this time.",
       "load": "Couldn't load applications.",
       "unshortlistFailed": "Couldn't remove from the shortlist.",
       "invalidTransition": "This application has changed. Refresh to see where it stands.",
       "roleNotOpen": "This role is closed or the call isn't published, so you can't do that now."
     },
     "shortlistSuccess": "Talent shortlisted.",
-    "rejectSuccess": "Application rejected.",
-    "rejectedBanner": "You passed on this candidate.",
+    "rejectSuccess": "Moved to Not this time.",
+    "rejectedBanner": "You chose Not this time for this applicant.",
     "withdrawnBanner": "Talent withdrew their application.",
     "coverNoteLabel": "Cover note",
     "attachmentsLabel": "Attachments",
@@ -1322,8 +1460,8 @@
       "applyAnyway": "Apply anyway"
     },
     "applySuccessRedacted": "Applied. We hid the contact details in your note — they're shared once a booking is accepted.",
-    "rejectConfirmTitle": "Pass on {{name}}?",
-    "rejectConfirmBody": "They'll be told they weren't selected for this role. This can't be undone.",
+    "rejectConfirmTitle": "Not this time for {{name}}?",
+    "rejectConfirmBody": "They'll see Not this time for this role. This can't be undone.",
     "appliedFor": "Applied for {{role}}",
     "roleAgeRange": "role age {{range}}",
     "attachmentsUnavailable": "Files that can't be shown here: {{count}}",
@@ -1331,13 +1469,38 @@
     "attachmentVideoA11y": "Play attached video {{index}}",
     "attachmentVideoBadge": "Video",
     "closedProjectHint": "This project is closed, so you can't shortlist or ask for self-tapes.",
-    "outsideAgeRange": "outside the age range"
+    "outsideAgeRange": "outside the age range",
+    "producer": {
+      "title": "Applicants",
+      "switchRoleTitle": "Show applicants for",
+      "switchRoleHint": "Switches the role",
+      "allRoles": "All roles",
+      "moreTitle": "Order and folders",
+      "moreA11y": "Order and folders",
+      "moreActionsA11y": "More actions",
+      "sortNewest": "Show newest first",
+      "sortTrust": "Show fair order",
+      "backToReview": "Back to To review",
+      "notThisTimeCount": "Not this time · {{count}}",
+      "emptyReviewTitle": "All caught up",
+      "emptyReviewBody": "New applicants will appear here.",
+      "emptyFolderTitle": "No one here yet",
+      "outsideAgeShort": "outside range",
+      "offerSent": "Offer sent",
+      "makeOfferCta": "Make an offer",
+      "sendOfferCta": "Send offer",
+      "payLabel": "Pay",
+      "offerFooter": "Pay comes from the role as it stands, and you settle it directly with {{name}}. They can accept or decline.",
+      "offerNoteLabel": "Note, optional",
+      "viewFullProfile": "View full profile",
+      "headshotA11y": "Headshot of {{name}}"
+    }
   },
   "bookings": {
     "tabTitle": "Bookings",
     "folder": {
       "active": "Active",
-      "completed": "Complete",
+      "completed": "Completed",
       "cancelled": "Cancelled"
     },
     "emptyForProducer": {
@@ -1378,9 +1541,9 @@
     "declinedTerminal": "Booking was declined.",
     "cancelledTerminal": "Booking was cancelled.",
     "completedTerminal": "Booking complete.",
-    "talentWaitingComplete": "Booking confirmed. Waiting for the producer to mark it complete after the shoot.",
-    "talentLabel": "TALENT",
-    "producerLabel": "PRODUCER",
+    "talentWaitingComplete": "After the shoot, the producer marks the booking complete. Then you can rate each other.",
+    "talentLabel": "Talent",
+    "producerLabel": "Producer",
     "termsLabel": "Contract terms",
     "payLabel": "Pay",
     "issuedAtLabel": "Issued",
@@ -1392,7 +1555,8 @@
     "shootDatesLabel": "Shoot dates",
     "status": {
       "issued": "Offer sent",
-      "accepted": "Confirmed",
+      "offer": "Offer",
+      "accepted": "Booked",
       "declined": "Declined",
       "cancelled": "Cancelled",
       "completed": "Completed"
@@ -1423,7 +1587,34 @@
     },
     "yourNote": "Your note",
     "completeAfterShoot": "You can mark it complete after the last shoot day ({{date}}).",
-    "offerPay": "Pay: {{pay}}"
+    "offerPay": "Pay: {{pay}}",
+    "offerTitle": "Offer",
+    "bookingTitle": "Booking",
+    "moreTitle": "This booking",
+    "keepBooking": "Keep booking",
+    "reasonLabel": "Reason, optional",
+    "declineReasonHint": "The producer sees this with your reply.",
+    "cancelReasonHint": "The talent sees this with the cancellation.",
+    "timelineLabel": "Timeline",
+    "declinedAtLabel": "Declined",
+    "cancelledAtLabel": "Cancelled",
+    "paidDirectly": "Paid directly by the producer, not through ON-SET.",
+    "headline": {
+      "talent": {
+        "ISSUED": "{{name}} is offering you this role.",
+        "ACCEPTED": "You're booked. The address is unlocked.",
+        "COMPLETED": "The shoot wrapped. How did it go?",
+        "DECLINED": "You declined this offer.",
+        "CANCELLED": "{{name}} cancelled this booking."
+      },
+      "producer": {
+        "ISSUED": "Waiting for {{name}}'s reply.",
+        "ACCEPTED": "{{name}} accepted your offer.",
+        "COMPLETED": "The shoot wrapped. How did it go?",
+        "DECLINED": "{{name}} declined your offer.",
+        "CANCELLED": "You cancelled this booking."
+      }
+    }
   },
   "rating": {
     "sectionLabel": "Ratings",
@@ -1448,7 +1639,7 @@
     "empty": "No notifications yet",
     "emptyHint": "Updates on your applications and bookings will show up here.",
     "unreadSubtitle": "{{count}} unread",
-    "markAllRead": "Mark all read",
+    "markAllRead": "Read all",
     "bellA11y": "Notifications",
     "bellA11yUnread": "Notifications, unread",
     "unreadA11y": "Unread",
@@ -1456,7 +1647,12 @@
       "load": "Couldn't load notifications.",
       "markAllFailed": "Couldn't mark all as read."
     },
-    "emptyHintProducer": "Updates on your projects, applicants and bookings will show up here."
+    "emptyHintProducer": "Updates on your projects, applicants and bookings will show up here.",
+    "group": {
+      "today": "Today",
+      "week": "This week",
+      "earlier": "Earlier"
+    }
   },
   "messaging": {
     "title": "Messages",
@@ -1467,8 +1663,12 @@
     "filter": {
       "ALL": "All",
       "PENDING": "Pending",
-      "CONFIRMED": "Confirmed",
+      "CONFIRMED": "Booked",
       "ARCHIVED": "Archived"
+    },
+    "rowStatus": {
+      "CONFIRMED": "Booked",
+      "ARCHIVED": "Closed"
     },
     "status": {
       "PENDING": "Pending",
@@ -1534,14 +1734,19 @@
     "openRoleA11y": "Open the role {{role}}"
   },
   "discover": {
-    "title": "Discover",
+    "title": "Talent",
+    "orderNote": "Recently active first",
+    "ratedBy": "rated {{value}} by {{count}}",
+    "headshotA11y": "Headshot of {{name}}",
     "subtitle": "Browse talents on ON-SET.",
     "empty": {
       "noResults": "No talents match these filters.",
       "hint": "Try removing one to widen the pool.",
       "clearFilters": "Clear filters",
       "noTalents": "No talent profiles yet.",
-      "checkBack": "Check back as new talents join ON-SET."
+      "checkBack": "Check back as new talents join ON-SET.",
+      "noNameMatch": "No one by that name.",
+      "noNameMatchHint": "Check the spelling, or clear the search."
     },
     "locked": {
       "title": "Talent search opens after your first project",
@@ -1550,7 +1755,8 @@
     },
     "errors": {
       "load": "Could not load talents.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "search": "We couldn't search just now. Try again."
     },
     "lastActive": {
       "today": "Active today",
@@ -1571,6 +1777,11 @@
       "ageMin": "Min",
       "ageMax": "Max",
       "ageRangeInvalid": "Max must be ≥ Min",
+      "ageFrom": "Age from",
+      "ageTo": "to",
+      "ageFromChip": "From {{age}}",
+      "ageToChip": "Up to {{age}}",
+      "resetAll": "Reset filters",
       "openToTravel": "Open to travel",
       "openToTravelHint": "Only talents willing to travel for shoots.",
       "apply": "Apply",
@@ -1578,6 +1789,10 @@
       "reset": "Reset",
       "showResults": "Show results",
       "closeA11y": "Close filters"
+    },
+    "search": {
+      "placeholder": "Search by name",
+      "clear": "Clear search"
     }
   },
   "report": {
@@ -1588,7 +1803,7 @@
     "notesLabel": "Details (optional)",
     "notesPlaceholder": "Anything else our team should know?",
     "notesHint": "Keep contact details off the report — admins read this on-platform.",
-    "submit": "Submit",
+    "submit": "Send",
     "success": "Report submitted. Our team will review it.",
     "errors": {
       "submitFailed": "Could not submit report."
@@ -1604,7 +1819,12 @@
     }
   },
   "offerCard": {
-    "title": "Booking offer",
+    "title": "Offer",
+    "bookingWord": "Booking",
+    "datesLabel": "Shoot days",
+    "feeLabel": "Fee",
+    "whereLabel": "Where",
+    "noteLabel": "Note, optional",
     "shootDates": "Shoot: {{start}} – {{end}}",
     "payAmount": "{{amount}} EGP",
     "payStatus": {
@@ -1619,10 +1839,19 @@
     "declineReason": "Decline reason: {{reason}}",
     "cancelReason": "Cancellation reason: {{reason}}",
     "requestChangesPrefill": "About the booking offer — could we adjust: ",
-    "sendOffer": "Send booking offer",
+    "sendOffer": "Send offer",
     "sendOfferHint": "Pay terms come from the role and are locked when you send.",
     "sendOfferFailed": "Couldn't send the offer. Try again.",
     "notePlaceholder": "Optional note (e.g. shoot date)"
+  },
+  "acceptOffer": {
+    "title": "Accept this offer?",
+    "notYet": "Not yet",
+    "whenHeader": "When you accept",
+    "producerTold": "{{producer}} is told you accepted, and your chat with them is confirmed.",
+    "contactUnlocks": "Phone numbers and emails stop being hidden in that chat, so you can share yours.",
+    "addressUnlocks": "You see the shoot's street address.",
+    "othersStayOpen": "Your other open offers stay open."
   },
   "invitations": {
     "sectionTitle": "Invitations",
@@ -1634,6 +1863,9 @@
     "noteLabel": "Note (optional)",
     "notePlaceholder": "Why they fit — the talent sees this with the invite.",
     "sendCta": "Send invitation",
+    "sendVerb": "Send",
+    "sheetTitleName": "Invite {{name}}",
+    "openRolesLabel": "Open roles",
     "sendSuccess": "Invitation sent. {{name}} will be notified.",
     "alreadyInvited": "You already invited {{name}} to this role.",
     "noOpenRoles": "No open roles to invite to.",
@@ -1672,6 +1904,7 @@
     "due3": "In 3 days",
     "due7": "In 7 days",
     "sendCta": "Send request",
+    "sendVerb": "Send",
     "sendSuccess": "Request sent. {{name}} will be notified.",
     "alreadyRequested": "A self-tape request is already open for this application.",
     "status": {
@@ -1742,12 +1975,33 @@
       "shootWindow": "Shoot dates",
       "compensation": "Compensation",
       "perPerson": "per person",
-      "applyBefore": "Apply before",
+      "applyBefore": "Applications close",
       "slots": "Casting",
       "slotsCount_one": "1 person",
       "slotsCount_other": "{{count}} people",
       "ageFrom": "{{age}} and up",
       "ageUpTo": "up to {{age}}"
+    },
+    "detail": {
+      "apply": "Apply",
+      "freeToApply": "Free to apply",
+      "about": "About the role",
+      "whosCasting": "Who's casting",
+      "yourCalendar": "Your calendar",
+      "calendarFree": "Free",
+      "addressNote": "The street address is shared only after you accept a booking.",
+      "withdraw": "Withdraw",
+      "rating_one": "Rated {{rating}} by {{count}}",
+      "rating_other": "Rated {{rating}} by {{count}}",
+      "paidOnTime": "{{pct}}% paid on time",
+      "paidOnTimeNote": "Paid on time is reported by talent who worked with them, not checked by ON-SET.",
+      "verifiedProducer": "Verified by ON-SET",
+      "notVerified": "Not verified yet"
+    },
+    "apply": {
+      "noteLabel": "Note, optional",
+      "noteHint": "The producer sees this with your headshot.",
+      "send": "Send application"
     }
   },
   "talent": {
@@ -1822,6 +2076,7 @@
     "save": "Save",
     "note": "All optional — the more you complete, the more opportunities you appear in",
     "progressCount": "{{n}} of {{total}} fields completed",
+    "progressOf": "{{filled}} of {{total}}",
     "g1": "Contact & bio",
     "g2": "Appearance & details",
     "event": {
@@ -1956,9 +2211,76 @@
       "no": "No"
     }
   },
+  "myApplication": {
+    "title": "Application",
+    "timelineA11y": "Application timeline",
+    "upcomingA11y": "not yet",
+    "steps": {
+      "tapeRequested": "Tape requested",
+      "tapeSent": "Tape sent",
+      "offer": "Offer",
+      "seen": "Seen"
+    },
+    "line": {
+      "sent": "We'll tell you when anything changes.",
+      "shortlisted": "You're on the shortlist. They may ask for a tape or make an offer.",
+      "tapeRequested": "They'd like a self-tape by {{date}}.",
+      "tapeRequestedNoDue": "They'd like a self-tape.",
+      "tapeSent": "Your tape is with the producer.",
+      "offer": "You have an offer waiting for your answer.",
+      "booked": "You're booked. The shoot details are in your booking.",
+      "notThisTime": "They went another way this time. Thanks for applying.",
+      "withdrawn": "You withdrew this application. The producer no longer sees it.",
+      "seen": "The producer has seen your application."
+    },
+    "whatYouSent": "What you sent",
+    "viewRole": "View role",
+    "action": {
+      "openTape": "View tape request",
+      "viewOffer": "View offer",
+      "viewBooking": "View booking"
+    },
+    "notFound": "We couldn't find this application.",
+    "messageProducer": "Message the producer"
+  },
+  "tapeRequest": {
+    "title": "Self-tape request",
+    "due": "Due",
+    "length": "Length",
+    "lengthValue": "Up to {{count}} s",
+    "instructions": "Instructions",
+    "sides": "Sides",
+    "cantDo": "Can't do this one",
+    "pastDue": "The deadline passed on {{date}}. This request can't be recorded any more.",
+    "notFound": "We couldn't find this tape request.",
+    "decline": {
+      "title": "Decline this request?",
+      "reasonHeader": "Reason (optional)",
+      "reasons": {
+        "notAvailable": "Not available",
+        "notRight": "Not right for me",
+        "tooTight": "Deadline too tight",
+        "other": "Other"
+      },
+      "noteLabel": "Anything to add (optional)",
+      "footnote": "The producer is told, with your reason if you give one. You can't send a tape for this request afterwards. Your application stays open.",
+      "done": "Request declined. Your application stays open."
+    }
+  },
   "tapes": {
     "title": "Tapes",
     "record": "Record tape",
+    "section": {
+      "toRecord": "To record",
+      "ready": "Ready to send",
+      "sent": "Sent"
+    },
+    "sentOn": "Sent {{date}}",
+    "closedHeader": "Closed",
+    "youDeclined": "You declined: {{reason}}",
+    "youDeclinedNoReason": "You declined",
+    "retention_one": "Takes are deleted from this phone after {{count}} day.",
+    "retention_other": "Takes are deleted from this phone after {{count}} days.",
     "due": "Due {{date}}",
     "seg": {
       "requested": "Requested",
@@ -2001,7 +2323,8 @@
       "permGrant": "Allow access",
       "permDenied": "Camera and microphone access was turned down. You can import a video instead.",
       "permBlocked": "Camera and microphone are blocked for this app. Turn them on in your device or browser settings, or import a video instead.",
-      "importInstead": "Import a video instead"
+      "importInstead": "Import a video instead",
+      "closeA11y": "Close studio"
     },
     "review": {
       "takes_one": "{{count}} take",
@@ -2019,7 +2342,10 @@
       "deleteBody": "This take will be removed from your phone.",
       "emptyTitle": "No takes yet",
       "emptyBody": "Record a take and it will show up here to review before you send it.",
-      "recordFirst": "Record a take"
+      "recordFirst": "Record a take",
+      "title": "Pick your take",
+      "recordAgain": "Record another",
+      "producerSees": "What the producer sees first"
     },
     "slate": {
       "previewLabel": "The producer will see",
@@ -2028,7 +2354,13 @@
       "verified_one": "{{count}} check verified",
       "verified_other": "{{count}} checks verified",
       "credits_one": "{{count}} credit",
-      "credits_other": "{{count}} credits"
+      "credits_other": "{{count}} credits",
+      "a11y": "Slate",
+      "heightLabel": "Height",
+      "ageLabel": "Age",
+      "cityLabel": "Based",
+      "checksLabel": "Checks",
+      "creditsLabel": "Credits"
     },
     "errors": {
       "load": "Couldn't load your tape requests."
@@ -2095,7 +2427,10 @@
     }
   },
   "search": {
-    "title": "Find work",
+    "title": "Roles",
+    "allRoles": "All roles",
+    "savedTitleCount_one": "{{count}} saved role",
+    "savedTitleCount_other": "{{count}} saved roles",
     "subtitle": "Casting calls ranked by how well they fit your profile.",
     "placeholder": "Search roles, projects…",
     "tabs": {
@@ -2113,28 +2448,32 @@
     "deadline": {
       "daysLeft_one": "1 day left",
       "daysLeft_other": "{{count}} days left",
-      "closing": "Closing now"
+      "closing": "Closing now",
+      "applyBy": "Apply by {{date}}"
     },
     "closed": "Closed",
     "ended": "Ended",
     "endedTitle": "This shoot has already happened",
-    "endedBody": "The dates on this call have passed, so it is no longer taking applications.",
+    "endedBody": "The dates on this role have passed, so it is no longer taking applications.",
     "saved": {
-      "add": "Save to drafts",
-      "remove": "Remove from drafts",
+      "add": "Save role",
+      "remove": "Remove from saved",
       "saveCta": "Save",
       "savedCta": "Saved",
-      "removed": "Removed from drafts.",
-      "error": "Could not update your drafts. Try again."
+      "removed": "Removed from saved.",
+      "error": "Could not update your saved roles. Try again."
     },
-    "truncated": "That's the end of your best matches. Switch to Newest to see older calls.",
-    "emptyDrafts": "No saved calls yet",
-    "emptyDraftsHint": "Tap the bookmark on any casting call to keep it here. We'll remind you before it closes.",
+    "truncated": "That's the end of your best matches. Switch to Newest to see older roles.",
+    "emptyDrafts": "No saved roles yet",
+    "emptyDraftsHint": "Tap the bookmark on any role to keep it here. We'll remind you before it closes.",
     "emptyFiltered": "Nothing matches those filters",
     "emptyFilteredHint": "Try widening the search or clearing a filter or two.",
     "clearFilters": "Clear filters",
     "filters": {
       "title": "Filters",
+      "titleCount": "Filters · {{count}}",
+      "show": "Show",
+      "resetAll": "Reset filters",
       "closeA11y": "Close filters",
       "reset": "Reset",
       "showResults": "Show results",
@@ -2151,8 +2490,9 @@
     "clearSearch": "Clear search"
   },
   "home": {
-    "title": "Home",
-    "calendar": "My calendar",
+    "title": "Today",
+    "allClear": "Nothing needs you right now.",
+    "calendar": "Calendar",
     "when": {
       "today": "Today",
       "tomorrow": "Tomorrow",
@@ -2169,30 +2509,30 @@
     "deadline": {
       "label": "Closing soon",
       "emptyTitle": "Nothing saved yet",
-      "emptyBody": "Save a call you like and we will remind you before it closes.",
-      "emptyCta": "Browse calls",
+      "emptyBody": "Save a role you like and we will remind you before it closes.",
+      "emptyCta": "Browse roles",
       "noneUpcomingTitle": "No deadlines coming up",
-      "noneUpcomingBody": "Nothing you've saved is still taking applications. Take another look, or find new calls.",
-      "noneUpcomingCta": "View saved calls"
+      "noneUpcomingBody": "Nothing you've saved is still taking applications. Take another look, or find new roles.",
+      "noneUpcomingCta": "View saved roles"
     },
     "invites": {
       "title": "Invitations",
       "emptyTitle": "No invitations right now",
       "emptyBody": "Producers invite talent they find in search. A complete profile gets found more often.",
-      "emptyCta": "Browse calls",
+      "emptyCta": "Browse roles",
       "clashTitle": "This clashes with your schedule",
       "clashBody": "It overlaps {{title}}, {{when}}. You can still take a look."
     },
     "counter": {
       "pendingApplications": "Applications pending",
-      "savedDrafts": "Saved calls",
+      "savedDrafts": "Saved roles",
       "tapesRequested": "Tapes requested",
       "completedThisMonth": "Completed this month"
     },
     "offers": {
       "title_one": "An offer is waiting for your answer",
       "title_other": "{{count}} offers are waiting for your answer",
-      "cta": "Review the offer",
+      "cta": "Review offer",
       "openHint": "Opens the offer so you can accept or decline it",
       "fallbackTitle": "Booking offer"
     }
@@ -2208,7 +2548,8 @@
       "more_one": "{{label}} +{{count}} more",
       "more_other": "{{label}} +{{count}} more"
     },
-    "title": "My calendar",
+    "title": "Calendar",
+    "tapHint": "Tap a day to see what's on it or block it.",
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "weekday": {
@@ -2228,7 +2569,7 @@
     },
     "block": {
       "title": "Mark days unavailable",
-      "body": "Producers still see your profile. We warn you when a call clashes with a day you blocked.",
+      "body": "Producers still see your profile. We warn you when a role clashes with a day you blocked.",
       "cta": "Block a range"
     },
     "range": {
@@ -2241,6 +2582,8 @@
       "block": "Mark unavailable",
       "unblock": "Mark available",
       "notBlockable": "Only days from today up to a year ahead can be blocked.",
+      "unavailable": "I'm unavailable this day",
+      "blockedWithShoot": "You have a shoot this day. Blocking it won't cancel the booking.",
       "closeA11y": "Close day"
     },
     "undated_one": "{{count}} job has no shoot dates yet, so it is not on the calendar.",

@@ -1,18 +1,35 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Stack, Text, useToast } from '@/src/design/components';
+import {
+  Button,
+  HeaderTextButton,
+  OptionRow,
+  Stack,
+  Text,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { setRole as setRoleApi } from '@/src/lib/auth-client';
-import { Roles, type UserRole } from '@/src/shared/enums';
+import { signOutToWelcome } from '@/src/lib/sign-out';
+import { Roles } from '@/src/shared/enums';
 import { getPrelaunchRole } from '@/src/store/prelaunchRole';
-import { clearSession, markRoleConfirmed } from '@/src/store/session';
+import { markRoleConfirmed } from '@/src/store/session';
+
+// =============================================================================
+// Confirm account type (A-08) — a signed-in user whose account type is not
+// confirmed yet picks talent or producer/agent once.
+// -----------------------------------------------------------------------------
+// ON-SET 2: wizard chrome (Sign out leading, plain text — the only way out,
+// since every route sends an unconfirmed user back here), a title1 heading,
+// the two choices as radio OptionRows (ink selects, never amber), and one
+// Continue at the bottom, disabled until a choice is made.
+// =============================================================================
 
 type SelectableRole = typeof Roles.TALENT | typeof Roles.PRODUCER;
 
@@ -36,8 +53,7 @@ export default function RoleScreen() {
   }, []);
 
   const onSignOut = async () => {
-    await clearSession();
-    router.replace('/welcome');
+    await signOutToWelcome(router);
   };
 
   const onContinue = async () => {
@@ -75,195 +91,64 @@ export default function RoleScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flex: 1, paddingHorizontal: space[5], paddingTop: space[2] }}>
-        {/* A way out: without it, a signed-in user who has not picked an
-            account type was stuck here (every route sends them back). */}
-        <Pressable
-          onPress={() => void onSignOut()}
-          accessibilityRole="button"
-          style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignSelf: 'flex-start' }}
-        >
-          <Text variant="label" tone="secondary">
-            {t('common.signOut')}
-          </Text>
-        </Pressable>
-        <View style={{ height: space[4] }} />
-        <Stack gap={3}>
-          <Text variant="display" tone="primary">
-            {preSelectedFromSplash ? t('roleSplash.confirm.title') : t('role.title')}
-          </Text>
-          <Text variant="body" tone="secondary">
-            {preSelectedFromSplash ? t('roleSplash.confirm.subtitle') : t('role.subtitle')}
-          </Text>
-        </Stack>
-
-        <View style={{ height: space[8] }} />
-
-        <Stack gap={3}>
-          {/* Same cards and words as the welcome screen, so the choice
-              reads as the same choice wherever it is offered. */}
-          <RoleCard
-            role={Roles.TALENT}
-            title={t('welcome.adult.title')}
-            subtitle={t('welcome.adult.sub')}
-            selected={selected === Roles.TALENT}
-            onPress={() => setSelected(Roles.TALENT)}
-            visual="circle"
-          />
-          <RoleCard
-            role={Roles.PRODUCER}
-            title={t('welcome.agent.title')}
-            subtitle={t('welcome.agent.sub')}
-            selected={selected === Roles.PRODUCER}
-            onPress={() => setSelected(Roles.PRODUCER)}
-            visual="grid"
-          />
-        </Stack>
-
-        <View style={{ flex: 1 }} />
-
-        <Button
-          label={t('common.continue')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          disabled={!selected}
-          loading={submitting}
-          onPress={onContinue}
-        />
-      </View>
-      </SafeAreaView>
-    </View>
-  );
-}
-
-function RoleCard({
-  title,
-  subtitle,
-  selected,
-  onPress,
-  badge,
-  disabled,
-  visual,
-}: {
-  role: UserRole;
-  title: string;
-  subtitle: string;
-  selected: boolean;
-  onPress: () => void;
-  badge?: string;
-  disabled?: boolean;
-  visual: 'circle' | 'grid';
-}) {
-  const theme = useTheme();
-  const pressed = useSharedValue(0);
-
-  const style = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - pressed.value * 0.02 }],
-  }));
-
-  return (
-    <Animated.View style={[style, { opacity: disabled ? 0.55 : 1 }]}>
-      <View
-        style={{
-          backgroundColor: theme.surface,
-          borderRadius: radius.xl,
-          borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth,
-          borderColor: selected ? theme.accent : theme.border,
-          overflow: 'hidden',
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected, disabled }}
-          disabled={disabled}
-          onPress={onPress}
-          onPressIn={() => {
-            pressed.value = withTiming(1, { duration: 80 });
-          }}
-          onPressOut={() => {
-            pressed.value = withTiming(0, { duration: 140 });
-          }}
+        <View
           style={{
-            padding: space[5],
             flexDirection: 'row',
+            paddingHorizontal: space[4],
+            minHeight: MIN_TOUCH_TARGET,
             alignItems: 'center',
-            gap: space[4],
           }}
         >
-          <RoleVisual kind={visual} accent={selected ? theme.accent : theme.text.tertiary} />
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-              <Text variant="h3" tone="primary" weight="600">
-                {title}
-              </Text>
-              {badge ? (
-                <View
-                  style={{
-                    paddingHorizontal: space[2],
-                    paddingVertical: 2,
-                    borderRadius: radius.pill,
-                    backgroundColor: theme.border,
-                  }}
-                >
-                  <Text variant="caption" tone="secondary" weight="600">
-                    {badge}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            <Text variant="bodySm" tone="secondary" style={{ marginTop: 4 }}>
-              {subtitle}
-            </Text>
-          </View>
-        </Pressable>
-      </View>
-    </Animated.View>
-  );
-}
+          <HeaderTextButton label={t('common.signOut')} onPress={() => void onSignOut()} />
+        </View>
 
-function RoleVisual({ kind, accent }: { kind: 'circle' | 'grid'; accent: string }) {
-  const size = 56;
-  if (kind === 'circle') {
-    return (
-      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-        <View
-          style={{
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            borderWidth: 1.5,
-            borderColor: accent,
-            position: 'absolute',
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: space[6],
+            gap: space[6],
           }}
-        />
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: accent }} />
-      </View>
-    );
-  }
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 4,
-      }}
-    >
-      {Array.from({ length: 4 }).map((_, i) => (
-        <View
-          key={i}
-          style={{
-            width: (size - 4) / 2,
-            height: (size - 4) / 2,
-            borderRadius: 6,
-            borderWidth: 1,
-            borderColor: accent,
-            backgroundColor: i === 0 ? accent : 'transparent',
-          }}
-        />
-      ))}
+        >
+          <Stack gap={2}>
+            <Text variant="title1" accessibilityRole="header">
+              {preSelectedFromSplash ? t('roleSplash.confirm.title') : t('role.title')}
+            </Text>
+            <Text variant="callout" tone="secondary">
+              {preSelectedFromSplash ? t('roleSplash.confirm.subtitle') : t('role.subtitle')}
+            </Text>
+          </Stack>
+
+          {/* Same words as the welcome cards, so the choice reads as the
+              same choice wherever it is offered. */}
+          <Stack gap={3}>
+            <OptionRow
+              title={t('welcome.adult.title')}
+              subtitle={t('welcome.adult.sub')}
+              selected={selected === Roles.TALENT}
+              onPress={() => setSelected(Roles.TALENT)}
+            />
+            <OptionRow
+              title={t('welcome.agent.title')}
+              subtitle={t('welcome.agent.sub')}
+              selected={selected === Roles.PRODUCER}
+              onPress={() => setSelected(Roles.PRODUCER)}
+            />
+          </Stack>
+        </ScrollView>
+
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
+          <Button
+            label={t('common.continue')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={!selected}
+            loading={submitting}
+            onPress={onContinue}
+          />
+        </View>
+      </SafeAreaView>
     </View>
   );
 }

@@ -1,11 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
-import { Button, Chip, DateField, Input, Stack, Text, useToast } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { Button, Chip, DateField, Input, Segment, Stack, Text, useToast } from '@/src/design/components';
+import { space } from '@/src/design/tokens';
 import { PhoneField } from '@/src/components/PhoneField';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -53,8 +52,6 @@ const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
   'Qalyubia',
 ];
 
-const REQUIRED_DOT_SIZE = 8;
-
 export interface BasicsStepProps {
   onDone: () => void;
 }
@@ -78,7 +75,6 @@ function isBasicsField(value: string): value is BasicsField {
 export function BasicsStep({ onDone }: BasicsStepProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
 
@@ -254,200 +250,154 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingHorizontal: space[5],
+          paddingHorizontal: space[4],
           paddingTop: space[5],
           paddingBottom: space[6],
           gap: space[5],
         }}
       >
-        <Stack gap={2}>
-          <Text variant="display" tone="primary">
+        <Stack gap={1}>
+          <Text variant="title1" accessibilityRole="header">
             {t('wizard.basics2.title')}
           </Text>
-          <Text variant="body" tone="secondary">
+          <Text variant="callout" tone="secondary">
             {t('wizard.basics2.sub')}
           </Text>
         </Stack>
 
-        {/* Required card — violet dot marks the must-fill block. */}
-        <View
-          style={{
-            borderRadius: radius.lg,
-            borderWidth: 1,
-            borderColor: theme.border,
-            backgroundColor: theme.surface,
-            padding: space[4],
-            gap: space[5],
-          }}
-        >
-          <Stack direction="row" gap={2} align="center">
-            <View
-              style={{
-                width: REQUIRED_DOT_SIZE,
-                height: REQUIRED_DOT_SIZE,
-                borderRadius: REQUIRED_DOT_SIZE / 2,
-                backgroundColor: theme.accent,
-              }}
-            />
-            <Text variant="label" tone="secondary" weight="600">
-              {t('wizard.basics2.required')}
-            </Text>
-          </Stack>
-
-          {needsTypedName ? (
-            <Input
-              label={t('wizard.basics.displayName')}
-              placeholder={t('wizard.basics.displayNamePlaceholder')}
-              value={typedName}
-              onChangeText={(v) => {
-                setTypedName(v);
-                clearError('displayName');
-              }}
-              error={errors.displayName}
-              maxLength={80}
-              autoCapitalize="words"
-            />
-          ) : null}
-
-          {/* DateField emits ISO datetime — sliced to YYYY-MM-DD to match the
-              DOB helpers. maxDate = today minus 18y makes the underage check
-              a UI invariant: no underage date is selectable. */}
-          <DateField
-            label={t('wizard.basics.dob')}
-            placeholder={t('wizard.basics.dobPlaceholder')}
-            value={dob ? `${dob}T00:00:00.000Z` : null}
-            onChange={(iso) => {
-              setDob(iso.slice(0, 10));
-              clearError('dob');
+        {/* Required fields sit straight on the canvas — no "Required" card
+            or dot: the optional ones below say ", optional" instead. */}
+        {needsTypedName ? (
+          <Input
+            label={t('wizard.basics.displayName')}
+            placeholder={t('wizard.basics.displayNamePlaceholder')}
+            value={typedName}
+            onChangeText={(v) => {
+              setTypedName(v);
+              clearError('displayName');
             }}
-            helper={t('wizard.basics.dobHelper')}
-            error={errors.dob}
-            maxDate={(() => {
-              // Derived from the same UTC calendar ageInYears() checks, so
-              // the picker cap and the validator agree on 18th birthdays
-              // across timezones (review finding).
-              const now = new Date();
-              return new Date(
-                now.getUTCFullYear() - MIN_ADULT_AGE,
-                now.getUTCMonth(),
-                now.getUTCDate(),
-              );
-            })()}
+            error={errors.displayName}
+            maxLength={80}
+            autoCapitalize="words"
           />
+        ) : null}
 
-          <View style={{ gap: space[2] }}>
-            <Text variant="label" tone="secondary">
-              {t('wizard.basics.gender')}
-            </Text>
-            {/* Two chips only — the Gender enum keeps OTHER server-side, the
-                ON-SET wizard deliberately doesn't render it. */}
-            <View style={{ flexDirection: 'row', gap: space[2] }}>
-              {(['MALE', 'FEMALE'] as const).map((g) => (
-                <Chip
-                  key={g}
-                  label={t(`wizard.basics.genderOptions.${g}`)}
-                  selected={gender === g}
-                  onPress={() => {
-                    setGender(g);
-                    clearError('gender');
-                  }}
-                />
-              ))}
-            </View>
-            <FieldError message={errors.gender} />
-          </View>
-
-          <View style={{ gap: space[2] }}>
-            <Text variant="label" tone="secondary">
-              {t('wizard.location.governorate')}
-            </Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-              {visibleGovernorates.map((g) => (
-                <Chip
-                  key={g}
-                  label={governorateLabel(g, lang)}
-                  selected={governorate === g}
-                  onPress={() => {
-                    setGovernorate(g);
-                    clearError('governorate');
-                  }}
-                />
-              ))}
-              {!showAllGovernorates ? (
-                <Chip
-                  label={t('wizard.identity.showAll')}
-                  selected={false}
-                  onPress={() => setShowAllGovernorates(true)}
-                />
-              ) : null}
-            </View>
-            <FieldError message={errors.governorate} />
-          </View>
-
-          <PhoneField
-            value={phone}
-            onChange={(digits) => {
-              setPhoneDigits(digits);
-              clearError('phone');
-            }}
-            error={errors.phone}
-          />
-        </View>
-
-        {/* "Add later" card — outlined, all optional. */}
-        <View
-          style={{
-            borderRadius: radius.lg,
-            borderWidth: 1,
-            borderColor: theme.border,
-            padding: space[4],
-            gap: space[4],
+        {/* DateField emits ISO datetime — sliced to YYYY-MM-DD to match the
+            DOB helpers. maxDate = today minus 18y makes the underage check
+            a UI invariant: no underage date is selectable. */}
+        <DateField
+          label={t('wizard.basics.dob')}
+          placeholder={t('wizard.basics.dobPlaceholder')}
+          value={dob ? `${dob}T00:00:00.000Z` : null}
+          onChange={(iso) => {
+            setDob(iso.slice(0, 10));
+            clearError('dob');
           }}
-        >
-          <Text variant="label" tone="tertiary" weight="600">
+          helper={t('wizard.basics.dobHelper')}
+          error={errors.dob}
+          maxDate={(() => {
+            // Derived from the same UTC calendar ageInYears() checks, so
+            // the picker cap and the validator agree on 18th birthdays
+            // across timezones (review finding).
+            const now = new Date();
+            return new Date(
+              now.getUTCFullYear() - MIN_ADULT_AGE,
+              now.getUTCMonth(),
+              now.getUTCDate(),
+            );
+          })()}
+        />
+
+        {/* Gender is one exclusive choice: a segmented control (pilot A-09).
+            Two options only — the Gender enum keeps OTHER server-side, the
+            ON-SET wizard deliberately doesn't render it. */}
+        <FieldGroup label={t('wizard.basics.gender')} error={errors.gender}>
+          <Segment<Gender>
+            value={gender}
+            onChange={(g) => {
+              setGender(g);
+              clearError('gender');
+            }}
+            options={(['MALE', 'FEMALE'] as const).map((g) => ({
+              value: g,
+              label: t(`wizard.basics.genderOptions.${g}`),
+            }))}
+          />
+        </FieldGroup>
+
+        <FieldGroup label={t('wizard.location.governorate')} error={errors.governorate}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+            {visibleGovernorates.map((g) => (
+              <Chip
+                key={g}
+                label={governorateLabel(g, lang)}
+                selected={governorate === g}
+                onPress={() => {
+                  setGovernorate(g);
+                  clearError('governorate');
+                }}
+              />
+            ))}
+            {!showAllGovernorates ? (
+              <Chip
+                label={t('wizard.identity.showAll')}
+                selected={false}
+                onPress={() => setShowAllGovernorates(true)}
+              />
+            ) : null}
+          </View>
+        </FieldGroup>
+
+        <PhoneField
+          value={phone}
+          onChange={(digits) => {
+            setPhoneDigits(digits);
+            clearError('phone');
+          }}
+          error={errors.phone}
+        />
+
+        {/* Optional measurements: a footnote section header, then the
+            fields. Continue below saves with or without them. */}
+        <View style={{ gap: space[3], paddingTop: space[2] }}>
+          <Text variant="footnote" tone="secondary" accessibilityRole="header">
             {t('wizard.basics2.later')}
           </Text>
-          <Input
-            label={t('wizard.craft.height')}
-            placeholder={t('wizard.craft.heightPlaceholder')}
-            value={heightCm}
-            onChangeText={(v) => {
-              setHeightCm(v.replace(/\D/g, '').slice(0, 3));
-              clearError('heightCm');
-            }}
-            error={errors.heightCm}
-            keyboardType="number-pad"
-            maxLength={3}
-          />
-          <Input
-            label={t('wizard.basics2.weight', {
-              defaultValue: lang === 'ar' ? 'الوزن (كجم)' : 'Weight (kg)',
-            })}
-            value={weightKg}
-            onChangeText={(v) => {
-              setWeightKg(v.replace(/\D/g, '').slice(0, 3));
-              clearError('weightKg');
-            }}
-            error={errors.weightKg}
-            keyboardType="number-pad"
-            maxLength={3}
-          />
-          <Pressable
-            onPress={() => void submit()}
-            disabled={submitting}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t('wizard.basics2.skip')}
-            style={{ alignSelf: 'flex-start' }}
-          >
-            <Text variant="label" tone="accent" weight="600">
-              {t('wizard.basics2.skip')}
-            </Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: space[3] }}>
+            <View style={{ flex: 1 }}>
+              <Input
+                label={t('wizard.craft.height')}
+                placeholder={t('wizard.craft.heightPlaceholder')}
+                value={heightCm}
+                onChangeText={(v) => {
+                  setHeightCm(v.replace(/\D/g, '').slice(0, 3));
+                  clearError('heightCm');
+                }}
+                error={errors.heightCm}
+                keyboardType="number-pad"
+                maxLength={3}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Input
+                label={t('wizard.basics2.weight', {
+                  defaultValue: lang === 'ar' ? 'الوزن (كجم)' : 'Weight (kg)',
+                })}
+                value={weightKg}
+                onChangeText={(v) => {
+                  setWeightKg(v.replace(/\D/g, '').slice(0, 3));
+                  clearError('weightKg');
+                }}
+                error={errors.weightKg}
+                keyboardType="number-pad"
+                maxLength={3}
+              />
+            </View>
+          </View>
         </View>
       </ScrollView>
 
-      <View style={{ paddingHorizontal: space[5], paddingBottom: space[6], paddingTop: space[3] }}>
+      <View style={{ paddingHorizontal: space[4], paddingBottom: space[4], paddingTop: space[3] }}>
         <Button
           label={t('common.continue')}
           variant="primary"
@@ -494,12 +444,30 @@ function isUnderage(value: string): boolean {
   return age !== null && age < MIN_ADULT_AGE;
 }
 
-/** Inline error under a chip group — Input and DateField render their own. */
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
+/**
+ * Label + control + inline error for the controls that are not an Input
+ * (segment, chip group) — same label style and error spot as Input.
+ */
+function FieldGroup({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <Text variant="caption" tone="danger">
-      {message}
-    </Text>
+    <View style={{ gap: 6 }}>
+      <Text variant="subhead" tone="secondary">
+        {label}
+      </Text>
+      {children}
+      {error ? (
+        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
+    </View>
   );
 }

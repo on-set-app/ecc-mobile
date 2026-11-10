@@ -1,50 +1,42 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
+  BookingOfferCard,
   Button,
   NotificationBell,
   Stack,
-  Surface,
   Text,
   useToast,
   useConfirmSheet,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { formatDayRange } from '@/src/lib/calendar-days';
+import { formatSpan } from '@/src/screens/schedule/day-date';
 import { hasConflict } from '@/src/lib/conflict';
 import { listMyBookings } from '@/src/lib/booking-client';
 import { getHub } from '@/src/lib/hub-client';
 import { pendingOffersOf } from '@/src/lib/pending-offers';
 import { declineInvitation } from '@/src/lib/invitation-client';
 import {
-  CounterGrid,
   DeadlineCard,
-  InvitationCard,
-  InvitationsEmpty,
+  HubShortcuts,
+  InvitationList,
   NextShootCard,
-  type CounterTile,
 } from '@/src/screens/hub/HubCards';
-import { PayBadge } from '@/src/design/components/PayBadge';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
 import { isolate } from '@/src/lib/bidi';
+import { withTalentRoute } from '@/src/lib/route-guard';
 
 // =============================================================================
-// Home (ON-SET Phase 8) — the talent's landing screen.
+// Today (ON-SET Phase 8, restyled for ON-SET 2 / T-01) — the talent's
+// landing screen.
 // -----------------------------------------------------------------------------
 // One request answers the whole screen. `GET /talents/me/hub` returns the next
 // shoot, the next saved deadline, pending invitations and four counters
@@ -65,7 +57,7 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; hub: HubView };
 
-export default function HubScreen() {
+function HubScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const theme = useTheme();
@@ -175,7 +167,7 @@ export default function HubScreen() {
         message: clash
           ? t('home.invites.clashBody', {
               title: isolate(clash.projectTitle ?? t('schedule.conflict.anotherJob')),
-              when: formatDayRange(clash.start, clash.end, lang),
+              when: formatSpan(clash.start, clash.end, lang),
             })
           : t('schedule.conflict.generic'),
         cancelLabel: t('common.cancel'),
@@ -196,82 +188,48 @@ export default function HubScreen() {
     [confirmSheet, declineInvite, lang, t, viewRole],
   );
 
-  const counters = (hub: HubView): CounterTile[] => [
-    {
-      key: 'pendingApplications',
-      label: t('home.counter.pendingApplications'),
-      value: hub.counters.pendingApplications,
-      onPress: () => router.push('/(tabs)/applications'),
-    },
-    {
-      key: 'savedDrafts',
-      label: t('home.counter.savedDrafts'),
-      value: hub.counters.savedDrafts,
-      onPress: () =>
-        router.push({ pathname: '/(tabs)/explore', params: { tab: 'drafts' } }),
-    },
-    {
-      key: 'tapesRequested',
-      label: t('home.counter.tapesRequested'),
-      value: hub.counters.tapesRequested,
-      onPress: () => router.push('/(tabs)/tapes'),
-    },
-    {
-      key: 'completedThisMonth',
-      label: t('home.counter.completedThisMonth'),
-      value: hub.counters.completedThisMonth,
-      // No destination on purpose: this is a "how am I doing this month"
-      // statistic, and there is no surface that answers it. Linking it
-      // somewhere approximate would be worse than leaving it inert.
-    },
-  ];
-
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={{ padding: space[4], gap: space[4] }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: space[3],
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: space[16],
+            gap: space[6],
           }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void onRefresh()}
+              tintColor={theme.text.secondary}
+            />
+          }
         >
-          <Text variant="displayLg" style={{ flex: 1 }}>
-            {t('home.title')}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Pressable
-              onPress={() => router.push('/calendar')}
-              accessibilityRole="button"
-              accessibilityLabel={t('home.calendar')}
-              // N-7: a 24 pt glyph in its own 44 pt box (web ignores hitSlop).
-              style={{
-                minWidth: MIN_TOUCH_TARGET,
-                minHeight: MIN_TOUCH_TARGET,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <IconSymbol size={24} name="calendar" color={theme.text.secondary} />
-            </Pressable>
-            <NotificationBell />
-          </View>
-        </View>
+          {/* Tab root: large title with the bell trailing on the same row.
+              The bell lives on Today only. */}
+          <Stack gap={1}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+              <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
+                {t('home.title')}
+              </Text>
+              <NotificationBell />
+            </View>
+            {/* The greeting slot: what needs the talent, in one sentence. */}
+            {offers.length > 0 ? (
+              <Text variant="callout" tone="secondary">
+                {t('home.offers.title', { count: offers.length })}
+              </Text>
+            ) : null}
+          </Stack>
 
-        {load.status === 'loading' ? (
-          <View style={{ paddingVertical: space[10], alignItems: 'center' }}>
-            <ActivityIndicator color={theme.accent} />
-          </View>
-        ) : load.status === 'error' ? (
-          <Surface padding={4} radiusKey="md" variant="outlined">
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="body" align="center">
+          {load.status === 'loading' ? (
+            <View style={{ paddingVertical: space[10], alignItems: 'center' }}>
+              <ActivityIndicator color={theme.text.secondary} />
+            </View>
+          ) : load.status === 'error' ? (
+            <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
+              <Text variant="callout" tone="secondary" align="center">
                 {load.message}
               </Text>
               <Button
@@ -284,117 +242,114 @@ export default function HubScreen() {
                 }}
               />
             </Stack>
-          </Surface>
-        ) : load.status === 'ready' ? (
-          <>
-            {offers.length > 0 ? (
-              <Stack gap={3}>
-                <Text variant="h3" tone="secondary">
-                  {t('home.offers.title', { count: offers.length })}
-                </Text>
-                {offers.map((offer) => (
-                  <PendingOfferRow
-                    key={offer.id}
-                    offer={offer}
-                    lang={lang}
-                    onPress={() =>
-                      router.push({ pathname: '/bookings/[id]', params: { id: offer.id } })
-                    }
-                  />
-                ))}
-              </Stack>
-            ) : null}
+          ) : load.status === 'ready' ? (
+            <>
+              {/* Only sections with something in them (HIG audit #1). */}
+              {offers.map((offer, i) => (
+                <PendingOffer
+                  key={offer.id}
+                  offer={offer}
+                  // One primary per screen: only the first offer gets the
+                  // amber button; any others are tinted.
+                  primary={i === 0}
+                  onPress={() =>
+                    router.push({ pathname: '/bookings/[id]', params: { id: offer.id } })
+                  }
+                />
+              ))}
 
-            <NextShootCard
-              shoot={load.hub.nextShoot}
-              onPress={(bookingId) =>
-                router.push({ pathname: '/bookings/[id]', params: { id: bookingId } })
-              }
-              onFindWork={() => router.push('/(tabs)/explore')}
-            />
+              {load.hub.nextShoot ? (
+                <NextShootCard
+                  shoot={load.hub.nextShoot}
+                  onPress={(bookingId) =>
+                    router.push({ pathname: '/bookings/[id]', params: { id: bookingId } })
+                  }
+                />
+              ) : null}
 
-            <Stack gap={3}>
-              <Text variant="h3" tone="secondary">
-                {t('home.invites.title')}
-              </Text>
-              {load.hub.invitations.length === 0 ? (
-                <InvitationsEmpty onBrowse={() => router.push('/(tabs)/explore')} />
-              ) : (
-                load.hub.invitations.map((invitation) => (
-                  <InvitationCard
-                    key={invitation.id}
-                    invitation={invitation}
-                    onPress={openInvitation}
-                  />
-                ))
-              )}
-            </Stack>
+              {load.hub.invitations.length > 0 ? (
+                <InvitationList invitations={load.hub.invitations} onPress={openInvitation} />
+              ) : null}
 
-            <DeadlineCard
-              deadline={load.hub.nextDeadline}
-              savedCount={load.hub.counters.savedDrafts}
-              onPress={(roleId) =>
-                router.push({ pathname: '/roles/[id]', params: { id: roleId } })
-              }
-              onBrowse={() => router.push('/(tabs)/explore')}
-              onViewSaved={() => router.push('/(tabs)/explore?tab=drafts' as never)}
-            />
+              {load.hub.nextDeadline ? (
+                <DeadlineCard
+                  deadline={load.hub.nextDeadline}
+                  onPress={(roleId) =>
+                    router.push({ pathname: '/roles/[id]', params: { id: roleId } })
+                  }
+                />
+              ) : null}
 
-            <CounterGrid tiles={counters(load.hub)} />
-          </>
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+              {/* Nothing needs the talent: say so once, quietly, with the one
+                  place to go next. */}
+              {offers.length === 0 &&
+              !load.hub.nextShoot &&
+              load.hub.invitations.length === 0 &&
+              !load.hub.nextDeadline ? (
+                <Stack gap={1} style={{ alignItems: 'flex-start' }}>
+                  <Text variant="callout" tone="secondary">
+                    {t('home.allClear')}
+                  </Text>
+                  <Pressable
+                    onPress={() => router.push('/(tabs)/explore')}
+                    accessibilityRole="button"
+                    style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+                  >
+                    <Text variant="label" tone="accent">
+                      {t('home.deadline.emptyCta')}
+                    </Text>
+                  </Pressable>
+                </Stack>
+              ) : null}
+
+              <HubShortcuts
+                tapesRequested={load.hub.counters.tapesRequested}
+                onOpenTapes={() => router.push('/(tabs)/tapes')}
+                calendarLabel={t('home.calendar')}
+                onOpenCalendar={() => router.push('/calendar')}
+              />
+            </>
+          ) : null}
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
-/** One offer awaiting the talent's answer — opens the booking to decide. */
-function PendingOfferRow({
+/**
+ * One offer awaiting the talent's answer (T-01): the offer ticket, read-only,
+ * with one button under it that opens the booking to decide. Decline lives on
+ * the offer screen, never on Today.
+ */
+function PendingOffer({
   offer,
-  lang,
+  primary,
   onPress,
 }: {
   offer: BookingView;
-  lang: 'en' | 'ar';
+  primary: boolean;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityHint={t('home.offers.openHint')}
-      style={({ pressed }) => ({
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        borderColor: theme.accent,
-        backgroundColor: pressed ? theme.chip : theme.surface,
-        padding: space[4],
-        gap: space[1],
-      })}
-    >
-      <Text variant="h3">{offer.role ? isolate(offer.role.title) : t('home.offers.fallbackTitle')}</Text>
-      {offer.role || offer.producer ? (
-        <Text variant="bodySm" tone="secondary">
-          {[
-            offer.role ? isolate(offer.role.projectTitle) : null,
-            offer.producer ? isolate(offer.producer.companyName) : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </Text>
-      ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <PayBadge
-          payStatus={offer.agreedPayStatus}
-          payAmountEgp={offer.agreedPayAmountEgp}
-          lang={lang}
-        />
-        <Text variant="label" tone="accent" weight="600">
-          {t('home.offers.cta')}
-        </Text>
-      </View>
-    </Pressable>
+    <Stack gap={3}>
+      <BookingOfferCard
+        booking={offer}
+        viewerRole="TALENT"
+        actionable={false}
+        showStatus={false}
+        showDecline={false}
+      />
+      <Button
+        label={t('home.offers.cta')}
+        variant={primary ? 'primary' : 'tinted'}
+        size="lg"
+        fullWidth
+        accessibilityHint={t('home.offers.openHint')}
+        onPress={onPress}
+      />
+    </Stack>
   );
 }
+
+export default withTalentRoute(HubScreen);

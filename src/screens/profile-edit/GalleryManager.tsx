@@ -3,11 +3,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View, useWindowDimensions } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
-import { Text, useConfirmSheet, useToast } from '@/src/design/components';
+import { Text, useConfirmSheet, useToast, type ConfirmSheetAction } from '@/src/design/components';
+import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import {
   FRESHNESS_BADGE_MIN_MONTHS,
   isTypedPhotoSlot,
@@ -46,10 +47,12 @@ import {
 //      replace) → pick image → capture-month gate (MonthField, same as
 //      PhotosStep) → upload with that shotType. The server SUPERSEDES the
 //      previous same-slot asset, so we refetch after every slot upload.
-//   2. The free PORTFOLIO grid (OTHER/untyped images + videos) with the
-//      original mechanics: ★ cover · ▲▼ reorder · ✕ delete · add tile.
-//      New untyped image uploads register as shotType OTHER; video tiles
-//      gain "Set as showreel" + a badge on the current showreel.
+//   2. The free PORTFOLIO grid (OTHER/untyped images + videos). Tapping a
+//      tile opens an action sheet (set as cover / set as showreel, move
+//      earlier / later, remove) — ON-SET 2 replaced the four 22 pt overlay
+//      buttons, which were below the touch-target floor, with that menu.
+//      New untyped image uploads register as shotType OTHER; the current
+//      cover / showreel carries a quiet label on the media scrim.
 // Reordering rearranges portfolio tiles only, but PATCH /media/order wants
 // the FULL active id set — moves swap positions inside the complete array.
 // =============================================================================
@@ -115,9 +118,9 @@ export function GalleryManager({ onCoverChanged }: Props) {
     toastRef.current = toast;
   }, [t, toast]);
 
-  // Card horizontal chrome: screen padding (5) + Surface padding (4) per side.
+  // Section chrome: screen margin (4) + group padding (4) per side.
   const gap = space[1];
-  const innerWidth = width - space[5] * 2 - space[4] * 2;
+  const innerWidth = width - space[4] * 2 - space[4] * 2;
   const tileWidth = (innerWidth - gap * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
   const tileHeight = tileWidth / TILE_ASPECT;
 
@@ -449,7 +452,7 @@ export function GalleryManager({ onCoverChanged }: Props) {
   if (assets === null) {
     return (
       <View style={{ paddingVertical: space[4], alignItems: 'center' }}>
-        <ActivityIndicator color={theme.accent} />
+        <ActivityIndicator color={theme.text.secondary} />
       </View>
     );
   }
@@ -459,8 +462,8 @@ export function GalleryManager({ onCoverChanged }: Props) {
 
   return (
     <View style={{ gap: space[3] }}>
-      <Text variant="caption" tone="tertiary">
-        {t('profile.gallery.note', { defaultValue: 'Ordered to the global standard' })}
+      <Text variant="footnote" tone="secondary">
+        {t('profile.gallery.note')}
       </Text>
 
       {/* Zone 1 — the five typed slot cells (fixed industry order). */}
@@ -506,13 +509,13 @@ export function GalleryManager({ onCoverChanged }: Props) {
             style={{
               width: tileWidth,
               height: tileHeight,
-              borderRadius: radius.sm,
-              backgroundColor: theme.surface,
+              borderRadius: radius.md,
+              backgroundColor: theme.chip,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <ActivityIndicator color={theme.accent} size="small" />
+            <ActivityIndicator color={theme.text.secondary} size="small" />
           </View>
         ))}
         {slotsLeft > 0 ? (
@@ -523,28 +526,25 @@ export function GalleryManager({ onCoverChanged }: Props) {
             style={({ pressed }) => ({
               width: tileWidth,
               height: tileHeight,
-              borderRadius: radius.sm,
-              borderWidth: 1.5,
+              borderRadius: radius.md,
+              borderWidth: 1,
               borderStyle: 'dashed',
-              borderColor: theme.accent,
+              borderColor: theme.borderControl,
               alignItems: 'center',
               justifyContent: 'center',
               gap: space[1],
-              opacity: pressed ? 0.7 : 1,
+              backgroundColor: pressed ? theme.pressedFill : 'transparent',
             })}
           >
-            <Text variant="h1" tone="accent" weight="400" compact>
-              +
-            </Text>
-            <Text variant="caption" tone="secondary" align="center" compact>
-              {t('profile.gallery.portfolio', { defaultValue: 'Portfolio' })}
+            <PlusGlyph size={22} color={theme.text.secondary} />
+            <Text variant="footnote" tone="secondary" align="center" compact>
+              {t('profile.gallery.portfolio')}
             </Text>
           </Pressable>
         ) : null}
       </View>
-      <Text variant="caption" tone="tertiary">
+      <Text variant="footnote" tone="secondary">
         {t('profile.gallery.slots', {
-          defaultValue: '{{used}} of {{max}} slots used · first items show on your profile',
           used: totalCount,
           max: MEDIA_MAX_GALLERY_ASSETS_PER_TALENT,
         })}
@@ -606,11 +606,11 @@ function SlotCell({
         style={({ pressed }) => ({
           width,
           height,
-          borderRadius: radius.sm,
+          borderRadius: radius.md,
           overflow: 'hidden',
-          borderWidth: filled || uploadingUri !== null ? 0 : 1.5,
+          borderWidth: filled || uploadingUri !== null ? 0 : 1,
           borderStyle: 'dashed',
-          borderColor: theme.accent,
+          borderColor: theme.borderControl,
           backgroundColor: filled ? theme.chip : theme.surface,
           alignItems: 'center',
           justifyContent: 'center',
@@ -624,7 +624,7 @@ function SlotCell({
               style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.4 }}
               contentFit="cover"
             />
-            <ActivityIndicator color={theme.accent} size="small" />
+            <ActivityIndicator color={theme.text.secondary} size="small" />
           </>
         ) : filled ? (
           <>
@@ -645,7 +645,7 @@ function SlotCell({
                 width: 22,
                 height: 22,
                 borderRadius: 11,
-                backgroundColor: 'rgba(0,0,0,0.55)',
+                backgroundColor: color.scrim.overlay,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -655,12 +655,10 @@ function SlotCell({
             {ageMonths >= FRESHNESS_BADGE_MIN_MONTHS ? <AgeBadge months={ageMonths} /> : null}
           </>
         ) : (
-          <Text variant="h2" tone="accent" weight="400" compact>
-            +
-          </Text>
+          <PlusGlyph size={20} color={theme.text.secondary} />
         )}
       </Pressable>
-      <Text variant="caption" tone="secondary" align="center" numberOfLines={1} compact>
+      <Text variant="footnote" tone="secondary" align="center" numberOfLines={1} compact>
         {label}
       </Text>
     </View>
@@ -696,19 +694,59 @@ function ManagedTile({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const confirmSheet = useConfirmSheet();
   const isVideo = asset.kind === 'VIDEO';
   const posterUri = isVideo ? asset.thumbUrl : asset.url;
   const ageMonths = isVideo ? 0 : photoAgeMonths(asset.capturedAt, asset.createdAt);
+  const badge = !isVideo && asset.isPrimary
+    ? t('profile.gallery.cover')
+    : isVideo && asset.isShowreel
+      ? t('profile.showreel.badge')
+      : null;
+
+  // Every tile action lives in one sheet (HIG: a context menu, not four
+  // tiny overlay buttons).
+  const openActions = () => {
+    const actions: ConfirmSheetAction[] = [];
+    if (!isVideo && !asset.isPrimary) {
+      actions.push({ label: t('profile.gallery.setCover'), variant: 'secondary', onPress: onSetCover });
+    }
+    if (isVideo && !asset.isShowreel) {
+      actions.push({ label: t('profile.showreel.set'), variant: 'secondary', onPress: onSetShowreel });
+    }
+    if (canMoveEarlier) {
+      actions.push({ label: t('profile.gallery.moveEarlier'), variant: 'secondary', onPress: onMoveEarlier });
+    }
+    if (canMoveLater) {
+      actions.push({ label: t('profile.gallery.moveLater'), variant: 'secondary', onPress: onMoveLater });
+    }
+    actions.push({ label: t('profile.gallery.delete'), variant: 'destructive', onPress: onDelete });
+    confirmSheet.show({
+      presentation: 'menu',
+      title: isVideo ? t('profile.gallery.videoTileA11y') : t('profile.gallery.photoTileA11y'),
+      cancelLabel: t('common.cancel'),
+      actions,
+    });
+  };
 
   return (
-    <View
-      style={{
+    <Pressable
+      onPress={openActions}
+      accessibilityRole="button"
+      accessibilityLabel={[
+        isVideo ? t('profile.gallery.videoTileA11y') : t('profile.gallery.photoTileA11y'),
+        badge,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      style={({ pressed }) => ({
         width,
         height,
-        borderRadius: radius.sm,
+        borderRadius: radius.md,
         overflow: 'hidden',
         backgroundColor: theme.chip,
-      }}
+        opacity: pressed ? 0.85 : 1,
+      })}
     >
       {posterUri ? (
         <Image
@@ -735,179 +773,41 @@ function ManagedTile({
         </View>
       ) : null}
       {isVideo && asset.durationMs !== null ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 4,
-            end: 4,
-            paddingHorizontal: 5,
-            borderRadius: radius.pill,
-            backgroundColor: 'rgba(0,0,0,0.6)',
-          }}
-        >
-          <Text variant="caption" compact style={{ color: '#FFFFFF' }}>
-            {formatDuration(asset.durationMs)}
-          </Text>
-        </View>
+        <MediaLabel position={{ top: 4, end: 4 }} text={formatDuration(asset.durationMs)} />
       ) : null}
-
-      {/* Top-start action: cover badge / set-cover star on photos, showreel
-          badge / set-showreel clapper on videos. */}
-      {!isVideo && asset.isPrimary ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 4,
-            start: 4,
-            paddingHorizontal: 6,
-            paddingVertical: 1,
-            borderRadius: radius.pill,
-            backgroundColor: theme.accent,
-          }}
-        >
-          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast }}>
-            {t('profile.gallery.cover', { defaultValue: 'Cover' })}
-          </Text>
-        </View>
-      ) : !isVideo ? (
-        <TileButton
-          position={{ top: 4, start: 4 }}
-          a11yLabel={t('profile.gallery.setCover', { defaultValue: 'Set as cover photo' })}
-          onPress={onSetCover}
-        >
-          <StarGlyph />
-        </TileButton>
-      ) : asset.isShowreel ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 4,
-            start: 4,
-            paddingHorizontal: 6,
-            paddingVertical: 1,
-            borderRadius: radius.pill,
-            backgroundColor: theme.accent,
-          }}
-        >
-          <Text variant="caption" compact weight="700" style={{ color: theme.accentContrast }}>
-            {t('profile.showreel.badge', { defaultValue: 'Showreel' })}
-          </Text>
-        </View>
-      ) : (
-        <TileButton
-          position={{ top: 4, start: 4 }}
-          a11yLabel={t('profile.showreel.set', { defaultValue: 'Set as showreel' })}
-          onPress={onSetShowreel}
-        >
-          <ClapperGlyph />
-        </TileButton>
-      )}
-
-      {/* Delete. */}
-      <TileButton
-        position={{ bottom: 4, end: 4 }}
-        a11yLabel={t('profile.gallery.delete', { defaultValue: 'Remove' })}
-        onPress={onDelete}
-      >
-        <Svg width={11} height={11} viewBox="0 0 24 24" fill="none">
-          <Path d="M6 6 L18 18 M18 6 L6 18" stroke="#FFFFFF" strokeWidth={2.6} strokeLinecap="round" />
-        </Svg>
-      </TileButton>
-
-      {/* Order controls: earlier (▲) / later (▼) in portfolio order. */}
-      <View style={{ position: 'absolute', bottom: 4, start: 4, flexDirection: 'row', gap: 4 }}>
-        {canMoveEarlier ? (
-          <TileButton
-            a11yLabel={t('profile.gallery.moveEarlier', { defaultValue: 'Move earlier' })}
-            onPress={onMoveEarlier}
-          >
-            <ArrowGlyph direction="up" />
-          </TileButton>
-        ) : null}
-        {canMoveLater ? (
-          <TileButton
-            a11yLabel={t('profile.gallery.moveLater', { defaultValue: 'Move later' })}
-            onPress={onMoveLater}
-          >
-            <ArrowGlyph direction="down" />
-          </TileButton>
-        ) : null}
-      </View>
-
-      {/* Photo age badge — top-end (free on photos; bottom corners host
-          the reorder/delete controls, top-start the cover control). */}
+      {badge ? <MediaLabel position={{ bottom: 4, start: 4 }} text={badge} /> : null}
+      {/* Photo age badge — top-end (free on photos). */}
       {ageMonths >= FRESHNESS_BADGE_MIN_MONTHS ? (
         <AgeBadge months={ageMonths} position={{ top: 4, end: 4 }} />
       ) : null}
-    </View>
-  );
-}
-
-function TileButton({
-  children,
-  a11yLabel,
-  onPress,
-  position,
-}: {
-  children: React.ReactNode;
-  a11yLabel: string;
-  onPress: () => void;
-  position?: { top?: number; bottom?: number; start?: number; end?: number };
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel={a11yLabel}
-      style={({ pressed }) => ({
-        ...(position ? { position: 'absolute' as const, ...position } : {}),
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        backgroundColor: pressed ? 'rgba(0,0,0,0.75)' : 'rgba(0,0,0,0.55)',
-        alignItems: 'center',
-        justifyContent: 'center',
-      })}
-    >
-      {children}
     </Pressable>
   );
 }
 
-function ArrowGlyph({ direction }: { direction: 'up' | 'down' }) {
-  const d = direction === 'up' ? 'M12 19 V5 M6 11 L12 5 L18 11' : 'M12 5 V19 M6 13 L12 19 L18 13';
+/** A small label on the media scrim (duration, Cover, Showreel). */
+function MediaLabel({
+  text,
+  position,
+}: {
+  text: string;
+  position: { top?: number; bottom?: number; start?: number; end?: number };
+}) {
   return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <Path d={d} stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-function StarGlyph() {
-  return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M12 3 L14.6 8.6 L20.7 9.3 L16.2 13.4 L17.4 19.4 L12 16.4 L6.6 19.4 L7.8 13.4 L3.3 9.3 L9.4 8.6 Z"
-        fill="#FFFFFF"
-      />
-    </Svg>
-  );
-}
-
-/** Tiny film-clapper — the "set as showreel" affordance on video tiles. */
-function ClapperGlyph() {
-  return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <Rect x={3} y={9.5} width={18} height={11} rx={1.5} fill="#FFFFFF" />
-      <Path
-        d="M3.4 8.6 L20.6 4.2 L21.2 6.8 L4 11.2 Z M8 7.4 L10.8 6.7 L9.4 9.8 L6.6 10.5 Z M13.6 6 L16.4 5.3 L15 8.4 L12.2 9.1 Z"
-        fill="#FFFFFF"
-      />
-    </Svg>
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        ...position,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        borderRadius: radius.pill,
+        backgroundColor: color.scrim.overlay,
+      }}
+    >
+      <Text variant="caption" compact style={{ color: color.onMedia.primary }}>
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -917,7 +817,7 @@ function PencilGlyph() {
     <Svg width={11} height={11} viewBox="0 0 24 24" fill="none">
       <Path
         d="M4 20 L4.8 16.2 L15.9 5.1 A1.8 1.8 0 0 1 18.4 5.1 L18.9 5.6 A1.8 1.8 0 0 1 18.9 8.1 L7.8 19.2 Z"
-        fill="#FFFFFF"
+        fill={color.onMedia.primary}
       />
     </Svg>
   );

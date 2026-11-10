@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Stack, Surface, Text } from '@/src/design/components';
+import { Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { formatDayRange } from '@/src/lib/calendar-days';
+import { formatSpan } from './day-date';
 import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
 import { isolate } from '@/src/lib/bidi';
@@ -40,27 +40,22 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const badge = toConflictBadge(conflict);
 
+  // A clean check and a check that could not run are footnotes under the
+  // action, not boxes: there is nothing to act on (DESIGN.md noise budget).
   if (badge.tone === 'clear') {
     if (!showClear) return null;
     return (
-      <Surface padding={4} radiusKey="md" variant="outlined">
-        <Text variant="bodySm" tone="secondary">
-          {t('schedule.notice.clearBody')}
-        </Text>
-      </Surface>
+      <Text variant="footnote" tone="secondary">
+        {t('schedule.notice.clearBody')}
+      </Text>
     );
   }
 
   if (badge.tone === 'unchecked') {
     return (
-      <Surface padding={4} radiusKey="md" variant="outlined">
-        <Stack gap={1}>
-          <Text variant="h3">{t('schedule.notice.uncheckedTitle')}</Text>
-          <Text variant="bodySm" tone="tertiary">
-            {t('schedule.notice.uncheckedBody')}
-          </Text>
-        </Stack>
-      </Surface>
+      <Text variant="footnote" tone="secondary">
+        {`${t('schedule.notice.uncheckedTitle')}. ${t('schedule.notice.uncheckedBody')}`}
+      </Text>
     );
   }
 
@@ -75,7 +70,7 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
       }}
     >
       <Stack gap={2}>
-        <Text variant="h3" style={{ color: theme.warningInk }}>
+        <Text variant="headline" style={{ color: theme.warningInk }}>
           {/* An empty list violates the contract (CONFLICT implies at least
               one item), but "clashes with 0 things" is a worse way to say so
               than the unnumbered phrasing. */}
@@ -87,21 +82,21 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
           {items.map((item, i) => (
             <Text
               key={`${item.bookingId ?? item.kind}-${item.start}-${i}`}
-              variant="bodySm"
+              variant="subhead"
               style={{ color: theme.warningInk }}
             >
               {isSelfBlocked(item)
                 ? t('schedule.notice.itemBlocked', {
-                    when: formatDayRange(item.start, item.end, lang),
+                    when: formatSpan(item.start, item.end, lang),
                   })
                 : t('schedule.notice.itemBooked', {
                     title: isolate(item.projectTitle ?? t('schedule.conflict.anotherJob')),
-                    when: formatDayRange(item.start, item.end, lang),
+                    when: formatSpan(item.start, item.end, lang),
                   })}
             </Text>
           ))}
         </Stack>
-        <Text variant="bodySm" style={{ color: theme.warningInk }}>
+        <Text variant="subhead" style={{ color: theme.warningInk }}>
           {t('schedule.notice.clashBody')}
         </Text>
       </Stack>

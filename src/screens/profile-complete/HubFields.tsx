@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
-import { Chip, Segment, Surface, Tag, Text } from '@/src/design/components';
+import { Chip, Segment, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { radius, size, space } from '@/src/design/tokens';
 
 // =============================================================================
 // Hub building blocks — local to the complete-profile screen (deliberately
@@ -15,7 +17,9 @@ import { space } from '@/src/design/tokens';
 const LRM = '‎';
 
 // -----------------------------------------------------------------------------
-// HubAccordion — ExpandableCard variant with a filled-count badge.
+// HubAccordion — a card holding one group of fields. Header: headline title,
+// the filled count as plain text ("3 of 18"), a chevron. Sentence case, no
+// small caps, no count tag, no +/− glyphs.
 // -----------------------------------------------------------------------------
 export function HubAccordion({
   title,
@@ -30,41 +34,55 @@ export function HubAccordion({
   initiallyOpen?: boolean;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const [open, setOpen] = useState(initiallyOpen);
-  const complete = filled >= total;
+  const countLabel = t('hub.progressOf', {
+    defaultValue: '{{filled}} of {{total}}',
+    filled,
+    total,
+  });
   return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
+    <Surface padding={0}>
       <Pressable
         onPress={() => setOpen((s) => !s)}
-        hitSlop={4}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title}, ${countLabel}`}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          minHeight: size.row,
+          paddingHorizontal: space[4],
+          paddingVertical: space[3],
+          borderRadius: radius.lg,
+          backgroundColor: pressed ? theme.pressedFill : 'transparent',
+        })}
       >
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: space[3],
-          }}
-        >
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Text variant="label" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-              {title.toUpperCase()}
-            </Text>
-            <Tag
-              label={`${LRM}${filled}/${total}`}
-              size="sm"
-              tone={complete ? 'success' : 'neutral'}
+        <Text variant="headline" style={{ flex: 1 }} accessibilityRole="header">
+          {title}
+        </Text>
+        <Text variant="footnote" tone="secondary" tabular>
+          {countLabel}
+        </Text>
+        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M6 9 L12 15 L18 9"
+              stroke={theme.text.tertiary}
+              strokeWidth={2.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
-          </View>
-          <Text variant="h2" weight="700" style={{ color: theme.accent }}>
-            {open ? '−' : '+'}
-          </Text>
+          </Svg>
         </View>
       </Pressable>
-      {open ? <View style={{ marginTop: space[4], gap: space[5] }}>{children}</View> : null}
+      {open ? (
+        <View style={{ paddingHorizontal: space[4], paddingBottom: space[5], paddingTop: space[1], gap: space[5] }}>
+          {children}
+        </View>
+      ) : null}
     </Surface>
   );
 }
@@ -92,7 +110,7 @@ export function EnumChipRow<T extends string>({
 }) {
   return (
     <View style={{ gap: space[2] }}>
-      <Text variant="label" tone="secondary">
+      <Text variant="subhead" tone="secondary">
         {label}
       </Text>
       <View style={styles.chipWrap}>
@@ -128,7 +146,7 @@ export function EnumSegmentRow<T extends string>({
 }) {
   return (
     <View style={{ gap: space[2] }}>
-      <Text variant="label" tone="secondary">
+      <Text variant="subhead" tone="secondary">
         {label}
       </Text>
       <Segment
@@ -175,7 +193,7 @@ export function ToggleRow({
         gap: space[3],
       }}
     >
-      <Text variant="body" tone="primary" weight="600" style={{ flex: 1 }}>
+      <Text variant="callout" style={{ flex: 1 }}>
         {label}
       </Text>
       <View style={styles.answerRow}>
@@ -216,11 +234,11 @@ export function MultiChipRow<T extends string>({
 }) {
   return (
     <View style={{ gap: space[2] }}>
-      <Text variant="label" tone="secondary">
+      <Text variant="subhead" tone="secondary">
         {label}
       </Text>
       {helper ? (
-        <Text variant="caption" tone="tertiary">
+        <Text variant="footnote" tone="secondary">
           {helper}
         </Text>
       ) : null}

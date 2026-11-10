@@ -75,9 +75,7 @@ export interface PhotosStepProps {
 }
 
 export function PhotosStep({ onContinue, onSkip, slots, onSlotsChange }: PhotosStepProps) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
+  const { t } = useTranslation();
   const toast = useToast();
   const { width } = useWindowDimensions();
 
@@ -134,7 +132,7 @@ export function PhotosStep({ onContinue, onSkip, slots, onSlotsChange }: PhotosS
 
   // Layout: headshot takes the start column (~62%), the two smaller slots
   // stack in the end column. Screen padding ×2 + the inter-column gap.
-  const innerWidth = width - space[5] * 2 - space[3];
+  const innerWidth = width - space[4] * 2 - space[3];
   const headshotWidth = Math.round(innerWidth * 0.62);
   const sideWidth = innerWidth - headshotWidth;
   const headshotHeight = headshotWidth / TILE_ASPECT;
@@ -144,17 +142,17 @@ export function PhotosStep({ onContinue, onSkip, slots, onSlotsChange }: PhotosS
     <View style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: space[5],
+          paddingHorizontal: space[4],
           paddingTop: space[5],
           paddingBottom: space[6],
           gap: space[5],
         }}
       >
-        <Stack gap={2}>
-          <Text variant="display" tone="primary">
+        <Stack gap={1}>
+          <Text variant="title1" accessibilityRole="header">
             {t('wizard.photos.title')}
           </Text>
-          <Text variant="body" tone="secondary">
+          <Text variant="callout" tone="secondary">
             {t('wizard.photos.sub')}
           </Text>
         </Stack>
@@ -185,17 +183,17 @@ export function PhotosStep({ onContinue, onSkip, slots, onSlotsChange }: PhotosS
           </View>
         </View>
 
-        <Text variant="caption" tone="tertiary">
+        <Text variant="footnote" tone="secondary">
           {t('wizard.photos.note')}
         </Text>
       </ScrollView>
 
       <View
         style={{
-          paddingHorizontal: space[5],
-          paddingBottom: space[6],
+          paddingHorizontal: space[4],
+          paddingBottom: space[4],
           paddingTop: space[3],
-          gap: space[2],
+          gap: space[1],
         }}
       >
         <Button
@@ -252,14 +250,15 @@ function PhotoSlot({
         width,
         height,
         borderRadius: radius.md,
+        // Empty slot: a dashed control outline (never amber — amber is a
+        // fill only). Pressed swaps to the pressed fill, not an opacity fade.
         borderWidth: filled ? 0 : 1.5,
         borderStyle: 'dashed',
-        borderColor: theme.accent,
-        backgroundColor: filled ? theme.chip : theme.surface,
+        borderColor: theme.borderControl,
+        backgroundColor: filled ? theme.chip : pressed ? theme.pressedFill : theme.surface,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
-        opacity: pressed ? 0.8 : 1,
       })}
     >
       {filled ? (
@@ -304,12 +303,12 @@ function PhotoSlot({
               contentFit="cover"
             />
           ) : null}
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </>
       ) : (
         <View style={{ alignItems: 'center', gap: space[1], paddingHorizontal: space[2] }}>
-          <PlusGlyph size={28} color={theme.accent} />
-          <Text variant="label" tone="secondary" align="center">
+          <PlusGlyph size={24} color={theme.text.secondary} />
+          <Text variant="label" align="center">
             {label}
           </Text>
         </View>

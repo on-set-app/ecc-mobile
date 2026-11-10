@@ -15,6 +15,9 @@ type IconSymbolName = keyof typeof MAPPING;
  */
 const MAPPING = {
   'house.fill': 'home',
+  'folder.fill': 'folder',
+  'person.crop.circle.fill': 'account-circle',
+  'calendar.circle.fill': 'event',
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
@@ -29,6 +32,8 @@ const MAPPING = {
   'calendar.badge.checkmark': 'event-available',
   // Talent Search sprint: producer Discover tab
   'magnifyingglass': 'search',
+  // ON-SET 2: the search field's clear button.
+  'xmark.circle.fill': 'cancel',
   // ON-SET Phase 8: the talent Home tab and the availability calendar.
   'house': 'home',
   'calendar': 'calendar-today',

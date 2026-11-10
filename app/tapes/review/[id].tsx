@@ -7,16 +7,27 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Stack, Surface, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import {
+  Button,
+  NativeHeader,
+  Stack,
+  Text,
+  useConfirmSheet,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { submitTape, TAPE_ERROR_CODES } from '@/src/lib/tape-client';
-import { clearRequest, deleteTake, listTakes, type Take } from '@/src/lib/take-store';
+import { clearRequest, deleteTake, type Take } from '@/src/lib/take-store';
 import { uploadTapeVideo } from '@/src/lib/upload-tape';
 import { resolveVideoDurationMs } from '@/src/lib/video-duration';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import { formatTakeClock } from '@/src/screens/tape/studio/recording-limits';
+import { TAPES_HOME_HREF } from '@/src/screens/tape/applications-segments';
+import { readTakesSafely } from '@/src/screens/tape/studio/safe-takes';
 import { SlateCard } from '@/src/screens/tape/studio/SlateCard';
 import type { TapeSlateSnapshot } from '@/src/shared/dto/tape-request';
 
@@ -29,22 +40,32 @@ import type { TapeSlateSnapshot } from '@/src/shared/dto/tape-request';
 // The local takes are cleared ONLY after the server has confirmed the
 // submit. If the upload fails the takes must still be there — a failed
 // send that also destroys the performance is unforgivable.
+//
+// ON-SET 2 (pilot T-17): native header "Pick your take" with "Record
+// another" in the bar, the player, the take rail (selection is ink), and the
+// one committing action, Send tape, in a bottom bar. Swipe-back is blocked
+// while an upload is in flight.
 // =============================================================================
 
-export default function ReviewTakeScreen() {
+/** Take rail tile: width of a tile; the frame below it is 3:4. */
+const TAKE_TILE_WIDTH = 76;
+const TAKE_SELECTED_BORDER = 2;
+
+function ReviewTakeScreen() {
   const { id, applicationId } = useLocalSearchParams<{
     id: string;
     applicationId?: string;
   }>();
   const { t } = useTranslation();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
 
-  const [takes, setTakes] = useState<Take[]>(() => listTakes(id));
+  const [takes, setTakes] = useState<Take[]>(() => readTakesSafely(id));
   const [selectedId, setSelectedId] = useState<string | null>(
-    () => listTakes(id).at(-1)?.id ?? null,
+    () => readTakesSafely(id).at(-1)?.id ?? null,
   );
   const [sending, setSending] = useState(false);
   const [slate, setSlate] = useState<TapeSlateSnapshot | null>(null);
@@ -59,7 +80,7 @@ export default function ReviewTakeScreen() {
   });
 
   const refresh = useCallback(() => {
-    const next = listTakes(id);
+    const next = readTakesSafely(id);
     setTakes(next);
     setSelectedId((current) =>
       next.some((take) => take.id === current) ? current : (next.at(-1)?.id ?? null),
@@ -116,7 +137,7 @@ export default function ReviewTakeScreen() {
       // Confirmed by the server — only now is it safe to drop the takes.
       clearRequest(id);
       toast.showSuccess(t('tapes.review.sent'));
-      router.replace('/(tabs)/tapes');
+      router.replace(TAPES_HOME_HREF);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
       const message =
@@ -133,118 +154,191 @@ export default function ReviewTakeScreen() {
     router.push({ pathname: '/tapes/record/[id]', params: { id, applicationId } });
   }, [applicationId, id, router]);
 
+  const header = (
+    <NativeHeader
+      title={t('tapes.review.title')}
+      gestureEnabled={!sending}
+      // With no takes the empty state's own button records; say it once.
+      rightAction={
+        takes.length > 0
+          ? { label: t('tapes.review.recordAgain'), onPress: goRecord, disabled: sending }
+          : undefined
+      }
+    />
+  );
+
   if (takes.length === 0) {
     return (
-      <Stack gap={4} style={styles.empty}>
-        <Text variant="h1">{t('tapes.review.emptyTitle')}</Text>
-        <Text variant="body" tone="tertiary">
-          {t('tapes.review.emptyBody')}
-        </Text>
-        <Button label={t('tapes.review.recordFirst')} onPress={goRecord} />
-      </Stack>
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        {header}
+        <Stack gap={3} style={styles.empty}>
+          <Text variant="title2" align="center">
+            {t('tapes.review.emptyTitle')}
+          </Text>
+          <Text variant="body" tone="secondary" align="center">
+            {t('tapes.review.emptyBody')}
+          </Text>
+          <Button label={t('tapes.review.recordFirst')} onPress={goRecord} />
+        </Stack>
+      </View>
     );
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Stack gap={4}>
-        {selected ? (
-          <View style={styles.playerWrap}>
-            <VideoView
-              player={player}
-              style={styles.player}
-              nativeControls
-              contentFit="contain"
-            />
-          </View>
-        ) : null}
-
-        {/* Take rail */}
-        <Stack gap={2}>
-          <Text variant="label">
-            {t('tapes.review.takes', { count: takes.length })}
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={styles.rail}>
-              {takes.map((take, index) => {
-                const isSelected = take.id === selectedId;
-                return (
-                  <Pressable
-                    key={take.id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
-                    accessibilityLabel={t('tapes.review.takeN', { n: index + 1 })}
-                    onPress={() => setSelectedId(take.id)}
-                    onLongPress={() => onDelete(take.id)}
-                    style={[
-                      styles.take,
-                      { borderColor: theme.border },
-                      isSelected && { borderColor: theme.accent, borderWidth: 2 },
-                    ]}
-                  >
-                    <Text variant="label">
-                      {t('tapes.review.takeN', { n: index + 1 })}
-                    </Text>
-                    <Text variant="bodySm" tone="tertiary">
-                      {formatTakeClock(Math.round(take.durationMs / 1000))}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {header}
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+      >
+        <Stack gap={6}>
+          {selected ? (
+            <View style={styles.playerWrap}>
+              <VideoView
+                player={player}
+                style={styles.player}
+                nativeControls
+                contentFit="contain"
+              />
             </View>
-          </ScrollView>
-          <Text variant="bodySm" tone="tertiary">
-            {t('tapes.review.longPressHint')}
-          </Text>
-        </Stack>
+          ) : null}
 
-        {/* The slate the producer will see. Before sending we have no
-            server-built slate, so this is only shown after a submit
-            round-trip — we never fabricate one client-side. */}
-        {slate ? (
-          <SlateCard slate={slate} preview />
-        ) : (
-          <Surface style={styles.slateNote}>
-            <Text variant="bodySm" tone="tertiary">
+          {/* Take rail — selection is ink, never amber. */}
+          <Stack gap={2}>
+            <Text variant="footnote" tone="secondary" accessibilityRole="header" style={styles.inset}>
+              {t('tapes.review.takes', { count: takes.length })}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.rail} accessibilityRole="radiogroup">
+                {takes.map((take, index) => {
+                  const isSelected = take.id === selectedId;
+                  const label = t('tapes.review.takeN', { n: index + 1 });
+                  const clock = formatTakeClock(Math.round(take.durationMs / 1000));
+                  return (
+                    <Pressable
+                      key={take.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: isSelected }}
+                      accessibilityLabel={`${label}, ${clock}`}
+                      accessibilityHint={t('tapes.review.longPressHint')}
+                      onPress={() => setSelectedId(take.id)}
+                      onLongPress={() => onDelete(take.id)}
+                      style={styles.take}
+                    >
+                      <View
+                        style={[
+                          styles.takeFrameRing,
+                          { borderColor: isSelected ? theme.text.primary : 'transparent' },
+                        ]}
+                      >
+                        <View style={styles.takeFrame}>
+                          <View style={styles.takeClock}>
+                            <Text variant="slate" compact style={styles.onMedia}>
+                              {clock}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                      <Text
+                        variant="footnote"
+                        weight={isSelected ? '600' : '400'}
+                        tone={isSelected ? 'primary' : 'secondary'}
+                        align="center"
+                        numberOfLines={1}
+                      >
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+            <Text variant="footnote" tone="secondary" style={styles.inset}>
+              {t('tapes.review.longPressHint')}
+            </Text>
+          </Stack>
+
+          {/* The slate the producer will see. Before sending we have no
+              server-built slate, so this is only shown after a submit
+              round-trip — we never fabricate one client-side. */}
+          {slate ? (
+            <Stack gap={2}>
+              <Text variant="footnote" tone="secondary" accessibilityRole="header" style={styles.inset}>
+                {t('tapes.review.producerSees')}
+              </Text>
+              <SlateCard slate={slate} />
+            </Stack>
+          ) : (
+            <Text variant="footnote" tone="secondary" style={styles.inset}>
               {t('tapes.review.slateNote')}
             </Text>
-          </Surface>
-        )}
-
-        <Stack gap={2}>
-          <Button
-            label={sending ? t('tapes.review.sending') : t('tapes.review.send')}
-            onPress={() => void onSend()}
-            disabled={!selected || sending}
-          />
-          <Button
-            label={t('tapes.review.newTake')}
-            variant="secondary"
-            onPress={goRecord}
-            disabled={sending}
-          />
+          )}
         </Stack>
-      </Stack>
-    </ScrollView>
+      </ScrollView>
+
+      {/* The one committing action, in a bottom bar (DESIGN.md). */}
+      <View
+        style={[
+          styles.bottomBar,
+          {
+            backgroundColor: theme.bg,
+            borderTopColor: theme.border,
+            paddingBottom: insets.bottom + space[3],
+          },
+        ]}
+      >
+        <Button
+          label={sending ? t('tapes.review.sending') : t('tapes.review.send')}
+          size="lg"
+          fullWidth
+          loading={sending}
+          onPress={() => void onSend()}
+          disabled={!selected || sending}
+        />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space[4] },
-  empty: { padding: space[6], flex: 1, justifyContent: 'center' },
+  content: { paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[8] },
+  empty: { padding: space[6], flex: 1, justifyContent: 'center', alignItems: 'center' },
+  inset: { paddingHorizontal: space[4] },
   playerWrap: {
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    backgroundColor: '#000',
-  },
-  player: { width: '100%', aspectRatio: 9 / 16, maxHeight: 420 },
-  rail: { flexDirection: 'row', gap: space[2] },
-  take: {
-    paddingHorizontal: space[3],
-    paddingVertical: space[2],
+    alignSelf: 'center',
+    width: '64%',
     borderRadius: radius.md,
-    borderWidth: 1,
-    minWidth: 84,
+    overflow: 'hidden',
+    backgroundColor: color.slateInk,
   },
-  slateNote: { padding: space[3], borderRadius: radius.md },
+  player: { width: '100%', aspectRatio: 9 / 16 },
+  rail: { flexDirection: 'row', gap: space[2] },
+  take: { width: TAKE_TILE_WIDTH, gap: space[1] },
+  takeFrameRing: {
+    borderWidth: TAKE_SELECTED_BORDER,
+    borderRadius: radius.md + TAKE_SELECTED_BORDER,
+    padding: TAKE_SELECTED_BORDER,
+  },
+  takeFrame: {
+    aspectRatio: 3 / 4,
+    borderRadius: radius.md - TAKE_SELECTED_BORDER,
+    backgroundColor: color.slateInk,
+    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+    padding: space[1],
+  },
+  takeClock: {
+    backgroundColor: color.scrim.overlay,
+    borderRadius: radius.pill,
+    paddingHorizontal: space[1] + 2,
+    paddingVertical: 1,
+  },
+  onMedia: { color: color.onMedia.primary },
+  bottomBar: {
+    paddingHorizontal: space[4],
+    paddingTop: space[3],
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
 });
+
+export default withTalentRoute(ReviewTakeScreen);

@@ -1,6 +1,8 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
+import { useTheme } from '@/src/design/theme';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
 import { homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
@@ -9,8 +11,13 @@ import { useSession } from '@/src/store/session';
 
 export default function Index() {
   const session = useSession();
+  const theme = useTheme();
 
-  if (session.status === 'loading') return null;
+  // A-01: never a blank white frame while the session or profile loads —
+  // the canvas colour, so the gate is invisible in both themes.
+  const holding = <View style={{ flex: 1, backgroundColor: theme.bg }} />;
+
+  if (session.status === 'loading') return holding;
   if (session.status === 'signed-out') {
     // Phase 3: every signed-out user lands on /welcome (hero + carousel +
     // account-type cards). The legacy `onboarded` fork is gone; the flag is
@@ -20,7 +27,7 @@ export default function Index() {
 
   const { pair, profileStatus } = session;
   if (!pair.user.roleConfirmed) return <Redirect href="/role" />;
-  if (profileStatus === 'loading') return null;
+  if (profileStatus === 'loading') return holding;
   if (profileStatus === 'missing') {
     if (pair.user.role === Roles.TALENT) return <Redirect href="/talent-onboarding" />;
     if (pair.user.role === Roles.PRODUCER) {

@@ -1,167 +1,136 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
 
-import { Stack, Surface, Text } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
-import { rangeSeparator } from '@/src/i18n/glyphs';
+import { ListGroup, ListRow, Text } from '@/src/design/components';
+import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
 import { deadlineStateOf } from '@/src/lib/discover-chips';
+import { isolate, numberRange } from '@/src/lib/bidi';
+import { formatDay } from '@/src/lib/date-format';
+import { formatSpan } from '@/src/screens/schedule/day-date';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
-import { locationLabel } from '@/src/lib/location-labels';
-import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
-import { formatShootWindow } from '@/src/lib/shoot-window';
-import { numberRange } from '@/src/lib/bidi';
 
 // =============================================================================
-// RoleRequirements (ON-SET Phase 7) — the key/value table on role detail.
+// RoleRequirements — the secondary facts on role detail (ON-SET 2, T-06).
 // -----------------------------------------------------------------------------
-// Answers the questions a talent asks in the order they ask them: who are
-// you looking for, when is it, what does it pay, when do applications
-// close, how many are you casting.
+// An inset grouped list: label leading, value trailing, hairlines, no glyphs.
+// The deciding facts (fee · dates · city) are NOT here: role detail says them
+// once, in one line under the title. This list holds what follows: who they
+// are looking for, when applications close, how many people, and whether the
+// shoot fits the talent's calendar.
 //
 // A row with nothing to say is omitted rather than rendered with a dash.
-// "Shoot dates: —" reads as a fact about the project ("they haven't decided")
-// when it is really a fact about our form ("nobody filled it in").
+// "Shoot dates: —" reads as a fact about the project when it is really a fact
+// about our form.
 //
 // ⚠️ There is deliberately no payment-terms row ("paid within 14 days").
 // Money on this platform moves off-platform: we cannot verify the promise
 // and cannot enforce it, and rendering it in our chrome would lend it our
-// credibility. Same discipline as the Phase 6 gate on paidOnTimePct.
+// credibility.
 // =============================================================================
 
 export interface RoleRequirementsProps {
   readonly role: DiscoverRoleView;
   readonly lang: 'en' | 'ar';
+  /** Opens the calendar when the shoot clashes with something. */
+  readonly onOpenCalendar?: () => void;
 }
 
-export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
+export function RoleRequirements({ role, lang, onOpenCalendar }: RoleRequirementsProps) {
   const { t } = useTranslation();
-  const theme = useTheme(lang);
   const project = role.project;
   const deadline = deadlineStateOf(project.applyDeadline);
-  const pay = payDisplayOf(role.payStatus, role.payAmountEgp);
 
   const spec = [
-    t(`projects.role.categoryOptions.${role.category}`, {
-      defaultValue: role.category,
-    }),
+    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
     role.gender
       ? t(`projects.role.genderOptions.${role.gender}`, { defaultValue: role.gender })
       : null,
     role.ageMin !== null || role.ageMax !== null
-      ? formatAgeRange(role.ageMin, role.ageMax, lang, t)
+      ? formatAgeRange(role.ageMin, role.ageMax, t)
       : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
-  const rows: Array<{ label: string; value: string; urgent?: boolean }> = [];
-
-  if (spec) rows.push({ label: t('roles.req.lookingFor'), value: spec });
-
-  rows.push({
-    label: t('roles.req.location'),
-    value: locationLabel(project.city, project.governorate, lang),
-  });
-
-  const shoot = formatShootWindow(project, lang, {
-    year: 'always',
-    separator: rangeSeparator(lang),
-    // A detail table has room to list a few more days than a card.
-    maxListedDays: 6,
-    daysCount: (count) => t('roles.shootDaysCount', { count }),
-  });
-  if (shoot) rows.push({ label: t('roles.req.shootWindow'), value: shoot });
-
-  rows.push({
-    label: t('roles.req.compensation'),
-    value:
-      pay.kind === 'amount'
-        ? `${formatEgp(pay.amountEgp, lang)} · ${t('roles.req.perPerson')}`
-        : t(`projects.role.payStatus.${pay.status}`),
-  });
-
-  if (project.applyDeadline && deadline) {
-    rows.push({
-      label: t('roles.req.applyBefore'),
-      value: deadline.expired
+  const closes =
+    project.applyDeadline && deadline
+      ? deadline.expired
         ? t('search.deadline.closing')
-        : `${formatDate(project.applyDeadline, lang)} · ${t(
-            'search.deadline.daysLeft',
-            { count: deadline.days },
-          )}`,
-      urgent: deadline.urgent || deadline.expired,
-    });
-  }
-
-  rows.push({
-    label: t('roles.req.slots'),
-    value: t('roles.req.slotsCount', { count: role.headcount }),
-  });
+        : formatDay(project.applyDeadline, lang)
+      : null;
 
   return (
-    <Surface padding={5} radiusKey="lg" variant="outlined">
-      <Stack gap={4}>
-        <Text
-          variant="caption"
-          tone="tertiary"
-          weight="600"
-          style={{ letterSpacing: 0.6 }}
-        >
-          {t('roles.req.title').toUpperCase()}
+    <ListGroup>
+      {spec ? <ListRow kind="fact" title={t('roles.req.lookingFor')} value={spec} /> : null}
+      {closes ? <ListRow kind="fact" title={t('roles.req.applyBefore')} value={closes} /> : null}
+      <ListRow
+        kind="fact"
+        title={t('roles.req.slots')}
+        value={t('roles.req.slotsCount', { count: role.headcount })}
+      />
+      {role.conflict ? (
+        <CalendarRow role={role} lang={lang} onOpenCalendar={onOpenCalendar} />
+      ) : null}
+    </ListGroup>
+  );
+}
+
+/**
+ * "Your calendar" as one fact row (replaces the standalone chip). Rendered
+ * only when the server ran a check — `conflict` is null for a caller with no
+ * talent profile, and a row there would answer a question nobody asked.
+ */
+function CalendarRow({
+  role,
+  lang,
+  onOpenCalendar,
+}: {
+  role: DiscoverRoleView;
+  lang: 'en' | 'ar';
+  onOpenCalendar?: () => void;
+}) {
+  const { t } = useTranslation();
+  const badge = toConflictBadge(role.conflict);
+  const title = t('roles.detail.yourCalendar');
+
+  // Green is only Booked and Verified: a free calendar is a plain value.
+  if (badge.tone === 'clear') {
+    return <ListRow kind="fact" title={title} value={t('roles.detail.calendarFree')} />;
+  }
+
+  if (badge.tone === 'unchecked') {
+    return <ListRow kind="fact" title={title} value={t('schedule.conflict.unchecked')} />;
+  }
+
+  const primary = badge.primary;
+  const label = !primary
+    ? t('schedule.conflict.generic')
+    : isSelfBlocked(primary)
+      ? t('schedule.conflict.blocked', { when: formatSpan(primary.start, primary.end, lang) })
+      : t('schedule.conflict.booked', {
+          title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
+          when: formatSpan(primary.start, primary.end, lang),
+        });
+  return (
+    <ListRow
+      kind="fact"
+      title={title}
+      onPress={onOpenCalendar}
+      accessibilityLabel={`${title}, ${label}`}
+      trailing={
+        <Text variant="callout" tone="danger" weight="600" align="end" style={{ flexShrink: 1, maxWidth: '65%' }}>
+          {label}
         </Text>
-        <Stack gap={0}>
-          {rows.map((row, index) => (
-            <View
-              key={row.label}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                gap: space[4],
-                paddingVertical: space[3],
-                borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                borderTopColor: theme.border,
-              }}
-            >
-              <Text
-                variant="caption"
-                tone="secondary"
-                style={{ width: 108, flexShrink: 0 }}
-              >
-                {row.label}
-              </Text>
-              <Text
-                variant="body"
-                tone={row.urgent ? 'accent' : 'primary'}
-                weight={row.urgent ? '600' : '400'}
-                style={{ flex: 1 }}
-              >
-                {row.value}
-              </Text>
-            </View>
-          ))}
-        </Stack>
-      </Stack>
-    </Surface>
+      }
+    />
   );
 }
 
 function formatAgeRange(
   min: number | null,
   max: number | null,
-  lang: 'en' | 'ar',
   t: (key: string, opts?: Record<string, unknown>) => string,
 ): string {
   if (min !== null && max !== null) return numberRange(min, max);
   if (min !== null) return t('roles.req.ageFrom', { age: min });
   return t('roles.req.ageUpTo', { age: max });
-}
-
-function formatDate(iso: string, lang: 'en' | 'ar'): string {
-  return new Date(iso).toLocaleDateString(lang === 'ar' ? AR_INTL_LOCALE : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
 }

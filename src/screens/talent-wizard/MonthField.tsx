@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, Chip, Text } from '@/src/design/components';
+import { Chip, HeaderTextButton, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 
 // =============================================================================
 // MonthField — small self-contained month+year picker bottom sheet.
@@ -112,16 +112,17 @@ export function MonthField({
         {/* Scrim — tapping outside the sheet dismisses. */}
         <Pressable
           onPress={onCancel}
-          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
           accessibilityRole="button"
           accessibilityLabel={t('common.cancel')}
         />
         <View
           style={{
-            borderTopLeftRadius: radius.lg,
-            borderTopRightRadius: radius.lg,
+            borderTopStartRadius: radius.xl,
+            borderTopEndRadius: radius.xl,
             backgroundColor: theme.surface,
-            padding: space[5],
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
             paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             gap: space[4],
           }}
@@ -131,18 +132,31 @@ export function MonthField({
             <View
               style={{
                 width: 36,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: theme.border,
+                height: 5,
+                borderRadius: radius.pill,
+                backgroundColor: theme.borderControl,
               }}
             />
           </View>
+
+          {/* Form-sheet grammar: Cancel leading, the verb trailing. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />
+            <View style={{ flex: 1 }} />
+            <HeaderTextButton
+              label={t('common.done')}
+              onPress={confirm}
+              emphasized
+              disabled={month === null}
+            />
+          </View>
+
           <View style={{ gap: space[1] }}>
-            <Text variant="h2" tone="primary">
+            <Text variant="title3" accessibilityRole="header">
               {title}
             </Text>
             {helper ? (
-              <Text variant="bodySm" tone="secondary">
+              <Text variant="footnote" tone="secondary">
                 {helper}
               </Text>
             ) : null}
@@ -156,22 +170,23 @@ export function MonthField({
               justifyContent: 'space-between',
               backgroundColor: theme.chip,
               borderRadius: radius.pill,
-              paddingHorizontal: space[2],
-              paddingVertical: space[1],
+              paddingHorizontal: space[1],
             }}
           >
             <StepperArrow
               direction="down"
               disabled={year <= minYear}
               onPress={() => stepYear(-1)}
+              label={String(year - 1)}
             />
-            <Text variant="h3" tone="primary">
+            <Text variant="headline" tabular>
               {year}
             </Text>
             <StepperArrow
               direction="up"
               disabled={year >= currentYear}
               onPress={() => stepYear(1)}
+              label={String(year + 1)}
             />
           </View>
 
@@ -192,24 +207,6 @@ export function MonthField({
               );
             })}
           </View>
-
-          <View style={{ gap: space[2] }}>
-            <Button
-              label={t('common.done')}
-              variant="primary"
-              size="md"
-              fullWidth
-              disabled={month === null}
-              onPress={confirm}
-            />
-            <Button
-              label={t('common.cancel')}
-              variant="ghost"
-              size="sm"
-              fullWidth
-              onPress={onCancel}
-            />
-          </View>
         </View>
       </View>
     </Modal>
@@ -220,36 +217,44 @@ function StepperArrow({
   direction,
   disabled,
   onPress,
+  label,
 }: {
   direction: 'up' | 'down';
   disabled: boolean;
   onPress: () => void;
+  label: string;
 }) {
+  const { i18n } = useTranslation();
   const theme = useTheme();
-  // "up" steps the year forward, "down" backward — rendered as chevrons.
+  // "up" steps the year forward, "down" backward — chevrons pointing to the
+  // reading direction's end / start, mirrored in Arabic.
   const d = direction === 'up' ? 'M9 6 L15 12 L9 18' : 'M15 6 L9 12 L15 18';
+  const rtl = i18n.language !== 'en';
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      hitSlop={8}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
       style={{
-        width: 36,
-        height: 36,
+        width: MIN_TOUCH_TARGET,
+        height: MIN_TOUCH_TARGET,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-        <Path
-          d={d}
-          stroke={disabled ? theme.text.tertiary : theme.text.primary}
-          strokeWidth={2.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
+      <View style={rtl ? { transform: [{ scaleX: -1 }] } : undefined}>
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path
+            d={d}
+            stroke={disabled ? theme.text.tertiary : theme.text.primary}
+            strokeWidth={2.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      </View>
     </Pressable>
   );
 }

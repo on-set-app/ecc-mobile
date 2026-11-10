@@ -2,28 +2,21 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   TextInput,
   type TextInputInstance,
   View,
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSequence,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 
+import FunnelHeader from '@/src/components/FunnelHeader';
 import { Button, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme, type Theme } from '@/src/design/theme';
-import { radius, space, typography } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
 import {
   AUTH_ERROR_CODES,
   authErrorCopyKey,
@@ -42,7 +35,9 @@ import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
 import { markRoleConfirmed, setSession } from '@/src/store/session';
 
 // =============================================================================
-// Code verify — ON-SET Phase 3 restyle; email code since 2026-11-02.
+// Enter code (A-07) — email code since 2026-11-02; ON-SET 2 restyle (pilot
+// A-07): Back, title, masked address with "Change email", six boxes, Paste
+// and the resend timer on one line, the spam hint, one Confirm at the bottom.
 // -----------------------------------------------------------------------------
 // KEPT (load-bearing, plan §1): 6-digit code, hidden autofill TextInput
 // (one-time-code: iOS offers codes from Mail in the QuickType bar, Android
@@ -62,15 +57,8 @@ import { markRoleConfirmed, setSession } from '@/src/store/session';
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
-const KEYPAD_KEY_HEIGHT = 56; // spec: digit keys ≥54pt tall
-const KEYPAD_BACKSPACE = '⌫';
-// 3×4 keypad grid; '' renders an invisible spacer cell.
-const KEYPAD_ROWS: string[][] = [
-  ['1', '2', '3'],
-  ['4', '5', '6'],
-  ['7', '8', '9'],
-  ['', '0', KEYPAD_BACKSPACE],
-];
+const OTP_BOX_HEIGHT = 56;
+const OTP_BOX_MAX_WIDTH = 52;
 
 // Directional isolates — keep the address and "0:30" LTR inside Arabic copy.
 const LRI = '⁦';
@@ -241,116 +229,130 @@ export default function VerifyScreen() {
     if (pasted) setCode(pasted);
   }
 
-  // Keypad handlers write the SAME state atom as the hidden autofill input.
-  // Pressables never take text focus, so SMS autofill keeps working.
-  const pressDigit = (digit: string) => {
-    if (submitting) return;
-    setCode((c) => (c.length >= CODE_LENGTH ? c : c + digit));
-  };
-  const pressBackspace = () => {
-    if (submitting) return;
-    setCode((c) => c.slice(0, -1));
-  };
-
   const backTarget = mode === 'signup' ? '/auth/signup' : '/auth/login';
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
+        {/* Back only — no language button here: its bundle reload would drop
+            the email/mode route params. */}
+        <FunnelHeader onBack={() => safeBack(router, backTarget as never)} />
+        {/* The system number pad opens on focus; keep Confirm above it. */}
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
-            flexGrow: 1,
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[4],
             paddingTop: space[5],
-            paddingBottom: space[8],
+            paddingBottom: space[6],
+            gap: space[6],
           }}
         >
-          {/* "Change email" pops back to signup/login — a11y label matches
-              the visible label. No FunnelHeader here: the language pill's
-              bundle reload would drop the email/mode route params. */}
-          <Pressable
-            onPress={() => safeBack(router, backTarget as never)}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={t('auth.verify.change')}
-          >
-            <Text variant="label" tone="secondary">
-              {t('auth.verify.change')}
-            </Text>
-          </Pressable>
-
-          <View style={{ height: space[6] }} />
-
-          <Stack gap={3}>
-            <Text variant="display" tone="primary">
+          <Stack gap={1}>
+            <Text variant="title1" accessibilityRole="header">
               {t('auth.verify.title6')}
             </Text>
-            <Text variant="body" tone="secondary">
+            <Text variant="callout" tone="secondary">
               {t('auth.verify.sub6', { email: LRI + maskEmail(email) + PDI })}
             </Text>
+            {/* "Change email" pops back to signup/login — a11y label matches
+                the visible label. */}
+            <Pressable
+              onPress={() => safeBack(router, backTarget as never)}
+              accessibilityRole="button"
+              accessibilityLabel={t('auth.verify.change')}
+              style={{ alignSelf: 'flex-start', minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+            >
+              {({ pressed }) => (
+                <Text variant="label" tone={pressed ? 'secondary' : 'primary'}>
+                  {t('auth.verify.change')}
+                </Text>
+              )}
+            </Pressable>
           </Stack>
 
-          <View style={{ height: space[6] }} />
-
-          {/* Forced-LTR island: code boxes + keypad. Digits read 1-2-3 left
-              to right in BOTH locales; the active box tracks input length. */}
-          <View style={{ direction: 'ltr' }}>
-            <Pressable onPress={() => inputRef.current?.focus()}>
-              <View style={{ flexDirection: 'row', gap: space[2], justifyContent: 'center' }}>
+          {/* Forced-LTR island: digits read 1-2-3 left to right in BOTH
+              locales; the active box tracks input length. Tapping the row
+              brings the system number pad back. */}
+          <View style={{ gap: space[4] }}>
+            <Pressable
+              onPress={() => inputRef.current?.focus()}
+              accessibilityRole="button"
+              accessibilityLabel={t('auth.verify.title6')}
+              style={{ direction: 'ltr', opacity: submitting ? 0.5 : 1 }}
+            >
+              <View style={{ flexDirection: 'row', gap: space[2], justifyContent: 'space-between' }}>
                 {boxes.map((_, i) => (
                   <OtpBox
                     key={i}
-                    index={i}
                     char={code[i] ?? ''}
-                    active={i === code.length}
-                    pulsing={submitting}
+                    active={!submitting && i === code.length}
                     theme={theme}
                   />
                 ))}
               </View>
             </Pressable>
 
-            <View style={{ height: space[6] }} />
-
-            <View style={{ gap: space[2] }}>
-              {KEYPAD_ROWS.map((row, rowIdx) => (
-                <View key={rowIdx} style={{ flexDirection: 'row', gap: space[2] }}>
-                  {row.map((key, colIdx) => (
-                    <KeypadKey
-                      key={colIdx}
-                      label={key}
-                      theme={theme}
-                      onPress={
-                        key === KEYPAD_BACKSPACE
-                          ? pressBackspace
-                          : key
-                            ? () => pressDigit(key)
-                            : undefined
-                      }
-                    />
-                  ))}
-                </View>
-              ))}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: space[3],
+              }}
+            >
+              <Button
+                label={t('auth.verify.paste')}
+                variant="secondary"
+                size="sm"
+                disabled={submitting}
+                onPress={() => void onPaste()}
+              />
+              {secondsLeft > 0 ? (
+                <Text variant="footnote" tone="secondary" tabular>
+                  {t('auth.verify.resendIn', {
+                    time: LRI + formatCountdown(secondsLeft) + PDI,
+                  })}
+                </Text>
+              ) : (
+                <Pressable
+                  onPress={() => void onResend()}
+                  disabled={resending}
+                  accessibilityRole="button"
+                  accessibilityState={{ busy: resending }}
+                  style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+                >
+                  {({ pressed }) => (
+                    <Text
+                      variant="label"
+                      tone={pressed || resending ? 'secondary' : 'primary'}
+                    >
+                      {t('auth.verify.resend')}
+                    </Text>
+                  )}
+                </Pressable>
+              )}
             </View>
+
+            <Text variant="footnote" tone="secondary">
+              {t('auth.verify.checkSpam')}
+            </Text>
           </View>
 
-          {/* Hidden input keeps code autofill alive (one-time-code).
-              iOS delivers oneTimeCode autofill ONLY via the QuickType bar
-              above the system keyboard, so suppressing the keyboard there
-              would kill one-tap fill (review finding) — iOS gets the
-              system number pad on focus and the custom keypad remains the
-              fallback once it's dismissed. Android's autofill dropdown is
-              IME-independent, so the designed keypad stays exclusive. */}
+          {/* Hidden input carries the typing and code autofill
+              (one-time-code: iOS offers codes from Mail in the QuickType
+              bar, Android its autofill). The system number pad is the
+              keyboard on both platforms — the platform owns it (DESIGN.md);
+              the old drawn keypad is gone. */}
           <TextInput
             ref={inputRef}
             autoFocus
-            showSoftInputOnFocus={Platform.OS !== 'ios'}
             value={code}
             onChangeText={(v) => setCode(extractOtpCode(v))}
             keyboardType="number-pad"
             textContentType="oneTimeCode"
             autoComplete="one-time-code"
+            accessibilityLabel={t('auth.verify.title6')}
             // No maxLength: a pasted sentence must reach extractOtpCode
             // whole; the stored value is capped at six digits there.
             style={{
@@ -358,161 +360,48 @@ export default function VerifyScreen() {
               opacity: 0,
               height: 1,
               width: 1,
-              fontSize: typography.scale.body.size,
+              fontSize: typography.scale.callout.size,
             }}
           />
-
-          <View style={{ flex: 1 }} />
-
-          <Stack gap={4} align="center" style={{ paddingTop: space[6] }}>
-            <Button
-              label={t('auth.verify.continue')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              disabled={code.length !== CODE_LENGTH}
-              loading={submitting}
-              onPress={() => onSubmit(code)}
-            />
-            <Pressable
-              onPress={onPaste}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={t('auth.verify.paste')}
-            >
-              <Text variant="label" tone="accent" weight="600">
-                {t('auth.verify.paste')}
-              </Text>
-            </Pressable>
-            {secondsLeft > 0 ? (
-              <Text variant="caption" tone="tertiary">
-                {t('auth.verify.resendIn', {
-                  time: LRI + formatCountdown(secondsLeft) + PDI,
-                })}
-              </Text>
-            ) : (
-              <Pressable onPress={onResend} hitSlop={8}>
-                <Text variant="label" tone="accent" weight="600">
-                  {resending ? '…' : t('auth.verify.resend')}
-                </Text>
-              </Pressable>
-            )}
-            <Text variant="caption" tone="tertiary" align="center">
-              {t('auth.verify.checkSpam')}
-            </Text>
-          </Stack>
         </ScrollView>
+
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
+          <Button
+            label={t('auth.verify.continue')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={code.length !== CODE_LENGTH}
+            loading={submitting}
+            onPress={() => onSubmit(code)}
+          />
+        </View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
   );
 }
 
-// Single OTP digit box. The active box (index == current input length) gets
-// a 2pt violet border. While `pulsing`, boxes scale up and back with an
-// index stagger so the row animates as a wave — signals the network
-// round-trip without spinner clutter.
-function OtpBox({
-  index,
-  char,
-  active,
-  pulsing,
-  theme,
-}: {
-  index: number;
-  char: string;
-  active: boolean;
-  pulsing: boolean;
-  theme: Theme;
-}) {
-  const scale = useSharedValue(1);
-
-  useEffect(() => {
-    if (!pulsing) {
-      scale.value = withTiming(1, { duration: 120 });
-      return;
-    }
-    // 60ms stagger per index, scale 1 → 1.08 → 1 over ~280ms.
-    scale.value = withDelay(
-      index * 60,
-      withSequence(
-        withTiming(1.08, { duration: 140, easing: Easing.out(Easing.quad) }),
-        withTiming(1, { duration: 140, easing: Easing.in(Easing.quad) }),
-      ),
-    );
-  }, [pulsing, index, scale]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
+// One code digit box: a field-styled cell. The active box (index == current
+// input length) takes the focus ring; the rest the control outline.
+function OtpBox({ char, active, theme }: { char: string; active: boolean; theme: Theme }) {
   return (
-    <Animated.View
-      style={[
-        {
-          width: 48,
-          height: 56,
-          borderRadius: radius.md,
-          borderWidth: active ? 2 : StyleSheet.hairlineWidth,
-          borderColor: active ? theme.accent : theme.border,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: theme.surface,
-        },
-        animatedStyle,
-      ]}
+    <View
+      style={{
+        flex: 1,
+        maxWidth: OTP_BOX_MAX_WIDTH,
+        height: OTP_BOX_HEIGHT,
+        borderRadius: radius.md,
+        borderWidth: active ? 2 : 1.5,
+        borderColor: active ? theme.focusRing : theme.borderControl,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.surface,
+      }}
     >
-      <Text variant="h2" tone="primary" weight="600">
+      <Text variant="title2" compact tabular maxFontSizeMultiplier={1.4}>
         {char}
       </Text>
-    </Animated.View>
-  );
-}
-
-// Keypad key — digits are elevated surface cards (radius 16, soft shadow);
-// the backspace is a flat chip; the blank cell is an invisible spacer.
-function KeypadKey({
-  label,
-  onPress,
-  theme,
-}: {
-  label: string;
-  onPress?: () => void;
-  theme: Theme;
-}) {
-  if (!label) return <View style={{ flex: 1 }} />;
-  const isBackspace = label === KEYPAD_BACKSPACE;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [
-        {
-          flex: 1,
-          height: KEYPAD_KEY_HEIGHT,
-          borderRadius: radius.md,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: isBackspace ? theme.chip : theme.surface,
-          transform: [{ scale: pressed ? 0.96 : 1 }],
-        },
-        !isBackspace && {
-          shadowColor: theme.shadow.sm,
-          shadowOpacity: 1,
-          shadowRadius: 8,
-          shadowOffset: { width: 0, height: 2 },
-          elevation: 2,
-        },
-      ]}
-    >
-      <Text
-        variant="h2"
-        weight="600"
-        compact
-        tone={isBackspace ? 'secondary' : 'primary'}
-      >
-        {label}
-      </Text>
-    </Pressable>
+    </View>
   );
 }

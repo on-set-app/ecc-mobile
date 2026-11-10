@@ -1,8 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
 
-import { Stack, Surface, Text } from '@/src/design/components';
-import { space } from '@/src/design/tokens';
+import { ListGroup, ListRow } from '@/src/design/components';
 import type { ProducerLifetimeStats } from '@/src/shared/dto/producer';
 
 // =============================================================================
@@ -12,14 +10,15 @@ import type { ProducerLifetimeStats } from '@/src/shared/dto/producer';
 // booking once completed. Nothing here moves by drafting, spending or
 // intending, which is what makes it worth showing at all.
 //
-// While loading, tiles show an em dash rather than a zero — a zero that is
-// really "we haven't asked yet" reads as a track record of nothing.
+// ON-SET 2: an inset list of facts (label leading, count trailing), not a
+// grid of hero-metric tiles (DESIGN.md "No hero-metric blocks"). Hidden
+// until the numbers load — a zero that is really "we haven't asked yet"
+// reads as a track record of nothing.
 // =============================================================================
 
-const EM_DASH = '—';
-
+// Projects published is left out: the "What talent sees" group right above
+// already says it (DESIGN.md "say each thing once per screen").
 const TILE_KEYS = [
-  'projectsPublished',
   'rolesCast',
   'talentBooked',
   'applicationsReceived',
@@ -31,26 +30,18 @@ export interface ProducerLifetimeTilesProps {
 
 export function ProducerLifetimeTiles({ stats }: ProducerLifetimeTilesProps) {
   const { t } = useTranslation();
+  if (!stats) return null;
 
   return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
-      <Stack gap={3}>
-        <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-          {t('profile.producer.lifetime.label').toUpperCase()}
-        </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
-          {TILE_KEYS.map((key) => (
-            <View key={key} style={{ flexBasis: '45%', flexGrow: 1, gap: 2 }}>
-              <Text variant="h2" tone="primary" weight="700" compact>
-                {stats ? String(stats[key]) : EM_DASH}
-              </Text>
-              <Text variant="caption" tone="secondary">
-                {t(`profile.producer.lifetime.${key}`)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </Stack>
-    </Surface>
+    <ListGroup header={t('profile.producer.lifetime.label')}>
+      {TILE_KEYS.map((key) => (
+        <ListRow
+          key={key}
+          kind="fact"
+          title={t(`profile.producer.lifetime.${key}`)}
+          value={String(stats[key])}
+        />
+      ))}
+    </ListGroup>
   );
 }

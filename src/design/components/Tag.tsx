@@ -5,44 +5,26 @@ import { radius, space } from '../tokens';
 import { Text } from './Text';
 
 // =============================================================================
-// Tag — universal pill/badge primitive (static, never pressable).
+// Tag — static status label (never pressable).
 // -----------------------------------------------------------------------------
-// One source of truth for every "small label inside a colored capsule"
-// pattern in the app: status badges, pay pills, location chips, role meta
-// tags, etc.
-//
-// ON-SET tone language — soft fill + ink pairs, borderless:
-//   neutral — theme.chip fill + secondary ink
-//   accent  — accentSoft fill + accent ink
-//   success — successSoft fill + successInk
-//   warning — warningSoft fill + warningInk
-//   danger  — 12% alpha of theme.danger fill + danger ink (no dangerSoft
-//             token exists; the alpha fill is the sanctioned equivalent)
-//
-// Centering is handled INSIDE this component — text uses the design
-// `Text` with `compact` so the bounding box hugs the glyph and
-// `alignItems: 'center' + justifyContent: 'center'` produces TRUE optical
-// centering instead of "centered around empty space" (Cairo's lineHeight
-// ≥ fontSize × 1.25 makes flex-centering of normal Text put the glyph
-// above the visual middle).
+// ON-SET 2: 24 high, radius 8, caption 12 medium, soft fill + ink pairs.
+// Status uses three tones only (DESIGN.md noise budget): neutral (Sent, Seen,
+// Not this time, Closed), accent (Shortlisted, Tape requested, Offer) and
+// success (Booked, Verified). Warning and danger exist for the rare
+// non-status case (an expired document, a failed upload). No icons inside
+// tags: the word carries the state, so `icon` is accepted and ignored.
 // =============================================================================
 
-export type TagTone =
-  | 'neutral' /* default — chip fill, secondary ink */
-  | 'accent' /* violet-on-soft-violet — for PAID, "live", primary highlights */
-  | 'success' /* successInk on successSoft — verification green */
-  | 'danger' /* error/rejected — danger ink on 12% danger wash */
-  | 'warning'; /* warningInk on warningSoft — pending, attention */
+export type TagTone = 'neutral' | 'accent' | 'success' | 'danger' | 'warning';
 
 export type TagSize = 'sm' | 'md';
 
 export interface TagProps {
   label: string;
-  /** Optional leading glyph rendered before the label. Single string only. */
+  /** @deprecated Tags carry no icons in ON-SET 2; ignored. */
   icon?: string;
   tone?: TagTone;
   size?: TagSize;
-  /** Pin the tag to start of its parent (default behavior in row layouts). */
   alignSelf?: ViewStyle['alignSelf'];
 }
 
@@ -51,26 +33,15 @@ interface TonePalette {
   ink: string;
 }
 
-/** 12% alpha wash of a #RRGGBB color — the danger tone's soft fill. */
-const DANGER_SOFT_ALPHA = 0.12;
-
-function hexToRgba(hex: string, alpha: number): string {
-  const h = hex.replace('#', '');
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
 function usePalette(tone: TagTone): TonePalette {
   const theme = useTheme();
   switch (tone) {
     case 'accent':
-      return { bg: theme.accentSoft, ink: theme.accent };
+      return { bg: theme.accentSoft, ink: theme.accentText };
     case 'success':
       return { bg: theme.successSoft, ink: theme.successInk };
     case 'danger':
-      return { bg: hexToRgba(theme.danger, DANGER_SOFT_ALPHA), ink: theme.danger };
+      return { bg: theme.dangerSoft, ink: theme.danger };
     case 'warning':
       return { bg: theme.warningSoft, ink: theme.warningInk };
     case 'neutral':
@@ -79,16 +50,9 @@ function usePalette(tone: TagTone): TonePalette {
   }
 }
 
-const PADDING_V: Record<TagSize, number> = { sm: 4, md: 6 };
-const PADDING_H: Record<TagSize, number> = { sm: space[2], md: space[3] };
+const MIN_HEIGHT: Record<TagSize, number> = { sm: 24, md: 28 };
 
-export function Tag({
-  label,
-  icon,
-  tone = 'neutral',
-  size = 'sm',
-  alignSelf,
-}: TagProps) {
+export function Tag({ label, tone = 'neutral', size = 'sm', alignSelf }: TagProps) {
   const palette = usePalette(tone);
   return (
     <View
@@ -96,30 +60,15 @@ export function Tag({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 6,
         backgroundColor: palette.bg,
-        borderRadius: radius.pill,
-        paddingVertical: PADDING_V[size],
-        paddingHorizontal: PADDING_H[size],
+        borderRadius: radius.sm,
+        minHeight: MIN_HEIGHT[size],
+        paddingVertical: 2,
+        paddingHorizontal: space[2],
         alignSelf,
       }}
     >
-      {icon ? (
-        <Text
-          variant="caption"
-          weight="700"
-          compact
-          style={{ color: palette.ink }}
-        >
-          {icon}
-        </Text>
-      ) : null}
-      <Text
-        variant="caption"
-        weight="700"
-        compact
-        style={{ color: palette.ink, letterSpacing: 0.3 }}
-      >
+      <Text variant="caption" compact numberOfLines={1} style={{ color: palette.ink }}>
         {label}
       </Text>
     </View>

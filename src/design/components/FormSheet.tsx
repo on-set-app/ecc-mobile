@@ -1,0 +1,180 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { useTheme } from '../theme';
+import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
+import { HeaderTextButton } from './HeaderTextButton';
+import { KeyboardAvoider, useSheetBottomPadding } from './KeyboardAvoider';
+import { Stack } from './Stack';
+import { Text } from './Text';
+
+// =============================================================================
+// FormSheet — the ON-SET 2 form sheet (one implementation for every screen).
+// -----------------------------------------------------------------------------
+// DESIGN.md modal grammar: a grabber, Cancel leading and the verb trailing in
+// the sheet's own bar, swipe/scrim to dismiss. "Make an offer" and other
+// commitments keep one big footer button instead of a bar verb — pass
+// `footer` and omit `verb`.
+//
+// The sheet sits on the grouped canvas (`theme.bg`) so inset list groups and
+// fields read as surfaces on it, like an iOS form sheet. Every dismiss path
+// (scrim, hardware back, Cancel) is blocked while `busy`, so a sheet cannot
+// vanish mid-request.
+// =============================================================================
+
+export interface FormSheetVerb {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** Shows a spinner in place of the verb. */
+  busy?: boolean;
+  tone?: 'primary' | 'danger';
+}
+
+export interface FormSheetProps {
+  visible: boolean;
+  title: string;
+  /** Cancel, scrim tap and hardware back. */
+  onCancel: () => void;
+  /** Leading bar label. Defaults to "Cancel". */
+  cancelLabel?: string;
+  /** Accessibility label of the scrim. Defaults to the cancel label. */
+  scrimLabel?: string;
+  /** Trailing bar verb (Send, Apply). */
+  verb?: FormSheetVerb;
+  /** One big footer action instead of a bar verb (Make an offer). */
+  footer?: ReactNode;
+  /** Blocks every dismiss path and the verb while a request is in flight. */
+  busy?: boolean;
+  /** @deprecated alias of `busy`. */
+  locked?: boolean;
+  /** Gap between children (space key). Default 6 (24 pt between groups). */
+  gap?: keyof typeof space;
+  children: ReactNode;
+}
+
+export function FormSheet({
+  visible,
+  title,
+  onCancel,
+  cancelLabel,
+  scrimLabel,
+  verb,
+  footer,
+  busy = false,
+  locked: lockedAlias = false,
+  gap = 6,
+  children,
+}: FormSheetProps) {
+  const { t } = useTranslation();
+  const locked = busy || lockedAlias;
+  const cancelText = cancelLabel ?? t('common.cancel');
+  const theme = useTheme();
+  const bottomPadding = useSheetBottomPadding();
+  const cancel = () => {
+    if (!locked) onCancel();
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={cancel}
+    >
+      <View style={{ flex: 1 }}>
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
+          onPress={cancel}
+          accessibilityRole="button"
+          accessibilityLabel={scrimLabel ?? cancelText}
+        />
+        <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
+          <View
+            style={{
+              backgroundColor: theme.bg,
+              borderTopLeftRadius: radius.xl,
+              borderTopRightRadius: radius.xl,
+              maxHeight: '92%',
+              paddingBottom: footer ? 0 : bottomPadding,
+            }}
+          >
+            <View style={{ alignItems: 'center', paddingTop: space[2] }}>
+              <View style={{ width: 36, height: 5, borderRadius: radius.pill, backgroundColor: theme.border }} />
+            </View>
+
+            {/* Header: Cancel leading, title centred, verb trailing. */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                minHeight: MIN_TOUCH_TARGET + space[1],
+                paddingHorizontal: space[4],
+                gap: space[2],
+              }}
+            >
+              <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                <HeaderTextButton label={cancelText} onPress={cancel} disabled={locked} />
+              </View>
+              <Text
+                variant="headline"
+                align="center"
+                numberOfLines={1}
+                accessibilityRole="header"
+                style={{ flexShrink: 1, maxWidth: '60%' }}
+              >
+                {title}
+              </Text>
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                {verb ? (
+                  verb.busy ? (
+                    <View style={{ minHeight: MIN_TOUCH_TARGET, minWidth: MIN_TOUCH_TARGET, justifyContent: 'center', alignItems: 'center' }}>
+                      <ActivityIndicator color={theme.text.secondary} />
+                    </View>
+                  ) : (
+                    <HeaderTextButton
+                      label={verb.label}
+                      onPress={verb.onPress}
+                      disabled={locked || verb.disabled}
+                      tone={verb.tone}
+                      emphasized
+                    />
+                  )
+                ) : null}
+              </View>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{
+                paddingHorizontal: space[4],
+                paddingTop: space[2],
+                paddingBottom: space[6],
+              }}
+            >
+              <Stack gap={gap}>{children}</Stack>
+            </ScrollView>
+
+            {footer ? (
+              <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: bottomPadding }}>
+                {footer}
+              </View>
+            ) : null}
+          </View>
+        </KeyboardAvoider>
+      </View>
+    </Modal>
+  );
+}
+
+/** A plain footnote section label above a field group (sentence case, never caps). */
+export function SheetSectionLabel({ label }: { label: string }) {
+  return (
+    <Text variant="footnote" tone="secondary" accessibilityRole="header" style={{ paddingHorizontal: space[4] }}>
+      {label}
+    </Text>
+  );
+}

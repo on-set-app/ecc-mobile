@@ -2,23 +2,31 @@ import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useEffect } from 'react';
 
-import { radius } from '../tokens';
+import { motion, radius } from '../tokens';
 import { useTheme } from '../theme';
+
+// =============================================================================
+// ProgressBar — a determinate bar (profile completeness, upload, wizard step).
+// Track is the chip neutral; the fill is Slate Amber — a FILL, which is what
+// amber is for (DESIGN.md). Announced as a progress bar with its percentage.
+// =============================================================================
 
 interface Props {
   value: number;
   max?: number;
   height?: number;
+  /** Screen-reader name ("Uploading headshot"). */
+  accessibilityLabel?: string;
 }
 
-export function ProgressBar({ value, max = 1, height = 4 }: Props) {
+export function ProgressBar({ value, max = 1, height = 4, accessibilityLabel }: Props) {
   const theme = useTheme();
   const pct = useSharedValue(0);
+  const ratio = Math.max(0, Math.min(1, value / max));
 
   useEffect(() => {
-    const next = Math.max(0, Math.min(1, value / max));
-    pct.value = withTiming(next, { duration: 240 });
-  }, [value, max, pct]);
+    pct.value = withTiming(ratio, { duration: motion.duration.base });
+  }, [ratio, pct]);
 
   const fillStyle = useAnimatedStyle(() => ({
     width: `${pct.value * 100}%`,
@@ -26,10 +34,14 @@ export function ProgressBar({ value, max = 1, height = 4 }: Props) {
 
   return (
     <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
       style={{
         height,
         width: '100%',
-        backgroundColor: theme.border,
+        backgroundColor: theme.chip,
         borderRadius: radius.pill,
         overflow: 'hidden',
       }}

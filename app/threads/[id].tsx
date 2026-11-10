@@ -3,9 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Modal,
+  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   type TextInputInstance,
@@ -14,45 +13,53 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
-  interpolate,
-  useAnimatedScrollHandler,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import {
-  Avatar,
-  BackLink,
   BookingOfferCard,
+  BookingStatusBadge,
   Button,
   Input,
   KeyboardAvoider,
+  NativeHeader,
   Stack,
-  Surface,
   Tag,
   Text,
   useConfirmSheet,
   useKeyboardVisible,
-  useSheetBottomPadding,
   useToast,
 } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
-import { rangeSeparator } from '@/src/i18n/glyphs';
+import { applicationStatusTone } from '@/src/design/status-tones';
+import { useTheme } from '@/src/design/theme';
+import {
+  fontFamilyFor,
+  MIN_TOUCH_TARGET,
+  motion,
+  radius,
+  size,
+  space,
+  typography,
+} from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import {
   dayBucket,
-  formatMessageTime,
   withDaySeparators,
   type ChatListEntry,
 } from '@/src/lib/chat-time';
+import { formatDayYear, formatTime } from '@/src/lib/date-format';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
+import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
+import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
+import { shootSpan } from '@/src/screens/booking/booking-facts';
+import { FormSheet } from '@/src/screens/booking/FormSheet';
 import { OfferPayLine, type OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import { withAuthRoute } from '@/src/lib/route-guard';
@@ -73,15 +80,12 @@ import {
 import { projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
-import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
-import { formatShootWindow } from '@/src/lib/shoot-window';
 import { cityLabel } from '@/src/lib/location-labels';
 import { BookingStatuses } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import type {
   MessageView,
   SanitizationReport,
-  ThreadContextPreview,
   ThreadDetailView,
 } from '@/src/shared/dto/messaging';
 import { isLayoutRtl } from '@/src/i18n';
@@ -91,8 +95,6 @@ import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 // per-button spinner + disabled state. null when idle.
 type BookingBusyAction = 'accept' | 'decline' | 'cancel' | 'complete' | null;
 
-// Reason-capture modal mode for the two actions that require a reason.
-type ReasonMode = 'decline' | 'cancel' | null;
 
 // =============================================================================
 // Thread detail — Sprint 6 chat screen.
@@ -103,11 +105,13 @@ type ReasonMode = 'decline' | 'cancel' | null;
 // messages. Mark-as-read fires on focus + when new messages land while
 // the user is looking at them.
 //
-// Sender's bubbles: end-aligned (right in LTR, left in RTL), accent fill.
-// Counterparty bubbles: start-aligned, neutral surface. SYSTEM messages:
-// centered pill. "Mine" is decided by message.fromId === the session
-// user's id — never by comparing display names. Every bubble carries its
-// clock time; a separator marks each local calendar day.
+// ON-SET 2: native header (Back, the other side's name, "…"), the context
+// bar under it (role · project, shoot days, the one status), then the chat.
+// Mine: ink bubbles, end-aligned. Theirs: surface bubbles, start-aligned.
+// SYSTEM messages: centred footnote text. "Mine" is decided by
+// message.fromId === the session user's id — never by comparing display
+// names. Every bubble carries its clock time; a separator marks each local
+// calendar day. The send button is the screen's one amber fill.
 //
 // Sanitization footnote: when a sent message returns a sanitization
 // report, render a one-line caption below that bubble explaining what
@@ -190,7 +194,9 @@ function ThreadDetailScreen() {
   // Inline booking-action state: which mutation is in flight, and whether
   // the reason-capture modal is open (decline/cancel both need a reason).
   const [busyAction, setBusyAction] = useState<BookingBusyAction>(null);
-  const [reasonMode, setReasonMode] = useState<ReasonMode>(null);
+  const [reasonMode, setReasonMode] = useState<BookingReasonMode>(null);
+  // T-21: the ticket's Accept opens the confirmation sheet first.
+  const [acceptOpen, setAcceptOpen] = useState(false);
   // Producer "send booking offer" sheet.
   const [offerSheetOpen, setOfferSheetOpen] = useState(false);
   const [sendingOffer, setSendingOffer] = useState(false);
@@ -211,16 +217,6 @@ function ThreadDetailScreen() {
   const entries = useMemo(() => withDaySeparators(messages), [messages]);
   const composerRef = useRef<TextInputInstance>(null);
   const knownIds = useRef<Set<string>>(new Set());
-  // Header hairline trigger. Driven by the FlatList's scroll handler and
-  // consumed by ThreadHeader to fade in a hairline once the user has
-  // scrolled away from the newest bubble.
-  const scrollY = useSharedValue(0);
-  const onScrollAnim = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      'worklet';
-      scrollY.value = event.contentOffset.y;
-    },
-  });
   // Sprint 6 polish: only animate bubbles that arrive AFTER first paint —
   // not the entire history when the screen mounts. We seed this set with
   // the initial fetch and check membership in the renderItem callback.
@@ -411,8 +407,9 @@ function ThreadDetailScreen() {
   if (threadLoad.status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <NativeHeader />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </View>
     );
@@ -421,22 +418,22 @@ function ThreadDetailScreen() {
   if (threadLoad.status === 'error') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <NativeHeader />
         <View
           style={{
             flex: 1,
             alignItems: 'center',
             justifyContent: 'center',
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[6],
           }}
         >
           <Stack gap={3} style={{ alignItems: 'center' }}>
-            <Text variant="h3" tone="primary" align="center">
+            <Text variant="headline" align="center">
               {threadLoad.message}
             </Text>
             <Button
               label={t('common.back')}
               variant="secondary"
-              size="md"
               onPress={() => safeBack(router, '/(tabs)/messages')}
             />
           </Stack>
@@ -501,6 +498,7 @@ function ThreadDetailScreen() {
     try {
       await fn(liveBookingId);
       setReasonMode(null);
+      setAcceptOpen(false);
       await loadInitial();
     } catch (err) {
       // The early-complete refusal is a BOOKING_INVALID_TRANSITION like any
@@ -509,12 +507,7 @@ function ThreadDetailScreen() {
       const tooEarly = parseCompleteTooEarly(err);
       if (tooEarly) {
         toast.showError(
-          t('bookings.errors.completeTooEarly', {
-            date: new Date(tooEarly).toLocaleDateString(
-              lang === 'ar' ? AR_INTL_LOCALE : 'en-GB',
-              { day: 'numeric', month: 'short', year: 'numeric' },
-            ),
-          }),
+          t('bookings.errors.completeTooEarly', { date: formatDayYear(tooEarly, lang) }),
         );
       } else {
         toast.showServerError(
@@ -597,6 +590,7 @@ function ThreadDetailScreen() {
   // the role they applied to.
   const openThreadMenu = () => {
     confirmSheet.show({
+      presentation: 'menu',
       title: t('block.menuTitle'),
       cancelLabel: t('common.cancel'),
       actions: [
@@ -641,20 +635,37 @@ function ThreadDetailScreen() {
     }
   };
 
+  const moreButton = () => (
+    <Pressable
+      onPress={openThreadMenu}
+      accessibilityRole="button"
+      accessibilityLabel={t('block.moreA11y')}
+      style={{
+        minWidth: MIN_TOUCH_TARGET,
+        minHeight: MIN_TOUCH_TARGET,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <MoreIcon color={theme.text.primary} />
+    </Pressable>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-      <ThreadHeader
+      {/* The platform bar: Back leading (edge swipe kept), the other side's
+          name as the title, "…" trailing when there is a menu. */}
+      <NativeHeader
+        title={thread.counterparty.displayName}
+        right={blockableProducerId ? moreButton : undefined}
+      />
+      <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
+      <ThreadContextBar
         thread={thread}
         lang={lang}
         viewerRole={viewerRole}
-        onBack={() => safeBack(router, '/(tabs)/messages')}
-        onOpenCounterparty={openCounterparty}
-        onOpenMenu={blockableProducerId ? openThreadMenu : undefined}
-        scrollY={scrollY}
+        onPress={openCounterparty}
       />
-
-      <ThreadContextStrip context={thread.context} lang={lang} />
 
       {/* One keyboard strategy for both platforms — see KeyboardAvoider.
           The offset is measured, not guessed; the SafeAreaView's bottom
@@ -685,12 +696,15 @@ function ThreadDetailScreen() {
             if (isLiveOffer && thread.booking) {
               return (
                 <View style={{ marginVertical: space[3] }}>
+                  {/* The context bar above already states the status, so
+                      the ticket drops its pill (say each thing once). */}
                   <BookingOfferCard
                     booking={thread.booking}
                     viewerRole={viewerRole}
+                    showStatus={false}
                     actionable
                     busyAction={busyAction}
-                    onAccept={handleAccept}
+                    onAccept={() => setAcceptOpen(true)}
                     onDecline={() => setReasonMode('decline')}
                     onRequestChanges={handleRequestChanges}
                     onCancel={() => setReasonMode('cancel')}
@@ -711,14 +725,12 @@ function ThreadDetailScreen() {
             );
           }}
           contentContainerStyle={{
-            paddingHorizontal: space[5],
+            paddingHorizontal: space[4],
             paddingTop: space[3],
             paddingBottom: space[3],
             // Let the empty state fill + center within the viewport.
             ...(messages.length === 0 ? { flexGrow: 1 } : null),
           }}
-          onScroll={onScrollAnim}
-          scrollEventThrottle={16}
           onEndReached={loadOlder}
           onEndReachedThreshold={0.4}
           ListEmptyComponent={
@@ -735,13 +747,13 @@ function ThreadDetailScreen() {
               }}
             >
               <Stack gap={2} style={{ alignItems: 'center' }}>
-                <Text variant="body" tone="tertiary" align="center">
+                <Text variant="callout" tone="secondary" align="center">
                   {t('messaging.emptyThread', {
                     defaultValue:
                       'No messages yet. Say hello and get the conversation going.',
                   })}
                 </Text>
-                <Text variant="bodySm" tone="tertiary" align="center">
+                <Text variant="footnote" tone="secondary" align="center">
                   {viewerRole === 'PRODUCER'
                     ? t('messaging.emptyThreadHintProducer')
                     : t('messaging.emptyThreadHintTalent')}
@@ -752,7 +764,7 @@ function ThreadDetailScreen() {
           ListFooterComponent={
             loadingOlder ? (
               <View style={{ paddingVertical: space[3] }}>
-                <ActivityIndicator color={theme.accent} />
+                <ActivityIndicator color={theme.text.secondary} />
               </View>
             ) : undefined
           }
@@ -818,8 +830,8 @@ function ThreadDetailScreen() {
             the two of them have to type. Once the booking is accepted the
             footer says the masking has lifted instead. */}
         {!isArchived && !keyboardVisible && (contactSharingOpen || !newestRedactedMineId) ? (
-          <View style={{ paddingHorizontal: space[5], paddingBottom: space[2] }}>
-            <Text variant="caption" tone="tertiary" align="center">
+          <View style={{ paddingHorizontal: space[6], paddingBottom: space[2] }}>
+            <Text variant="footnote" tone="secondary" align="center">
               {contactSharingOpen
                 ? t('messaging.contactSharingOpen')
                 : t('messaging.contactRedactionRule')}
@@ -828,14 +840,25 @@ function ThreadDetailScreen() {
         ) : null}
       </KeyboardAvoider>
 
+      {viewerRole === 'TALENT' && thread.booking?.status === 'ISSUED' ? (
+        <AcceptOfferSheet
+          visible={acceptOpen}
+          booking={thread.booking}
+          busy={busyAction === 'accept'}
+          producerName={thread.counterparty.displayName}
+          onCancel={() => setAcceptOpen(false)}
+          onAccept={() => void handleAccept()}
+        />
+      ) : null}
+
       <BookingReasonSheet
         mode={reasonMode}
         busy={busyAction === 'decline' || busyAction === 'cancel'}
         onClose={() => setReasonMode(null)}
         onConfirm={(reason) =>
-          reasonMode === 'decline'
+          void (reasonMode === 'decline'
             ? handleDeclineConfirm(reason)
-            : handleCancelConfirm(reason)
+            : handleCancelConfirm(reason))
         }
       />
 
@@ -846,7 +869,7 @@ function ThreadDetailScreen() {
         projectTitle={thread.context.projectTitle}
         pay={offerPay}
         onClose={() => setOfferSheetOpen(false)}
-        onConfirm={handleSendOffer}
+        onConfirm={(note) => void handleSendOffer(note)}
       />
 
       {viewerRole === 'PRODUCER' ? (
@@ -868,162 +891,33 @@ function ThreadDetailScreen() {
 }
 
 // =============================================================================
-// ThreadHeader — back button + counterparty + role/project context
+// ThreadContextBar — what this conversation is about, under the native bar.
+// -----------------------------------------------------------------------------
+// "Role · Project" with the shoot days and city under it, and the one status
+// of the conversation trailing (the booking's when there is a live one,
+// otherwise the application's). Tapping it opens the other side's context:
+// the producer gets the applicant, the talent the role.
 // =============================================================================
-function ThreadHeader({
+
+const LIVE_BOOKING_STATUSES = new Set(['ISSUED', 'ACCEPTED', 'COMPLETED']);
+
+function ThreadContextBar({
   thread,
   lang,
   viewerRole,
-  onBack,
-  onOpenCounterparty,
-  onOpenMenu,
-  scrollY,
+  onPress,
 }: {
   thread: ThreadDetailView;
   lang: 'en' | 'ar';
   viewerRole: 'TALENT' | 'PRODUCER';
-  onBack: () => void;
-  onOpenCounterparty: () => void;
-  /** Overflow menu (talent: Block/Unblock). Hidden when undefined. */
-  onOpenMenu?: () => void;
-  scrollY: ReturnType<typeof useSharedValue<number>>;
-}) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  // Hairline fades in over the first 24pt of scroll. Inverted FlatList:
-  // positive contentOffset.y = scrolled up away from the newest bubble.
-  const lineStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(scrollY.value, [0, 24], [0, 1], 'clamp'),
-  }));
-  // Uppercase + tracking is a Latin small-caps idiom; letterSpacing breaks
-  // Arabic letter joining, so Arabic keeps the role title as typed.
-  const roleTitle =
-    lang === 'ar' ? thread.context.roleTitle : thread.context.roleTitle.toUpperCase();
-  const name = thread.counterparty.displayName;
-
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[3],
-        paddingHorizontal: space[5],
-        paddingTop: space[2],
-        paddingBottom: space[3],
-        // Solid canvas: bubbles scrolling under the header must not show
-        // through it.
-        backgroundColor: theme.bg,
-        zIndex: 1,
-      }}
-    >
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          {
-            position: 'absolute',
-            start: 0,
-            end: 0,
-            bottom: 0,
-            height: StyleSheet.hairlineWidth,
-            backgroundColor: theme.border,
-          },
-          lineStyle,
-        ]}
-      />
-      <BackLink onPress={onBack} />
-      <Pressable
-        onPress={onOpenCounterparty}
-        accessibilityRole="button"
-        accessibilityLabel={
-          viewerRole === 'PRODUCER'
-            ? t('messaging.openApplicantA11y', { name: isolate(name) })
-            : t('messaging.openRoleA11y', { role: isolate(thread.context.roleTitle) })
-        }
-        style={({ pressed }) => ({
-          flex: 1,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space[3],
-          opacity: pressed ? 0.7 : 1,
-        })}
-      >
-        <Avatar photoUrl={thread.counterparty.avatarUrl} name={name} size={40} />
-        <View style={{ flex: 1 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: space[2],
-            }}
-          >
-            <Text
-              variant="label"
-              tone="primary"
-              weight="600"
-              numberOfLines={1}
-              style={{ flexShrink: 1 }}
-            >
-              {isolate(name)}
-            </Text>
-            {thread.counterparty.verified ? (
-              <Tag
-                label={t('explore.verified', { defaultValue: 'Verified' })}
-                tone="success"
-                size="sm"
-              />
-            ) : null}
-          </View>
-          <Text
-            variant="caption"
-            tone="tertiary"
-            weight="600"
-            numberOfLines={1}
-            style={lang === 'ar' ? undefined : { letterSpacing: 0.6 }}
-          >
-            {`${isolate(roleTitle)} · ${isolate(thread.context.projectTitle)}`}
-          </Text>
-        </View>
-      </Pressable>
-      {onOpenMenu ? (
-        <Pressable
-          onPress={onOpenMenu}
-          accessibilityRole="button"
-          accessibilityLabel={t('block.moreA11y')}
-          style={{
-            minWidth: MIN_TOUCH_TARGET,
-            minHeight: MIN_TOUCH_TARGET,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <MoreIcon color={theme.text.secondary} />
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-// =============================================================================
-// ThreadContextStrip — ON-SET Phase 2 shoot logistics under the header.
-// -----------------------------------------------------------------------------
-// Quiet chip pill with the project's shoot window + city, when known.
-// Hidden entirely when the backend has neither (or on pre-Phase-2 cached
-// payloads that predate the fields).
-// =============================================================================
-
-function ThreadContextStrip({
-  context,
-  lang,
-}: {
-  context: ThreadContextPreview;
-  lang: 'en' | 'ar';
+  onPress: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
+  const { context } = thread;
   // `?? null` tolerates cached payloads that predate the Phase-2 fields.
-  // formatShootWindow pins days to UTC and reads DAYS shoots as their listed
-  // days, never as one continuous range.
-  const dates = formatShootWindow(
+  // shootSpan writes them the app's one way (date-format.ts).
+  const dates = shootSpan(
     {
       shootMode: context.shootMode ?? null,
       shootDays: context.shootDays ?? null,
@@ -1031,63 +925,80 @@ function ThreadContextStrip({
       shootEnd: context.shootEnd ?? null,
     },
     lang,
-    {
-      year: 'always',
-      separator: rangeSeparator(lang),
-      daysCount: (count) => t('roles.shootDaysCount', { count }),
-    },
+    t,
   );
   // N-10: the stored city is the English taxonomy key; show it in the
   // reader's language (cityLabel falls back to the governorate name).
   const rawCity = context.projectCity?.trim() || null;
   const city = rawCity ? cityLabel(rawCity, lang) : null;
-  if (!dates && !city) return null;
-  const parts = [
-    dates
-      ? t('messaging.shootDates', { defaultValue: 'Shoot {{dates}}', dates })
-      : null,
-    city,
-  ].filter((part): part is string => part != null);
+  const logistics = [dates, city].filter((part): part is string => part != null).join(' · ');
+  const liveBooking =
+    thread.booking && LIVE_BOOKING_STATUSES.has(thread.booking.status) ? thread.booking : null;
+
   return (
-    <View style={{ paddingHorizontal: space[5], paddingBottom: space[2] }}>
-      <View
-        style={{
-          alignSelf: 'flex-start',
-          backgroundColor: theme.chip,
-          borderRadius: radius.pill,
-          paddingVertical: space[1],
-          paddingHorizontal: space[3],
-        }}
-      >
-        <Text variant="caption" tone="secondary" weight="600" compact>
-          {parts.join(' · ')}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={
+        viewerRole === 'PRODUCER'
+          ? t('messaging.openApplicantA11y', { name: isolate(thread.counterparty.displayName) })
+          : t('messaging.openRoleA11y', { role: isolate(context.roleTitle) })
+      }
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        minHeight: MIN_TOUCH_TARGET,
+        paddingHorizontal: space[4],
+        paddingVertical: space[2],
+        backgroundColor: pressed ? theme.pressedFill : theme.bg,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: theme.border,
+      })}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="subhead" numberOfLines={1} uiDirection>
+          <Text variant="subhead" weight="600">
+            {isolate(context.roleTitle)}
+          </Text>
+          {` · ${isolate(context.projectTitle)}`}
         </Text>
+        {logistics ? (
+          <Text variant="footnote" tone="secondary" numberOfLines={1}>
+            {logistics}
+          </Text>
+        ) : null}
       </View>
-    </View>
+      {liveBooking ? (
+        <BookingStatusBadge status={liveBooking.status} viewer={viewerRole} />
+      ) : (
+        <Tag
+          label={t(`applications.status.${thread.applicationStatus}`)}
+          tone={applicationStatusTone(thread.applicationStatus)}
+        />
+      )}
+    </Pressable>
   );
 }
 
 // =============================================================================
-// MessageBubble — single bubble. Outgoing = solid accent + asymmetric corner
-// (iMessage-style tail-corner clipped to radius.xs); incoming = solid surface
-// + mirrored asymmetric corner; SYSTEM = quiet chip pill + slim accent
-// underline.
+// MessageBubble — one message.
+// -----------------------------------------------------------------------------
+// Mine: ink fill with paper text, end-aligned. Theirs: the white surface,
+// start-aligned. The corner on the talker's side tightens to mark direction
+// (logical corners, so it follows RTL without a language check). Amber stays
+// out of the bubbles: it is the send button's fill, the one amber on screen.
+// SYSTEM events (applied, shortlisted, booked) read as centred footnote text,
+// not pills; the day separator above carries their date.
 //
-// New bubbles slide in from below + fade up over 280ms via Reanimated.
+// New bubbles fade and rise in (Reduce Motion: they simply appear).
 // Initial-render bubbles skip the animation (tracked by `animateOnMount`).
 // =============================================================================
 
-// Punchier arrival — opacity tweens fast (180ms) so the bubble appears
-// quickly, while a spring drives translateY + scale so it lands with a
-// bit of bounce instead of a flat slide. Damping/stiffness picked for
-// "snappy but not jiggly" — visible spring but settles in <300ms.
-const BUBBLE_OPACITY_DURATION = 180;
-const SPRING_CONFIG = {
-  damping: 14,
-  stiffness: 220,
-  mass: 0.5,
-  overshootClamping: false,
-} as const;
+const BUBBLE_RADIUS = 18;
+const BUBBLE_TAIL_RADIUS = 6;
+const BUBBLE_ARRIVAL_DURATION = 220;
+const BUBBLE_ARRIVAL_RISE = 8;
 
 function MessageBubble({
   message,
@@ -1105,107 +1016,48 @@ function MessageBubble({
   animateOnMount: boolean;
 }) {
   const { t } = useTranslation();
-  // Reanimated arrival: only animate if this bubble was added after first
-  // paint. Prevents the entire chat history from "raining in" on screen
-  // mount, which would feel chaotic on long threads.
-  const progress = useSharedValue(animateOnMount ? 0 : 1);
-  const spring = useSharedValue(animateOnMount ? 0 : 1);
+  const reduceMotion = useReducedMotion();
+  // Only bubbles added after first paint animate; the history never
+  // "rains in" when the screen mounts.
+  const progress = useSharedValue(animateOnMount && !reduceMotion ? 0 : 1);
   useEffect(() => {
-    if (animateOnMount) {
+    if (animateOnMount && !reduceMotion) {
       progress.value = withTiming(1, {
-        duration: BUBBLE_OPACITY_DURATION,
-        easing: Easing.out(Easing.cubic),
+        duration: BUBBLE_ARRIVAL_DURATION,
+        easing: Easing.bezier(...motion.easing.emphasized),
       });
-      spring.value = withSpring(1, SPRING_CONFIG);
     }
-  }, [animateOnMount, progress, spring]);
+  }, [animateOnMount, progress, reduceMotion]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [
-      // Slide up from below + scale from 0.92 → 1. Both driven by the
-      // spring so they land together with the same bounce.
-      { translateY: (1 - spring.value) * 14 },
-      { scale: 0.92 + spring.value * 0.08 },
-    ],
+    transform: [{ translateY: (1 - progress.value) * BUBBLE_ARRIVAL_RISE }],
   }));
 
-  const time = formatMessageTime(message.createdAt, lang);
+  const time = formatTime(message.createdAt, lang);
 
   if (message.kind === 'SYSTEM') {
-    // ON-SET Phase 2: the contact-reveal narration (booking accepted →
-    // phone numbers unlock) gets a phone glyph so the moment reads at a
-    // glance. Other system events keep the plain pill.
-    const isContactReveal = message.systemEventType === 'contact.revealed';
-    // ON-SET Phase 9 — tape narration gets its own mark so a producer
-    // scrolling back can find the ask without reading every pill.
-    const isTape = message.systemEventType?.startsWith('tape_request.') === true;
     return (
       <Animated.View
-        style={[
-          {
-            alignItems: 'center',
-            marginVertical: space[3],
-          },
-          animatedStyle,
-        ]}
+        style={[{ alignItems: 'center', marginVertical: space[2] }, animatedStyle]}
       >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-            backgroundColor: theme.chip,
-            borderRadius: radius.pill,
-            paddingVertical: space[2],
-            paddingHorizontal: space[4],
-            maxWidth: '88%',
-          }}
+        {/* Not `compact`: a collapsed line box clips Arabic marks and
+            descenders, and long narrations must be free to wrap. */}
+        <Text
+          variant="footnote"
+          tone="secondary"
+          align="center"
+          style={{ maxWidth: '90%', paddingHorizontal: space[4] }}
         >
-          {isContactReveal ? (
-            <PhoneGlyph color={theme.successInk} size={12} />
-          ) : null}
-          {isTape ? <TapeGlyph color={theme.accent} size={12} /> : null}
-          {/* Not `compact`: a collapsed line box clips Arabic marks and
-              descenders, and long narrations must be free to wrap. */}
-          <Text
-            variant="caption"
-            tone="tertiary"
-            weight="500"
-            align="center"
-            style={{ flexShrink: 1 }}
-          >
-            {message.body}
-          </Text>
-        </View>
-        {/* Slim accent underline reinforces "platform event" without italic */}
-        <View
-          style={{
-            width: 28,
-            height: 1,
-            backgroundColor: theme.accent,
-            opacity: 0.4,
-            marginTop: 6,
-            borderRadius: 0.5,
-          }}
-        />
-        {time ? (
-          <Text variant="caption" tone="tertiary" style={{ marginTop: 4 }}>
-            {time}
-          </Text>
-        ) : null}
+          {isolate(message.body)}
+        </Text>
       </Animated.View>
     );
   }
 
-  // Asymmetric corners — the "tail" corner clips to radius.xs to give the
-  // bubble personality and direction. Logical start/end corners follow the
-  // layout direction (I18nManager), so the tail sits on the talker's side
-  // in both LTR and RTL without a language check.
-  const tightCornerStyle = isMine
-    ? { borderBottomEndRadius: radius.xs }
-    : { borderBottomStartRadius: radius.xs };
+  const tailCorner = isMine
+    ? { borderBottomEndRadius: BUBBLE_TAIL_RADIUS }
+    : { borderBottomStartRadius: BUBBLE_TAIL_RADIUS };
 
   return (
     <Animated.View
@@ -1213,6 +1065,7 @@ function MessageBubble({
         {
           alignItems: isMine ? 'flex-end' : 'flex-start',
           marginVertical: space[1],
+          gap: 2,
         },
         animatedStyle,
       ]}
@@ -1220,40 +1073,29 @@ function MessageBubble({
       <View
         style={[
           {
-            maxWidth: '76%',
-            backgroundColor: isMine ? theme.accent : theme.surface,
-            borderRadius: radius.lg,
-            paddingHorizontal: space[4],
-            paddingVertical: space[3],
-            borderWidth: isMine ? 0 : StyleSheet.hairlineWidth,
-            borderColor: theme.border,
-            // Soft drop shadow on outgoing only — gives the accent weight
-            ...(isMine
-              ? {
-                  shadowColor: '#000',
-                  shadowOpacity: 0.18,
-                  shadowRadius: 8,
-                  shadowOffset: { width: 0, height: 2 },
-                  elevation: 3,
-                }
-              : null),
+            maxWidth: '78%',
+            backgroundColor: isMine ? theme.text.primary : theme.surface,
+            borderRadius: BUBBLE_RADIUS,
+            paddingHorizontal: space[3],
+            paddingVertical: space[2],
           },
-          tightCornerStyle,
+          tailCorner,
         ]}
       >
         <Text
           variant="body"
-          tone={isMine ? 'onAccent' : 'primary'}
-          style={{ flexShrink: 1 }}
+          style={[{ flexShrink: 1 }, isMine ? { color: theme.bg } : null]}
         >
-          {message.body}
+          {/* Typed text keeps its own direction (first-strong isolate). */}
+          {isolate(message.body)}
         </Text>
       </View>
       {time ? (
         <Text
-          variant="caption"
+          variant="footnote"
           tone="tertiary"
-          style={{ marginTop: 2, paddingHorizontal: space[1] }}
+          tabular
+          style={{ paddingHorizontal: space[1] }}
         >
           {time}
         </Text>
@@ -1266,9 +1108,14 @@ function MessageBubble({
           for themselves, and bought a second sentence that disagreed with
           the footer. */}
       {showRedactionNote ? (
-        <SanitizationNote>
+        <Text
+          variant="footnote"
+          tone="secondary"
+          align="end"
+          style={{ maxWidth: '78%', paddingHorizontal: space[1] }}
+        >
           {t('messaging.contactRedactionRule')}
-        </SanitizationNote>
+        </Text>
       ) : null}
     </Animated.View>
   );
@@ -1286,11 +1133,13 @@ function DaySeparator({ iso, lang }: { iso: string; lang: 'en' | 'ar' }) {
       ? t('messaging.today')
       : bucket.kind === 'yesterday'
       ? t('messaging.yesterday')
-      : bucket.text;
+      : bucket.kind === 'weekday'
+      ? bucket.text
+      : formatDayYear(iso, lang);
   if (!label) return null;
   return (
     <View style={{ alignItems: 'center', marginVertical: space[3] }}>
-      <Text variant="caption" tone="tertiary" weight="600">
+      <Text variant="footnote" tone="tertiary" accessibilityRole="header">
         {label}
       </Text>
     </View>
@@ -1301,35 +1150,29 @@ function DaySeparator({ iso, lang }: { iso: string; lang: 'en' | 'ar' }) {
 // ArchivedLockBar — ON-SET Phase 2 read-only state.
 // -----------------------------------------------------------------------------
 // Replaces the composer entirely when the conversation is archived (or a
-// pre-Phase-2 thread is closed). Chip-filled bar, small lock glyph, one
-// line of copy — no input affordance to mislead the user.
+// pre-Phase-2 thread is closed): a lock and one line of copy, no input
+// affordance to mislead the user.
 // =============================================================================
 
 function ArchivedLockBar() {
   const { t } = useTranslation();
   const theme = useTheme();
   return (
-    <View
-      style={{
-        paddingHorizontal: space[4],
-        paddingTop: space[2],
-        paddingBottom: space[3],
-      }}
-    >
+    <View style={{ paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[3] }}>
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
           gap: space[2],
-          backgroundColor: theme.chip,
-          borderRadius: radius.xl,
-          paddingVertical: space[3],
+          minHeight: MIN_TOUCH_TARGET,
+          backgroundColor: theme.surface,
+          borderRadius: radius.lg,
           paddingHorizontal: space[4],
         }}
       >
-        <LockGlyph color={theme.text.tertiary} size={14} />
-        <Text variant="bodySm" tone="tertiary" weight="600" compact>
+        <LockGlyph color={theme.text.secondary} size={size.icon - 2} />
+        <Text variant="callout" tone="secondary">
           {t('messaging.archivedBar', {
             defaultValue: 'This conversation is archived',
           })}
@@ -1339,96 +1182,26 @@ function ArchivedLockBar() {
   );
 }
 
-// Small padlock — shackle arc over a rounded body. Stroke-only so it
-// reads at 14pt without filling into a blob.
-function LockGlyph({ color, size }: { color: string; size: number }) {
+// Small padlock — shackle arc over a rounded body. Stroke-only so it reads
+// at small sizes without filling into a blob.
+function LockGlyph({ color: stroke, size: px }: { color: string; size: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect
-        x={4.5}
-        y={10.5}
-        width={15}
-        height={10}
-        rx={2.5}
-        stroke={color}
-        strokeWidth={1.8}
-      />
-      <Path
-        d="M8 10.5 V7 a4 4 0 0 1 8 0 v3.5"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-      />
-    </Svg>
-  );
-}
-
-// Classic handset outline — marks the contact-reveal SYSTEM narration.
-/** ON-SET Phase 9 — a clapperboard, for self-tape narration. */
-function TapeGlyph({ color, size }: { color: string; size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M3 8.5h18v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M3.6 8.5 5.9 3.6l3.5 1.6L7.1 8.5M9.4 5.2l3.5 1.6-2.3 1.7"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/**
- * The one-line note under a sanitized bubble. Hugs the sender's (end)
- * edge. React Native swaps textAlign left/right under I18nManager RTL, so
- * 'right' already means "end" in both directions.
- */
-function SanitizationNote({ children }: { children: React.ReactNode }) {
-  return (
-    <Text
-      variant="caption"
-      tone="tertiary"
-      style={{
-        marginTop: 4,
-        paddingHorizontal: space[2],
-        textAlign: 'right',
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
-
-function PhoneGlyph({ color, size }: { color: string; size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <Svg width={px} height={px} viewBox="0 0 24 24" fill="none">
+      <Rect x={4.5} y={10.5} width={15} height={10} rx={2.5} stroke={stroke} strokeWidth={1.8} />
+      <Path d="M8 10.5 V7 a4 4 0 0 1 8 0 v3.5" stroke={stroke} strokeWidth={1.8} strokeLinecap="round" />
     </Svg>
   );
 }
 
 // =============================================================================
-// Composer — Sprint 6 polish.
-// -----------------------------------------------------------------------------
-// Flat surface pill floating above the message list. Transparent TextInput
-// sits inside the pill — no inner border to compete with the hairline.
-// Send button is a 40pt circular accent pill with an SVG paper-plane
-// glyph; states: disabled (50% opacity), ready (full accent + press scale),
-// sending (greyed during the network call).
+// Composer — a pill field (surface, control outline) and the send button.
+// The send button is the one amber fill on this screen: amber with an ink
+// glyph when there is something to send, the chip neutral when there is not.
 // =============================================================================
+
+const COMPOSER_MIN_HEIGHT = 44;
+const COMPOSER_MAX_HEIGHT = 120;
+const SEND_DISC = 40;
 
 function Composer({
   value,
@@ -1447,66 +1220,66 @@ function Composer({
   placeholder: string;
   inputRef?: React.RefObject<TextInputInstance | null>;
 }) {
-  const theme = useTheme();
+  const { i18n } = useTranslation();
+  const locale = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(locale);
   const canSend = !disabled && !sending && value.trim().length > 0;
+  const type = typography.scale.callout;
   return (
     <View
       style={{
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: space[1],
+        // Symmetric so the field and the button sit 16 from the edges in
+        // both directions (logical start/end did not flip on web).
         paddingHorizontal: space[4],
         paddingTop: space[2],
-        paddingBottom: space[3],
+        paddingBottom: space[2],
       }}
     >
       <View
         style={{
+          flex: 1,
+          justifyContent: 'center',
+          minHeight: COMPOSER_MIN_HEIGHT,
           backgroundColor: theme.surface,
-          borderRadius: radius.xl,
+          borderRadius: COMPOSER_MIN_HEIGHT / 2,
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: theme.border,
+          borderColor: theme.borderControl,
+          paddingHorizontal: space[4],
+          marginBottom: (MIN_TOUCH_TARGET - COMPOSER_MIN_HEIGHT) / 2,
         }}
       >
-        {/* Center-align so the input and send button sit on the same
-            baseline. */}
-        <View
+        <TextInput
+          ref={inputRef}
+          value={value}
+          onChangeText={onChange}
+          placeholder={placeholder}
+          placeholderTextColor={theme.text.tertiary}
+          accessibilityLabel={placeholder}
+          multiline
+          // react-native-web renders a multiline field as a 2-row textarea;
+          // start it at one row like the native field.
+          {...(Platform.OS === 'web' ? ({ rows: 1 } as object) : null)}
+          editable={!disabled}
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: space[2],
-            paddingHorizontal: space[3],
+            maxHeight: COMPOSER_MAX_HEIGHT,
             paddingVertical: space[2],
+            color: theme.text.primary,
+            fontFamily: fontFamilyFor(locale, type.weight),
+            fontSize: type.size,
+            lineHeight: locale === 'en' ? type.lineHeight : type.arLineHeight,
+            textAlign: isLayoutRtl() ? 'right' : 'left',
+            textAlignVertical: 'center',
           }}
-        >
-          <TextInput
-            ref={inputRef}
-            value={value}
-            onChangeText={onChange}
-            placeholder={placeholder}
-            placeholderTextColor={theme.text.tertiary}
-            multiline
-            editable={!disabled}
-            style={{
-              flex: 1,
-              minHeight: 40,
-              maxHeight: 120,
-              paddingHorizontal: space[2],
-              paddingVertical: space[2],
-              backgroundColor: 'transparent',
-              color: theme.text.primary,
-              fontFamily: 'Cairo_400Regular',
-              fontSize: 16,
-              textAlignVertical: 'center',
-            }}
-          />
-          <SendButton onPress={onSend} canSend={canSend} sending={sending} />
-        </View>
+        />
       </View>
+      <SendButton onPress={onSend} canSend={canSend} sending={sending} />
     </View>
   );
 }
 
-// =============================================================================
-// SendButton — 40pt circular accent pill with SVG paper-plane glyph.
-// =============================================================================
 function SendButton({
   onPress,
   canSend,
@@ -1521,8 +1294,7 @@ function SendButton({
   // Mirror the paper-plane in RTL so it points in the sending direction —
   // same scaleX-flip pattern as DrillInIcon, keyed off the layout direction.
   const isRtl = isLayoutRtl();
-  // ON-SET disabled state: chip fill + tertiary ink (no opacity dimming).
-  const bgColor = canSend ? theme.accent : theme.chip;
+  // Disabled is a state swap (chip fill + tertiary ink), never an opacity fade.
   const iconColor = canSend ? theme.accentContrast : theme.text.tertiary;
   return (
     <Pressable
@@ -1530,199 +1302,59 @@ function SendButton({
       disabled={!canSend}
       accessibilityRole="button"
       accessibilityLabel={t('messaging.sendCta', { defaultValue: 'Send' })}
-      accessibilityState={{ disabled: !canSend }}
-      style={({ pressed }) => ({
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: bgColor,
-        justifyContent: 'center',
+      accessibilityState={{ disabled: !canSend, busy: sending }}
+      // The 48 pt target is the Pressable; the 40 pt disc sits inside it.
+      style={{
+        width: MIN_TOUCH_TARGET,
+        height: MIN_TOUCH_TARGET,
         alignItems: 'center',
-        transform: [{ scale: pressed && canSend ? 0.94 : 1 }],
-        ...(canSend
-          ? {
-              shadowColor: '#000',
-              shadowOpacity: 0.2,
-              shadowRadius: 6,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 4,
-            }
-          : null),
-      })}
+        justifyContent: 'center',
+      }}
     >
-      {sending ? (
-        <ActivityIndicator color={iconColor} size="small" />
-      ) : (
-        // Stylized paper-plane glyph drawn as an SVG path. 18×18 fits the
-        // 40pt button with breathing room and stays crisp at any DPR.
-        <Svg
-          width={18}
-          height={18}
-          viewBox="0 0 24 24"
-          fill="none"
-          style={{ transform: [{ scaleX: isRtl ? -1 : 1 }] }}
+      {({ pressed }) => (
+        <View
+          style={{
+            width: SEND_DISC,
+            height: SEND_DISC,
+            borderRadius: SEND_DISC / 2,
+            backgroundColor: canSend ? (pressed ? theme.accentPressed : theme.accent) : theme.chip,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <Path
-            d="M3 11.5 L21 3 L14 21 L11 13 L3 11.5 Z"
-            stroke={iconColor}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill={canSend ? iconColor : 'none'}
-            fillOpacity={canSend ? 0.18 : 0}
-          />
-        </Svg>
+          {sending ? (
+            <ActivityIndicator color={theme.text.secondary} size="small" />
+          ) : (
+            <Svg
+              width={size.icon}
+              height={size.icon}
+              viewBox="0 0 24 24"
+              fill="none"
+              style={{ transform: [{ scaleX: isRtl ? -1 : 1 }] }}
+            >
+              <Path
+                d="M3 11.5 L21 3 L14 21 L11 13 L3 11.5 Z"
+                stroke={iconColor}
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          )}
+        </View>
       )}
     </Pressable>
-  );
-}
-
-// Shared ON-SET sheet grabber — 36×4 pill in the hairline color, centered
-// above the sheet content.
-function SheetGrabber() {
-  const theme = useTheme();
-  return (
-    <View
-      style={{
-        alignSelf: 'center',
-        width: 36,
-        height: 4,
-        borderRadius: radius.pill,
-        backgroundColor: theme.border,
-        marginBottom: space[3],
-      }}
-    />
-  );
-}
-
-// =============================================================================
-// BookingReasonSheet — reason-capture modal for decline / cancel.
-// -----------------------------------------------------------------------------
-// Mirrors the sheet in app/bookings/[id].tsx so the two entry points feel
-// identical. Decline (talent) and cancel (producer) both take an optional
-// reason that surfaces to the counterparty as their paper trail.
-// =============================================================================
-
-function BookingReasonSheet({
-  mode,
-  busy,
-  onClose,
-  onConfirm,
-}: {
-  mode: ReasonMode;
-  busy: boolean;
-  onClose: () => void;
-  onConfirm: (reason: string) => void;
-}) {
-  const { t } = useTranslation();
-  const [reason, setReason] = useState('');
-  const bottomPadding = useSheetBottomPadding();
-
-  const visible = mode !== null;
-  const titleKey =
-    mode === 'cancel'
-      ? 'bookings.cancelSheetTitle'
-      : 'bookings.declineSheetTitle';
-  const titleDefault =
-    mode === 'cancel' ? 'Cancel this booking?' : 'Decline this booking?';
-  const ctaKey = mode === 'cancel' ? 'bookings.cancelCta' : 'bookings.declineCta';
-  const ctaDefault = mode === 'cancel' ? 'Cancel booking' : 'Decline';
-
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
-    >
-      <View style={{ flex: 1 }}>
-        {/* Scrim — tapping outside the sheet dismisses it (standard
-            bottom-sheet behavior). Blocked while a mutation is in
-            flight so the sheet can't vanish mid-request. */}
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
-          onPress={() => {
-            if (busy) return;
-            setReason('');
-            onClose();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-        />
-        <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
-          <Surface
-            padding={5}
-            radiusKey="lg"
-            variant="outlined"
-            bordered={false}
-            style={{
-              borderBottomLeftRadius: 0,
-              borderBottomRightRadius: 0,
-              paddingBottom: space[3] + bottomPadding,
-            }}
-          >
-            <SheetGrabber />
-            <ScrollView keyboardShouldPersistTaps="handled">
-              <Stack gap={4}>
-                <Text variant="h2" tone="primary">
-                  {t(titleKey, { defaultValue: titleDefault })}
-                </Text>
-                <Input
-                  value={reason}
-                  onChangeText={setReason}
-                  placeholder={t('bookings.reasonPlaceholder', {
-                    defaultValue: 'Optional reason',
-                  })}
-                  multiline
-                  numberOfLines={3}
-                />
-                <Stack direction="row" gap={2}>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      label={t('common.back')}
-                      variant="ghost"
-                      size="md"
-                      fullWidth
-                      disabled={busy}
-                      onPress={() => {
-                        setReason('');
-                        onClose();
-                      }}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      label={t(ctaKey, { defaultValue: ctaDefault })}
-                      variant="primary"
-                      size="md"
-                      fullWidth
-                      disabled={busy}
-                      loading={busy}
-                      onPress={() => {
-                        onConfirm(reason);
-                        setReason('');
-                      }}
-                    />
-                  </View>
-                </Stack>
-              </Stack>
-            </ScrollView>
-          </Surface>
-        </KeyboardAvoider>
-      </View>
-    </Modal>
   );
 }
 
 // =============================================================================
 // SendOfferSheet — producer issues a booking offer from inside the thread.
 // -----------------------------------------------------------------------------
-// Pay terms are NOT edited here — they come from the role and freeze at
-// issue time (see the hint). The producer can attach an optional note
-// (e.g. a shoot-date confirmation), matching the "Book talent" sheet on
-// the application screen.
+// Modal grammar: Make an offer keeps one big footer button; Cancel leads the
+// sheet's bar. Pay terms are NOT edited here — they come from the role and
+// freeze at issue time (said once, under the terms). The producer can attach
+// an optional note (e.g. a shoot-date confirmation), matching the "Book
+// talent" sheet on the application screen.
 // =============================================================================
 
 function SendOfferSheet({
@@ -1744,103 +1376,55 @@ function SendOfferSheet({
 }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
-  const bottomPadding = useSheetBottomPadding();
 
   return (
-    <Modal
+    <FormSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
-    >
-      <View style={{ flex: 1 }}>
-        {/* Scrim — tap outside to dismiss, blocked while sending. */}
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim.strong }]}
+      title={t('offerCard.sendOffer')}
+      cancelLabel={t('common.cancel')}
+      onCancel={() => {
+        setNote('');
+        onClose();
+      }}
+      busy={busy}
+      footer={
+        <Button
+          label={t('offerCard.sendOffer')}
+          size="lg"
+          fullWidth
+          loading={busy}
+          disabled={busy}
           onPress={() => {
-            if (busy) return;
+            onConfirm(note);
             setNote('');
-            onClose();
           }}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
         />
-        <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
-          <Surface
-            padding={5}
-            radiusKey="lg"
-            variant="outlined"
-            bordered={false}
-            style={{
-              borderBottomLeftRadius: 0,
-              borderBottomRightRadius: 0,
-              paddingBottom: space[3] + bottomPadding,
-            }}
-          >
-            <SheetGrabber />
-            <ScrollView keyboardShouldPersistTaps="handled">
-              <Stack gap={4}>
-                <Stack gap={1}>
-                  <Text variant="h2" tone="primary">
-                    {t('offerCard.sendOffer')}
-                  </Text>
-                  <Text variant="body" tone="primary">
-                    {roleTitle}
-                  </Text>
-                  <Text variant="bodySm" tone="secondary">
-                    {projectTitle}
-                  </Text>
-                  <OfferPayLine pay={pay} />
-                </Stack>
-                <Text variant="bodySm" tone="secondary">
-                  {t('offerCard.sendOfferHint')}
-                </Text>
-                <Input
-                  value={note}
-                  onChangeText={setNote}
-                  placeholder={t('offerCard.notePlaceholder', {
-                    defaultValue: 'Optional note (e.g. shoot date)',
-                  })}
-                  multiline
-                  numberOfLines={3}
-                />
-                <Stack direction="row" gap={2}>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      label={t('common.back')}
-                      variant="ghost"
-                      size="md"
-                      fullWidth
-                      disabled={busy}
-                      onPress={() => {
-                        setNote('');
-                        onClose();
-                      }}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      label={t('offerCard.sendOffer')}
-                      variant="primary"
-                      size="md"
-                      fullWidth
-                      disabled={busy}
-                      loading={busy}
-                      onPress={() => {
-                        onConfirm(note);
-                        setNote('');
-                      }}
-                    />
-                  </View>
-                </Stack>
-              </Stack>
-            </ScrollView>
-          </Surface>
-        </KeyboardAvoider>
-      </View>
-    </Modal>
+      }
+    >
+      <Stack gap={1}>
+        <Text variant="title3" uiDirection>
+          {roleTitle}
+        </Text>
+        <Text variant="subhead" tone="secondary" uiDirection>
+          {projectTitle}
+        </Text>
+        <OfferPayLine pay={pay} />
+        <Text variant="footnote" tone="secondary">
+          {t('offerCard.sendOfferHint')}
+        </Text>
+      </Stack>
+      <Input
+        value={note}
+        onChangeText={setNote}
+        label={t('offerCard.noteLabel')}
+        placeholder={t('offerCard.notePlaceholder', {
+          defaultValue: 'Optional note (e.g. shoot date)',
+        })}
+        multiline
+        numberOfLines={3}
+        editable={!busy}
+      />
+    </FormSheet>
   );
 }
 

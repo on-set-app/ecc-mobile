@@ -4,16 +4,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
-import {
-  Button,
-  Stack,
-  Surface,
-  Text,
-  useConfirmSheet,
-  useToast,
-} from '@/src/design/components';
+import { useConfirmSheet, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius } from '@/src/design/tokens';
+import { color, radius } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { updateProject } from '@/src/lib/project-client';
 import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
@@ -22,35 +15,55 @@ import { uploadProjectCover } from '@/src/lib/upload-cover';
 import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
-// ProjectCoverCard — the one image a talent sees before they read anything.
+// ProjectCover — the one image a talent sees before they read anything.
 // -----------------------------------------------------------------------------
 // Editable on a DRAFT, REJECTED or live (PUBLISHED) project. The cover is
 // moderated: on a live call a swap or removal sends the whole call back to
-// review (QA 2026-11-02), so the card asks first. In review or closed it is
-// locked, and says so rather than showing a disabled button.
+// review (QA 2026-11-02), so the card asks first. In review it is locked, and
+// says so rather than showing a disabled button.
+//
+// ON-SET 2: the cover is media, so it leads the project screen with no card
+// and no "COVER IMAGE" eyebrow; Add / Replace / Remove live in the project's
+// "…" menu, never as buttons on the read view.
 // =============================================================================
 
 const COVER_ASPECT = 16 / 9;
 const PICKER_QUALITY = 0.85;
 
-export interface ProjectCoverCardProps {
-  project: ProjectView;
-  onChanged: (updated: ProjectView) => void;
+export interface ProjectCoverControls {
+  /** What to show: the optimistic pick, else the saved cover, else null. */
+  shown: string | null;
+  busy: boolean;
+  /** Whether the server lets the cover change now (DRAFT, REJECTED, live). */
+  editable: boolean;
+  /** Pick and upload a new cover (asks first on a live call). */
+  pick: () => void;
+  /** Clear the cover (asks first on a live call). */
+  remove: () => void;
 }
 
-export function ProjectCoverCard({ project, onChanged }: ProjectCoverCardProps) {
+/**
+ * The cover's state and actions. The read view shows only the image; the
+ * actions live in the project's "…" menu (ON-SET 2: no edit buttons on a
+ * read view), so the screen owns the controls and passes them to both.
+ */
+export function useProjectCover(
+  project: ProjectView | null,
+  onChanged: (updated: ProjectView) => void,
+): ProjectCoverControls {
   const { t } = useTranslation();
-  const theme = useTheme();
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   const [busy, setBusy] = useState(false);
   // Shown immediately so the producer sees their pick while the bytes move.
   const [preview, setPreview] = useState<string | null>(null);
 
-  const isLive = project.status === 'PUBLISHED';
-  const editable =
-    project.status === 'DRAFT' || project.status === 'REJECTED' || isLive;
-  const shown = preview ?? project.coverUrl;
-  const confirmSheet = useConfirmSheet();
+  // Null while the screen is still loading: nothing to show or change. The
+  // hook still runs so the screen can call it unconditionally.
+  const status = project?.status;
+  const isLive = status === 'PUBLISHED';
+  const editable = status === 'DRAFT' || status === 'REJECTED' || isLive;
+  const shown = preview ?? project?.coverUrl ?? null;
 
   /** On a live call, warn that the change sends it back to review. */
   const guard = (action: () => void) => {
@@ -69,7 +82,7 @@ export function ProjectCoverCard({ project, onChanged }: ProjectCoverCardProps) 
   };
 
   const pick = async () => {
-    if (busy) return;
+    if (busy || !project) return;
     const perms = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (perms.status !== 'granted') {
       toast.showError(t('avatar.permissionDenied'));
@@ -104,7 +117,7 @@ export function ProjectCoverCard({ project, onChanged }: ProjectCoverCardProps) 
   };
 
   const remove = async () => {
-    if (busy) return;
+    if (busy || !project) return;
     setBusy(true);
     try {
       const updated = await updateProject(project.id, { coverKey: null });
@@ -117,89 +130,53 @@ export function ProjectCoverCard({ project, onChanged }: ProjectCoverCardProps) 
     }
   };
 
-  // Nothing to show and nothing to do: a published project that never got a
-  // cover should not carry an empty frame forever.
-  if (!editable && !shown) return null;
+  return {
+    shown,
+    busy,
+    editable,
+    pick: () => guard(() => void pick()),
+    remove: () => guard(() => void remove()),
+  };
+}
 
+/** The cover as media: 16:9, no card, a spinner over it while uploading. */
+export function ProjectCover({ cover }: { cover: ProjectCoverControls }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  if (!cover.shown) return null;
   return (
-    <Surface padding={4} radiusKey="lg" variant="outlined">
-      <Stack gap={3}>
-        <Text variant="caption" tone="tertiary" weight="600" style={{ letterSpacing: 0.6 }}>
-          {t('projects.cover.label').toUpperCase()}
-        </Text>
-
+    <View
+      style={{
+        width: '100%',
+        aspectRatio: COVER_ASPECT,
+        borderRadius: radius.md,
+        overflow: 'hidden',
+        backgroundColor: theme.chip,
+      }}
+    >
+      <Image
+        source={{ uri: cover.shown }}
+        style={{ width: '100%', height: '100%' }}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        accessibilityLabel={t('projects.cover.label')}
+      />
+      {cover.busy ? (
         <View
           style={{
-            width: '100%',
-            aspectRatio: COVER_ASPECT,
-            borderRadius: radius.md,
-            overflow: 'hidden',
-            backgroundColor: theme.chip,
-            borderWidth: shown ? 0 : 1,
-            borderColor: theme.border,
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            start: 0,
+            end: 0,
             alignItems: 'center',
             justifyContent: 'center',
+            backgroundColor: color.scrim.strong,
           }}
         >
-          {shown ? (
-            <Image
-              source={{ uri: shown }}
-              style={{ width: '100%', height: '100%' }}
-              contentFit="cover"
-              cachePolicy="memory-disk"
-              accessibilityLabel={t('projects.cover.label')}
-            />
-          ) : (
-            <Text variant="caption" tone="tertiary">
-              {t('projects.cover.empty')}
-            </Text>
-          )}
-          {busy ? (
-            <View
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: 'rgba(0,0,0,0.35)',
-              }}
-            >
-              <ActivityIndicator color={theme.accent} />
-            </View>
-          ) : null}
+          <ActivityIndicator color={color.onMedia.primary} />
         </View>
-
-        {editable ? (
-          <Stack direction="row" gap={2}>
-            <View style={{ flex: 1 }}>
-              <Button
-                label={shown ? t('projects.cover.replace') : t('projects.cover.add')}
-                variant="secondary"
-                size="md"
-                fullWidth
-                disabled={busy}
-                onPress={() => guard(() => void pick())}
-              />
-            </View>
-            {shown ? (
-              <Button
-                label={t('projects.cover.remove')}
-                variant="ghost"
-                size="md"
-                disabled={busy}
-                onPress={() => guard(() => void remove())}
-              />
-            ) : null}
-          </Stack>
-        ) : (
-          <Text variant="caption" tone="tertiary">
-            {t('projects.cover.lockedHint')}
-          </Text>
-        )}
-      </Stack>
-    </Surface>
+      ) : null}
+    </View>
   );
 }

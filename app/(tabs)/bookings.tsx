@@ -3,7 +3,6 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   View,
@@ -13,17 +12,16 @@ import {
   Avatar,
   BookingStatusBadge,
   Button,
-  NotificationBell,
+  ListGroup,
+  ListRow,
   ScreenShell,
   Segment,
   Stack,
-  Surface,
-  Tag,
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { formatEgp } from '@/src/lib/pay-display';
+import { bookingDates } from '@/src/screens/booking/booking-facts';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import type { BookingView } from '@/src/shared/dto/booking';
@@ -32,7 +30,8 @@ import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
-// Producer's bookings dashboard — Sprint 6 polish.
+// Producer's bookings tab — ON-SET 2 tab root (large title, folder segment,
+// one inset grouped list).
 // -----------------------------------------------------------------------------
 // Folder-segmented list of all bookings the producer has issued across
 // every project. Tap a row → /bookings/[id] for the existing booking
@@ -58,7 +57,7 @@ export default function BookingsTab() {
     return (
       <ScreenShell>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.text.secondary} />
         </View>
       </ScreenShell>
     );
@@ -129,8 +128,8 @@ function ProducerBookingsList() {
   return (
     <ScrollView
       contentContainerStyle={{
-        paddingHorizontal: space[5],
-        paddingTop: space[5],
+        paddingHorizontal: space[4],
+        paddingTop: space[4],
         paddingBottom: space[16],
         flexGrow: 1,
       }}
@@ -138,27 +137,17 @@ function ProducerBookingsList() {
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          tintColor={theme.accent}
+          tintColor={theme.text.secondary}
         />
       }
     >
-      <Stack gap={5}>
-        <Stack gap={3}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: space[3],
-            }}
-          >
-            <Text variant="display" tone="primary" style={{ flex: 1 }}>
-              {t('bookings.tabTitle', { defaultValue: 'Bookings' })}
-            </Text>
-            <View style={{ paddingTop: space[2] }}>
-              <NotificationBell />
-            </View>
-          </View>
+      <Stack gap={6}>
+        {/* Tab root: large title, then the one control row. No bell here —
+            it lives on the Projects tab. */}
+        <Stack gap={4}>
+          <Text variant="largeTitle" accessibilityRole="header">
+            {t('bookings.tabTitle', { defaultValue: 'Bookings' })}
+          </Text>
           <Segment<BookingFolder>
             value={folder}
             onChange={setFolder}
@@ -173,64 +162,61 @@ function ProducerBookingsList() {
 
         {load.status === 'loading' ? (
           <View style={{ paddingVertical: space[10], alignItems: 'center' }}>
-            <ActivityIndicator color={theme.accent} />
+            <ActivityIndicator color={theme.text.secondary} />
           </View>
         ) : load.status === 'error' ? (
-          <Surface padding={4} radiusKey="md" variant="outlined">
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="body" tone="primary" align="center">
-                {load.message}
-              </Text>
-              <Button
-                label={t('common.retry', { defaultValue: 'Try again' })}
-                variant="secondary"
-                size="md"
-                onPress={() => {
-                  setLoad({ status: 'loading' });
-                  void refresh(folder);
-                }}
-              />
-            </Stack>
-          </Surface>
+          <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[10] }}>
+            <Text variant="callout" tone="secondary" align="center">
+              {load.message}
+            </Text>
+            <Button
+              label={t('common.retry', { defaultValue: 'Try again' })}
+              variant="secondary"
+              onPress={() => {
+                setLoad({ status: 'loading' });
+                void refresh(folder);
+              }}
+            />
+          </Stack>
         ) : load.items.length === 0 ? (
-          <Surface padding={5} radiusKey="lg" variant="outlined">
-            <Stack gap={2} style={{ alignItems: 'center' }}>
-              <Text variant="h3" tone="primary" align="center">
-                {t(`bookings.emptyForProducer.${folder}`, {
+          <Stack gap={2} style={{ alignItems: 'center', paddingVertical: space[12], paddingHorizontal: space[6] }}>
+            <Text variant="headline" align="center">
+              {t(`bookings.emptyForProducer.${folder}`, {
+                defaultValue:
+                  folder === 'active'
+                    ? 'No active bookings.'
+                    : folder === 'completed'
+                    ? 'No completed bookings yet.'
+                    : 'No cancelled or declined bookings.',
+              })}
+            </Text>
+            {folder === 'active' ? (
+              <Text variant="callout" tone="secondary" align="center">
+                {t('bookings.emptyHintProducer', {
                   defaultValue:
-                    folder === 'active'
-                      ? 'No active bookings.'
-                      : folder === 'completed'
-                      ? 'No completed bookings yet.'
-                      : 'No cancelled or declined bookings.',
+                    'Shortlist talent from your project applications to issue your first booking.',
                 })}
               </Text>
-              {folder === 'active' ? (
-                <Text variant="body" tone="secondary" align="center">
-                  {t('bookings.emptyHintProducer', {
-                    defaultValue:
-                      'Shortlist talent from your project applications to issue your first booking.',
-                  })}
-                </Text>
-              ) : null}
-            </Stack>
-          </Surface>
-        ) : (
-          <Stack gap={3}>
-            {load.items.map((booking) => (
-              <BookingRow
-                key={booking.id}
-                booking={booking}
-                lang={lang}
-                onPress={() =>
-                  router.push({
-                    pathname: '/bookings/[id]',
-                    params: { id: booking.id },
-                  } as never)
-                }
-              />
-            ))}
+            ) : null}
           </Stack>
+        ) : (
+          <ListGroup>
+            {load.items
+              .filter((booking) => booking.talent && booking.role)
+              .map((booking) => (
+                <BookingRow
+                  key={booking.id}
+                  booking={booking}
+                  lang={lang}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/bookings/[id]',
+                      params: { id: booking.id },
+                    } as never)
+                  }
+                />
+              ))}
+          </ListGroup>
         )}
       </Stack>
     </ScrollView>
@@ -238,9 +224,13 @@ function ProducerBookingsList() {
 }
 
 // =============================================================================
-// BookingRow — single booking card on the producer dashboard.
-// Shows talent + role + project context + agreed pay + status tag.
+// BookingRow — one row of the producer's bookings list: headshot leading, the
+// talent's name, then "Role · Project" and the shoot days; the status trailing
+// (status-tones: Offer sent = accent, Booked/Completed = green, Declined and
+// Cancelled neutral). The fee is on the booking itself, said once there.
 // =============================================================================
+const ROW_HEADSHOT = 48;
+
 function BookingRow({
   booking,
   lang,
@@ -253,53 +243,23 @@ function BookingRow({
   const { t } = useTranslation();
   if (!booking.talent || !booking.role) return null;
   const { talent, role } = booking;
-
-  const payLabel =
-    booking.agreedPayStatus === 'PAID' && booking.agreedPayAmountEgp !== null
-      ? formatEgp(booking.agreedPayAmountEgp, lang)
-      : t(`projects.role.payStatus.${booking.agreedPayStatus}`, {
-          defaultValue: booking.agreedPayStatus,
-        });
+  const dates = bookingDates(booking, lang, t);
+  const subtitle = [
+    `${role.title} · ${role.projectTitle}`,
+    dates,
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   return (
-    <Pressable onPress={onPress} hitSlop={4}>
-      <Surface padding={4} radiusKey="lg" variant="outlined">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <Avatar
-            photoUrl={talent.primaryPhotoUrl}
-            name={talent.displayName}
-            size={56}
-          />
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text
-              variant="caption"
-              tone="tertiary"
-              weight="600"
-              numberOfLines={1}
-              uiDirection
-              style={{ letterSpacing: 0.6 }}
-            >
-              {role.title.toUpperCase()} · {role.projectTitle}
-            </Text>
-            <Text variant="h3" tone="primary" weight="600" numberOfLines={1}>
-              {talent.displayName}
-            </Text>
-            <View
-              style={{
-                flexDirection: 'row',
-                gap: space[2],
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                marginTop: 4,
-              }}
-            >
-              <BookingStatusBadge status={booking.status} size="sm" />
-              <Tag label={payLabel} tone="accent" size="sm" />
-            </View>
-          </View>
-        </View>
-      </Surface>
-    </Pressable>
+    <ListRow
+      title={talent.displayName}
+      subtitle={subtitle}
+      onPress={onPress}
+      leading={
+        <Avatar photoUrl={talent.primaryPhotoUrl} name={talent.displayName} size={ROW_HEADSHOT} />
+      }
+      trailing={<BookingStatusBadge status={booking.status} />}
+    />
   );
 }
-
