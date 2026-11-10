@@ -33,6 +33,7 @@ import {
   IS_PUBLIC_PROFILE_WEB_LIVE,
   shareTalentProfile,
 } from '@/src/lib/share-profile';
+import { visibilityTitleKey } from '@/src/lib/profile-visibility';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { listOwnVerifications } from '@/src/lib/verification-client';
 import { signOutToWelcome } from '@/src/lib/sign-out';
@@ -204,9 +205,16 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       onCompleteProfile={() => router.push('/profile-complete' as never)}
       onTrustPress={() => router.push('/trust-checks' as never)}
       ownerSlot={
-        // Sprint 10: the talent shares their own comp card.
-        IS_PUBLIC_PROFILE_WEB_LIVE ? (
-          <ListGroup>
+        // P-10: who can see the profile, with the current choice trailing
+        // (absent on a server that does not send it yet). Sprint 10: the
+        // talent shares their own comp card once the web page is live.
+        <ListGroup>
+          <ListRow
+            title={t('visibility.rowTitle')}
+            value={profile.visibility ? t(visibilityTitleKey(profile.visibility)) : undefined}
+            onPress={() => router.push('/share-visibility' as never)}
+          />
+          {IS_PUBLIC_PROFILE_WEB_LIVE ? (
             <ListRow
               title={t('share.ownProfileCta')}
               chevron={false}
@@ -214,8 +222,8 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
               accessibilityLabel={t('share.ownProfileA11y')}
               onPress={onShare}
             />
-          </ListGroup>
-        ) : undefined
+          ) : null}
+        </ListGroup>
       }
       refreshing={refreshing}
       onRefresh={() => void onRefresh()}

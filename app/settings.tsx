@@ -21,6 +21,8 @@ import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { THEME_PREFERENCES } from '@/src/lib/theme-preference';
 import { signOutToWelcome } from '@/src/lib/sign-out';
+import { Roles } from '@/src/shared/enums';
+import { useSession } from '@/src/store/session';
 
 // =============================================================================
 // Settings screen — Sprint 10.
@@ -52,6 +54,8 @@ function SettingsScreen() {
   const confirmSheet = useConfirmSheet();
   const { preference, setPreference } = useThemePreference();
   const [deleting, setDeleting] = useState(false);
+  const session = useSession();
+  const isTalent = session.status === 'signed-in' && session.pair.user.role === Roles.TALENT;
 
   // ---------------------------------------------------------------------------
   // Language
@@ -172,6 +176,15 @@ function SettingsScreen() {
         <ListGroup header={t('settings.notifications')}>
           <ListRow title={t('settings.notificationTiers')} onPress={() => router.push('/notification-tiers')} />
         </ListGroup>
+
+        {/* Privacy (talent): who can see the profile (P-10) and the block
+            list (N-07). Producers have neither setting. */}
+        {isTalent ? (
+          <ListGroup header={t('visibility.settingsGroup')}>
+            <ListRow title={t('visibility.title')} onPress={() => router.push('/share-visibility' as never)} />
+            <ListRow title={t('blockedList.title')} onPress={() => router.push('/blocked-accounts' as never)} />
+          </ListGroup>
+        ) : null}
 
         {/* Legal — the documents the user agreed to at signup. */}
         <ListGroup header={t('settings.legal')}>

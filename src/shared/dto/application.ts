@@ -148,3 +148,37 @@ export const ApplicationListResult = z.object({
   nextCursor: z.string().nullable(),
 });
 export type ApplicationListResult = z.infer<typeof ApplicationListResult>;
+
+// =============================================================================
+// Bulk "Not this time" (ON-SET 2, R-17) — mirrored from the backend.
+// -----------------------------------------------------------------------------
+// `POST /v1/applications/reject`. All-or-nothing on ownership (404, nothing
+// written); final-state ids come back SKIPPED. Servers before 2026-11-10 do
+// not have the route: see src/lib/bulk-reject.ts for the fallback.
+// =============================================================================
+
+/** Most applications one bulk request may touch (after de-duplication). */
+export const MAX_BULK_REJECT = 50;
+
+export const BulkRejectApplicationsInput = z.object({
+  applicationIds: z.array(z.string().trim().min(1)).min(1).max(MAX_BULK_REJECT),
+});
+export type BulkRejectApplicationsInput = z.infer<typeof BulkRejectApplicationsInput>;
+
+export const BULK_REJECT_OUTCOMES = {
+  REJECTED: 'REJECTED',
+  SKIPPED: 'SKIPPED',
+} as const satisfies Record<string, string>;
+export type BulkRejectOutcome = (typeof BULK_REJECT_OUTCOMES)[keyof typeof BULK_REJECT_OUTCOMES];
+
+export const BulkRejectItemResult = z.object({
+  applicationId: z.string(),
+  outcome: z.enum([BULK_REJECT_OUTCOMES.REJECTED, BULK_REJECT_OUTCOMES.SKIPPED]),
+  status: z.enum(ApplicationStatusValues),
+});
+export type BulkRejectItemResult = z.infer<typeof BulkRejectItemResult>;
+
+export const BulkRejectApplicationsResult = z.object({
+  results: z.array(BulkRejectItemResult),
+});
+export type BulkRejectApplicationsResult = z.infer<typeof BulkRejectApplicationsResult>;

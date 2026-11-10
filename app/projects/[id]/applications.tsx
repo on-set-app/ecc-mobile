@@ -1,12 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import {
   Avatar,
   Button,
+  HeaderTextButton,
   ListGroup,
   NativeHeader,
   Segment,
@@ -17,6 +19,7 @@ import {
   useToast,
   type TagTone,
 } from '@/src/design/components';
+import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
@@ -26,8 +29,10 @@ import { withProducerRoute } from '@/src/lib/route-guard';
 import {
   listProjectApplications,
   rejectApplication,
+  rejectApplications,
   shortlistApplication,
 } from '@/src/lib/application-client';
+import { canCompare, isRejectable, serializeCompareIds } from '@/src/lib/applicant-compare';
 import {
   applicantRoleHint,
   projectAcceptsCastingActions,
@@ -56,6 +61,11 @@ import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 // stage segment, then an inset list of applicants. Tap a row to open the
 // applicant; long press (or a VoiceOver action) triages a SUBMITTED row
 // without leaving the list.
+//
+// Select mode (R-11 edit mode, from "…"): the title becomes the count, Done
+// replaces "…", rows take a checkmark, and a bottom toolbar offers plain
+// text actions: Compare (2–4 of one role, R-13) and Not this time (bulk,
+// confirmed in a sheet, R-17).
 // =============================================================================
 
 type Load =
@@ -67,6 +77,9 @@ type Load =
 const STAGE_OPTIONS: ApplicationFolder[] = ['to_review', 'shortlist', 'booked'];
 const AVATAR_SIZE = 52;
 const ROW_MIN_HEIGHT = 72;
+const CHECK_SIZE = 24;
+/** Scroll clearance for the Select-mode toolbar (48 action + 2×8 + hairline). */
+const TOOLBAR_CLEARANCE = 72;
 
 /** Server caps this at 50; 20 is a screenful with room to page. */
 const PAGE_SIZE = 20;
@@ -101,6 +114,21 @@ function ProjectApplicationsScreen() {
   // shortlists). Null while loading or on failure: rows simply go without.
   const [project, setProject] = useState<ProjectView | null>(null);
   const confirmSheet = useConfirmSheet();
+  const insets = useSafeAreaInsets();
+  // R-11 Select mode. Ids, not rows: the list refetches on every focus.
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  // A different folder or role is a different list: what was ticked in the
+  // old one is not on screen any more, so it must not stay selected.
+  // Adjust-on-change, not an effect, so no render shows the stale ticks.
+  const selectionScope = `${folder}|${roleId ?? ''}`;
+  const [selectionScopeSeen, setSelectionScopeSeen] = useState(selectionScope);
+  if (selectionScopeSeen !== selectionScope) {
+    setSelectionScopeSeen(selectionScope);
+    setSelected([]);
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -336,6 +364,18 @@ function ProjectApplicationsScreen() {
         sort === 'TRUST' ? 'applications.sort.trustFooter' : 'applications.sort.newestFooter',
       ),
       actions: [
+        ...(load.status === 'ready' && load.items.length > 0
+          ? [
+              {
+                label: t('applications.producer.select.cta'),
+                variant: 'secondary' as const,
+                onPress: () => {
+                  setSelected([]);
+                  setSelectMode(true);
+                },
+              },
+            ]
+          : []),
         {
           label:
             sort === 'TRUST'
@@ -383,37 +423,138 @@ function ProjectApplicationsScreen() {
     });
   };
 
+  // ---------------------------------------------------------------------------
+  // Select mode (R-11 toolbar, R-13 Compare, R-17 bulk Not this time)
+  // ---------------------------------------------------------------------------
+  const items = load.status === 'ready' ? load.items : [];
+  const selectedApps = items.filter((app) => selected.includes(app.id));
+  // Only live applications can be told "Not this time"; the rest are skipped
+  // by the server, so the count in the sheet is the people who will hear.
+  const rejectableIds = selectedApps
+    .filter((app) => isRejectable(app.status))
+    .map((app) => app.id);
+  const compareEnabled = canCompare(selectedApps);
+
+  const exitSelect = () => {
+    setSelectMode(false);
+    setSelected([]);
+  };
+  const toggleSelected = (appId: string) =>
+    setSelected((prev) =>
+      prev.includes(appId) ? prev.filter((x) => x !== appId) : [...prev, appId],
+    );
+
+  const openCompare = () => {
+    if (!id || !compareEnabled) return;
+    router.push({
+      pathname: '/projects/[id]/compare',
+      params: {
+        id,
+        roleId: selectedApps[0].roleId,
+        ids: serializeCompareIds(selectedApps.map((app) => app.id)),
+      },
+    } as never);
+  };
+
+  const doBulkReject = async (ids: readonly string[]) => {
+    if (bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const summary = await rejectApplications(ids);
+      if (summary.rejected > 0) {
+        toast.showInfo(
+          t('applications.producer.select.bulkDone', { count: summary.rejected }),
+        );
+      }
+      if (summary.failed > 0) {
+        toast.showServerError(
+          t('applications.producer.select.bulkFailed', { count: summary.failed }),
+        );
+      }
+      exitSelect();
+      await Promise.all([refresh(folder, sort), refreshCounts()]);
+    } catch (err) {
+      // The server refused the whole batch; nothing changed.
+      toast.showServerError(
+        apiErrorCopy(err, t, {
+          fallbackKey: 'applications.errors.rejectFailed',
+          audience: API_ERROR_AUDIENCES.PRODUCER,
+        }),
+      );
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  // R-17: the one destructive bulk action confirms, saying how many people
+  // will be told and that the message is kind and final.
+  const openBulkReject = () => {
+    const ids = rejectableIds;
+    if (ids.length === 0 || bulkBusy) return;
+    confirmSheet.show({
+      title: t('applications.producer.select.bulkTitle'),
+      message: t('applications.producer.select.bulkBody', { count: ids.length }),
+      actions: [
+        {
+          label: t('applications.producer.select.bulkCta', { count: ids.length }),
+          variant: 'destructive',
+          onPress: () => void doBulkReject(ids),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
+  const selectTitle =
+    selected.length > 0
+      ? t('applications.producer.select.titleCount', { count: selected.length })
+      : t('applications.producer.select.titleNone');
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {/* Select mode: the count as the title, Done in place of "…". */}
       <NativeHeader
-        title={screenTitle}
+        title={selectMode ? selectTitle : screenTitle}
         titleView={
-          canSwitchRole
+          !selectMode && canSwitchRole
             ? () => <RoleTitleButton title={screenTitle} onPress={openRoleMenu} />
             : undefined
         }
-        right={() => (
-          <Pressable
-            onPress={openMoreMenu}
-            accessibilityRole="button"
-            accessibilityLabel={t('applications.producer.moreA11y')}
-            style={{
-              minWidth: MIN_TOUCH_TARGET,
-              minHeight: MIN_TOUCH_TARGET,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <MoreIcon color={theme.text.primary} size={22} />
-          </Pressable>
-        )}
+        rightAction={
+          selectMode
+            ? {
+                label: t('applications.producer.select.done'),
+                onPress: exitSelect,
+                emphasized: true,
+              }
+            : undefined
+        }
+        right={
+          selectMode
+            ? undefined
+            : () => (
+                <Pressable
+                  onPress={openMoreMenu}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('applications.producer.moreA11y')}
+                  style={{
+                    minWidth: MIN_TOUCH_TARGET,
+                    minHeight: MIN_TOUCH_TARGET,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <MoreIcon color={theme.text.primary} size={22} />
+                </Pressable>
+              )
+        }
       />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[3],
-          paddingBottom: space[16],
+          paddingBottom: selectMode ? TOOLBAR_CLEARANCE + insets.bottom : space[16],
           gap: space[4],
         }}
       >
@@ -460,8 +601,13 @@ function ProjectApplicationsScreen() {
                   busy={busyId === app.id}
                   roleHint={roleHintFor(app, rolesById)}
                   showRoleTitle={showRoleTitle}
+                  selection={
+                    selectMode
+                      ? { selected: selected.includes(app.id), onToggle: () => toggleSelected(app.id) }
+                      : undefined
+                  }
                   onTriage={
-                    app.status === 'SUBMITTED' && castingOpen && !busyId
+                    !selectMode && app.status === 'SUBMITTED' && castingOpen && !busyId
                       ? () => openRowActions(app)
                       : undefined
                   }
@@ -496,6 +642,75 @@ function ProjectApplicationsScreen() {
           </Stack>
         )}
       </ScrollView>
+
+      {selectMode ? (
+        <SelectToolbar
+          bottomInset={insets.bottom}
+          busy={bulkBusy}
+          compareEnabled={compareEnabled}
+          rejectEnabled={rejectableIds.length > 0}
+          onCompare={openCompare}
+          onReject={openBulkReject}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+// =============================================================================
+// SelectToolbar — the edit-mode toolbar (HIG): plain text actions, no amber.
+// Compare leads; the destructive Not this time sits at the trailing end.
+// =============================================================================
+function SelectToolbar({
+  bottomInset,
+  busy,
+  compareEnabled,
+  rejectEnabled,
+  onCompare,
+  onReject,
+}: {
+  bottomInset: number;
+  busy: boolean;
+  compareEnabled: boolean;
+  rejectEnabled: boolean;
+  onCompare: () => void;
+  onReject: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: space[3],
+        paddingTop: space[2],
+        paddingBottom: bottomInset + space[2],
+        backgroundColor: theme.bg,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: theme.border,
+      }}
+    >
+      <HeaderTextButton
+        label={t('applications.producer.select.compareCta')}
+        onPress={onCompare}
+        disabled={!compareEnabled || busy}
+      />
+      {busy ? (
+        <ActivityIndicator color={theme.text.secondary} />
+      ) : (
+        <HeaderTextButton
+          label={t('applications.rejectCta')}
+          onPress={onReject}
+          disabled={!rejectEnabled}
+          tone="danger"
+        />
+      )}
     </View>
   );
 }
@@ -548,6 +763,7 @@ function ApplicantRow({
   busy,
   roleHint,
   showRoleTitle,
+  selection,
   onTriage,
   onShortlist,
   onReject,
@@ -558,6 +774,8 @@ function ApplicantRow({
   busy: boolean;
   roleHint: ApplicantRoleHint | null;
   showRoleTitle: boolean;
+  /** Present in Select mode: the row toggles instead of opening. */
+  selection?: { selected: boolean; onToggle: () => void };
   /** Present only while the row can be triaged (SUBMITTED, casting open). */
   onTriage?: () => void;
   onShortlist: () => void;
@@ -604,14 +822,74 @@ function ApplicantRow({
           ? { label: t('applications.trust.hasTape'), tone: 'neutral' }
           : null;
 
+  const label = [talent.displayName, talent.verifiedAt ? t('applications.trust.verified') : null, ...warnings, meta, status?.label]
+    .filter(Boolean)
+    .join(', ');
+
+  if (selection) {
+    return (
+      <Pressable
+        onPress={selection.onToggle}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: selection.selected }}
+        accessibilityLabel={label}
+        accessibilityHint={t('applications.producer.select.rowA11y', {
+          name: isolate(talent.displayName),
+        })}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          minHeight: ROW_MIN_HEIGHT,
+          paddingHorizontal: space[4],
+          paddingVertical: space[3],
+          backgroundColor: pressed ? theme.pressedFill : 'transparent',
+        })}
+      >
+        <View
+          style={{
+            width: CHECK_SIZE,
+            height: CHECK_SIZE,
+            borderRadius: CHECK_SIZE / 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+            // Ink does the selecting (DESIGN.md), never amber.
+            backgroundColor: selection.selected ? theme.text.primary : 'transparent',
+            borderWidth: selection.selected ? 0 : 1.5,
+            borderColor: theme.borderControl,
+          }}
+        >
+          {selection.selected ? <CheckGlyph size={15} color={theme.bg} /> : null}
+        </View>
+        <Avatar photoUrl={talent.primaryPhotoUrl} name={talent.displayName} size={AVATAR_SIZE} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+            <Text variant="rowTitle" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {talent.displayName}
+            </Text>
+            {talent.verifiedAt ? <VerifiedCheck size={15} /> : null}
+          </View>
+          <Text variant="subhead" tone="secondary" numberOfLines={1}>
+            {warnings.length > 0 ? (
+              <Text variant="subhead" tone="danger">
+                {warnings.join(' · ')}
+                {meta ? ' · ' : ''}
+              </Text>
+            ) : null}
+            {meta}
+          </Text>
+        </View>
+        {status ? <Tag label={status.label} tone={status.tone} /> : null}
+      </Pressable>
+    );
+  }
+
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onTriage}
       accessibilityRole="button"
-      accessibilityLabel={[talent.displayName, talent.verifiedAt ? t('applications.trust.verified') : null, ...warnings, meta, status?.label]
-        .filter(Boolean)
-        .join(', ')}
+      accessibilityLabel={label}
       accessibilityActions={
         onTriage
           ? [

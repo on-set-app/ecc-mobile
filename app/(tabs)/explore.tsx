@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   FlatList,
   type ListRenderItemInfo,
-  Pressable,
   RefreshControl,
   ScrollView,
   TextInput,
@@ -42,8 +41,8 @@ import type { DiscoverSort } from '@/src/shared/enums';
 // Talent Roles tab (ON-SET Phase 7, restyled for ON-SET 2 / T-02).
 // -----------------------------------------------------------------------------
 // Role-fit ranking with a Best match / Newest order, free-text search, a
-// filter sheet, bookmark toggles, and the saved list behind the bookmark in
-// the title row. No bell here: it lives on Today only.
+// filter sheet and bookmark toggles. The bookmark in the title row opens
+// Saved (app/saved.tsx, T-04). No bell here: it lives on Today only.
 //
 // The route file is still `explore.tsx` on purpose. Persisted
 // `Notification.actionRoute` values point at /(tabs)/explore, and renaming
@@ -66,8 +65,6 @@ const SEARCH_DEBOUNCE_MS = 400;
 /** The server rejects anything shorter, so don't spend a request on it. */
 const SEARCH_MIN_LENGTH = 2;
 
-type Tab = 'open' | 'drafts';
-
 type Load =
   | { status: 'idle' }
   | { status: 'loading' }
@@ -88,7 +85,6 @@ function SearchScreen() {
 
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
 
-  const [tab, setTab] = useState<Tab>('open');
   const [sort, setSort] = useState<DiscoverSort>('MATCH');
   const [queryText, setQueryText] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
@@ -107,9 +103,8 @@ function SearchScreen() {
    * changes to trigger the fetch.
    */
   const [reloadKey, setReloadKey] = useState(0);
-  // Drafts badge. Seeded from the drafts read's `total`, then kept in step
-  // locally as bookmarks toggle — a badge that only updates when you open
-  // the tab it describes is worse than no badge.
+  // Saved count for the bookmark's label. Read on focus (Saved can change it),
+  // then kept in step locally as bookmarks toggle.
   const [savedCount, setSavedCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -128,19 +123,15 @@ function SearchScreen() {
   const filterCount = Object.values(filters).filter((v) => v !== undefined).length;
 
   const fetchPage = useCallback(
-    (cursor?: string) => {
-      if (tab === 'drafts') {
-        return listSavedRoles({ limit: PAGE_SIZE, cursor });
-      }
-      return listOpenRoles({
+    (cursor?: string) =>
+      listOpenRoles({
         limit: PAGE_SIZE,
         cursor,
         sort,
         ...(appliedQuery.length >= SEARCH_MIN_LENGTH ? { q: appliedQuery } : {}),
         ...filters,
-      });
-    },
-    [tab, sort, appliedQuery, filters],
+      }),
+    [sort, appliedQuery, filters],
   );
 
   const refresh = useCallback(async () => {
@@ -154,8 +145,6 @@ function SearchScreen() {
         nextCursor: result.nextCursor,
         truncated: result.truncated,
       });
-      // `total` is non-null only on the drafts read — see the DTO.
-      if (result.total !== null) setSavedCount(result.total);
       hasLoadedRef.current = true;
     } catch (err) {
       if (seq !== requestSeq.current) return;
@@ -236,24 +225,15 @@ function SearchScreen() {
     setReloadKey((k) => k + 1);
   }, []);
 
-  // Deep-link into a segment: `/(tabs)/explore?tab=drafts` from the Hub's
-  // Drafts counter.
-  //
-  // Applied on focus and then cleared: a tab screen stays mounted, and a param
-  // left in place would drag the user back to Drafts every time they returned
-  // to Search, overriding the segment they picked by hand.
-  //
-  // `restart()` is not optional here. Switching the segment by hand does
-  // setTab + restart together; setting the tab alone would show the Drafts
-  // segment over the open-roles list, because the focus refresh above closes
-  // over the tab value from before this update.
+  // Old deep link `/(tabs)/explore?tab=drafts`: saved roles are their own
+  // screen now (T-04). Cleared after use, or every return to this tab would
+  // push Saved again.
   useFocusEffect(
     useCallback(() => {
-      if (tabParam !== 'drafts' && tabParam !== 'open') return;
-      setTab(tabParam);
+      if (tabParam !== 'drafts') return;
       router.setParams({ tab: '' });
-      restart();
-    }, [tabParam, router, restart]),
+      router.push('/saved' as never);
+    }, [tabParam, router]),
   );
 
   const onChangeQuery = useCallback(
@@ -274,26 +254,23 @@ function SearchScreen() {
   );
 
   /**
-   * Seed the Drafts badge once per session.
-   *
-   * Without this the badge only appears after you have already opened
-   * Drafts — which defeats the point of a badge whose whole job is to pull
-   * you in there. One `limit=1` request buys the count; every later change
-   * is tracked locally by the bookmark toggle.
+   * The saved count, read on every focus: one `limit=1` request buys it, and
+   * coming back from Saved may have changed it.
    */
-  useEffect(() => {
-    if (savedCount !== null) return;
-    let cancelled = false;
-    void listSavedRoles({ limit: 1 })
-      .then((r) => {
-        if (!cancelled && r.total !== null) setSavedCount(r.total);
-      })
-      // A badge is not worth an error state. Staying null hides it.
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [savedCount]);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void listSavedRoles({ limit: 1 })
+        .then((r) => {
+          if (!cancelled && r.total !== null) setSavedCount(r.total);
+        })
+        // A count is not worth an error state. Staying null drops it.
+        .catch(() => undefined);
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   // A pending debounce must not fire into an unmounted screen.
   useEffect(
@@ -307,26 +284,14 @@ function SearchScreen() {
    * Optimistic bookmark toggle. The list repaints before the request lands
    * — a bookmark that waits on a round-trip feels broken — and reverts with
    * a toast if the server disagrees.
-   *
-   * Q2.7 (T-33): on the Drafts tab an unsave REMOVES the card instead of
-   * flipping its bookmark. The Drafts tab is the list of saved roles, so a
-   * card that stays put under a decremented badge reads as a failed tap.
-   * The row is put back at the index it came from if the server refuses —
-   * appending it would silently reorder the list.
    */
   const onToggleSave = useCallback(
     async (role: DiscoverRoleView) => {
       const next = !role.savedByMe;
-      const removeFromList = !next && tab === 'drafts';
-      let removedAt = -1;
 
       setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? 1 : -1))));
       setLoad((prev) => {
         if (prev.status !== 'ready') return prev;
-        if (removeFromList) {
-          removedAt = prev.items.findIndex((i) => i.id === role.id);
-          return { ...prev, items: prev.items.filter((i) => i.id !== role.id) };
-        }
         return {
           ...prev,
           items: prev.items.map((i) =>
@@ -337,17 +302,10 @@ function SearchScreen() {
 
       try {
         await (next ? saveRole(role.id) : unsaveRole(role.id));
-        if (removeFromList) toast.showSuccess(t('search.saved.removed'));
       } catch (err) {
         setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? -1 : 1))));
         setLoad((prev) => {
           if (prev.status !== 'ready') return prev;
-          if (removeFromList) {
-            if (prev.items.some((i) => i.id === role.id)) return prev;
-            const items = [...prev.items];
-            items.splice(removedAt < 0 ? items.length : removedAt, 0, role);
-            return { ...prev, items };
-          }
           return {
             ...prev,
             items: prev.items.map((i) =>
@@ -360,7 +318,7 @@ function SearchScreen() {
         );
       }
     },
-    [tab, toast, t],
+    [toast, t],
   );
 
   const renderRow = useCallback(
@@ -397,107 +355,80 @@ function SearchScreen() {
     () => (
       <Stack gap={3} style={{ marginBottom: space[4] }}>
         {/* Tab root: large title, bar item trailing on the same row. The
-            bookmark switches the list to the roles you saved (T-02). */}
+            bookmark opens the roles you saved (T-04). */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
             {t('search.title')}
           </Text>
           <BookmarkButton
-            saved={tab === 'drafts'}
+            saved={false}
             label={
               savedCount !== null && savedCount > 0
                 ? `${t('search.tabs.drafts')}, ${savedCount}`
                 : t('search.tabs.drafts')
             }
-            onPress={() => {
-              setTab(tab === 'drafts' ? 'open' : 'drafts');
-              restart();
-            }}
+            onPress={() => router.push('/saved' as never)}
           />
         </View>
 
-        {tab === 'drafts' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-            <Text variant="headline" style={{ flex: 1 }}>
-              {savedCount !== null && savedCount > 0
-                ? t('search.savedTitleCount', { count: savedCount })
-                : t('search.tabs.drafts')}
-            </Text>
-            <Pressable
-              onPress={() => {
-                setTab('open');
-                restart();
-              }}
-              accessibilityRole="button"
-              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-            >
-              <Text variant="label" tone="accent">
-                {t('search.allRoles')}
-              </Text>
-            </Pressable>
-          </View>
-        ) : (
-          <>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space[2],
-                backgroundColor: theme.chip,
-                borderRadius: radius.md,
-                paddingHorizontal: space[3],
-                minHeight: MIN_TOUCH_TARGET,
-              }}
-            >
-              <IconSymbol name="magnifyingglass" size={17} color={theme.text.tertiary} />
-              <TextInput
-                value={queryText}
-                onChangeText={onChangeQuery}
-                placeholder={t('search.placeholder')}
-                placeholderTextColor={theme.text.tertiary}
-                returnKeyType="search"
-                autoCorrect={false}
-                style={{
-                  flex: 1,
-                  minHeight: MIN_TOUCH_TARGET,
-                  color: theme.text.primary,
-                  fontFamily: fontFamilyFor(lang),
-                  fontSize: typography.scale.callout.size,
-                  textAlign: lang === 'ar' ? 'right' : 'left',
-                  paddingVertical: 0,
-                }}
-                accessibilityLabel={t('search.placeholder')}
-              />
-            </View>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space[2],
+            backgroundColor: theme.chip,
+            borderRadius: radius.md,
+            paddingHorizontal: space[3],
+            minHeight: MIN_TOUCH_TARGET,
+          }}
+        >
+          <IconSymbol name="magnifyingglass" size={17} color={theme.text.tertiary} />
+          <TextInput
+            value={queryText}
+            onChangeText={onChangeQuery}
+            placeholder={t('search.placeholder')}
+            placeholderTextColor={theme.text.tertiary}
+            returnKeyType="search"
+            autoCorrect={false}
+            style={{
+              flex: 1,
+              minHeight: MIN_TOUCH_TARGET,
+              color: theme.text.primary,
+              fontFamily: fontFamilyFor(lang),
+              fontSize: typography.scale.callout.size,
+              textAlign: lang === 'ar' ? 'right' : 'left',
+              paddingVertical: 0,
+            }}
+            accessibilityLabel={t('search.placeholder')}
+          />
+        </View>
 
-            {/* One control row: the filter sheet, then the two orders. */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ marginHorizontal: -space[4] }}
-              contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
-            >
-              <Chip
-                label={
-                  filterCount > 0
-                    ? t('search.filters.titleCount', { count: filterCount })
-                    : t('search.filters.title')
-                }
-                selected={filterCount > 0}
-                size="sm"
-                onPress={() => setFiltersOpen(true)}
-                accessibilityLabel={t('search.filters.title')}
-              />
-              {sortChip('MATCH', t('search.sort.match'))}
-              {sortChip('NEWEST', t('search.sort.newest'))}
-            </ScrollView>
-          </>
-        )}
+        {/* One control row: the filter sheet, then the two orders. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -space[4] }}
+          contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
+        >
+          <Chip
+            label={
+              filterCount > 0
+                ? t('search.filters.titleCount', { count: filterCount })
+                : t('search.filters.title')
+            }
+            selected={filterCount > 0}
+            size="sm"
+            onPress={() => setFiltersOpen(true)}
+            accessibilityLabel={t('search.filters.title')}
+          />
+          {sortChip('MATCH', t('search.sort.match'))}
+          {sortChip('NEWEST', t('search.sort.newest'))}
+        </ScrollView>
       </Stack>
     ),
     // sortChip closes over sort/restart, both listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, tab, sort, queryText, filterCount, theme, restart, savedCount, onChangeQuery, lang],
+    [t, sort, queryText, filterCount, theme, restart, router, savedCount, onChangeQuery, lang],
   );
 
   if (load.status === 'loading' || load.status === 'idle') {
@@ -544,7 +475,7 @@ function SearchScreen() {
   }
 
   const isFiltered =
-    tab === 'open' && (filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH);
+    filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH;
 
   return (
     <ScreenShell>
@@ -576,22 +507,18 @@ function SearchScreen() {
           <View style={{ paddingVertical: space[8], paddingHorizontal: space[4] }}>
             <Stack gap={3} style={{ alignItems: 'center' }}>
               <Text variant="title3" tone="primary" align="center">
-                {tab === 'drafts'
-                  ? t('search.emptyDrafts')
-                  : isFiltered && filterCount === 0
-                    ? t('search.emptyQuery', { query: isolate(appliedQuery) })
-                    : isFiltered
-                      ? t('search.emptyFiltered')
-                      : t('explore.empty')}
+                {isFiltered && filterCount === 0
+                  ? t('search.emptyQuery', { query: isolate(appliedQuery) })
+                  : isFiltered
+                    ? t('search.emptyFiltered')
+                    : t('explore.empty')}
               </Text>
               <Text variant="callout" tone="secondary" align="center">
-                {tab === 'drafts'
-                  ? t('search.emptyDraftsHint')
-                  : isFiltered && filterCount === 0
-                    ? t('search.emptyQueryHint')
-                    : isFiltered
-                      ? t('search.emptyFilteredHint')
-                      : t('explore.emptyHint')}
+                {isFiltered && filterCount === 0
+                  ? t('search.emptyQueryHint')
+                  : isFiltered
+                    ? t('search.emptyFilteredHint')
+                    : t('explore.emptyHint')}
               </Text>
               {isFiltered ? (
                 <Button
