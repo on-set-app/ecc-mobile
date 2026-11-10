@@ -14,7 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { space } from '../tokens';
-import { Toast, type ToastSeverity } from './Toast';
+import { UNDO_WINDOW_MS } from '../../lib/deferred-commit';
+import { Toast, type ToastAction, type ToastSeverity } from './Toast';
 
 // =============================================================================
 // ToastProvider — global queue + bottom-anchored portal.
@@ -24,6 +25,7 @@ import { Toast, type ToastSeverity } from './Toast';
 //   showWarning(message, options?)     → 4500ms
 //   showInfo(message, options?)        → 4000ms
 //   showSuccess(message, options?)     → 4000ms
+//   options.action { label, onPress }  → trailing text action (Undo), 6000ms
 //   showErrors(messages: string[])     → fans out into N toasts (max 5),
 //                                        the 5th becomes "+ N more" if overflow
 //   showServerError(message)           → persistent (no auto-dismiss)
@@ -50,6 +52,8 @@ const DEFAULT_DURATIONS: Record<ToastSeverity, number> = {
   success: 4000,
 };
 const DEDUP_WINDOW_MS = 500;
+/** A toast with an action (Undo) stays long enough to reach for it. */
+export const TOAST_ACTION_DURATION_MS = UNDO_WINDOW_MS;
 
 // Severities cleared when the route changes. An error or a warning describes
 // the state of the screen that raised it — a producer who fails validation in
@@ -65,12 +69,15 @@ interface ToastInstance {
   severity: ToastSeverity;
   durationMs: number; // 0 = persistent
   createdAt: number;
+  action?: ToastAction;
 }
 
 export interface ShowOptions {
   durationMs?: number;
   /** Stable id for de-duplication. Two showError calls with the same id within 500ms collapse into one. */
   id?: string;
+  /** Trailing text action, e.g. Undo. Raises the default duration to TOAST_ACTION_DURATION_MS. */
+  action?: ToastAction;
 }
 
 export interface ToastApi {
@@ -198,7 +205,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (message: string, severity: ToastSeverity, options: ShowOptions = {}): string => {
       const now = Date.now();
       const id = options.id ?? `toast-${++idCounterRef.current}`;
-      const duration = options.durationMs ?? DEFAULT_DURATIONS[severity];
+      const duration =
+        options.durationMs ??
+        (options.action ? TOAST_ACTION_DURATION_MS : DEFAULT_DURATIONS[severity]);
 
       // De-dup: if a toast with the same id was shown within 500ms, reset its
       // timer rather than spawning a duplicate (prevents N keystrokes triggering
@@ -218,7 +227,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       commitQueue((prev) => {
         const filtered = prev.filter((toast) => toast.id !== id);
         // Newest unshifted to index 0 — top of the visual stack.
-        const next = [{ id, message, severity, durationMs: duration, createdAt: now }, ...filtered];
+        const next = [
+          { id, message, severity, durationMs: duration, createdAt: now, action: options.action },
+          ...filtered,
+        ];
         // Evict oldest beyond QUEUE_CAP.
         if (next.length > QUEUE_CAP) {
           const evicted = next.slice(QUEUE_CAP);
@@ -301,6 +313,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   message={toast.message}
                   severity={toast.severity}
                   stackIndex={stackIdx}
+                  action={toast.action}
                   onDismiss={() => dismiss(toast.id)}
                 />
               );

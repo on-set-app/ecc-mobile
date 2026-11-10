@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -22,11 +23,13 @@ import { Text } from './Text';
 
 interface SheetHeaderProps {
   title: string;
+  /** A small drawn glyph before the title (R-16's lock). Decorative: give it no label. */
+  titleIcon?: ReactNode;
   leftAction?: HeaderAction;
   rightAction?: HeaderAction;
 }
 
-export function SheetHeader({ title, leftAction, rightAction }: SheetHeaderProps) {
+export function SheetHeader({ title, titleIcon, leftAction, rightAction }: SheetHeaderProps) {
   const { i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   return (
@@ -44,9 +47,26 @@ export function SheetHeader({ title, leftAction, rightAction }: SheetHeaderProps
         <View style={{ flex: 1, alignItems: 'flex-start' }}>
           {leftAction ? <HeaderTextButton {...leftAction} /> : null}
         </View>
-        <Text variant="headline" align="center" numberOfLines={1} accessibilityRole="header">
-          {title}
-        </Text>
+        {titleIcon ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], flexShrink: 1 }}>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {titleIcon}
+            </View>
+            <Text
+              variant="headline"
+              align="center"
+              numberOfLines={1}
+              accessibilityRole="header"
+              style={{ flexShrink: 1 }}
+            >
+              {title}
+            </Text>
+          </View>
+        ) : (
+          <Text variant="headline" align="center" numberOfLines={1} accessibilityRole="header">
+            {title}
+          </Text>
+        )}
         <View style={{ flex: 1, alignItems: 'flex-end' }}>
           {rightAction ? <HeaderTextButton {...rightAction} /> : null}
         </View>

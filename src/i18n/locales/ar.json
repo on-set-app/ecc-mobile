@@ -43,7 +43,8 @@
     "errorGeneric": "حصل خطأ ما.",
     "delete": "حذف",
     "loading": "بنحمّل…",
-    "currencyEgp": "ج.م"
+    "currencyEgp": "ج.م",
+    "undo": "تراجع"
   },
   "validation": {
     "generic": {
@@ -1634,6 +1635,35 @@
       }
     }
   },
+  "applicantNotes": {
+    "title": "ملاحظات · {{name}}",
+    "titleNoName": "ملاحظات",
+    "privateLabel": "خاصة",
+    "fieldLabel": "ملاحظة جديدة",
+    "placeholder": "إيه اللي لفت نظرك؟",
+    "helper": "الملاحظات دي ليك انت بس. الموهبة عمرها ما هتشوفها.",
+    "add": "ضيف",
+    "added": "الملاحظة اتضافت",
+    "deleted": "الملاحظة اتمسحت",
+    "deleteLabel": "امسح الملاحظة",
+    "rowTitle": "ملاحظات خاصة",
+    "addPrompt": "ضيف ملاحظة",
+    "count_zero": "مفيش ملاحظات",
+    "count_one": "ملاحظة واحدة",
+    "count_two": "ملاحظتين",
+    "count_few": "{{count}} ملاحظات",
+    "count_many": "{{count}} ملاحظة",
+    "count_other": "{{count}} ملاحظة",
+    "justNow": "دلوقتي",
+    "yesterdayAt": "امبارح، {{time}}",
+    "dayAt": "{{day}}، {{time}}",
+    "errors": {
+      "load": "معرفناش نجيب ملاحظاتك. جرّب تاني.",
+      "save": "معرفناش نحفظ الملاحظة. جرّب تاني.",
+      "delete": "معرفناش نمسح الملاحظة، فرجعت للقايمة تاني.",
+      "limit": "المتقدّم ده وصل لأقصى عدد ملاحظات. امسح واحدة عشان تضيف غيرها."
+    }
+  },
   "bookings": {
     "tabTitle": "الحجوزات",
     "folder": {
@@ -2648,6 +2678,60 @@
     "removedMany_other": "شلنا {{count}} دور",
     "undo": "تراجع",
     "browse": "اتفرج على الأدوار"
+  },
+  "savedSearches": {
+    "segRoles": "الأدوار",
+    "segSearches": "عمليات البحث",
+    "allRoles": "كل الأدوار",
+    "saveSearch": "احفظ البحث",
+    "saveSearchA11y": "احفظ البحث ده عشان توصلك تنبيهات",
+    "frequency": {
+      "instantRow": "تنبيه فوري",
+      "dailyRow": "ملخص يومي",
+      "offRow": "التنبيهات مقفولة",
+      "instant": "فوراً",
+      "instantHint": "أول ما دور يتنشر",
+      "daily": "ملخص يومي",
+      "dailyHint": "رسالة واحدة الساعة ٩ الصبح",
+      "off": "إيقاف"
+    },
+    "newCount_zero": "{{count}} جديد",
+    "newCount_one": "{{count}} جديد",
+    "newCount_two": "{{count}} جداد",
+    "newCount_few": "{{count}} جداد",
+    "newCount_many": "{{count}} جديد",
+    "newCount_other": "{{count}} جديد",
+    "optionsA11y": "خيارات البحث",
+    "menuEdit": "عدّل التنبيه",
+    "menuDelete": "امسح البحث",
+    "deleted": "اتمسح البحث",
+    "showing": "بنعرض: {{name}}",
+    "emptyTitle": "مفيش بحث محفوظ",
+    "emptyBody": "احفظ بحث عشان توصلك تنبيهات بالأدوار الجديدة.",
+    "emptyAction": "دوّر على أدوار",
+    "footnote": "تقدر تغيّر التنبيهات في أي وقت. ومفيش أدوار مدفوعة عشان ننبهك عليها.",
+    "sheet": {
+      "titleNew": "احفظ البحث",
+      "titleEdit": "عدّل البحث",
+      "save": "احفظ",
+      "name": "الاسم",
+      "alerts": "التنبيهات",
+      "pushNotice": "التنبيهات محتاجة الإشعارات تبقى شغالة.",
+      "pushTurnOn": "شغّلها",
+      "deleteCta": "امسح البحث",
+      "deleteTitle": "تمسح البحث ده؟",
+      "deleteBody": "مش هتوصلك تنبيهات تاني عن {{name}}.",
+      "saved": "البحث اتحفظ",
+      "updated": "التنبيه اتعدّل",
+      "open": "افتح"
+    },
+    "errors": {
+      "load": "معرفناش نحمّل عمليات البحث المحفوظة.",
+      "save": "معرفناش نحفظ البحث. جرّب تاني.",
+      "delete": "معرفناش نمسح البحث. جرّب تاني.",
+      "limit": "وصلت لأقصى عدد بحث تقدر تحفظه. امسح واحد عشان تحفظ غيره.",
+      "missing": "البحث ده مبقاش محفوظ."
+    }
   },
   "search": {
     "title": "الأدوار",

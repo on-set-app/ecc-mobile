@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,13 +11,14 @@ import {
   View,
 } from 'react-native';
 
-import { Button, NativeHeader, Stack, Text, useToast } from '@/src/design/components';
+import { Button, NativeHeader, Segment, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import { listSavedRoles, unsaveRole } from '@/src/lib/discovery-client';
 import { withTalentRoute } from '@/src/lib/route-guard';
+import { segmentFromParam, type SavedSegment } from '@/src/lib/saved-search';
 import {
   SAVED_UNDO_WINDOW_MS,
   appendPage,
@@ -28,21 +29,25 @@ import {
   type PendingRemoval,
   type SavedEntry,
 } from '@/src/lib/saved-roles';
+import { SavedSearchesSegment } from '@/src/screens/saved/SavedSearchesSegment';
 import { RoleCard } from '@/src/screens/search/RoleCard';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 // =============================================================================
-// Saved (pilot T-04) — the roles a talent bookmarked.
+// Saved (pilot T-04) — the roles a talent bookmarked, and their saved searches.
 // -----------------------------------------------------------------------------
-// Pushed from the bookmark in the Roles tab's title row. Newest save first
+// A Roles / Searches segmented control on top; `?seg=searches` (the
+// SAVED_SEARCH_MATCH notification, the T-05 "Open" toast) lands on Searches,
+// which lives in src/screens/saved/SavedSearchesSegment.tsx.
+//
+// Roles: pushed from the bookmark in the Roles tab's title row. Newest save first
 // (the server's order), the open roles, then a "Closed" group: closed roles
 // are labelled and grouped, never hidden, with one "Remove all" for them.
 //
 // Unsave is the card's own bookmark (the same control as the Roles feed). The
 // card turns into an Undo row; the DELETE is sent when the undo window runs
 // out or the screen loses focus (see src/lib/saved-roles.ts for why it is
-// held back rather than reverted). Saved searches (T-05) are not here yet:
-// their backend does not exist.
+// held back rather than reverted).
 // =============================================================================
 
 const PAGE_SIZE = 20;
@@ -59,6 +64,17 @@ function SavedScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
+  const { seg: segParam } = useLocalSearchParams<{ seg?: string }>();
+
+  // The param wins whenever it changes (a notification tap while Saved is
+  // open); the control owns the segment otherwise. Adjusted during render on
+  // the param's edge, not in an effect.
+  const [segment, setSegment] = useState<SavedSegment>(() => segmentFromParam(segParam));
+  const [lastSegParam, setLastSegParam] = useState(segParam);
+  if (segParam !== lastSegParam) {
+    setLastSegParam(segParam);
+    if (segParam) setSegment(segmentFromParam(segParam));
+  }
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [pending, setPending] = useState<PendingRemoval[]>([]);
@@ -233,10 +249,31 @@ function SavedScreen() {
 
   const header = <NativeHeader title={t('savedRoles.title')} />;
 
+  const segmentControl = (
+    <Segment<SavedSegment>
+      value={segment}
+      onChange={setSegment}
+      options={[
+        { value: 'roles', label: t('savedSearches.segRoles') },
+        { value: 'searches', label: t('savedSearches.segSearches') },
+      ]}
+    />
+  );
+
+  if (segment === 'searches') {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        {header}
+        <SavedSearchesSegment segmentControl={segmentControl} />
+      </View>
+    );
+  }
+
   if (load.status !== 'ready') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         {header}
+        <View style={styles.segmentTop}>{segmentControl}</View>
         <View style={styles.center}>
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} />
@@ -271,6 +308,7 @@ function SavedScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={RowGap}
+        ListHeaderComponent={<View style={styles.segmentInList}>{segmentControl}</View>}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
@@ -329,6 +367,8 @@ function RowGap() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6] },
+  segmentTop: { paddingHorizontal: space[4], paddingTop: space[4] },
+  segmentInList: { marginBottom: space[2] },
   content: { paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[16] },
   empty: { paddingVertical: space[8], paddingHorizontal: space[4] },
   closedHeader: {

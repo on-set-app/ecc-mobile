@@ -44,7 +44,7 @@ export { Stack } from './Stack';
 export { Surface } from './Surface';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';
 export { Text } from './Text';
-export { Toast, type ToastSeverity } from './Toast';
+export { Toast, type ToastAction, type ToastSeverity } from './Toast';
 export {
   ConfirmSheetProvider,
   useConfirmSheet,
@@ -52,7 +52,13 @@ export {
   type ConfirmSheetApi,
   type ConfirmSheetOptions,
 } from './ConfirmSheetProvider';
-export { ToastProvider, useToast, type ToastApi, type ShowOptions } from './ToastProvider';
+export {
+  ToastProvider,
+  useToast,
+  TOAST_ACTION_DURATION_MS,
+  type ToastApi,
+  type ShowOptions,
+} from './ToastProvider';
 export { VerifiedMark } from './VerifiedMark';
 export { VoiceSamplePlayer } from './VoiceSamplePlayer';
 export { VoiceSampleRecorder } from './VoiceSampleRecorder';

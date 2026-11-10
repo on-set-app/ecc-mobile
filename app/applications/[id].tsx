@@ -69,6 +69,9 @@ import type { ApplicationView } from '@/src/shared/dto/application';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import { TapeRequestStatuses, type ApplicationStatus } from '@/src/shared/enums';
 import { isolate, numberRange } from '@/src/lib/bidi';
+import { firstName, noteCountLabel } from '@/src/lib/applicant-notes';
+import { onNoteCountChanged } from '@/src/lib/applicant-notes-events';
+import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
 
 // =============================================================================
 // Producer application detail — Sprint 5.
@@ -151,6 +154,10 @@ function ProducerApplicationDetailScreen() {
   const [gallery, setGallery] = useState<MediaAssetView[] | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const confirmSheet = useConfirmSheet();
+  // R-16: the producer's private-note count, kept apart from `load` because
+  // write responses (shortlist, reject, …) do not carry it. Tagged with the
+  // application id so the pager never shows the previous applicant's count.
+  const [notes, setNotes] = useState<{ id: string; count: number | null } | null>(null);
 
   const roleId = load.status === 'ready' ? load.app.roleId : null;
   const talentId = load.status === 'ready' ? load.app.talentId : null;
@@ -258,6 +265,7 @@ function ProducerApplicationDetailScreen() {
     try {
       const app = await getApplication(id);
       setLoad({ status: 'ready', app });
+      setNotes({ id, count: app.noteCount ?? null });
     } catch (err) {
       const message =
         apiErrorCopy(err, t, {
@@ -272,6 +280,16 @@ function ProducerApplicationDetailScreen() {
     useCallback(() => {
       void refresh();
     }, [refresh]),
+  );
+
+  // A delete in the notes sheet is sent when its Undo window closes, which
+  // can be after the refocus refetch above; the sheet publishes the count.
+  useEffect(
+    () =>
+      onNoteCountChanged((applicationId, count) => {
+        setNotes((prev) => (prev && prev.id === applicationId ? { id: applicationId, count } : prev));
+      }),
+    [],
   );
 
   const onShortlist = async () => {
@@ -464,6 +482,13 @@ function ProducerApplicationDetailScreen() {
   };
 
   const isLive = app.status === 'SUBMITTED' || app.status === 'SHORTLISTED';
+  // Null when the server predates notes: then the row is left out.
+  const notesSubtitle = notes && notes.id === id ? noteCountLabel(notes.count, t) : null;
+  const openNotes = () =>
+    router.push({
+      pathname: '/applications/[id]/notes',
+      params: { id: app.id, name: firstName(talent.displayName) },
+    } as never);
   const openProfile = () =>
     router.push({
       pathname: '/profiles/talent/[id]',
@@ -728,6 +753,14 @@ function ProducerApplicationDetailScreen() {
         ) : null}
 
         <ListGroup>
+          {notesSubtitle ? (
+            <ListRow
+              title={t('applicantNotes.rowTitle')}
+              subtitle={notesSubtitle}
+              leading={<LockGlyph size={20} color={theme.text.secondary} />}
+              onPress={openNotes}
+            />
+          ) : null}
           <ListRow
             title={t('applications.producer.viewFullProfile')}
             onPress={openProfile}

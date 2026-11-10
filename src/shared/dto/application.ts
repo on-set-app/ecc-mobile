@@ -140,6 +140,10 @@ export const ApplicationView = z.object({
   producerSeenAt: z.string().datetime().nullish(),
   // The chat opened on shortlist; null until then. Optional like above.
   threadId: z.string().nullish(),
+  // ON-SET 2 (R-16): the producer's own private-note count. Only on the
+  // owning producer's list and detail reads; absent everywhere else and on
+  // servers before 2026-11-10.
+  noteCount: z.number().int().nonnegative().nullish(),
 });
 export type ApplicationView = z.infer<typeof ApplicationView>;
 
