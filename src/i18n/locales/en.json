@@ -312,7 +312,7 @@
       "idSub": "Photo of the card, front and back",
       "face": "Face match with your photos",
       "soon": "Coming soon",
-      "whyId": "Your ID is seen by our verification team only. Producers see a green badge, never your documents.",
+      "whyId": "Didit checks your ID and selfie. Producers see your verified badge, never your documents.",
       "start": "Start"
     },
     "basics": {
@@ -2600,7 +2600,27 @@
       "upload": "We couldn't upload your document. Check your connection and try again."
     },
     "needFront": "Add a photo of the front of your ID to send it.",
-    "needBack": "Add a photo of the back too, then send."
+    "needBack": "Add a photo of the back too, then send.",
+    "camera": {
+      "intro": "Use your original national ID or passport and take a selfie. Didit checks your document and matches it to your face. When finished, close the verification window to return here.",
+      "sandboxTitle": "Test verification",
+      "sandboxBody": "This development environment uses Didit sandbox. Results are simulated and do not grant a verified identity badge.",
+      "testApproved": "Test verification passed",
+      "approved": "Your identity is verified",
+      "reviewing": "Your identity check needs review",
+      "pending": "Your identity check is in progress",
+      "rejected": "Your identity check was not approved",
+      "expired": "Your identity check has ended. You can start again.",
+      "retryHint": "Try again with a valid document and a clear selfie.",
+      "start": "Verify with camera",
+      "resume": "Continue verification",
+      "refresh": "Check status",
+      "privacy": "Didit processes your document and selfie. ON-SET stores the session reference and result, without copying the photos.",
+      "error": "Could not open identity verification. Please try again.",
+      "loadError": "Could not check your latest status. Tap Check status to try again.",
+      "unavailable": "Camera verification is temporarily unavailable.",
+      "sandboxRetention": "Sandbox sessions are retained by Didit for up to one month."
+    }
   },
   "trust": {
     "ladder": "Verification: {{n}} of {{max}} steps",

@@ -93,3 +93,15 @@ export async function uploadVerificationDocument(
   // The KEY, never a URL — the presign response has no public URL to return.
   return signed.key;
 }
+
+export function getIdentityVerificationConfig(): Promise<{ enabled: boolean; environment: 'disabled' | 'sandbox' | 'live' }> {
+  return apiRequest('/verifications/identity/config', { method: 'GET' });
+}
+
+export function startIdentityVerification(language: 'en' | 'ar'): Promise<import('../shared/dto/verification').IdentitySessionView> {
+  return apiRequest('/verifications/identity/session', { method: 'POST', body: { language } });
+}
+
+export function refreshIdentityVerification(id: string): Promise<VerificationView> {
+  return apiRequest(`/verifications/identity/${encodeURIComponent(id)}/refresh`, { method: 'POST' });
+}
