@@ -6,6 +6,7 @@ import type {
   VerificationView,
 } from '../shared/dto/verification';
 import { apiRequest } from './api';
+import { latestIdentityVerification } from './verification-status';
 
 // =============================================================================
 // Verification SDK.
@@ -104,4 +105,12 @@ export function startIdentityVerification(language: 'en' | 'ar'): Promise<import
 
 export function refreshIdentityVerification(id: string): Promise<VerificationView> {
   return apiRequest(`/verifications/identity/${encodeURIComponent(id)}/refresh`, { method: 'POST' });
+}
+
+/** Read the backend verdict and reconcile a pending Didit session on return. */
+export async function loadLatestIdentityVerification(): Promise<VerificationView | null> {
+  const latest = latestIdentityVerification(await listOwnVerifications());
+  return latest?.provider === 'DIDIT' && latest.status === 'PENDING'
+    ? refreshIdentityVerification(latest.id)
+    : latest;
 }

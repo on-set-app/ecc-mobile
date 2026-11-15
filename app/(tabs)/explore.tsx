@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Button, Chip, Stack, Text, useToast } from '@/src/design/components';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
 import { isolate } from '@/src/lib/bidi';
@@ -558,6 +559,7 @@ function SearchScreen() {
           // No box: nothing here to act on except the one button.
           <View style={{ paddingVertical: space[8], paddingHorizontal: space[4] }}>
             <Stack gap={3} style={{ alignItems: 'center' }}>
+              <StateIllustration kind="next-scene" />
               <Text variant="title3" tone="primary" align="center">
                 {isFiltered && filterCount === 0
                   ? t('search.emptyQuery', { query: isolate(appliedQuery) })

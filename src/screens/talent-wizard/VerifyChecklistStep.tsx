@@ -1,22 +1,23 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { identityVerificationStatusKey, watchIdentityVerification } from '@/src/lib/verification-status';
+import { loadLatestIdentityVerification } from '@/src/lib/verification-client';
+import type { VerificationView } from '@/src/shared/dto/verification';
 import { clearFunnel } from '@/src/store/funnel';
 
 // =============================================================================
 // Wizard step 3 — "Get verified" checklist (pilot A-12, the trust ladder).
 // -----------------------------------------------------------------------------
-// Email is already done: the sign-in code proved it. The phone typed in
-// onboarding is NOT verified, so no row may claim it is. National ID went
-// live in ON-SET Phase 6 and links straight into the capture flow. Face
-// match is still "soon" — it needs an OCR/face-match vendor and is a
-// fast-follow, so the row says so rather than pretending to be actionable.
+// Email is confirmed at sign-in. Didit handles the ID and selfie together;
+// the ID mark comes from the backend verdict and refreshes on every return.
+// Sandbox approval is explicitly labelled as a test, never a real badge.
 //
 // ON-SET 2: the checks are one inset group — a green check for done, an
 // empty ring for not yet, the ID row drills in. "Why" is the group's
@@ -31,6 +32,26 @@ const MARK_SIZE = 24;
 export function VerifyChecklistStep({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const theme = useTheme();
+  const [identity, setIdentity] = useState<VerificationView | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [checkFailed, setCheckFailed] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setChecking(true);
+    setCheckFailed(false);
+    return watchIdentityVerification(loadLatestIdentityVerification, (row) => {
+      setIdentity(row);
+      setChecking(false);
+    }, () => {
+      setCheckFailed(true);
+      setChecking(false);
+    });
+  }, []));
+  const idApproved = !checking && !checkFailed && identity?.status === 'APPROVED';
+  const idSubtitle = checking ? t('common.loading')
+    : checkFailed ? t('wizard.verifyChecklist.statusUnavailable')
+    : identity ? t(`verifyIdentity.camera.${identityVerificationStatusKey(identity)}`)
+    : t('wizard.verifyChecklist.idSub');
   const [finishing, setFinishing] = useState(false);
 
   const finish = async () => {
@@ -76,18 +97,11 @@ export function VerifyChecklistStep({ onDone }: { onDone: () => void }) {
               CTA does not depend on it, because gating signup on an ID would
               empty the talent pool on day one. */}
           <ListRow
-            leading={<StatusMark done={false} />}
+            leading={checking ? <ActivityIndicator color={theme.text.secondary} /> : <StatusMark done={idApproved} />}
             title={t('wizard.verifyChecklist.id')}
-            subtitle={t('wizard.verifyChecklist.idSub')}
+            subtitle={idSubtitle}
             onPress={() => router.push('/verify-identity')}
-            accessibilityHint={t('wizard.verifyChecklist.start')}
-          />
-          {/* Face match — not live yet; says so as plain trailing text. */}
-          <ListRow
-            leading={<StatusMark done={false} />}
-            title={t('wizard.verifyChecklist.face')}
-            value={t('wizard.verifyChecklist.soon')}
-            disabled
+            accessibilityHint={idApproved ? undefined : t('wizard.verifyChecklist.start')}
           />
         </ListGroup>
       </ScrollView>

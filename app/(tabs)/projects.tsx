@@ -250,14 +250,12 @@ function ProjectsList() {
             }))}
           />
           {shelves[segment].length === 0 ? (
-            <Text
-              variant="callout"
-              tone="secondary"
-              align="center"
-              style={{ paddingVertical: space[8], paddingHorizontal: space[4] }}
-            >
-              {t(`projects.segmentEmpty.${segment}`)}
-            </Text>
+            <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8], paddingHorizontal: space[4] }}>
+              <StateIllustration kind="next-scene" />
+              <Text variant="callout" tone="secondary" align="center">
+                {t(`projects.segmentEmpty.${segment}`)}
+              </Text>
+            </Stack>
           ) : (
             <Stack gap={3}>
               {shelves[segment].map((p) => (

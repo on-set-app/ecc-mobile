@@ -10,6 +10,7 @@ jest.mock('./api', () => ({
 import { apiRequest } from './api';
 import {
   uploadVerificationDocument,
+  loadLatestIdentityVerification,
   VerificationDocTooLargeError,
 } from './verification-client';
 
@@ -94,5 +95,23 @@ describe('uploadVerificationDocument', () => {
       /empty/,
     );
     expect(mockApiRequest).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('loadLatestIdentityVerification', () => {
+  beforeEach(() => mockApiRequest.mockReset());
+  it('reconciles the pending Didit session before returning its server verdict', async () => {
+    const pending = { id: 'id-check', kind: 'NATIONAL_ID', provider: 'DIDIT', status: 'PENDING', createdAt: '2026-11-15T12:00:00Z' };
+    const approved = { ...pending, status: 'APPROVED', providerEnvironment: 'sandbox' };
+    mockApiRequest.mockResolvedValueOnce([pending]).mockResolvedValueOnce(approved);
+    await expect(loadLatestIdentityVerification()).resolves.toEqual(approved);
+    expect(mockApiRequest).toHaveBeenNthCalledWith(2, '/verifications/identity/id-check/refresh', { method: 'POST' });
+  });
+  it.each([['DIDIT', 'APPROVED'], ['MANUAL', 'PENDING']])('does not refresh %s checks with status %s', async (provider, status) => {
+    const approved = { id: 'id-check', kind: 'NATIONAL_ID', provider, status, createdAt: '2026-11-15T12:00:00Z' };
+    mockApiRequest.mockResolvedValueOnce([approved]);
+    await expect(loadLatestIdentityVerification()).resolves.toEqual(approved);
+    expect(mockApiRequest).toHaveBeenCalledTimes(1);
   });
 });

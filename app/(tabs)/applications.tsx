@@ -24,6 +24,7 @@ import {
   useConfirmSheet,
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -438,6 +439,7 @@ function EmptyBody({
   if (section === APPLICATIONS_SEGMENTS.INVITATIONS) {
     return (
       <EmptyMessage
+        illustrated
         title={t('applications.invitationsEmpty')}
         body={t('applications.invitationsEmptyHint')}
       />
@@ -458,7 +460,7 @@ function EmptyBody({
     );
   }
   return (
-    <EmptyMessage title={t('applications.myEmpty')} body={t('applications.myEmptyHint')}>
+    <EmptyMessage illustrated title={t('applications.myEmpty')} body={t('applications.myEmptyHint')}>
       <Button label={t('explore.title')} variant="primary" size="md" onPress={onExplore} />
     </EmptyMessage>
   );
@@ -468,16 +470,19 @@ function EmptyMessage({
   title,
   body,
   children,
+  illustrated = false,
 }: {
   title: string;
   body: string;
   children?: ReactNode;
+  illustrated?: boolean;
 }) {
   return (
     <Stack
       gap={3}
       style={{ alignItems: 'center', paddingTop: space[10], paddingHorizontal: space[4] }}
     >
+      {illustrated ? <StateIllustration kind="next-scene" /> : null}
       <Text variant="title3" align="center">
         {title}
       </Text>

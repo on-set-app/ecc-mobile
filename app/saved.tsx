@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { Button, NativeHeader, Segment, Stack, Text, useToast } from '@/src/design/components';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -318,6 +319,7 @@ function SavedScreen() {
           // No box: the one thing to do here is go and find a role.
           <View style={styles.empty}>
             <Stack gap={3} style={{ alignItems: 'center' }}>
+              <StateIllustration kind="next-scene" />
               <Text variant="title3" align="center">
                 {t('search.emptyDrafts')}
               </Text>

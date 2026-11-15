@@ -11,6 +11,7 @@ import {
   Tag,
   Text,
 } from '@/src/design/components';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -205,6 +206,7 @@ export function TapesView({ header }: Props) {
         </Stack>
       ) : (
         <>
+          {open.length === 0 && sent.length === 0 && closed.length === 0 ? <StateIllustration kind="next-scene" /> : null}
           <Stack gap={2}>
             <SectionHeader label={t('tapes.section.toRecord')} />
             {toRecord.length === 0 ? (

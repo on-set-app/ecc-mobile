@@ -17,6 +17,7 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -216,6 +217,7 @@ function NotificationsScreen() {
               }}
             >
               <Stack gap={2} style={{ alignItems: 'center' }}>
+                <StateIllustration kind="quiet-on-set" />
                 <Text variant="headline" align="center">
                   {t('notifications.empty', {
                     defaultValue: 'No notifications yet',

@@ -13,6 +13,7 @@ import {
   useToast,
   useConfirmSheet,
 } from '@/src/design/components';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -290,8 +291,9 @@ function HubScreen() {
               !load.hub.nextShoot &&
               load.hub.invitations.length === 0 &&
               !load.hub.nextDeadline ? (
-                <Stack gap={1} style={{ alignItems: 'flex-start' }}>
-                  <Text variant="callout" tone="secondary">
+                <Stack gap={3} style={{ alignItems: 'center' }}>
+                  <StateIllustration kind="next-scene" />
+                  <Text align="center" variant="callout" tone="secondary">
                     {t('home.allClear')}
                   </Text>
                   <Pressable

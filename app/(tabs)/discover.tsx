@@ -30,6 +30,7 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -374,7 +375,7 @@ export default function DiscoverScreen() {
         }
         ListEmptyComponent={
           nameQuery ? (
-            <CenteredMessage
+            <CenteredMessage illustrated
               title={t('discover.empty.noNameMatch')}
               body={t('discover.empty.noNameMatchHint')}
             >
@@ -386,7 +387,7 @@ export default function DiscoverScreen() {
               />
             </CenteredMessage>
           ) : (
-          <CenteredMessage
+          <CenteredMessage illustrated
             title={
               filterCount > 0
                 ? t('discover.empty.noResults', {
@@ -542,10 +543,12 @@ function CenteredMessage({
   title,
   body,
   children,
+  illustrated = false,
 }: {
   title: string;
   body: string;
   children?: ReactNode;
+  illustrated?: boolean;
 }) {
   return (
     <View
@@ -558,6 +561,7 @@ function CenteredMessage({
       }}
     >
       <Stack gap={4} style={{ alignItems: 'center' }}>
+        {illustrated ? <StateIllustration kind="next-scene" /> : null}
         <Stack gap={1} style={{ alignItems: 'center' }}>
           <Text variant="headline" align="center">
             {title}
