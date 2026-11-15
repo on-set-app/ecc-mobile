@@ -6,10 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, ListGroup, ListRow, NativeHeader, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { identityVerificationStatusKey } from '@/src/lib/verification-status';
 import { ApiError } from '@/src/lib/api';
 import { isNativeVerificationAvailable, openIdentityVerification } from '@/src/lib/identity-verification';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { getIdentityVerificationConfig, listOwnVerifications, refreshIdentityVerification, startIdentityVerification } from '@/src/lib/verification-client';
+import { getIdentityVerificationConfig, loadLatestIdentityVerification, startIdentityVerification } from '@/src/lib/verification-client';
 import type { VerificationView } from '@/src/shared/dto/verification';
 
 function VerifyIdentityScreen() {
@@ -30,14 +31,9 @@ function VerifyIdentityScreen() {
     if (refreshing.current) return;
     refreshing.current = true;
     try {
-      const [settings, rows] = await Promise.all([getIdentityVerificationConfig(), listOwnVerifications()]);
+      const [settings, latest] = await Promise.all([getIdentityVerificationConfig(), loadLatestIdentityVerification()]);
       setConfig(settings);
-      const latest = rows.find((r) => r.kind === 'NATIONAL_ID' || r.kind === 'PASSPORT') ?? null;
       setExisting(latest);
-      // Reconcile on return even if the webhook was delayed. The server owns the verdict.
-      if (latest?.provider === 'DIDIT' && latest.status === 'PENDING') {
-        setExisting(await refreshIdentityVerification(latest.id));
-      }
       setFailed(false);
     } catch { setFailed(true); }
     finally { refreshing.current = false; setLoading(false); }
@@ -72,8 +68,7 @@ function VerifyIdentityScreen() {
   const approved = existing?.status === 'APPROVED';
   const pending = existing?.status === 'PENDING' && existing.provider === 'DIDIT';
   const reviewing = pending && existing?.providerStatus === 'In Review';
-  const statusKey = approved ? (existing.providerEnvironment === 'sandbox' ? 'testApproved' : 'approved')
-    : reviewing ? 'reviewing' : pending ? 'pending' : existing?.status === 'REJECTED' ? 'rejected' : 'expired';
+  const statusKey = existing ? identityVerificationStatusKey(existing) : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>

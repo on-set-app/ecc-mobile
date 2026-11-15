@@ -357,7 +357,7 @@ export default function MessagesTab() {
             }}
           >
             <Stack gap={2} style={{ alignItems: 'center' }}>
-              {statusFilter === 'ALL' ? <StateIllustration kind="quiet-on-set" /> : null}
+              <StateIllustration kind="quiet-on-set" />
               <Text variant="headline" align="center">
                 {t('messaging.empty', {
                   defaultValue: 'No conversations yet',

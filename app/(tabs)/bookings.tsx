@@ -19,6 +19,7 @@ import {
   Stack,
   Text,
 } from '@/src/design/components';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { bookingDates } from '@/src/screens/booking/booking-facts';
@@ -180,6 +181,7 @@ function ProducerBookingsList() {
           </Stack>
         ) : load.items.length === 0 ? (
           <Stack gap={2} style={{ alignItems: 'center', paddingVertical: space[12], paddingHorizontal: space[6] }}>
+            <StateIllustration kind="next-scene" />
             <Text variant="headline" align="center">
               {t(`bookings.emptyForProducer.${folder}`, {
                 defaultValue:
