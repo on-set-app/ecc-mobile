@@ -68,3 +68,24 @@ cancellation/resume, and returning after capture. Native camera behavior needs
 physical-device testing even when unit tests and archive builds pass.
 
 Reference: [Didit React Native SDK](https://github.com/didit-protocol/sdk-react-native).
+
+## Push delivery credentials
+
+The in-app notification list is stored by the backend. Push alerts are delivered
+separately through Expo and APNs on iOS. Our GitHub TestFlight workflow signs and
+uploads the app, but does not configure Expo's push credentials.
+
+The Expo project `@mariosobhy/on-set` (`254b8e86-a997-490a-9c2e-09fc3102db9c`)
+needs an Apple Push Notifications key assigned to bundle ID `app.on-set` under
+Apple team `LY8LHRDJ97`. This association is configured in Expo credentials;
+the private key belongs there, never in the app or this repository. An App
+Store Connect upload key is a separate credential and cannot replace it.
+
+For a missing alert, check the backend's `PushService` logs first. A message
+such as “Could not find APNs credentials” means the device registered but Expo
+cannot authenticate with Apple. After correcting the credential, verify both
+the Expo delivery receipt and arrival on the phone; an accepted push ticket
+alone does not prove delivery. The `SILENT` notification tier intentionally
+appears only in the in-app list.
+
+Reference: [Expo push troubleshooting](https://docs.expo.dev/push-notifications/faq/).
