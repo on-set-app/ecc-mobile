@@ -8,6 +8,7 @@ on:
     paths:
       - 'app.json'
       - 'app.config.ts'
+      - 'assets/locales/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'src/lib/identity-verification*'
@@ -43,7 +44,7 @@ jobs:
       - run: pnpm exec expo prebuild --platform android --clean --no-install
       - name: Build release-mode APK for device QA
         working-directory: android
-        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a
+        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: on-set-android-qa

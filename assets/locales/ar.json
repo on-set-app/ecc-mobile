@@ -1,9 +1,11 @@
 {
-  "CFBundleDisplayName": "ON-SET",
-  "NSCameraUsageDescription": "ON-SET بيستخدم الكاميرا عشان تصوّر سيلف-تيب للكاستنج اللي بيتطلب منك، وعشان تصوّر صورك ومستند التحقق.",
-  "NSMicrophoneUsageDescription": "ON-SET بيستخدم الميكروفون عشان يسجّل الصوت مع السيلف-تيب بتاعك.",
-  "NSPhotoLibraryUsageDescription": "ON-SET بيوصل لصورك عشان تختار صور وفيديوهات تحطها على ملفك.",
-  "NSLocationWhenInUseUsageDescription": "ON-SET بيستخدم موقعك عشان تحط دبوس على مكان التصوير. تقدر كمان تحرّك الخريطة بإيدك.",
-  "NSCalendarsUsageDescription": "ON-SET بيضيف التصوير اللي بتوافق عليه لأجندتك، عشان اليوم المحجوز يبان في كل حتة.",
-  "NSCalendarsFullAccessUsageDescription": "ON-SET بيضيف التصوير اللي بتوافق عليه لأجندتك، عشان اليوم المحجوز يبان في كل حتة."
+  "ios": {
+    "CFBundleDisplayName": "ON-SET",
+    "NSCameraUsageDescription": "ON-SET بيستخدم الكاميرا عشان تصوّر سيلف-تيب للكاستنج اللي بيتطلب منك، وعشان تصوّر صورك ومستند التحقق.",
+    "NSMicrophoneUsageDescription": "ON-SET بيستخدم الميكروفون عشان يسجّل الصوت مع السيلف-تيب بتاعك.",
+    "NSPhotoLibraryUsageDescription": "ON-SET بيوصل لصورك عشان تختار صور وفيديوهات تحطها على ملفك.",
+    "NSLocationWhenInUseUsageDescription": "ON-SET بيستخدم موقعك عشان تحط دبوس على مكان التصوير. تقدر كمان تحرّك الخريطة بإيدك.",
+    "NSCalendarsUsageDescription": "ON-SET بيضيف التصوير اللي بتوافق عليه لأجندتك، عشان اليوم المحجوز يبان في كل حتة.",
+    "NSCalendarsFullAccessUsageDescription": "ON-SET بيضيف التصوير اللي بتوافق عليه لأجندتك، عشان اليوم المحجوز يبان في كل حتة."
+  }
 }
