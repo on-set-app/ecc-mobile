@@ -32,6 +32,7 @@ import {
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
 import { isolate } from '@/src/lib/bidi';
+import { markProfileMissing, useSession } from '@/src/store/session';
 import { withTalentRoute } from '@/src/lib/route-guard';
 
 // =============================================================================
@@ -62,6 +63,8 @@ function HubScreen() {
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const theme = useTheme();
   const router = useRouter();
+  const session = useSession();
+  const userId = session.status === 'signed-in' ? session.pair.user.id : null;
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
 
@@ -83,6 +86,7 @@ function HubScreen() {
       // state, not a failure: send them to the wizard rather than showing
       // an error they cannot act on.
       if (err instanceof ApiError && err.status === 404) {
+        if (userId) markProfileMissing(userId);
         router.replace('/talent-onboarding');
         return;
       }
@@ -91,7 +95,7 @@ function HubScreen() {
         message: apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }),
       });
     }
-  }, [router, t]);
+  }, [router, t, userId]);
 
   // Refetch on every focus. The counters move whenever the user acts on any
   // other tab — applying, saving a role, sending a tape — and a stale home

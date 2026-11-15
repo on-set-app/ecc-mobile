@@ -1,5 +1,6 @@
 import {
   EMPTY_BASICS_DRAFT,
+  initialTalentOnboardingStep,
   parseProgress,
   serialiseProgress,
 } from './onboarding-progress';
@@ -56,5 +57,16 @@ describe('parseProgress', () => {
   it('reads a draft saved before the phone field existed', () => {
     const old = '{"step":0,"basics":{"dob":"1995-04-02","gender":"MALE","governorate":"Cairo","typedName":"","heightCm":"","weightKg":""}}';
     expect(parseProgress(old, STEPS)?.basics.phone).toBe('');
+  });
+});
+
+
+describe('initialTalentOnboardingStep', () => {
+  it.each([0, 1, 2])('requires Basics for a missing profile even with saved step %s', (step) => {
+    expect(initialTalentOnboardingStep(false, { step, basics: EMPTY_BASICS_DRAFT })).toBe(0);
+  });
+  it('resumes optional steps only after the server confirms the profile exists', () => {
+    expect(initialTalentOnboardingStep(true, null)).toBe(1);
+    expect(initialTalentOnboardingStep(true, { step: 2, basics: EMPTY_BASICS_DRAFT })).toBe(2);
   });
 });

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ProfileCheckState } from '@/src/components/ProfileCheckState';
+import { initialTalentOnboardingStep } from '@/src/lib/onboarding-progress';
 import FunnelHeader from '@/src/components/FunnelHeader';
 import { useTheme } from '@/src/design/theme';
 import { BasicsStep } from '@/src/screens/talent-wizard/BasicsStep';
@@ -46,29 +48,31 @@ const STEPS = ['basics', 'photos', 'verify'] as const;
 type Step = (typeof STEPS)[number];
 
 export default function TalentOnboardingScreen() {
+  const session = useSession();
+  if (session.status === 'loading') return <ProfileCheckState />;
+  if (session.status === 'signed-out') return <Redirect href="/welcome" />;
+  if (!session.pair.user.roleConfirmed || session.pair.user.role !== 'TALENT') return <Redirect href="/" />;
+  if (session.profileStatus === 'loading') return <ProfileCheckState />;
+  if (session.profileStatus === 'error') return <ProfileCheckState failed />;
+  return <TalentWizard key={session.pair.user.id} userId={session.pair.user.id} profileExists={session.profileStatus === 'present'} />;
+}
+
+function TalentWizard({ userId, profileExists }: { userId: string; profileExists: boolean }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
 
-  // Q2.11 (T-05): resume where the user actually was. The store is hydrated
-  // before the first frame (see app/_layout.tsx), so this is a plain read
-  // rather than a loading state in front of the wizard.
-  const session = useSession();
-  // T-05 (c): a talent who already has a profile must not be shown Basics
-  // again — it asks for everything a second time and then throws it away,
-  // because creating a second profile is a 409. Storage usually answers
-  // this; the session is the backstop for a device whose storage was
-  // cleared between steps.
-  const profileExists = session.status === 'signed-in' && session.profileStatus === 'present';
-  const [stepIdx, setStepIdx] = useState(() =>
-    Math.max(getTalentOnboarding()?.step ?? 0, profileExists ? 1 : 0),
+  const [requestedStep, setStepIdx] = useState(() =>
+    initialTalentOnboardingStep(profileExists, getTalentOnboarding()),
   );
+  // Even a stale Photos/Verify draft cannot bypass required profile creation.
+  const stepIdx = profileExists ? requestedStep : 0;
 
   // Persist every step change, so a refresh on Photos comes back to Photos
   // instead of to Home with the rest of onboarding silently skipped.
   useEffect(() => {
-    saveTalentOnboarding({ step: stepIdx });
-  }, [stepIdx]);
+    saveTalentOnboarding({ userId, step: stepIdx });
+  }, [stepIdx, userId]);
   // Owned here (not in PhotosStep) so uploads survive back-then-forward.
   const [photoSlots, setPhotoSlots] = useState<PhotoSlots>(EMPTY_PHOTO_SLOTS);
   const step: Step = STEPS[stepIdx];
