@@ -1,5 +1,4 @@
 import { useFocusEffect } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, ScrollView, View } from 'react-native';
@@ -8,6 +7,7 @@ import { Button, ListGroup, ListRow, NativeHeader, Stack, Text, useToast } from 
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { isNativeVerificationAvailable, openIdentityVerification } from '@/src/lib/identity-verification';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { getIdentityVerificationConfig, listOwnVerifications, refreshIdentityVerification, startIdentityVerification } from '@/src/lib/verification-client';
 import type { VerificationView } from '@/src/shared/dto/verification';
@@ -55,14 +55,19 @@ function VerifyIdentityScreen() {
     setBusy(true);
     try {
       const session = await startIdentityVerification(lang);
-      if (session.url) await WebBrowser.openBrowserAsync(session.url);
-      await reload();
+      try {
+        await openIdentityVerification(session.sessionToken, lang);
+      } finally {
+        // Closing, cancellation and capture errors all reconcile with the server.
+        await reload();
+      }
     } catch (error) {
       if (error instanceof ApiError) toast.showServerError(error.message);
       else toast.showError(t('verifyIdentity.camera.error'));
     } finally { busyRef.current = false; setBusy(false); }
   };
 
+  const nativeAvailable = isNativeVerificationAvailable();
   const sandbox = config?.environment === 'sandbox';
   const approved = existing?.status === 'APPROVED';
   const pending = existing?.status === 'PENDING' && existing.provider === 'DIDIT';
@@ -79,8 +84,9 @@ function VerifyIdentityScreen() {
         {existing && <ListGroup><ListRow title={t(`verifyIdentity.camera.${statusKey}`)} subtitle={existing.status === 'REJECTED' ? t('verifyIdentity.camera.retryHint') : undefined} /></ListGroup>}
         {failed && <Text variant="callout" tone="secondary">{t('verifyIdentity.camera.loadError')}</Text>}
         {config && !config.enabled && <Text variant="callout" tone="secondary">{t('verifyIdentity.camera.unavailable')}</Text>}
+        {!nativeAvailable && <Text variant="callout" tone="secondary">{t('verifyIdentity.camera.requiresBuild')}</Text>}
         <Stack gap={3}>
-          {!approved && !reviewing && <Button label={t(pending ? 'verifyIdentity.camera.resume' : 'verifyIdentity.camera.start')} onPress={start} loading={busy} disabled={loading || busy || !config?.enabled} />}
+          {!approved && !reviewing && <Button label={t(pending ? 'verifyIdentity.camera.resume' : 'verifyIdentity.camera.start')} onPress={start} loading={busy} disabled={loading || busy || !config?.enabled || !nativeAvailable} />}
           <Button label={t('verifyIdentity.camera.refresh')} onPress={() => void reload()} disabled={busy} />
           <Text variant="footnote" tone="secondary">{t('verifyIdentity.camera.privacy')}{sandbox ? ` ${t('verifyIdentity.camera.sandboxRetention')}` : ''}</Text>
         </Stack>

@@ -2602,7 +2602,7 @@
     "needFront": "Add a photo of the front of your ID to send it.",
     "needBack": "Add a photo of the back too, then send.",
     "camera": {
-      "intro": "Use your original national ID or passport and take a selfie. Didit checks your document and matches it to your face. When finished, close the verification window to return here.",
+      "intro": "Use your original national ID or passport and take a selfie. Didit checks your document and matches it to your face, directly inside ON-SET.",
       "sandboxTitle": "Test verification",
       "sandboxBody": "This development environment uses Didit sandbox. Results are simulated and do not grant a verified identity badge.",
       "testApproved": "Test verification passed",
@@ -2619,7 +2619,8 @@
       "error": "Could not open identity verification. Please try again.",
       "loadError": "Could not check your latest status. Tap Check status to try again.",
       "unavailable": "Camera verification is temporarily unavailable.",
-      "sandboxRetention": "Sandbox sessions are retained by Didit for up to one month."
+      "sandboxRetention": "Sandbox sessions are retained by Didit for up to one month.",
+      "requiresBuild": "Install the latest ON-SET app to verify your identity with the camera."
     }
   },
   "trust": {

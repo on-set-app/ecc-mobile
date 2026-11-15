@@ -136,7 +136,9 @@ export type CreateVerificationInput = z.infer<typeof CreateVerificationInput>;
 export const StartIdentityVerificationInput = z.object({ language: z.enum(["en", "ar"]).default("en") });
 export type StartIdentityVerificationInput = z.infer<typeof StartIdentityVerificationInput>;
 export const IdentitySessionView = z.object({
-  verificationId: z.string(), url: z.string().url().nullable(),
+  verificationId: z.string(),
+  sessionToken: z.string().min(1),
+  url: z.string().url().nullable(),
   environment: z.enum(["sandbox", "live"]), providerStatus: z.string(),
 });
 export type IdentitySessionView = z.infer<typeof IdentitySessionView>;
