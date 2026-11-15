@@ -45,3 +45,26 @@ pnpm web              # web build
 Configured via `EXPO_PUBLIC_API_URL` env var. Defaults to local dev:
 - iOS simulator: `http://localhost:3000/v1`
 - Android emulator: `http://10.0.2.2:3000/v1`
+
+## Native identity verification
+
+Identity capture uses `@didit-protocol/sdk-react-native` inside the iOS/Android
+app. Install a new development or TestFlight build after changing this SDK;
+Expo Go and older binaries cannot load it. The screen explains when a native
+build is required. The Expo plugin selects `core` on both platforms: native
+camera capture without NFC or Didit's optional location module.
+
+The authenticated backend creates or resumes a session and returns its
+`sessionToken`. Deploy that backend contract before distributing this app.
+The app passes the token and its Arabic/English language to the SDK. SDK
+completion, cancellation and errors refresh the backend status; the SDK's
+verdict never grants an ON-SET identity badge. Provider API keys remain on the
+server, and SDK debug logging is disabled.
+
+The development environment uses Didit sandbox; simulated approval must show
+“Test verification passed” and must not grant a real verified badge. On a
+physical device, check both languages, camera permission denial/retry,
+cancellation/resume, and returning after capture. Native camera behavior needs
+physical-device testing even when unit tests and archive builds pass.
+
+Reference: [Didit React Native SDK](https://github.com/didit-protocol/sdk-react-native).
