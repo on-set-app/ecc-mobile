@@ -1,8 +1,9 @@
 name: TestFlight
 
 # Builds the iOS app on a macOS runner and uploads it to TestFlight. Manual only, because macOS
-# minutes cost about ten times Linux ones. Signing is cloud-managed: Xcode uses the App Store
-# Connect API key to create the certificate and profile, so no certificates are stored here.
+# minutes cost about ten times Linux ones. Archive with a local ad-hoc signature, then let
+# export use cloud-managed distribution signing. Fresh runners must not request a new Apple
+# Development certificate on every archive and exhaust the account's certificate quota.
 # Ported from Souvie's pipeline.
 #
 # Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8 file's full contents; an Admin or
@@ -85,14 +86,22 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$ARCHIVE" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGN_IDENTITY=- \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_STYLE=Automatic \
             DEVELOPMENT_TEAM=LY8LHRDJ97 \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             -quiet
+
+      - name: Verify archive push entitlement
+        run: |
+          # Keep signing enabled during archive: fully unsigned archives can lose entitlements
+          # when exported. Distribution export replaces this local signature and provisioning.
+          codesign -d --entitlements :- "$ARCHIVE/Products/Applications/$IOS_PROJECT.app" \
+            > "$RUNNER_TEMP/archive-entitlements.plist" 2>/dev/null
+          PUSH_ENV=$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$RUNNER_TEMP/archive-entitlements.plist")
+          [[ "$PUSH_ENV" == development || "$PUSH_ENV" == production ]]
+          echo "Push entitlement preserved in archive."
 
       - name: Sign and upload to App Store Connect
         run: |
