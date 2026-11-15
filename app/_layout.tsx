@@ -37,7 +37,6 @@ import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-regist
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
-import { hydrateTalentOnboarding } from '@/src/store/onboarding';
 import { hydrateSession, useSession } from '@/src/store/session';
 import { hydrateLocale, isLayoutRtl } from '@/src/i18n';
 
@@ -98,12 +97,11 @@ function RootLayoutInner() {
   });
 
   useEffect(() => {
-    // T-05: onboarding progress is read here, not in the screen that needs
-    // it — `app/index.tsx` decides where to send the user during render and
-    // cannot await a promise.
+    // Session hydration restores only that account’s onboarding progress
+    // before the routing gate renders.
     // The stored language is applied before the splash hides, so a user who
     // picked English never sees a frame of the device language.
-    Promise.all([hydrateSession(), hydrateTalentOnboarding(), hydrateLocale()]).finally(() =>
+    Promise.all([hydrateSession(), hydrateLocale()]).finally(() =>
       setSessionReady(true),
     );
   }, []);

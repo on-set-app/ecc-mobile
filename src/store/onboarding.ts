@@ -14,11 +14,18 @@ import {
 // -----------------------------------------------------------------------------
 // Shaped like `session.ts` rather than read with an effect, because
 // `app/index.tsx` decides where to send the user during render and cannot
-// wait on a promise. Hydrated once at app start next to the session, so by
+// wait on a promise. Hydrated for the account before publishing its session, so by
 // the time any gate runs the answer is already here.
 // =============================================================================
 
-const KEY = 'ecc.onboarding.talent.v1';
+const KEY_PREFIX = 'ecc.onboarding.talent.v2:';
+let ownerId: string | null = null;
+let hydrationVersion = 0;
+let pendingWrite: Promise<void> = Promise.resolve();
+
+function queueWrite(write: () => Promise<unknown>): void {
+  pendingWrite = pendingWrite.then(write).then(() => undefined, () => undefined);
+}
 
 /** The wizard's step list length — see app/talent-onboarding.tsx. */
 export const TALENT_ONBOARDING_STEPS = 3;
@@ -42,19 +49,31 @@ function getSnapshot(): TalentOnboardingProgress | null {
   return state;
 }
 
-export async function hydrateTalentOnboarding(): Promise<void> {
+/** Only restore drafts owned by the authenticated account. Legacy unowned
+ * drafts are intentionally discarded rather than assigned to the next user. */
+export async function hydrateTalentOnboarding(userId: string | null): Promise<void> {
+  const version = ++hydrationVersion;
+  ownerId = userId;
+  state = null;
+  hydrated = false;
+  emit();
+  await pendingWrite;
+  let restored: TalentOnboardingProgress | null = null;
   try {
-    state = parseProgress(await AsyncStorage.getItem(KEY), TALENT_ONBOARDING_STEPS);
+    await AsyncStorage.removeItem('ecc.onboarding.talent.v1');
+    if (userId) {
+      restored = parseProgress(await AsyncStorage.getItem(KEY_PREFIX + userId), TALENT_ONBOARDING_STEPS);
+    }
   } catch {
-    // A storage read that throws (rare, but possible on a wiped profile)
-    // means "no saved progress", not "block the app".
-    state = null;
+    // A failed read means no draft, never permission to skip profile creation.
   }
+  if (version !== hydrationVersion) return;
+  state = restored;
   hydrated = true;
   emit();
 }
 
-/** Whether the store has been read yet — gates gates that must not guess. */
+/** Whether the active account’s store has been read yet. */
 export function isTalentOnboardingHydrated(): boolean {
   return hydrated;
 }
@@ -69,20 +88,27 @@ export function getTalentOnboarding(): TalentOnboardingProgress | null {
 
 /** Write-through: in-memory first so a re-render never lags the user. */
 export function saveTalentOnboarding(next: {
+  userId: string;
   step: number;
   basics?: TalentBasicsDraft;
 }): void {
+  if (!hydrated || next.userId !== ownerId) return;
   state = {
     step: next.step,
     basics: next.basics ?? state?.basics ?? EMPTY_BASICS_DRAFT,
   };
   emit();
-  void AsyncStorage.setItem(KEY, serialiseProgress(state)).catch(() => undefined);
+  const key = KEY_PREFIX + ownerId;
+  const raw = serialiseProgress(state);
+  queueWrite(() => AsyncStorage.setItem(key, raw));
 }
 
 /** Onboarding is over — nothing left to resume. */
 export function clearTalentOnboarding(): void {
   state = null;
   emit();
-  void AsyncStorage.removeItem(KEY).catch(() => undefined);
+  if (ownerId) {
+    const key = KEY_PREFIX + ownerId;
+    queueWrite(() => AsyncStorage.removeItem(key));
+  }
 }

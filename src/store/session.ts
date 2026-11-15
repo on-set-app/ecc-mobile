@@ -8,13 +8,14 @@ import type { TokenPair } from '../shared/dto/auth';
 import { Roles, type UserRole } from '../shared/enums';
 import { clearSyncedLocale } from '../lib/locale-preference';
 import { clearFunnel } from './funnel';
+import { clearTalentOnboarding, hydrateTalentOnboarding } from './onboarding';
 import { clearPrelaunchRole } from './prelaunchRole';
 import { parseStoredPair } from './stored-pair';
 
 const TOKEN_KEY = 'ecc.session.v1';
 const ONBOARDED_KEY = 'ecc.onboarded.v1';
 
-export type ProfileStatus = 'loading' | 'missing' | 'present';
+export type ProfileStatus = 'loading' | 'missing' | 'present' | 'error';
 
 export type SessionState =
   | { status: 'loading' }
@@ -27,6 +28,7 @@ export type SessionState =
     };
 
 let state: SessionState = { status: 'loading' };
+let profileProbeVersion = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -53,6 +55,7 @@ export async function hydrateSession(): Promise<void> {
   if (rawPair) {
     const pair = parseStoredPair(rawPair);
     if (pair) {
+      await hydrateTalentOnboarding(pair.user.id);
       state = { status: 'signed-in', pair, onboarded: true, profileStatus: 'loading' };
       emit();
       void probeProfile();
@@ -61,6 +64,7 @@ export async function hydrateSession(): Promise<void> {
     // Unreadable (corrupt, or not a session at all): start signed out.
     await AsyncStorage.removeItem(TOKEN_KEY);
   }
+  await hydrateTalentOnboarding(null);
   state = { status: 'signed-out', onboarded };
   emit();
 }
@@ -68,12 +72,22 @@ export async function hydrateSession(): Promise<void> {
 export async function setSession(pair: TokenPair): Promise<void> {
   await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
   await AsyncStorage.setItem(ONBOARDED_KEY, '1');
-  state = { status: 'signed-in', pair, onboarded: true, profileStatus: 'loading' };
+  const previous = state;
+  const sameUser = previous.status === 'signed-in' && previous.pair.user.id === pair.user.id;
+  if (!sameUser) await hydrateTalentOnboarding(pair.user.id);
+  state = {
+    status: 'signed-in', pair, onboarded: true,
+    profileStatus: sameUser ? previous.profileStatus : 'loading',
+  };
   emit();
-  void probeProfile();
+  // Token rotation must not launch a second probe or overwrite its result.
+  if (!sameUser) void probeProfile();
 }
 
 export async function clearSession(options: { resetOnboarding?: boolean } = {}): Promise<void> {
+  ++profileProbeVersion;
+  clearTalentOnboarding();
+  await hydrateTalentOnboarding(null);
   await AsyncStorage.removeItem(TOKEN_KEY);
   await clearPrelaunchRole();
   // Q2.5: a pending deep-link destination belongs to the session that was
@@ -105,6 +119,7 @@ export async function markOnboarded(): Promise<void> {
 }
 
 export function markProfilePresent(): void {
+  ++profileProbeVersion;
   if (state.status === 'signed-in') {
     state = { ...state, profileStatus: 'present' };
     emit();
@@ -144,34 +159,44 @@ export function markRoleConfirmed(role: UserRole): void {
   void probeProfile();
 }
 
+/** A confirmed 404 from the current account must also correct the gate. */
+export function markProfileMissing(userId: string): void {
+  if (state.status !== 'signed-in' || state.pair.user.id !== userId) return;
+  ++profileProbeVersion;
+  updateProfileStatus('missing');
+}
+
 export async function refreshProfileStatus(): Promise<void> {
+  if (state.status !== 'signed-in') return;
+  updateProfileStatus('loading');
   await probeProfile();
 }
 
 async function probeProfile(): Promise<void> {
   if (state.status !== 'signed-in') return;
-  const { role, roleConfirmed } = state.pair.user;
+  const { id, role, roleConfirmed } = state.pair.user;
+  const version = ++profileProbeVersion;
+  const apply = (next: ProfileStatus) => {
+    if (version !== profileProbeVersion || state.status !== 'signed-in' ||
+        state.pair.user.id !== id || state.pair.user.role !== role) return;
+    updateProfileStatus(next);
+  };
   if (!roleConfirmed) {
-    updateProfileStatus('missing');
+    apply('missing');
     return;
   }
   const path = profileProbePath(role);
   if (!path) {
-    updateProfileStatus('present');
+    apply('present');
     return;
   }
   try {
     await withTimeout(apiRequest(path), PROFILE_PROBE_TIMEOUT_MS);
-    updateProfileStatus('present');
+    apply('present');
   } catch (err) {
-    if (err instanceof ApiError && err.status === 404) {
-      updateProfileStatus('missing');
-      return;
-    }
-    // No answer (offline, server down, slow network): don't hold the start
-    // screen blank forever. Carry on as if the profile exists; Home reads
-    // the profile itself and sends a talent without one to onboarding.
-    updateProfileStatus('present');
+    // A timeout, 429 or server error is not evidence that a profile exists.
+    // Keep an explicit retry state instead of skipping the required Basics.
+    apply(err instanceof ApiError && err.status === 404 ? 'missing' : 'error');
   }
 }
 

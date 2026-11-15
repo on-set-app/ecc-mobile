@@ -100,3 +100,11 @@ export function parseProgress(
 export function serialiseProgress(progress: TalentOnboardingProgress): string {
   return JSON.stringify(progress);
 }
+
+/** Saved UI progress can never stand in for a server-confirmed profile. */
+export function initialTalentOnboardingStep(
+  profileExists: boolean,
+  progress: TalentOnboardingProgress | null,
+): number {
+  return profileExists ? Math.max(progress?.step ?? 0, 1) : 0;
+}

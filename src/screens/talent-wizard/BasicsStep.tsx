@@ -20,7 +20,7 @@ import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import type { Gender } from '@/src/shared/enums';
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { clearFunnel, getFunnel, type FunnelState } from '@/src/store/funnel';
-import { markProfilePresent } from '@/src/store/session';
+import { markProfilePresent, useSession } from '@/src/store/session';
 
 // =============================================================================
 // Wizard step 1 — "Your basics".
@@ -77,6 +77,8 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
   const toast = useToast();
+  const session = useSession();
+  const userId = session.status === 'signed-in' ? session.pair.user.id : null;
 
   const [funnel, setFunnel] = useState<FunnelState | null>(null);
   // Q2.11 (T-05): seeded from the saved draft, so a refresh (or the OS
@@ -113,11 +115,13 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   // One write per committed change, not per keystroke — React batches the
   // render, and the draft is a handful of short strings.
   useEffect(() => {
+    if (!userId) return;
     saveTalentOnboarding({
+      userId,
       step: 0,
       basics: { dob, gender, governorate, typedName, heightCm, weightKg, phone },
     });
-  }, [dob, gender, governorate, typedName, heightCm, weightKg, phone]);
+  }, [dob, gender, governorate, typedName, heightCm, weightKg, phone, userId]);
 
   useEffect(() => {
     let cancelled = false;

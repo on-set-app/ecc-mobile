@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
 import { homeHrefForRole } from '@/src/lib/route-access';
@@ -28,6 +29,7 @@ export default function Index() {
   const { pair, profileStatus } = session;
   if (!pair.user.roleConfirmed) return <Redirect href="/role" />;
   if (profileStatus === 'loading') return holding;
+  if (profileStatus === 'error') return <ProfileCheckState failed />;
   if (profileStatus === 'missing') {
     if (pair.user.role === Roles.TALENT) return <Redirect href="/talent-onboarding" />;
     if (pair.user.role === Roles.PRODUCER) {
