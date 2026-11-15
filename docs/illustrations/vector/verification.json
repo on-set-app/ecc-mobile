@@ -1,0 +1,494 @@
+{
+  "date": "2026-11-15",
+  "environment": "Headless Chromium; browser design studies only, not native app verification",
+  "measurements": [
+    {
+      "width": 1280,
+      "theme": "light",
+      "lang": "en",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "lang": "en",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "lang": "en",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "lang": "ar",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "lang": "ar",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "lang": "ar",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "lang": "en",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "lang": "en",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "lang": "en",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "lang": "ar",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "lang": "ar",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "lang": "ar",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "light",
+      "lang": "en",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "light",
+      "lang": "en",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "light",
+      "lang": "en",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "light",
+      "lang": "ar",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "light",
+      "lang": "ar",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "light",
+      "lang": "ar",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "dark",
+      "lang": "en",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "dark",
+      "lang": "en",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "dark",
+      "lang": "en",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "dark",
+      "lang": "ar",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "dark",
+      "lang": "ar",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 393,
+      "theme": "dark",
+      "lang": "ar",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "lang": "en",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "lang": "en",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "lang": "en",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "lang": "ar",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "lang": "ar",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "lang": "ar",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "lang": "en",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "lang": "en",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "lang": "en",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "lang": "ar",
+      "size": "120",
+      "overflow": false,
+      "artWidths": [
+        120,
+        120,
+        120
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "lang": "ar",
+      "size": "160",
+      "overflow": false,
+      "artWidths": [
+        160,
+        160,
+        160
+      ],
+      "rtl": true
+    },
+    {
+      "width": 320,
+      "theme": "dark",
+      "lang": "ar",
+      "size": "200",
+      "overflow": false,
+      "artWidths": [
+        200,
+        200,
+        200
+      ],
+      "rtl": true
+    }
+  ],
+  "motion": {
+    "during": 6,
+    "after": 0,
+    "replayDisabled": false,
+    "status": "Finished. Each scene rests in its final state."
+  },
+  "reduced": {
+    "matches": true,
+    "buttonDisabled": true,
+    "animations": 0
+  },
+  "interrupted": {
+    "animations": 0,
+    "buttonDisabled": false
+  },
+  "original": {
+    "images": true,
+    "motionDisabled": true
+  },
+  "errors": []
+}

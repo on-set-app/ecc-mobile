@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>You’re on the call sheet</title>
+
+  <g id="ground"><path d="M32 222 C75 215 186 215 229 222 C183 228 76 228 32 222Z" fill="#242426"/></g>
+  <g id="call-sheet" transform="rotate(8 158 126)" stroke-linejoin="round">
+    <path d="M107 45 H190 L207 62 V183 Q207 191 199 191 H107 Q100 191 100 184 V52 Q100 45 107 45Z" fill="#242426" stroke="#E8E4DB" stroke-width="3.5"/>
+    <path d="M190 45 V62 H207" fill="#454448" stroke="#E8E4DB" stroke-width="3"/>
+    <path d="M117 72 H174 M117 83 H159" fill="none" stroke="#A9A69F" stroke-width="4" stroke-linecap="round"/>
+    <rect x="126" y="39" width="39" height="12" rx="4" fill="#F0B23E"/>
+  </g>
+  <g id="slate" transform="rotate(-6 125 154)">
+    <g id="slate-body">
+      <path d="M45 111 H203 V199 Q203 210 192 210 H56 Q45 210 45 199Z" fill="#E8E4DB"/>
+      <path d="M61 143 H186 M61 165 H186 M142 143 V190" fill="none" stroke="#242426" stroke-width="2.5" opacity=".6"/>
+      <path d="M62 154 H105 M62 179 H121 M153 179 H180" fill="none" stroke="#242426" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g id="clapper-arm">
+      <rect x="45" y="87" width="158" height="25" rx="6" fill="#E8E4DB"/>
+      <path d="M73 89 H90 L76 110 H59Z M109 89 H126 L112 110 H95Z M145 89 H162 L148 110 H131Z M181 89 H198 L184 110 H167Z" fill="#242426"/>
+    </g>
+    <g id="hinge"><circle cx="55" cy="103" r="7" fill="#F0B23E"/><circle cx="55" cy="103" r="2.5" fill="#E8E4DB"/></g>
+  </g>
+  <g id="confirmation">
+    <circle cx="202" cy="198" r="25" fill="#242426"/>
+    <circle cx="202" cy="198" r="20" fill="#34C38A"/>
+    <path d="M192 198 L199 205 L212 191" fill="none" stroke="#10291F" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

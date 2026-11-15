@@ -27,6 +27,7 @@ import {
   useToast,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -474,6 +475,7 @@ function BookingDetailScreen() {
       >
         {/* Lead with the answer: one sentence says where this booking
             stands; the ticket below carries the terms and the one status. */}
+        {booking.status === 'ACCEPTED' ? <StateIllustration kind="booked" size={120} /> : null}
         <Text variant="title2" uiDirection>
           {t(`bookings.headline.${viewer === 'PRODUCER' ? 'producer' : 'talent'}.${booking.status}`, {
             name: isolate(counterpartyName),

@@ -1,0 +1,403 @@
+{
+  "generated": "2026-11-15",
+  "scope": "All current mobile app TSX routes including layouts; disposition is a design recommendation, not runtime verification",
+  "routeFileCount": 66,
+  "routes": [
+    {
+      "source": "app/(tabs)/_layout.tsx",
+      "asset": null,
+      "disposition": "Navigation infrastructure; no illustration",
+      "sourceLines": 208
+    },
+    {
+      "source": "app/(tabs)/applications.tsx",
+      "asset": "next-scene",
+      "disposition": "Applied segment empty; invitations and errors remain distinct",
+      "sourceLines": 664
+    },
+    {
+      "source": "app/(tabs)/bookings.tsx",
+      "asset": "next-scene",
+      "disposition": "Optional compact empty Active folder only",
+      "sourceLines": 265
+    },
+    {
+      "source": "app/(tabs)/discover.tsx",
+      "asset": "find-a-role",
+      "disposition": "Completed search with no talent matches",
+      "sourceLines": 670
+    },
+    {
+      "source": "app/(tabs)/explore.tsx",
+      "asset": "find-a-role",
+      "disposition": "Filtered/query results empty; next-scene is optional for an empty market",
+      "sourceLines": 653
+    },
+    {
+      "source": "app/(tabs)/hub.tsx",
+      "asset": "next-scene",
+      "disposition": "Optional single whole-hub empty state",
+      "sourceLines": 355
+    },
+    {
+      "source": "app/(tabs)/index.tsx",
+      "asset": null,
+      "disposition": "Entry or legacy route; follow destination surface",
+      "sourceLines": 15
+    },
+    {
+      "source": "app/(tabs)/me.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 530
+    },
+    {
+      "source": "app/(tabs)/messages.tsx",
+      "asset": "quiet-on-set",
+      "disposition": "All conversations empty; preserve role-specific copy",
+      "sourceLines": 541
+    },
+    {
+      "source": "app/(tabs)/projects.tsx",
+      "asset": "next-scene",
+      "disposition": "First-use empty Projects only",
+      "sourceLines": 437
+    },
+    {
+      "source": "app/(tabs)/tapes.tsx",
+      "asset": null,
+      "disposition": "Entry or legacy route; follow destination surface",
+      "sourceLines": 19
+    },
+    {
+      "source": "app/+not-found.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 51
+    },
+    {
+      "source": "app/_layout.tsx",
+      "asset": null,
+      "disposition": "Navigation infrastructure; no illustration",
+      "sourceLines": 290
+    },
+    {
+      "source": "app/applications/[id]/notes.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 270
+    },
+    {
+      "source": "app/applications/[id].tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 1135
+    },
+    {
+      "source": "app/auth/_layout.tsx",
+      "asset": null,
+      "disposition": "Navigation infrastructure; no illustration",
+      "sourceLines": 22
+    },
+    {
+      "source": "app/auth/login.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 151
+    },
+    {
+      "source": "app/auth/signup.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 292
+    },
+    {
+      "source": "app/auth/verify.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 409
+    },
+    {
+      "source": "app/blocked-accounts.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 190
+    },
+    {
+      "source": "app/bookings/[id].tsx",
+      "asset": "booked",
+      "disposition": "Only deliberate post-acceptance moment; no new blocking screen by default",
+      "sourceLines": 820
+    },
+    {
+      "source": "app/calendar.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 491
+    },
+    {
+      "source": "app/client-links/[id].tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 316
+    },
+    {
+      "source": "app/funnel/cats.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 243
+    },
+    {
+      "source": "app/funnel/skills.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 137
+    },
+    {
+      "source": "app/index.tsx",
+      "asset": null,
+      "disposition": "Entry or legacy route; follow destination surface",
+      "sourceLines": 69
+    },
+    {
+      "source": "app/legal.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 211
+    },
+    {
+      "source": "app/my-applications/[id].tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 361
+    },
+    {
+      "source": "app/notification-primer.tsx",
+      "asset": "stay-in-the-loop",
+      "disposition": "Optional replacement of primer art; preserve permission flow",
+      "sourceLines": 213
+    },
+    {
+      "source": "app/notification-tiers.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 75
+    },
+    {
+      "source": "app/notifications/index.tsx",
+      "asset": "stay-in-the-loop",
+      "disposition": "Successfully loaded empty feed",
+      "sourceLines": 373
+    },
+    {
+      "source": "app/producer-onboarding.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 476
+    },
+    {
+      "source": "app/producer-profile-edit.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 383
+    },
+    {
+      "source": "app/profile-complete.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 9
+    },
+    {
+      "source": "app/profile-edit.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 696
+    },
+    {
+      "source": "app/profiles/producer/[id]/index.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 305
+    },
+    {
+      "source": "app/profiles/talent/[id]/credits.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 154
+    },
+    {
+      "source": "app/profiles/talent/[id]/index.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 301
+    },
+    {
+      "source": "app/projects/[id]/applications.tsx",
+      "asset": "next-scene",
+      "disposition": "Optional compact whole-project no-applicant state",
+      "sourceLines": 959
+    },
+    {
+      "source": "app/projects/[id]/client-links/new.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 460
+    },
+    {
+      "source": "app/projects/[id]/client-links.tsx",
+      "asset": "saved-for-later",
+      "disposition": "Optional whole-list first-use state",
+      "sourceLines": 309
+    },
+    {
+      "source": "app/projects/[id]/compare.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 290
+    },
+    {
+      "source": "app/projects/[id]/index.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 675
+    },
+    {
+      "source": "app/projects/[id]/logistics.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 446
+    },
+    {
+      "source": "app/projects/[id]/review.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 304
+    },
+    {
+      "source": "app/projects/[id]/role-builder.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 737
+    },
+    {
+      "source": "app/projects/[id]/roles.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 431
+    },
+    {
+      "source": "app/projects/[id]/submitted.tsx",
+      "asset": "sent-for-review",
+      "disposition": "Server confirmed submission, still pending review",
+      "sourceLines": 122
+    },
+    {
+      "source": "app/projects/new.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 387
+    },
+    {
+      "source": "app/reminders.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 325
+    },
+    {
+      "source": "app/role.tsx",
+      "asset": null,
+      "disposition": "Preserve existing onboarding / role art",
+      "sourceLines": 154
+    },
+    {
+      "source": "app/roles/[id].tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 803
+    },
+    {
+      "source": "app/saved-searches/edit.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 289
+    },
+    {
+      "source": "app/saved.tsx",
+      "asset": "saved-for-later",
+      "disposition": "Empty active segment only",
+      "sourceLines": 390
+    },
+    {
+      "source": "app/settings.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 220
+    },
+    {
+      "source": "app/share-visibility.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 280
+    },
+    {
+      "source": "app/talent-onboarding.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 139
+    },
+    {
+      "source": "app/tape-requests/[id].tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 271
+    },
+    {
+      "source": "app/tape-requests/sides/[id].tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 292
+    },
+    {
+      "source": "app/tapes/record/[id].tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 539
+    },
+    {
+      "source": "app/tapes/review/[id].tsx",
+      "asset": "ready-for-a-take",
+      "disposition": "No local takes and a valid route to record",
+      "sourceLines": 344
+    },
+    {
+      "source": "app/threads/[id].tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 1431
+    },
+    {
+      "source": "app/trust-checks.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 164
+    },
+    {
+      "source": "app/verify-identity.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 98
+    },
+    {
+      "source": "app/verify-producer.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 279
+    },
+    {
+      "source": "app/welcome.tsx",
+      "asset": null,
+      "disposition": "Preserve existing onboarding / role art",
+      "sourceLines": 444
+    }
+  ]
+}
