@@ -19,6 +19,7 @@ import {
   Stack,
   Text,
 } from '@/src/design/components';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -356,6 +357,7 @@ export default function MessagesTab() {
             }}
           >
             <Stack gap={2} style={{ alignItems: 'center' }}>
+              {statusFilter === 'ALL' ? <StateIllustration kind="quiet-on-set" /> : null}
               <Text variant="headline" align="center">
                 {t('messaging.empty', {
                   defaultValue: 'No conversations yet',

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ON-SET — Between takes, vector edition</title>
+  <style>
+    @font-face{font-family:Plex;src:url('../../../node_modules/@expo-google-fonts/ibm-plex-sans/400Regular/IBMPlexSans_400Regular.ttf')}
+    @font-face{font-family:Plex;src:url('../../../node_modules/@expo-google-fonts/ibm-plex-sans/600SemiBold/IBMPlexSans_600SemiBold.ttf');font-weight:600}
+    @font-face{font-family:PlexCondensed;src:url('../../../node_modules/@expo-google-fonts/ibm-plex-sans-condensed/600SemiBold/IBMPlexSansCondensed_600SemiBold.ttf');font-weight:600}
+    @font-face{font-family:PlexArabic;src:url('../../../node_modules/@expo-google-fonts/ibm-plex-sans-arabic/400Regular/IBMPlexSansArabic_400Regular.ttf')}
+    @font-face{font-family:PlexArabic;src:url('../../../node_modules/@expo-google-fonts/ibm-plex-sans-arabic/600SemiBold/IBMPlexSansArabic_600SemiBold.ttf');font-weight:600}
+    :root{color-scheme:light;--bg:#f6f5f3;--surface:#fff;--ink:#121212;--secondary:#5a5650;--border:#e4e2de;--amber:#e8a33d;--focus:#8a5600;--art-size:160px}
+    :root[data-theme=dark]{color-scheme:dark;--bg:#0c0c0d;--surface:#18181a;--ink:#f2f1ee;--secondary:#a9a6a0;--border:#2b2b2f;--amber:#f0b23e;--focus:#f0b23e}
+    *{box-sizing:border-box;scrollbar-color:var(--secondary) var(--bg)}[hidden]{display:none!important}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Plex,Arial,sans-serif}
+    main{max-width:1260px;margin:auto;padding:28px 40px 64px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:24px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+    .wordmark{font-size:23px;font-weight:600;letter-spacing:-.8px}.wordmark span{color:var(--focus)}
+    a{color:inherit;text-underline-offset:4px}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
+    ::selection{background:var(--amber);color:#121212}
+    h1{font:600 clamp(44px,6vw,72px)/1.08 PlexCondensed,Plex,sans-serif;letter-spacing:-.025em;margin:36px 0 16px}
+    h2{font-size:25px;line-height:1.3;margin:0 0 16px;font-weight:600}h3{font-size:20px;line-height:1.4;font-weight:600;margin:0 0 12px}
+    p{max-width:70ch;margin:0 0 16px}.intro{font-size:19px;color:var(--secondary);max-width:65ch}.note{font-size:14px;color:var(--secondary)}
+    .controls{display:flex;flex-wrap:wrap;gap:18px 24px;align-items:end;margin:28px 0 32px;padding:20px 0;border-block:1px solid var(--border)}
+    .field{display:flex;flex-direction:column;gap:6px}.field label{font-size:14px;color:var(--secondary)}
+    button,select{font:inherit;border:1px solid var(--secondary);border-radius:10px;min-height:44px;padding:9px 14px;color:var(--ink);background:var(--surface)}
+    button,select,input{cursor:pointer}button:disabled{cursor:default;opacity:.55}input{width:18px;height:18px;accent-color:var(--focus)}
+    .check{display:flex;gap:9px;align-items:center;min-height:44px}.check label{cursor:pointer}
+    #motion-status{min-height:24px;margin-top:-20px;margin-bottom:24px;font-size:14px;color:var(--secondary)}
+    .studies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+    .study{min-width:0}.phone{border:1px solid var(--border);border-radius:20px;background:var(--surface);padding:24px 20px;min-height:596px;display:flex;flex-direction:column}
+    .phone[lang=ar]{font-family:PlexArabic,Plex,sans-serif}.screen-name{font-size:26px;font-weight:600;line-height:1.5;margin-bottom:20px}
+    .state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 0 24px}
+    .art-well{height:216px;width:100%;display:grid;place-items:center}.art-well svg,.art-well img{width:var(--art-size);height:var(--art-size);max-width:100%;object-fit:contain;overflow:visible;display:block}
+    .state h3{font-size:21px;line-height:1.45;margin:8px 0}.state p{font-size:16px;color:var(--secondary);line-height:1.65;max-width:29ch;margin-bottom:0}
+    .sample-action{display:block;background:var(--amber);color:#121212;border-radius:14px;padding:11px 18px;font-weight:600;margin-top:24px}
+    .screen-note{padding-top:16px;border-top:1px solid var(--border);font-size:12px;color:var(--secondary)}
+    .caption{margin:20px 0 12px;font-size:15px;color:var(--secondary);min-height:72px}.downloads{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}.downloads a{padding-block:8px}
+    section{margin-top:64px;scroll-margin-top:24px}.two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px}
+    .rules{padding-inline-start:20px;max-width:72ch}.rules li{margin:10px 0}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;vertical-align:top;padding:14px 16px;border-bottom:1px solid var(--border)}th{font-weight:600}td:last-child{min-width:260px}
+    code{font:13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}footer{margin-top:48px;padding-top:24px;border-top:1px solid var(--border);color:var(--secondary);font-size:14px}
+    @media(hover:hover) and (pointer:fine){button:not(:disabled):hover{background:var(--bg)}a:hover{text-decoration-thickness:2px}}
+    @media(max-width:850px){main{padding:24px}.studies{grid-template-columns:minmax(0,1fr);gap:36px}.study{max-width:393px;width:100%;margin-inline:auto}.phone{min-height:580px}.caption{min-height:0}.two-col{grid-template-columns:minmax(0,1fr);gap:28px}}
+    @media(max-width:420px){main{padding:20px 16px 40px}header{align-items:start;flex-direction:column;gap:10px}.controls{gap:16px}.field{flex:1;min-width:120px}select{width:100%}h1{font-size:44px}.screen-name{font-size:24px}.phone{padding:20px 16px}}
+    @media print{.controls,#motion-status,header a,button{display:none}.studies{grid-template-columns:repeat(3,minmax(0,1fr))}.phone{min-height:510px}.study{break-inside:avoid}section{break-inside:avoid}}
+  </style>
+</head>
+<body><main>
+  <header><div class="wordmark">ON<span>–</span>SET</div><a href="../index.html">Original artwork &amp; full screen map</a></header>
+  <h1>A little more life.</h1>
+  <p class="intro">Three familiar moments, redrawn for a phone. Clear shapes, warm details, and movement that belongs to the object.</p>
+  <p class="note">Between takes · Editable vector edition · Design studies, not live app screens.</p>
+  <div class="controls" aria-label="Artwork preview settings">
+    <div class="field"><label for="edition">Artwork</label><select id="edition"><option value="vector">Refined vectors</option><option value="original">Original illustrations</option></select></div>
+    <div class="field"><label for="theme">Appearance</label><select id="theme"><option value="light">Paper / light</option><option value="dark">Ink / dark</option></select></div>
+    <div class="field"><label for="language">Sample copy</label><select id="language"><option value="en">English</option><option value="ar">العربية</option></select></div>
+    <div class="field"><label for="size">Art size</label><select id="size"><option value="120">120 pt</option><option value="160" selected>160 pt</option><option value="200">200 pt</option></select></div>
+    <div class="check"><input id="still" type="checkbox"><label for="still">Still artwork</label></div>
+    <button id="replay" type="button">Play motion study</button>
+  </div>
+  <p id="motion-status" role="status" aria-live="polite">Still by default. Play once to inspect the proposed first-use and confirmation gestures.</p>
+  <div class="studies" id="studies"></div>
+  <section class="two-col">
+    <div><h2>Designed to stay clear.</h2><p>The chair has a relaxed tilt and a small script at its foot. The radios lean toward each other without implying an unread message. The slate closes around a real booking confirmation.</p><p>All three share a 256-unit canvas, rounded joins and a small amber detail. Texture is removed; physical objects carry the personality. The dark edition uses a deliberate palette swap rather than a white outline around a bitmap.</p><p>Use the size control to compare both editions at the same dimensions. At 120 pt, the objects should still read before their details do.</p></div>
+    <div><h2>Parts you can actually move.</h2><p>Every SVG contains named groups. The chair, script, radios, clapper arm and confirmation mark remain separate vector objects. There are no embedded images, filters, external references or font dependencies in the artwork.</p><p>These are original hand-authored SVGs. Recraft and Rive were not used. The preview uses browser animation on the vector groups; it is not a Rive or Lottie export.</p><p><a href="between-takes-vector.zip" download>Download all six SVGs</a> · <a href="../../../assets/illustrations/between-takes-vector/manifest.json">Asset manifest, palettes &amp; layer names</a> · <a href="build.py">Editable source &amp; export script</a></p></div>
+  </section>
+  <section><h2>The movement has a reason.</h2><div class="table-wrap"><table><thead><tr><th>Scene</th><th>Gesture</th><th>When it belongs</th></tr></thead><tbody>
+    <tr><td>Empty projects</td><td>Chair settles 2 pt; script follows by 40 ms. Each move takes 160 ms.</td><td>Optional first-ever empty state only. Routine visits remain still.</td></tr>
+    <tr><td>No messages</td><td>The two radios settle inward by 2 pt with a 40 ms offset.</td><td>Optional first-use introduction. No radio waves, blinking lights or endless rocking.</td></tr>
+    <tr><td>Booking confirmed</td><td>Clapper closes 12° over 280 ms. Check settles from 94% to full size over 160 ms, starting at 120 ms.</td><td>Only after an ACCEPTED booking is confirmed by the server. Never on an issued offer or submission.</td></tr>
+  </tbody></table></div><p class="note" style="margin-top:20px">All movement uses transform and opacity with cubic-bezier(0.23, 1, 0.32, 1). No looping. Reduced Motion displays the final still artwork. Changing a preview control or leaving the page cancels active motion.</p></section>
+  <section class="two-col">
+    <div><h2>Placement in the app</h2><ul class="rules"><li><strong>Projects:</strong> place the chair above the existing empty heading. Keep the current Create project action.</li><li><strong>Messages:</strong> show radios only when All conversations is empty. Retain different producer and talent explanations; the example here is for talent.</li><li><strong>Booking:</strong> keep offer facts and acceptance controls prominent. The illustration is available for a deliberate post-acceptance moment; it does not justify adding an extra blocking screen.</li></ul></div>
+    <div><h2>Implementation handoff</h2><ul class="rules"><li>Use light or dark SVG according to the app theme. Keep artwork decorative and state text accessible.</li><li>Keep native English/Arabic text outside the image. Physical objects and checkmarks do not mirror in RTL.</li><li>At large text sizes, reduce or omit the art before compressing copy or hiding an action.</li><li>The existing react-native-svg and Reanimated stack can render equivalent paths and animate groups. Raw web CSS and WAAPI are preview-only.</li><li>Rebuild exports with <code>python3 docs/illustrations/vector/build.py</code> from <code>ecc-mobile</code>. The still frames are integrated into the existing mobile screens. Motion remains a preview study; native device testing is still required.</li></ul></div>
+  </section>
+  <footer>Six transparent SVG exports · Three scenes × two appearances · Still frames are integrated into empty Projects, the empty All messages inbox, and ACCEPTED booking detail. Existing copy, controls and navigation are unchanged. No TestFlight release was triggered.</footer>
+</main>
+<script src="artwork.js"></script>
+<script>
+  const scenes=[
+    {id:'next-scene',caption:'A director’s chair, an amber tab, and a script waiting for the first project.',en:['Projects','Your first project starts here','Create a project, then add the roles you’re casting.','Create project'],ar:['المشروعات','ابدأ أول مشروع ليك','اعمل مشروع وضيف الأدوار اللي بتدور على ناس ليها.','اعمل مشروع']},
+    {id:'quiet-on-set',caption:'Two radios, leaning toward a conversation. Quiet until there is something to say.',en:['Messages','No conversations yet','When a producer shortlists you, the conversation lands here.',''],ar:['الرسايل','مفيش محادثات لسه','لما منتج يضمّك للقائمة المختصرة، المحادثة هتظهر هنا.','']},
+    {id:'booked',caption:'The clapper closes once. A green check belongs only to a confirmed booking.',en:['Booking','Booking confirmed','Your shoot details are ready to view.','View booking'],ar:['الحجز','الحجز اتأكد','تفاصيل التصوير جاهزة، تقدر تشوفها دلوقتي.','شوف الحجز']}
+  ];
+  const byId=id=>document.getElementById(id);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  let animations=[];
+  const status=message=>byId('motion-status').textContent=message;
+  function cancelMotion(){animations.forEach(a=>a.cancel());animations=[];}
+  function updateButton(){byId('replay').disabled=byId('edition').value==='original'||reduce.matches||byId('still').checked;}
+  function render(){
+    cancelMotion();
+    const theme=byId('theme').value,lang=byId('language').value,original=byId('edition').value==='original';
+    document.documentElement.dataset.theme=theme;
+    document.documentElement.style.setProperty('--art-size',byId('size').value+'px');
+    byId('studies').replaceChildren();
+    scenes.forEach(s=>{
+      const article=document.createElement('article');article.className='study';article.dataset.scene=s.id;article.setAttribute('aria-label',s.en[0]+' illustration study');
+      let art=original?`<img src="../../../assets/illustrations/between-takes/${s.id}.png" alt="">`:window.ONSET_ART[s.id][theme].replace(/id="([^"]+)"/g,(_,id)=>`id="${s.id}-${id}" data-layer="${id}"`);
+      const c=s[lang];
+      article.innerHTML=`<div class="phone" lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}"><div class="screen-name">${c[0]}</div><div class="state"><div class="art-well" aria-hidden="true">${art}</div><h3>${c[1]}</h3><p>${c[2]}</p>${c[3]?`<span class="sample-action">${c[3]}</span>`:''}</div><div class="screen-note">${lang==='ar'?'نموذج توضيحي · النص مقترح':'Placement study · proposed copy'}</div></div><p class="caption">${s.caption}</p><div class="downloads"><a download href="../../../assets/illustrations/between-takes-vector/${s.id}-light.svg">Light SVG</a><a download href="../../../assets/illustrations/between-takes-vector/${s.id}-dark.svg">Dark SVG</a></div>`;
+      byId('studies').append(article);
+    });
+    updateButton();
+    status(original?'Original raster set shown at the same size. Switch to refined vectors to inspect the layer animation.':reduce.matches?'System Reduced Motion is on. The final still artwork is shown.':byId('still').checked?'Still artwork selected. No motion will play.':'Still by default. Play once to inspect the proposed first-use and confirmation gestures.');
+  }
+  function layer(scene,name){return document.querySelector(`[data-scene="${scene}"] [data-layer="${name}"]`);}
+  function wrapper(scene,name){const target=layer(scene,name);let g=target.parentNode;if(g.dataset.motion!==name){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.dataset.motion=name;target.before(g);g.append(target);}return g;}
+  function move(target,frames,duration,delay=0){const a=target.animate(frames,{duration,delay,easing:'cubic-bezier(0.23, 1, 0.32, 1)',fill:'backwards'});animations.push(a);return a;}
+  async function play(){
+    cancelMotion();if(reduce.matches||byId('still').checked||byId('edition').value==='original')return;
+    byId('replay').disabled=true;status('Playing once. Empty-state gestures are optional first-use studies.');
+    move(wrapper('next-scene','chair'),[{transform:'translateY(-2px)'},{transform:'translateY(0)'}],160);
+    move(wrapper('next-scene','script'),[{transform:'translateY(-2px)'},{transform:'translateY(0)'}],160,40);
+    move(wrapper('quiet-on-set','radio-left'),[{transform:'translateX(-2px)'},{transform:'translateX(0)'}],160);
+    move(wrapper('quiet-on-set','radio-right'),[{transform:'translateX(2px)'},{transform:'translateX(0)'}],160,40);
+    const arm=layer('booked','clapper-arm');arm.style.transformBox='view-box';arm.style.transformOrigin='55px 103px';
+    move(arm,[{transform:'rotate(-12deg)'},{transform:'rotate(0deg)'}],280);
+    const check=layer('booked','confirmation');check.style.transformBox='view-box';check.style.transformOrigin='202px 198px';
+    move(check,[{transform:'scale(.94)',opacity:.5},{transform:'scale(1)',opacity:1}],160,120);
+    const batch=animations.slice();await Promise.allSettled(batch.map(a=>a.finished));
+    if(animations.length&&animations[0]===batch[0]){animations=[];updateButton();status('Finished. Each scene rests in its final state.');}
+  }
+  ['edition','theme','language','size','still'].forEach(id=>byId(id).addEventListener('change',render));
+  byId('replay').addEventListener('click',play);
+  reduce.addEventListener('change',render);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelMotion();updateButton();status('Motion stopped while the preview was away.');}});
+  window.addEventListener('pagehide',cancelMotion);
+  render();
+</script>
+</body>
+</html>

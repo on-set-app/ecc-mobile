@@ -14,6 +14,7 @@ import {
   Text,
 } from '@/src/design/components';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
+import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -403,6 +404,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
   const { t } = useTranslation();
   return (
     <Stack gap={3} style={{ alignItems: 'center', paddingTop: space[10], paddingHorizontal: space[4] }}>
+      <StateIllustration kind="next-scene" />
       <Text variant="title3" align="center">
         {t('projects.empty.title')}
       </Text>

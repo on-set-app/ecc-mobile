@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>A conversation starts here</title>
+
+  <g id="ground"><path d="M34 220 C77 214 183 214 225 220 C180 226 78 226 34 220Z" fill="#242426"/></g>
+  <g id="radio-left" transform="rotate(9 91 194)" stroke="#E8E4DB" stroke-linejoin="round">
+    <rect x="60" y="39" width="11" height="60" rx="5.5" fill="#E8E4DB" stroke="none"/>
+    <path d="M99 89 V80 Q99 76 103 76 H114 Q118 76 118 80 V89" fill="#454448" stroke-width="3.5"/>
+    <path d="M52 101 Q52 88 65 88 H115 Q128 88 128 101 V195 Q128 211 112 211 H68 Q52 211 52 195Z" fill="#242426" stroke-width="4"/>
+    <rect x="64" y="106" width="52" height="37" rx="8" fill="#454448" stroke="none"/>
+    <path d="M72 157 H108 M72 168 H108 M72 179 H99" fill="none" stroke-width="4" stroke-linecap="round"/>
+    <rect x="45" y="113" width="11" height="28" rx="4" fill="#F0B23E" stroke-width="3"/>
+    <circle cx="91" cy="196" r="3" fill="#A9A69F" stroke="none"/>
+  </g>
+  <g id="radio-right" transform="rotate(-9 168 195)" stroke-linejoin="round">
+    <rect x="180" y="54" width="11" height="53" rx="5.5" fill="#E8E4DB"/>
+    <path d="M142 101 V93 Q142 89 146 89 H156 Q160 89 160 93 V101" fill="#454448" stroke="#E8E4DB" stroke-width="3.5"/>
+    <path d="M134 115 Q134 101 148 101 H191 Q205 101 205 115 V196 Q205 211 190 211 H149 Q134 211 134 196Z" fill="#E8E4DB"/>
+    <rect x="145" y="117" width="49" height="33" rx="7" fill="#242426"/>
+    <path d="M151 164 H187 M151 175 H187 M151 186 H178" fill="none" stroke="#242426" stroke-width="4" stroke-linecap="round"/>
+    <rect x="201" y="123" width="10" height="24" rx="4" fill="#454448" stroke="#E8E4DB" stroke-width="3"/>
+  </g>
+</svg>
