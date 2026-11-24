@@ -4,6 +4,7 @@ import type { TokenPair } from '../shared/dto/auth';
 import { clearSession, getAccessToken, getRefreshToken, setSession } from '../store/session';
 
 import { resolveApiBaseUrl } from './api-base-url';
+import { conditionalGet, type ConditionalGetResult } from './conditional-get';
 
 // Dev: the Metro host. Release: EXPO_PUBLIC_API_URL, else production.
 const API_BASE_URL = resolveApiBaseUrl({
@@ -153,4 +154,17 @@ export async function apiRequest<T>(
   }
 
   return (__DEV__ ? rewriteDevMediaUrls(payload) : payload) as T;
+}
+
+export type { ConditionalGetResult };
+
+/**
+ * Anonymous GET that revalidates a cached copy (If-None-Match; 304 →
+ * `not-modified`) and gives up after CONDITIONAL_GET_TIMEOUT_MS — see
+ * src/lib/conditional-get.ts. For public reads only (the skills taxonomy):
+ * no token is sent, so there is no refresh dance. The payload is returned
+ * unvalidated; the caller parses it.
+ */
+export function apiConditionalGet(path: string, etag: string | null): Promise<ConditionalGetResult> {
+  return conditionalGet(`${API_BASE_URL}${path}`, etag);
 }

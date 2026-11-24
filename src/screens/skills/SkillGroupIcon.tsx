@@ -2,33 +2,30 @@ import { View } from 'react-native';
 
 import { IconSymbol, type IconSymbolName } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/src/design/theme';
+import { isSkillGroupIcon } from '@/src/shared/taxonomy/skill-taxonomy';
 
 // =============================================================================
 // SkillGroupIcon — the leading glyph on a skill group's header.
 // -----------------------------------------------------------------------------
-// The taxonomy carries an emoji per group; DESIGN.md bans emoji as icons
-// (they draw differently on every platform), so each group id maps to an SF
-// Symbol (Material on Android) in secondary ink. Decorative: the group name
-// beside it says the same thing, so it is hidden from assistive tech. An id
-// with no glyph renders nothing rather than a wrong one.
+// The group's `icon` is admin-managed data: an SF Symbol name from the
+// SKILL_GROUP_ICON_OPTIONS allow-list (DESIGN.md bans emoji as icons), drawn
+// as that symbol on iOS and its Material mapping on Android, in secondary
+// ink. Decorative: the group name beside it says the same thing, so it is
+// hidden from assistive tech. A name outside the allow-list (a newer option
+// this build does not know yet) renders nothing rather than a wrong glyph.
 // =============================================================================
-
-const GROUP_SYMBOLS: Readonly<Record<string, IconSymbolName>> = {
-  perform: 'theatermasks',
-  talk: 'mic',
-  move: 'figure.dance',
-  sport: 'soccerball',
-  music: 'music.note',
-  drive: 'car',
-  work: 'wrench.and.screwdriver',
-  school: 'backpack',
-};
 
 const ICON_SIZE = 20;
 
-export function SkillGroupIcon({ groupId }: { readonly groupId: string }) {
+function symbolFor(icon: string): IconSymbolName | null {
+  // Every allow-listed option is an IconSymbolName: this return type-checks
+  // only while components/ui/icon-symbol.tsx maps each one for Android.
+  return isSkillGroupIcon(icon) ? icon : null;
+}
+
+export function SkillGroupIcon({ icon }: { readonly icon: string }) {
   const theme = useTheme();
-  const name = GROUP_SYMBOLS[groupId];
+  const name = symbolFor(icon);
   if (!name) return null;
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

@@ -6,32 +6,37 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Chip, SearchField, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
+import { normalizeSkillPicks, rememberUnlistedPicks } from '@/src/lib/skill-picks';
 import {
+  offeredSkillValues,
   searchSkills,
-  skillGroupsFor,
-  unlistedSkills,
   type SkillAudience,
 } from '@/src/lib/skill-search';
 import { SkillGroupIcon } from '@/src/screens/skills/SkillGroupIcon';
 import type { SkillPick } from '@/src/shared/dto/talent';
 import { TALENT_SKILLS_DETAILED_MAX } from '@/src/shared/dto/talent';
 import {
-  SKILL_LEVELS,
-  skillLabel,
-  type SkillGroup,
-  type SkillLevelScale,
-} from '@/src/shared/taxonomy/skills';
+  pickableGroups,
+  skillLabelFromIndex,
+  type SkillGroupView,
+} from '@/src/shared/taxonomy/skill-taxonomy';
+import { SKILL_LEVELS, type SkillLevelScale } from '@/src/shared/taxonomy/skills';
+import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
 // SkillsAccordion — collapsed-by-default skill groups with per-skill levels.
 // -----------------------------------------------------------------------------
-// Renders the taxonomy groups for an audience (skillGroupsFor):
-//   adult — drop kidOnly groups (School); kidHide items stay
-//   kid   — drop kidHide groups/items, keep kidOnly (implemented per the
-//           taxonomy flags, but only 'adult' is routed)
+// Renders the live taxonomy's groups for an audience (pickableGroups):
+//   adult — drop KIDS groups (School); hide-for-kids items stay
+//   kid   — drop ADULTS groups and hide-for-kids items, keep KIDS groups
+//           (implemented per the taxonomy, but only 'adult' is routed)
+// Archived groups and skills are never offered. The taxonomy is admin-
+// managed (production round 3); mounting re-checks a copy older than five
+// minutes and the rows follow any update.
 //
-// STORED values are canonical Arabic (item.value / SKILL_LEVELS[scale].ar[i]);
-// English strings are display-only via skillLabel/SKILL_LEVELS[scale].en.
+// STORED values are the skill's permanent `value` and the canonical Arabic
+// level (SKILL_LEVELS[scale].ar[i]); labels in either language come from the
+// taxonomy, level names from SKILL_LEVELS[scale][lang].
 // Picking a leveled skill defaults to the FIRST canonical Arabic level.
 //
 // ON-SET 2 (pilot A-04): one inset group, a headline row per group with the
@@ -44,9 +49,10 @@ import {
 // scrolls) finds any skill by its Arabic or English name and lists matches
 // flat with their group as context; ticking one there is the same pick as in
 // its group. Each group header leads with its glyph. Stored picks with no
-// row here (free text from before the taxonomy, values the review retired)
-// are listed under "Other skills" so they render and stay removable; an
-// unticked one stays on screen until the user leaves, so a slip is undoable.
+// row here (free text from before the taxonomy, values the review retired,
+// skills an admin archived) are listed under "Other skills" with their label
+// so they render and stay removable; an unticked one stays on screen until
+// the user leaves, so a slip is undoable.
 // =============================================================================
 
 export interface SkillsAccordionProps {
@@ -76,7 +82,9 @@ export function SkillsAccordion({
   const theme = useTheme(lang);
   const toast = useToast();
 
-  const groups = useMemo(() => skillGroupsFor(mode), [mode]);
+  const { taxonomy, index } = useSkillTaxonomy({ refreshIfStale: true });
+  const groups = useMemo(() => pickableGroups(taxonomy, mode), [taxonomy, mode]);
+  const offered = useMemo(() => offeredSkillValues(groups), [groups]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // Single-open warn note, keyed by canonical skill value.
   const [warnOpenFor, setWarnOpenFor] = useState<string | null>(null);
@@ -84,32 +92,28 @@ export function SkillsAccordion({
   const hits = useMemo(() => searchSkills(query, groups), [query, groups]);
   const searching = query.trim().length > 0;
 
+  // Levels made valid for each skill's current scale: an admin can change a
+  // section's scale, so a stored level may no longer be on it. The chips show
+  // the normalized level and every edit emits normalized picks; the hosts
+  // normalize again on save (the accordion may never have been opened).
+  const picks = useMemo(() => normalizeSkillPicks(value, index), [value, index]);
+
   const pickedBySkill = useMemo(() => {
     const map = new Map<string, SkillPick>();
-    for (const pick of value) map.set(pick.skill, pick);
+    for (const pick of picks) map.set(pick.skill, pick);
     return map;
-  }, [value]);
+  }, [picks]);
 
-  // Unlisted picks seen on this screen, with the pick as first seen (so a
-  // re-tick restores its level). Grows during render when a new one shows
-  // up — the funnel hydrates its picks after mount.
+  // Unlisted picks seen on this screen, each holding the pick as last chosen
+  // (so a re-tick restores its latest level). Grows during render when a new
+  // one shows up — the funnel hydrates its picks after mount, and a taxonomy
+  // refresh can archive a picked skill while the screen is open.
   const [unlistedSeen, setUnlistedSeen] = useState<readonly SkillPick[]>([]);
-  const unlistedNow = unlistedSkills(
-    value.map((pick) => pick.skill),
-    groups,
-  );
-  const newlyUnlisted = unlistedNow.filter(
-    (skill) => !unlistedSeen.some((seen) => seen.skill === skill),
-  );
-  if (newlyUnlisted.length > 0) {
-    setUnlistedSeen((prev) => [
-      ...prev,
-      ...newlyUnlisted.flatMap((skill) => {
-        const pick = pickedBySkill.get(skill);
-        return pick && !prev.some((seen) => seen.skill === skill) ? [pick] : [];
-      }),
-    ]);
-  }
+  const unlistedNow = [
+    ...new Set(picks.map((pick) => pick.skill).filter((skill) => !offered.has(skill))),
+  ];
+  const nextSeen = rememberUnlistedPicks(unlistedSeen, unlistedNow, picks);
+  if (nextSeen !== unlistedSeen) setUnlistedSeen(nextSeen);
 
   const toggleGroup = (id: string) => {
     setExpanded((prev) => {
@@ -128,15 +132,15 @@ export function SkillsAccordion({
     // Q2.11 (T-01): the gate used to return in silence, so the 41st through
     // 45th taps did nothing at all and the counter just sat at 40 — the
     // checkbox looked broken. Say the cap out loud instead.
-    if (value.length >= TALENT_SKILLS_DETAILED_MAX) {
+    if (picks.length >= TALENT_SKILLS_DETAILED_MAX) {
       toast.showWarning(t('funnel.skills.capReached', { max: TALENT_SKILLS_DETAILED_MAX }));
       return;
     }
-    onChange([...value, pick]);
+    onChange(normalizeSkillPicks([...picks, pick], index));
   };
 
   const removePick = (skillValue: string) => {
-    onChange(value.filter((pick) => pick.skill !== skillValue));
+    onChange(picks.filter((pick) => pick.skill !== skillValue));
     if (warnOpenFor === skillValue) setWarnOpenFor(null);
   };
 
@@ -156,14 +160,18 @@ export function SkillsAccordion({
   };
 
   const setLevel = (skillValue: string, level: string) => {
-    onChange(value.map((pick) => (pick.skill === skillValue ? { ...pick, level } : pick)));
+    onChange(picks.map((pick) => (pick.skill === skillValue ? { ...pick, level } : pick)));
   };
 
-  const countInGroup = (group: SkillGroup): number => {
+  // A refresh that un-archives a seen pick puts it back in its group; it
+  // must not also stay under "Other skills".
+  const unlistedShown = unlistedSeen.filter((seen) => !offered.has(seen.skill));
+
+  const countInGroup = (group: SkillGroupView): number => {
     let count = 0;
-    for (const sub of group.subs) {
-      for (const item of sub.items) {
-        if (pickedBySkill.has(item.value)) count += 1;
+    for (const section of group.sections) {
+      for (const skill of section.skills) {
+        if (pickedBySkill.has(skill.value)) count += 1;
       }
     }
     return count;
@@ -172,7 +180,7 @@ export function SkillsAccordion({
   const rowProps = (skillValue: string, levels: SkillLevelScale | undefined, warn: boolean) => {
     const pick = pickedBySkill.get(skillValue);
     return {
-      label: skillLabel(skillValue, lang),
+      label: skillLabelFromIndex(index, skillValue, lang),
       picked: pick !== undefined,
       level: pick?.level,
       scale: levels,
@@ -220,8 +228,8 @@ export function SkillsAccordion({
                   key={hit.value}
                   {...rowProps(hit.value, hit.levels, hit.warn)}
                   context={
-                    hit.subTitle
-                      ? `${hit.groupName[lang]} · ${hit.subTitle[lang]}`
+                    hit.sectionTitle
+                      ? `${hit.groupName[lang]} · ${hit.sectionTitle[lang]}`
                       : hit.groupName[lang]
                   }
                 />
@@ -269,7 +277,7 @@ export function SkillsAccordion({
                         backgroundColor: pressed ? theme.pressedFill : 'transparent',
                       })}
                     >
-                      <SkillGroupIcon groupId={group.id} />
+                      <SkillGroupIcon icon={group.icon} />
                       <Text variant="headline" style={{ flex: 1 }}>
                         {group.name[lang]}
                       </Text>
@@ -293,21 +301,21 @@ export function SkillsAccordion({
 
                     {isOpen ? (
                       <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
-                        {group.subs.map((sub, subIndex) => (
-                          <View key={sub.title?.en ?? `sub-${subIndex}`}>
-                            {sub.title ? (
+                        {group.sections.map((section) => (
+                          <View key={section.id}>
+                            {section.title ? (
                               <Text
                                 variant="footnote"
                                 tone="secondary"
                                 style={{ marginTop: space[2], marginBottom: space[1] }}
                               >
-                                {sub.title[lang]}
+                                {section.title[lang]}
                               </Text>
                             ) : null}
-                            {sub.items.map((item) => (
+                            {section.skills.map((skill) => (
                               <SkillRow
-                                key={item.value}
-                                {...rowProps(item.value, sub.levels, item.warn === true)}
+                                key={skill.value}
+                                {...rowProps(skill.value, section.levels ?? undefined, skill.warn)}
                               />
                             ))}
                           </View>
@@ -319,7 +327,7 @@ export function SkillsAccordion({
               })}
             </View>
 
-            {unlistedSeen.length > 0 ? (
+            {unlistedShown.length > 0 ? (
               <View style={{ gap: space[2] }}>
                 <Text
                   variant="footnote"
@@ -330,10 +338,12 @@ export function SkillsAccordion({
                   {t('skillPicker.unlistedTitle')}
                 </Text>
                 <View style={[surface, { paddingHorizontal: space[4], paddingVertical: space[2] }]}>
-                  {unlistedSeen.map((seen) => (
+                  {unlistedShown.map((seen) => (
                     <SkillRow
                       key={seen.skill}
-                      label={skillLabel(seen.skill, lang)}
+                      // Archived skills keep their taxonomy label; free text
+                      // renders as stored.
+                      label={skillLabelFromIndex(index, seen.skill, lang)}
                       picked={pickedBySkill.has(seen.skill)}
                       level={undefined}
                       scale={undefined}
@@ -370,7 +380,7 @@ export function SkillsAccordion({
             {t('funnel.skills.selected')}
           </Text>
           <Text variant="footnote" tone="secondary" tabular accessibilityLiveRegion="polite">
-            {t('funnel.skills.count', { count: value.length })}
+            {t('funnel.skills.count', { count: picks.length })}
           </Text>
         </View>
       ) : null}

@@ -7,9 +7,9 @@ import { space } from '@/src/design/tokens';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { joinList } from '@/src/lib/date-format';
 import { sortDialects } from '@/src/lib/dialect-sections';
+import { displaySkill, skillLevelLabel } from '@/src/lib/skill-labels';
 import { languageLabel } from '@/src/shared/taxonomy/languages';
-
-import { displaySkill, skillLevelLabel } from './profile-lines';
+import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
 // ProfileSections — the reading body of the comp card: About (bio as plain
@@ -22,6 +22,7 @@ import { displaySkill, skillLevelLabel } from './profile-lines';
 export function ProfileSections({ profile }: { profile: TalentPublicView }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const skillTaxonomy = useSkillTaxonomy();
 
   // Structured picks carry levels; legacy rows only have bare `skills`.
   const skills =
@@ -44,13 +45,13 @@ export function ProfileSections({ profile }: { profile: TalentPublicView }) {
       {skills.length > 0 ? (
         <ListGroup header={t('profile.sections.skills')}>
           {skills.map(({ skill, level }) => (
-            // T-08: the stored value IS the Arabic label; `skillLabel` maps
-            // the known vocabulary and passes legacy free text through.
+            // T-08: labels come from the live taxonomy (archived skills
+            // included); legacy free text is matched or passes through.
             <ListRow
               key={skill}
               kind="fact"
-              title={displaySkill(skill, lang)}
-              value={skillLevelLabel(skill, level, lang)}
+              title={displaySkill(skillTaxonomy, skill, lang)}
+              value={skillLevelLabel(skillTaxonomy.index, skill, level, lang)}
             />
           ))}
         </ListGroup>

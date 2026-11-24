@@ -16,9 +16,11 @@ import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
 import { EMPTY_BASICS_DRAFT } from '@/src/lib/onboarding-progress';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
+import { normalizeSkillPicks } from '@/src/lib/skill-picks';
 import { createTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssue } from '@/src/lib/zod-i18n';
 import { getTalentOnboarding, saveTalentOnboarding } from '@/src/store/onboarding';
+import { getSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import type { Gender } from '@/src/shared/enums';
 import { type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
@@ -174,7 +176,11 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
       gender,
       governorate,
       categories: funnel.categories,
-      ...(funnel.skills.length > 0 ? { skillsDetailed: funnel.skills } : {}),
+      // Levels made valid for the taxonomy as it is now — the funnel's picks
+      // may predate a scale change the background refresh brought in.
+      ...(funnel.skills.length > 0
+        ? { skillsDetailed: normalizeSkillPicks(funnel.skills, getSkillTaxonomy().index) }
+        : {}),
       ...(heightParsed !== undefined ? { heightCm: heightParsed } : {}),
       ...(weightParsed !== undefined ? { weightKg: weightParsed } : {}),
       languages: ['Arabic'],

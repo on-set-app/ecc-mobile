@@ -14,12 +14,18 @@ import {
 } from '@/src/lib/role-skills';
 import {
   SKILL_AUDIENCES,
+  keepSeenInOrder,
+  offeredSkillValues,
   searchSkills,
-  skillGroupsFor,
   unlistedSkills,
 } from '@/src/lib/skill-search';
 import { SkillGroupIcon } from '@/src/screens/skills/SkillGroupIcon';
-import { skillLabel, type SkillGroup } from '@/src/shared/taxonomy/skills';
+import {
+  pickableGroups,
+  skillLabelFromIndex,
+  type SkillGroupView,
+} from '@/src/shared/taxonomy/skill-taxonomy';
+import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
 // RoleSkillPicker — the producer's half of the skills taxonomy.
@@ -40,8 +46,12 @@ import { skillLabel, type SkillGroup } from '@/src/shared/taxonomy/skills';
 // above the list; a query lists matching skills flat, each with its group as
 // context. Group headers lead with their glyph. Values the slot holds that
 // have no row (free text written before the composer, a dialect the 5-cap
-// kept as a skill) are listed under "Other skills" so they can be removed;
-// they stay listed after unticking until the sheet closes.
+// kept as a skill, a skill an admin archived) are listed under "Other
+// skills" so they can be removed; they stay listed after unticking until the
+// sheet closes.
+//
+// Production round 3: the groups are the live, admin-managed taxonomy;
+// opening the sheet re-checks a copy older than five minutes.
 // =============================================================================
 
 export type RoleSkillSlot = 'required' | 'preferred';
@@ -60,8 +70,6 @@ export interface RoleSkillPickerProps {
 const CHECKBOX_SIZE = 22;
 const HEADER_HEIGHT = 56;
 
-const adultGroups: readonly SkillGroup[] = skillGroupsFor(SKILL_AUDIENCES.ADULT);
-
 export function RoleSkillPicker({
   visible,
   slot,
@@ -79,13 +87,27 @@ export function RoleSkillPicker({
   // committed list rather than the last abandoned draft.
   const [draft, setDraft] = useState<readonly string[]>(value);
 
+  const { taxonomy, index } = useSkillTaxonomy({ refreshIfStale: true });
+  const groups = useMemo(() => pickableGroups(taxonomy, SKILL_AUDIENCES.ADULT), [taxonomy]);
+  const offered = useMemo(() => offeredSkillValues(groups), [groups]);
+
   const picked = useMemo(() => new Set(draft), [draft]);
   const locked = useMemo(() => new Set(otherList), [otherList]);
   const [query, setQuery] = useState('');
-  const hits = useMemo(() => searchSkills(query, adultGroups), [query]);
+  const hits = useMemo(() => searchSkills(query, groups), [query, groups]);
   const searching = query.trim().length > 0;
-  // The sheet is re-mounted per open, so the committed list is the snapshot.
-  const [unlisted] = useState(() => unlistedSkills(value, adultGroups));
+  // The sheet is re-mounted per open, so the committed list is the starting
+  // snapshot. It grows during render if a taxonomy refresh archives a
+  // drafted skill while the sheet is open, and a seen value that is offered
+  // again moves back to its group.
+  const [unlistedSeen, setUnlistedSeen] = useState<readonly string[]>(() =>
+    unlistedSkills(value, groups),
+  );
+  const unlistedNow = unlistedSkills(draft, groups);
+  if (unlistedNow.some((skill) => !unlistedSeen.includes(skill))) {
+    setUnlistedSeen(keepSeenInOrder(unlistedSeen, unlistedNow));
+  }
+  const unlisted = unlistedSeen.filter((skill) => !offered.has(skill));
 
   const toggle = (skill: string) => {
     setDraft((prev) => toggleRoleSkill(skill, prev, otherList));
@@ -172,10 +194,10 @@ export function RoleSkillPicker({
                   {hits.map((hit) => (
                     <PickerRow
                       key={hit.value}
-                      label={skillLabel(hit.value, lang)}
+                      label={hit.label[lang]}
                       context={
-                        hit.subTitle
-                          ? `${hit.groupName[lang]} · ${hit.subTitle[lang]}`
+                        hit.sectionTitle
+                          ? `${hit.groupName[lang]} · ${hit.sectionTitle[lang]}`
                           : hit.groupName[lang]
                       }
                       lang={lang}
@@ -193,7 +215,7 @@ export function RoleSkillPicker({
               )
             ) : (
               <>
-                {adultGroups.map((group) => (
+                {groups.map((group) => (
                   <SkillGroupCard
                     key={group.id}
                     group={group}
@@ -227,7 +249,9 @@ export function RoleSkillPicker({
                       {unlisted.map((skill) => (
                         <PickerRow
                           key={skill}
-                          label={skillLabel(skill, lang)}
+                          // Archived skills keep their taxonomy label; free
+                          // text renders as stored.
+                          label={skillLabelFromIndex(index, skill, lang)}
                           lang={lang}
                           checked={picked.has(skill)}
                           disabled={roleSkillBlock(skill, draft, otherList) !== null}
@@ -267,7 +291,7 @@ function SkillGroupCard({
   onToggle,
   lockedHint,
 }: {
-  group: SkillGroup;
+  group: SkillGroupView;
   lang: 'ar' | 'en';
   picked: ReadonlySet<string>;
   locked: ReadonlySet<string>;
@@ -279,8 +303,8 @@ function SkillGroupCard({
   const theme = useTheme(lang);
   const [open, setOpen] = useState(false);
 
-  const count = group.subs.reduce(
-    (sum, sub) => sum + sub.items.filter((item) => picked.has(item.value)).length,
+  const count = group.sections.reduce(
+    (sum, section) => sum + section.skills.filter((skill) => picked.has(skill.value)).length,
     0,
   );
 
@@ -306,9 +330,9 @@ function SkillGroupCard({
           backgroundColor: pressed ? theme.pressedFill : 'transparent',
         })}
       >
-        {/* A vector glyph, never the taxonomy's emoji (no emoji as icons).
-            The picked count is a plain number, not a badge. */}
-        <SkillGroupIcon groupId={group.id} />
+        {/* A vector glyph from the group's allow-listed icon (no emoji as
+            icons). The picked count is a plain number, not a badge. */}
+        <SkillGroupIcon icon={group.icon} />
         <Text variant="rowTitle" style={{ flex: 1 }}>
           {group.name[lang]}
         </Text>
@@ -332,32 +356,32 @@ function SkillGroupCard({
 
       {open ? (
         <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
-          {group.subs.map((sub, subIndex) => (
-            <View key={sub.title?.en ?? `sub-${subIndex}`}>
-              {sub.title ? (
+          {group.sections.map((section) => (
+            <View key={section.id}>
+              {section.title ? (
                 <Text
                   variant="footnote"
                   tone="secondary"
                   style={{ marginTop: space[2], marginBottom: space[1] }}
                 >
-                  {sub.title[lang]}
+                  {section.title[lang]}
                 </Text>
               ) : null}
-              {sub.items.map((item) => {
-                const isLocked = locked.has(item.value);
-                const block = roleSkillBlock(item.value, draft, otherList);
+              {section.skills.map((skill) => {
+                const isLocked = locked.has(skill.value);
+                const block = roleSkillBlock(skill.value, draft, otherList);
                 return (
                   <PickerRow
-                    key={item.value}
-                    label={skillLabel(item.value, lang)}
+                    key={skill.value}
+                    label={skill.label[lang]}
                     lang={lang}
-                    checked={picked.has(item.value)}
+                    checked={picked.has(skill.value)}
                     // Locked reads differently from capped: one is a
                     // contradiction the producer can undo in the other list,
                     // the other is just "no room left".
                     disabled={block !== null}
                     hint={isLocked ? lockedHint : undefined}
-                    onPress={() => onToggle(item.value)}
+                    onPress={() => onToggle(skill.value)}
                   />
                 );
               })}
