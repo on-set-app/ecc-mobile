@@ -30,6 +30,7 @@ import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 import { isolate, numberRange } from '@/src/lib/bidi';
+import { lookSummaryParts } from '@/src/lib/role-look';
 
 // =============================================================================
 // Wizard step 3 — Roles list. Producers add/edit/delete roles for the DRAFT
@@ -357,6 +358,8 @@ function RoleRow({
     t(`projects.role.categoryOptions.${role.category}`),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     formatAgeRange(role.ageMin, role.ageMax, t),
+    // Decision 14: the look, worded like the talent's role page.
+    ...lookSummaryParts(role, t),
     t('projects.role.headcountInline', { count: role.headcount }),
     pay,
     role.closedAt ? t('projects.roles.close.closedLabel') : null,

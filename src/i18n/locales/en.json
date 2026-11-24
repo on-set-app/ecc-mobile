@@ -116,6 +116,12 @@
       "tooHigh": "Max age must be at most 120",
       "afterMin": "Max age must be greater than or equal to min age"
     },
+    "heightMaxCm": {
+      "afterMin": "Max height must be greater than or equal to min height"
+    },
+    "weightMaxKg": {
+      "afterMin": "Max weight must be greater than or equal to min weight"
+    },
     "shootEnd": {
       "afterStart": "End date must be on or after start date",
       "notPast": "The last shoot day must be today or later."
@@ -1214,6 +1220,9 @@
       "ageInlineMinOnly": "{{min}}+ yrs",
       "ageInlineMaxOnly": "up to {{max}} yrs",
       "ageInlineUnset": "Any age",
+      "heightLabel": "Height (cm)",
+      "weightLabel": "Weight (kg)",
+      "lookHelper": "Optional, like age. Leave a box empty for no limit.",
       "errors": {
         "frozen": "This call is with our moderators, so its roles are locked until they're done.",
         "fixFields_one": "One field needs fixing — it's marked below.",
@@ -1235,7 +1244,10 @@
         "notFound": "This role no longer exists.",
         "notEditable": "You can't edit this right now.",
         "roleNotEditable": "This role can't be edited right now — the call is in review or closed.",
-        "adultAgeFloor": "Ages start at 18 — every role on ON-SET is 18+."
+        "adultAgeFloor": "Ages start at 18 — every role on ON-SET is 18+.",
+        "heightBounds": "Must be {{range}} cm",
+        "weightBounds": "Must be {{range}} kg",
+        "rangeOrder": "Can't be below “From”"
       },
       "liveEdit": {
         "note": "This call is live. Adding a role, or changing a role's title, description, pay, gender or age, sends the whole call back to review. Everything else applies straight away.",
@@ -2193,7 +2205,22 @@
       "slotsCount_one": "1 person",
       "slotsCount_other": "{{count}} people",
       "ageFrom": "{{age}} and up",
-      "ageUpTo": "up to {{age}}"
+      "ageUpTo": "up to {{age}}",
+      "look": "Height & weight"
+    },
+    "look": {
+      "height": {
+        "range": "{{range}} cm",
+        "min": "at least {{value}} cm",
+        "max": "up to {{value}} cm",
+        "exact": "{{value}} cm"
+      },
+      "weight": {
+        "range": "{{range}} kg",
+        "min": "at least {{value}} kg",
+        "max": "up to {{value}} kg",
+        "exact": "{{value}} kg"
+      }
     },
     "detail": {
       "apply": "Apply",
