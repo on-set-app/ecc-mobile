@@ -1,5 +1,5 @@
 import type { MediaAssetView } from '../shared/dto/media';
-import type { Dialect, MediaKind, ShotType } from '../shared/enums';
+import type { MediaKind, ShotType } from '../shared/enums';
 import { ApiError } from './api';
 import { getUploadUrl, registerMedia } from './media-client';
 
@@ -24,10 +24,8 @@ export interface UploadAssetInput {
   readonly kind: MediaKind;
   /** Mark as the primary photo? Only one IMAGE asset per talent can be primary. */
   readonly isPrimary?: boolean;
-  /** For VIDEO/AUDIO — capped server-side */
+  /** For VIDEO — capped server-side */
   readonly durationMs?: number;
-  /** Required when kind === 'AUDIO'; rejected otherwise. */
-  readonly dialect?: Dialect;
   /**
    * For VIDEO only: storage key of a poster thumbnail previously uploaded
    * with purpose THUMBNAIL (see upload-video.ts). Forwarded to register.
@@ -112,7 +110,6 @@ export async function uploadAsset(input: UploadAssetInput): Promise<MediaAssetVi
       sizeBytes,
       mimeType: contentType,
       ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
-      ...(input.dialect !== undefined ? { dialect: input.dialect } : {}),
       ...(input.thumbKey !== undefined ? { thumbKey: input.thumbKey } : {}),
       ...(input.shotType !== undefined ? { shotType: input.shotType } : {}),
       ...(input.capturedAt !== undefined ? { capturedAt: input.capturedAt } : {}),
@@ -140,14 +137,6 @@ function guessMime(uri: string, kind: MediaKind): string {
     if (lower.endsWith('.webp')) return 'image/webp';
     return 'image/jpeg';
   }
-  if (kind === 'VIDEO') {
-    if (lower.endsWith('.mov') || lower.endsWith('.qt')) return 'video/quicktime';
-    return 'video/mp4';
-  }
-  if (kind === 'AUDIO') {
-    if (lower.endsWith('.aac') || lower.endsWith('.m4a')) return 'audio/aac';
-    if (lower.endsWith('.mp4')) return 'audio/mp4';
-    return 'audio/mpeg';
-  }
-  return 'application/octet-stream';
+  if (lower.endsWith('.mov') || lower.endsWith('.qt')) return 'video/quicktime';
+  return 'video/mp4';
 }

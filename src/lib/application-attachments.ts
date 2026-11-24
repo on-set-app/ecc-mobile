@@ -9,7 +9,7 @@ import type { MediaAssetView } from '../shared/dto/media';
 //   1. `selectedMedia` on the application itself — the backend embeds it
 //      for the owning producer (QA 2026-11-02, null on lists and talent
 //      views). Preferred: it covers media the public gallery does not show
-//      (audio, hidden items).
+//      (hidden items).
 //   2. The talent's public gallery — every IMAGE/VIDEO the talent shows
 //      publicly, each with its id. The fallback while (1) is absent.
 //
