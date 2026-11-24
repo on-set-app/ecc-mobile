@@ -4,6 +4,7 @@ import type { TokenPair } from '../shared/dto/auth';
 import { clearSession, getAccessToken, getRefreshToken, setSession } from '../store/session';
 
 import { resolveApiBaseUrl } from './api-base-url';
+import { conditionalGet, type ConditionalGetResult } from './conditional-get';
 
 // Dev: the Metro host. Release: EXPO_PUBLIC_API_URL, else production.
 const API_BASE_URL = resolveApiBaseUrl({
@@ -155,40 +156,15 @@ export async function apiRequest<T>(
   return (__DEV__ ? rewriteDevMediaUrls(payload) : payload) as T;
 }
 
-const HTTP_NOT_MODIFIED = 304;
-
-export type ConditionalGetResult =
-  | { readonly status: 'not-modified' }
-  | { readonly status: 'ok'; readonly etag: string | null; readonly payload: unknown };
+export type { ConditionalGetResult };
 
 /**
- * Anonymous GET that revalidates a cached copy: sends `etag` as
- * If-None-Match and resolves `not-modified` on 304. Any other non-2xx throws
- * ApiError. For public reads only (the skills taxonomy) — no token is sent,
- * so there is no refresh dance. The payload is returned unvalidated; the
- * caller parses it.
+ * Anonymous GET that revalidates a cached copy (If-None-Match; 304 →
+ * `not-modified`) and gives up after CONDITIONAL_GET_TIMEOUT_MS — see
+ * src/lib/conditional-get.ts. For public reads only (the skills taxonomy):
+ * no token is sent, so there is no refresh dance. The payload is returned
+ * unvalidated; the caller parses it.
  */
-export async function apiConditionalGet(
-  path: string,
-  etag: string | null,
-): Promise<ConditionalGetResult> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (etag) headers['If-None-Match'] = etag;
-
-  const response = await fetch(`${API_BASE_URL}${path}`, { method: 'GET', headers });
-  if (response.status === HTTP_NOT_MODIFIED) return { status: 'not-modified' };
-
-  const text = await response.text();
-  const payload = text ? (JSON.parse(text) as unknown) : null;
-  if (!response.ok) {
-    const env = (payload as ErrorEnvelope | null) ?? {};
-    throw new ApiError(
-      response.status,
-      env.code,
-      env.title ?? `Request failed (${response.status})`,
-      env.detail,
-      env.params,
-    );
-  }
-  return { status: 'ok', etag: response.headers.get('ETag'), payload };
+export function apiConditionalGet(path: string, etag: string | null): Promise<ConditionalGetResult> {
+  return conditionalGet(`${API_BASE_URL}${path}`, etag);
 }

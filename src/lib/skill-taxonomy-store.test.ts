@@ -7,6 +7,7 @@ import {
   type SkillTaxonomyFetchResult,
   type SkillTaxonomyStorage,
 } from './skill-taxonomy-store';
+import { ConditionalGetTimeoutError } from './conditional-get';
 import {
   SKILL_TAXONOMY_SEED,
   skillLabelFromIndex,
@@ -196,6 +197,19 @@ describe('skill taxonomy store — refresh', () => {
     await store.refresh();
     await store.refresh();
     expect(fetch).toHaveBeenLastCalledWith(ETAG_7);
+  });
+
+  it('lets go of a timed-out request, so the next refresh asks again', async () => {
+    const fetch = jest
+      .fn<Promise<SkillTaxonomyFetchResult>, [string | null]>()
+      .mockRejectedValueOnce(new ConditionalGetTimeoutError(15_000))
+      .mockResolvedValueOnce(ok(REVISION_7));
+    const { store, onError } = setup({ fetch });
+    await store.refresh();
+    expect(onError).toHaveBeenCalledWith(expect.any(ConditionalGetTimeoutError));
+    await store.refresh();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(store.getSnapshot().taxonomy.revision).toBe(7);
   });
 
   it('coalesces concurrent refreshes into one request', async () => {
