@@ -3,6 +3,7 @@ import {
   InvalidSkillTaxonomyPayloadError,
   SKILL_TAXONOMY_MAX_AGE_MS,
   SKILL_TAXONOMY_STORAGE_KEY,
+  StaleSkillTaxonomyRevisionError,
   type SkillTaxonomyFetchResult,
   type SkillTaxonomyStorage,
 } from './skill-taxonomy-store';
@@ -201,6 +202,91 @@ describe('skill taxonomy store — refresh', () => {
     const { store, fetchTaxonomy } = setup();
     await Promise.all([store.refresh(), store.refresh(), store.refreshIfStale()]);
     expect(fetchTaxonomy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('skill taxonomy store — a newer server', () => {
+  /** REVISION_7 as a future backend might serve it, with values this build never heard of. */
+  function future(): Record<string, unknown> {
+    const json = JSON.parse(JSON.stringify({ ...REVISION_7, revision: 8 }));
+    const sport = json.groups.find((g: { slug: string }) => g.slug === 'sport');
+    sport.sections[0].levels = 'BELT'; // a new level scale
+    sport.audience = 'TEENS'; // a new audience
+    sport.icon = 'figure.skateboarding'; // a new icon
+    return json;
+  }
+
+  it('reads unknown level scales as none and unknown audiences as ALL instead of rejecting', async () => {
+    const fetch = jest.fn<Promise<SkillTaxonomyFetchResult>, [string | null]>(async () =>
+      ok(future(), '"skills-r8"'),
+    );
+    const { store, onError, data } = setup({ fetch });
+    await store.refresh();
+    const sport = store.getSnapshot().taxonomy.groups.find((g) => g.slug === 'sport')!;
+    expect(store.getSnapshot().taxonomy.revision).toBe(8);
+    expect(sport.sections[0].levels).toBeNull();
+    expect(sport.sections[1].levels).toBe('PRO');
+    expect(sport.audience).toBe('ALL');
+    expect(sport.icon).toBe('figure.skateboarding');
+    expect(store.getSnapshot().index.get('جري')?.levels).toBeNull();
+    expect(onError).not.toHaveBeenCalled();
+    // …and the degraded copy is what is persisted and read back.
+    expect(JSON.parse(data.get(SKILL_TAXONOMY_STORAGE_KEY)!).taxonomy.groups[3].audience).toBe('ALL');
+  });
+
+  it('still rejects a payload that breaks the contract elsewhere', async () => {
+    const broken = future();
+    (broken.groups as { name: unknown }[])[0].name = 'Performance';
+    const fetch = jest.fn<Promise<SkillTaxonomyFetchResult>, [string | null]>(async () => ok(broken));
+    const { store, onError } = setup({ fetch });
+    await store.refresh();
+    expect(store.getSnapshot().taxonomy).toBe(SKILL_TAXONOMY_SEED);
+    expect(onError).toHaveBeenCalledWith(expect.any(InvalidSkillTaxonomyPayloadError));
+  });
+});
+
+describe('skill taxonomy store — never goes backwards', () => {
+  it('ignores and does not persist a copy older than the one held', async () => {
+    const older = { ...REVISION_7, revision: 6 };
+    const fetch = jest.fn<Promise<SkillTaxonomyFetchResult>, [string | null]>(async () =>
+      ok(older, '"skills-r6"'),
+    );
+    const { store, storage, onError } = setup({ persisted: persistedRecord(REVISION_7, ETAG_7), fetch });
+    await store.hydrate();
+    const before = store.getSnapshot();
+    await store.refresh();
+    expect(store.getSnapshot()).toBe(before);
+    expect(storage.writes).toBe(0);
+    expect(onError).toHaveBeenCalledWith(expect.any(StaleSkillTaxonomyRevisionError));
+    // The held ETag is still the one revalidated with next time.
+    await store.refresh();
+    expect(fetch).toHaveBeenLastCalledWith(ETAG_7);
+  });
+
+  it('does not count an older copy as a fresh check', async () => {
+    const fetch = jest
+      .fn<Promise<SkillTaxonomyFetchResult>, [string | null]>()
+      .mockResolvedValueOnce(ok({ ...REVISION_7, revision: 6 }))
+      .mockResolvedValueOnce(NOT_MODIFIED);
+    const { store } = setup({ persisted: persistedRecord(REVISION_7, ETAG_7), fetch });
+    await store.refreshIfStale();
+    await store.refreshIfStale();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('accepts the same revision (an ETag change) and any newer one', async () => {
+    const fetch = jest
+      .fn<Promise<SkillTaxonomyFetchResult>, [string | null]>()
+      .mockResolvedValueOnce(ok(REVISION_7, 'W/"skills-r7"'))
+      .mockResolvedValueOnce(ok({ ...REVISION_7, revision: 9 }, '"skills-r9"'))
+      .mockResolvedValueOnce(NOT_MODIFIED);
+    const { store } = setup({ persisted: persistedRecord(REVISION_7, ETAG_7), fetch });
+    await store.refresh();
+    await store.refresh();
+    expect(store.getSnapshot().taxonomy.revision).toBe(9);
+    expect(fetch).toHaveBeenNthCalledWith(2, 'W/"skills-r7"');
+    await store.refresh();
+    expect(fetch).toHaveBeenLastCalledWith('"skills-r9"');
   });
 });
 
