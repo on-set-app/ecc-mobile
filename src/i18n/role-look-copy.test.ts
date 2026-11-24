@@ -41,6 +41,14 @@ describe.each(LOCALES)('%s', (_lang, locale) => {
     }
   });
 
+  it('has the pre-apply warning for each look measure', () => {
+    const fit = l.applications.fit as Record<string, string>;
+    for (const measure of Object.values(LOOK_MEASURES)) {
+      expect(fit[measure]).toMatch(/\{\{range\}\}/);
+      expect(fit[measure]).toMatch(/\{\{value\}\}/);
+    }
+  });
+
   it('has every skill picker line', () => {
     for (const key of SKILL_PICKER_KEYS) {
       expect(l.skillPicker[key]?.trim()).toBeTruthy();

@@ -1499,6 +1499,8 @@
       "gender": "The producer wrote this role for {{gender}} talent.",
       "ageBelow": "The producer wrote this role for ages {{bound}} and up. You're {{age}}.",
       "ageAbove": "The producer wrote this role for ages up to {{bound}}. You're {{age}}.",
+      "height": "The producer wrote this role for a height of {{range}}. Your profile says {{value}} cm.",
+      "weight": "The producer wrote this role for a weight of {{range}}. Your profile says {{value}} kg.",
       "applyAnyway": "Apply anyway"
     },
     "applySuccessRedacted": "Applied. We hid the contact details in your note — they're shared once a booking is accepted.",
