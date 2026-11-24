@@ -20,11 +20,11 @@ import {
   cancelTapeRequest,
   declineTape,
   submitTape,
-  markTapeWatched,
   TAPE_ERROR_CODES,
 } from '@/src/lib/tape-client';
 import { formatDayYear } from '@/src/lib/date-format';
 import { isTapeOverdue } from '@/src/lib/tape-dates';
+import type { TapeViewer } from '@/src/lib/tape-reel';
 import { dueText } from './tape-due';
 import { uploadTapeVideo } from '@/src/lib/upload-tape';
 import { resolveVideoDurationMs } from '@/src/lib/video-duration';
@@ -34,7 +34,8 @@ import { TapeRequestStatuses } from '@/src/shared/enums';
 import { VerifiedMark } from '@/src/screens/search/RoleCard';
 
 import { SlateCard } from './studio/SlateCard';
-import { TapeInlinePlayer } from './TapeInlinePlayer';
+import { TapePosterTile } from './TapePosterTile';
+import { TapeReelViewer } from './TapeReelViewer';
 import { TapeSidesBlock } from './TapeSidesBlock';
 
 // =============================================================================
@@ -42,14 +43,14 @@ import { TapeSidesBlock } from './TapeSidesBlock';
 // -----------------------------------------------------------------------------
 // PRODUCER:
 //   REQUESTED → brief + due date + "Cancel request" (confirm Alert)
-//   SUBMITTED → inline tape player + submitted date
+//   SUBMITTED → poster tile (opens the full-screen reel viewer) + submitted date
 //   DECLINED  → talent's reason (or a no-reason note)
 //   CANCELLED → muted note
 // TALENT:
 //   REQUESTED → producer + role context, brief, due (overdue tint),
 //               "Record / upload tape" (picker → ≤60s pre-check →
 //               uploadTapeVideo → submitTape) and "Decline" (confirm Alert)
-//   SUBMITTED → "Tape submitted" + the same inline player
+//   SUBMITTED → "Tape submitted" + the same poster tile
 //
 // ON-SET 2: one status Tag at the top trailing edge; the producer's
 // verification is a check next to the name; the due date is a footnote, not
@@ -60,17 +61,22 @@ import { TapeSidesBlock } from './TapeSidesBlock';
 // request changed under us — refetch the list to recover).
 // =============================================================================
 
-export type TapeViewer = 'PRODUCER' | 'TALENT';
+export type { TapeViewer };
 
 interface Props {
   readonly request: TapeRequestView;
   readonly viewer: TapeViewer;
+  /**
+   * Every tape request on the application, so the viewer pages through all
+   * delivered tapes (newest first). Defaults to this request alone.
+   */
+  readonly reelTapes?: readonly TapeRequestView[];
   readonly onUpdated: (updated: TapeRequestView) => void;
   /** The request changed server-side (409 invalid transition) — refetch. */
   readonly onStale: () => void;
 }
 
-export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) {
+export function TapeRequestCard({ request, viewer, reelTapes, onUpdated, onStale }: Props) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
@@ -78,6 +84,7 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
   const confirmSheet = useConfirmSheet();
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [reelOpen, setReelOpen] = useState(false);
 
   const isRequested = request.status === TapeRequestStatuses.Requested;
   const overdue = isRequested && isTapeOverdue(request.dueAt);
@@ -262,29 +269,22 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
           </>
         ) : null}
 
-        {/* SUBMITTED — inline player + timestamp on both seats. */}
+        {/* SUBMITTED — poster tile + timestamp on both seats. */}
         {request.status === TapeRequestStatuses.Submitted ? (
           <Stack gap={3}>
             {/* The status tag above already says it was delivered; no
-                second banner. ON-SET Phase 5: the slate sits ABOVE the player so the
+                second banner. ON-SET Phase 5: the slate sits ABOVE the tape so the
                 producer reads who this is before pressing play — that is
                 the whole point of replacing spoken slates. */}
             {request.slate ? <SlateCard slate={request.slate} /> : null}
+            {/* Round 2 (W6): the tape plays full screen, reels-style, never
+                inside the card. The viewer sends the producer's watched
+                receipt when the tape actually starts playing. */}
             {request.videoUrl ? (
-              <TapeInlinePlayer
-                videoUrl={request.videoUrl}
+              <TapePosterTile
                 thumbUrl={request.thumbUrl}
                 durationMs={request.durationMs}
-                onFirstPlay={
-                  viewer === 'PRODUCER'
-                    ? () => {
-                        // Best-effort receipt. A talent's "watched" badge is
-                        // worth less than playback working, so a failure
-                        // here is swallowed rather than surfaced.
-                        void markTapeWatched(request.id).catch(() => {});
-                      }
-                    : undefined
-                }
+                onPress={() => setReelOpen(true)}
               />
             ) : null}
             {/* Expired tapes keep their row but lose their media. Say so,
@@ -379,6 +379,13 @@ export function TapeRequestCard({ request, viewer, onUpdated, onStale }: Props) 
           </Stack>
         ) : null}
       </Stack>
+
+      <TapeReelViewer
+        tapes={reelTapes ?? [request]}
+        openTapeId={reelOpen ? request.id : null}
+        viewer={viewer}
+        onClose={() => setReelOpen(false)}
+      />
     </Surface>
   );
 }

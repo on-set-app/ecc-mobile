@@ -2191,7 +2191,23 @@
     },
     "recordCta": "Record in studio",
     "recordA11y": "Open the self-tape studio",
-    "expired": "This tape is no longer available. Tapes are removed 30 days after they're sent."
+    "expired": "This tape is no longer available. Tapes are removed 30 days after they're sent.",
+    "playWithDurationA11y": "Play tape, {{duration}}"
+  },
+  "reel": {
+    "closeA11y": "Close video",
+    "playA11y": "Play",
+    "pauseA11y": "Pause",
+    "replay": "Replay",
+    "muteA11y": "Mute",
+    "unmuteA11y": "Unmute",
+    "timelineA11y": "Playback position",
+    "timeValueA11y": "{{elapsed}} of {{total}}",
+    "nextA11y": "Next video",
+    "previousA11y": "Previous video",
+    "loadFailed": "Couldn't play this video.",
+    "retry": "Try again",
+    "tapeNumbered": "Self-tape {{position}} of {{count}}"
   },
   "share": {
     "openA11y": "Share this profile",

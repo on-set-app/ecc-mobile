@@ -7,9 +7,9 @@ import { formatDuration, PlayGlyph } from './MediaGallery';
 
 // =============================================================================
 // ShowreelRow — the profile's designated showreel as one list row with a
-// play mark (ON-SET Phase 4 §1.3). Tapping opens the shared MediaViewerModal
-// at that asset, so playback happens "inside the profile" like any gallery
-// video. The duration is the row's trailing value.
+// play mark (ON-SET Phase 4 §1.3). Tapping opens the full-screen vertical
+// ReelViewer (round 2, W6), the same reel playback as self-tapes. The
+// duration is the row's trailing value.
 // =============================================================================
 
 interface Props {
