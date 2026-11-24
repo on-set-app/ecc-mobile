@@ -90,6 +90,16 @@ describe('dropPin', () => {
     expect(notice).toEqual({ kind: PIN_PLACE_NOTICES.NO_MATCH });
   });
 
+  it('asks for the place when the pin names none and nothing is picked yet', () => {
+    const { form, notice } = dropPin(locationFormFromProject(unplaced), {
+      ...zayedPin,
+      address: { region: 'Riyadh Province', isoCountryCode: 'EG' },
+    });
+    expect(form.place).toBeNull();
+    expect(form.pin).toEqual(zayedPin);
+    expect(notice).toEqual({ kind: PIN_PLACE_NOTICES.NO_MATCH_PICK_PLACE });
+  });
+
   it('stays quiet when the pin confirms the place already picked', () => {
     const start = pickPlace(locationFormFromProject(unplaced), {
       governorate: 'Giza',

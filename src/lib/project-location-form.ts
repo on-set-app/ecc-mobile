@@ -47,12 +47,15 @@ export interface StoredProjectLocation {
 export const PIN_PLACE_NOTICES = {
   /** The pin named no taxonomy governorate; the place stayed as it was. */
   NO_MATCH: 'noMatch',
+  /** The pin named no taxonomy governorate and no place is picked yet. */
+  NO_MATCH_PICK_PLACE: 'noMatchPickPlace',
   /** The pin's place replaced the one the form held. */
   AUTO_FILLED: 'autoFilled',
 } as const satisfies Record<string, string>;
 
 export type PinPlaceNotice =
   | { readonly kind: typeof PIN_PLACE_NOTICES.NO_MATCH }
+  | { readonly kind: typeof PIN_PLACE_NOTICES.NO_MATCH_PICK_PLACE }
   | { readonly kind: typeof PIN_PLACE_NOTICES.AUTO_FILLED; readonly place: LocationValue };
 
 export interface DroppedPin extends LatLng {
@@ -98,9 +101,13 @@ export function dropPin(form: ProjectLocationForm, picked: DroppedPin): PinDropR
   const pin = { lat: picked.lat, lng: picked.lng };
   const addressLine = addressLineFromGeocode(picked.address);
   if (match.status === 'none') {
+    // "Your selection stays" only makes sense when there is one; otherwise
+    // point the producer at the place row.
     return {
       form: { ...form, pin, addressLine },
-      notice: { kind: PIN_PLACE_NOTICES.NO_MATCH },
+      notice: {
+        kind: form.place ? PIN_PLACE_NOTICES.NO_MATCH : PIN_PLACE_NOTICES.NO_MATCH_PICK_PLACE,
+      },
     };
   }
   const place: LocationValue = { governorate: match.governorate, city: match.city };

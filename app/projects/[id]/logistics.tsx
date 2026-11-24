@@ -214,8 +214,8 @@ function LogisticsScreen() {
     }
     const data = parsed.data;
     // A live call whose governorate or city moves is hidden from talent
-    // until a moderator approves it again — the same warning the details
-    // form gives, before saving rather than after.
+    // until a moderator approves it again — warned before saving, like the
+    // details form, in words about the place alone.
     if (
       isEditMode &&
       project.status === 'PUBLISHED' &&
@@ -223,7 +223,7 @@ function LogisticsScreen() {
     ) {
       confirmSheet.show({
         title: t('projects.new.liveEditConfirmTitle'),
-        message: t('projects.new.liveEditConfirmBody'),
+        message: t('projects.logistics.locationReviewBody'),
         actions: [
           {
             label: t('projects.new.liveEditConfirmCta'),
@@ -325,6 +325,8 @@ function LogisticsScreen() {
     setLocation(next);
     if (notice?.kind === PIN_PLACE_NOTICES.NO_MATCH) {
       toast.showInfo(t('location.noMatch'));
+    } else if (notice?.kind === PIN_PLACE_NOTICES.NO_MATCH_PICK_PLACE) {
+      toast.showInfo(t('location.noMatchPickPlace'));
     } else if (notice?.kind === PIN_PLACE_NOTICES.AUTO_FILLED) {
       toast.showInfo(
         t('location.autoFilled', {
