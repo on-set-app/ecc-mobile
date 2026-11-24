@@ -18,7 +18,7 @@ import { usePayLabel } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
+import { locationLabel } from '@/src/lib/location-labels';
 import { PROJECT_ERROR_CODES, getProject, submitProject } from '@/src/lib/project-client';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
@@ -180,9 +180,9 @@ function ReviewScreen() {
   }
 
   const { project } = load;
-  const locationText = project.city
-    ? locationLabel(project.city, project.governorate, lang)
-    : governorateLabel(project.governorate, lang);
+  // Decision 6: a draft may have no location yet; locationLabel takes
+  // either half as null and renders what is there.
+  const locationText = locationLabel(project.city, project.governorate, lang);
   const dateRange = formatProjectWhen(project, lang, t);
   const canSubmit = project.roles.length > 0 && !submitting;
 

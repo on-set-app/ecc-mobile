@@ -46,6 +46,8 @@ export function projectSaveErrorMessages(
       return [t('validation.applyDeadline.notPast')];
     case PROJECT_ERROR_CODES.ShootDatesRequired:
       return [t('projects.review.errors.missingDates')];
+    case PROJECT_ERROR_CODES.LocationRequired:
+      return [t('projects.review.errors.missingLocation')];
     case PROJECT_ERROR_CODES.DateInPast: {
       const field = typeof err.params?.field === 'string' ? err.params.field : null;
       return [

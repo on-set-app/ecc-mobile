@@ -177,3 +177,35 @@ describe('shoot days, pin and role writes (production round 1)', () => {
     expect(UpdateRoleInput.safeParse({ payStatus: 'UNPAID' }).success).toBe(true);
   });
 });
+
+describe('production round 2 contracts', () => {
+  const role = {
+    title: 'Lead',
+    gender: 'FEMALE',
+    category: 'ACTOR',
+    description: 'A long enough role description.',
+    payStatus: 'PAID',
+  } as const;
+
+  it('opens a project with no location (decision 6)', () => {
+    const { city: _city, governorate: _governorate, ...noLocation } = projectBase;
+    expect(CreateProjectInput.safeParse(noLocation).success).toBe(true);
+  });
+
+  it('role look ranges: bounds, either side, min <= max (decision 14)', () => {
+    expect(
+      AddRoleInput.safeParse({ ...role, heightMinCm: 170, heightMaxCm: 185, weightMaxKg: 80 })
+        .success,
+    ).toBe(true);
+    expect(AddRoleInput.safeParse({ ...role, heightMinCm: 99 }).success).toBe(false);
+    expect(AddRoleInput.safeParse({ ...role, weightMaxKg: 201 }).success).toBe(false);
+    const inverted = AddRoleInput.safeParse({ ...role, heightMinCm: 190, heightMaxCm: 170 });
+    expect(inverted.success === false && inverted.error.issues[0]?.path).toEqual(['heightMaxCm']);
+    expect(UpdateRoleInput.safeParse({ weightMinKg: 80, weightMaxKg: 60 }).success).toBe(false);
+    expect(UpdateRoleInput.safeParse({ heightMinCm: null }).success).toBe(true);
+  });
+
+  it('still refuses an inverted age range through the shared refine', () => {
+    expect(AddRoleInput.safeParse({ ...role, ageMin: 40, ageMax: 30 }).success).toBe(false);
+  });
+});

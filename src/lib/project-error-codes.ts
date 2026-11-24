@@ -22,6 +22,8 @@ export const PROJECT_ERROR_CODES = {
   RolesFrozen: 'PROJECT_ROLES_FROZEN',
   /** Shoot dates are required for the action being attempted. */
   ShootDatesRequired: 'PROJECT_SHOOT_DATES_REQUIRED',
+  /** 409 — submit on a project with no governorate or no city (decision 6). */
+  LocationRequired: 'PROJECT_LOCATION_REQUIRED',
   /** 409 — DELETE on a project that was ever published or has applications. */
   NotDeletable: 'PROJECT_NOT_DELETABLE',
   /** 400 — city is not one of the governorate's MajorCities. */

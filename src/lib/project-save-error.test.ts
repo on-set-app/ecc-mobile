@@ -29,6 +29,9 @@ describe('projectSaveErrorMessages', () => {
     expect(
       projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.ShootDatesRequired }, t),
     ).toEqual(['projects.review.errors.missingDates']);
+    expect(
+      projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.LocationRequired }, t),
+    ).toEqual(['projects.review.errors.missingLocation']);
   });
 
   it('returns null for an unknown code or a validation error without issues', () => {

@@ -129,15 +129,20 @@ function NewProjectScreen() {
             : null,
           // Same for a city typed before cities became a picker: the server
           // now refuses anything outside the governorate's list.
+          // Decision 6: a draft may not have either half yet.
           city:
             isEgyptGovernorate(project.governorate) &&
+            project.city !== null &&
             MajorCities[project.governorate].includes(project.city)
               ? project.city
               : null,
         });
         // A city outside the popular four means the chip row has to be
         // expanded or the producer's own governorate is invisible.
-        if (!POPULAR_GOVERNORATES.includes(project.governorate as EgyptGovernorate)) {
+        if (
+          project.governorate !== null &&
+          !POPULAR_GOVERNORATES.includes(project.governorate as EgyptGovernorate)
+        ) {
           setShowAllGovernorates(true);
         }
       } catch (err) {
