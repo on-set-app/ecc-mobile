@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Screening for the client</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#EAE6DF"/></g>
+  <g id="stand" fill="none" stroke="#242321" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M128 164 V194 M128 190 L96 216 M128 190 L160 216 M128 190 V216"/>
+  </g>
+  <g id="monitor" transform="rotate(-3 128 112)">
+    <path id="hood" d="M54 60 L68 42 H188 L202 60Z" fill="#E5E1D9" stroke="#242321" stroke-width="3.5" stroke-linejoin="round"/>
+    <rect id="tally" x="112" y="30" width="32" height="12" rx="4" fill="#E8A33D"/>
+    <rect x="46" y="56" width="164" height="112" rx="14" fill="#242321"/>
+    <rect id="screen" x="60" y="70" width="136" height="84" rx="5" fill="#FBFAF7"/>
+    <g id="shortlist" fill="#E5E1D9">
+      <rect x="72" y="82" width="34" height="48" rx="4"/><rect x="111" y="82" width="34" height="48" rx="4" fill="#242321"/><rect x="150" y="82" width="34" height="48" rx="4"/>
+    </g>
+    <path d="M76 142 H102 M115 142 H141 M154 142 H180" fill="none" stroke="#8A857C" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -23,6 +23,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { isolate, numberRange } from '@/src/lib/bidi';
+import { lookSummaryParts } from '@/src/lib/role-look';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import { listClientLinks } from '@/src/lib/client-link-client';
 import { projectRowSubtitle } from '@/src/lib/client-links';
@@ -32,15 +33,15 @@ import {
   unnamedBlockerCount,
   type CloseBlockers,
 } from '@/src/lib/close-blockers';
-import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
+import { locationLabel } from '@/src/lib/location-labels';
 import {
   closeProject,
   deleteProject,
   getProject,
   getProjectStats,
-  PROJECT_ERROR_CODES,
 } from '@/src/lib/project-client';
 import { isClosable } from '@/src/lib/project-segments';
+import { deleteDraftErrorKey, hasProjectLocation } from '@/src/lib/project-submit-check';
 import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -165,18 +166,9 @@ function ProjectDetailScreen() {
                 toast.showSuccess(t('projects.detail.deleteDraft.done'));
                 router.replace('/(tabs)/projects' as never);
               } catch (err) {
-                // The call went live between load and tap: Close, not Delete.
-                if (err instanceof ApiError && err.code === PROJECT_ERROR_CODES.NotEditable) {
-                  toast.showError(t('projects.detail.deleteDraft.errors.notDraft'));
-                } else if (
-                  err instanceof ApiError &&
-                  err.code === PROJECT_ERROR_CODES.NotDeletable
-                ) {
-                  // Ever published, or holds applications: never deletable.
-                  toast.showError(t('projects.detail.deleteDraft.errors.notDeletable'));
-                } else {
-                  toast.showError(t('projects.detail.deleteDraft.errors.generic'));
-                }
+                // Went live between load and tap, or was ever published /
+                // holds applications: each says Close instead.
+                toast.showError(t(deleteDraftErrorKey(err instanceof ApiError ? err : null)));
                 setBusy(false);
               }
             })();
@@ -291,9 +283,9 @@ function ProjectDetailScreen() {
   const go = (pathname: string, params: Record<string, string> = {}) =>
     router.push({ pathname, params: { id: project.id, ...params } } as never);
 
-  const locationText = project.city
-    ? locationLabel(project.city, project.governorate, lang)
-    : governorateLabel(project.governorate, lang);
+  // Decision 6: a draft may have no location yet; locationLabel takes
+  // either half as null and renders what is there.
+  const locationText = locationLabel(project.city, project.governorate, lang);
   const dateRange = formatProjectWhen(project, lang, t);
   // The deciding facts in one line under the status (DESIGN.md: lead with
   // the answer). Each fact appears here and nowhere else on the screen.
@@ -317,16 +309,23 @@ function ProjectDetailScreen() {
   const deletable =
     (project.status === 'DRAFT' || project.status === 'REJECTED') && !firstPublishedAtOf(project);
 
-  // DRAFT steps — one row per section; tap jumps to it.
+  // DRAFT steps — one row per section; tap jumps to it. Round 2: the
+  // location is part of Dates & location, and submit needs it too.
   const hasDates = Boolean(project.shootStart && project.shootEnd);
+  const hasLocation = hasProjectLocation(project);
+  const hasLogistics = hasDates && hasLocation;
   const hasRoles = project.roles.length > 0;
-  const draftComplete = hasDates && hasRoles;
+  const draftComplete = hasLogistics && hasRoles;
+  const logisticsSummary = [
+    dateRange ?? t('projects.detail.tbd'),
+    hasLocation ? locationText : t('projects.detail.noLocation'),
+  ].join(' · ');
   // Applicants exist only once the call has been live.
   const hasFunnel = project.status === 'PUBLISHED' || project.status === 'CLOSED';
   const roleStats = new Map<string, RoleStats>((stats?.roles ?? []).map((r) => [r.roleId, r]));
   const onDraftContinue = () => {
     if (draftComplete) go('/projects/[id]/review');
-    else if (!hasDates) go('/projects/[id]/logistics');
+    else if (!hasLogistics) go('/projects/[id]/logistics');
     else go('/projects/[id]/roles');
   };
 
@@ -469,8 +468,8 @@ function ProjectDetailScreen() {
             />
             <ListRow
               title={t('projects.detail.draftReentry.editLogistics')}
-              subtitle={dateRange ?? t('projects.detail.tbd')}
-              leading={<StepMark done={hasDates} />}
+              subtitle={logisticsSummary}
+              leading={<StepMark done={hasLogistics} />}
               onPress={() => go('/projects/[id]/logistics')}
             />
             <ListRow
@@ -635,6 +634,8 @@ function RoleRow({
     t(`projects.role.categoryOptions.${role.category}`),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     formatAgeRange(role.ageMin, role.ageMax),
+    // Decision 14: the look, worded like the talent's role page.
+    ...lookSummaryParts(role, t),
     pay,
     role.closedAt ? t('projects.roles.close.closedLabel') : null,
   ]

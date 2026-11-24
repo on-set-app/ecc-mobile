@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme';
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
@@ -22,6 +23,8 @@ import { Text } from './Text';
 // (scrim, hardware back, Cancel) is blocked while `busy`, so a sheet cannot
 // vanish mid-request.
 // =============================================================================
+
+const SHEET_MAX_HEIGHT = '92%';
 
 export interface FormSheetVerb {
   label: string;
@@ -51,6 +54,19 @@ export interface FormSheetProps {
   locked?: boolean;
   /** Gap between children (space key). Default 6 (24 pt between groups). */
   gap?: keyof typeof space;
+  /**
+   * Replaces the leading Cancel with another bar action — Back inside a
+   * sheet that steps (DESIGN.md: Cancel on step 1, Back after). Android's
+   * back button follows it; the scrim still calls `onCancel`.
+   */
+  leadingAction?: { label: string; onPress: () => void };
+  /** Pinned between the bar and the scrolling content (a search field). */
+  header?: ReactNode;
+  /**
+   * Hold the sheet at its full height, so content that changes length (a
+   * list being filtered, a step with fewer rows) does not make it jump.
+   */
+  fill?: boolean;
   children: ReactNode;
 }
 
@@ -65,6 +81,9 @@ export function FormSheet({
   busy = false,
   locked: lockedAlias = false,
   gap = 6,
+  leadingAction,
+  header,
+  fill = false,
   children,
 }: FormSheetProps) {
   const { t } = useTranslation();
@@ -72,8 +91,14 @@ export function FormSheet({
   const cancelText = cancelLabel ?? t('common.cancel');
   const theme = useTheme();
   const bottomPadding = useSheetBottomPadding();
+  const insets = useSafeAreaInsets();
   const cancel = () => {
     if (!locked) onCancel();
+  };
+  const leading = () => {
+    if (locked) return;
+    if (leadingAction) leadingAction.onPress();
+    else onCancel();
   };
 
   return (
@@ -83,7 +108,7 @@ export function FormSheet({
       transparent
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={cancel}
+      onRequestClose={leading}
     >
       <View style={{ flex: 1 }}>
         <Pressable
@@ -92,13 +117,17 @@ export function FormSheet({
           accessibilityRole="button"
           accessibilityLabel={scrimLabel ?? cancelText}
         />
-        <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
+        {/* A full-height sheet shrinks when the keyboard opens; the top inset
+            keeps its bar out from under the status bar while it does. */}
+        <KeyboardAvoider
+          style={[{ justifyContent: 'flex-end' }, fill ? { paddingTop: insets.top + space[2] } : null]}
+        >
           <View
             style={{
               backgroundColor: theme.bg,
               borderTopLeftRadius: radius.xl,
               borderTopRightRadius: radius.xl,
-              maxHeight: '92%',
+              ...(fill ? { height: SHEET_MAX_HEIGHT, flexShrink: 1 } : { maxHeight: SHEET_MAX_HEIGHT }),
               paddingBottom: footer ? 0 : bottomPadding,
             }}
           >
@@ -117,7 +146,11 @@ export function FormSheet({
               }}
             >
               <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                <HeaderTextButton label={cancelText} onPress={cancel} disabled={locked} />
+                <HeaderTextButton
+                  label={leadingAction?.label ?? cancelText}
+                  onPress={leading}
+                  disabled={locked}
+                />
               </View>
               <Text
                 variant="headline"
@@ -146,6 +179,12 @@ export function FormSheet({
                 ) : null}
               </View>
             </View>
+
+            {header ? (
+              <View style={{ paddingHorizontal: space[4], paddingTop: space[1], paddingBottom: space[2] }}>
+                {header}
+              </View>
+            ) : null}
 
             <ScrollView
               keyboardShouldPersistTaps="handled"

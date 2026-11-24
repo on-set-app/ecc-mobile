@@ -20,11 +20,8 @@ import { setAppLocale, type AppLocale } from '@/src/i18n';
 //   below    — the labelled step bar (`FunnelSteps`), when the screen is a
 //              step of a flow.
 //
-// The language toggle flips layout direction, which reloads the JS bundle
-// (src/i18n/index.ts). That is SAFE on funnel screens because all funnel
-// selections live in AsyncStorage (src/store/funnel) — do NOT show it on
-// screens whose critical state lives in route params (e.g. the code screen
-// would lose email/mode on reload).
+// The language toggle switches language and layout direction in place — no
+// reload (src/i18n/index.ts) — so the screen keeps its state.
 // =============================================================================
 
 export interface FunnelHeaderProps {

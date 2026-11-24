@@ -120,6 +120,12 @@
       "tooHigh": "أكبر سن لازم يكون أقل من 120",
       "afterMin": "أكبر سن لازم يكون أكبر من أو يساوي أقل سن"
     },
+    "heightMaxCm": {
+      "afterMin": "أكبر طول لازم يكون أكبر من أو يساوي أقل طول"
+    },
+    "weightMaxKg": {
+      "afterMin": "أكبر وزن لازم يكون أكبر من أو يساوي أقل وزن"
+    },
     "shootEnd": {
       "afterStart": "تاريخ النهاية لازم يكون بعد أو يساوي تاريخ البداية",
       "notPast": "يوم نهاية التصوير لازم يكون النهارده أو بعد كده."
@@ -372,10 +378,19 @@
       "languagesLabel": "اللغات",
       "dialectsLabel": "اللهجات",
       "dialects": {
-        "EGYPTIAN": "مصرية",
-        "LEVANTINE": "شامية",
-        "KHALEEJI": "خليجية",
-        "MSA": "الفصحى",
+        "EGYPTIAN": "مصري (قاهري)",
+        "SAIDI": "صعيدي",
+        "ALEXANDRIAN": "إسكندراني",
+        "CANAL": "قنالي",
+        "FELLAHI": "فلاحي",
+        "BEDOUIN": "بدوي",
+        "NUBIAN": "نوبي",
+        "KHALEEJI": "خليجي",
+        "LEVANTINE": "شامي",
+        "IRAQI": "عراقي",
+        "MAGHREBI": "مغربي",
+        "SUDANESE": "سوداني",
+        "MSA": "فصحى",
         "OTHER": "أخرى"
       },
       "languagesList": {
@@ -419,8 +434,7 @@
     },
     "identity": {
       "title": "احكِ لنا عنك",
-      "subtitle": "اسمك وعمرك ومكان إقامتك.",
-      "showAll": "عرض الكل"
+      "subtitle": "اسمك وعمرك ومكان إقامتك."
     },
     "craft": {
       "title": "إيه اللي بتعمله؟",
@@ -679,7 +693,6 @@
     "openTalentProfile": "عرض {{name}}",
     "showreel": {
       "label": "الشوريل",
-      "sub": "60 ثانية · بيتشغل جوه البروفايل",
       "set": "خليه الشوريل",
       "badge": "شوريل",
       "setFailed": "معرفناش نخليه الشوريل."
@@ -1006,7 +1019,7 @@
       "details": "التفاصيل",
       "noDeadline": "مفيش",
       "editDetails": "عدّل التفاصيل",
-      "editSchedule": "عدّل المواعيد والعنوان",
+      "editSchedule": "عدّل المواعيد والمكان",
       "editRoles": "عدّل الأدوار",
       "addCover": "ضيف غلاف",
       "replaceCover": "غيّر الغلاف",
@@ -1079,22 +1092,28 @@
       "typeLabel": "نوع المشروع",
       "descriptionLabel": "وصف المشروع",
       "descriptionPlaceholder": "تعريف موجز عن المشروع، الفكرة، أسلوب التصوير…",
-      "governorateLabel": "المحافظة",
-      "cityLabel": "المدينة",
       "saveAndContinue": "احفظ المسودة وكمّل",
       "saveChanges": "احفظ التعديلات",
       "editTitle": "تفاصيل المشروع",
-      "editSubtitle": "غيّر العنوان أو النوع أو الوصف أو المكان. باقي الإعلان هيفضل زي ما هو.",
+      "editSubtitle": "غيّر العنوان أو النوع أو الوصف. باقي الإعلان هيفضل زي ما هو.",
       "backToReview": "الإعلان رجع للمراجعة، ومستخفي عن الموهوبين لحد ما المراجع يوافق عليه تاني — غالبًا في خلال كام ساعة.",
       "errors": {
         "type": "اختار نوع المشروع.",
-        "location": "اختار المحافظة والمدينة.",
         "generic": "ما قدرناش نحفظ. حاول تاني.",
         "notEditable": "الإعلان ده مش قابل للتعديل دلوقتي — يا إما تحت المراجعة يا إما مقفول."
       },
       "liveEditConfirmTitle": "ترجّع الإعلان للمراجعة؟",
       "liveEditConfirmBody": "غيّرت الاسم أو النوع أو الوصف أو المكان. الإعلان كله هيستخفي عن الموهوبين لحد ما المراجع يوافق عليه تاني — غالبًا في خلال كام ساعة.",
       "liveEditConfirmCta": "احفظ وابعت للمراجعة"
+    },
+    "leave": {
+      "discardTitle": "تلغي المشروع ده؟",
+      "discardBody": "اللي كتبته لسه ماتحفظش.",
+      "discardCta": "ألغِ المشروع",
+      "leaveTitle": "تخرج من تجهيز المشروع؟",
+      "leaveBody": "المشروع متحفظ كمسودة في مشاريعي، وتقدر تكمّله في أي وقت.",
+      "leaveCta": "اخرج",
+      "keepEditing": "كمّل تعديل"
     },
     "logistics": {
       "title": "متى وأين التصوير؟",
@@ -1107,10 +1126,11 @@
       "endBeforeStart": "تاريخ النهاية قبل البداية. هتلاقيه غلط لما تحفظ.",
       "locationHeader": "المكان",
       "changeLocation": "غيّر",
-      "locationEditHint": "دوس عشان تغيّر المحافظة أو المدينة.",
+      "placeLabel": "المحافظة والمدينة",
+      "placePlaceholder": "اختار",
       "addressLabel": "عنوان التصوير",
       "addressHint": "مش بيتشاف غير للموهوب بعد ما تأكد حجزه.",
-      "addressPlaceholder": "الشارع، العمارة، الدور…",
+      "locationReviewBody": "لو غيّرت محافظة أو مدينة إعلان منشور، هيرجع للمراجعة ويستخفي عن الموهوبين لحد ما المراجع يوافق عليه تاني — غالبًا في خلال كام ساعة.",
       "saveChanges": "احفظ التعديلات",
       "savedChanges": "اتحفظت التعديلات.",
       "saveAndContinue": "احفظ وكمّل",
@@ -1120,7 +1140,8 @@
         "dateFormat": "صيغة التاريخ لازم تكون YYYY-MM-DD.",
         "save": "ما قدرناش نحفظ التاريخ. حاول تاني.",
         "notEditable": "الإعلان ده مش قابل للتعديل دلوقتي — يا إما تحت المراجعة يا إما مقفول.",
-        "deadlineAfterShoot": "آخر موعد للتقديم لازم يكون في أول يوم تصوير أو قبله."
+        "deadlineAfterShoot": "آخر موعد للتقديم لازم يكون في أول يوم تصوير أو قبله.",
+        "location": "اختار محافظة ومدينة التصوير."
       },
       "applyDeadlineLabel": "آخر موعد للتقديم",
       "applyDeadlineHint": "اختياري. التقديم بيقفل تلقائيًا في التاريخ ده. سيبه فاضي لو عايز الإعلان يفضل مفتوح لحد ما تقفله بنفسك.",
@@ -1215,9 +1236,18 @@
       "dialectsLabel": "اللهجات",
       "dialectsHelper": "اختر اللهجات المطلوبة. حد أقصى 5.",
       "dialectOptions": {
-        "EGYPTIAN": "مصرية",
-        "LEVANTINE": "شامية",
-        "KHALEEJI": "خليجية",
+        "EGYPTIAN": "مصري (قاهري)",
+        "SAIDI": "صعيدي",
+        "ALEXANDRIAN": "إسكندراني",
+        "CANAL": "قنالي",
+        "FELLAHI": "فلاحي",
+        "BEDOUIN": "بدوي",
+        "NUBIAN": "نوبي",
+        "KHALEEJI": "خليجي",
+        "LEVANTINE": "شامي",
+        "IRAQI": "عراقي",
+        "MAGHREBI": "مغربي",
+        "SUDANESE": "سوداني",
         "MSA": "فصحى",
         "OTHER": "أخرى"
       },
@@ -1238,6 +1268,9 @@
       "ageInlineMinOnly": "من {{min}} سنة",
       "ageInlineMaxOnly": "حتى {{max}} سنة",
       "ageInlineUnset": "أي عمر",
+      "heightLabel": "الطول (سم)",
+      "weightLabel": "الوزن (كجم)",
+      "lookHelper": "اختياري زي السن. سيب الخانة فاضية لو مفيش حد.",
       "errors": {
         "fixFields_zero": "مفيش حاجة محتاجة تظبيط.",
         "frozen": "الإعلان ده عند المراجعين، فأدواره مقفولة لحد ما يخلصوا.",
@@ -1263,7 +1296,10 @@
         "notFound": "الدور ده مش موجود.",
         "notEditable": "مش هتقدر تعدّله دلوقتي.",
         "roleNotEditable": "مش هتقدر تعدّل الدور ده دلوقتي — الإعلان في المراجعة أو اتقفل.",
-        "adultAgeFloor": "السن بيبدأ من ١٨ — كل الأدوار على ON-SET لسن ١٨ فأكتر."
+        "adultAgeFloor": "السن بيبدأ من ١٨ — كل الأدوار على ON-SET لسن ١٨ فأكتر.",
+        "heightBounds": "لازم يكون بين {{range}} سم",
+        "weightBounds": "لازم يكون بين {{range}} كجم",
+        "rangeOrder": "ماينفعش يكون أقل من «من»"
       },
       "liveEdit": {
         "note": "الإعلان ده منشور. إضافة دور، أو تغيير اسمه أو وصفه أو الأجر أو النوع أو السن، بيرجّع الإعلان كله للمراجعة. باقي التعديلات بتتطبق على طول.",
@@ -1297,6 +1333,7 @@
       "rejectedLabel": "محتاج إجراء",
       "shootDatesLabel": "تواريخ التصوير",
       "tbd": "يحدد لاحقاً",
+      "noLocation": "لسه مفيش مكان",
       "rolesLabel": "الأدوار ({{count}})",
       "noRolesTitle": "مفيش أدوار بعد",
       "noRolesHint": "ضيف الأدوار اللي محتاجها قبل ما ترسل للمراجعة.",
@@ -1310,7 +1347,7 @@
       "publishedLabel": "الكاستينج شغّال",
       "publishedBody": "مشروعك منشور ومتاح للموهبين. تقدر تتصفح دليل المواهب.",
       "draftReentry": {
-        "editLogistics": "عدّل تواريخ التصوير",
+        "editLogistics": "تواريخ ومكان التصوير",
         "manageRoles": "إدارة الأدوار"
       },
       "editLive": {
@@ -1355,12 +1392,14 @@
         "notVerified": "حسابك كمنتج لسه مش متحقق.",
         "notVerifiedCta": "وثّق حسابك",
         "alreadySubmitted": "المشروع ده اتبعت قبل كده.",
-        "missingDates": "حدد تواريخ التصوير قبل الإرسال."
+        "missingDates": "حدد تواريخ التصوير قبل الإرسال.",
+        "missingLocation": "اختار محافظة ومدينة التصوير قبل الإرسال."
       },
-      "coverA11y": "صورة غلاف المشروع",
       "noCover": "مفيش صورة غلاف.",
+      "coverHelper": "اختياري. الموهوبين بيشوفوها فوق إعلان الكاستنج بتاعك.",
       "noDeadline": "مفيش آخر ميعاد، التقديم مفتوح لحد ما تقفله بنفسك",
-      "noAddress": "لسه متحددش"
+      "noAddress": "لسه متحددش",
+      "locationFixHint": "بيفتح المواعيد والمكان عشان تختار المحافظة والمدينة."
     },
     "reopen": {
       "label": "التقديم اتقفل",
@@ -1548,6 +1587,8 @@
       "gender": "المنتج كاتب الدور ده لموهبة {{gender}}.",
       "ageBelow": "المنتج كاتب الدور ده لسن {{bound}} فما فوق، وإنت سنك {{age}}.",
       "ageAbove": "المنتج كاتب الدور ده لسن لحد {{bound}}، وإنت سنك {{age}}.",
+      "height": "المنتج كاتب الدور ده لطول {{range}}، وطولك في بروفايلك {{value}} سم.",
+      "weight": "المنتج كاتب الدور ده لوزن {{range}}، ووزنك في بروفايلك {{value}} كجم.",
       "applyAnyway": "قدّم برضه"
     },
     "applySuccessRedacted": "قدّمت. خبّينا بيانات التواصل اللي في ملاحظتك، هتتشارك لما الحجز يتقبل.",
@@ -1561,6 +1602,8 @@
     "attachmentVideoBadge": "فيديو",
     "closedProjectHint": "المشروع ده اتقفل، فمينفعش تضيف حد للقائمة المختصرة أو تطلب سيلف تيب.",
     "outsideAgeRange": "خارج السن المطلوب",
+    "outsideHeightRange": "خارج الطول المطلوب",
+    "outsideWeightRange": "خارج الوزن المطلوب",
     "producer": {
       "title": "المتقدمين",
       "switchRoleTitle": "اعرض المتقدمين لـ",
@@ -1628,6 +1671,11 @@
         "ageFrom": "من {{min}} وأكبر",
         "ageUpTo": "لحد {{max}}",
         "heightValue": "{{value}} سم",
+        "weight": "الوزن",
+        "weightValue": "{{value}} كجم",
+        "fitIn": "في الحدود",
+        "fitOut": "برّه الحدود",
+        "fitMissing": "مش مكتوب",
         "hits": "{{hits}} من {{total}}",
         "tapeReceived": "وصل",
         "tapeRequested": "مطلوب",
@@ -2275,7 +2323,23 @@
     },
     "recordCta": "سجّل في الاستوديو",
     "recordA11y": "افتح استوديو التيب",
-    "expired": "التيب ده مابقاش متاح. التيبات بتتشال بعد 30 يوم من إرسالها."
+    "expired": "التيب ده مابقاش متاح. التيبات بتتشال بعد 30 يوم من إرسالها.",
+    "playWithDurationA11y": "شغّل التيب، {{duration}}"
+  },
+  "reel": {
+    "closeA11y": "اقفل الفيديو",
+    "playA11y": "شغّل",
+    "pauseA11y": "وقّف",
+    "replay": "شغّل تاني",
+    "muteA11y": "اكتم الصوت",
+    "unmuteA11y": "شغّل الصوت",
+    "timelineA11y": "مكان التشغيل",
+    "timeValueA11y": "{{elapsed}} من {{total}}",
+    "nextA11y": "الفيديو اللي بعده",
+    "previousA11y": "الفيديو اللي قبله",
+    "loadFailed": "معرفناش نشغّل الفيديو ده.",
+    "retry": "جرّب تاني",
+    "tapeNumbered": "سيلف تيب {{position}} من {{count}}"
   },
   "share": {
     "openA11y": "شارك الملف الشخصي ده",
@@ -2315,7 +2379,22 @@
       "slotsCount_many": "{{count}} فرد",
       "slotsCount_other": "{{count}} فرد",
       "ageFrom": "{{age}} فما فوق",
-      "ageUpTo": "حتى {{age}}"
+      "ageUpTo": "حتى {{age}}",
+      "look": "الطول والوزن"
+    },
+    "look": {
+      "height": {
+        "range": "{{range}} سم",
+        "min": "{{value}} سم على الأقل",
+        "max": "لحد {{value}} سم",
+        "exact": "{{value}} سم"
+      },
+      "weight": {
+        "range": "{{range}} كجم",
+        "min": "{{value}} كجم على الأقل",
+        "max": "لحد {{value}} كجم",
+        "exact": "{{value}} كجم"
+      }
     },
     "detail": {
       "apply": "قدّم",
@@ -2383,9 +2462,6 @@
     "language": "اللغة",
     "languageArabic": "العربية",
     "languageEnglish": "English",
-    "rtlRestartTitle": "تغيير اللغة؟",
-    "rtlRestartBody": "هيعاد تشغيل التطبيق لتطبيق اتجاه الواجهة الجديد.",
-    "rtlRestartConfirm": "غيّر وأعد التشغيل",
     "theme": "المظهر",
     "themeSystem": "تلقائي",
     "themeLight": "فاتح",
@@ -3155,7 +3231,40 @@
     "changePin": "غيّر",
     "removePin": "شيل الدبوس",
     "noMatch": "الدبوس اتحدد. ما عرفناش المحافظة منه، فاختيارك فضل زي ما هو.",
-    "autoFilled": "المكان اتظبط على {{place}} من الدبوس."
+    "noMatchPickPlace": "الدبوس اتحدد. ما عرفناش المحافظة منه، فاختار المحافظة والمدينة من خانة المكان اللي فوق.",
+    "autoFilled": "المكان اتظبط على {{place}} من الدبوس.",
+    "searchPlaceholder": "دوّر على مكان أو عنوان",
+    "searchClear": "امسح البحث",
+    "searching": "بندوّر…",
+    "searchEmpty": "مفيش أماكن باسم “{{query}}”. جرّب اسم تاني، أو حرّك الخريطة بإيدك.",
+    "searchFailed": "البحث مش شغال دلوقتي. حرّك الخريطة بإيدك.",
+    "searchNeedsPermission": "البحث على الموبايل ده محتاج الوصول للموقع. اسمح بيه من الإعدادات، أو حرّك الخريطة بإيدك.",
+    "searchResultHint": "بيودّي الخريطة للمكان ده."
+  },
+  "dialects": {
+    "groups": {
+      "EGYPTIAN": "لهجات مصرية",
+      "ARABIC": "لهجات عربية"
+    }
+  },
+  "skillPicker": {
+    "searchPlaceholder": "دوّر على مهارة",
+    "searchClear": "امسح البحث",
+    "noMatches": "مفيش مهارة بالاسم ده. جرّب كلمة تانية، بالعربي أو بالإنجليزي.",
+    "unlistedTitle": "مهارات تانية",
+    "unlistedNote": "دي مش في القايمة دلوقتي. شيل العلامة لو عايز تمسحها."
+  },
+  "locationSheet": {
+    "searchPlaceholder": "دوّر على محافظة أو مدينة",
+    "clearSearch": "امسح البحث",
+    "popular": "الأشهر",
+    "otherGovernorates": "باقي المحافظات",
+    "noResults": "مفيش محافظة أو مدينة باسم “{{query}}”.",
+    "governorateKind": "محافظة",
+    "drillHint": "بيعرض مدنها.",
+    "fieldHint": "بيفتح قايمة الأماكن.",
+    "placeholderGovernorate": "اختار المحافظة",
+    "placeholderCity": "اختار المحافظة والمدينة"
   },
   "dates": {
     "pickDays": "اختار أيام التصوير",

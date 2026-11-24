@@ -1,4 +1,9 @@
-import { isRoleAgeBelowAdult, ROLE_ERROR_CODES, roleSaveErrorKind } from './role-error-codes';
+import {
+  isRoleAgeBelowAdult,
+  ROLE_ERROR_CODES,
+  roleRangeConflictField,
+  roleSaveErrorKind,
+} from './role-error-codes';
 
 describe('roleSaveErrorKind', () => {
   it('names a state refusal as notEditable', () => {
@@ -60,5 +65,18 @@ describe('isRoleAgeBelowAdult', () => {
     expect(isRoleAgeBelowAdult({ status: 400, code: 'VALIDATION_FAILED', params: { issues: [] } })).toBe(false);
     expect(isRoleAgeBelowAdult({ status: 409, code: ROLE_ERROR_CODES.NotEditable })).toBe(false);
     expect(isRoleAgeBelowAdult({ status: 400 })).toBe(false);
+  });
+});
+
+describe('roleRangeConflictField', () => {
+  it('names the max side of the range a merged-row 409 is about', () => {
+    expect(roleRangeConflictField('ageMax must be on or after ageMin')).toBe('ageMax');
+    expect(roleRangeConflictField('heightMaxCm must be on or after heightMinCm')).toBe('heightMaxCm');
+    expect(roleRangeConflictField('weightMaxKg must be on or after weightMinKg')).toBe('weightMaxKg');
+  });
+
+  it('is null for anything else', () => {
+    expect(roleRangeConflictField('payAmountEgp must be cleared when payStatus is not PAID')).toBeNull();
+    expect(roleRangeConflictField(undefined)).toBeNull();
   });
 });

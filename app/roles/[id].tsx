@@ -46,6 +46,7 @@ import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { APPLICATION_ERROR_CODES } from '@/src/lib/application-error-codes';
 import { roleFitMismatches, talentFactsOf, type RoleFitMismatch } from '@/src/lib/role-fit';
+import { formatLookRange } from '@/src/lib/role-look';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { locationLabel } from '@/src/lib/location-labels';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -199,6 +200,8 @@ function RoleDetailScreen() {
   //
   // The talent's gender comes from the owner-only field on /talents/me
   // (null on a server that does not send it yet, which skips that half).
+  // Production round 2 (decision 14): the role's height / weight range is
+  // checked against the same profile read; a blank value is never warned.
   const mismatches: RoleFitMismatch[] =
     load.status === 'ready' && ownProfile
       ? roleFitMismatches(
@@ -207,6 +210,10 @@ function RoleDetailScreen() {
             gender: load.role.gender,
             ageMin: load.role.ageMin,
             ageMax: load.role.ageMax,
+            heightMinCm: load.role.heightMinCm,
+            heightMaxCm: load.role.heightMaxCm,
+            weightMinKg: load.role.weightMinKg,
+            weightMaxKg: load.role.weightMaxKg,
           },
         )
       : [];
@@ -219,9 +226,18 @@ function RoleDetailScreen() {
         }),
       });
     }
-    return m.kind === 'ageBelow'
-      ? t('applications.fit.ageBelow', { bound: m.bound, age: m.age })
-      : t('applications.fit.ageAbove', { bound: m.bound, age: m.age });
+    if (m.kind === 'ageBelow') {
+      return t('applications.fit.ageBelow', { bound: m.bound, age: m.age });
+    }
+    if (m.kind === 'ageAbove') {
+      return t('applications.fit.ageAbove', { bound: m.bound, age: m.age });
+    }
+    // Height / weight: the range as the role page words it, and the value
+    // the talent's own profile gives.
+    return t(`applications.fit.${m.kind}`, {
+      range: formatLookRange(m.kind, m.min, m.max, t),
+      value: m.value,
+    });
   };
 
   const onApplyPressed = () => {

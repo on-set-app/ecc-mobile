@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Your comp card</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#EAE6DF"/></g>
+  <rect id="card-back" x="62" y="58" width="122" height="156" rx="8" fill="#E5E1D9" stroke="#242321" stroke-width="3.5" transform="rotate(-9 123 136)"/>
+  <g id="card" transform="rotate(5 130 132)" stroke-linejoin="round">
+    <rect x="70" y="50" width="124" height="164" rx="8" fill="#FBFAF7" stroke="#242321" stroke-width="4"/>
+    <rect id="photo" x="86" y="66" width="92" height="88" rx="4" fill="#242321"/>
+    <path d="M86 82 V66 H102Z M178 138 V154 H162Z" fill="#E8A33D"/>
+    <path d="M88 176 H162 M88 192 H140" fill="none" stroke="#8A857C" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <path id="clip" d="M150 34 V66 Q150 76 160 76 Q170 76 170 66 V42 Q170 34 163 34 Q157 34 157 42 V62" fill="none" stroke="#242321" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

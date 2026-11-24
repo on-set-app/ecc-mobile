@@ -11,7 +11,7 @@ Three-slide marketing intro to the platform (talent, producers, Arabic-first) be
 
 ## UI structure
 - Top row: language toggle ("العربية" / EN) left, "Skip" right.
-- Horizontal paged FlatList of 3 slides, each: `OnboardingArt` illustration + eyebrow ("For talent" / "For producers" / "Arabic-first") + display title + body. Titles/bodies animate on scroll (reanimated).
+- Horizontal paged FlatList of 3 slides, each: a Between takes `PageIllustration` (production-papers / comp-card / self-tape, 168pt) + eyebrow ("For talent" / "For producers" / "Arabic-first") + display title + body. Titles/bodies animate on scroll (reanimated).
 - Bottom: animated progress dots, primary CTA "Get started" (full-width, lg), text link "Have an account? Sign in".
 
 ## States

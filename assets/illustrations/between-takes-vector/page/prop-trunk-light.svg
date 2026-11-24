@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Tricks of the trade</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#EAE6DF"/></g>
+  <path id="lid" d="M60 130 L74 90 H198 L196 130Z" fill="#E5E1D9" stroke="#242321" stroke-width="4" stroke-linejoin="round"/>
+  <g id="hat" transform="rotate(-10 106 112)">
+    <path d="M86 112 V74 Q86 66 94 66 H118 Q126 66 126 74 V112Z" fill="#242321"/>
+    <rect x="86" y="96" width="40" height="8" fill="#E5E1D9"/>
+    <ellipse cx="106" cy="112" rx="34" ry="8" fill="#242321"/>
+  </g>
+  <path id="cane" d="M166 136 V78 Q166 58 182 58 Q198 58 198 74" fill="none" stroke="#242321" stroke-width="8" stroke-linecap="round"/>
+  <g id="trunk" stroke="#242321" stroke-linejoin="round">
+    <path d="M56 126 H200 V204 Q200 212 192 212 H64 Q56 212 56 204Z" fill="#FBFAF7" stroke-width="4"/>
+    <path d="M56 142 H200" fill="none" stroke-width="4"/>
+    <path d="M88 128 V210 M168 128 V210" fill="none" stroke-width="9"/>
+    <rect x="116" y="134" width="24" height="20" rx="4" fill="#E8A33D" stroke-width="3"/>
+  </g>
+</svg>

@@ -13,6 +13,7 @@ import {
   Tag,
   Text,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { tapeStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -137,27 +138,29 @@ function TapeRequestScreen() {
       >
         <Stack gap={6}>
           {/* Lead line; the status sits here only once the request is closed. */}
-          <View style={styles.lead}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="title2" uiDirection>
-                {request.role?.title ?? t('tape.sectionTitle')}
-              </Text>
-              <View style={styles.contextRow}>
-                <Text variant="subhead" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {context}
+          <WithPageIllustration kind="self-tape">
+            <View style={styles.lead}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="title2" uiDirection>
+                  {request.role?.title ?? t('tape.sectionTitle')}
                 </Text>
-                {request.producer?.verified ? (
-                  <VerifiedMark label={t('profile.verified')} size={14} />
-                ) : null}
+                <View style={styles.contextRow}>
+                  <Text variant="subhead" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {context}
+                  </Text>
+                  {request.producer?.verified ? (
+                    <VerifiedMark label={t('profile.verified')} size={14} />
+                  ) : null}
+                </View>
               </View>
+              {isOpen ? null : (
+                <Tag
+                  label={t(`tape.status.${request.status}`, { defaultValue: request.status })}
+                  tone={tapeStatusTone(request.status)}
+                />
+              )}
             </View>
-            {isOpen ? null : (
-              <Tag
-                label={t(`tape.status.${request.status}`, { defaultValue: request.status })}
-                tone={tapeStatusTone(request.status)}
-              />
-            )}
-          </View>
+          </WithPageIllustration>
 
           {pastDue && request.dueAt ? (
             <Text variant="callout" tone="secondary">

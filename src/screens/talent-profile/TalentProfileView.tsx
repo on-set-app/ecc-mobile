@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { CreditsPanel } from '@/src/screens/CreditsPanel';
+import { ReelViewer } from '@/src/screens/media/ReelViewer';
 import type { CreditView } from '@/src/shared/dto/credits';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
@@ -67,8 +69,10 @@ export function TalentProfileView({
   refreshing,
   onRefresh,
 }: TalentProfileViewProps) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [showreelOpen, setShowreelOpen] = useState(false);
   const isOwner = mode === 'owner';
   // Owner: ONE progress row says the next thing to do. The checks count
   // stays under the name, where it opens the Trust checks sheet.
@@ -76,7 +80,11 @@ export function TalentProfileView({
     isOwner && onCompleteProfile !== undefined && nextProfileStep(profile) !== null;
 
   // Phase 4: designated showreel (at most one active VIDEO per talent).
-  const showreelIndex = profile.media.findIndex((m) => m.kind === 'VIDEO' && m.isShowreel);
+  // It plays in the vertical ReelViewer on its own: the row means "play the
+  // showreel", so it opens straight into full-screen playback rather than a
+  // photo pager that a sideways swipe would leave. Gallery tiles keep the
+  // mixed MediaViewerModal, whose video pages use the same ReelVideo player.
+  const showreel = profile.media.find((m) => m.kind === 'VIDEO' && m.isShowreel) ?? null;
   // The headshot opens the viewer at its own gallery entry when it has one.
   const headshotIndex = profile.media.findIndex(
     (m) => m.kind === 'IMAGE' && (m.url === profile.primaryPhotoUrl || m.isPrimary),
@@ -116,12 +124,7 @@ export function TalentProfileView({
 
       {profile.media.length > 0 ? <MediaGallery media={profile.media} onOpen={setViewerIndex} /> : null}
 
-      {showreelIndex >= 0 ? (
-        <ShowreelRow
-          asset={profile.media[showreelIndex]}
-          onOpen={() => setViewerIndex(showreelIndex)}
-        />
-      ) : null}
+      {showreel ? <ShowreelRow asset={showreel} onOpen={() => setShowreelOpen(true)} /> : null}
 
       <ProfileSections profile={profile} />
 
@@ -153,6 +156,23 @@ export function TalentProfileView({
         visible={viewerIndex !== null}
         onClose={() => setViewerIndex(null)}
       />
+
+      {showreel ? (
+        <ReelViewer
+          items={[
+            {
+              id: showreel.id,
+              videoUrl: showreel.url,
+              posterUrl: showreel.thumbUrl,
+              durationMs: showreel.durationMs,
+              caption: { title: profile.displayName, subtitle: t('profile.showreel.label') },
+            },
+          ]}
+          initialIndex={0}
+          visible={showreelOpen}
+          onClose={() => setShowreelOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }

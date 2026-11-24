@@ -24,6 +24,7 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -305,14 +306,16 @@ function NewClientLinkSheet() {
         </Centered>
       ) : roles.length === 0 ? (
         <Centered>
-          <Stack gap={2} style={{ alignItems: 'center' }}>
-            <Text variant="title3" align="center">
-              {t('clientLinks.new.noShortlistTitle')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {t('clientLinks.new.noShortlistBody')}
-            </Text>
-          </Stack>
+          <WithPageIllustration kind="monitor" align="center">
+            <Stack gap={2} style={{ alignItems: 'center' }}>
+              <Text variant="title3" align="center">
+                {t('clientLinks.new.noShortlistTitle')}
+              </Text>
+              <Text variant="callout" tone="secondary" align="center">
+                {t('clientLinks.new.noShortlistBody')}
+              </Text>
+            </Stack>
+          </WithPageIllustration>
         </Centered>
       ) : (
         <KeyboardAvoidingView
@@ -328,15 +331,17 @@ function NewClientLinkSheet() {
               gap: space[6],
             }}
           >
-            <Input
-              label={t('clientLinks.new.name')}
-              helper={t('clientLinks.new.nameHelper')}
-              value={name}
-              onChangeText={setCustomName}
-              maxLength={CLIENT_LINK_NAME_MAX}
-              returnKeyType="done"
-              editable={!busy}
-            />
+            <WithPageIllustration kind="monitor">
+              <Input
+                label={t('clientLinks.new.name')}
+                helper={t('clientLinks.new.nameHelper')}
+                value={name}
+                onChangeText={setCustomName}
+                maxLength={CLIENT_LINK_NAME_MAX}
+                returnKeyType="done"
+                editable={!busy}
+              />
+            </WithPageIllustration>
 
             <ListGroup>
               {roles.length > 1 ? (

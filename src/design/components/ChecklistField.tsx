@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -17,6 +18,12 @@ import { Text } from './Text';
 // no outline around the group). Ink does the selecting: a checked box is an
 // ink fill with a canvas tick; an empty box is the control outline. Label,
 // helper and error use the same styles and spots as Input.
+//
+// Production round 2 (decision 12): `sections` splits the rows into titled
+// groups (Egyptian dialects / Arabic dialects / Other), each its own inset
+// group with a footnote header like ListGroup's; `max` counts across them.
+// `appearance="plain"` drops the surface for a host that is already one (an
+// open profile-edit section), keeping the rows and hairlines.
 // =============================================================================
 
 export interface ChecklistOption<T extends string> {
@@ -24,30 +31,40 @@ export interface ChecklistOption<T extends string> {
   readonly label: string;
 }
 
-export interface ChecklistFieldProps<T extends string> {
+export interface ChecklistSection<T extends string> {
+  readonly key: string;
+  /** Footnote header above the group; omit for an untitled group. */
+  readonly title?: string;
+  readonly options: readonly ChecklistOption<T>[];
+}
+
+interface ChecklistFieldBaseProps<T extends string> {
   readonly label?: string;
   readonly helper?: string;
   readonly error?: string;
-  readonly options: readonly ChecklistOption<T>[];
   readonly selected: ReadonlySet<T>;
   readonly onToggle: (value: T) => void;
   readonly max?: number;
+  readonly appearance?: 'inset' | 'plain';
 }
+
+export type ChecklistFieldProps<T extends string> = ChecklistFieldBaseProps<T> &
+  (
+    | { readonly options: readonly ChecklistOption<T>[]; readonly sections?: never }
+    | { readonly sections: readonly ChecklistSection<T>[]; readonly options?: never }
+  );
 
 const ROW_MIN_HEIGHT = 48;
 const BOX_SIZE = 22;
+const SINGLE_SECTION_KEY = 'all';
 
-export function ChecklistField<T extends string>({
-  label,
-  helper,
-  error,
-  options,
-  selected,
-  onToggle,
-  max,
-}: ChecklistFieldProps<T>) {
+export function ChecklistField<T extends string>(props: ChecklistFieldProps<T>) {
+  const { label, helper, error, selected, onToggle, max, appearance = 'inset' } = props;
   const theme = useTheme();
   const atMax = max !== undefined && selected.size >= max;
+  const sections: readonly ChecklistSection<T>[] =
+    props.sections ?? [{ key: SINGLE_SECTION_KEY, options: props.options }];
+  const inset = appearance === 'inset';
 
   return (
     <View style={{ gap: 6 }}>
@@ -56,74 +73,52 @@ export function ChecklistField<T extends string>({
           {label}
         </Text>
       ) : null}
-      <View
-        style={{
-          borderRadius: radius.lg,
-          backgroundColor: theme.surface,
-          overflow: 'hidden',
-        }}
-      >
-        {options.map((option, index) => {
-          const checked = selected.has(option.value);
-          const disabled = !checked && atMax;
-          return (
-            <View key={option.value}>
-              {index > 0 ? (
-                <View
-                  style={{
-                    height: StyleSheet.hairlineWidth,
-                    backgroundColor: theme.border,
-                    marginStart: space[4] + BOX_SIZE + space[3],
-                  }}
-                />
-              ) : null}
-            <Pressable
-              onPress={() => onToggle(option.value)}
-              disabled={disabled}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked, disabled }}
-              accessibilityLabel={option.label}
-              style={({ pressed }) => ({
-                minHeight: ROW_MIN_HEIGHT,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space[3],
-                paddingHorizontal: space[4],
-                paddingVertical: space[2],
-                backgroundColor: pressed && !disabled ? theme.pressedFill : 'transparent',
-              })}
-            >
-              <View
-                style={{
-                  width: BOX_SIZE,
-                  height: BOX_SIZE,
-                  borderRadius: radius.xs,
-                  borderWidth: checked ? 0 : 1.5,
-                  borderColor: disabled ? theme.border : theme.borderControl,
-                  backgroundColor: checked ? theme.text.primary : 'transparent',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+      <View style={{ gap: inset ? space[4] : space[3] }}>
+        {sections.map((section) => (
+          <View key={section.key} style={{ gap: space[2] }}>
+            {section.title ? (
+              <Text
+                variant="footnote"
+                tone="secondary"
+                accessibilityRole="header"
+                style={{ paddingHorizontal: inset ? space[4] : 0 }}
               >
-                {checked ? (
-                  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-                    <Path
-                      d="M5 12.5 10 17.5 19 7"
-                      stroke={theme.bg}
-                      strokeWidth={3}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Svg>
-                ) : null}
-              </View>
-              <Text variant="callout" tone={disabled ? 'tertiary' : 'primary'} style={{ flex: 1 }}>
-                {option.label}
+                {section.title}
               </Text>
-            </Pressable>
+            ) : null}
+            <View
+              style={
+                inset
+                  ? { borderRadius: radius.lg, backgroundColor: theme.surface, overflow: 'hidden' }
+                  : null
+              }
+            >
+              {section.options.map((option, index) => {
+                const checked = selected.has(option.value);
+                return (
+                  <Fragment key={option.value}>
+                    {index > 0 ? (
+                      <View
+                        style={{
+                          height: StyleSheet.hairlineWidth,
+                          backgroundColor: theme.border,
+                          marginStart: (inset ? space[4] : 0) + BOX_SIZE + space[3],
+                        }}
+                      />
+                    ) : null}
+                    <ChecklistRow
+                      label={option.label}
+                      checked={checked}
+                      disabled={!checked && atMax}
+                      inset={inset}
+                      onPress={() => onToggle(option.value)}
+                    />
+                  </Fragment>
+                );
+              })}
             </View>
-          );
-        })}
+          </View>
+        ))}
       </View>
       {error ? (
         <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
@@ -135,5 +130,67 @@ export function ChecklistField<T extends string>({
         </Text>
       ) : null}
     </View>
+  );
+}
+
+function ChecklistRow({
+  label,
+  checked,
+  disabled,
+  inset,
+  onPress,
+}: {
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  inset: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked, disabled }}
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        minHeight: ROW_MIN_HEIGHT,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        paddingHorizontal: inset ? space[4] : 0,
+        paddingVertical: space[2],
+        backgroundColor: pressed && !disabled ? theme.pressedFill : 'transparent',
+      })}
+    >
+      <View
+        style={{
+          width: BOX_SIZE,
+          height: BOX_SIZE,
+          borderRadius: radius.xs,
+          borderWidth: checked ? 0 : 1.5,
+          borderColor: disabled ? theme.border : theme.borderControl,
+          backgroundColor: checked ? theme.text.primary : 'transparent',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {checked ? (
+          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M5 12.5 10 17.5 19 7"
+              stroke={theme.bg}
+              strokeWidth={3}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        ) : null}
+      </View>
+      <Text variant="callout" tone={disabled ? 'tertiary' : 'primary'} style={{ flex: 1 }}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }

@@ -90,6 +90,13 @@ function rewriteCustomMessage(
   if (message.includes('ageMax') && message.includes('ageMin')) {
     return t('validation.ageMax.afterMin', { defaultValue: message });
   }
+  // Production round 2 (decision 14): the role look ranges, same sentence.
+  if (message.includes('heightMaxCm') && message.includes('heightMinCm')) {
+    return t('validation.heightMaxCm.afterMin', { defaultValue: message });
+  }
+  if (message.includes('weightMaxKg') && message.includes('weightMinKg')) {
+    return t('validation.weightMaxKg.afterMin', { defaultValue: message });
+  }
   if (message.includes('payAmountEgp') && message.includes('PAID')) {
     return t('validation.payAmount.notPaid', { defaultValue: message });
   }
@@ -100,6 +107,16 @@ function rewriteCustomMessage(
     return t('validation.foundedYear.notFuture', { defaultValue: message });
   }
   return null;
+}
+
+/**
+ * The same refine sentences arrive as a bare error message too: a 409 from
+ * PATCH /roles/:id checks a patch against the stored row and words it like
+ * the DTO refine ("heightMaxCm must be on or after heightMinCm"). Null when
+ * the sentence is not one we know.
+ */
+export function localizeRefineMessage(message: string, t: TFunction): string | null {
+  return rewriteCustomMessage(message, t, '');
 }
 
 export function formatZodIssue(issue: ZodIssue, t: TFunction): string {

@@ -15,6 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
 import { Button, Stack, Text, useToast } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme, type Theme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
 import {
@@ -236,8 +237,8 @@ export default function VerifyScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-        {/* Back only — no language button here: its bundle reload would drop
-            the email/mode route params. */}
+        {/* Back only: the code screen is one step, the language button lives
+            on the screens before it. */}
         <FunnelHeader onBack={() => safeBack(router, backTarget as never)} />
         {/* The system number pad opens on focus; keep Confirm above it. */}
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
@@ -250,28 +251,30 @@ export default function VerifyScreen() {
             gap: space[6],
           }}
         >
-          <Stack gap={1}>
-            <Text variant="title1" accessibilityRole="header">
-              {t('auth.verify.title6')}
-            </Text>
-            <Text variant="callout" tone="secondary">
-              {t('auth.verify.sub6', { email: LRI + maskEmail(email) + PDI })}
-            </Text>
-            {/* "Change email" pops back to signup/login — a11y label matches
-                the visible label. */}
-            <Pressable
-              onPress={() => safeBack(router, backTarget as never)}
-              accessibilityRole="button"
-              accessibilityLabel={t('auth.verify.change')}
-              style={{ alignSelf: 'flex-start', minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-            >
-              {({ pressed }) => (
-                <Text variant="label" tone={pressed ? 'secondary' : 'primary'}>
-                  {t('auth.verify.change')}
-                </Text>
-              )}
-            </Pressable>
-          </Stack>
+          <WithPageIllustration kind="envelope">
+            <Stack gap={1}>
+              <Text variant="title1" accessibilityRole="header">
+                {t('auth.verify.title6')}
+              </Text>
+              <Text variant="callout" tone="secondary">
+                {t('auth.verify.sub6', { email: LRI + maskEmail(email) + PDI })}
+              </Text>
+              {/* "Change email" pops back to signup/login — a11y label matches
+                  the visible label. */}
+              <Pressable
+                onPress={() => safeBack(router, backTarget as never)}
+                accessibilityRole="button"
+                accessibilityLabel={t('auth.verify.change')}
+                style={{ alignSelf: 'flex-start', minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+              >
+                {({ pressed }) => (
+                  <Text variant="label" tone={pressed ? 'secondary' : 'primary'}>
+                    {t('auth.verify.change')}
+                  </Text>
+                )}
+              </Pressable>
+            </Stack>
+          </WithPageIllustration>
 
           {/* Forced-LTR island: digits read 1-2-3 left to right in BOTH
               locales; the active box tracks input length. Tapping the row

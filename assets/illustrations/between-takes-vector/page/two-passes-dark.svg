@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Cast or crew</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#242426"/></g>
+  <g id="rail" stroke="#E8E4DB" stroke-linecap="round">
+    <path d="M56 50 H200" fill="none" stroke-width="7"/>
+    <circle cx="98" cy="50" r="7" fill="#454448" stroke-width="3.5"/><circle cx="160" cy="50" r="7" fill="#454448" stroke-width="3.5"/>
+  </g>
+  <g id="cast-pass" transform="rotate(-8 98 130)" stroke-linejoin="round">
+    <path d="M98 52 L80 104 M98 52 L116 104" fill="none" stroke="#E8E4DB" stroke-width="5" stroke-linecap="round"/>
+    <rect x="62" y="98" width="72" height="94" rx="10" fill="#242426" stroke="#E8E4DB" stroke-width="4"/>
+    <rect x="84" y="108" width="28" height="7" rx="3.5" fill="#E8E4DB"/>
+    <rect x="76" y="126" width="44" height="34" rx="5" fill="#454448"/>
+    <path d="M78 176 H112" fill="none" stroke="#A9A69F" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g id="crew-pass" transform="rotate(7 160 140)" stroke-linejoin="round">
+    <path d="M160 52 L142 116 M160 52 L178 116" fill="none" stroke="#E8E4DB" stroke-width="5" stroke-linecap="round"/>
+    <rect x="148" y="104" width="24" height="16" rx="4" fill="#F0B23E"/>
+    <rect x="122" y="114" width="76" height="96" rx="10" fill="#E8E4DB" stroke="#242426" stroke-width="3"/>
+    <rect x="146" y="126" width="28" height="7" rx="3.5" fill="#242426"/>
+    <rect x="136" y="144" width="48" height="34" rx="5" fill="#242426"/>
+    <path d="M138 194 H174" fill="none" stroke="#242426" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

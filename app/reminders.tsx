@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button, ListGroup, ListRow, NativeHeader, Stack, Text } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -181,11 +182,13 @@ function RemindersBody({
         }}
         showsVerticalScrollIndicator={false}
       >
-        <Text variant="callout" tone="secondary">
-          {t('reminders.sub', {
-            defaultValue: 'Up-to-date profiles rank higher in search results',
-          })}
-        </Text>
+        <WithPageIllustration kind="stopwatch">
+          <Text variant="callout" tone="secondary">
+            {t('reminders.sub', {
+              defaultValue: 'Up-to-date profiles rank higher in search results',
+            })}
+          </Text>
+        </WithPageIllustration>
 
         {now.length > 0 ? (
           <ReminderSection

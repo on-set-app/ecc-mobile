@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Button, HeaderTextButton, Text, useToast } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import {
@@ -23,8 +24,9 @@ import { useSession } from '@/src/store/session';
 // Opened by app/_layout.tsx on first arrival at a home tab, only while the OS
 // permission is undetermined (see src/lib/notification-primer.ts). HIG
 // Privacy: the pre-prompt never names the system action, so the button is
-// "Continue"; "Not now" leads, as on a sheet. One illustration (the bell),
-// a headline, three concrete examples for the user's role, a footnote.
+// "Continue"; "Not now" leads, as on a sheet. One illustration (the Between
+// takes set bell, decision 11), a headline, three concrete examples for the
+// user's role, a footnote.
 //
 //   Continue → OS prompt → register (existing ensurePushRegistration) → back
 //   Not now  → re-stamp the snooze window → back
@@ -33,7 +35,6 @@ import { useSession } from '@/src/store/session';
 // blocks anything underneath (A-16 AC).
 // =============================================================================
 
-const BELL_TILE = 72;
 const GLYPH_TILE = 40;
 
 type Glyph = 'star' | 'video' | 'message' | 'person' | 'doc';
@@ -109,25 +110,11 @@ export default function NotificationPrimerScreen() {
             gap: space[8],
           }}
         >
-          <View style={{ alignItems: 'center', gap: space[5] }}>
-            <View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={{
-                width: BELL_TILE,
-                height: BELL_TILE,
-                borderRadius: BELL_TILE / 2,
-                backgroundColor: theme.accentSoft,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <BellGlyph color={theme.accentText} />
-            </View>
+          <WithPageIllustration kind="bell" align="center">
             <Text variant="title2" align="center" accessibilityRole="header">
               {producer ? t('notifPrimer.titleProducer') : t('notifPrimer.titleTalent')}
             </Text>
-          </View>
+          </WithPageIllustration>
 
           <View style={{ gap: space[4] }}>
             {lines.map((line) => (
@@ -169,20 +156,6 @@ export default function NotificationPrimerScreen() {
         </View>
       </SafeAreaView>
     </View>
-  );
-}
-
-function BellGlyph({ color }: { color: string }) {
-  return (
-    <Svg width={32} height={32} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16zM10 20a2 2 0 0 0 4 0"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
   );
 }
 

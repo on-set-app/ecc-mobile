@@ -22,7 +22,15 @@ import {
 } from '@/src/lib/applicant-compare';
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { joinList } from '@/src/lib/date-format';
+import { sortDialects } from '@/src/lib/dialect-sections';
 import { governorateLabel } from '@/src/lib/location-labels';
+import {
+  LOOK_MEASURES,
+  formatLookRange,
+  isOutsideRange,
+  rangeFit,
+  type RangeFit,
+} from '@/src/lib/role-look';
 import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 import { languageLabel } from '@/src/shared/taxonomy/languages';
 
@@ -64,6 +72,11 @@ interface FactRow {
   /** What the role asks for, under the label. */
   readonly requirement: string | null;
   readonly value: (column: CompareColumn) => string;
+  /**
+   * Where the value sits against the requirement (age, height, weight):
+   * drawn as a second line. Null when the role asks for no range.
+   */
+  readonly fit?: (column: CompareColumn) => RangeFit | null;
 }
 
 export function CompareTable({
@@ -166,17 +179,51 @@ export function CompareTable({
             {columns.map((column) => (
               <View
                 key={column.applicationId}
-                style={{ width: columnWidth, paddingHorizontal: space[2], paddingVertical: space[3] }}
+                style={{
+                  width: columnWidth,
+                  paddingHorizontal: space[2],
+                  paddingVertical: space[3],
+                  gap: 2,
+                }}
               >
                 <Text variant="subhead" tabular>
                   {row.value(column)}
                 </Text>
+                {row.fit ? <FitMark fit={row.fit(column)} /> : null}
               </View>
             ))}
           </TableRow>
         ))}
       </ScrollView>
     </View>
+  );
+}
+
+const FIT_COPY_KEYS = {
+  in: 'applications.producer.compare.fitIn',
+  below: 'applications.producer.compare.fitOut',
+  above: 'applications.producer.compare.fitOut',
+  missing: 'applications.producer.compare.fitMissing',
+} as const satisfies Record<RangeFit, string>;
+
+/**
+ * In range / outside range / not given, under a value the role set a range
+ * for. Words, not a colour alarm (casting against the brief is the
+ * producer's call): outside reads in ink and semibold, in range in
+ * secondary, not given in tertiary — never scored as a miss.
+ */
+function FitMark({ fit }: { fit: RangeFit | null }) {
+  const { t } = useTranslation();
+  if (fit === null) return null;
+  const outside = isOutsideRange(fit);
+  return (
+    <Text
+      variant="footnote"
+      tone={outside ? 'primary' : fit === 'missing' ? 'tertiary' : 'secondary'}
+      weight={outside ? '600' : undefined}
+    >
+      {t(FIT_COPY_KEYS[fit])}
+    </Text>
   );
 }
 
@@ -328,21 +375,29 @@ function useFactRows(lang: 'en' | 'ar', req: CompareRequirements): FactRow[] {
       key: 'age',
       label: t('applications.producer.compare.age'),
       requirement: ageRequirement,
-      value: (c) =>
-        c.age === null
-          ? EMPTY_VALUE
-          : c.ageFit === 'below' || c.ageFit === 'above'
-            ? `${c.age} · ${t('applications.producer.outsideAgeShort')}`
-            : `${c.age}`,
+      value: (c) => (c.age === null ? EMPTY_VALUE : `${c.age}`),
+      // The same in / outside / not given marking as height and weight.
+      fit: (c) => rangeFit(c.age, req.ageMin, req.ageMax),
     },
     {
       key: 'height',
       label: t('applications.producer.compare.height'),
-      requirement: null,
+      requirement: formatLookRange(LOOK_MEASURES.HEIGHT, req.heightMinCm, req.heightMaxCm, t),
       value: (c) =>
         c.heightCm === null
           ? EMPTY_VALUE
           : t('applications.producer.compare.heightValue', { value: c.heightCm }),
+      fit: (c) => c.heightFit,
+    },
+    {
+      key: 'weight',
+      label: t('applications.producer.compare.weight'),
+      requirement: formatLookRange(LOOK_MEASURES.WEIGHT, req.weightMinKg, req.weightMaxKg, t),
+      value: (c) =>
+        c.weightKg === null
+          ? EMPTY_VALUE
+          : t('applications.producer.compare.weightValue', { value: c.weightKg }),
+      fit: (c) => c.weightFit,
     },
     {
       key: 'location',
@@ -353,12 +408,13 @@ function useFactRows(lang: 'en' | 'ar', req: CompareRequirements): FactRow[] {
     {
       key: 'dialects',
       label: t('applications.producer.compare.dialects'),
-      requirement: req.dialects.length > 0 ? joinList(req.dialects.map(dialectName), lang) : null,
+      requirement:
+        req.dialects.length > 0 ? joinList(sortDialects(req.dialects).map(dialectName), lang) : null,
       value: (c) =>
         c.dialectHits
           ? hits(c.dialectHits)
           : c.dialects.length > 0
-            ? joinList(c.dialects.map(dialectName), lang)
+            ? joinList(sortDialects(c.dialects).map(dialectName), lang)
             : EMPTY_VALUE,
     },
     {

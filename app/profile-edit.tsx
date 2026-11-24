@@ -30,8 +30,11 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { fontFamilyFor, radius, space, typography } from '@/src/design/tokens';
+import { inputTextAlign } from '@/src/i18n/direction';
+import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { numericInput } from '@/src/lib/numeric-input';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
@@ -57,19 +60,24 @@ import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import { TALENT_BIO_MAX, TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
 import { SocialPlatformValues } from '@/src/shared/enums';
 import {
-  DialectValues,
   TalentCategoryValues,
   type Dialect,
   type TalentCategory,
 } from '@/src/shared/enums';
+import { toggleDialect } from '@/src/lib/dialect-sections';
+import {
+  DIALECT_LABEL_FAMILIES,
+  DialectChecklist,
+} from '@/src/screens/dialects/DialectChecklist';
 import { GenderValues, type Gender } from '@/src/shared/enums';
-import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
 import {
   canonicalLanguage,
   languageLabel,
   TALENT_LANGUAGES,
 } from '@/src/shared/taxonomy/languages';
-import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
+import { isEgyptGovernorate } from '@/src/lib/location-labels';
+import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
+import { LocationField } from '@/src/screens/location/LocationField';
 import { redactedFields } from '@/src/lib/redaction-notice';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 
@@ -350,6 +358,8 @@ function ProfileEditScreen() {
     );
   }
 
+  const dialectSet: ReadonlySet<Dialect> = new Set(form.dialects);
+
   const heightInvalid =
     form.heightCm.trim() !== '' &&
     (!Number.isFinite(Number.parseInt(form.heightCm, 10)) ||
@@ -438,7 +448,7 @@ function ProfileEditScreen() {
                     label={t('wizard.craft.height')}
                     value={form.heightCm}
                     onChangeText={(v) =>
-                      setForm((p) => (p ? { ...p, heightCm: v.replace(/[^0-9]/g, '') } : p))
+                      setForm((p) => (p ? { ...p, heightCm: numericInput(v) } : p))
                     }
                     placeholder={t('wizard.craft.heightPlaceholder')}
                     keyboardType="number-pad"
@@ -449,7 +459,7 @@ function ProfileEditScreen() {
                     label={t('wizard.basics2.weight')}
                     value={form.weightKg}
                     onChangeText={(v) =>
-                      setForm((p) => (p ? { ...p, weightKg: v.replace(/[^0-9]/g, '') } : p))
+                      setForm((p) => (p ? { ...p, weightKg: numericInput(v) } : p))
                     }
                     keyboardType="number-pad"
                     maxLength={3}
@@ -468,20 +478,15 @@ function ProfileEditScreen() {
                       ))}
                     </View>
                   </Stack>
-                  <Stack gap={2}>
-                    <FieldLabel>{t('wizard.location.governorate')}</FieldLabel>
-                    <View style={styles.chipWrap}>
-                      {EgyptGovernorates.map((g) => (
-                        <Chip
-                          key={g}
-                          label={governorateLabel(g, lang)}
-                          selected={form.governorate === g}
-                          size="sm"
-                          onPress={() => setForm((p) => (p ? { ...p, governorate: g } : p))}
-                        />
-                      ))}
-                    </View>
-                  </Stack>
+                  {/* Round 2 (decision 5): the searchable sheet, not 27 chips. */}
+                  <LocationField
+                    mode={LOCATION_PICK_MODES.GOVERNORATE}
+                    label={t('wizard.location.governorate')}
+                    value={toLocationValue(form.governorate, null)}
+                    onChange={(picked) =>
+                      setForm((p) => (p ? { ...p, governorate: picked.governorate } : p))
+                    }
+                  />
                   <Stack gap={2}>
                     <FieldLabel>{t('profile.stats.languages')}</FieldLabel>
                     <View style={styles.chipWrap}>
@@ -583,31 +588,16 @@ function ProfileEditScreen() {
                   </Stack>
                   <Stack gap={2}>
                     <FieldLabel>{t('wizard.craft.dialectsLabel')}</FieldLabel>
-                    <View style={styles.chipWrap}>
-                      {DialectValues.map((d) => {
-                        const selected = form.dialects.includes(d);
-                        return (
-                          <Chip
-                            key={d}
-                            label={t(`wizard.skills.dialects.${d}`)}
-                            selected={selected}
-                            size="sm"
-                            onPress={() => {
-                              setForm((p) =>
-                                p
-                                  ? {
-                                      ...p,
-                                      dialects: selected
-                                        ? p.dialects.filter((x) => x !== d)
-                                        : [...p.dialects, d],
-                                    }
-                                  : p,
-                              );
-                            }}
-                          />
-                        );
-                      })}
-                    </View>
+                    {/* Round 2 (decision 12): a grouped list — Egyptian,
+                        Arabic, then Other. No cap on a talent's own list. */}
+                    <DialectChecklist
+                      labelFamily={DIALECT_LABEL_FAMILIES.TALENT}
+                      appearance="plain"
+                      selected={dialectSet}
+                      onToggle={(d) =>
+                        setForm((p) => (p ? { ...p, dialects: [...toggleDialect(p.dialects, d)] } : p))
+                      }
+                    />
                   </Stack>
                 </Stack>
               </EditSection>
@@ -660,6 +650,7 @@ function ProfileEditScreen() {
 function BioInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const direction = useLayoutDirection();
   return (
     <TextInput
       value={value}
@@ -678,6 +669,7 @@ function BioInput({ value, onChange }: { value: string; onChange: (v: string) =>
         fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar'),
         fontSize: typography.scale.callout.size,
         lineHeight: typography.scale.callout.lineHeight,
+        textAlign: inputTextAlign(direction),
       }}
     />
   );

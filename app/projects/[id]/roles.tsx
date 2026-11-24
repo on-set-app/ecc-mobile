@@ -14,6 +14,7 @@ import {
   useToast,
   useConfirmSheet,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -24,12 +25,14 @@ import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
 import { closeRole, deleteRole } from '@/src/lib/role-client';
-import { isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
+import { firstPublishedAtOf, isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
+import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 import { isolate, numberRange } from '@/src/lib/bidi';
+import { lookSummaryParts } from '@/src/lib/role-look';
 
 // =============================================================================
 // Wizard step 3 — Roles list. Producers add/edit/delete roles for the DRAFT
@@ -60,6 +63,16 @@ function RolesScreen() {
   const [deleting, setDeleting] = useState(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  // Decision 9: Back to Dates & location or to the project page is silent;
+  // this asks only when the step is the wizard's way out. A live call's
+  // roles are opened from the project page, so they never ask.
+  const loaded = load.status === 'ready' ? load.project : null;
+  useWizardLeaveGuard({
+    step: PROJECT_WIZARD_STEPS.ROLES,
+    isEditing: loaded !== null && loaded.status !== 'DRAFT',
+    enabled: loaded !== null,
+    deletableProjectId: loaded && !firstPublishedAtOf(loaded) ? loaded.id : null,
+  });
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -247,9 +260,12 @@ function RolesScreen() {
 
         {roles.length === 0 ? (
           <Stack gap={3} style={{ alignItems: 'center', paddingTop: space[8], paddingHorizontal: space[4] }}>
-            <Text variant="title3" align="center">
-              {t('projects.roles.empty.title')}
-            </Text>
+            {/* The costume rail marks the wizard step: drafts only. */}
+            <WithPageIllustration kind="costume-rail" align="center" visible={isDraft}>
+              <Text variant="title3" align="center">
+                {t('projects.roles.empty.title')}
+              </Text>
+            </WithPageIllustration>
             <Text variant="callout" tone="secondary" align="center">
               {t('projects.roles.empty.subtitle')}
             </Text>
@@ -265,41 +281,43 @@ function RolesScreen() {
             ) : null}
           </Stack>
         ) : (
-          <ListGroup header={t('projects.roles.header', { count: roles.length })}>
-            {roles.map((r) => {
-              const removal = roleRemovalAction(project, r);
-              const onRemove =
-                removal === 'delete'
-                  ? () => onDeleteRequest(r)
-                  : removal === 'close'
-                    ? () => onCloseRequest(r)
-                    : null;
-              return (
-                <RoleRow
-                  key={r.id}
-                  role={r}
-                  // Same rule as the role builder: a draft's roles and a live
-                  // call's roles can be edited (decision G); review and closed
-                  // cannot.
-                  onPress={isDraft || project.status === 'PUBLISHED' ? () => onEditRole(r) : undefined}
-                  removeLabel={t(
-                    removal === 'delete' ? 'projects.role.modal.deleteCta' : 'projects.roles.close.cta',
-                  )}
-                  removing={deleting}
-                  onRemove={onRemove}
+          <WithPageIllustration kind="costume-rail" visible={isDraft}>
+            <ListGroup header={t('projects.roles.header', { count: roles.length })}>
+              {roles.map((r) => {
+                const removal = roleRemovalAction(project, r);
+                const onRemove =
+                  removal === 'delete'
+                    ? () => onDeleteRequest(r)
+                    : removal === 'close'
+                      ? () => onCloseRequest(r)
+                      : null;
+                return (
+                  <RoleRow
+                    key={r.id}
+                    role={r}
+                    // Same rule as the role builder: a draft's roles and a live
+                    // call's roles can be edited (decision G); review and closed
+                    // cannot.
+                    onPress={isDraft || project.status === 'PUBLISHED' ? () => onEditRole(r) : undefined}
+                    removeLabel={t(
+                      removal === 'delete' ? 'projects.role.modal.deleteCta' : 'projects.roles.close.cta',
+                    )}
+                    removing={deleting}
+                    onRemove={onRemove}
+                  />
+                );
+              })}
+              {isDraft ? (
+                <ListRow
+                  title={t('projects.roles.addCta')}
+                  tone="accent"
+                  chevron={false}
+                  leading={<PlusGlyph size={18} color={theme.accentText} />}
+                  onPress={onAddRole}
                 />
-              );
-            })}
-            {isDraft ? (
-              <ListRow
-                title={t('projects.roles.addCta')}
-                tone="accent"
-                chevron={false}
-                leading={<PlusGlyph size={18} color={theme.accentText} />}
-                onPress={onAddRole}
-              />
-            ) : null}
-          </ListGroup>
+              ) : null}
+            </ListGroup>
+          </WithPageIllustration>
         )}
       </ScrollView>
 
@@ -357,6 +375,8 @@ function RoleRow({
     t(`projects.role.categoryOptions.${role.category}`),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     formatAgeRange(role.ageMin, role.ageMax, t),
+    // Decision 14: the look, worded like the talent's role page.
+    ...lookSummaryParts(role, t),
     t('projects.role.headcountInline', { count: role.headcount }),
     pay,
     role.closedAt ? t('projects.roles.close.closedLabel') : null,

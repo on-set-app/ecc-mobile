@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Marking the location</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#242426"/></g>
+  <g id="map" stroke="#E8E4DB" stroke-width="4" stroke-linejoin="round">
+    <path d="M50 80 L96 66 V200 L50 214Z" fill="#242426"/>
+    <path d="M96 66 L146 80 V214 L96 200Z" fill="#454448"/>
+    <path d="M146 80 L194 66 V200 L146 214Z" fill="#242426"/>
+  </g>
+  <path id="route" d="M66 186 Q96 160 118 172 Q140 184 160 140" fill="none" stroke="#A9A69F" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10"/>
+  <g id="flag">
+    <path d="M166 140 V44" fill="none" stroke="#E8E4DB" stroke-width="6" stroke-linecap="round"/>
+    <path d="M169 44 L210 58 L169 74Z" fill="#F0B23E"/>
+    <ellipse cx="166" cy="142" rx="10" ry="4" fill="#E8E4DB"/>
+  </g>
+</svg>

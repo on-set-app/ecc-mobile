@@ -7,7 +7,7 @@ import { RATING_MAX_SCORE } from '@/src/shared/dto/rating';
 import { color } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
-import { isLayoutRtl } from '../../i18n';
+import { useIsRtl } from '../../i18n/layout-direction-context';
 
 // =============================================================================
 // RatingStars — read-only star row for reputation display.
@@ -50,6 +50,7 @@ function glyphFor(roundedValue: number, starIndex: number): StarGlyph {
 export function RatingStars({ value, count, size = 'md', onMedia = false }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const isRtl = useIsRtl();
   const px = STAR_SIZE_PX[size];
   // Amber as an icon on a ground is `accentText`; the raw fill fails contrast.
   const filledColor = onMedia ? ON_MEDIA_FILLED : theme.accentText;
@@ -80,7 +81,7 @@ export function RatingStars({ value, count, size = 'md', onMedia = false }: Prop
             // The half-star glyph fills its left half; mirror it in RTL so
             // the filled half stays on the reading-start side.
             style={
-              glyph === 'half' && isLayoutRtl()
+              glyph === 'half' && isRtl
                 ? { transform: [{ scaleX: -1 }] }
                 : undefined
             }

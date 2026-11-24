@@ -17,6 +17,10 @@ const ROLE = {
   gender: null,
   ageMin: 25,
   ageMax: 40,
+  heightMinCm: 165,
+  heightMaxCm: 180,
+  weightMinKg: null,
+  weightMaxKg: 70,
   dialects: ['EGYPTIAN', 'LEVANTINE'] as ('EGYPTIAN' | 'LEVANTINE')[],
   requiredSkills: ['a', 'b', 'c'],
 };
@@ -55,7 +59,13 @@ function makeApp(overrides: Partial<ApplicationView> = {}): ApplicationView {
 function source(overrides: Partial<CompareSource> = {}): CompareSource {
   return {
     app: makeApp(),
-    profile: { heightCm: 172, dialects: ['EGYPTIAN'], languages: ['ENGLISH'], governorate: 'Cairo' },
+    profile: {
+      heightCm: 172,
+      weightKg: 64,
+      dialects: ['EGYPTIAN'],
+      languages: ['ENGLISH'],
+      governorate: 'Cairo',
+    },
     tapeRequests: [],
     ...overrides,
   };
@@ -111,6 +121,10 @@ describe('compareRequirements', () => {
     expect(compareRequirements(ROLE, 'Giza')).toEqual({
       ageMin: 25,
       ageMax: 40,
+      heightMinCm: 165,
+      heightMaxCm: 180,
+      weightMinKg: null,
+      weightMaxKg: 70,
       governorate: 'Giza',
       dialects: ['EGYPTIAN', 'LEVANTINE'],
       requiredSkillCount: 3,
@@ -129,6 +143,9 @@ describe('compareColumn', () => {
       age: 30,
       ageFit: 'in',
       heightCm: 172,
+      heightFit: 'in',
+      weightKg: 64,
+      weightFit: 'in',
       governorate: 'Cairo',
       dialectHits: { hits: 1, total: 2 },
       languages: ['ENGLISH'],
@@ -145,9 +162,59 @@ describe('compareColumn', () => {
     expect(compareColumn(source({ app: older }), ROLE, true)?.ageFit).toBe('above');
   });
 
+  it('marks height and weight outside the role range', () => {
+    const col = compareColumn(
+      source({
+        profile: {
+          heightCm: 160,
+          weightKg: 75,
+          dialects: [],
+          languages: [],
+          governorate: 'Cairo',
+        },
+      }),
+      ROLE,
+      true,
+    );
+    expect(col).toMatchObject({ heightFit: 'below', weightFit: 'above' });
+  });
+
+  it('marks a value the talent did not give as missing, never as a miss', () => {
+    const col = compareColumn(
+      source({
+        profile: {
+          heightCm: null,
+          weightKg: null,
+          dialects: [],
+          languages: [],
+          governorate: 'Cairo',
+        },
+      }),
+      ROLE,
+      true,
+    );
+    expect(col).toMatchObject({ heightFit: 'missing', weightFit: 'missing' });
+  });
+
+  it('has no height or weight marking when the role sets no range', () => {
+    const col = compareColumn(
+      source(),
+      { ...ROLE, heightMinCm: null, heightMaxCm: null, weightMinKg: null, weightMaxKg: null },
+      true,
+    );
+    expect(col).toMatchObject({ heightCm: 172, heightFit: null, weightKg: 64, weightFit: null });
+  });
+
   it('works without the public profile', () => {
     const col = compareColumn(source({ profile: null, tapeRequests: null }), ROLE, true);
-    expect(col).toMatchObject({ heightCm: null, languages: [], dialectHits: { hits: 0, total: 2 } });
+    expect(col).toMatchObject({
+      heightCm: null,
+      heightFit: 'missing',
+      weightKg: null,
+      weightFit: 'missing',
+      languages: [],
+      dialectHits: { hits: 0, total: 2 },
+    });
   });
 
   it('has no dialect or skill count when the role asks for none', () => {

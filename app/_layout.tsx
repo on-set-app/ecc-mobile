@@ -25,7 +25,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -38,7 +38,10 @@ import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
 import { hydrateSession, useSession } from '@/src/store/session';
-import { hydrateLocale, isLayoutRtl } from '@/src/i18n';
+import { hydrateLocale } from '@/src/i18n';
+import { forwardAnimationFor } from '@/src/i18n/direction';
+import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
+import { LayoutDirectionProvider } from '@/src/i18n/LayoutDirectionProvider';
 
 // Hold the splash screen until both:
 //   1. The session is hydrated (so we don't bounce off /welcome)
@@ -53,13 +56,6 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 export const unstable_settings = {
   anchor: 'index',
 };
-
-// RTL-aware navigation animation. When the system is in RTL (Arabic), forward
-// navigation should slide IN from the left (so the user perceives "moving
-// forward" matching the visual reading direction), and back-navigation slides
-// the opposite way. `I18nManager.isRTL` is the source of truth — it picks up
-// the bridge-level direction set in src/i18n/index.ts.
-const FORWARD_ANIMATION = isLayoutRtl() ? 'slide_from_left' : 'slide_from_right';
 
 export default function RootLayout() {
   // Theme-preference context must wrap the whole tree (including the nav
@@ -79,7 +75,6 @@ function RootLayoutInner() {
   const [sessionReady, setSessionReady] = useState(false);
   const session = useSession();
   const { i18n } = useTranslation();
-  const uiLocale = i18n.language === 'en' ? 'en' : 'ar';
 
   const [fontsLoaded] = useFonts({
     IBMPlexSans_400Regular,
@@ -188,101 +183,119 @@ function RootLayoutInner() {
   return (
     <SafeAreaProvider>
     <ThemeProvider value={navTheme}>
+      <LayoutDirectionProvider>
       <ToastProvider>
       <ConfirmSheetProvider>
-      <Stack
-        screenOptions={{
-          // Screens opt in to the native header with
-          // <Stack.Screen options={{ headerShown: true, title }} /> (DESIGN.md:
-          // the platform owns the navigation bar). These defaults make every
-          // native header ON-SET: canvas background, no hairline under it until
-          // content scrolls, ink back chevron, Plex titles.
-          headerShown: false,
-          contentStyle: { backgroundColor: theme.bg },
-          headerStyle: { backgroundColor: theme.bg },
-          headerShadowVisible: false,
-          headerTintColor: theme.text.primary,
-          headerTitleAlign: 'center',
-          headerTitleStyle: {
-            fontFamily: fontFamilyFor(uiLocale, '600'),
-            fontSize: 17,
-            color: theme.text.primary,
-          },
-          headerLargeTitleStyle: {
-            fontFamily: fontFamilyFor(uiLocale, '700'),
-            color: theme.text.primary,
-          },
-          headerLargeTitleShadowVisible: false,
-          headerBackTitleStyle: { fontFamily: fontFamilyFor(uiLocale, '400'), fontSize: 17 },
-          headerBackButtonDisplayMode: 'minimal',
-        }}
-      >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
-        <Stack.Screen name="funnel/cats" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="funnel/skills" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="legal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="auth" />
-        <Stack.Screen name="role" options={{ animation: 'fade' }} />
-        <Stack.Screen name="talent-onboarding" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="producer-onboarding" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="verify-producer" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="projects/new" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="projects/[id]/index" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="projects/[id]/logistics" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="projects/[id]/roles" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="projects/[id]/review" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="projects/[id]/submitted" options={{ animation: 'fade', gestureEnabled: false }} />
-        <Stack.Screen name="projects/[id]/applications" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="applications/[id]" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="applications/[id]/notes" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="saved-searches/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="projects/[id]/client-links" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="client-links/[id]" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="bookings/[id]" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="threads/[id]" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen
-          name="profiles/talent/[id]/index"
-          options={{ animation: FORWARD_ANIMATION }}
-        />
-        <Stack.Screen
-          name="profiles/talent/[id]/credits"
-          options={{ animation: FORWARD_ANIMATION }}
-        />
-        <Stack.Screen
-          name="profiles/producer/[id]/index"
-          options={{ animation: FORWARD_ANIMATION }}
-        />
-        <Stack.Screen
-          name="notifications/index"
-          options={{ animation: FORWARD_ANIMATION }}
-        />
-        <Stack.Screen name="profile-complete" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="reminders" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="settings" options={{ animation: FORWARD_ANIMATION }} />
-        {/* Talent application status (T-11) and one tape request (T-14). */}
-        <Stack.Screen name="my-applications/[id]" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen name="tape-requests/[id]" options={{ animation: FORWARD_ANIMATION }} />
-        {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
-        <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
-        <Stack.Screen
-          name="notification-primer"
-          options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
-        />
-        <Stack.Screen name="roles/[id]" options={{ animation: FORWARD_ANIMATION }} />
-        <Stack.Screen
-          name="projects/[id]/role-builder"
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-        />
-        <Stack.Screen name="(tabs)" />
-      </Stack>
+        <RootStack />
       </ConfirmSheetProvider>
       </ToastProvider>
+      </LayoutDirectionProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>
     </SafeAreaProvider>
+  );
+}
+
+/**
+ * The root native stack. Rendered inside LayoutDirectionProvider so the push
+ * animation follows the language at runtime (it used to be computed once at
+ * module load, which is why switching language needed a reload).
+ */
+function RootStack() {
+  const theme = useTheme();
+  const { i18n } = useTranslation();
+  const uiLocale = i18n.language === 'en' ? 'en' : 'ar';
+  const forwardAnimation = forwardAnimationFor(useLayoutDirection(), Platform.OS);
+
+  return (
+    <Stack
+      screenOptions={{
+        // Screens opt in to the native header with
+        // <Stack.Screen options={{ headerShown: true, title }} /> (DESIGN.md:
+        // the platform owns the navigation bar). These defaults make every
+        // native header ON-SET: canvas background, no hairline under it until
+        // content scrolls, ink back chevron, Plex titles.
+        headerShown: false,
+        contentStyle: { backgroundColor: theme.bg },
+        headerStyle: { backgroundColor: theme.bg },
+        headerShadowVisible: false,
+        headerTintColor: theme.text.primary,
+        headerTitleAlign: 'center',
+        headerTitleStyle: {
+          fontFamily: fontFamilyFor(uiLocale, '600'),
+          fontSize: 17,
+          color: theme.text.primary,
+        },
+        headerLargeTitleStyle: {
+          fontFamily: fontFamilyFor(uiLocale, '700'),
+          color: theme.text.primary,
+        },
+        headerLargeTitleShadowVisible: false,
+        headerBackTitleStyle: { fontFamily: fontFamilyFor(uiLocale, '400'), fontSize: 17 },
+        headerBackButtonDisplayMode: 'minimal',
+      }}
+    >
+      <Stack.Screen name="index" />
+      <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+      <Stack.Screen name="funnel/cats" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="funnel/skills" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="legal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="auth" />
+      <Stack.Screen name="role" options={{ animation: 'fade' }} />
+      <Stack.Screen name="talent-onboarding" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="verify-producer" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="projects/new" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/index" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/logistics" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/roles" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/review" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/submitted" options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="projects/[id]/applications" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="applications/[id]" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="applications/[id]/notes" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="saved-searches/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="client-links/[id]" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="bookings/[id]" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="threads/[id]" options={{ animation: forwardAnimation }} />
+      <Stack.Screen
+        name="profiles/talent/[id]/index"
+        options={{ animation: forwardAnimation }}
+      />
+      <Stack.Screen
+        name="profiles/talent/[id]/credits"
+        options={{ animation: forwardAnimation }}
+      />
+      <Stack.Screen
+        name="profiles/producer/[id]/index"
+        options={{ animation: forwardAnimation }}
+      />
+      <Stack.Screen
+        name="notifications/index"
+        options={{ animation: forwardAnimation }}
+      />
+      <Stack.Screen name="profile-complete" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="reminders" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="settings" options={{ animation: forwardAnimation }} />
+      {/* Talent application status (T-11) and one tape request (T-14). */}
+      <Stack.Screen name="my-applications/[id]" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="tape-requests/[id]" options={{ animation: forwardAnimation }} />
+      {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
+      <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
+      <Stack.Screen
+        name="notification-primer"
+        options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
+      />
+      <Stack.Screen name="roles/[id]" options={{ animation: forwardAnimation }} />
+      <Stack.Screen
+        name="projects/[id]/role-builder"
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+      <Stack.Screen name="(tabs)" />
+    </Stack>
   );
 }

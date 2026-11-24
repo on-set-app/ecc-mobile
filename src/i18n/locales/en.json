@@ -116,6 +116,12 @@
       "tooHigh": "Max age must be at most 120",
       "afterMin": "Max age must be greater than or equal to min age"
     },
+    "heightMaxCm": {
+      "afterMin": "Max height must be greater than or equal to min height"
+    },
+    "weightMaxKg": {
+      "afterMin": "Max weight must be greater than or equal to min weight"
+    },
     "shootEnd": {
       "afterStart": "End date must be on or after start date",
       "notPast": "The last shoot day must be today or later."
@@ -364,10 +370,19 @@
       "languagesLabel": "Languages",
       "dialectsLabel": "Dialects",
       "dialects": {
-        "EGYPTIAN": "Egyptian",
+        "EGYPTIAN": "Egyptian (Cairene)",
+        "SAIDI": "Saidi",
+        "ALEXANDRIAN": "Alexandrian",
+        "CANAL": "Canal cities",
+        "FELLAHI": "Delta countryside",
+        "BEDOUIN": "Bedouin",
+        "NUBIAN": "Nubian",
+        "KHALEEJI": "Gulf",
         "LEVANTINE": "Levantine",
-        "KHALEEJI": "Khaleeji",
-        "MSA": "Modern Standard",
+        "IRAQI": "Iraqi",
+        "MAGHREBI": "Maghrebi",
+        "SUDANESE": "Sudanese",
+        "MSA": "Modern Standard Arabic",
         "OTHER": "Other"
       },
       "languagesList": {
@@ -411,8 +426,7 @@
     },
     "identity": {
       "title": "Tell us about yourself",
-      "subtitle": "Your name, age, and where you are based.",
-      "showAll": "Show all"
+      "subtitle": "Your name, age, and where you are based."
     },
     "craft": {
       "title": "What do you do?",
@@ -651,7 +665,6 @@
     "openTalentProfile": "View {{name}}",
     "showreel": {
       "label": "Showreel",
-      "sub": "60 seconds · plays inside the profile",
       "set": "Set as showreel",
       "badge": "Showreel",
       "setFailed": "Could not set the showreel."
@@ -968,7 +981,7 @@
       "details": "Details",
       "noDeadline": "None",
       "editDetails": "Edit details",
-      "editSchedule": "Edit dates & address",
+      "editSchedule": "Edit dates & location",
       "editRoles": "Edit roles",
       "addCover": "Add a cover",
       "replaceCover": "Replace cover",
@@ -1037,22 +1050,28 @@
       "typeLabel": "Project type",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Brief description, concept, shooting style…",
-      "governorateLabel": "Governorate",
-      "cityLabel": "City",
       "saveAndContinue": "Save draft & continue",
       "saveChanges": "Save changes",
       "editTitle": "Project details",
-      "editSubtitle": "Change the title, type, description or location. The rest of the call stays as it is.",
+      "editSubtitle": "Change the title, type or description. The rest of the call stays as it is.",
       "backToReview": "Your call went back to review. It's hidden from talent until a moderator approves it again — usually within a few hours.",
       "errors": {
         "type": "Pick a project type.",
-        "location": "Pick a governorate and city.",
         "generic": "Couldn't save the draft. Try again.",
         "notEditable": "This call can't be edited right now — it's either in review or closed."
       },
       "liveEditConfirmTitle": "Send the call back to review?",
       "liveEditConfirmBody": "You changed the title, type, description or location. The whole call is hidden from talent until a moderator approves it again — usually within a few hours.",
       "liveEditConfirmCta": "Save and send to review"
+    },
+    "leave": {
+      "discardTitle": "Discard this project?",
+      "discardBody": "What you've entered hasn't been saved yet.",
+      "discardCta": "Discard",
+      "leaveTitle": "Leave project setup?",
+      "leaveBody": "It's saved as a draft in Projects. You can finish it anytime.",
+      "leaveCta": "Leave",
+      "keepEditing": "Keep editing"
     },
     "logistics": {
       "title": "When and where is the shoot?",
@@ -1065,10 +1084,11 @@
       "endBeforeStart": "End date is before start. We'll flag this on save.",
       "locationHeader": "Location",
       "changeLocation": "Change",
-      "locationEditHint": "Tap to change the governorate or city.",
+      "placeLabel": "Governorate & city",
+      "placePlaceholder": "Choose",
       "addressLabel": "Shoot address",
       "addressHint": "Only shared with talent once you confirm their booking.",
-      "addressPlaceholder": "Street, building, floor…",
+      "locationReviewBody": "Moving a live call to another governorate or city sends it back to review. It's hidden from talent until a moderator approves it again — usually within a few hours.",
       "saveChanges": "Save changes",
       "savedChanges": "Changes saved.",
       "saveAndContinue": "Save & continue",
@@ -1078,7 +1098,8 @@
         "dateFormat": "Date format must be YYYY-MM-DD.",
         "save": "Couldn't save the schedule. Try again.",
         "notEditable": "This call can't be edited right now — it's either in review or closed.",
-        "deadlineAfterShoot": "The application deadline has to be on or before the first shoot day."
+        "deadlineAfterShoot": "The application deadline has to be on or before the first shoot day.",
+        "location": "Pick the shoot's governorate and city."
       },
       "applyDeadlineLabel": "Application deadline",
       "applyDeadlineHint": "Optional. Applications close automatically on this date. Leave empty to keep the call open until you close it yourself.",
@@ -1173,10 +1194,19 @@
       "dialectsLabel": "Dialects",
       "dialectsHelper": "Pick the required dialects. Max 5.",
       "dialectOptions": {
-        "EGYPTIAN": "Egyptian",
+        "EGYPTIAN": "Egyptian (Cairene)",
+        "SAIDI": "Saidi",
+        "ALEXANDRIAN": "Alexandrian",
+        "CANAL": "Canal cities",
+        "FELLAHI": "Delta countryside",
+        "BEDOUIN": "Bedouin",
+        "NUBIAN": "Nubian",
+        "KHALEEJI": "Gulf",
         "LEVANTINE": "Levantine",
-        "KHALEEJI": "Khaleeji",
-        "MSA": "MSA",
+        "IRAQI": "Iraqi",
+        "MAGHREBI": "Maghrebi",
+        "SUDANESE": "Sudanese",
+        "MSA": "Modern Standard Arabic",
         "OTHER": "Other"
       },
       "payStatusLabel": "Pay status",
@@ -1196,6 +1226,9 @@
       "ageInlineMinOnly": "{{min}}+ yrs",
       "ageInlineMaxOnly": "up to {{max}} yrs",
       "ageInlineUnset": "Any age",
+      "heightLabel": "Height (cm)",
+      "weightLabel": "Weight (kg)",
+      "lookHelper": "Optional, like age. Leave a box empty for no limit.",
       "errors": {
         "frozen": "This call is with our moderators, so its roles are locked until they're done.",
         "fixFields_one": "One field needs fixing — it's marked below.",
@@ -1217,7 +1250,10 @@
         "notFound": "This role no longer exists.",
         "notEditable": "You can't edit this right now.",
         "roleNotEditable": "This role can't be edited right now — the call is in review or closed.",
-        "adultAgeFloor": "Ages start at 18 — every role on ON-SET is 18+."
+        "adultAgeFloor": "Ages start at 18 — every role on ON-SET is 18+.",
+        "heightBounds": "Must be {{range}} cm",
+        "weightBounds": "Must be {{range}} kg",
+        "rangeOrder": "Can't be below “From”"
       },
       "liveEdit": {
         "note": "This call is live. Adding a role, or changing a role's title, description, pay, gender or age, sends the whole call back to review. Everything else applies straight away.",
@@ -1247,6 +1283,7 @@
       "rejectedLabel": "Action needed",
       "shootDatesLabel": "Shoot dates",
       "tbd": "TBD",
+      "noLocation": "No location yet",
       "rolesLabel": "Roles ({{count}})",
       "noRolesTitle": "No roles yet",
       "noRolesHint": "Add the roles you need before sending for review.",
@@ -1260,7 +1297,7 @@
       "publishedLabel": "Casting is live",
       "publishedBody": "Your project is published and visible to talent. You can now browse the talent directory.",
       "draftReentry": {
-        "editLogistics": "Edit shoot dates",
+        "editLogistics": "Shoot dates & location",
         "manageRoles": "Manage roles"
       },
       "editLive": {
@@ -1301,12 +1338,14 @@
         "notVerified": "Your producer account isn't verified yet.",
         "notVerifiedCta": "Verify your account",
         "alreadySubmitted": "This project has already been submitted.",
-        "missingDates": "Set shoot dates before submitting."
+        "missingDates": "Set shoot dates before submitting.",
+        "missingLocation": "Pick the shoot's governorate and city before submitting."
       },
-      "coverA11y": "Project cover image",
       "noCover": "No cover image.",
+      "coverHelper": "Optional. Talent see it at the top of your casting call.",
       "noDeadline": "None — applications stay open until you close the call",
-      "noAddress": "Not set yet"
+      "noAddress": "Not set yet",
+      "locationFixHint": "Opens Dates & location to pick the governorate and city."
     },
     "reopen": {
       "label": "Applications closed",
@@ -1459,6 +1498,8 @@
       "gender": "The producer wrote this role for {{gender}} talent.",
       "ageBelow": "The producer wrote this role for ages {{bound}} and up. You're {{age}}.",
       "ageAbove": "The producer wrote this role for ages up to {{bound}}. You're {{age}}.",
+      "height": "The producer wrote this role for a height of {{range}}. Your profile says {{value}} cm.",
+      "weight": "The producer wrote this role for a weight of {{range}}. Your profile says {{value}} kg.",
       "applyAnyway": "Apply anyway"
     },
     "applySuccessRedacted": "Applied. We hid the contact details in your note — they're shared once a booking is accepted.",
@@ -1472,6 +1513,8 @@
     "attachmentVideoBadge": "Video",
     "closedProjectHint": "This project is closed, so you can't shortlist or ask for self-tapes.",
     "outsideAgeRange": "outside the age range",
+    "outsideHeightRange": "outside the height range",
+    "outsideWeightRange": "outside the weight range",
     "producer": {
       "title": "Applicants",
       "switchRoleTitle": "Show applicants for",
@@ -1527,6 +1570,11 @@
         "ageFrom": "{{min}} and up",
         "ageUpTo": "Up to {{max}}",
         "heightValue": "{{value}} cm",
+        "weight": "Weight",
+        "weightValue": "{{value}} kg",
+        "fitIn": "In range",
+        "fitOut": "Outside range",
+        "fitMissing": "Not given",
         "hits": "{{hits}} of {{total}}",
         "tapeReceived": "Received",
         "tapeRequested": "Requested",
@@ -2142,7 +2190,23 @@
     },
     "recordCta": "Record in studio",
     "recordA11y": "Open the self-tape studio",
-    "expired": "This tape is no longer available. Tapes are removed 30 days after they're sent."
+    "expired": "This tape is no longer available. Tapes are removed 30 days after they're sent.",
+    "playWithDurationA11y": "Play tape, {{duration}}"
+  },
+  "reel": {
+    "closeA11y": "Close video",
+    "playA11y": "Play",
+    "pauseA11y": "Pause",
+    "replay": "Replay",
+    "muteA11y": "Mute",
+    "unmuteA11y": "Unmute",
+    "timelineA11y": "Playback position",
+    "timeValueA11y": "{{elapsed}} of {{total}}",
+    "nextA11y": "Next video",
+    "previousA11y": "Previous video",
+    "loadFailed": "Couldn't play this video.",
+    "retry": "Try again",
+    "tapeNumbered": "Self-tape {{position}} of {{count}}"
   },
   "share": {
     "openA11y": "Share this profile",
@@ -2174,7 +2238,22 @@
       "slotsCount_one": "1 person",
       "slotsCount_other": "{{count}} people",
       "ageFrom": "{{age}} and up",
-      "ageUpTo": "up to {{age}}"
+      "ageUpTo": "up to {{age}}",
+      "look": "Height & weight"
+    },
+    "look": {
+      "height": {
+        "range": "{{range}} cm",
+        "min": "at least {{value}} cm",
+        "max": "up to {{value}} cm",
+        "exact": "{{value}} cm"
+      },
+      "weight": {
+        "range": "{{range}} kg",
+        "min": "at least {{value}} kg",
+        "max": "up to {{value}} kg",
+        "exact": "{{value}} kg"
+      }
     },
     "detail": {
       "apply": "Apply",
@@ -2226,9 +2305,6 @@
     "language": "Language",
     "languageArabic": "العربية",
     "languageEnglish": "English",
-    "rtlRestartTitle": "Switch language?",
-    "rtlRestartBody": "The app will reload to apply the new layout direction.",
-    "rtlRestartConfirm": "Switch and reload",
     "theme": "Appearance",
     "themeSystem": "System",
     "themeLight": "Light",
@@ -2919,7 +2995,40 @@
     "changePin": "Change",
     "removePin": "Remove pin",
     "noMatch": "Pin dropped. We couldn't tell the governorate from it, so your selection stays as it is.",
-    "autoFilled": "Location set to {{place}} from the pin."
+    "noMatchPickPlace": "Pin dropped. We couldn't tell the governorate from it, so pick the governorate and city in the Location row above.",
+    "autoFilled": "Location set to {{place}} from the pin.",
+    "searchPlaceholder": "Search for a place or address",
+    "searchClear": "Clear search",
+    "searching": "Searching…",
+    "searchEmpty": "No places match “{{query}}”. Try another name, or move the map by hand.",
+    "searchFailed": "Search isn't working right now. Move the map by hand.",
+    "searchNeedsPermission": "Search on this phone needs location access. Allow it in Settings, or move the map by hand.",
+    "searchResultHint": "Moves the map here."
+  },
+  "dialects": {
+    "groups": {
+      "EGYPTIAN": "Egyptian dialects",
+      "ARABIC": "Arabic dialects"
+    }
+  },
+  "skillPicker": {
+    "searchPlaceholder": "Search skills",
+    "searchClear": "Clear search",
+    "noMatches": "No skill by that name. Try another word, in Arabic or English.",
+    "unlistedTitle": "Other skills",
+    "unlistedNote": "These aren't in the list anymore. Untick one to remove it."
+  },
+  "locationSheet": {
+    "searchPlaceholder": "Search governorates and cities",
+    "clearSearch": "Clear search",
+    "popular": "Popular",
+    "otherGovernorates": "Other governorates",
+    "noResults": "No governorate or city matches “{{query}}”.",
+    "governorateKind": "Governorate",
+    "drillHint": "Shows its cities.",
+    "fieldHint": "Opens the list of places.",
+    "placeholderGovernorate": "Choose a governorate",
+    "placeholderCity": "Choose a governorate and city"
   },
   "dates": {
     "pickDays": "Pick shoot days",

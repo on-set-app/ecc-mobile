@@ -7,9 +7,9 @@ import type { SkillPick } from '../shared/dto/talent';
 // Pre-auth funnel state (ON-SET Phase 3).
 // -----------------------------------------------------------------------------
 // The welcome → cats → skills → signup funnel runs BEFORE an account exists,
-// and the in-funnel language toggle reloads the whole JS bundle (RTL flip),
-// so every selection lives in AsyncStorage — component state would be wiped
-// mid-funnel. Cleared on successful profile create and on clearSession.
+// so every selection lives in AsyncStorage: the screens unmount as the user
+// moves back and forth, and the app may be closed mid-funnel. Cleared on
+// successful profile create and on clearSession.
 // =============================================================================
 
 const FUNNEL_KEY = 'ecc.funnel.v1';

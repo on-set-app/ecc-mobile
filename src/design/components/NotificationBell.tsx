@@ -78,7 +78,7 @@ export function NotificationBell() {
           <View
             style={{
               position: 'absolute',
-              right: -2,
+              end: -2,
               top: -2,
               width: 10,
               height: 10,

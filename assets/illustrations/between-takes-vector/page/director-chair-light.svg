@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Your name on the chair</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#EAE6DF"/></g>
+  <g id="chair" transform="rotate(-3 128 136)">
+    <g id="chair-frame" fill="none" stroke="#242321" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M78 50 V150 M178 50 V150"/>
+      <path d="M82 150 L178 212 M174 150 L78 212"/>
+      <path d="M66 212 H92 M164 212 H190"/>
+      <path d="M62 120 H100 M156 120 H194"/>
+      <path d="M68 122 V148 M188 122 V148"/>
+    </g>
+    <g id="chair-canvas" stroke="#242321" stroke-linejoin="round">
+      <path d="M78 58 Q128 68 178 56 V102 Q128 114 78 102Z" fill="#242321" stroke-width="3.5"/>
+      <path d="M72 142 Q128 152 184 141 L172 158 Q128 168 84 157Z" fill="#E5E1D9" stroke-width="3.5"/>
+    </g>
+    <path id="name-tab" d="M102 74 Q128 79 154 73 V89 Q128 95 102 90Z" fill="#E8A33D"/>
+    <circle cx="128" cy="181" r="5.5" fill="#FBFAF7" stroke="#242321" stroke-width="3"/>
+  </g>
+</svg>

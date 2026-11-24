@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Picture ready</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#EAE6DF"/></g>
+  <g id="camera" transform="rotate(-6 128 146)" stroke-linejoin="round">
+    <path id="hump" d="M94 84 L106 62 H150 L162 84Z" fill="#242321"/>
+    <rect id="shutter" x="166" y="70" width="26" height="14" rx="4" fill="#E8A33D"/>
+    <rect id="body" x="44" y="82" width="168" height="118" rx="16" fill="#242321"/>
+    <rect id="flash" x="60" y="96" width="28" height="18" rx="4" fill="#FBFAF7"/>
+    <g id="lens">
+      <circle cx="128" cy="144" r="46" fill="#FBFAF7" stroke="#242321" stroke-width="4"/>
+      <circle cx="128" cy="144" r="31" fill="#E5E1D9" stroke="#242321" stroke-width="4"/>
+      <circle cx="128" cy="144" r="14" fill="#242321"/>
+      <path d="M112 128 Q118 122 126 121" fill="none" stroke="#FBFAF7" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

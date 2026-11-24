@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
 import { Button, Input, Stack, Text, useToast } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { AUTH_ERROR_CODES, authErrorCopyKey, isAuthError } from '@/src/lib/auth-error-codes';
@@ -27,7 +28,7 @@ import { getFunnel, patchFunnel, type FunnelAccountChoice } from '@/src/store/fu
 // the consent as a sentence under it. The versioned consent is RECORDED at
 // code verify, in the same write that creates the account — this screen
 // persists identity into the funnel store so the verify screen can build the
-// signup payload after any RTL bundle reload.
+// signup payload, even after the app was closed in between.
 //
 // Two ways in:
 //   * fresh signup — request a code, then /auth/verify in signup mode;
@@ -67,8 +68,8 @@ export default function SignupScreen() {
   const [emailTouched, setEmailTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Hydrate from the funnel store — restores name/stage after the language
-  // pill's RTL bundle reload, and tells us which subtitle to show.
+  // Hydrate from the funnel store — restores name/stage when the screen is
+  // reopened, and tells us which subtitle to show.
   useEffect(() => {
     void getFunnel().then((f) => {
       setAcct(f.acct);
@@ -78,7 +79,7 @@ export default function SignupScreen() {
     });
   }, []);
 
-  // Debounced persist so a mid-typing RTL reload can't lose the identity
+  // Debounced persist so leaving mid-typing can't lose the identity
   // fields. Gated on `hydrated` so the initial empty state never clobbers
   // a previously stored name.
   useEffect(() => {
@@ -154,18 +155,20 @@ export default function SignupScreen() {
               gap: space[6],
             }}
           >
-            <Stack gap={1}>
-              <Text variant="title1" accessibilityRole="header">
-                {t('auth.signup.title')}
-              </Text>
-              <Text variant="callout" tone="secondary">
-                {pendingCode
-                  ? t('auth.signup.needed', { email: LRI + email + PDI })
-                  : acct === 'agent'
-                    ? t('auth.signup.subProducer')
-                    : t('auth.signup.subTalent')}
-              </Text>
-            </Stack>
+            <WithPageIllustration kind="stage-door">
+              <Stack gap={1}>
+                <Text variant="title1" accessibilityRole="header">
+                  {t('auth.signup.title')}
+                </Text>
+                <Text variant="callout" tone="secondary">
+                  {pendingCode
+                    ? t('auth.signup.needed', { email: LRI + email + PDI })
+                    : acct === 'agent'
+                      ? t('auth.signup.subProducer')
+                      : t('auth.signup.subTalent')}
+                </Text>
+              </Stack>
+            </WithPageIllustration>
 
             <Stack gap={4}>
               <Input

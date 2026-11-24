@@ -1,17 +1,25 @@
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Modal, Platform, StyleSheet, View } from 'react-native';
+import { Keyboard, Linking, Modal, Platform, StyleSheet, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, HeaderTextButton, Stack, Text } from '@/src/design/components';
+import { Button, HeaderTextButton, SearchField, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { PIN_REGION_DELTA, initialMapRegion, regionAround, type LatLng } from '@/src/lib/geo-egypt';
+import {
+  PIN_REGION_DELTA,
+  initialMapRegion,
+  regionAround,
+  type LatLng,
+  type MapRegion,
+} from '@/src/lib/geo-egypt';
 import type { GeocodedAddress } from '@/src/lib/geo-match';
+import type { PlaceResult } from '@/src/lib/place-search';
 
 import { DARK_MAP_STYLE } from './map-style';
+import { PlaceSearchResults, usePlaceSearch } from './PlaceSearch';
 
 // =============================================================================
 // LocationPickerModal — "Pin + auto-fill" (production round 1, decision 2).
@@ -25,7 +33,13 @@ import { DARK_MAP_STYLE } from './map-style';
 // A plain RN Modal (not a route) so the result goes straight back to the
 // screen that opened it, with no param round-trip. Default map provider —
 // Apple Maps on iOS, Google on Android — which Expo Go ships without a key.
-// Location permission is asked only when "Use my location" is tapped.
+// Location permission is asked only when "Use my location" is tapped (and,
+// on Android, by the search fallback — its geocoder needs it).
+//
+// Round 2 (decision 8): a search bar over the map. A result animates the map
+// there, so the place sits under the crosshair; "Use this location" then runs
+// the same reverse-geocode as a hand-placed pin. Touching the map closes the
+// results and the keyboard.
 // =============================================================================
 
 export interface PickedLocation extends LatLng {
@@ -49,6 +63,8 @@ const round = (n: number): number => Number(n.toFixed(COORD_DECIMALS));
 const PIN_HEAD = 28;
 const PIN_STEM = 14;
 const BAR_HEIGHT = 52;
+const MAP_ANIMATION_MS = 400;
+const SEARCH_MAX_LENGTH = 120;
 
 type Notice = { kind: 'denied' | 'blocked' | 'failed' } | null;
 
@@ -78,6 +94,9 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
     lat: initialRegion.latitude,
     lng: initialRegion.longitude,
   });
+  // The visible region biases the search toward what the producer is looking at.
+  const regionRef = useRef<MapRegion>(initialRegion);
+  const search = usePlaceSearch(() => regionRef.current);
   const [locating, setLocating] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -113,13 +132,26 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
       if (!activeRef.current) return;
       const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       centerRef.current = here;
-      mapRef.current?.animateToRegion(regionAround(here, PIN_REGION_DELTA), 400);
+      mapRef.current?.animateToRegion(regionAround(here, PIN_REGION_DELTA), MAP_ANIMATION_MS);
     } catch {
       // Location services off, or no fix in time. The map still works.
       if (activeRef.current) setNotice({ kind: 'failed' });
     } finally {
       if (activeRef.current) setLocating(false);
     }
+  };
+
+  const pickPlace = (place: PlaceResult) => {
+    Keyboard.dismiss();
+    search.close(place.name);
+    const here = { lat: place.lat, lng: place.lng };
+    centerRef.current = here;
+    mapRef.current?.animateToRegion(regionAround(here, PIN_REGION_DELTA), MAP_ANIMATION_MS);
+  };
+
+  const collapseSearch = () => {
+    Keyboard.dismiss();
+    if (search.open) search.close();
   };
 
   const confirm = async () => {
@@ -175,25 +207,40 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
           </Text>
           <View style={{ flex: 1 }} />
         </View>
+        <View style={{ paddingHorizontal: space[4], paddingBottom: space[2] }}>
+          <SearchField
+            value={search.query}
+            onChangeText={search.onChangeQuery}
+            onSubmitEditing={search.submit}
+            onFocus={search.reopen}
+            placeholder={t('location.searchPlaceholder')}
+            clearLabel={t('location.searchClear')}
+            maxLength={SEARCH_MAX_LENGTH}
+          />
+        </View>
       </View>
 
       <View style={{ flex: 1 }}>
-        <MapView
-          ref={mapRef}
-          style={StyleSheet.absoluteFill}
-          initialRegion={initialRegion}
-          onRegionChangeComplete={(r) => {
-            centerRef.current = { lat: r.latitude, lng: r.longitude };
-          }}
-          userInterfaceStyle={theme.scheme}
-          customMapStyle={
-            Platform.OS === 'android' && theme.scheme === 'dark' ? DARK_MAP_STYLE : undefined
-          }
-          showsUserLocation={false}
-          toolbarEnabled={false}
-          rotateEnabled={false}
-          pitchEnabled={false}
-        />
+        {/* Any touch on the map puts the search away. */}
+        <View style={StyleSheet.absoluteFill} onTouchStart={collapseSearch}>
+          <MapView
+            ref={mapRef}
+            style={StyleSheet.absoluteFill}
+            initialRegion={initialRegion}
+            onRegionChangeComplete={(r) => {
+              centerRef.current = { lat: r.latitude, lng: r.longitude };
+              regionRef.current = r;
+            }}
+            userInterfaceStyle={theme.scheme}
+            customMapStyle={
+              Platform.OS === 'android' && theme.scheme === 'dark' ? DARK_MAP_STYLE : undefined
+            }
+            showsUserLocation={false}
+            toolbarEnabled={false}
+            rotateEnabled={false}
+            pitchEnabled={false}
+          />
+        </View>
 
         {/* Centre pin — ink, not amber (amber is the one primary action).
             The stem's tip sits exactly on the map centre. */}
@@ -212,6 +259,8 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
             <View style={{ width: 3, height: PIN_STEM, backgroundColor: theme.text.primary }} />
           </View>
         </View>
+
+        <PlaceSearchResults search={search} onPick={pickPlace} />
       </View>
 
       {/* Bottom panel: the hint, any location notice, then the actions. */}

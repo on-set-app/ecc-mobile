@@ -6,13 +6,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   View,
 } from 'react-native';
 
 import {
   Button,
-  Chip,
   Input,
   SheetHeader,
   OptionRow,
@@ -24,7 +22,8 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { cityLabel, governorateLabel } from '@/src/lib/location-labels';
+import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
+import { numericInput } from '@/src/lib/numeric-input';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -37,11 +36,8 @@ import {
   ProducerCompanyTypes,
   type ProducerCompanyType,
 } from '@/src/shared/enums';
-import {
-  EgyptGovernorates,
-  MajorCities,
-  type EgyptGovernorate,
-} from '@/src/shared/taxonomy/egypt';
+import { type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
+import { LocationField } from '@/src/screens/location/LocationField';
 import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
 import { FieldLabel } from '@/src/screens/profile-edit/EditSection';
 
@@ -51,13 +47,6 @@ import { FieldLabel } from '@/src/screens/profile-edit/EditSection';
 // one column. The logo changes here too; it saves on its own as soon as it
 // uploads, like the talent gallery.
 // =============================================================================
-
-const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
-  'Cairo',
-  'Giza',
-  'Alexandria',
-  'Qalyubia',
-];
 
 interface FormState {
   companyName: string;
@@ -257,7 +246,7 @@ function ProducerProfileEditScreen() {
                 value={form.foundedYear}
                 onChangeText={(v) =>
                   setForm((p) =>
-                    p ? { ...p, foundedYear: v.replace(/[^\d]/g, '').slice(0, 4) } : p,
+                    p ? { ...p, foundedYear: numericInput(v, 4) } : p,
                   )
                 }
                 keyboardType="numeric"
@@ -274,14 +263,16 @@ function ProducerProfileEditScreen() {
               />
             </Stack>
 
-            <GovernorateChips
-              selected={form.governorate}
-              onChange={(g) => setForm((p) => (p ? { ...p, governorate: g, city: '' } : p))}
-            />
-            <CityChips
-              governorate={form.governorate}
-              selected={form.city}
-              onChange={(c) => setForm((p) => (p ? { ...p, city: c } : p))}
+            {/* Round 2 (decision 5): governorate, then city, in one sheet. */}
+            <LocationField
+              mode={LOCATION_PICK_MODES.CITY}
+              label={t('producerWizard.review.location')}
+              value={toLocationValue(form.governorate, form.city)}
+              onChange={(picked) =>
+                setForm((p) =>
+                  p ? { ...p, governorate: picked.governorate, city: picked.city ?? '' } : p,
+                )
+              }
             />
 
             {/* Company archetype — single choice. */}
@@ -303,81 +294,5 @@ function ProducerProfileEditScreen() {
     </View>
   );
 }
-
-// =============================================================================
-// Helpers — chip groups extracted so the main render stays readable.
-// =============================================================================
-function GovernorateChips({
-  selected,
-  onChange,
-}: {
-  selected: EgyptGovernorate;
-  onChange: (g: EgyptGovernorate) => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const [showAll, setShowAll] = useState(false);
-  // If the current selection isn't in the popular set, expand by default
-  // so the chip is visible without forcing the user to hunt for it.
-  const visible =
-    showAll || !POPULAR_GOVERNORATES.includes(selected)
-      ? EgyptGovernorates
-      : POPULAR_GOVERNORATES;
-  const showAllVisible =
-    !showAll && POPULAR_GOVERNORATES.includes(selected) && visible.length < EgyptGovernorates.length;
-
-  return (
-    <Stack gap={2}>
-      <FieldLabel>{t('wizard.location.governorate')}</FieldLabel>
-      <View style={styles.chipWrap}>
-        {visible.map((g) => (
-          <Chip key={g} label={governorateLabel(g, lang)} selected={selected === g} size="sm" onPress={() => onChange(g)} />
-        ))}
-        {showAllVisible ? (
-          <Chip
-            label={t('wizard.identity.showAll')}
-            selected={false}
-            size="sm"
-            onPress={() => setShowAll(true)}
-          />
-        ) : null}
-      </View>
-    </Stack>
-  );
-}
-
-function CityChips({
-  governorate,
-  selected,
-  onChange,
-}: {
-  governorate: EgyptGovernorate;
-  selected: string;
-  onChange: (c: string) => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const cities = MajorCities[governorate];
-  return (
-    <Stack gap={2}>
-      <FieldLabel>{t('wizard.location.city')}</FieldLabel>
-      <View style={styles.chipWrap}>
-        {cities.map((c) => (
-          <Chip
-            key={c}
-            label={cityLabel(c, lang)}
-            selected={selected === c}
-            size="sm"
-            onPress={() => onChange(c)}
-          />
-        ))}
-      </View>
-    </Stack>
-  );
-}
-
-const styles = StyleSheet.create({
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-});
 
 export default withProducerRoute(ProducerProfileEditScreen);

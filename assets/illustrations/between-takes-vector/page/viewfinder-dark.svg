@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Framing the search</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#242426"/></g>
+  <g id="cards" stroke="#E8E4DB" stroke-linejoin="round">
+    <rect x="56" y="54" width="104" height="72" rx="6" fill="#454448" stroke-width="3.5" transform="rotate(-10 108 90)"/>
+    <rect x="82" y="44" width="104" height="72" rx="6" fill="#454448" stroke-width="3.5" transform="rotate(5 134 80)"/>
+    <path d="M100 66 H150 M100 80 H136" fill="none" stroke-width="4" stroke-linecap="round" transform="rotate(5 134 80)"/>
+  </g>
+  <g id="viewfinder" transform="rotate(-6 128 150)" stroke-linejoin="round">
+    <path id="grip" d="M160 176 H184 L196 220 Q198 228 190 228 H180 Q174 228 172 222Z" fill="#E8E4DB"/>
+    <rect id="tab" x="150" y="96" width="26" height="14" rx="4" fill="#F0B23E"/>
+    <rect x="58" y="106" width="140" height="86" rx="16" fill="#242426" stroke="#E8E4DB" stroke-width="4"/>
+    <rect x="76" y="122" width="104" height="54" rx="7" fill="#454448" stroke="#E8E4DB" stroke-width="4"/>
+    <path d="M86 140 V132 H96 M170 140 V132 H160 M86 158 V166 H96 M170 158 V166 H160" fill="none" stroke="#E8E4DB" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+</svg>

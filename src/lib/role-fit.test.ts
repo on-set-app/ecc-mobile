@@ -81,7 +81,59 @@ describe('roleFitMismatches', () => {
   });
 });
 
+describe('roleFitMismatches — height and weight (decision 14)', () => {
+  const open = { gender: null, ageMin: null, ageMax: null };
+  const look = { heightMinCm: 170, heightMaxCm: 185, weightMinKg: null, weightMaxKg: 80 };
+  const talent = { gender: null, age: null };
+
+  it('names a height or weight outside the range, with the range and the value', () => {
+    expect(
+      roleFitMismatches({ ...talent, heightCm: 165, weightKg: 92 }, { ...open, ...look }),
+    ).toEqual([
+      { kind: 'height', fit: 'below', min: 170, max: 185, value: 165 },
+      { kind: 'weight', fit: 'above', min: null, max: 80, value: 92 },
+    ]);
+  });
+
+  it('treats the bounds as inclusive and an open side as no limit', () => {
+    expect(
+      roleFitMismatches({ ...talent, heightCm: 185, weightKg: 40 }, { ...open, ...look }),
+    ).toEqual([]);
+  });
+
+  it('never warns a talent who left the value blank', () => {
+    expect(
+      roleFitMismatches({ ...talent, heightCm: null, weightKg: null }, { ...open, ...look }),
+    ).toEqual([]);
+    // An older caller that does not pass the look at all is the same.
+    expect(roleFitMismatches(talent, { ...open, ...look })).toEqual([]);
+  });
+
+  it('says nothing when the role sets no look range', () => {
+    expect(roleFitMismatches({ ...talent, heightCm: 150, weightKg: 120 }, open)).toEqual([]);
+  });
+
+  it('lists the look after gender and age', () => {
+    expect(
+      roleFitMismatches(
+        { gender: 'FEMALE', age: 19, heightCm: 190 },
+        { gender: 'MALE', ageMin: 25, ageMax: null, ...look },
+      ).map((m) => m.kind),
+    ).toEqual(['gender', 'ageBelow', 'height']);
+  });
+});
+
 describe('talentFactsOf', () => {
+  it("carries the talent's own height and weight, null when not given", () => {
+    expect(talentFactsOf({ gender: 'MALE', age: 30, heightCm: 178, weightKg: null })).toEqual({
+      gender: 'MALE',
+      age: 30,
+      heightCm: 178,
+      weightKg: null,
+    });
+    expect(talentFactsOf({ age: 30 })).toMatchObject({ heightCm: null, weightKg: null });
+  });
+
   const role = { gender: 'MALE', ageMin: null, ageMax: null };
 
   it("warns on a gender mismatch once the talent's own gender is known", () => {

@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -21,29 +21,52 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { ChecklistField } from '@/src/design/components/ChecklistField';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { numericInput } from '@/src/lib/numeric-input';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
-import { isRoleAgeBelowAdult, roleSaveErrorKind } from '@/src/lib/role-error-codes';
+import {
+  isRoleAgeBelowAdult,
+  roleRangeConflictField,
+  roleSaveErrorKind,
+  type RoleRangeMaxField,
+} from '@/src/lib/role-error-codes';
 import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
 import { roleEditNeedsReview, type RoleReviewedFields } from '@/src/lib/live-edit-review';
 import { roleAgeBelowFloor } from '@/src/lib/role-age-rule';
+import {
+  LOOK_MEASURES,
+  RANGE_INPUT_ERRORS,
+  ROLE_LOOK_BOUNDS,
+  clearEmptyRangeSides,
+  parseRangeInput,
+  type LookMeasure,
+  type RangeInputError,
+} from '@/src/lib/role-look';
+import { toggleDialect } from '@/src/lib/dialect-sections';
+import { localizeRefineMessage } from '@/src/lib/zod-i18n';
+import { numberRange } from '@/src/lib/bidi';
+import {
+  DIALECT_LABEL_FAMILIES,
+  DialectChecklist,
+} from '@/src/screens/dialects/DialectChecklist';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   RoleSkillPicker,
   type RoleSkillSlot,
 } from '@/src/screens/projects/RoleSkillPicker';
+import { FieldBlock, RangeField, SectionTitle } from '@/src/screens/projects/RoleFormFields';
 import {
   AddRoleInput,
   UpdateRoleInput,
   type RoleView,
 } from '@/src/shared/dto/project';
 import {
-  DialectValues,
+  ProjectStatuses,
   RoleGenderValues,
   RolePayStatusValues,
   TalentCategoryValues,
@@ -81,6 +104,11 @@ interface FormState {
   gender: RoleGender | null;
   ageMin: string;
   ageMax: string;
+  // Production round 2 (decision 14): optional look ranges, empty = open.
+  heightMin: string;
+  heightMax: string;
+  weightMin: string;
+  weightMax: string;
   category: TalentCategory | null;
   requiredSkills: string[];
   preferredSkills: string[];
@@ -103,6 +131,10 @@ const makeInitialForm = (): FormState => ({
   gender: null,
   ageMin: '',
   ageMax: '',
+  heightMin: '',
+  heightMax: '',
+  weightMin: '',
+  weightMax: '',
   category: null,
   requiredSkills: [],
   preferredSkills: [],
@@ -116,6 +148,26 @@ function isRoleGender(value: string | null): value is RoleGender {
   return value !== null && (RoleGenderValues as readonly string[]).includes(value);
 }
 
+const numberText = (value: number | null): string => (value !== null ? String(value) : '');
+
+/** Digits only (an Arabic keyboard's ٠–٩ read as 0–9), at most three: every bound the builder takes is < 1000. */
+const RANGE_INPUT_MAX_DIGITS = 3;
+const digitsOnly = (value: string): string =>
+  numericInput(value, RANGE_INPUT_MAX_DIGITS);
+
+/** The form boxes of each look measure. */
+const LOOK_FORM_KEYS = {
+  [LOOK_MEASURES.HEIGHT]: { min: 'heightMin', max: 'heightMax' },
+  [LOOK_MEASURES.WEIGHT]: { min: 'weightMin', max: 'weightMax' },
+} as const satisfies Record<LookMeasure, { min: keyof FormState; max: keyof FormState }>;
+
+/** A 409 merged-range refusal, as the form box to mark. */
+const CONFLICT_FORM_KEY = {
+  ageMax: 'ageMax',
+  heightMaxCm: 'heightMax',
+  weightMaxKg: 'weightMax',
+} as const satisfies Record<RoleRangeMaxField, keyof FormState>;
+
 function roleViewToForm(role: RoleView): FormState {
   return {
     title: role.title,
@@ -125,6 +177,10 @@ function roleViewToForm(role: RoleView): FormState {
     gender: isRoleGender(role.gender) ? role.gender : null,
     ageMin: role.ageMin !== null ? String(role.ageMin) : '',
     ageMax: role.ageMax !== null ? String(role.ageMax) : '',
+    heightMin: numberText(role.heightMinCm),
+    heightMax: numberText(role.heightMaxCm),
+    weightMin: numberText(role.weightMinKg),
+    weightMax: numberText(role.weightMaxKg),
     category: role.category,
     requiredSkills: [...role.requiredSkills],
     preferredSkills: [...role.preferredSkills],
@@ -175,6 +231,9 @@ function RoleBuilderScreen() {
   // The reviewed fields as the admin approved them; null for a new role.
   const [reviewedRole, setReviewedRole] = useState<RoleReviewedFields | null>(null);
   const isLive = projectStatus === 'PUBLISHED';
+  // The sheet is part of the composer (wizard step 3) only on a draft; the
+  // costume art marks the wizard, so a live call's role sheet goes without.
+  const inWizard = projectStatus === ProjectStatuses.DRAFT;
 
   // Load existing role on edit mode (find within the project's roles array).
   const seedFromServer = useCallback(async () => {
@@ -207,6 +266,10 @@ function RoleBuilderScreen() {
           ageMax: role.ageMax,
           payStatus: role.payStatus,
           payAmountEgp: role.payAmountEgp,
+          heightMinCm: role.heightMinCm,
+          heightMaxCm: role.heightMaxCm,
+          weightMinKg: role.weightMinKg,
+          weightMaxKg: role.weightMaxKg,
         });
       }
       seededRef.current = true;
@@ -238,13 +301,11 @@ function RoleBuilderScreen() {
     });
   }, []);
 
-  const toggleDialect = useCallback((d: Dialect) => {
-    setForm((prev) => {
-      const next = new Set(prev.dialects);
-      if (next.has(d)) next.delete(d);
-      else if (next.size < MAX_DIALECTS) next.add(d);
-      return { ...prev, dialects: next };
-    });
+  const onToggleDialect = useCallback((d: Dialect) => {
+    setForm((prev) => ({
+      ...prev,
+      dialects: new Set(toggleDialect([...prev.dialects], d, MAX_DIALECTS)),
+    }));
   }, []);
 
   // The picker is a modal over one slot at a time; null means closed.
@@ -305,6 +366,27 @@ function RoleBuilderScreen() {
     if (!errors.ageMax && roleAgeBelowFloor(undefined, ageMax)) {
       errors.ageMax = t('projects.role.errors.adultAgeFloor');
     }
+    // Decision 14: the look ranges, checked the way the server will.
+    const lookError = (measure: LookMeasure, error: RangeInputError | null) => {
+      if (error === null) return undefined;
+      if (error === RANGE_INPUT_ERRORS.ORDER) return t('projects.role.errors.rangeOrder');
+      const bounds = ROLE_LOOK_BOUNDS[measure];
+      return t(`projects.role.errors.${measure}Bounds`, {
+        range: numberRange(bounds.min, bounds.max),
+      });
+    };
+    const height = parseRangeInput(form.heightMin, form.heightMax, ROLE_LOOK_BOUNDS.height);
+    const weight = parseRangeInput(form.weightMin, form.weightMax, ROLE_LOOK_BOUNDS.weight);
+    for (const [measure, range] of [
+      [LOOK_MEASURES.HEIGHT, height],
+      [LOOK_MEASURES.WEIGHT, weight],
+    ] as const) {
+      const keys = LOOK_FORM_KEYS[measure];
+      const minError = lookError(measure, range.minError);
+      const maxError = lookError(measure, range.maxError);
+      if (minError) errors[keys.min] = minError;
+      if (maxError) errors[keys.max] = maxError;
+    }
     if (form.description.trim().length < 10 || form.description.trim().length > 5000) {
       errors.description = t('projects.role.errors.description');
     }
@@ -329,6 +411,10 @@ function RoleBuilderScreen() {
       gender: form.gender as RoleGender,
       ageMin,
       ageMax,
+      heightMinCm: height.min ?? undefined,
+      heightMaxCm: height.max ?? undefined,
+      weightMinKg: weight.min ?? undefined,
+      weightMaxKg: weight.max ?? undefined,
       // safe — guarded above
       category: form.category as TalentCategory,
       requiredSkills: form.requiredSkills,
@@ -377,6 +463,10 @@ function RoleBuilderScreen() {
         ageMax: built.patch.ageMax ?? null,
         payStatus: built.patch.payStatus,
         payAmountEgp: built.patch.payAmountEgp ?? null,
+        heightMinCm: built.patch.heightMinCm ?? null,
+        heightMaxCm: built.patch.heightMaxCm ?? null,
+        weightMinKg: built.patch.weightMinKg ?? null,
+        weightMaxKg: built.patch.weightMaxKg ?? null,
       });
     if (needsReview) {
       confirmSheet.show({
@@ -405,11 +495,15 @@ function RoleBuilderScreen() {
       if (isEdit && roleId) {
         // For PATCH we explicitly send payAmountEgp: null when not PAID so the
         // merged-state invariant on the server can never be tripped by a
-        // flip-without-clear. This matches §3.11 of the UX spec.
-        const updatePatch = UpdateRoleInput.parse({
-          ...patch,
-          payAmountEgp: patch.payStatus === 'PAID' ? (patch.payAmountEgp ?? null) : null,
-        });
+        // flip-without-clear. This matches §3.11 of the UX spec. Likewise an
+        // emptied age / height / weight box is sent as null: an absent key
+        // would leave the stored bound in place.
+        const updatePatch = UpdateRoleInput.parse(
+          clearEmptyRangeSides({
+            ...patch,
+            payAmountEgp: patch.payStatus === 'PAID' ? (patch.payAmountEgp ?? null) : null,
+          }),
+        );
         await updateRole(roleId, updatePatch);
       } else {
         const createPatch = AddRoleInput.parse({
@@ -438,9 +532,19 @@ function RoleBuilderScreen() {
       } else if (err instanceof ApiError) {
         if (kind === 'crossState') {
           // Cross-state invariant — persistent toast so the producer reads
-          // the conflict before it disappears.
+          // the conflict before it disappears. A range the server checked
+          // against the stored row also marks its box, in the user's words.
+          const conflictField = roleRangeConflictField(err.message);
+          const localized = localizeRefineMessage(err.message, t);
+          if (conflictField) {
+            const key = CONFLICT_FORM_KEY[conflictField];
+            setFieldErrors((prev) => ({
+              ...prev,
+              [key]: localized ?? t('projects.role.errors.rangeOrder'),
+            }));
+          }
           toast.showServerError(
-            t('projects.role.errors.crossState', { detail: err.message }),
+            localized ?? t('projects.role.errors.crossState', { detail: err.message }),
           );
         } else if (isRoleAgeBelowAdult(err)) {
           setFieldErrors((prev) => ({ ...prev, ageMin: t('projects.role.errors.adultAgeFloor') }));
@@ -523,7 +627,9 @@ function RoleBuilderScreen() {
         >
           {/* Basics ---------------------------------------------------- */}
           <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.basics')} />
+            <WithPageIllustration kind="costume-tag" visible={inWizard}>
+              <SectionTitle label={t('projects.role.section.basics')} />
+            </WithPageIllustration>
             {isLive ? (
               <Text variant="footnote" tone="secondary">
                 {t('projects.role.liveEdit.note')}
@@ -552,7 +658,7 @@ function RoleBuilderScreen() {
             <Input
               label={t('projects.role.headcountLabel')}
               value={form.headcount}
-              onChangeText={(v) => setField('headcount', v.replace(/[^\d]/g, '').slice(0, 2))}
+              onChangeText={(v) => setField('headcount', numericInput(v, 2))}
               keyboardType="numeric"
               helper={t('projects.role.headcountHelper')}
               error={fieldErrors.headcount}
@@ -574,30 +680,36 @@ function RoleBuilderScreen() {
                 }))}
               />
             </FieldBlock>
-            <FieldBlock label={t('projects.role.ageLabel')} helper={t('projects.role.ageHelper')}>
-              <Stack direction="row" gap={3}>
-                <View style={{ flex: 1 }}>
-                  <Input
-                    placeholder={t('projects.role.ageMinPlaceholder')}
-                    accessibilityLabel={`${t('projects.role.ageLabel')}: ${t('projects.role.ageMinPlaceholder')}`}
-                    value={form.ageMin}
-                    onChangeText={(v) => setField('ageMin', v.replace(/[^\d]/g, '').slice(0, 3))}
-                    keyboardType="numeric"
-                    error={fieldErrors.ageMin}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Input
-                    placeholder={t('projects.role.ageMaxPlaceholder')}
-                    accessibilityLabel={`${t('projects.role.ageLabel')}: ${t('projects.role.ageMaxPlaceholder')}`}
-                    value={form.ageMax}
-                    onChangeText={(v) => setField('ageMax', v.replace(/[^\d]/g, '').slice(0, 3))}
-                    keyboardType="numeric"
-                    error={fieldErrors.ageMax}
-                  />
-                </View>
-              </Stack>
-            </FieldBlock>
+            <RangeField
+              label={t('projects.role.ageLabel')}
+              helper={t('projects.role.ageHelper')}
+              min={form.ageMin}
+              max={form.ageMax}
+              minError={fieldErrors.ageMin}
+              maxError={fieldErrors.ageMax}
+              onChangeMin={(v) => setField('ageMin', digitsOnly(v))}
+              onChangeMax={(v) => setField('ageMax', digitsOnly(v))}
+            />
+            {/* Decision 14: the look, optional — same two boxes as age. */}
+            <RangeField
+              label={t('projects.role.heightLabel')}
+              min={form.heightMin}
+              max={form.heightMax}
+              minError={fieldErrors.heightMin}
+              maxError={fieldErrors.heightMax}
+              onChangeMin={(v) => setField('heightMin', digitsOnly(v))}
+              onChangeMax={(v) => setField('heightMax', digitsOnly(v))}
+            />
+            <RangeField
+              label={t('projects.role.weightLabel')}
+              helper={t('projects.role.lookHelper')}
+              min={form.weightMin}
+              max={form.weightMax}
+              minError={fieldErrors.weightMin}
+              maxError={fieldErrors.weightMax}
+              onChangeMin={(v) => setField('weightMin', digitsOnly(v))}
+              onChangeMax={(v) => setField('weightMax', digitsOnly(v))}
+            />
           </Stack>
 
           {/* Skills + dialects ----------------------------------------- */}
@@ -620,15 +732,13 @@ function RoleBuilderScreen() {
                 accessibilityHint={t('projects.role.skills.choose')}
               />
             </ListGroup>
-            <ChecklistField<Dialect>
+            {/* Decision 12: a grouped list — Egyptian, Arabic, then Other. */}
+            <DialectChecklist
+              labelFamily={DIALECT_LABEL_FAMILIES.ROLE}
               label={t('projects.role.dialectsLabel')}
               helper={t('projects.role.dialectsHelper')}
-              options={DialectValues.map((d) => ({
-                value: d,
-                label: t(`projects.role.dialectOptions.${d}`),
-              }))}
               selected={form.dialects}
-              onToggle={toggleDialect}
+              onToggle={onToggleDialect}
               max={MAX_DIALECTS}
             />
           </Stack>
@@ -652,7 +762,7 @@ function RoleBuilderScreen() {
                 label={t('projects.role.payAmountLabel')}
                 prefix={t('common.currencyEgp')}
                 value={form.payAmountEgp}
-                onChangeText={(v) => setField('payAmountEgp', v.replace(/[^\d]/g, '').slice(0, 8))}
+                onChangeText={(v) => setField('payAmountEgp', numericInput(v, 8))}
                 keyboardType="numeric"
                 helper={t('projects.role.payAmountHelper')}
                 error={fieldErrors.payAmountEgp}
@@ -689,46 +799,6 @@ function RoleBuilderScreen() {
           onClose={() => setOpenSlot(null)}
           onDone={(next) => commitSkills(openSlot, next)}
         />
-      ) : null}
-    </View>
-  );
-}
-
-/** A section heading: headline, sentence case, no eyebrow (DESIGN.md). */
-function SectionTitle({ label }: { label: string }) {
-  return (
-    <Text variant="headline" accessibilityRole="header">
-      {label}
-    </Text>
-  );
-}
-
-/** A non-text field (chips, segment, paired inputs) with Input's label anatomy. */
-function FieldBlock({
-  label,
-  helper,
-  error,
-  children,
-}: {
-  label: string;
-  helper?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <View style={{ gap: 6 }}>
-      <Text variant="subhead" tone="secondary">
-        {label}
-      </Text>
-      {children}
-      {error ? (
-        <Text variant="footnote" tone="danger">
-          {error}
-        </Text>
-      ) : helper ? (
-        <Text variant="footnote" tone="secondary">
-          {helper}
-        </Text>
       ) : null}
     </View>
   );

@@ -13,17 +13,22 @@ import { DARK_MAP_STYLE } from './map-style';
 // LocationPreview — the static map card once a pin is set. Every gesture is
 // off (and Android renders a lite-mode bitmap) so it scrolls with the form
 // instead of stealing the swipe; "Change" reopens the picker.
+//
+// Round 2 (decision 7): the pin's street line — read from its reverse geocode,
+// never typed — is the caption, so the producer sees what booked talent get.
 // =============================================================================
 
 const PREVIEW_HEIGHT = 140;
 
 interface Props {
   pin: LatLng;
+  /** The pin's street line; null when the geocode named none. */
+  address?: string | null;
   onChange: () => void;
   onRemove: () => void;
 }
 
-export function LocationPreview({ pin, onChange, onRemove }: Props) {
+export function LocationPreview({ pin, address = null, onChange, onRemove }: Props) {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
 
@@ -55,6 +60,11 @@ export function LocationPreview({ pin, onChange, onRemove }: Props) {
           <Marker coordinate={{ latitude: pin.lat, longitude: pin.lng }} />
         </MapView>
       </View>
+      {address ? (
+        <Text variant="callout" style={{ paddingHorizontal: space[4], paddingTop: space[3] }}>
+          {address}
+        </Text>
+      ) : null}
       <View
         style={{
           flexDirection: 'row',
