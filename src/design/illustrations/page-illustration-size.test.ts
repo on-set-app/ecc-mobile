@@ -1,6 +1,8 @@
+import { space } from '../tokens';
 import {
   PAGE_ILLUSTRATION_COMPACT_SIZE,
   PAGE_ILLUSTRATION_SIZE,
+  PAGE_ILLUSTRATION_TITLE_GAP,
   resolvePageIllustrationSize,
 } from './page-illustration-size';
 
@@ -57,5 +59,12 @@ describe('resolvePageIllustrationSize', () => {
 
   it.each([0, -10, Number.NaN, Number.POSITIVE_INFINITY])('falls back to the default for an invalid size (%s)', (size) => {
     expect(resolvePageIllustrationSize(PHONE, size)).toBe(PAGE_ILLUSTRATION_SIZE);
+  });
+});
+
+describe('PAGE_ILLUSTRATION_TITLE_GAP', () => {
+  it('is one spacing token, shared by every page', () => {
+    expect(Object.values(space)).toContain(PAGE_ILLUSTRATION_TITLE_GAP);
+    expect(PAGE_ILLUSTRATION_TITLE_GAP).toBeGreaterThan(0);
   });
 });

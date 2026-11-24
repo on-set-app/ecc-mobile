@@ -7,6 +7,15 @@
 // React Native imports so the rules are unit-tested under plain Node.
 // =============================================================================
 
+import { space } from '../tokens';
+
+/**
+ * The one spacing rule for page art: the gap between the illustration and the
+ * title (or first content element) it sits above, on every page. Applied by
+ * WithPageIllustration; screens never add their own margin around the art.
+ */
+export const PAGE_ILLUSTRATION_TITLE_GAP = space[3];
+
 /** Default edge of the square artwork, in points. */
 export const PAGE_ILLUSTRATION_SIZE = 88;
 /** Edge on small screens or at enlarged text, for the default size. */
