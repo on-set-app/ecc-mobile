@@ -10,7 +10,6 @@
   },
   "statusKey": {
     "placed": "On the page in the app.",
-    "deferred-to-follow-up": "Not placed yet: the file was being edited by another round-2 workstream (W2b / W5); placed in the W4b follow-up.",
     "skipped": "Reviewed and left out (the page opens with the person's own avatar / logo, or is an object detail page)."
   },
   "pages": [
@@ -48,11 +47,10 @@
       "step": "2 of 4",
       "kind": "prop-trunk",
       "motif": "A prop trunk with a hat and a cane: your special skills",
-      "placement": "Inside the `header` node passed to SkillsAccordion, above title1 t('funnel.skills.title') (~line 90); SkillsAccordion renders that node first in its ScrollView",
+      "placement": "Inside the `header` node passed to SkillsAccordion, above title1 t('funnel.skills.title'); the header keeps its own top padding above the art.",
       "align": "start",
       "treatment": "include",
-      "status": "deferred-to-follow-up",
-      "placementNote": "Deferred: another round-2 workstream is editing this file; placed in the W4b follow-up."
+      "status": "placed"
     },
     {
       "route": "/auth/signup",
@@ -278,8 +276,8 @@
       "placement": "Directly after <WizardSteps> (~line 284), above title1 t('projects.new.title') (~line 285). In ?id= edit mode, above the subhead t('projects.new.editSubtitle') (~line 279).",
       "align": "start",
       "treatment": "include",
-      "status": "deferred-to-follow-up",
-      "placementNote": "Deferred: another round-2 workstream is editing this file; placed in the W4b follow-up."
+      "status": "placed",
+      "placementNote": "Placed in both modes: wizard (after WizardSteps, above title1) and ?id= edit (above the edit subhead)."
     },
     {
       "route": "/projects/[id]/logistics",
@@ -291,8 +289,8 @@
       "placement": "After <WizardSteps> (~line 303), above the first SectionTitle t('projects.logistics.datesHeader'). In ?mode=edit (no step bar), the first content element.",
       "align": "start",
       "treatment": "include",
-      "status": "deferred-to-follow-up",
-      "placementNote": "Deferred: another round-2 workstream is editing this file; placed in the W4b follow-up."
+      "status": "placed",
+      "placementNote": "Placed in both modes, above the Dates SectionTitle: after WizardSteps in the wizard, first content element in ?mode=edit."
     },
     {
       "route": "/projects/[id]/roles",
@@ -304,8 +302,8 @@
       "placement": "Draft projects only: after <WizardSteps> (~line 246), above the role list or the empty state title3. Live projects use this page as a role list: no illustration.",
       "align": "start",
       "treatment": "include",
-      "status": "deferred-to-follow-up",
-      "placementNote": "Deferred: another round-2 workstream is editing this file; placed in the W4b follow-up."
+      "status": "placed",
+      "placementNote": "Drafts only (WithPageIllustration visible={isDraft}): above the role list, or centred above the centred empty-state title3. A live call's role list has none."
     },
     {
       "route": "/projects/[id]/role-builder",
@@ -317,8 +315,8 @@
       "placement": "SheetHeader modal, no in-content title: above the first SectionTitle t('projects.role.section.basics')",
       "align": "start",
       "treatment": "include",
-      "status": "deferred-to-follow-up",
-      "placementNote": "Deferred: another round-2 workstream is editing this file; placed in the W4b follow-up."
+      "status": "placed",
+      "placementNote": "Wizard only: shown when the project is a DRAFT (adding or editing a draft's role); a live call's role sheet has none. The inventory names no edit-mode rule, so the wizard-only default applies."
     },
     {
       "route": "/projects/[id]/review",
@@ -327,12 +325,12 @@
       "step": "4 of 4 (Review)",
       "kind": "slate-open",
       "motif": "An open clapperboard: ready to roll",
-      "placement": "After <WizardSteps> (~line 195), only when the project has no cover image; when a cover exists the cover is the hero and the illustration is left out.",
+      "placement": "After <WizardSteps>, in the cover's hero slot: the slate shows only while the project has no cover, and a chosen cover replaces it at once.",
       "align": "start",
       "treatment": "include",
-      "status": "deferred-to-follow-up",
+      "status": "placed",
       "notes": "Decision 3 adds the optional cover on this step; once a cover is chosen, show the cover instead.",
-      "placementNote": "Deferred: another round-2 workstream is editing this file; placed in the W4b follow-up."
+      "placementNote": "No title on this step: the slate stands in for the cover hero and keeps the page's own gap, like the cover would."
     },
     {
       "route": "/projects/[id]/submitted",

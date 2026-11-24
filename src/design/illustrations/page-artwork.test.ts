@@ -86,7 +86,7 @@ describe('page inventory', () => {
     for (const page of inventory.pages) {
       expect(['start', 'center']).toContain(page.align);
       expect(['include', 'replace-existing-art', 'optional']).toContain(page.treatment);
-      expect(['placed', 'deferred-to-follow-up', 'skipped']).toContain(page.status);
+      expect(['placed', 'skipped']).toContain(page.status);
     }
   });
 
