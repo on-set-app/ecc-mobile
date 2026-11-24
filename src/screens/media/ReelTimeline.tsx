@@ -71,6 +71,9 @@ export function ReelTimeline({ player, fallbackDurationMs, ended, onScrubStart, 
   // Fraction under the finger while scrubbing; null otherwise.
   const [scrub, setScrub] = useState<number | null>(null);
   const lastSeekAt = useRef<number | null>(null);
+  // Last position under the finger: a cancelled touch (system gesture, app
+  // interruption) carries no usable locationX, so it ends here instead.
+  const lastFraction = useRef<number | null>(null);
 
   // Raw responder props rather than PanResponder.create: the handlers stay
   // plain event handlers, which the React Compiler knows never run during
@@ -79,6 +82,7 @@ export function ReelTimeline({ player, fallbackDurationMs, ended, onScrubStart, 
     scrubFraction(event.nativeEvent.locationX, trackWidth, isRtl);
   const seekLive = (event: GestureResponderEvent, force: boolean) => {
     const fraction = fractionOf(event);
+    lastFraction.current = fraction;
     setScrub(fraction);
     const now = event.nativeEvent.timestamp;
     if (force || shouldSeekDuringScrub(lastSeekAt.current, now)) {
@@ -86,12 +90,15 @@ export function ReelTimeline({ player, fallbackDurationMs, ended, onScrubStart, 
       seekReel(player, timeAtFraction(fraction, duration));
     }
   };
-  const finishScrub = (event: GestureResponderEvent) => {
-    const fraction = fractionOf(event);
+  const endScrubAt = (fraction: number) => {
     lastSeekAt.current = null;
+    lastFraction.current = null;
     setScrub(null);
     onScrubEnd(timeAtFraction(fraction, duration));
   };
+  const onRelease = (event: GestureResponderEvent) => endScrubAt(fractionOf(event));
+  const onTerminate = () =>
+    endScrubAt(lastFraction.current ?? progressFraction(currentTime, duration));
 
   const fraction = scrub ?? (ended ? 1 : progressFraction(currentTime, duration));
   const shownTime = scrub !== null ? timeAtFraction(scrub, duration) : currentTime;
@@ -119,10 +126,13 @@ export function ReelTimeline({ player, fallbackDurationMs, ended, onScrubStart, 
         onResponderGrant={(event) => {
           onScrubStart();
           seekLive(event, true);
+          // Block native responders for the scrub: without this a horizontal
+          // pager underneath (the gallery viewer) can take the drag.
+          return true;
         }}
         onResponderMove={(event) => seekLive(event, false)}
-        onResponderRelease={finishScrub}
-        onResponderTerminate={finishScrub}
+        onResponderRelease={onRelease}
+        onResponderTerminate={onTerminate}
         onLayout={(event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width)}
         accessible
         accessibilityRole="adjustable"

@@ -184,14 +184,16 @@ function ActiveReel({
     setReelMuted(player, muted);
   }, [player, muted]);
 
-  // expo-video pauses when the app goes to the background; show that as
-  // paused (play mark) rather than a frozen frame with no affordance.
+  // Leaving the app pauses the tape (expo-video does too; pausing here makes
+  // sure the play mark never sits over a video that kept playing).
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'background') setIntent('pause');
+      if (next !== 'background') return;
+      setIntent('pause');
+      player.pause();
     });
     return () => subscription.remove();
-  }, []);
+  }, [player]);
 
   const play = () => {
     setIntent('play');

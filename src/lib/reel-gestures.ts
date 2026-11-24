@@ -91,6 +91,16 @@ export function isVerticalDrag(dx: number, dy: number): boolean {
   return Math.abs(dy) >= REEL_GESTURE.DRAG_SLOP && Math.abs(dy) > Math.abs(dx) * REEL_GESTURE.DIRECTION_RATIO;
 }
 
+/**
+ * Whether the viewer takes a drag. A viewer with nothing to page vertically
+ * (`dismissOnly`, e.g. the horizontal gallery pager) takes only the pull
+ * down to dismiss and leaves every other drag alone.
+ */
+export function claimsDrag(dx: number, dy: number, index: number, dismissOnly: boolean): boolean {
+  if (!isVerticalDrag(dx, dy)) return false;
+  return !dismissOnly || dragModeFor(dy, index) === REEL_DRAG_MODES.DISMISS;
+}
+
 /** What a drag does, decided by its first direction and the current item. */
 export function dragModeFor(dy: number, index: number): ReelDragMode {
   return dy > 0 && index === 0 ? REEL_DRAG_MODES.DISMISS : REEL_DRAG_MODES.PAGE;

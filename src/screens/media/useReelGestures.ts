@@ -7,10 +7,10 @@ import {
   REEL_GESTURE,
   REEL_RELEASE,
   beginDrag,
+  claimsDrag,
   dismissBackdropOpacity,
   dismissDragOffset,
   dragModeFor,
-  isVerticalDrag,
   pageDragOffset,
   releaseOutcome,
   trackDrag,
@@ -45,6 +45,11 @@ interface Options {
   readonly index: number;
   readonly pageHeight: number;
   readonly reduceMotion: boolean;
+  /**
+   * Only claim the pull down to dismiss: for a viewer whose pages do not
+   * move vertically (the horizontal gallery pager).
+   */
+  readonly dismissOnly?: boolean;
   readonly onIndexChange: (index: number) => void;
   readonly onDismiss: () => void;
 }
@@ -85,6 +90,7 @@ export function useReelGestures({
   index,
   pageHeight,
   reduceMotion,
+  dismissOnly = false,
   onIndexChange,
   onDismiss,
 }: Options): ReelGestures {
@@ -93,8 +99,18 @@ export function useReelGestures({
   const [stageOpacity] = useState(() => new Animated.Value(1));
   const track = useRef<DragTrack | null>(null);
   const mode = useRef<ReelDragMode>(REEL_DRAG_MODES.PAGE);
+  // True while this view owns a drag: a second finger must not re-seed it.
+  const dragging = useRef(false);
   // True while a settle or dismiss animation runs; new drags wait for it.
   const settling = useRef(false);
+  // The animation in flight, stopped if the viewer unmounts mid-way (Back,
+  // the host closing it) so no callback runs against a dead viewer.
+  const running = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    const inFlight = running;
+    return () => inFlight.current?.stop();
+  }, []);
 
   // Keep the stack on the current page when the page size is measured or
   // the index changes outside a drag.
@@ -116,21 +132,33 @@ export function useReelGestures({
     [dismissTranslateY, fadeEnd, pageHeight],
   );
 
-  const settleTo = (target: number) => {
+  /** Start an animation; `onFinished` runs only if it completes (not when stopped). */
+  const run = (animation: Animated.CompositeAnimation, onFinished: () => void) => {
+    running.current?.stop();
+    running.current = animation;
     settling.current = true;
-    Animated.timing(pagesTranslateY, {
-      toValue: -target * pageHeight,
-      duration: motion.duration.base,
-      easing: SETTLE_EASING,
-      useNativeDriver: true,
-    }).start(() => {
-      settling.current = false;
-      if (target !== index) onIndexChange(target);
+    animation.start(({ finished }) => {
+      if (running.current === animation) running.current = null;
+      if (finished) onFinished();
     });
   };
 
+  const settleTo = (target: number) => {
+    run(
+      Animated.timing(pagesTranslateY, {
+        toValue: -target * pageHeight,
+        duration: motion.duration.base,
+        easing: SETTLE_EASING,
+        useNativeDriver: true,
+      }),
+      () => {
+        settling.current = false;
+        if (target !== index) onIndexChange(target);
+      },
+    );
+  };
+
   const dismiss = () => {
-    settling.current = true;
     const fade = Animated.timing(stageOpacity, {
       toValue: 0,
       duration: motion.duration.fast,
@@ -147,24 +175,29 @@ export function useReelGestures({
           }),
           fade,
         ]);
-    animation.start(() => onDismiss());
+    // The host hides the viewer in onClose, which unmounts this stage; it
+    // stays settling (inert) until then.
+    run(animation, onDismiss);
   };
 
   const springHome = () => {
-    settling.current = true;
-    Animated.timing(dismissTranslateY, {
-      toValue: 0,
-      duration: reduceMotion ? motion.duration.fast : motion.duration.base,
-      easing: SETTLE_EASING,
-      useNativeDriver: true,
-    }).start(() => {
-      settling.current = false;
-    });
+    run(
+      Animated.timing(dismissTranslateY, {
+        toValue: 0,
+        duration: reduceMotion ? motion.duration.fast : motion.duration.base,
+        easing: SETTLE_EASING,
+        useNativeDriver: true,
+      }),
+      () => {
+        settling.current = false;
+      },
+    );
   };
 
   const finish = (event: GestureResponderEvent | null) => {
     const current = track.current;
     track.current = null;
+    dragging.current = false;
     if (!current) return;
     const final = event ? trackDrag(current, sampleOf(event)) : current;
     const outcome = event
@@ -187,22 +220,30 @@ export function useReelGestures({
 
   const responderProps: ResponderProps = {
     onStartShouldSetResponderCapture: (event) => {
-      // Note where the finger went down; never claim on touch start.
-      track.current = settling.current ? null : beginDrag(sampleOf(event));
+      // Note where the finger went down; never claim on touch start. A
+      // second finger during a drag must not move the origin.
+      if (!dragging.current) {
+        track.current = settling.current ? null : beginDrag(sampleOf(event));
+      }
       return false;
     },
     onMoveShouldSetResponder: (event) => {
       const start = track.current;
-      if (!start || !(pageHeight > 0)) return false;
+      if (!start || dragging.current || !(pageHeight > 0)) return false;
       const moved = trackDrag(start, sampleOf(event));
-      return isVerticalDrag(moved.dx, moved.dy);
+      return claimsDrag(moved.dx, moved.dy, index, dismissOnly);
     },
     onResponderGrant: (event) => {
       const start = track.current;
-      if (!start) return;
-      const moved = trackDrag(start, sampleOf(event));
-      track.current = moved;
-      mode.current = dragModeFor(moved.dy, index);
+      if (start) {
+        const moved = trackDrag(start, sampleOf(event));
+        track.current = moved;
+        mode.current = dragModeFor(moved.dy, index);
+        dragging.current = true;
+      }
+      // Returning true blocks native responders (a scroll view under the
+      // finger) for the rest of the drag, as PanResponder does by default.
+      return true;
     },
     onResponderMove: (event) => {
       const current = track.current;

@@ -3,6 +3,7 @@ import {
   REEL_GESTURE,
   REEL_RELEASE,
   beginDrag,
+  claimsDrag,
   dismissBackdropOpacity,
   trackDrag,
   dismissDragOffset,
@@ -62,6 +63,22 @@ describe('isVerticalDrag', () => {
   it('leaves a sideways or diagonal drag to the horizontal pager and the scrubber', () => {
     expect(isVerticalDrag(30, 12)).toBe(false);
     expect(isVerticalDrag(20, 20)).toBe(false);
+  });
+});
+
+describe('claimsDrag', () => {
+  it('claims any clearly vertical drag in a pager that pages', () => {
+    expect(claimsDrag(0, -30, 0, false)).toBe(true);
+    expect(claimsDrag(0, 30, 2, false)).toBe(true);
+  });
+
+  it('claims only the pull down to dismiss when there is nothing to page', () => {
+    expect(claimsDrag(0, 30, 0, true)).toBe(true);
+    expect(claimsDrag(0, -30, 0, true)).toBe(false);
+  });
+
+  it('never claims a sideways drag', () => {
+    expect(claimsDrag(40, 12, 0, true)).toBe(false);
   });
 });
 

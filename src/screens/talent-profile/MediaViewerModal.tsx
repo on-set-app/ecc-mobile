@@ -87,6 +87,7 @@ function MediaStage({ media, initialIndex, onClose }: Omit<Props, 'visible'>) {
     index: 0,
     pageHeight: size.height,
     reduceMotion,
+    dismissOnly: true,
     onIndexChange: () => {},
     onDismiss: onClose,
   });
