@@ -1059,6 +1059,15 @@
       "liveEditConfirmBody": "You changed the title, type, description or location. The whole call is hidden from talent until a moderator approves it again — usually within a few hours.",
       "liveEditConfirmCta": "Save and send to review"
     },
+    "leave": {
+      "discardTitle": "Discard this project?",
+      "discardBody": "What you've entered hasn't been saved yet.",
+      "discardCta": "Discard",
+      "leaveTitle": "Leave project setup?",
+      "leaveBody": "It's saved as a draft in Projects. You can finish it anytime.",
+      "leaveCta": "Leave",
+      "keepEditing": "Keep editing"
+    },
     "logistics": {
       "title": "When and where is the shoot?",
       "subtitle": "Set dates and place. You can save the draft without them, but shoot dates are needed before you submit for review.",

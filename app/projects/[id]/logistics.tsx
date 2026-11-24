@@ -35,6 +35,7 @@ import {
   type ProjectLocationForm,
 } from '@/src/lib/project-location-form';
 import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
+import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -52,6 +53,7 @@ import {
   type PickedLocation,
 } from '@/src/screens/location/LocationPickerModal';
 import { LocationPreview } from '@/src/screens/location/LocationPreview';
+import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView } from '@/src/shared/dto/project';
@@ -67,7 +69,7 @@ import { ShootModes, type ShootMode } from '@/src/shared/enums';
 // before Save & continue (submit refuses a project without it). Under it the
 // optional map pin; the pin's reverse geocode fills the place and the shoot
 // address, which is no longer typed (see project-location-form.ts for the pin
-// vs sheet rule).
+// vs sheet rule). Leaving the wizard from here asks first (decision 9).
 //
 // Soft-warning UX: an out-of-order date pair shows a warning caption inline
 // during entry; the field borders only flip to error on submit (Zod fail).
@@ -129,6 +131,18 @@ function LogisticsScreen() {
   const hasLoadedRef = useRef(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  // Decision 9: Back from here leaves the wizard (step 1 replaced itself
+  // with this step). Delete is offered only for a never-published draft.
+  const loaded = load.status === 'ready' ? load.project : null;
+  // Save & continue pushes Roles on top, so this step is never removed by a
+  // save — nothing to lift.
+  useWizardLeaveGuard({
+    step: PROJECT_WIZARD_STEPS.LOGISTICS,
+    isEditing: isEditMode,
+    enabled: loaded !== null,
+    deletableProjectId:
+      loaded && loaded.status === 'DRAFT' && !firstPublishedAtOf(loaded) ? loaded.id : null,
+  });
 
   const refresh = useCallback(async () => {
     if (!id) return;

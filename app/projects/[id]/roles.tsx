@@ -24,8 +24,9 @@ import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
 import { closeRole, deleteRole } from '@/src/lib/role-client';
-import { isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
+import { firstPublishedAtOf, isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
+import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
@@ -60,6 +61,16 @@ function RolesScreen() {
   const [deleting, setDeleting] = useState(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  // Decision 9: Back to Dates & location or to the project page is silent;
+  // this asks only when the step is the wizard's way out. A live call's
+  // roles are opened from the project page, so they never ask.
+  const loaded = load.status === 'ready' ? load.project : null;
+  useWizardLeaveGuard({
+    step: PROJECT_WIZARD_STEPS.ROLES,
+    isEditing: loaded !== null && loaded.status !== 'DRAFT',
+    enabled: loaded !== null,
+    deletableProjectId: loaded && !firstPublishedAtOf(loaded) ? loaded.id : null,
+  });
 
   const refresh = useCallback(async () => {
     if (!id) return;

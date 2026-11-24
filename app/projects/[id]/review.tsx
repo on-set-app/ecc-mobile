@@ -28,10 +28,12 @@ import {
   submitRefusalBlocker,
 } from '@/src/lib/project-submit-check';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
+import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { ProjectCover, useProjectCover } from '@/src/screens/projects/ProjectCover';
+import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { VerifyBanner } from '@/src/screens/projects/VerifyBanner';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
@@ -84,6 +86,16 @@ function ReviewScreen() {
   const hasLoadedRef = useRef(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  // Decision 9: Back from here normally lands on Roles (silent); it asks
+  // only if this step is the wizard's way out (e.g. opened cold).
+  const loaded = load.status === 'ready' ? load.project : null;
+  const { allowLeave } = useWizardLeaveGuard({
+    step: PROJECT_WIZARD_STEPS.REVIEW,
+    isEditing: false,
+    enabled: loaded !== null,
+    deletableProjectId:
+      loaded && loaded.status === 'DRAFT' && !firstPublishedAtOf(loaded) ? loaded.id : null,
+  });
   // Before the loading early-return (hooks run unconditionally).
   const cover = useProjectCover(load.status === 'ready' ? load.project : null, (updated) =>
     setLoad({ status: 'ready', project: updated }),
@@ -127,7 +139,9 @@ function ReviewScreen() {
     try {
       await submitProject(id);
       // Production round 1 (decision 9): a success screen with a way home,
-      // instead of the project detail four wizard screens deep.
+      // instead of the project detail four wizard screens deep. Submitted
+      // is not "leaving the setup".
+      allowLeave();
       router.replace({ pathname: '/projects/[id]/submitted', params: { id } } as never);
     } catch (err) {
       const blocker = err instanceof ApiError ? submitRefusalBlocker(err) : null;
@@ -169,7 +183,7 @@ function ReviewScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [confirmSheet, id, load, refresh, router, submitting, t, toast]);
+  }, [allowLeave, confirmSheet, id, load, refresh, router, submitting, t, toast]);
 
   if (load.status !== 'ready') {
     return (

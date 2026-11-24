@@ -26,9 +26,11 @@ import {
 } from '@/src/lib/project-client';
 import { projectEditNeedsReview, type ProjectReviewedFields } from '@/src/lib/live-edit-review';
 import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
+import { hasUnsavedIdentityInput } from '@/src/lib/project-wizard-leave';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import { CreateProjectInput } from '@/src/shared/dto/project';
@@ -42,6 +44,9 @@ import { ProjectTypeValues, type ProjectType } from '@/src/shared/enums';
 // Production round 2 (decision 1): the location moved to step 2 (Dates &
 // location). This step asks only for the title, type and description, and a
 // new project is created without a place — submit asks for it later.
+//
+// Decision 9: leaving a new project with something typed asks "Discard this
+// project?" (useWizardLeaveGuard); the edit form never asks.
 //
 // New project — Sprint 1 = step 1 only (Identity). Saves a DRAFT and routes
 // the producer to /projects/[id] where they can continue editing or come
@@ -86,6 +91,11 @@ function NewProjectScreen() {
   const [approved, setApproved] = useState<ProjectReviewedFields | null>(null);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  const { allowLeave } = useWizardLeaveGuard({
+    step: PROJECT_WIZARD_STEPS.IDENTITY,
+    isEditing: editingId !== null,
+    hasUnsavedInput: hasUnsavedIdentityInput(form),
+  });
 
   useEffect(() => {
     if (!editingId) return;
@@ -187,6 +197,8 @@ function NewProjectScreen() {
       const created = await createProject(data);
       // Step 1 → Step 2 (Logistics). The detail view ([id]/index.tsx) is no
       // longer the wizard exit; it's the read view + DRAFT re-entry hub.
+      // Saved: the replace is not a "discard".
+      allowLeave();
       router.replace({ pathname: '/projects/[id]/logistics', params: { id: created.id } } as never);
     } catch (err) {
       // The one refusal worth naming: the call moved into moderation (or was
@@ -204,7 +216,8 @@ function NewProjectScreen() {
     }
   };
 
-  // Cancel abandons the composer (step 1) or the edit; there is no Back here.
+  // Cancel abandons the composer (step 1) or the edit; there is no Back
+  // here. The leave guard asks first when typed input would be lost.
   const onCancel = () =>
     safeBack(router, editingId ? `/projects/${editingId}` : '/(tabs)/projects');
 
