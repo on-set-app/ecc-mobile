@@ -6,6 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Chip, SearchField, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
+import { normalizeSkillPicks, rememberUnlistedPicks } from '@/src/lib/skill-picks';
 import {
   offeredSkillValues,
   searchSkills,
@@ -91,32 +92,28 @@ export function SkillsAccordion({
   const hits = useMemo(() => searchSkills(query, groups), [query, groups]);
   const searching = query.trim().length > 0;
 
+  // Levels made valid for each skill's current scale: an admin can change a
+  // section's scale, so a stored level may no longer be on it. The chips show
+  // the normalized level and every edit emits normalized picks; the hosts
+  // normalize again on save (the accordion may never have been opened).
+  const picks = useMemo(() => normalizeSkillPicks(value, index), [value, index]);
+
   const pickedBySkill = useMemo(() => {
     const map = new Map<string, SkillPick>();
-    for (const pick of value) map.set(pick.skill, pick);
+    for (const pick of picks) map.set(pick.skill, pick);
     return map;
-  }, [value]);
+  }, [picks]);
 
-  // Unlisted picks seen on this screen, with the pick as first seen (so a
-  // re-tick restores its level). Grows during render when a new one shows
-  // up — the funnel hydrates its picks after mount, and a taxonomy refresh
-  // can archive a picked skill while the screen is open.
+  // Unlisted picks seen on this screen, each holding the pick as last chosen
+  // (so a re-tick restores its latest level). Grows during render when a new
+  // one shows up — the funnel hydrates its picks after mount, and a taxonomy
+  // refresh can archive a picked skill while the screen is open.
   const [unlistedSeen, setUnlistedSeen] = useState<readonly SkillPick[]>([]);
   const unlistedNow = [
-    ...new Set(value.map((pick) => pick.skill).filter((skill) => !offered.has(skill))),
+    ...new Set(picks.map((pick) => pick.skill).filter((skill) => !offered.has(skill))),
   ];
-  const newlyUnlisted = unlistedNow.filter(
-    (skill) => !unlistedSeen.some((seen) => seen.skill === skill),
-  );
-  if (newlyUnlisted.length > 0) {
-    setUnlistedSeen((prev) => [
-      ...prev,
-      ...newlyUnlisted.flatMap((skill) => {
-        const pick = pickedBySkill.get(skill);
-        return pick && !prev.some((seen) => seen.skill === skill) ? [pick] : [];
-      }),
-    ]);
-  }
+  const nextSeen = rememberUnlistedPicks(unlistedSeen, unlistedNow, picks);
+  if (nextSeen !== unlistedSeen) setUnlistedSeen(nextSeen);
 
   const toggleGroup = (id: string) => {
     setExpanded((prev) => {
@@ -135,15 +132,15 @@ export function SkillsAccordion({
     // Q2.11 (T-01): the gate used to return in silence, so the 41st through
     // 45th taps did nothing at all and the counter just sat at 40 — the
     // checkbox looked broken. Say the cap out loud instead.
-    if (value.length >= TALENT_SKILLS_DETAILED_MAX) {
+    if (picks.length >= TALENT_SKILLS_DETAILED_MAX) {
       toast.showWarning(t('funnel.skills.capReached', { max: TALENT_SKILLS_DETAILED_MAX }));
       return;
     }
-    onChange([...value, pick]);
+    onChange(normalizeSkillPicks([...picks, pick], index));
   };
 
   const removePick = (skillValue: string) => {
-    onChange(value.filter((pick) => pick.skill !== skillValue));
+    onChange(picks.filter((pick) => pick.skill !== skillValue));
     if (warnOpenFor === skillValue) setWarnOpenFor(null);
   };
 
@@ -163,7 +160,7 @@ export function SkillsAccordion({
   };
 
   const setLevel = (skillValue: string, level: string) => {
-    onChange(value.map((pick) => (pick.skill === skillValue ? { ...pick, level } : pick)));
+    onChange(picks.map((pick) => (pick.skill === skillValue ? { ...pick, level } : pick)));
   };
 
   // A refresh that un-archives a seen pick puts it back in its group; it
@@ -383,7 +380,7 @@ export function SkillsAccordion({
             {t('funnel.skills.selected')}
           </Text>
           <Text variant="footnote" tone="secondary" tabular accessibilityLiveRegion="polite">
-            {t('funnel.skills.count', { count: value.length })}
+            {t('funnel.skills.count', { count: picks.length })}
           </Text>
         </View>
       ) : null}

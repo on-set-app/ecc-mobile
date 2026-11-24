@@ -37,7 +37,9 @@ import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { numericInput } from '@/src/lib/numeric-input';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { normalizeSkillPicks } from '@/src/lib/skill-picks';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
+import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
@@ -160,6 +162,8 @@ function ProfileEditScreen() {
   // `?section=gallery` (freshness banner / reminders deep-link) auto-expands
   // the Gallery card on mount.
   const { section } = useLocalSearchParams<{ section?: string }>();
+  // Skill levels are checked against the live taxonomy before saving.
+  const { index: skillIndex } = useSkillTaxonomy();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -236,8 +240,10 @@ function ProfileEditScreen() {
       openToTravel: form.openToTravel,
       categories: form.categories,
       // Legacy `skills` intentionally omitted — the server mirrors it from
-      // skillsDetailed on every write.
-      skillsDetailed: form.skillsDetailed,
+      // skillsDetailed on every write. Levels are made valid for each
+      // skill's current scale (an admin may have changed it) so the server
+      // never rejects a level the talent cannot see.
+      skillsDetailed: normalizeSkillPicks(form.skillsDetailed, skillIndex),
       dialects: form.dialects,
       ...(isEgyptGovernorate(form.governorate) ? { governorate: form.governorate } : {}),
       weightKg: Number.isFinite(weight) ? weight : undefined,
@@ -248,7 +254,7 @@ function ProfileEditScreen() {
       socialLinks: toSocialLinks(form.socialRaw),
     };
     return UpdateTalentProfileInput.safeParse(raw);
-  }, [form]);
+  }, [form, skillIndex]);
 
   const onSave = async () => {
     if (saving) return;
