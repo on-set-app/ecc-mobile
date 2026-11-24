@@ -39,7 +39,7 @@ export function isTypedPhotoSlot(value: string | null): value is TypedPhotoSlot 
 export const SLOT_LABELS: Record<TypedPhotoSlot, { key: string; defaultValue: string }> = {
   HEADSHOT: { key: 'profile.gallery.slot.HEADSHOT', defaultValue: 'Headshot' },
   FULL_BODY: { key: 'profile.gallery.slot.FULL_BODY', defaultValue: 'Full body' },
-  PROFILE: { key: 'profile.gallery.slot.PROFILE', defaultValue: 'Profile' },
+  PROFILE: { key: 'profile.gallery.slot.PROFILE', defaultValue: 'Side profile' },
   THREE_QUARTER: { key: 'profile.gallery.slot.THREE_QUARTER', defaultValue: '3/4 length' },
   DIGITALS: { key: 'profile.gallery.slot.DIGITALS', defaultValue: 'Digitals' },
 };

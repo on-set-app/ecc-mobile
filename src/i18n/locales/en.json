@@ -305,7 +305,7 @@
       "sub": "A clear headshot doubles the chance a producer opens your profile.",
       "headshot": "Headshot",
       "fullBody": "Full body",
-      "profile": "Profile",
+      "profile": "Side profile",
       "note": "Plain background, daylight, no filters. Photos are yours — you can delete them any time.",
       "capturedQ": "When was this photo taken?",
       "capturedHelp": "Not the upload date — when the photo was actually taken"
@@ -589,7 +589,7 @@
       "slot": {
         "HEADSHOT": "Headshot",
         "FULL_BODY": "Full body",
-        "PROFILE": "Profile",
+        "PROFILE": "Side profile",
         "THREE_QUARTER": "3/4 length",
         "DIGITALS": "Digitals"
       },
@@ -1881,7 +1881,7 @@
     "empty": "No notifications yet",
     "emptyHint": "Updates on your applications and bookings will show up here.",
     "unreadSubtitle": "{{count}} unread",
-    "markAllRead": "Read all",
+    "markAllRead": "Mark all read",
     "bellA11y": "Notifications",
     "bellA11yUnread": "Notifications, unread",
     "unreadA11y": "Unread",
@@ -1992,7 +1992,7 @@
     },
     "locked": {
       "title": "Talent search opens after your first project",
-      "body": "Publish a casting call and our team approves it. Once your first project is live, you can browse talent directly.",
+      "body": "Submit a casting call for our team to review. Once your first project is approved and live, you can browse talent directly.",
       "cta": "Create a project"
     },
     "errors": {
