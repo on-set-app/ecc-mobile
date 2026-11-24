@@ -3,7 +3,8 @@
 // -----------------------------------------------------------------------------
 // Decision (QA 2026-11-02): any content change to a live project goes back to
 // moderation — title, description, type, cover, city/governorate, adding a
-// role, and a role's pay, gender or age. (Cover swaps are warned about on
+// role, and a role's pay, gender, age, or (production round 2, decision 14)
+// height / weight range. (Cover swaps are warned about on
 // the cover card itself.) While it is in review the whole call is hidden from
 // talent, so the producer is warned BEFORE saving, not told afterwards.
 //
@@ -45,7 +46,15 @@ export interface RoleReviewedFields {
   readonly ageMax: number | null;
   readonly payStatus: string;
   readonly payAmountEgp: number | null;
+  // Decision 14 — optional so a form that does not edit them yet compares
+  // them as unchanged; undefined and null both mean "open".
+  readonly heightMinCm?: number | null;
+  readonly heightMaxCm?: number | null;
+  readonly weightMinKg?: number | null;
+  readonly weightMaxKg?: number | null;
 }
+
+const LOOK_FIELDS = ['heightMinCm', 'heightMaxCm', 'weightMinKg', 'weightMaxKg'] as const;
 
 /** `before` is null when the role is new — adding a role is reviewed too. */
 export function roleEditNeedsReview(
@@ -61,6 +70,7 @@ export function roleEditNeedsReview(
     before.ageMin !== after.ageMin ||
     before.ageMax !== after.ageMax ||
     before.payStatus !== after.payStatus ||
-    paid(before) !== paid(after)
+    paid(before) !== paid(after) ||
+    LOOK_FIELDS.some((field) => (before[field] ?? null) !== (after[field] ?? null))
   );
 }

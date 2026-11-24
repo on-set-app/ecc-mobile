@@ -70,3 +70,18 @@ describe('roleEditNeedsReview', () => {
     expect(roleEditNeedsReview(unpaid, { ...unpaid, payAmountEgp: null })).toBe(false);
   });
 });
+
+describe('roleEditNeedsReview — look ranges (decision 14)', () => {
+  it('sends a live role back to review when a height or weight bound moves', () => {
+    expect(roleEditNeedsReview(role, { ...role, heightMinCm: 175 })).toBe(true);
+    expect(
+      roleEditNeedsReview({ ...role, weightMaxKg: 80 }, { ...role, weightMaxKg: null }),
+    ).toBe(true);
+  });
+
+  it('treats an absent range and a null one as the same open range', () => {
+    expect(
+      roleEditNeedsReview({ ...role, heightMinCm: null }, { ...role, heightMinCm: undefined }),
+    ).toBe(false);
+  });
+});
