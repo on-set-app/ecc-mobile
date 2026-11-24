@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { inputTextAlign } from '../../i18n/direction';
+import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { fontFamilyFor, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
@@ -40,6 +42,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
 ) {
   const { i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const direction = useLayoutDirection();
   const [focused, setFocused] = useState(false);
 
   // QA 2026-11-02: a multiline field kept the single-line box (fixed 52 pt,
@@ -128,6 +131,10 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
               fontSize: typography.scale.callout.size,
               lineHeight: typography.scale.callout.lineHeight,
               color: theme.text.primary,
+              // A TextInput aligns physically, and unset it follows the
+              // device language on iOS — pin it to the app's start side.
+              // Callers can still override (e.g. an email field).
+              textAlign: inputTextAlign(direction),
               paddingVertical: 0,
               ...(multiline ? { minHeight: MULTILINE_MIN_HEIGHT } : null),
               ...(Platform.OS === 'android'

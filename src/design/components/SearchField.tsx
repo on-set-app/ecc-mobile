@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 
+import { inputTextAlign } from '../../i18n/direction';
+import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
 
@@ -36,6 +38,7 @@ export function SearchField({
   const { i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  const direction = useLayoutDirection();
 
   return (
     <View
@@ -74,9 +77,9 @@ export function SearchField({
           fontSize: typography.scale.callout.size,
           color: theme.text.primary,
           paddingVertical: 0,
-          // Native swaps left/right under RTL by itself; react-native-web
-          // does not, so the web build gets the physical start side.
-          ...(Platform.OS === 'web' ? { textAlign: lang === 'en' ? ('left' as const) : ('right' as const) } : null),
+          // A TextInput aligns physically on every platform (and unset it
+          // follows the device language on iOS): pin it to the start side.
+          textAlign: inputTextAlign(direction),
           ...(Platform.OS === 'android' ? ({ includeFontPadding: false } as object) : null),
           ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
         }}

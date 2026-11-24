@@ -50,6 +50,7 @@ import { Calendar, LocaleConfig, type DateData } from 'react-native-calendars';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 
+import { useIsRtl } from '../../i18n/layout-direction-context';
 import { useTheme } from '../theme';
 import { MIN_TOUCH_TARGET, radius, size, space, typography } from '../tokens';
 import { HeaderTextButton } from './HeaderTextButton';
@@ -620,6 +621,44 @@ export function MonthYearOverlay({
 }
 
 // =============================================================================
+// CalendarArrow — the month stepper arrows of react-native-calendars.
+// -----------------------------------------------------------------------------
+// The library mirrors its own arrow images only when I18nManager.isRTL, which
+// now stays false (direction is driven from JS). Its header row follows the
+// layout direction, so 'left' — previous month — sits on the start edge and
+// points toward it: "<" in English, ">" in Arabic.
+// =============================================================================
+const CALENDAR_ARROW_WIDTH = 10;
+const CALENDAR_ARROW_HEIGHT = 18;
+
+export function CalendarArrow({ side }: { side: 'left' | 'right' }) {
+  const theme = useTheme();
+  const isRtl = useIsRtl();
+  const pointsLeft = (side === 'left') !== isRtl;
+  return (
+    <Svg
+      width={CALENDAR_ARROW_WIDTH}
+      height={CALENDAR_ARROW_HEIGHT}
+      viewBox={`0 0 ${CALENDAR_ARROW_WIDTH} ${CALENDAR_ARROW_HEIGHT}`}
+    >
+      <Path
+        d={pointsLeft ? 'M9 1L1 9l8 8' : 'M1 1l8 8-8 8'}
+        stroke={theme.text.primary}
+        strokeWidth={2}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** `renderArrow` for every react-native-calendars Calendar in the app. */
+export function renderCalendarArrow(side: 'left' | 'right') {
+  return <CalendarArrow side={side} />;
+}
+
+// =============================================================================
 // JumpHeaderTitle — tappable month title that opens the MonthYearOverlay.
 // Used as `customHeaderTitle` on react-native-calendars' Calendar.
 // =============================================================================
@@ -784,6 +823,7 @@ export function DateField({
             minDate={minDate ? dateToYmd(minDate) : undefined}
             theme={calendarTheme}
             firstDay={6 /* Saturday — Egyptian week start */}
+            renderArrow={renderCalendarArrow}
             customHeaderTitle={
               <JumpHeaderTitle
                 ymd={current}
@@ -964,6 +1004,7 @@ export function DateRangeField({
               minDate={minDate ? dateToYmd(minDate) : undefined}
               theme={calendarTheme}
               firstDay={6 /* Saturday — Egyptian week start */}
+              renderArrow={renderCalendarArrow}
               customHeaderTitle={
                 <JumpHeaderTitle
                   ymd={current}

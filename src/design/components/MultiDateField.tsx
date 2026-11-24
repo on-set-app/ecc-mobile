@@ -21,6 +21,7 @@ import { space } from '../tokens';
 import {
   JumpHeaderTitle,
   MonthYearOverlay,
+  renderCalendarArrow,
   Sheet,
   Trigger,
   dateToYmd,
@@ -173,6 +174,7 @@ export function MultiDateField({
               maxDate={maxDate ? dateToYmd(maxDate) : undefined}
               theme={calendarTheme}
               firstDay={6 /* Saturday — Egyptian week start */}
+              renderArrow={renderCalendarArrow}
               customHeaderTitle={
                 <JumpHeaderTitle ymd={current} lang={lang} onPress={() => setJumperOpen(true)} />
               }
