@@ -7,6 +7,7 @@ import type { TapeRequestView } from '../shared/dto/tape-request';
 import type { ApplicationStatus } from '../shared/enums';
 
 import { applicantRoleHint, type AgeFit } from './applicant-role-context';
+import { rangeFit, type RangeFit } from './role-look';
 
 // =============================================================================
 // Applicant compare (ON-SET 2, R-13) — the pure half of the Compare screen.
@@ -79,19 +80,31 @@ export interface HitCount {
 export interface CompareRequirements {
   readonly ageMin: number | null;
   readonly ageMax: number | null;
+  // Production round 2 (decision 14): the optional look ranges.
+  readonly heightMinCm: number | null;
+  readonly heightMaxCm: number | null;
+  readonly weightMinKg: number | null;
+  readonly weightMaxKg: number | null;
   /** The project's governorate: where the shoot is. */
   readonly governorate: string | null;
   readonly dialects: readonly string[];
   readonly requiredSkillCount: number;
 }
 
+/** The role fields the table reads its look rows from. */
+type RoleLookFields = 'heightMinCm' | 'heightMaxCm' | 'weightMinKg' | 'weightMaxKg';
+
 export function compareRequirements(
-  role: Pick<RoleView, 'ageMin' | 'ageMax' | 'dialects' | 'requiredSkills'>,
+  role: Pick<RoleView, 'ageMin' | 'ageMax' | 'dialects' | 'requiredSkills' | RoleLookFields>,
   projectGovernorate: string | null,
 ): CompareRequirements {
   return {
     ageMin: role.ageMin,
     ageMax: role.ageMax,
+    heightMinCm: role.heightMinCm,
+    heightMaxCm: role.heightMaxCm,
+    weightMinKg: role.weightMinKg,
+    weightMaxKg: role.weightMaxKg,
     governorate: projectGovernorate || null,
     dialects: role.dialects,
     requiredSkillCount: role.requiredSkills.length,
@@ -109,6 +122,10 @@ export interface CompareColumn {
   readonly age: number | null;
   readonly ageFit: AgeFit;
   readonly heightCm: number | null;
+  /** Null when the role sets no height range; `missing` when none is given. */
+  readonly heightFit: RangeFit | null;
+  readonly weightKg: number | null;
+  readonly weightFit: RangeFit | null;
   readonly governorate: string | null;
   /** Null when the role names no dialects (nothing to count against). */
   readonly dialectHits: HitCount | null;
@@ -123,22 +140,24 @@ export interface CompareColumn {
 
 export interface CompareSource {
   readonly app: ApplicationView;
-  /** The public comp card (height, dialects, languages); null if unavailable. */
+  /** The public comp card (height, weight, dialects, languages); null if unavailable. */
   readonly profile: Pick<
     TalentPublicView,
-    'heightCm' | 'dialects' | 'languages' | 'governorate'
+    'heightCm' | 'weightKg' | 'dialects' | 'languages' | 'governorate'
   > | null;
   readonly tapeRequests: readonly Pick<TapeRequestView, 'status'>[] | null;
 }
 
 export function compareColumn(
   source: CompareSource,
-  role: Pick<RoleView, 'title' | 'gender' | 'ageMin' | 'ageMax' | 'dialects'>,
+  role: Pick<RoleView, 'title' | 'gender' | 'ageMin' | 'ageMax' | 'dialects' | RoleLookFields>,
   castingOpen: boolean,
 ): CompareColumn | null {
   const { app, profile, tapeRequests } = source;
   const talent = app.talent;
   if (!talent) return null;
+  const heightCm = profile?.heightCm ?? null;
+  const weightKg = profile?.weightKg ?? null;
   const dialects = profile?.dialects ?? [];
   const roleDialects = new Set<string>(role.dialects);
   return {
@@ -150,7 +169,10 @@ export function compareColumn(
     status: app.status,
     age: talent.ageYears,
     ageFit: applicantRoleHint(talent, role).ageFit,
-    heightCm: profile?.heightCm ?? null,
+    heightCm,
+    heightFit: rangeFit(heightCm, role.heightMinCm, role.heightMaxCm),
+    weightKg,
+    weightFit: rangeFit(weightKg, role.weightMinKg, role.weightMaxKg),
     governorate: talent.governorate || profile?.governorate || null,
     dialectHits:
       roleDialects.size > 0
