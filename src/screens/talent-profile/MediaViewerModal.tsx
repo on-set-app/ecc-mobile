@@ -1,37 +1,42 @@
 import { Image } from 'expo-image';
-import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Animated,
   FlatList,
   Modal,
-  Pressable,
+  StyleSheet,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
   type ListViewToken,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/src/design/components';
-import { color, MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { color, space } from '@/src/design/tokens';
+import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
+import { MediaChromeButton } from '@/src/screens/media/MediaChromeButton';
+import { CloseGlyph } from '@/src/screens/media/ReelGlyphs';
+import { ReelVideo } from '@/src/screens/media/ReelVideo';
+import { useReelGestures } from '@/src/screens/media/useReelGestures';
 import type { MediaAssetView } from '@/src/shared/dto/media';
-
-import { PlayGlyph } from './MediaGallery';
 
 // =============================================================================
 // MediaViewerModal — full-screen dark pager over the gallery.
 // -----------------------------------------------------------------------------
-// Horizontal paging FlatList: photos contain-fit, videos play via
-// expo-video with native controls. The expo-video player is only
-// instantiated for the ACTIVE page (inactive pages render the poster) so
-// swiping through a 15-item gallery never holds more than one Android
-// codec. Swiping away from a video unmounts its player → playback stops.
+// Horizontal paging FlatList: photos contain-fit; videos are ReelVideo pages
+// (full-bleed, custom reel controls, no native controls), the same player
+// the vertical ReelViewer uses for self-tapes and the showreel. ReelVideo
+// only creates an expo-video player for the ACTIVE page (inactive pages show
+// the poster), so swiping through a 15-item gallery never holds more than
+// one Android codec, and swiping away from a video stops it.
 //
-// `activeIndex` MUST resync to `initialIndex` on every open: only the
-// <Modal> subtree unmounts on close, this component stays mounted, so a
-// stale index from the previous session would gate the player onto the
-// wrong page (Showreel opens at a non-zero index) and desync the counter.
+// Close: the button at the top leading edge, swipe down (a fade under Reduce
+// Motion), Android Back, or the VoiceOver escape gesture. The stage is a
+// child of the Modal, so every open starts fresh at `initialIndex`.
 // =============================================================================
 
 interface Props {
@@ -44,32 +49,55 @@ interface Props {
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 60 } as const;
 
 export function MediaViewerModal({ media, initialIndex, visible, onClose }: Props) {
+  // A transparent modal with nothing in it would swallow every touch.
+  const open = visible && media.length > 0;
+  return (
+    <Modal
+      visible={open}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+      supportedOrientations={['portrait']}
+      onRequestClose={onClose}
+    >
+      {open ? <MediaStage media={media} initialIndex={initialIndex} onClose={onClose} /> : null}
+    </Modal>
+  );
+}
+
+function MediaStage({ media, initialIndex, onClose }: Omit<Props, 'visible'>) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const lastIndex = Math.max(media.length - 1, 0);
-  const startIndex = Math.min(Math.max(initialIndex, 0), lastIndex);
+  const window = useWindowDimensions();
+  // The Modal is its own native root: set the direction explicitly.
+  const direction = useLayoutDirection();
+  const reduceMotion = useReducedMotion();
+  const [size, setSize] = useState({ width: window.width, height: window.height });
+  const startIndex = Math.min(Math.max(initialIndex, 0), media.length - 1);
   const [activeIndex, setActiveIndex] = useState(startIndex);
+  const [muted, setMuted] = useState(false);
+  // While the video timeline is dragged, the pager must not page.
+  const [scrubbing, setScrubbing] = useState(false);
   const listRef = useRef<FlatList<MediaAssetView>>(null);
 
-  // Every open starts at `initialIndex` — both the gate state and the
-  // pager position. Without this, reopening at a different index kept the
-  // previous session's page active (poster instead of player, wrong "n/N").
-  const [openedAt, setOpenedAt] = useState<number | null>(visible ? startIndex : null);
-  const openKey = visible ? startIndex : null;
-  if (openKey !== openedAt) {
-    setOpenedAt(openKey);
-    if (openKey !== null) setActiveIndex(openKey);
-  }
-  useEffect(() => {
-    if (!visible) return;
-    // The list remounts with `initialScrollIndex`, but scroll explicitly so
-    // an already-mounted list (Fast Refresh, platform quirks) also corrects.
-    listRef.current?.scrollToIndex({ index: startIndex, animated: false });
-  }, [visible, startIndex]);
+  // Swipe down to dismiss; there is no vertical paging here (count 1).
+  const gestures = useReelGestures({
+    count: 1,
+    index: 0,
+    pageHeight: size.height,
+    reduceMotion,
+    onIndexChange: () => {},
+    onDismiss: onClose,
+  });
 
-  // Track the visible page to gate video-player creation. Kept in a ref
-  // callback (FlatList requires a stable identity).
+  const onLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    if (width !== size.width || height !== size.height) setSize({ width, height });
+  };
+
+  // Track the visible page to gate video-player creation. FlatList requires
+  // a stable identity for this callback.
   const [onViewableItemsChanged] = useState(
     () =>
       ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
@@ -78,23 +106,27 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
       },
   );
 
+  const { width, height } = size;
   const renderItem = useCallback(
     ({ item, index }: { item: MediaAssetView; index: number }) => (
       <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
         {item.kind === 'VIDEO' ? (
-          index === activeIndex ? (
-            <ActiveVideo uri={item.url} width={width} height={height} />
-          ) : (
-            // Tappable: viewability can fail to report (a single-item list
-            // never scrolls), and a showreel stuck on its poster with no
+          <ReelVideo
+            uri={item.url}
+            posterUri={item.thumbUrl}
+            durationMs={item.durationMs}
+            width={width}
+            height={height}
+            active={index === activeIndex}
+            muted={muted}
+            onToggleMute={() => setMuted((value) => !value)}
+            // Tappable poster: viewability can fail to report (a single-item
+            // list never scrolls), and a video stuck on its poster with no
             // way to start it is a dead end.
-            <VideoPoster
-              item={item}
-              width={width}
-              height={height}
-              onPress={() => setActiveIndex(index)}
-            />
-          )
+            onActivate={() => setActiveIndex(index)}
+            onScrubbingChange={setScrubbing}
+            bottomInset={insets.bottom}
+          />
         ) : (
           <Image
             source={{ uri: item.url }}
@@ -106,22 +138,38 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
         )}
       </View>
     ),
-    [activeIndex, width, height],
+    [activeIndex, height, insets.bottom, muted, width],
   );
 
   return (
-    <Modal
-      visible={visible}
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={onClose}
+    <View
+      style={{ flex: 1, direction }}
+      onLayout={onLayout}
+      accessibilityViewIsModal
+      onAccessibilityEscape={onClose}
+      {...gestures.responderProps}
     >
-      <View style={{ flex: 1, backgroundColor: color.slateInk }}>
+      <StatusBar style="light" />
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: color.slateInk, opacity: gestures.backdropOpacity },
+        ]}
+      />
+      <Animated.View
+        style={{
+          flex: 1,
+          opacity: gestures.stageOpacity,
+          transform: [{ translateY: gestures.dismissTranslateY }],
+        }}
+      >
         <FlatList
           ref={listRef}
           data={media}
           horizontal
           pagingEnabled
+          scrollEnabled={!scrubbing}
           keyExtractor={(m) => m.id}
           renderItem={renderItem}
           initialScrollIndex={startIndex}
@@ -143,107 +191,30 @@ export function MediaViewerModal({ media, initialIndex, visible, onClose }: Prop
           viewabilityConfig={VIEWABILITY_CONFIG}
         />
 
-        {/* Top chrome: close + position indicator. */}
+        {/* Top chrome: close at the leading edge, position at the trailing. */}
         <View
+          pointerEvents="box-none"
           style={{
             position: 'absolute',
             top: insets.top + space[2],
-            start: space[4],
+            start: space[2],
             end: space[4],
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
           }}
         >
-          {/* 48 hit box around a 36 scrim disc (touch target, not hitSlop). */}
-          <Pressable
+          <MediaChromeButton
             onPress={onClose}
-            accessibilityRole="button"
             accessibilityLabel={t('profile.gallery.closeViewerA11y')}
-            style={{
-              width: MIN_TOUCH_TARGET,
-              height: MIN_TOUCH_TARGET,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
           >
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                backgroundColor: color.scrim.overlay,
-                borderWidth: 1,
-                borderColor: color.onMedia.faint,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M6 6 L18 18 M18 6 L6 18"
-                  stroke={color.onMedia.primary}
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                />
-              </Svg>
-            </View>
-          </Pressable>
+            <CloseGlyph size={16} />
+          </MediaChromeButton>
           <Text variant="label" compact tabular style={{ color: color.onMedia.secondary }}>
             {activeIndex + 1} / {media.length}
           </Text>
         </View>
-      </View>
-    </Modal>
-  );
-}
-
-/**
- * Only mounted for the active page — mounting creates the native player,
- * unmounting (swipe away / close) releases it and stops playback.
- */
-function ActiveVideo({ uri, width, height }: { uri: string; width: number; height: number }) {
-  const player = useVideoPlayer({ uri }, (p) => {
-    p.play();
-  });
-  return (
-    <VideoView
-      player={player}
-      style={{ width, height }}
-      contentFit="contain"
-      nativeControls
-      fullscreenOptions={{ enable: false }}
-    />
-  );
-}
-
-function VideoPoster({
-  item,
-  width,
-  height,
-  onPress,
-}: {
-  item: MediaAssetView;
-  width: number;
-  height: number;
-  onPress: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={t('profile.gallery.videoTileA11y', { defaultValue: 'Play video' })}
-      style={{ width, height, alignItems: 'center', justifyContent: 'center' }}
-    >
-      {item.thumbUrl ? (
-        <Image
-          source={{ uri: item.thumbUrl }}
-          style={{ width, height, position: 'absolute' }}
-          contentFit="contain"
-        />
-      ) : null}
-      <PlayGlyph size={56} />
-    </Pressable>
+      </Animated.View>
+    </View>
   );
 }
