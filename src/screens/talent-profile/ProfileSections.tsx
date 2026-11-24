@@ -6,6 +6,7 @@ import { ListGroup, ListRow, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { joinList } from '@/src/lib/date-format';
+import { sortDialects } from '@/src/lib/dialect-sections';
 import { languageLabel } from '@/src/shared/taxonomy/languages';
 
 import { displaySkill, skillLevelLabel } from './profile-lines';
@@ -66,7 +67,8 @@ export function ProfileSections({ profile }: { profile: TalentPublicView }) {
               kind="fact"
               title={t('profile.stats.dialects')}
               value={joinList(
-                profile.dialects.map((d) => t(`wizard.skills.dialects.${d}`)),
+                // Picker order (Egyptian, Arabic, Other), not tap order.
+                sortDialects(profile.dialects).map((d) => t(`wizard.skills.dialects.${d}`)),
                 lang,
               )}
             />

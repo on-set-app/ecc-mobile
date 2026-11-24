@@ -23,6 +23,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { isolate, numberRange } from '@/src/lib/bidi';
+import { lookSummaryParts } from '@/src/lib/role-look';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import { listClientLinks } from '@/src/lib/client-link-client';
 import { projectRowSubtitle } from '@/src/lib/client-links';
@@ -635,6 +636,8 @@ function RoleRow({
     t(`projects.role.categoryOptions.${role.category}`),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     formatAgeRange(role.ageMin, role.ageMax),
+    // Decision 14: the look, worded like the talent's role page.
+    ...lookSummaryParts(role, t),
     pay,
     role.closedAt ? t('projects.roles.close.closedLabel') : null,
   ]

@@ -6,7 +6,7 @@ import { ComponentProps } from 'react';
 import { type ColorValue, type StyleProp, type TextStyle } from 'react-native';
 
 type IconMapping = Record<string, ComponentProps<typeof MaterialIcons>['name']>;
-type IconSymbolName = keyof typeof MAPPING;
+export type IconSymbolName = keyof typeof MAPPING;
 
 /**
  * Add your SF Symbols to Material Icons mappings here.
@@ -39,6 +39,15 @@ const MAPPING = {
   'calendar': 'calendar-today',
   // ON-SET Phase 8: the talent Tapes tab.
   'video.fill': 'videocam',
+  // Production round 2: the skill groups (the taxonomy's emoji, as glyphs).
+  'theatermasks': 'theater-comedy',
+  'mic': 'mic',
+  'figure.dance': 'directions-run',
+  'soccerball': 'sports-soccer',
+  'music.note': 'music-note',
+  'car': 'directions-car',
+  'wrench.and.screwdriver': 'handyman',
+  'backpack': 'backpack',
 } satisfies IconMapping;
 
 /**

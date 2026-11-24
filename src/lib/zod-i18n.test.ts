@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { formatZodIssue, formatZodIssues } from './zod-i18n';
+import { formatZodIssue, formatZodIssues, localizeRefineMessage } from './zod-i18n';
 
 // =============================================================================
 // zod-i18n unit tests
@@ -153,6 +153,33 @@ describe('formatZodIssue', () => {
       message: 'ageMax must be on or after ageMin',
     } as unknown as z.ZodIssue;
     expect(formatZodIssue(ageIssue, t)).toBe('AGE_MAX_AFTER_MIN');
+  });
+
+  it('rewrites the role height and weight order refines (decision 14)', () => {
+    const t = makeT({
+      'validation.heightMaxCm.afterMin': 'HEIGHT_MAX_AFTER_MIN',
+      'validation.weightMaxKg.afterMin': 'WEIGHT_MAX_AFTER_MIN',
+    });
+    const heightIssue = {
+      code: 'custom',
+      path: ['heightMaxCm'],
+      message: 'heightMaxCm must be on or after heightMinCm',
+    } as unknown as z.ZodIssue;
+    const weightIssue = {
+      code: 'custom',
+      path: ['weightMaxKg'],
+      message: 'weightMaxKg must be on or after weightMinKg',
+    } as unknown as z.ZodIssue;
+    expect(formatZodIssue(heightIssue, t)).toBe('HEIGHT_MAX_AFTER_MIN');
+    expect(formatZodIssue(weightIssue, t)).toBe('WEIGHT_MAX_AFTER_MIN');
+  });
+
+  it('localizes a known refine sentence the server sends as plain text (409)', () => {
+    const t = makeT({ 'validation.heightMaxCm.afterMin': 'HEIGHT_MAX_AFTER_MIN' });
+    expect(localizeRefineMessage('heightMaxCm must be on or after heightMinCm', t)).toBe(
+      'HEIGHT_MAX_AFTER_MIN',
+    );
+    expect(localizeRefineMessage('Something else entirely', t)).toBeNull();
   });
 
   it('maps an enum mismatch (invalid_value) to invalidChoice, never the raw option list', () => {

@@ -68,3 +68,22 @@ export function isRoleAgeBelowAdult(err: {
     return params?.[ISSUE_APP_CODE_PARAM] === ROLE_ERROR_CODES.AgeBelowAdult;
   });
 }
+
+/** Each role range as [min, max] field names; the server reports an inverted pair on max. */
+const ROLE_RANGE_PAIRS = [
+  ['ageMin', 'ageMax'],
+  ['heightMinCm', 'heightMaxCm'],
+  ['weightMinKg', 'weightMaxKg'],
+] as const;
+
+export type RoleRangeMaxField = (typeof ROLE_RANGE_PAIRS)[number][1];
+
+/**
+ * Which range a merged-row 409 ("heightMaxCm must be on or after
+ * heightMinCm") is about, so the form can mark that box. Null otherwise.
+ */
+export function roleRangeConflictField(message: string | undefined): RoleRangeMaxField | null {
+  if (!message) return null;
+  const pair = ROLE_RANGE_PAIRS.find(([min, max]) => message.includes(max) && message.includes(min));
+  return pair ? pair[1] : null;
+}

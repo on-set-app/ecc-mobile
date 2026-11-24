@@ -54,6 +54,7 @@ import {
 } from '@/src/lib/applicant-role-context';
 import { issueBooking } from '@/src/lib/booking-client';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
+import { isOutsideRange, rangeFit } from '@/src/lib/role-look';
 import { getProject, listOwnProjects } from '@/src/lib/project-client';
 import type { OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { PagerChevron, VerifiedCheck } from '@/src/screens/casting/CastingBits';
@@ -152,6 +153,14 @@ function ProducerApplicationDetailScreen() {
   // The talent's public gallery, used to turn selectedMediaIds into files
   // until the application payload carries its own signed attachments.
   const [gallery, setGallery] = useState<MediaAssetView[] | null>(null);
+  // Decision 14: the talent's height and weight from the same comp-card read,
+  // tagged with whose they are so the pager never marks the next applicant
+  // with the previous one's numbers.
+  const [talentLook, setTalentLook] = useState<{
+    talentId: string;
+    heightCm: number | null;
+    weightKg: number | null;
+  } | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const confirmSheet = useConfirmSheet();
   // R-16: the producer's private-note count, kept apart from `load` because
@@ -165,6 +174,18 @@ function ProducerApplicationDetailScreen() {
     load.status === 'ready' &&
     load.app.selectedMediaIds.length > 0 &&
     attachmentsOf(load.app) === null;
+  // The role asks for a height or weight range: the comp card says whether
+  // this applicant sits inside it (the application preview carries neither).
+  const contextRole = context?.role ?? null;
+  const roleHasLook =
+    contextRole !== null &&
+    [
+      contextRole.heightMinCm,
+      contextRole.heightMaxCm,
+      contextRole.weightMinKg,
+      contextRole.weightMaxKg,
+    ].some((bound) => bound !== null);
+  const needsProfile = needsGallery || roleHasLook;
 
   // Back from a deep link (push, shared link) has no history. The talent
   // Applications tab is not a producer's, and landed them on Me; go to the
@@ -200,19 +221,22 @@ function ProducerApplicationDetailScreen() {
   }, [roleId]);
 
   useEffect(() => {
-    if (!talentId || !needsGallery) return;
+    if (!talentId || !needsProfile) return;
     let cancelled = false;
     void getTalentPublicProfile(talentId)
       .then((profile) => {
-        if (!cancelled) setGallery(profile.media);
+        if (cancelled) return;
+        setGallery(profile.media);
+        setTalentLook({ talentId, heightCm: profile.heightCm, weightKg: profile.weightKg });
       })
       .catch(() => {
+        // The look marking is an enhancement; the gallery falls back to none.
         if (!cancelled) setGallery([]);
       });
     return () => {
       cancelled = true;
     };
-  }, [talentId, needsGallery]);
+  }, [talentId, needsProfile]);
 
   /**
    * Move to the next/previous applicant.
@@ -563,6 +587,17 @@ function ProducerApplicationDetailScreen() {
     .filter(Boolean)
     .join(' · ');
   const outsideAge = roleHint?.ageFit === 'below' || roleHint?.ageFit === 'above';
+  // Same advisory as age, for the look ranges: only an outside value is
+  // named; a missing one is a gap in the comp card, not a mismatch.
+  const look = talentLook?.talentId === talent.id ? talentLook : null;
+  const outsideHeight =
+    look !== null &&
+    context !== null &&
+    isOutsideRange(rangeFit(look.heightCm, context.role.heightMinCm, context.role.heightMaxCm));
+  const outsideWeight =
+    look !== null &&
+    context !== null &&
+    isOutsideRange(rangeFit(look.weightKg, context.role.weightMinKg, context.role.weightMaxKg));
   const statusLabel =
     app.status === 'REJECTED'
       ? t('applications.folderNo')
@@ -678,6 +713,8 @@ function ProducerApplicationDetailScreen() {
                   : ''}
                 {/* Advisory: words, not a colour alarm (casting is their call). */}
                 {outsideAge ? ` · ${t('applications.outsideAgeRange')}` : ''}
+                {outsideHeight ? ` · ${t('applications.outsideHeightRange')}` : ''}
+                {outsideWeight ? ` · ${t('applications.outsideWeightRange')}` : ''}
               </Text>
             ) : null}
           </Stack>

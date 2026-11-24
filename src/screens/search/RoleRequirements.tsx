@@ -5,6 +5,7 @@ import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
 import { deadlineStateOf } from '@/src/lib/discover-chips';
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { formatDay } from '@/src/lib/date-format';
+import { lookSummaryParts } from '@/src/lib/role-look';
 import { formatSpan } from '@/src/screens/schedule/day-date';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
@@ -14,7 +15,8 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 // An inset grouped list: label leading, value trailing, hairlines, no glyphs.
 // The deciding facts (fee · dates · city) are NOT here: role detail says them
 // once, in one line under the title. This list holds what follows: who they
-// are looking for, when applications close, how many people, and whether the
+// are looking for, the look they asked for (height / weight, production round
+// 2, decision 14), when applications close, how many people, and whether the
 // shoot fits the talent's calendar.
 //
 // A row with nothing to say is omitted rather than rendered with a dash.
@@ -51,6 +53,9 @@ export function RoleRequirements({ role, lang, onOpenCalendar }: RoleRequirement
     .filter(Boolean)
     .join(' · ');
 
+  // "170–185 cm · up to 85 kg" — omitted when the role sets neither.
+  const look = lookSummaryParts(role, t).join(' · ');
+
   const closes =
     project.applyDeadline && deadline
       ? deadline.expired
@@ -61,6 +66,7 @@ export function RoleRequirements({ role, lang, onOpenCalendar }: RoleRequirement
   return (
     <ListGroup>
       {spec ? <ListRow kind="fact" title={t('roles.req.lookingFor')} value={spec} /> : null}
+      {look ? <ListRow kind="fact" title={t('roles.req.look')} value={look} /> : null}
       {closes ? <ListRow kind="fact" title={t('roles.req.applyBefore')} value={closes} /> : null}
       <ListRow
         kind="fact"
