@@ -25,17 +25,21 @@ import {
 
 import { EgyptGovernorates } from '../taxonomy/egypt';
 import { FEAR_CHIPS, LOOK_CHANGE_CHIPS } from '../taxonomy/attributes';
-import { SKILL_LEVELS, skillMeta } from '../taxonomy/skills';
 import { TalentCategoryField } from './category';
 import { MediaAssetView } from './media';
 import { SafeNameField } from './name';
 
 // =============================================================================
-// Structured skills (ON-SET Phase 3) — canonical Arabic values from
-// shared/taxonomy/skills.ts, optional per-skill proficiency level where the
-// skill's subgroup defines a scale. Stored in TalentProfile.skillsDetailed
+// Structured skills (ON-SET Phase 3) — a skill's permanent stored value from
+// the admin-managed taxonomy, optional per-skill proficiency level where the
+// skill's section defines a scale. Stored in TalentProfile.skillsDetailed
 // (jsonb); the backend mirrors the bare skill values into the legacy
 // `skills` String[] on every write.
+//
+// Production round 3 (decision 4): the taxonomy is database data, so this
+// DTO checks shape only (cap + duplicates). The server validates each pick
+// against the live taxonomy (known skill, level on its scale, no new
+// archived picks).
 // =============================================================================
 
 export const TALENT_SKILLS_DETAILED_MAX = 40;
@@ -60,29 +64,6 @@ export const SkillsDetailedInput = z
         });
       }
       seen.add(pick.skill);
-      const meta = skillMeta(pick.skill);
-      if (!meta) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [index, 'skill'],
-          message: `unknown skill ${pick.skill}`,
-        });
-        return;
-      }
-      if (pick.level === undefined) return;
-      if (!meta.levels) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [index, 'level'],
-          message: 'this skill does not take a proficiency level',
-        });
-      } else if (!SKILL_LEVELS[meta.levels].ar.includes(pick.level)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [index, 'level'],
-          message: `level is not part of the ${meta.levels} scale`,
-        });
-      }
     });
   });
 export type SkillsDetailedInput = z.infer<typeof SkillsDetailedInput>;
