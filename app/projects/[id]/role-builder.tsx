@@ -21,6 +21,7 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -64,6 +65,7 @@ import {
   type RoleView,
 } from '@/src/shared/dto/project';
 import {
+  ProjectStatuses,
   RoleGenderValues,
   RolePayStatusValues,
   TalentCategoryValues,
@@ -228,6 +230,9 @@ function RoleBuilderScreen() {
   // The reviewed fields as the admin approved them; null for a new role.
   const [reviewedRole, setReviewedRole] = useState<RoleReviewedFields | null>(null);
   const isLive = projectStatus === 'PUBLISHED';
+  // The sheet is part of the composer (wizard step 3) only on a draft; the
+  // costume art marks the wizard, so a live call's role sheet goes without.
+  const inWizard = projectStatus === ProjectStatuses.DRAFT;
 
   // Load existing role on edit mode (find within the project's roles array).
   const seedFromServer = useCallback(async () => {
@@ -621,7 +626,9 @@ function RoleBuilderScreen() {
         >
           {/* Basics ---------------------------------------------------- */}
           <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.basics')} />
+            <WithPageIllustration kind="costume-tag" visible={inWizard}>
+              <SectionTitle label={t('projects.role.section.basics')} />
+            </WithPageIllustration>
             {isLive ? (
               <Text variant="footnote" tone="secondary">
                 {t('projects.role.liveEdit.note')}

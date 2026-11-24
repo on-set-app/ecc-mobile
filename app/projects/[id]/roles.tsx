@@ -14,6 +14,7 @@ import {
   useToast,
   useConfirmSheet,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -259,9 +260,12 @@ function RolesScreen() {
 
         {roles.length === 0 ? (
           <Stack gap={3} style={{ alignItems: 'center', paddingTop: space[8], paddingHorizontal: space[4] }}>
-            <Text variant="title3" align="center">
-              {t('projects.roles.empty.title')}
-            </Text>
+            {/* The costume rail marks the wizard step: drafts only. */}
+            <WithPageIllustration kind="costume-rail" align="center" visible={isDraft}>
+              <Text variant="title3" align="center">
+                {t('projects.roles.empty.title')}
+              </Text>
+            </WithPageIllustration>
             <Text variant="callout" tone="secondary" align="center">
               {t('projects.roles.empty.subtitle')}
             </Text>
@@ -277,41 +281,43 @@ function RolesScreen() {
             ) : null}
           </Stack>
         ) : (
-          <ListGroup header={t('projects.roles.header', { count: roles.length })}>
-            {roles.map((r) => {
-              const removal = roleRemovalAction(project, r);
-              const onRemove =
-                removal === 'delete'
-                  ? () => onDeleteRequest(r)
-                  : removal === 'close'
-                    ? () => onCloseRequest(r)
-                    : null;
-              return (
-                <RoleRow
-                  key={r.id}
-                  role={r}
-                  // Same rule as the role builder: a draft's roles and a live
-                  // call's roles can be edited (decision G); review and closed
-                  // cannot.
-                  onPress={isDraft || project.status === 'PUBLISHED' ? () => onEditRole(r) : undefined}
-                  removeLabel={t(
-                    removal === 'delete' ? 'projects.role.modal.deleteCta' : 'projects.roles.close.cta',
-                  )}
-                  removing={deleting}
-                  onRemove={onRemove}
+          <WithPageIllustration kind="costume-rail" visible={isDraft}>
+            <ListGroup header={t('projects.roles.header', { count: roles.length })}>
+              {roles.map((r) => {
+                const removal = roleRemovalAction(project, r);
+                const onRemove =
+                  removal === 'delete'
+                    ? () => onDeleteRequest(r)
+                    : removal === 'close'
+                      ? () => onCloseRequest(r)
+                      : null;
+                return (
+                  <RoleRow
+                    key={r.id}
+                    role={r}
+                    // Same rule as the role builder: a draft's roles and a live
+                    // call's roles can be edited (decision G); review and closed
+                    // cannot.
+                    onPress={isDraft || project.status === 'PUBLISHED' ? () => onEditRole(r) : undefined}
+                    removeLabel={t(
+                      removal === 'delete' ? 'projects.role.modal.deleteCta' : 'projects.roles.close.cta',
+                    )}
+                    removing={deleting}
+                    onRemove={onRemove}
+                  />
+                );
+              })}
+              {isDraft ? (
+                <ListRow
+                  title={t('projects.roles.addCta')}
+                  tone="accent"
+                  chevron={false}
+                  leading={<PlusGlyph size={18} color={theme.accentText} />}
+                  onPress={onAddRole}
                 />
-              );
-            })}
-            {isDraft ? (
-              <ListRow
-                title={t('projects.roles.addCta')}
-                tone="accent"
-                chevron={false}
-                leading={<PlusGlyph size={18} color={theme.accentText} />}
-                onPress={onAddRole}
-              />
-            ) : null}
-          </ListGroup>
+              ) : null}
+            </ListGroup>
+          </WithPageIllustration>
         )}
       </ScrollView>
 
