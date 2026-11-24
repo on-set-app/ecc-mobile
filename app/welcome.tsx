@@ -26,9 +26,10 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { LanguageButton } from '@/src/components/FunnelHeader';
 import { Text } from '@/src/design/components';
 import {
-  OnboardingArt,
-  type OnboardingArtKind,
-} from '@/src/design/illustrations/OnboardingArt';
+  PageIllustration,
+  usePageIllustrationSize,
+  type PageIllustrationKind,
+} from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { useIsRtl } from '@/src/i18n/layout-direction-context';
@@ -49,16 +50,23 @@ import { setPrelaunchRole } from '@/src/store/prelaunchRole';
 // funnel. The language button switches in place (no reload).
 // =============================================================================
 
-const SLIDES: Array<{ key: 'slide1' | 'slide2' | 'slide3'; visual: OnboardingArtKind }> = [
-  { key: 'slide1', visual: 'verified' },
-  { key: 'slide2', visual: 'spotlight' },
-  { key: 'slide3', visual: 'match' },
+// Between takes art, one per promise (decision 11): verified producers →
+// papers with a seal, your profile → a comp card, self-tapes → a phone on a
+// tripod. Props only, never a person.
+const SLIDES: { key: 'slide1' | 'slide2' | 'slide3'; visual: PageIllustrationKind }[] = [
+  { key: 'slide1', visual: 'production-papers' },
+  { key: 'slide2', visual: 'comp-card' },
+  { key: 'slide3', visual: 'self-tape' },
 ];
 
 type AccountChoice = 'adult' | 'agent';
 
 const { width: SCREEN_W } = Dimensions.get('window');
+/** The carousel is the screen's hero, so its art is larger than a page's. */
 const ART_SIZE = 168;
+/** Neighbouring slides' art while it is swiped out of view. */
+const ART_SCALE_AWAY = 0.92;
+const ART_OPACITY_AWAY = 0.15;
 const CARD_MIN_HEIGHT = 76;
 const GLYPH_SIZE = 40;
 
@@ -254,15 +262,28 @@ function Slide({
   slideIndex,
 }: {
   slideKey: string;
-  visual: OnboardingArtKind;
+  visual: PageIllustrationKind;
   progress: SharedValue<number>;
   slideIndex: number;
 }) {
   const { t } = useTranslation();
+  // Null when the art steps aside (large text, short windows): the slide then
+  // drops its wrapper too, so no empty gap is left above the title.
+  const artSize = usePageIllustrationSize(ART_SIZE);
 
   const textStyle = useAnimatedStyle(() => {
     const distance = Math.abs(progress.value - slideIndex);
     return { opacity: interpolate(distance, [0, 1], [1, 0.1], Extrapolation.CLAMP) };
+  });
+
+  // The swipe-driven settle the carousel always had: the slide in view is at
+  // full size, its neighbours shrink and fade. Not an entrance animation.
+  const artStyle = useAnimatedStyle(() => {
+    const distance = Math.abs(progress.value - slideIndex);
+    return {
+      transform: [{ scale: interpolate(distance, [0, 1], [1, ART_SCALE_AWAY], Extrapolation.CLAMP) }],
+      opacity: interpolate(distance, [0, 1], [1, ART_OPACITY_AWAY], Extrapolation.CLAMP),
+    };
   });
 
   return (
@@ -274,7 +295,11 @@ function Slide({
         gap: space[4],
       }}
     >
-      <OnboardingArt kind={visual} progress={progress} slideIndex={slideIndex} size={ART_SIZE} />
+      {artSize === null ? null : (
+        <Animated.View style={[{ width: artSize, height: artSize }, artStyle]}>
+          <PageIllustration kind={visual} size={ART_SIZE} align="center" />
+        </Animated.View>
+      )}
       <Animated.View style={[{ alignItems: 'center', gap: space[1] }, textStyle]}>
         <Text variant="title2" align="center">
           {t(`welcome.${slideKey}.title`)}

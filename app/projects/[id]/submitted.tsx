@@ -5,9 +5,9 @@ import { BackHandler, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Stack, Text } from '@/src/design/components';
-import { CheckGlyph } from '@/src/design/icons/glyphs';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { withProducerRoute } from '@/src/lib/route-guard';
 
 // =============================================================================
@@ -22,7 +22,7 @@ import { withProducerRoute } from '@/src/lib/route-guard';
 // =============================================================================
 
 const HOME_HREF = '/(tabs)/projects';
-const MARK_SIZE = 64;
+const CONTENT_MAX_WIDTH = 360;
 
 function SubmittedScreen() {
   const { t, i18n } = useTranslation();
@@ -67,31 +67,18 @@ function SubmittedScreen() {
             paddingHorizontal: space[6],
           }}
         >
-          <Stack gap={3} style={{ alignItems: 'center', maxWidth: 360 }}>
-            {/* A quiet ink check on a chip disc — the moment is "done", not
-                a celebration (no hero art on a routine screen). */}
-            <View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={{
-                width: MARK_SIZE,
-                height: MARK_SIZE,
-                borderRadius: radius.pill,
-                backgroundColor: theme.chip,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: space[2],
-              }}
-            >
-              <CheckGlyph size={28} color={theme.text.primary} />
-            </View>
-            <Text variant="title2" align="center" accessibilityRole="header">
-              {t('projects.submitted.title')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {t('projects.submitted.body')}
-            </Text>
-          </Stack>
+          {/* The film reel, "in the can": sent for review, not a celebration.
+              The green check stays reserved for a confirmed booking. */}
+          <WithPageIllustration kind="film-reel" align="center">
+            <Stack gap={3} style={{ alignItems: 'center', maxWidth: CONTENT_MAX_WIDTH }}>
+              <Text variant="title2" align="center" accessibilityRole="header">
+                {t('projects.submitted.title')}
+              </Text>
+              <Text variant="callout" tone="secondary" align="center">
+                {t('projects.submitted.body')}
+              </Text>
+            </Stack>
+          </WithPageIllustration>
         </View>
         <Stack
           gap={2}
