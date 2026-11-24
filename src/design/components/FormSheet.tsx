@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme';
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
@@ -90,6 +91,7 @@ export function FormSheet({
   const cancelText = cancelLabel ?? t('common.cancel');
   const theme = useTheme();
   const bottomPadding = useSheetBottomPadding();
+  const insets = useSafeAreaInsets();
   const cancel = () => {
     if (!locked) onCancel();
   };
@@ -115,7 +117,11 @@ export function FormSheet({
           accessibilityRole="button"
           accessibilityLabel={scrimLabel ?? cancelText}
         />
-        <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
+        {/* A full-height sheet shrinks when the keyboard opens; the top inset
+            keeps its bar out from under the status bar while it does. */}
+        <KeyboardAvoider
+          style={[{ justifyContent: 'flex-end' }, fill ? { paddingTop: insets.top + space[2] } : null]}
+        >
           <View
             style={{
               backgroundColor: theme.bg,
