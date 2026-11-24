@@ -28,11 +28,10 @@ import { useSession } from '@/src/store/session';
 // Settings screen — Sprint 10.
 // -----------------------------------------------------------------------------
 // Three sections:
-//   Language   — ar/en segment. Switching flips the bridge-level RTL direction,
-//                which requires a JS reload (see src/i18n/index.ts), so the
-//                change sits behind a confirm alert. The backend locale sync
-//                (PATCH /v1/me/locale) rides the existing app/_layout.tsx
-//                effect that fires on i18n.language change.
+//   Language   — ar/en segment. Applies at once, layout direction included
+//                (no reload, no confirm; see src/i18n/index.ts) and persists.
+//                The backend locale sync (PATCH /v1/me/locale) rides the
+//                app/_layout.tsx effect that fires on i18n.language change.
 //   Appearance — System/Light/Dark segment bound to the theme-preference
 //                context (src/design/theme.ts). Applies instantly, persists
 //                via AsyncStorage (src/lib/theme-preference.ts).
@@ -60,26 +59,9 @@ function SettingsScreen() {
   // ---------------------------------------------------------------------------
   // Language
   // ---------------------------------------------------------------------------
-  const switchLocale = async (next: AppLocale) => {
-    await setAppLocale(next);
-  };
-
   const onLanguageSelect = (next: AppLocale) => {
     if (next === lang) return;
-    // ar ↔ en always flips direction, so the switch always reloads the app —
-    // warn before doing it.
-    confirmSheet.show({
-      title: t('settings.rtlRestartTitle'),
-      message: t('settings.rtlRestartBody'),
-      cancelLabel: t('common.cancel'),
-      actions: [
-        {
-          label: t('settings.rtlRestartConfirm'),
-          variant: 'primary',
-          onPress: () => void switchLocale(next),
-        },
-      ],
-    });
+    void setAppLocale(next);
   };
 
   // ---------------------------------------------------------------------------

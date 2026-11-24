@@ -236,8 +236,8 @@ export default function VerifyScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-        {/* Back only — no language button here: its bundle reload would drop
-            the email/mode route params. */}
+        {/* Back only: the code screen is one step, the language button lives
+            on the screens before it. */}
         <FunnelHeader onBack={() => safeBack(router, backTarget as never)} />
         {/* The system number pad opens on focus; keep Confirm above it. */}
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>

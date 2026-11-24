@@ -1,20 +1,23 @@
 import * as Localization from 'expo-localization';
-import * as Updates from 'expo-updates';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { DevSettings, I18nManager, Platform } from 'react-native';
+import { I18nManager, Platform } from 'react-native';
 
+import { setNativeLayoutDirection } from '../../modules/layout-direction';
 import { registerApiErrorCopyLocale } from '../lib/api-error-copy';
 import {
   getStoredLocale,
   resolveInitialLocale,
   setStoredLocale,
+  type LocaleChoice,
 } from '../lib/locale-preference';
 
+import { directionForLocale } from './direction';
 import ar from './locales/ar.json';
 import en from './locales/en.json';
+import { ensureNativeLtrBaseline } from './native-baseline';
 
-export type AppLocale = 'ar' | 'en';
+export type AppLocale = LocaleChoice;
 
 const deviceLanguage = Localization.getLocales()[0]?.languageCode ?? undefined;
 // Device language until `hydrateLocale()` has read the stored choice (the
@@ -34,100 +37,62 @@ i18n.use(initReactI18next).init({
 
 registerApiErrorCopyLocale(() => i18n.language);
 
-export function isRtlLocale(locale: AppLocale): boolean {
-  return locale === 'ar';
-}
-
-/**
- * Toggle the system layout direction to match `locale`. Returns `true` when
- * the bridge-level direction was actually changed (so the caller knows a
- * reload is required to materialise the flip in the Yoga layout tree).
- *
- * `forceRTL` only changes a static module flag — Yoga has already laid out
- * the running tree using the previous direction. Without a reload, text
- * content updates but flex/margin/padding stay LTR. We trigger the reload
- * via expo-updates in production and DevSettings in dev.
- */
-export function applyRtlForLocale(locale: AppLocale): boolean {
-  const shouldBeRtl = isRtlLocale(locale);
-  if (Platform.OS === 'web') {
-    // react-native-web lays out from the document's `dir`, not from
-    // I18nManager — set it directly; no reload is needed on web.
-    applyWebDocumentDirection(locale);
-    return false;
-  }
-  if (I18nManager.isRTL === shouldBeRtl) return false;
-  I18nManager.allowRTL(shouldBeRtl);
-  I18nManager.forceRTL(shouldBeRtl);
-  return true;
-}
-
-/**
- * Apply RTL for `locale` and, if the direction actually flipped, schedule a
- * JS bundle reload so the new direction takes effect in the running app.
- * Safe to call in both Expo Go (dev) and production builds.
- */
-export async function applyRtlAndMaybeReload(locale: AppLocale): Promise<void> {
-  const flipped = applyRtlForLocale(locale);
-  if (!flipped) return;
-  // expo-updates: works in production builds and dev clients; in Expo Go it
-  // gracefully no-ops with a warning. DevSettings.reload is the dev-mode
-  // fallback that always works in Expo Go but is unavailable in release.
-  try {
-    await Updates.reloadAsync();
-  } catch {
-    if (typeof DevSettings?.reload === 'function') {
-      DevSettings.reload();
-    }
-  }
-}
+// =============================================================================
+// Switching language — instant, no reload (production round 2, decision 10).
+// -----------------------------------------------------------------------------
+// Layout direction is driven from JS: LayoutDirectionProvider puts a
+// `direction` style on the root view and hands the same value to the
+// navigation stack, both derived from `i18n.language`. Changing the language
+// therefore re-lays the running tree out in place. React Native's native RTL
+// flag stays left-to-right (see native-baseline.ts). What lives outside the
+// React tree is applied here: the web document's dir/lang, and on iOS the
+// UIKit layout-direction trait (native back chevron, system menus).
+// =============================================================================
 
 function applyWebDocumentDirection(locale: AppLocale): void {
   if (typeof document === 'undefined') return;
-  document.documentElement.dir = isRtlLocale(locale) ? 'rtl' : 'ltr';
+  document.documentElement.dir = directionForLocale(locale);
   document.documentElement.lang = locale;
 }
 
-/**
- * Whether the running layout is right-to-left. Native reads the bridge
- * flag; web reads the current language, because react-native-web's
- * I18nManager is a stub that always says LTR while the document is RTL.
- */
-export function isLayoutRtl(): boolean {
-  if (Platform.OS === 'web') return isRtlLocale(i18n.language === 'en' ? 'en' : 'ar');
-  return I18nManager.isRTL;
+function applyDirectionOutsideReact(locale: AppLocale): void {
+  if (Platform.OS === 'web') {
+    applyWebDocumentDirection(locale);
+    return;
+  }
+  void setNativeLayoutDirection(directionForLocale(locale));
 }
 
 /**
- * Read the persisted language choice at start-up and apply it (language +
- * direction). Awaited by the root layout before the splash screen hides.
- * If the direction has to flip, the bundle reloads once.
+ * Read the persisted language choice at start-up and apply it. Awaited by the
+ * root layout before the splash screen hides. Also settles React Native's
+ * native RTL flags left-to-right once (no reload needed; see
+ * native-baseline.ts).
  */
 export async function hydrateLocale(): Promise<void> {
-  const locale = resolveInitialLocale(await getStoredLocale(), deviceLanguage);
+  const [stored] = await Promise.all([
+    getStoredLocale(),
+    Platform.OS === 'web' ? Promise.resolve(false) : ensureNativeLtrBaseline(I18nManager),
+  ]);
+  const locale = resolveInitialLocale(stored, deviceLanguage);
   if (i18n.language !== locale) await i18n.changeLanguage(locale);
-  await applyRtlAndMaybeReload(locale);
+  applyDirectionOutsideReact(locale);
 }
 
 /**
- * The user's explicit language switch: persist it, apply it, and reload if
- * the direction flipped. The root layout syncs it to `/me/locale`.
+ * The user's explicit language switch. Applies at once — text, layout
+ * direction, navigation direction — and persists the choice. The root layout
+ * syncs it to `/me/locale`.
  */
 export async function setAppLocale(locale: AppLocale): Promise<void> {
-  const previous: AppLocale = i18n.language === 'en' ? 'en' : 'ar';
+  if (i18n.language !== locale) await i18n.changeLanguage(locale);
+  applyDirectionOutsideReact(locale);
   await setStoredLocale(locale);
-  await i18n.changeLanguage(locale);
-  await applyRtlAndMaybeReload(locale);
-  // Web never needs the native reload, but direction-dependent values
-  // computed at module load (screen animations, isLayoutRtl callers) do.
-  if (Platform.OS === 'web' && previous !== locale && typeof window !== 'undefined') {
-    window.location.reload();
-  }
 }
 
 // Web only: set `dir` before the first paint. Native waits for
-// `hydrateLocale()` — flipping here to the device direction would undo the
-// user's stored choice on every cold start.
+// `hydrateLocale()` — applying the device direction here would undo the
+// user's stored choice for a frame on every cold start.
 if (Platform.OS === 'web') applyWebDocumentDirection(initialLocale);
 
 export default i18n;

@@ -23,7 +23,7 @@ import { getFunnel, patchFunnel } from '@/src/store/funnel';
 // prototype order (c1..c6 — NOT enum order). Selection is ink: a 2 pt ink
 // outline and an ink check badge. Footer: the running count leading, one
 // Continue trailing, disabled until one is picked. Every tap persists to the
-// AsyncStorage funnel store so it survives the RTL language reload.
+// AsyncStorage funnel store so it survives leaving the funnel or the app.
 // =============================================================================
 
 const TILE_MIN_HEIGHT = 112;
@@ -41,7 +41,7 @@ export default function FunnelCatsScreen() {
   const [selected, setSelected] = useState<TalentCategory[]>([]);
   const [saving, setSaving] = useState(false);
 
-  // Rehydrate from the funnel store — survives the RTL language-flip reload.
+  // Rehydrate from the funnel store (picks survive leaving and coming back).
   useEffect(() => {
     let cancelled = false;
     void getFunnel().then((funnel) => {

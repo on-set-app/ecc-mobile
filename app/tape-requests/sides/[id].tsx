@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  I18nManager,
   Platform,
   Pressable,
   ScrollView,
@@ -14,6 +13,7 @@ import {
 import { NativeHeader, Segment, Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space, typography } from '@/src/design/tokens';
+import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
   READER_DEFAULT_SIZE_INDEX,
@@ -212,9 +212,10 @@ interface ReaderParagraphProps {
 }
 
 function ReaderParagraph({ text, direction, variant, lang }: ReaderParagraphProps) {
+  const layoutRtl = useIsRtl();
   const textAlign = readerTextAlign(direction, {
     web: Platform.OS === 'web',
-    layoutRtl: I18nManager.isRTL,
+    layoutRtl,
   });
   return (
     <Text

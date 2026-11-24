@@ -31,7 +31,7 @@ import {
 } from '@/src/design/illustrations/OnboardingArt';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
-import { isLayoutRtl } from '@/src/i18n';
+import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import { Roles } from '@/src/shared/enums';
 import { patchFunnel } from '@/src/store/funnel';
 import { setPrelaunchRole } from '@/src/store/prelaunchRole';
@@ -45,8 +45,8 @@ import { setPrelaunchRole } from '@/src/store/prelaunchRole';
 // the card IS the choice, so there is no separate select-then-confirm
 // button. "I already have an account" closes the screen.
 // There is no Kid card: ON-SET has no minor roles (decision 2026-11-02).
-// Selections persist via patchFunnel (AsyncStorage) so the language
-// button's RTL bundle reload cannot lose them.
+// Selections persist via patchFunnel (AsyncStorage) for the rest of the
+// funnel. The language button switches in place (no reload).
 // =============================================================================
 
 const SLIDES: Array<{ key: 'slide1' | 'slide2' | 'slide3'; visual: OnboardingArtKind }> = [
@@ -72,7 +72,7 @@ export default function WelcomeScreen() {
   const progress = useSharedValue(0);
   const [busy, setBusy] = useState<AccountChoice | null>(null);
 
-  const isRtl = i18n.language !== 'en';
+  const isRtl = useIsRtl();
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const raw = e.nativeEvent.contentOffset.x / SCREEN_W;
@@ -175,7 +175,7 @@ export default function WelcomeScreen() {
               justifyContent: 'center',
             }}
           >
-            <Dots count={SLIDES.length} progress={progress} isRtl={isRtl} />
+            <Dots count={SLIDES.length} progress={progress} />
           </Pressable>
 
           <View style={{ flex: 1, minHeight: space[4] }} />
@@ -293,23 +293,11 @@ function Slide({
   );
 }
 
-function Dots({
-  count,
-  progress,
-  isRtl,
-}: {
-  count: number;
-  progress: SharedValue<number>;
-  isRtl: boolean;
-}) {
+// The row follows the layout direction, so dot 1 sits on the reading-start
+// side in both languages, like slide 1.
+function Dots({ count, progress }: { count: number; progress: SharedValue<number> }) {
   return (
-    <View
-      style={{
-        flexDirection: isRtl && !isLayoutRtl() ? 'row-reverse' : 'row',
-        gap: space[2],
-        alignItems: 'center',
-      }}
-    >
+    <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
       {Array.from({ length: count }).map((_, i) => (
         <Dot key={i} progress={progress} dotIndex={i} />
       ))}

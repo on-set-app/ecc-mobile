@@ -1,8 +1,9 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { mirrorForDirection } from '../../i18n/direction';
+import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { radius, size, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
@@ -200,13 +201,12 @@ export function ListRow({
  */
 export function DisclosureChevron() {
   const theme = useTheme();
-  const { i18n } = useTranslation();
-  const rtl = i18n.language !== 'en';
+  const mirror = mirrorForDirection(useLayoutDirection());
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={rtl ? { transform: [{ scaleX: -1 }] } : undefined}
+      style={mirror}
     >
       <Svg width={8} height={14} viewBox="0 0 8 14">
         <Path d="M1 1l6 6-6 6" stroke={theme.text.tertiary} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />

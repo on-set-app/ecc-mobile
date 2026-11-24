@@ -88,7 +88,8 @@ import type {
   SanitizationReport,
   ThreadDetailView,
 } from '@/src/shared/dto/messaging';
-import { isLayoutRtl } from '@/src/i18n';
+import { inputTextAlign, mirrorForDirection } from '@/src/i18n/direction';
+import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 
 // Which booking mutation is currently in flight — drives the offer card's
@@ -1223,6 +1224,7 @@ function Composer({
   const { i18n } = useTranslation();
   const locale = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(locale);
+  const direction = useLayoutDirection();
   const canSend = !disabled && !sending && value.trim().length > 0;
   const type = typography.scale.callout;
   return (
@@ -1270,7 +1272,7 @@ function Composer({
             fontFamily: fontFamilyFor(locale, type.weight),
             fontSize: type.size,
             lineHeight: locale === 'en' ? type.lineHeight : type.arLineHeight,
-            textAlign: isLayoutRtl() ? 'right' : 'left',
+            textAlign: inputTextAlign(direction),
             textAlignVertical: 'center',
           }}
         />
@@ -1293,7 +1295,7 @@ function SendButton({
   const { t } = useTranslation();
   // Mirror the paper-plane in RTL so it points in the sending direction —
   // same scaleX-flip pattern as DrillInIcon, keyed off the layout direction.
-  const isRtl = isLayoutRtl();
+  const mirror = mirrorForDirection(useLayoutDirection());
   // Disabled is a state swap (chip fill + tertiary ink), never an opacity fade.
   const iconColor = canSend ? theme.accentContrast : theme.text.tertiary;
   return (
@@ -1330,7 +1332,7 @@ function SendButton({
               height={size.icon}
               viewBox="0 0 24 24"
               fill="none"
-              style={{ transform: [{ scaleX: isRtl ? -1 : 1 }] }}
+              style={mirror}
             >
               <Path
                 d="M3 11.5 L21 3 L14 21 L11 13 L3 11.5 Z"

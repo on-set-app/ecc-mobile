@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next';
 import { View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { useIsRtl } from '../../i18n/layout-direction-context';
 import { useTheme } from '../theme';
 
 // =============================================================================
@@ -37,9 +37,8 @@ export function DrillInIcon({
   opacity = 1,
   style,
 }: DrillInIconProps) {
-  const { i18n } = useTranslation();
   const theme = useTheme();
-  const isRtl = i18n.language === 'ar';
+  const isRtl = useIsRtl();
 
   // RTL flip is needed when direction is "forward" because forward in
   // Arabic is leftward, while our SVG paths point rightward natively.

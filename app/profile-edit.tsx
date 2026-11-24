@@ -30,6 +30,8 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { fontFamilyFor, radius, space, typography } from '@/src/design/tokens';
+import { inputTextAlign } from '@/src/i18n/direction';
+import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withTalentRoute } from '@/src/lib/route-guard';
@@ -656,6 +658,7 @@ function ProfileEditScreen() {
 function BioInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const direction = useLayoutDirection();
   return (
     <TextInput
       value={value}
@@ -674,6 +677,7 @@ function BioInput({ value, onChange }: { value: string; onChange: (v: string) =>
         fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar'),
         fontSize: typography.scale.callout.size,
         lineHeight: typography.scale.callout.lineHeight,
+        textAlign: inputTextAlign(direction),
       }}
     />
   );

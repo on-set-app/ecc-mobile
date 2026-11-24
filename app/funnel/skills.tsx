@@ -42,7 +42,7 @@ export default function FunnelSkillsScreen() {
   const [skills, setSkills] = useState<SkillPick[]>([]);
   const [saving, setSaving] = useState(false);
 
-  // Rehydrate from the funnel store — survives the RTL language-flip reload.
+  // Rehydrate from the funnel store (picks survive leaving and coming back).
   useEffect(() => {
     let cancelled = false;
     void getFunnel().then((funnel) => {
@@ -97,8 +97,8 @@ export default function FunnelSkillsScreen() {
           }
           onChange={(next) => {
             setSkills(next);
-            // Persist every pick — the language button reloads the bundle
-            // and unsaved picks would be lost (review finding).
+            // Persist every pick so leaving the funnel (or the app) keeps
+            // them (review finding).
             void patchFunnel({ skills: next });
           }}
         />
