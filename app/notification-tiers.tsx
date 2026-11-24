@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 
 import { ListGroup, ListRow, NativeHeader, Text } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { withAuthRoute } from '@/src/lib/route-guard';
@@ -54,9 +55,11 @@ function NotificationTiersScreen() {
           gap: space[6],
         }}
       >
-        <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-          {t('notifTiers.intro')}
-        </Text>
+        <WithPageIllustration kind="walkie">
+          <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t('notifTiers.intro')}
+          </Text>
+        </WithPageIllustration>
 
         <ListGroup footer={t('notifTiers.footer')}>
           {TIERS.map((tier) => (

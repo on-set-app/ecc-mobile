@@ -8,6 +8,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackLink, Button, Stack, Text, useToast } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { safeBack } from '@/src/lib/safe-back';
@@ -421,9 +422,11 @@ function PermissionGate({
         <BackLink onPress={onBack} />
       </View>
       <Stack gap={3} style={styles.permissionBody}>
-        <Text variant="title1" accessibilityRole="header">
-          {t('tapes.studio.permTitle')}
-        </Text>
+        <WithPageIllustration kind="self-tape">
+          <Text variant="title1" accessibilityRole="header">
+            {t('tapes.studio.permTitle')}
+          </Text>
+        </WithPageIllustration>
         {/* uiDirection: the Arabic copy opens with the Latin "ON-SET". */}
         <Text variant="body" tone="secondary" uiDirection>
           {t('tapes.studio.permBody')}

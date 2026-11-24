@@ -13,6 +13,7 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme, useThemePreference } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
@@ -128,17 +129,19 @@ function SettingsScreen() {
       >
         {/* Language and appearance are views of one setting each: segmented
             controls (HIG), each under a plain footnote header. */}
-        <Stack gap={2}>
-          <SectionHeader label={t('settings.language')} />
-          <Segment<AppLocale>
-            value={lang}
-            onChange={onLanguageSelect}
-            options={[
-              { value: 'ar', label: t('settings.languageArabic') },
-              { value: 'en', label: t('settings.languageEnglish') },
-            ]}
-          />
-        </Stack>
+        <WithPageIllustration kind="mixer">
+          <Stack gap={2}>
+            <SectionHeader label={t('settings.language')} />
+            <Segment<AppLocale>
+              value={lang}
+              onChange={onLanguageSelect}
+              options={[
+                { value: 'ar', label: t('settings.languageArabic') },
+                { value: 'en', label: t('settings.languageEnglish') },
+              ]}
+            />
+          </Stack>
+        </WithPageIllustration>
 
         <Stack gap={2}>
           <SectionHeader label={t('settings.theme')} />

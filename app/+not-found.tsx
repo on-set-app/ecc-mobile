@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, NativeHeader, Stack, Text } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 
@@ -27,14 +28,16 @@ export default function NotFoundScreen() {
       <NativeHeader title="" />
       <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
         <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: space[4] }}>
-          <Stack gap={2}>
-            <Text variant="title1" accessibilityRole="header">
-              {t('common.notFoundScreen.title')}
-            </Text>
-            <Text variant="body" tone="secondary">
-              {t('common.notFoundScreen.body')}
-            </Text>
-          </Stack>
+          <WithPageIllustration kind="location-flag">
+            <Stack gap={2}>
+              <Text variant="title1" accessibilityRole="header">
+                {t('common.notFoundScreen.title')}
+              </Text>
+              <Text variant="body" tone="secondary">
+                {t('common.notFoundScreen.body')}
+              </Text>
+            </Stack>
+          </WithPageIllustration>
         </View>
         <View style={{ paddingHorizontal: space[4], paddingBottom: space[4] }}>
           <Button

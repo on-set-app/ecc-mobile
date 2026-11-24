@@ -11,6 +11,7 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -229,16 +230,18 @@ function ApplicantNotesSheet() {
           keyboardShouldPersistTaps="handled"
         >
           <Stack gap={6}>
-            <Input
-              label={t('applicantNotes.fieldLabel')}
-              placeholder={t('applicantNotes.placeholder')}
-              helper={t('applicantNotes.helper')}
-              value={draft}
-              onChangeText={setDraft}
-              multiline
-              maxLength={APPLICATION_NOTE_MAX_LENGTH}
-              editable={!saving}
-            />
+            <WithPageIllustration kind="notebook">
+              <Input
+                label={t('applicantNotes.fieldLabel')}
+                placeholder={t('applicantNotes.placeholder')}
+                helper={t('applicantNotes.helper')}
+                value={draft}
+                onChangeText={setDraft}
+                multiline
+                maxLength={APPLICATION_NOTE_MAX_LENGTH}
+                editable={!saving}
+              />
+            </WithPageIllustration>
             {load.status === 'loading' ? (
               <ActivityIndicator color={theme.text.secondary} />
             ) : load.status === 'error' ? (

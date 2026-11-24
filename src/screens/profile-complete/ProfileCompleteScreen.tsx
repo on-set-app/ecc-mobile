@@ -21,6 +21,7 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -345,21 +346,23 @@ export function ProfileCompleteScreen() {
             {/* Lead with the answer: one number for "how complete" — the
                 server's score, the same one the profile card and ring show —
                 and the promise as a footnote under it (no boxed note). */}
-            <Stack gap={2}>
-              <Text variant="headline">
-                {t('profile.complete.headline', {
-                  defaultValue: 'Portfolio is {{n}}% complete',
-                  n: profile.completeness,
-                })}
-              </Text>
-              <ProgressBar value={profile.completeness} max={100} height={6} />
-              <Text variant="footnote" tone="secondary">
-                {t('hub.note', {
-                  defaultValue:
-                    'All optional — the more you complete, the more opportunities you appear in',
-                })}
-              </Text>
-            </Stack>
+            <WithPageIllustration kind="comp-card">
+              <Stack gap={2}>
+                <Text variant="headline">
+                  {t('profile.complete.headline', {
+                    defaultValue: 'Portfolio is {{n}}% complete',
+                    n: profile.completeness,
+                  })}
+                </Text>
+                <ProgressBar value={profile.completeness} max={100} height={6} />
+                <Text variant="footnote" tone="secondary">
+                  {t('hub.note', {
+                    defaultValue:
+                      'All optional — the more you complete, the more opportunities you appear in',
+                  })}
+                </Text>
+              </Stack>
+            </WithPageIllustration>
 
             {/* Look-change prompt — a card because the user acts on it:
                 every chip routes to the gallery. */}
