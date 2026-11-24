@@ -55,7 +55,7 @@ describe('projectSaveErrorMessages — projects slice codes', () => {
 
   it('maps an invalid city and a missing cover upload', () => {
     expect(projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.CityInvalid }, t)).toEqual([
-      'projects.new.errors.location',
+      'projects.logistics.errors.location',
     ]);
     expect(
       projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.MediaUploadMissing }, t),

@@ -20,6 +20,13 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { locationLabel } from '@/src/lib/location-labels';
 import { PROJECT_ERROR_CODES, getProject, submitProject } from '@/src/lib/project-client';
+import {
+  PROJECT_SUBMIT_BLOCKERS,
+  SUBMIT_BLOCKER_COPY,
+  hasProjectLocation,
+  projectSubmitBlockers,
+  submitRefusalBlocker,
+} from '@/src/lib/project-submit-check';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -40,9 +47,14 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // Server contract (POST /v1/projects/:id/submit):
 //   - Producer must be verified         → 403 PRODUCER_NOT_VERIFIED
 //   - Project must be DRAFT              → 409 PROJECT_INVALID_TRANSITION
+//   - Governorate + city (round 2)       → 409 PROJECT_LOCATION_REQUIRED
+//   - Shoot dates                        → 409 PROJECT_SHOOT_DATES_REQUIRED
 //   - Project must have ≥1 role          → 409 PROJECT_REQUIRES_ROLE
-// All three errors are mapped to localized toast messages so the producer
-// knows exactly what to fix before retrying.
+// All of them are mapped to localized copy so the producer knows exactly
+// what to fix before retrying. The location, dates and role checks also run
+// here first (project-submit-check.ts), worded the same as the refusal; a
+// missing location is flagged on its row, which leads back to Dates &
+// location.
 //
 // On success: replaces this step with /projects/[id]/submitted, which says
 // what happens next and leads home or to the (now PENDING_REVIEW) project.
@@ -105,6 +117,12 @@ function ReviewScreen() {
   const onSubmit = useCallback(async () => {
     if (!id || submitting) return;
     if (load.status !== 'ready') return;
+    // The server would refuse these; say so without the round trip.
+    const blockers = projectSubmitBlockers(load.project);
+    if (blockers.length > 0) {
+      toast.showErrors(blockers.map((b) => t(SUBMIT_BLOCKER_COPY[b])));
+      return;
+    }
     setSubmitting(true);
     try {
       await submitProject(id);
@@ -112,7 +130,13 @@ function ReviewScreen() {
       // instead of the project detail four wizard screens deep.
       router.replace({ pathname: '/projects/[id]/submitted', params: { id } } as never);
     } catch (err) {
-      if (err instanceof ApiError) {
+      const blocker = err instanceof ApiError ? submitRefusalBlocker(err) : null;
+      if (blocker) {
+        // Changed elsewhere since this step loaded: same words as the
+        // client-side check, and the rows catch up on the refetch.
+        toast.showError(t(SUBMIT_BLOCKER_COPY[blocker]), { id: `submit-${blocker}` });
+        void refresh();
+      } else if (err instanceof ApiError) {
         // Map known server-side error codes to localized copy. Unknown codes
         // fall through to the generic submit error.
         if (err.code === PROJECT_ERROR_CODES.ProducerNotVerified) {
@@ -136,10 +160,6 @@ function ReviewScreen() {
           toast.showError(t('projects.review.errors.alreadySubmitted'), {
             id: 'submit-already',
           });
-        } else if (err.code === PROJECT_ERROR_CODES.RequiresRole) {
-          toast.showError(t('projects.review.errors.minOneRole'), {
-            id: 'submit-no-role',
-          });
         } else {
           toast.showServerError(err.message);
         }
@@ -149,7 +169,7 @@ function ReviewScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [confirmSheet, id, load, router, submitting, t, toast]);
+  }, [confirmSheet, id, load, refresh, router, submitting, t, toast]);
 
   if (load.status !== 'ready') {
     return (
@@ -180,11 +200,17 @@ function ReviewScreen() {
   }
 
   const { project } = load;
-  // Decision 6: a draft may have no location yet; locationLabel takes
-  // either half as null and renders what is there.
+  // Decision 6: a draft may have no location yet. Shown as the one row
+  // that needs attention, leading back to Dates & location.
+  const hasLocation = hasProjectLocation(project);
   const locationText = locationLabel(project.city, project.governorate, lang);
   const dateRange = formatProjectWhen(project, lang, t);
   const canSubmit = project.roles.length > 0 && !submitting;
+  // Back to the step already in the stack (popping Roles and Review), so
+  // Save & continue walks forward again instead of stacking a second copy.
+  // Opened from the project page, there is none: it replaces this step.
+  const openLogistics = () =>
+    router.dismissTo({ pathname: '/projects/[id]/logistics', params: { id: project.id } } as never);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -251,7 +277,23 @@ function ReviewScreen() {
             title={t('projects.detail.shootDatesLabel')}
             value={dateRange ?? t('projects.detail.tbd')}
           />
-          <ListRow kind="fact" title={t('projects.logistics.locationHeader')} value={locationText} />
+          {hasLocation ? (
+            <ListRow kind="fact" title={t('projects.logistics.locationHeader')} value={locationText} />
+          ) : (
+            <ListRow
+              kind="fact"
+              title={t('projects.logistics.locationHeader')}
+              onPress={openLogistics}
+              chevron
+              trailing={
+                <Text variant="callout" tone="danger" align="end">
+                  {t('projects.detail.noLocation')}
+                </Text>
+              }
+              accessibilityLabel={`${t('projects.logistics.locationHeader')}, ${t('projects.detail.noLocation')}`}
+              accessibilityHint={t('projects.review.locationFixHint')}
+            />
+          )}
           <ListRow
             kind="fact"
             title={t('projects.logistics.applyDeadlineLabel')}
@@ -269,6 +311,11 @@ function ReviewScreen() {
             value={project.addressLine ?? t('projects.review.noAddress')}
           />
         </ListGroup>
+        {hasLocation ? null : (
+          <Text variant="footnote" tone="danger" style={{ paddingHorizontal: space[4] }}>
+            {t(SUBMIT_BLOCKER_COPY[PROJECT_SUBMIT_BLOCKERS.LOCATION])}
+          </Text>
+        )}
 
         {project.roles.length === 0 ? (
           <Text variant="footnote" tone="danger" style={{ paddingHorizontal: space[4] }}>

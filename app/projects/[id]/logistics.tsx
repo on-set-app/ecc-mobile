@@ -8,24 +8,32 @@ import {
   Button,
   DateField,
   DateRangeField,
-  Input,
   KeyboardAvoider,
-  ListGroup,
-  ListRow,
   NativeHeader,
   Segment,
   Stack,
   Text,
+  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { MultiDateField } from '@/src/design/components/MultiDateField';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { type LatLng } from '@/src/lib/geo-egypt';
-import { addressLineFromGeocode, matchGeocodedAddress } from '@/src/lib/geo-match';
+import { projectLocationNeedsReview } from '@/src/lib/live-edit-review';
 import { locationLabel } from '@/src/lib/location-labels';
+import { LOCATION_PICK_MODES, type LocationValue } from '@/src/lib/location-search';
 import { getProject, updateProject } from '@/src/lib/project-client';
+import {
+  PIN_PLACE_NOTICES,
+  dropPin,
+  isLocationComplete,
+  locationFormFromProject,
+  locationPatch,
+  pickPlace,
+  removePin,
+  type ProjectLocationForm,
+} from '@/src/lib/project-location-form';
 import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -38,6 +46,7 @@ import {
   type ShootScheduleForm,
 } from '@/src/lib/shoot-days';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { LOCATION_FIELD_APPEARANCES, LocationField } from '@/src/screens/location/LocationField';
 import {
   LocationPickerModal,
   type PickedLocation,
@@ -48,14 +57,17 @@ import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { UpdateProjectInput } from '@/src/shared/dto/project';
 import { ShootModes, type ShootMode } from '@/src/shared/enums';
-import type { EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 
 // =============================================================================
-// Wizard step 2 — Logistics. The shoot schedule (a continuous range or
-// separate days), the application deadline, and the private half of the
-// location: map pin + street address. Governorate and city are picked on
-// step 1; this screen links back there, and a dropped pin can auto-fill them
-// (saved with this screen's PATCH).
+// Wizard step 2 — Dates & location. The shoot schedule (a continuous range or
+// separate days), the application deadline, and the location.
+//
+// Production round 2 (decisions 1, 6, 7): the governorate + city moved here
+// from step 1 — a row that opens the LocationSheet in place — and is required
+// before Save & continue (submit refuses a project without it). Under it the
+// optional map pin; the pin's reverse geocode fills the place and the shoot
+// address, which is no longer typed (see project-location-form.ts for the pin
+// vs sheet rule).
 //
 // Soft-warning UX: an out-of-order date pair shows a warning caption inline
 // during entry; the field borders only flip to error on submit (Zod fail).
@@ -76,15 +88,12 @@ interface FormState {
   // ON-SET Phase 7 — when applications stop being accepted. Optional; null
   // means the casting call stays open until the producer closes it.
   applyDeadline: string | null;
-  // The street address of the shoot. Empty string = not set; the patch maps
-  // it to null. Never public — revealed only to an accepted booking.
-  addressLine: string;
-  // Production round 1 (decision 2): the map pin, private like addressLine.
-  pin: LatLng | null;
-  // A governorate + city the pin's reverse-geocode filled in, pending save.
-  // Null = keep what step 1 stored.
-  place: { governorate: EgyptGovernorate; city: string } | null;
+  // Governorate + city (public), the map pin and its street line (private —
+  // revealed only to an accepted booking).
+  location: ProjectLocationForm;
 }
+
+const EMPTY_LOCATION: ProjectLocationForm = { place: null, pin: null, addressLine: null };
 
 const EMPTY_SCHEDULE: ShootScheduleForm = {
   mode: ShootModes.Range,
@@ -101,8 +110,8 @@ function LogisticsScreen() {
   // P-44 / decision G: this screen is wizard step 2 AND the edit form for a
   // live call's schedule. `?mode=edit` is the second: no wizard chrome, and
   // Save returns to the project rather than pushing on to Roles. The dates,
-  // deadline and address all apply at once on a PUBLISHED project — only a
-  // title or description change sends it back to review.
+  // deadline and pin apply at once on a PUBLISHED project; moving its
+  // governorate or city sends it back to review, so that asks first.
   const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
   const isEditMode = mode === 'edit';
 
@@ -110,14 +119,16 @@ function LogisticsScreen() {
   const [form, setForm] = useState<FormState>({
     schedule: EMPTY_SCHEDULE,
     applyDeadline: null,
-    addressLine: '',
-    pin: null,
-    place: null,
+    location: EMPTY_LOCATION,
   });
+  // Shown under the location row after a Save & continue without one;
+  // cleared by the next pick.
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const hasLoadedRef = useRef(false);
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -130,12 +141,7 @@ function LogisticsScreen() {
         setForm({
           schedule: scheduleFormFromProject(project),
           applyDeadline: project.applyDeadline,
-          addressLine: project.addressLine ?? '',
-          pin:
-            project.lat !== null && project.lng !== null
-              ? { lat: project.lat, lng: project.lng }
-              : null,
-          place: null,
+          location: locationFormFromProject(project),
         });
         hasLoadedRef.current = true;
       }
@@ -154,7 +160,17 @@ function LogisticsScreen() {
   );
 
   const onSubmit = async () => {
-    if (!id) return;
+    if (!id || load.status !== 'ready') return;
+    const { project } = load;
+    // Decision 6: the wizard asks for the place before roles — submit
+    // refuses a project without one. Said under the row and in a toast,
+    // because the row can be scrolled out of view.
+    if (!isEditMode && !isLocationComplete(form.location)) {
+      const message = t('projects.logistics.errors.location');
+      setLocationError(message);
+      toast.showError(message);
+      return;
+    }
     // The pickers emit valid dates already (range: start <= end; days:
     // unique, capped). The one cross-field rule worth naming in plain words
     // before Zod: applications must close by the FIRST shoot day — in DAYS
@@ -167,34 +183,58 @@ function LogisticsScreen() {
     // Editing a saved call sends only the schedule fields that moved:
     // re-sending an unchanged shootStart / deadline fails "cannot be in the
     // past" once the shoot has started or applications have closed, which
-    // would block saving just the address or pin.
-    const schedulePatch =
-      isEditMode && load.status === 'ready'
-        ? buildScheduleEditPatch(form.schedule, form.applyDeadline ?? null, load.project)
-        : { ...buildSchedulePatch(form.schedule), applyDeadline: form.applyDeadline ?? null };
+    // would block saving just the pin.
+    const schedulePatch = isEditMode
+      ? buildScheduleEditPatch(form.schedule, form.applyDeadline ?? null, project)
+      : { ...buildSchedulePatch(form.schedule), applyDeadline: form.applyDeadline ?? null };
     const patch = {
       ...schedulePatch,
-      // Pin and its auto-filled place travel with the schedule. lat/lng are
-      // always sent as a pair; null clears a removed pin.
-      lat: form.pin?.lat ?? null,
-      lng: form.pin?.lng ?? null,
-      ...(form.place ?? {}),
-      // The one project field that is never public: it is where a named
-      // person will physically be on a known date. Cleared as null, not '',
-      // so "I removed it" and "I never set it" are the same state.
-      addressLine: form.addressLine.trim() === '' ? null : form.addressLine.trim(),
+      // The pin pair always (null clears it); the place and the pin's street
+      // line only when they changed (locationPatch says why).
+      ...locationPatch(form.location, project),
     };
     const parsed = UpdateProjectInput.safeParse(patch);
     if (!parsed.success) {
       toast.showErrors(formatZodIssues(parsed.error.issues, t));
       return;
     }
+    const data = parsed.data;
+    // A live call whose governorate or city moves is hidden from talent
+    // until a moderator approves it again — the same warning the details
+    // form gives, before saving rather than after.
+    if (
+      isEditMode &&
+      project.status === 'PUBLISHED' &&
+      projectLocationNeedsReview(project, data)
+    ) {
+      confirmSheet.show({
+        title: t('projects.new.liveEditConfirmTitle'),
+        message: t('projects.new.liveEditConfirmBody'),
+        actions: [
+          {
+            label: t('projects.new.liveEditConfirmCta'),
+            variant: 'primary',
+            onPress: () => void save(data, project),
+          },
+        ],
+        cancelLabel: t('common.cancel'),
+      });
+      return;
+    }
+    await save(data, project);
+  };
 
+  const save = async (data: UpdateProjectInput, before: ProjectView) => {
+    if (!id) return;
     setSubmitting(true);
     try {
-      await updateProject(id, parsed.data);
+      const updated = await updateProject(id, data);
       if (isEditMode) {
-        toast.showSuccess(t('projects.logistics.savedChanges'));
+        if (before.status === 'PUBLISHED' && updated.status === 'PENDING_REVIEW') {
+          toast.showInfo(t('projects.new.backToReview'));
+        } else {
+          toast.showSuccess(t('projects.logistics.savedChanges'));
+        }
         safeBack(router, `/projects/${id}`);
         return;
       }
@@ -247,36 +287,35 @@ function LogisticsScreen() {
     );
   }
 
-  const { project } = load;
-  const shownPlace = form.place ?? { governorate: project.governorate, city: project.city };
-  const locationText = locationLabel(shownPlace.city, shownPlace.governorate, lang);
   const deadlineMax = earliestShootIso(form.schedule);
+  const { place, pin, addressLine } = form.location;
 
   const onModeChange = (mode: ShootMode) =>
     setForm((p) => ({ ...p, schedule: switchShootMode(p.schedule, mode) }));
 
-  // Decision 2 "Pin + auto-fill": the pin's reverse-geocode fills governorate
-  // + city when it names a taxonomy place, and the street line when the
-  // address field is still empty. A pin that names nothing we know keeps the
+  const setLocation = (location: ProjectLocationForm) => {
+    setForm((p) => ({ ...p, location }));
+    if (isLocationComplete(location)) setLocationError(null);
+  };
+
+  // A sheet pick replaces the place and leaves the pin alone.
+  const onPlacePicked = (value: LocationValue) => setLocation(pickPlace(form.location, value));
+
+  // Decision 2 "Pin + auto-fill" + decision 7: the pin's reverse geocode
+  // fills governorate + city when it names a taxonomy place, and always
+  // rewrites the street line. A pin that names nothing we know keeps the
   // producer's own choice — and says so, rather than guessing.
   const onPinPicked = (picked: PickedLocation) => {
     setPickerOpen(false);
-    const match = matchGeocodedAddress(picked.address, { city: shownPlace.city });
-    const prefill = addressLineFromGeocode(picked.address);
-    setForm((p) => ({
-      ...p,
-      pin: { lat: picked.lat, lng: picked.lng },
-      place: match.status === 'none' ? p.place : { governorate: match.governorate, city: match.city },
-      addressLine: p.addressLine.trim() === '' && prefill ? prefill : p.addressLine,
-    }));
-    if (match.status === 'none') {
+    const { form: next, notice } = dropPin(form.location, picked);
+    setLocation(next);
+    if (notice?.kind === PIN_PLACE_NOTICES.NO_MATCH) {
       toast.showInfo(t('location.noMatch'));
-    } else if (
-      match.governorate !== shownPlace.governorate ||
-      match.city !== shownPlace.city
-    ) {
+    } else if (notice?.kind === PIN_PLACE_NOTICES.AUTO_FILLED) {
       toast.showInfo(
-        t('location.autoFilled', { place: locationLabel(match.city, match.governorate, lang) }),
+        t('location.autoFilled', {
+          place: locationLabel(notice.place.city, notice.place.governorate, lang),
+        }),
       );
     }
   };
@@ -362,28 +401,28 @@ function LogisticsScreen() {
             />
           </Stack>
 
-          {/* Location. The governorate / city row is a way back to step 1
-              (Q2.7, P-03): /projects/new takes an `id` and edits in place.
-              The pin and the street address are the private half — only the
-              owner and an accepted booking ever see them, and both save
-              through this screen's PATCH (decision 2, P-44). */}
+          {/* Location (round 2, decision 1). The row opens the LocationSheet
+              right here — governorate, then city. The pin under it is the
+              private half: only the owner and an accepted booking see it and
+              the street line it brings (decision 7), shown as its caption. */}
           <Stack gap={3}>
             <SectionTitle label={t('projects.logistics.locationHeader')} />
-            <ListGroup>
-              <ListRow
-                title={locationText}
-                onPress={() =>
-                  router.push({ pathname: '/projects/new', params: { id } } as never)
-                }
-                accessibilityLabel={`${t('projects.logistics.locationHeader')}: ${locationText}`}
-                accessibilityHint={t('projects.logistics.locationEditHint')}
-              />
-            </ListGroup>
-            {form.pin ? (
+            <LocationField
+              mode={LOCATION_PICK_MODES.CITY}
+              appearance={LOCATION_FIELD_APPEARANCES.ROW}
+              label={t('projects.logistics.placeLabel')}
+              placeholder={t('projects.logistics.placePlaceholder')}
+              sheetTitle={t('location.pickerTitle')}
+              value={place}
+              onChange={onPlacePicked}
+              error={locationError ?? undefined}
+            />
+            {pin ? (
               <LocationPreview
-                pin={form.pin}
+                pin={pin}
+                address={addressLine}
                 onChange={() => setPickerOpen(true)}
-                onRemove={() => setForm((p) => ({ ...p, pin: null }))}
+                onRemove={() => setLocation(removePin(form.location))}
               />
             ) : (
               <Button
@@ -394,14 +433,6 @@ function LogisticsScreen() {
                 onPress={() => setPickerOpen(true)}
               />
             )}
-            <Input
-              label={t('projects.logistics.addressLabel')}
-              helper={t('projects.logistics.addressHint')}
-              placeholder={t('projects.logistics.addressPlaceholder')}
-              value={form.addressLine}
-              onChangeText={(v) => setForm((p) => ({ ...p, addressLine: v }))}
-              maxLength={300}
-            />
           </Stack>
         </ScrollView>
       </KeyboardAvoider>
@@ -425,8 +456,8 @@ function LogisticsScreen() {
       </SafeAreaView>
       <LocationPickerModal
         visible={pickerOpen}
-        initialPin={form.pin}
-        governorate={shownPlace.governorate}
+        initialPin={pin}
+        governorate={place?.governorate ?? null}
         onCancel={() => setPickerOpen(false)}
         onConfirm={onPinPicked}
       />

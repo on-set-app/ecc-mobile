@@ -294,9 +294,12 @@ function ProjectCard({
   const theme = useTheme();
 
   const when = formatProjectWhen(project, lang, t);
+  // Round 2 (decision 6): a draft may have neither dates nor a place yet;
+  // say so rather than leave the line at the type alone.
+  const place = locationLabel(project.city, project.governorate, lang);
   const meta = [
     t(`projects.types.${project.type}`),
-    when ?? locationLabel(project.city, project.governorate, lang),
+    when ?? (place || (project.status === 'DRAFT' ? t('projects.detail.noLocation') : null)),
   ]
     .filter(Boolean)
     .join(' · ');
