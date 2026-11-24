@@ -22,7 +22,9 @@ MOCKS = [
     ('film-reel', 'center', 'projects.submitted.title', 'projects.submitted.body', 'Project sent'),
 ]
 
-STATUS_LABEL = {'include': 'Add', 'replace-existing-art': 'Replace art', 'optional': 'Optional'}
+TREATMENT_LABEL = {'include': 'Add', 'replace-existing-art': 'Replace art', 'optional': 'Optional'}
+# Where the page stands in the app (W4b placement pass).
+STATUS_LABEL = {'placed': 'Placed', 'deferred-to-follow-up': 'Follow-up', 'skipped': 'Skipped'}
 
 
 def _lookup(messages, key):
@@ -92,7 +94,7 @@ def render_gallery(page_art, state_art, scenes, inventory, en, ar):
         kinds = [page['kind']] if page.get('kind') else list(page['kinds'].values())
         thumbs = ''.join(_art(k, 44) for k in kinds)
         rows.append(f'''<tr><td>{thumbs}</td><td><strong>{html.escape(page['route'])}</strong><br><span class="note">{html.escape(page.get('step') or page['flow'])}</span></td>
-<td><code>{" · ".join(kinds)}</code></td><td><span class="pill {page['status']}">{STATUS_LABEL[page['status']]}</span></td><td class="note">{html.escape(page['placement'])}</td></tr>''')
+<td><code>{" · ".join(kinds)}</code></td><td><span class="pill {page['treatment']}">{TREATMENT_LABEL[page['treatment']]}</span><br><span class="note">{STATUS_LABEL[page['status']]}</span></td><td class="note">{html.escape(page['placement'])}</td></tr>''')
     excluded = ''.join(f'<li><strong>{html.escape(x["route"])}</strong> — {html.escape(x["reason"])}</li>' for x in inventory['excluded'])
 
     kinds_count = len(page_art)

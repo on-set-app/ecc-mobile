@@ -20,6 +20,7 @@ interface InventoryPage {
   kind: string | null;
   kinds?: Record<string, string>;
   align: string;
+  treatment: string;
   status: string;
 }
 
@@ -81,10 +82,11 @@ describe('page inventory', () => {
     expect(kinds.filter((k) => !used.has(k))).toEqual([]);
   });
 
-  it('gives every page a known alignment and status', () => {
+  it('gives every page a known alignment, treatment and placement status', () => {
     for (const page of inventory.pages) {
       expect(['start', 'center']).toContain(page.align);
-      expect(['include', 'replace-existing-art', 'optional']).toContain(page.status);
+      expect(['include', 'replace-existing-art', 'optional']).toContain(page.treatment);
+      expect(['placed', 'deferred-to-follow-up', 'skipped']).toContain(page.status);
     }
   });
 
