@@ -774,7 +774,8 @@ function ProducerApplicationDetailScreen() {
           </Stack>
         ) : null}
 
-        {/* Self-tape — newest request card (Sprint 11). */}
+        {/* Self-tape — newest request card (Sprint 11). Its tile opens the
+            full-screen viewer, which pages through every delivered tape. */}
         {newestTape ? (
           <Stack gap={2}>
             <Text variant="headline" accessibilityRole="header">
@@ -783,6 +784,7 @@ function ProducerApplicationDetailScreen() {
             <TapeRequestCard
               request={newestTape}
               viewer="PRODUCER"
+              reelTapes={tapes}
               onUpdated={onTapeUpdated}
               onStale={() => void refreshTapes()}
             />
