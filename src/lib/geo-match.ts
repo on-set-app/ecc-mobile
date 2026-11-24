@@ -197,7 +197,7 @@ export function matchGeocodedAddress(
 
 // Google's Android geocoder returns a plus code ("8HJ4+2X") as `name` when
 // there is no building name.
-const PLUS_CODE = /^[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{0,3}\b/i;
+export const PLUS_CODE = /^[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{0,3}\b/i;
 
 /** A street line to prefill the address field with, or null. */
 export function addressLineFromGeocode(address: GeocodedAddress | null | undefined): string | null {
