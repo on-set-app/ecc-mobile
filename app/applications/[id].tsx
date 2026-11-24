@@ -28,7 +28,8 @@ import { governorateLabel } from '@/src/lib/location-labels';
 import { joinList } from '@/src/lib/date-format';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { isMinorApplicant } from '@/src/lib/role-fit';
-import { skillLabel } from '@/src/shared/taxonomy/skills';
+import { skillLabels } from '@/src/lib/skill-labels';
+import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   getApplication,
@@ -121,6 +122,8 @@ function ProducerApplicationDetailScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Skill labels follow the admin-managed taxonomy.
+  const { index: skillIndex } = useSkillTaxonomy();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
@@ -616,10 +619,7 @@ function ProducerApplicationDetailScreen() {
     talent.categories.map((c) => t(`projects.role.categoryOptions.${c}`, { defaultValue: c })),
     lang,
   );
-  const skills = joinList(
-    talent.highlightSkills.map((s) => skillLabel(s, lang)),
-    lang,
-  );
+  const skills = joinList(skillLabels(skillIndex, talent.highlightSkills, lang), lang);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
