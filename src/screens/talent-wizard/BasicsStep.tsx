@@ -3,14 +3,15 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 
-import { Button, Chip, DateField, Input, Segment, Stack, Text, useToast } from '@/src/design/components';
+import { Button, DateField, Input, Segment, Stack, Text, useToast } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { PhoneField } from '@/src/components/PhoneField';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { setPhone } from '@/src/lib/auth-client';
 import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
-import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
+import { isEgyptGovernorate } from '@/src/lib/location-labels';
+import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
 import { EMPTY_BASICS_DRAFT } from '@/src/lib/onboarding-progress';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
 import { createTalentProfile } from '@/src/lib/talent-client';
@@ -18,7 +19,8 @@ import { formatZodIssue } from '@/src/lib/zod-i18n';
 import { getTalentOnboarding, saveTalentOnboarding } from '@/src/store/onboarding';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import type { Gender } from '@/src/shared/enums';
-import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
+import { type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
+import { LocationField } from '@/src/screens/location/LocationField';
 import { clearFunnel, getFunnel, type FunnelState } from '@/src/store/funnel';
 import { markProfilePresent, useSession } from '@/src/store/session';
 
@@ -42,15 +44,6 @@ import { markProfilePresent, useSession } from '@/src/store/session';
 // =============================================================================
 
 const MIN_ADULT_AGE = 18;
-
-// Most Egyptian users live in these four governorates — show them first,
-// "show all" reveals the rest (same pattern as the old IdentityStep).
-const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
-  'Cairo',
-  'Giza',
-  'Alexandria',
-  'Qalyubia',
-];
 
 export interface BasicsStepProps {
   onDone: () => void;
@@ -89,12 +82,6 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   const [gender, setGender] = useState<Gender | null>(saved.gender as Gender | null);
   const [governorate, setGovernorate] = useState<EgyptGovernorate | null>(
     isEgyptGovernorate(saved.governorate) ? saved.governorate : null,
-  );
-  const [showAllGovernorates, setShowAllGovernorates] = useState(
-    // A saved governorate outside the popular four would otherwise be
-    // invisible under a collapsed chip row.
-    isEgyptGovernorate(saved.governorate) &&
-      !POPULAR_GOVERNORATES.includes(saved.governorate),
   );
   const [typedName, setTypedName] = useState(saved.typedName);
   const [heightCm, setHeightCm] = useState(saved.heightCm);
@@ -140,8 +127,6 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   const funnelStageName = rawStageName.length >= 2 ? rawStageName : '';
   const funnelFullName = funnel?.fullName.trim() ?? '';
   const needsTypedName = funnel !== null && funnelStageName === '' && funnelFullName === '';
-
-  const visibleGovernorates = showAllGovernorates ? EgyptGovernorates : POPULAR_GOVERNORATES;
 
   /** Every required field that is missing or wrong — not just the first. */
   const validate = (): Partial<Record<BasicsField, string>> => {
@@ -329,28 +314,18 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
           />
         </FieldGroup>
 
-        <FieldGroup label={t('wizard.location.governorate')} error={errors.governorate}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-            {visibleGovernorates.map((g) => (
-              <Chip
-                key={g}
-                label={governorateLabel(g, lang)}
-                selected={governorate === g}
-                onPress={() => {
-                  setGovernorate(g);
-                  clearError('governorate');
-                }}
-              />
-            ))}
-            {!showAllGovernorates ? (
-              <Chip
-                label={t('wizard.identity.showAll')}
-                selected={false}
-                onPress={() => setShowAllGovernorates(true)}
-              />
-            ) : null}
-          </View>
-        </FieldGroup>
+        {/* Round 2 (decision 5): one searchable sheet instead of the chip
+            row; sign-up still asks for the governorate only. */}
+        <LocationField
+          mode={LOCATION_PICK_MODES.GOVERNORATE}
+          label={t('wizard.location.governorate')}
+          value={governorate ? { governorate, city: null } : null}
+          onChange={(picked) => {
+            setGovernorate(picked.governorate);
+            clearError('governorate');
+          }}
+          error={errors.governorate}
+        />
 
         <PhoneField
           value={phone}
@@ -450,7 +425,7 @@ function isUnderage(value: string): boolean {
 
 /**
  * Label + control + inline error for the controls that are not an Input
- * (segment, chip group) — same label style and error spot as Input.
+ * (the gender segment) — same label style and error spot as Input.
  */
 function FieldGroup({
   label,

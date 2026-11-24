@@ -1303,8 +1303,8 @@
         "alreadySubmitted": "This project has already been submitted.",
         "missingDates": "Set shoot dates before submitting."
       },
-      "coverA11y": "Project cover image",
       "noCover": "No cover image.",
+      "coverHelper": "Optional. Talent see it at the top of your casting call.",
       "noDeadline": "None — applications stay open until you close the call",
       "noAddress": "Not set yet"
     },
@@ -2919,7 +2919,26 @@
     "changePin": "Change",
     "removePin": "Remove pin",
     "noMatch": "Pin dropped. We couldn't tell the governorate from it, so your selection stays as it is.",
-    "autoFilled": "Location set to {{place}} from the pin."
+    "autoFilled": "Location set to {{place}} from the pin.",
+    "searchPlaceholder": "Search for a place or address",
+    "searchClear": "Clear search",
+    "searching": "Searching…",
+    "searchEmpty": "No places match “{{query}}”. Try another name, or move the map by hand.",
+    "searchFailed": "Search isn't working right now. Move the map by hand.",
+    "searchNeedsPermission": "Search on this phone needs location access. Allow it in Settings, or move the map by hand.",
+    "searchResultHint": "Moves the map here."
+  },
+  "locationSheet": {
+    "searchPlaceholder": "Search governorates and cities",
+    "clearSearch": "Clear search",
+    "popular": "Popular",
+    "otherGovernorates": "Other governorates",
+    "noResults": "No governorate or city matches “{{query}}”.",
+    "governorateKind": "Governorate",
+    "drillHint": "Shows its cities.",
+    "fieldHint": "Opens the list of places.",
+    "placeholderGovernorate": "Choose a governorate",
+    "placeholderCity": "Choose a governorate and city"
   },
   "dates": {
     "pickDays": "Pick shoot days",

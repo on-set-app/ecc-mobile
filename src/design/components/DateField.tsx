@@ -149,6 +149,10 @@ interface TriggerProps {
   onPress: () => void;
   disabled?: boolean;
   testID?: string;
+  /** Trailing glyph. Defaults to the calendar; a picker that drills in passes a chevron. */
+  glyph?: React.ReactNode;
+  /** Spoken after the label: what tapping does. */
+  accessibilityHint?: string;
 }
 
 const CALENDAR_GLYPH_SIZE = 20;
@@ -173,6 +177,8 @@ export function Trigger({
   onPress,
   disabled,
   testID,
+  glyph,
+  accessibilityHint,
 }: TriggerProps) {
   const { i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
@@ -193,6 +199,7 @@ export function Trigger({
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={value && spoken ? `${spoken}, ${value}` : spoken}
+        accessibilityHint={accessibilityHint}
         accessibilityState={{ disabled }}
         testID={testID}
         style={({ pressed }) => ({
@@ -215,10 +222,10 @@ export function Trigger({
         >
           {value || placeholder || ''}
         </Text>
-        <CalendarGlyph color={theme.text.secondary} />
+        {glyph ?? <CalendarGlyph color={theme.text.secondary} />}
       </Pressable>
       {error ? (
-        <Text variant="footnote" tone="danger">
+        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
           {error}
         </Text>
       ) : helper ? (
