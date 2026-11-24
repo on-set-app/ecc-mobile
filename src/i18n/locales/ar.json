@@ -3180,6 +3180,12 @@
     "searchNeedsPermission": "البحث على الموبايل ده محتاج الوصول للموقع. اسمح بيه من الإعدادات، أو حرّك الخريطة بإيدك.",
     "searchResultHint": "بيودّي الخريطة للمكان ده."
   },
+  "dialects": {
+    "groups": {
+      "EGYPTIAN": "لهجات مصرية",
+      "ARABIC": "لهجات عربية"
+    }
+  },
   "locationSheet": {
     "searchPlaceholder": "دوّر على محافظة أو مدينة",
     "clearSearch": "امسح البحث",

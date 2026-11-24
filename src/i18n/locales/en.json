@@ -2944,6 +2944,12 @@
     "searchNeedsPermission": "Search on this phone needs location access. Allow it in Settings, or move the map by hand.",
     "searchResultHint": "Moves the map here."
   },
+  "dialects": {
+    "groups": {
+      "EGYPTIAN": "Egyptian dialects",
+      "ARABIC": "Arabic dialects"
+    }
+  },
   "locationSheet": {
     "searchPlaceholder": "Search governorates and cities",
     "clearSearch": "Clear search",

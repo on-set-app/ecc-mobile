@@ -59,11 +59,15 @@ import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import { TALENT_BIO_MAX, TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
 import { SocialPlatformValues } from '@/src/shared/enums';
 import {
-  DialectValues,
   TalentCategoryValues,
   type Dialect,
   type TalentCategory,
 } from '@/src/shared/enums';
+import { toggleDialect } from '@/src/lib/dialect-sections';
+import {
+  DIALECT_LABEL_FAMILIES,
+  DialectChecklist,
+} from '@/src/screens/dialects/DialectChecklist';
 import { GenderValues, type Gender } from '@/src/shared/enums';
 import {
   canonicalLanguage,
@@ -353,6 +357,8 @@ function ProfileEditScreen() {
     );
   }
 
+  const dialectSet: ReadonlySet<Dialect> = new Set(form.dialects);
+
   const heightInvalid =
     form.heightCm.trim() !== '' &&
     (!Number.isFinite(Number.parseInt(form.heightCm, 10)) ||
@@ -581,31 +587,16 @@ function ProfileEditScreen() {
                   </Stack>
                   <Stack gap={2}>
                     <FieldLabel>{t('wizard.craft.dialectsLabel')}</FieldLabel>
-                    <View style={styles.chipWrap}>
-                      {DialectValues.map((d) => {
-                        const selected = form.dialects.includes(d);
-                        return (
-                          <Chip
-                            key={d}
-                            label={t(`wizard.skills.dialects.${d}`)}
-                            selected={selected}
-                            size="sm"
-                            onPress={() => {
-                              setForm((p) =>
-                                p
-                                  ? {
-                                      ...p,
-                                      dialects: selected
-                                        ? p.dialects.filter((x) => x !== d)
-                                        : [...p.dialects, d],
-                                    }
-                                  : p,
-                              );
-                            }}
-                          />
-                        );
-                      })}
-                    </View>
+                    {/* Round 2 (decision 12): a grouped list — Egyptian,
+                        Arabic, then Other. No cap on a talent's own list. */}
+                    <DialectChecklist
+                      labelFamily={DIALECT_LABEL_FAMILIES.TALENT}
+                      appearance="plain"
+                      selected={dialectSet}
+                      onToggle={(d) =>
+                        setForm((p) => (p ? { ...p, dialects: [...toggleDialect(p.dialects, d)] } : p))
+                      }
+                    />
                   </Stack>
                 </Stack>
               </EditSection>
