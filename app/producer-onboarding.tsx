@@ -12,7 +12,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import FunnelHeader from '@/src/components/FunnelHeader';
 import {
   Button,
-  Chip,
   Input,
   ListGroup,
   ListRow,
@@ -27,7 +26,8 @@ import { PhoneField } from '@/src/components/PhoneField';
 import { ApiError } from '@/src/lib/api';
 import { setPhone } from '@/src/lib/auth-client';
 import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
-import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
+import { locationLabel } from '@/src/lib/location-labels';
+import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
 import { createProducerProfile } from '@/src/lib/producer-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -37,11 +37,8 @@ import {
   ProducerCompanyTypes,
   type ProducerCompanyType,
 } from '@/src/shared/enums';
-import {
-  EgyptGovernorates,
-  MajorCities,
-  type EgyptGovernorate,
-} from '@/src/shared/taxonomy/egypt';
+import { type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
+import { LocationField } from '@/src/screens/location/LocationField';
 import { markProfilePresent } from '@/src/store/session';
 
 // Three slim steps — was five. Identity + Location + Website collapse into
@@ -50,14 +47,6 @@ import { markProfilePresent } from '@/src/store/session';
 // contact detail, saved via PUT /me/phone, never marked verified.
 const STEPS = ['role', 'profile', 'review'] as const;
 type Step = (typeof STEPS)[number];
-
-// Most Egyptian production activity is in these four governorates.
-const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
-  'Cairo',
-  'Giza',
-  'Alexandria',
-  'Qalyubia',
-];
 
 interface FormState {
   companyType: ProducerCompanyType | null;
@@ -323,9 +312,7 @@ function ProfileStep({
   patch: PatchFn;
   errors: ProfileErrors;
 }) {
-  const { t, i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const [showAllGovernorates, setShowAllGovernorates] = useState(false);
+  const { t } = useTranslation();
 
   const isFreelance = form.companyType === ProducerCompanyTypes.FREELANCE;
   const nameLabel = isFreelance
@@ -334,9 +321,6 @@ function ProfileStep({
   const namePlaceholder = isFreelance
     ? t('producerWizard.identity.freelanceNamePlaceholder')
     : t('producerWizard.identity.companyNamePlaceholder');
-
-  const visibleGovernorates = showAllGovernorates ? EgyptGovernorates : POPULAR_GOVERNORATES;
-  const cities = form.governorate ? MajorCities[form.governorate] : [];
 
   return (
     <Stack gap={6}>
@@ -355,54 +339,17 @@ function ProfileStep({
         error={errors.companyName}
       />
 
-      <View style={{ gap: 6 }}>
-        <Text variant="subhead" tone="secondary">
-          {t('wizard.location.governorate')}
-        </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {visibleGovernorates.map((g) => (
-            <Chip
-              key={g}
-              label={governorateLabel(g, lang)}
-              selected={form.governorate === g}
-              onPress={() => {
-                patch('governorate', g);
-                patch('city', null);
-              }}
-            />
-          ))}
-          {!showAllGovernorates ? (
-            <Chip
-              label={t('wizard.identity.showAll')}
-              selected={false}
-              onPress={() => setShowAllGovernorates(true)}
-            />
-          ) : null}
-        </View>
-      </View>
-
-      {form.governorate ? (
-        <View style={{ gap: 6 }}>
-          <Text variant="subhead" tone="secondary">
-            {t('wizard.location.city')}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-            {cities.map((c) => (
-              <Chip
-                key={c}
-                label={cityLabel(c, lang)}
-                selected={form.city === c}
-                onPress={() => patch('city', c)}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
-      {errors.location ? (
-        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite" style={{ marginTop: -space[4] }}>
-          {errors.location}
-        </Text>
-      ) : null}
+      {/* Round 2 (decision 5): governorate, then city, in one sheet. */}
+      <LocationField
+        mode={LOCATION_PICK_MODES.CITY}
+        label={t('producerWizard.review.location')}
+        value={form.governorate ? { governorate: form.governorate, city: form.city } : null}
+        onChange={(picked) => {
+          patch('governorate', picked.governorate);
+          patch('city', picked.city);
+        }}
+        error={errors.location}
+      />
 
       <Input
         label={t('producerWizard.presence.website')}

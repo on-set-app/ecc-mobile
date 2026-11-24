@@ -63,13 +63,14 @@ import {
   type TalentCategory,
 } from '@/src/shared/enums';
 import { GenderValues, type Gender } from '@/src/shared/enums';
-import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
 import {
   canonicalLanguage,
   languageLabel,
   TALENT_LANGUAGES,
 } from '@/src/shared/taxonomy/languages';
-import { governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
+import { isEgyptGovernorate } from '@/src/lib/location-labels';
+import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
+import { LocationField } from '@/src/screens/location/LocationField';
 import { redactedFields } from '@/src/lib/redaction-notice';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 
@@ -468,20 +469,15 @@ function ProfileEditScreen() {
                       ))}
                     </View>
                   </Stack>
-                  <Stack gap={2}>
-                    <FieldLabel>{t('wizard.location.governorate')}</FieldLabel>
-                    <View style={styles.chipWrap}>
-                      {EgyptGovernorates.map((g) => (
-                        <Chip
-                          key={g}
-                          label={governorateLabel(g, lang)}
-                          selected={form.governorate === g}
-                          size="sm"
-                          onPress={() => setForm((p) => (p ? { ...p, governorate: g } : p))}
-                        />
-                      ))}
-                    </View>
-                  </Stack>
+                  {/* Round 2 (decision 5): the searchable sheet, not 27 chips. */}
+                  <LocationField
+                    mode={LOCATION_PICK_MODES.GOVERNORATE}
+                    label={t('wizard.location.governorate')}
+                    value={toLocationValue(form.governorate, null)}
+                    onChange={(picked) =>
+                      setForm((p) => (p ? { ...p, governorate: picked.governorate } : p))
+                    }
+                  />
                   <Stack gap={2}>
                     <FieldLabel>{t('profile.stats.languages')}</FieldLabel>
                     <View style={styles.chipWrap}>
