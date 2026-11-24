@@ -344,16 +344,9 @@ export const BlockedProducerList = z.object({
 });
 export type BlockedProducerList = z.infer<typeof BlockedProducerList>;
 
-export const VoiceSample = z.object({
-  dialect: z.enum(DialectValues),
-  url: z.string().url(),
-  durationMs: z.number().int().nullable(),
-});
-export type VoiceSample = z.infer<typeof VoiceSample>;
-
 // Producer-side talent search query + paginated result. Filters mirror the
 // backend; row shape is intentionally smaller than TalentPublicView (drops
-// bio / skills / voiceSamples) to keep list rendering cheap.
+// bio / skills / the gallery) to keep list rendering cheap.
 /** Longest name query the talent search accepts (matches the API). */
 export const TALENT_SEARCH_QUERY_MAX = 60;
 
@@ -422,7 +415,6 @@ export const TalentPublicView = z.object({
   skillsDetailed: z.array(SkillPick),
   languages: z.array(z.string()),
   dialects: z.array(z.enum(DialectValues)),
-  voiceSamples: z.array(VoiceSample),
   heightCm: z.number().int().nullable(),
   governorate: z.string(),
   city: z.string().nullable(),
@@ -444,9 +436,9 @@ export const TalentPublicView = z.object({
   // Share of ratings scoring ≥4, 0–100. Null until ratingCount reaches
   // RATING_RECOMMEND_MIN_COUNT.
   recommendPct: z.number().int().nullable(),
-  // Ordered public gallery (IMAGE + VIDEO only; AUDIO surfaces as
-  // voiceSamples). Sorted by talent-controlled position. Only present on
-  // single-profile reads — search rows never carry it.
+  // Ordered public gallery (IMAGE + VIDEO). Sorted by talent-controlled
+  // position. Only present on single-profile reads — search rows never
+  // carry it.
   media: z.array(MediaAssetView),
   // Ordered external profiles rendered as an icon row.
   socialLinks: z.array(SocialLink),

@@ -13,7 +13,6 @@ function media(id: string, url = `https://cdn.test/${id}.jpg`): MediaAssetView {
     mimeType: 'image/jpeg',
     isPrimary: false,
     isShowreel: false,
-    dialect: null,
     shotType: null,
     capturedAt: null,
     createdAt: '2026-11-01T00:00:00.000Z',
@@ -37,7 +36,7 @@ describe('resolveAttachments', () => {
   });
 
   it('counts ids nobody can resolve instead of dropping them', () => {
-    const result = resolveAttachments(['a', 'gone', 'audio'], null, [media('a')]);
+    const result = resolveAttachments(['a', 'gone', 'hidden'], null, [media('a')]);
     expect(result.items).toHaveLength(1);
     expect(result.unresolvedCount).toBe(2);
   });

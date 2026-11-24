@@ -6,7 +6,7 @@ import { ApplicationStatusValues, ShootModeValues } from '../enums';
 // Application — Sprint 4 marketplace loop.
 // -----------------------------------------------------------------------------
 // Talent applies to a published role with an optional cover note + a
-// curated subset of their media (headshot, reel, voice samples). Producer
+// curated subset of their media (headshot, reel, photos). Producer
 // reviews via folders (To Review / Shortlist / No). The state machine
 // is enforced server-side by ApplicationService; clients only POST verb
 // transitions, never raw status writes.
