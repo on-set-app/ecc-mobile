@@ -18,7 +18,7 @@ export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
 export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';
 export { Input } from './Input';
-export { ListGroup, ListRow, type ListRowProps } from './ListGroup';
+export { DisclosureChevron, ListGroup, ListRow, type ListRowProps } from './ListGroup';
 export { NativeHeader, type HeaderAction } from './NativeHeader';
 export {
   KeyboardAvoider,

@@ -3157,6 +3157,18 @@
     "noMatch": "الدبوس اتحدد. ما عرفناش المحافظة منه، فاختيارك فضل زي ما هو.",
     "autoFilled": "المكان اتظبط على {{place}} من الدبوس."
   },
+  "locationSheet": {
+    "searchPlaceholder": "دوّر على محافظة أو مدينة",
+    "clearSearch": "امسح البحث",
+    "popular": "الأشهر",
+    "otherGovernorates": "باقي المحافظات",
+    "noResults": "مفيش محافظة أو مدينة باسم “{{query}}”.",
+    "governorateKind": "محافظة",
+    "drillHint": "بيعرض مدنها.",
+    "fieldHint": "بيفتح قايمة الأماكن.",
+    "placeholderGovernorate": "اختار المحافظة",
+    "placeholderCity": "اختار المحافظة والمدينة"
+  },
   "dates": {
     "pickDays": "اختار أيام التصوير",
     "tapToToggle": "دوس على أي يوم عشان تضيفه أو تشيله.",

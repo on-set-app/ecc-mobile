@@ -90,6 +90,8 @@ export interface ListRowProps {
    */
   trailingAction?: ReactNode;
   disabled?: boolean;
+  /** Announced as selected (a picked row in a pick list); pair it with a visible mark. */
+  selected?: boolean;
   /** `fact` = label/value pair (callout label); `row` = navigable item (rowTitle). */
   kind?: 'row' | 'fact';
   accessibilityLabel?: string;
@@ -108,13 +110,12 @@ export function ListRow({
   trailing,
   trailingAction,
   disabled = false,
+  selected,
   kind = 'row',
   accessibilityLabel,
   accessibilityHint,
 }: ListRowProps) {
   const theme = useTheme();
-  const { i18n } = useTranslation();
-  const rtl = i18n.language !== 'en';
   const showChevron = chevron ?? (Boolean(onPress) && !trailing);
   const titleTone = tone === 'danger' ? 'danger' : tone === 'accent' ? 'accent' : 'primary';
 
@@ -146,17 +147,7 @@ export function ListRow({
             {value}
           </Text>
         ) : null)}
-      {showChevron ? (
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={rtl ? { transform: [{ scaleX: -1 }] } : undefined}
-        >
-          <Svg width={8} height={14} viewBox="0 0 8 14">
-            <Path d="M1 1l6 6-6 6" stroke={theme.text.tertiary} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        </View>
-      ) : null}
+      {showChevron ? <DisclosureChevron /> : null}
     </>
   );
 
@@ -181,7 +172,7 @@ export function ListRow({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       accessibilityLabel={accessibilityLabel ?? [title, subtitle, value].filter(Boolean).join(', ')}
       accessibilityHint={accessibilityHint}
       style={({ pressed }) => [
@@ -198,6 +189,28 @@ export function ListRow({
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {row}
       <View style={{ paddingEnd: space[2] }}>{trailingAction}</View>
+    </View>
+  );
+}
+
+/**
+ * The drill-in chevron a navigable row ends with: tertiary ink, mirrored in
+ * Arabic so it points into the destination. Decorative — the row's label and
+ * hint carry the meaning.
+ */
+export function DisclosureChevron() {
+  const theme = useTheme();
+  const { i18n } = useTranslation();
+  const rtl = i18n.language !== 'en';
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={rtl ? { transform: [{ scaleX: -1 }] } : undefined}
+    >
+      <Svg width={8} height={14} viewBox="0 0 8 14">
+        <Path d="M1 1l6 6-6 6" stroke={theme.text.tertiary} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
     </View>
   );
 }

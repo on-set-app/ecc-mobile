@@ -23,6 +23,8 @@ import { Text } from './Text';
 // vanish mid-request.
 // =============================================================================
 
+const SHEET_MAX_HEIGHT = '92%';
+
 export interface FormSheetVerb {
   label: string;
   onPress: () => void;
@@ -51,6 +53,19 @@ export interface FormSheetProps {
   locked?: boolean;
   /** Gap between children (space key). Default 6 (24 pt between groups). */
   gap?: keyof typeof space;
+  /**
+   * Replaces the leading Cancel with another bar action — Back inside a
+   * sheet that steps (DESIGN.md: Cancel on step 1, Back after). Android's
+   * back button follows it; the scrim still calls `onCancel`.
+   */
+  leadingAction?: { label: string; onPress: () => void };
+  /** Pinned between the bar and the scrolling content (a search field). */
+  header?: ReactNode;
+  /**
+   * Hold the sheet at its full height, so content that changes length (a
+   * list being filtered, a step with fewer rows) does not make it jump.
+   */
+  fill?: boolean;
   children: ReactNode;
 }
 
@@ -65,6 +80,9 @@ export function FormSheet({
   busy = false,
   locked: lockedAlias = false,
   gap = 6,
+  leadingAction,
+  header,
+  fill = false,
   children,
 }: FormSheetProps) {
   const { t } = useTranslation();
@@ -75,6 +93,11 @@ export function FormSheet({
   const cancel = () => {
     if (!locked) onCancel();
   };
+  const leading = () => {
+    if (locked) return;
+    if (leadingAction) leadingAction.onPress();
+    else onCancel();
+  };
 
   return (
     <Modal
@@ -83,7 +106,7 @@ export function FormSheet({
       transparent
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={cancel}
+      onRequestClose={leading}
     >
       <View style={{ flex: 1 }}>
         <Pressable
@@ -98,7 +121,7 @@ export function FormSheet({
               backgroundColor: theme.bg,
               borderTopLeftRadius: radius.xl,
               borderTopRightRadius: radius.xl,
-              maxHeight: '92%',
+              ...(fill ? { height: SHEET_MAX_HEIGHT, flexShrink: 1 } : { maxHeight: SHEET_MAX_HEIGHT }),
               paddingBottom: footer ? 0 : bottomPadding,
             }}
           >
@@ -117,7 +140,11 @@ export function FormSheet({
               }}
             >
               <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                <HeaderTextButton label={cancelText} onPress={cancel} disabled={locked} />
+                <HeaderTextButton
+                  label={leadingAction?.label ?? cancelText}
+                  onPress={leading}
+                  disabled={locked}
+                />
               </View>
               <Text
                 variant="headline"
@@ -146,6 +173,12 @@ export function FormSheet({
                 ) : null}
               </View>
             </View>
+
+            {header ? (
+              <View style={{ paddingHorizontal: space[4], paddingTop: space[1], paddingBottom: space[2] }}>
+                {header}
+              </View>
+            ) : null}
 
             <ScrollView
               keyboardShouldPersistTaps="handled"

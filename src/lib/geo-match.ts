@@ -67,7 +67,7 @@ export function foldPlaceName(raw: string): string {
 
 // Transliterations the OS geocoders are known to emit that differ from the
 // taxonomy key after folding.
-const GOVERNORATE_ALIASES: Partial<Record<EgyptGovernorate, readonly string[]>> = {
+export const GOVERNORATE_ALIASES: Partial<Record<EgyptGovernorate, readonly string[]>> = {
   Cairo: ['Al Qahirah', 'Qahira'],
   Giza: ['Al Jizah', 'Gizeh'],
   Alexandria: ['Al Iskandariyah', 'Iskandariya'],
@@ -97,7 +97,7 @@ const GOVERNORATE_ALIASES: Partial<Record<EgyptGovernorate, readonly string[]>> 
   Aswan: ['Assuan'],
 };
 
-const CITY_ALIASES: Record<string, readonly string[]> = {
+export const CITY_ALIASES: Record<string, readonly string[]> = {
   '6th of October': ['6th October', '6 October', 'October City', 'Sixth of October'],
   '10th of Ramadan': ['10th Ramadan', '10 Ramadan', 'Tenth of Ramadan'],
   'Nasr City': ['Madinat Nasr'],
