@@ -1,9 +1,12 @@
 import { TALENT_MIN_AGE_YEARS } from '../shared/dto/talent';
 
+import { LOOK_MEASURES, rangeFit, type LookMeasure } from './role-look';
+
 // =============================================================================
 // Role fit — what a role asked for versus who is looking at it.
 // -----------------------------------------------------------------------------
-// Two jobs that share one rule set:
+// Two jobs that share one rule set (production round 2 adds the optional
+// height / weight look to the talent-side warning):
 //
 //   P-27  a producer's applicant list must mark minors, because kid accounts
 //         are not live and a 16-year-old sitting unremarked in an 18–54 role's
@@ -30,21 +33,41 @@ export function isMinorApplicant(talent: {
   return typeof age === 'number' && age < TALENT_MIN_AGE_YEARS;
 }
 
+/** A look value outside the role's range (production round 2, decision 14). */
+export interface LookMismatch {
+  kind: LookMeasure;
+  fit: 'below' | 'above';
+  /** The role's range as written; one side may be open. */
+  min: number | null;
+  max: number | null;
+  value: number;
+}
+
 export type RoleFitMismatch =
   | { kind: 'gender'; required: string }
   | { kind: 'ageBelow'; bound: number; age: number }
-  | { kind: 'ageAbove'; bound: number; age: number };
+  | { kind: 'ageAbove'; bound: number; age: number }
+  | LookMismatch;
 
 export interface RoleRequirements {
   gender: string | null;
   ageMin: number | null;
   ageMax: number | null;
+  // Decision 14 — optional so callers that only check gender / age (the
+  // producer's applicant hint) need not pass them; absent means "no range".
+  heightMinCm?: number | null;
+  heightMaxCm?: number | null;
+  weightMinKg?: number | null;
+  weightMaxKg?: number | null;
 }
 
 export interface TalentFacts {
   /** Null when the client cannot see its own gender — see the note below. */
   gender: string | null;
   age: number | null;
+  /** The talent's own comp-card values; null (or absent) when left blank. */
+  heightCm?: number | null;
+  weightKg?: number | null;
 }
 
 /**
@@ -55,8 +78,32 @@ export interface TalentFacts {
 export function talentFactsOf(profile: {
   gender?: string | null;
   age: number | null;
+  heightCm?: number | null;
+  weightKg?: number | null;
 }): TalentFacts {
-  return { gender: profile.gender ?? null, age: profile.age };
+  return {
+    gender: profile.gender ?? null,
+    age: profile.age,
+    heightCm: profile.heightCm ?? null,
+    weightKg: profile.weightKg ?? null,
+  };
+}
+
+/**
+ * One look measure against the role's range. Same rule as the compare
+ * table (rangeFit): a talent who left the value blank is never warned.
+ */
+function lookMismatch(
+  kind: LookMeasure,
+  value: number | null | undefined,
+  min: number | null | undefined,
+  max: number | null | undefined,
+): LookMismatch | null {
+  const lo = min ?? null;
+  const hi = max ?? null;
+  const fit = rangeFit(value ?? null, lo, hi);
+  if ((fit !== 'below' && fit !== 'above') || value === null || value === undefined) return null;
+  return { kind, fit, min: lo, max: hi, value };
 }
 
 /**
@@ -85,6 +132,21 @@ export function roleFitMismatches(
       out.push({ kind: 'ageAbove', bound: role.ageMax, age });
     }
   }
+
+  const height = lookMismatch(
+    LOOK_MEASURES.HEIGHT,
+    talent.heightCm,
+    role.heightMinCm,
+    role.heightMaxCm,
+  );
+  if (height) out.push(height);
+  const weight = lookMismatch(
+    LOOK_MEASURES.WEIGHT,
+    talent.weightKg,
+    role.weightMinKg,
+    role.weightMaxKg,
+  );
+  if (weight) out.push(weight);
 
   return out;
 }
