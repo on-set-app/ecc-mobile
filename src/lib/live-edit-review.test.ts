@@ -23,6 +23,15 @@ describe('projectEditNeedsReview', () => {
       expect(projectEditNeedsReview(project, { ...project, [field]: 'changed' })).toBe(true);
     },
   );
+
+  // Decision 6: a draft may carry no location (null) and a body may omit it.
+  it('treats a missing location as unchanged, and picking one as a change', () => {
+    const unplaced = { ...project, city: null, governorate: null };
+    expect(
+      projectEditNeedsReview(unplaced, { ...project, city: undefined, governorate: undefined }),
+    ).toBe(false);
+    expect(projectEditNeedsReview(unplaced, project)).toBe(true);
+  });
 });
 
 const role: RoleReviewedFields = {

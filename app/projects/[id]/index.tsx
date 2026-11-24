@@ -32,7 +32,7 @@ import {
   unnamedBlockerCount,
   type CloseBlockers,
 } from '@/src/lib/close-blockers';
-import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
+import { locationLabel } from '@/src/lib/location-labels';
 import {
   closeProject,
   deleteProject,
@@ -291,9 +291,9 @@ function ProjectDetailScreen() {
   const go = (pathname: string, params: Record<string, string> = {}) =>
     router.push({ pathname, params: { id: project.id, ...params } } as never);
 
-  const locationText = project.city
-    ? locationLabel(project.city, project.governorate, lang)
-    : governorateLabel(project.governorate, lang);
+  // Decision 6: a draft may have no location yet; locationLabel takes
+  // either half as null and renders what is there.
+  const locationText = locationLabel(project.city, project.governorate, lang);
   const dateRange = formatProjectWhen(project, lang, t);
   // The deciding facts in one line under the status (DESIGN.md: lead with
   // the answer). Each fact appears here and nowhere else on the screen.

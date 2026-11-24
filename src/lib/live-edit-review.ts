@@ -15,9 +15,14 @@ export interface ProjectReviewedFields {
   readonly title: string;
   readonly description: string;
   readonly type: string;
-  readonly city: string;
-  readonly governorate: string;
+  // Decision 6: a draft may have no location yet (null), and a create/patch
+  // body may omit it (undefined). A published call always has both.
+  readonly city?: string | null;
+  readonly governorate?: string | null;
 }
+
+/** Absent and empty compare equal; a location is never cleared, only moved. */
+const place = (value: string | null | undefined): string => (value ?? '').trim();
 
 export function projectEditNeedsReview(
   before: ProjectReviewedFields,
@@ -27,8 +32,8 @@ export function projectEditNeedsReview(
     before.title.trim() !== after.title.trim() ||
     before.description.trim() !== after.description.trim() ||
     before.type !== after.type ||
-    before.city.trim() !== after.city.trim() ||
-    before.governorate !== after.governorate
+    place(before.city) !== place(after.city) ||
+    place(before.governorate) !== place(after.governorate)
   );
 }
 

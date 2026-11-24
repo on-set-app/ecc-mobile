@@ -206,8 +206,11 @@ export const CreateProjectInput = z
     title: Title,
     type: z.enum(ProjectTypeValues),
     description: Description,
-    city: City,
-    governorate: Governorate,
+    // Production round 2 (decision 6): optional until submit — the wizard
+    // asks for the location on its second step. Submit refuses a project
+    // missing either (PROJECT_LOCATION_REQUIRED).
+    city: City.optional(),
+    governorate: Governorate.optional(),
     addressLine: AddressLine.optional(),
     // Omitted = RANGE. Plain optionals — no .default() (zod v4 keeps defaults
     // through .partial()).
@@ -445,8 +448,11 @@ export const ProjectView = z.object({
   title: z.string(),
   type: z.enum(ProjectTypeValues),
   description: z.string(),
-  city: z.string(),
-  governorate: z.string(),
+  // Production round 2 (decision 6): null on a draft that has not picked its
+  // location yet. Talent-facing project reads stay non-null (only projects
+  // past submit reach them).
+  city: z.string().nullable(),
+  governorate: z.string().nullable(),
   // ON-SET Phase 8. ProjectView is producer-owned and admin-visible only —
   // both already know where their own shoot is — so it is unconditional here.
   addressLine: z.string().nullable(),

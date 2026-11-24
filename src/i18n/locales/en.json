@@ -1301,7 +1301,8 @@
         "notVerified": "Your producer account isn't verified yet.",
         "notVerifiedCta": "Verify your account",
         "alreadySubmitted": "This project has already been submitted.",
-        "missingDates": "Set shoot dates before submitting."
+        "missingDates": "Set shoot dates before submitting.",
+        "missingLocation": "Pick the shoot's governorate and city before submitting."
       },
       "coverA11y": "Project cover image",
       "noCover": "No cover image.",
