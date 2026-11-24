@@ -39,7 +39,9 @@ const MAPPING = {
   'calendar': 'calendar-today',
   // ON-SET Phase 8: the talent Tapes tab.
   'video.fill': 'videocam',
-  // Production round 2: the skill groups (the taxonomy's emoji, as glyphs).
+  // Skill group icons: every SKILL_GROUP_ICON_OPTIONS value the admin can
+  // pick (src/shared/taxonomy/skill-taxonomy.ts). SkillGroupIcon only
+  // compiles while each option has a mapping here.
   'theatermasks': 'theater-comedy',
   'mic': 'mic',
   'figure.dance': 'directions-run',
@@ -48,6 +50,27 @@ const MAPPING = {
   'car': 'directions-car',
   'wrench.and.screwdriver': 'handyman',
   'backpack': 'backpack',
+  'globe': 'public',
+  'figure.run': 'directions-run',
+  'dumbbell': 'fitness-center',
+  'figure.martial.arts': 'sports-martial-arts',
+  'figure.pool.swim': 'pool',
+  'guitars': 'library-music',
+  'paintbrush': 'brush',
+  'paintpalette': 'palette',
+  'camera': 'photo-camera',
+  'fork.knife': 'restaurant',
+  'scissors': 'content-cut',
+  'pawprint': 'pets',
+  'airplane': 'flight',
+  'bicycle': 'directions-bike',
+  'sailboat': 'sailing',
+  'gamecontroller': 'sports-esports',
+  'book': 'menu-book',
+  'star': 'star',
+  'sparkles': 'auto-awesome',
+  'heart': 'favorite',
+  'person.2': 'people',
 } satisfies IconMapping;
 
 /**
