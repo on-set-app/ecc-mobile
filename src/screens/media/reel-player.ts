@@ -12,8 +12,7 @@ import { REEL_PLAYBACK } from '@/src/lib/reel-playback';
 // `.playback` / `.moviePlayback` whenever an unmuted player is playing, and
 // `.playback` ignores the ring/silent switch. The one exception is a session
 // left in `.playAndRecord` by a recorder, which also plays through the
-// switch. So no expo-audio `setAudioModeAsync` call is needed here, and
-// making one would reconfigure the voice-sample recorder's session too.
+// switch. So no explicit audio-session call is needed here.
 //
 // Screen awake: `keepScreenOnWhilePlaying` (default true on iOS and Android)
 // holds the screen on only while a video plays; expo-keep-awake is not a

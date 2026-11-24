@@ -60,5 +60,3 @@ export {
   type ShowOptions,
 } from './ToastProvider';
 export { VerifiedMark } from './VerifiedMark';
-export { VoiceSamplePlayer } from './VoiceSamplePlayer';
-export { VoiceSampleRecorder } from './VoiceSampleRecorder';
