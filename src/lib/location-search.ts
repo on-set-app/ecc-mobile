@@ -1,7 +1,13 @@
 import { EgyptGovernorates, MajorCities, type EgyptGovernorate } from '../shared/taxonomy/egypt';
 
 import { CITY_ALIASES, GOVERNORATE_ALIASES } from './geo-match';
-import { cityLabel, governorateLabel, isEgyptGovernorate, type LocationLang } from './location-labels';
+import {
+  cityLabel,
+  governorateLabel,
+  isEgyptGovernorate,
+  locationLabel,
+  type LocationLang,
+} from './location-labels';
 
 // =============================================================================
 // Location search + display for the LocationSheet (production round 2,
@@ -231,19 +237,13 @@ export function governorateSections(lang: LocationLang): GovernorateSections {
 }
 
 /**
- * The field's one line, in the order it was picked: "Giza, 6th of October" /
- * "الجيزة، السادس من أكتوبر". A city named like its governorate, or no city,
- * shows the governorate alone.
+ * The field's one line, worded exactly like every other screen that shows a
+ * place ("6th of October, Giza"): the review and detail screens print the
+ * same value right after it is picked. No city shows the governorate alone.
  */
 export function formatLocationValue(value: LocationValue | null, lang: LocationLang): string {
   if (!value) return '';
-  const govText = governorateLabel(value.governorate, lang);
-  const city = value.city?.trim() ?? '';
-  if (!city || city === value.governorate) return govText;
-  const cityText = cityLabel(city, lang);
-  if (cityText === govText) return govText;
-  // Arabic takes its own comma; a Latin one sits on the wrong side in RTL.
-  return lang === 'ar' ? `${govText}، ${cityText}` : `${govText}, ${cityText}`;
+  return locationLabel(value.city, value.governorate, lang);
 }
 
 /** A stored governorate / city pair as a field value; null unless the governorate is a taxonomy key. */

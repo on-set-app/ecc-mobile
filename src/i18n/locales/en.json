@@ -1303,7 +1303,6 @@
         "alreadySubmitted": "This project has already been submitted.",
         "missingDates": "Set shoot dates before submitting."
       },
-      "coverA11y": "Project cover image",
       "noCover": "No cover image.",
       "coverHelper": "Optional. Talent see it at the top of your casting call.",
       "noDeadline": "None — applications stay open until you close the call",

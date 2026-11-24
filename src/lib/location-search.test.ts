@@ -145,12 +145,12 @@ describe('formatLocationValue', () => {
     expect(formatLocationValue(null, 'en')).toBe('');
   });
 
-  it('reads governorate first, then the city', () => {
+  it('reads city first, then the governorate, like every other screen', () => {
     expect(formatLocationValue({ governorate: 'Giza', city: '6th of October' }, 'en')).toBe(
-      'Giza, 6th of October',
+      '6th of October, Giza',
     );
     expect(formatLocationValue({ governorate: 'Giza', city: '6th of October' }, 'ar')).toBe(
-      'الجيزة، السادس من أكتوبر',
+      'السادس من أكتوبر، الجيزة',
     );
   });
 
