@@ -53,13 +53,20 @@ async function writeMarker(): Promise<void> {
 
 /**
  * Make native React Native left-to-right for good. Returns whether the
- * native flags were written on this call.
+ * native flags were written on this call. Never throws: it runs beside the
+ * stored-language read at start-up, and a native failure must not keep the
+ * user's language from being applied (the JS direction does not need it).
  */
 export async function ensureNativeLtrBaseline(native: NativeDirectionFlags): Promise<boolean> {
   const marker = await readMarker();
   if (marker === NATIVE_BASELINE_DONE && !native.isRTL) return false;
-  native.allowRTL(false);
-  native.forceRTL(false);
+  try {
+    native.allowRTL(false);
+    native.forceRTL(false);
+  } catch {
+    // Not recorded, so the next start tries again.
+    return false;
+  }
   await writeMarker();
   return true;
 }

@@ -130,6 +130,18 @@ describe('hydrateLocale', () => {
     expect(mockNative.forceRTL).not.toHaveBeenCalled();
   });
 
+  it('still applies the stored language when the native flags fail', async () => {
+    mockStore.set(LOCALE_STORAGE_KEYS.STORED, 'en');
+    mockNative.forceRTL.mockImplementationOnce(() => {
+      throw new Error('native module missing');
+    });
+
+    await expect(hydrateLocale()).resolves.toBeUndefined();
+
+    expect(i18n.language).toBe('en');
+    expect(setNativeDirection).toHaveBeenLastCalledWith('ltr');
+  });
+
   it('falls back to the device language (Arabic here) with no stored choice', async () => {
     await i18n.changeLanguage('en');
 

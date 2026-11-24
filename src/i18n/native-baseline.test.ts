@@ -78,6 +78,17 @@ describe('ensureNativeLtrBaseline', () => {
     expect(native.forceRTL).toHaveBeenCalledWith(false);
   });
 
+  it('does not throw (or record the reset) when the native flags fail', async () => {
+    const native = nativeFlags(true);
+    native.forceRTL.mockImplementation(() => {
+      throw new Error('native module missing');
+    });
+
+    await expect(ensureNativeLtrBaseline(native)).resolves.toBe(false);
+
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
   it('still resets the flags when storage is unavailable', async () => {
     storage.getItem.mockRejectedValueOnce(new Error('storage down'));
     storage.setItem.mockRejectedValueOnce(new Error('storage down'));

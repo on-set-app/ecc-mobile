@@ -1,6 +1,8 @@
 import { LocaleProvider } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+
+import { setNativeLayoutDirection } from '../../modules/layout-direction';
 
 import { LAYOUT_DIRECTIONS } from './direction';
 import { LayoutDirectionContext, useLocaleLayoutDirection } from './layout-direction-context';
@@ -17,6 +19,9 @@ import { LayoutDirectionContext, useLocaleLayoutDirection } from './layout-direc
 //      chevron side, swipe-back edge, push direction) and on Android the
 //      toolbar's layoutDirection (react-native-screens).
 //   3. LayoutDirectionContext for components (`useLayoutDirection()`).
+//   4. On iOS, the UIKit layout-direction trait (modules/layout-direction),
+//      re-applied whenever the direction changes. src/i18n/index.ts also sets
+//      it before the first render; this keeps it right for any later change.
 // Wrap the root navigator with it; nothing above it may depend on direction.
 // =============================================================================
 
@@ -27,6 +32,9 @@ const styles = StyleSheet.create({
 
 export function LayoutDirectionProvider({ children }: { children: ReactNode }) {
   const direction = useLocaleLayoutDirection();
+  useEffect(() => {
+    void setNativeLayoutDirection(direction);
+  }, [direction]);
   return (
     <LayoutDirectionContext value={direction}>
       <LocaleProvider direction={direction}>
