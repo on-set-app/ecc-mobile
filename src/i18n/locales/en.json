@@ -2950,6 +2950,13 @@
       "ARABIC": "Arabic dialects"
     }
   },
+  "skillPicker": {
+    "searchPlaceholder": "Search skills",
+    "searchClear": "Clear search",
+    "noMatches": "No skill by that name. Try another word, in Arabic or English.",
+    "unlistedTitle": "Other skills",
+    "unlistedNote": "These aren't in the list anymore. Untick one to remove it."
+  },
   "locationSheet": {
     "searchPlaceholder": "Search governorates and cities",
     "clearSearch": "Clear search",

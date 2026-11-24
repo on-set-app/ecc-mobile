@@ -3186,6 +3186,13 @@
       "ARABIC": "لهجات عربية"
     }
   },
+  "skillPicker": {
+    "searchPlaceholder": "دوّر على مهارة",
+    "searchClear": "امسح البحث",
+    "noMatches": "مفيش مهارة بالاسم ده. جرّب كلمة تانية، بالعربي أو بالإنجليزي.",
+    "unlistedTitle": "مهارات تانية",
+    "unlistedNote": "دي مش في القايمة دلوقتي. شيل العلامة لو عايز تمسحها."
+  },
   "locationSheet": {
     "searchPlaceholder": "دوّر على محافظة أو مدينة",
     "clearSearch": "امسح البحث",

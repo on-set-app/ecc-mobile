@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { HeaderTextButton, Text } from '@/src/design/components';
+import { HeaderTextButton, SearchField, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import {
@@ -13,10 +13,13 @@ import {
   toggleRoleSkill,
 } from '@/src/lib/role-skills';
 import {
-  SKILL_GROUPS,
-  skillLabel,
-  type SkillGroup,
-} from '@/src/shared/taxonomy/skills';
+  SKILL_AUDIENCES,
+  searchSkills,
+  skillGroupsFor,
+  unlistedSkills,
+} from '@/src/lib/skill-search';
+import { SkillGroupIcon } from '@/src/screens/skills/SkillGroupIcon';
+import { skillLabel, type SkillGroup } from '@/src/shared/taxonomy/skills';
 
 // =============================================================================
 // RoleSkillPicker — the producer's half of the skills taxonomy.
@@ -32,6 +35,13 @@ import {
 //
 // Kid-only groups are dropped — a role cannot be KID until the kid-account
 // work lands, so a "School" group here would ask for something unsendable.
+//
+// Production round 2 (decision 13): a search field and the running count sit
+// above the list; a query lists matching skills flat, each with its group as
+// context. Group headers lead with their glyph. Values the slot holds that
+// have no row (free text written before the composer, a dialect the 5-cap
+// kept as a skill) are listed under "Other skills" so they can be removed;
+// they stay listed after unticking until the sheet closes.
 // =============================================================================
 
 export type RoleSkillSlot = 'required' | 'preferred';
@@ -50,9 +60,7 @@ export interface RoleSkillPickerProps {
 const CHECKBOX_SIZE = 22;
 const HEADER_HEIGHT = 56;
 
-const adultGroups: readonly SkillGroup[] = SKILL_GROUPS.filter(
-  (group) => group.kidOnly !== true,
-);
+const adultGroups: readonly SkillGroup[] = skillGroupsFor(SKILL_AUDIENCES.ADULT);
 
 export function RoleSkillPicker({
   visible,
@@ -73,6 +81,11 @@ export function RoleSkillPicker({
 
   const picked = useMemo(() => new Set(draft), [draft]);
   const locked = useMemo(() => new Set(otherList), [otherList]);
+  const [query, setQuery] = useState('');
+  const hits = useMemo(() => searchSkills(query, adultGroups), [query]);
+  const searching = query.trim().length > 0;
+  // The sheet is re-mounted per open, so the committed list is the snapshot.
+  const [unlisted] = useState(() => unlistedSkills(value, adultGroups));
 
   const toggle = (skill: string) => {
     setDraft((prev) => toggleRoleSkill(skill, prev, otherList));
@@ -110,15 +123,23 @@ export function RoleSkillPicker({
             </View>
           </View>
 
-          <ScrollView
-            contentContainerStyle={{
-              paddingHorizontal: space[4],
-              paddingTop: space[2],
-              paddingBottom: space[8],
-              gap: space[3],
-            }}
-          >
-            <Text variant="footnote" tone="secondary" tabular style={{ paddingHorizontal: space[4] }}>
+          {/* Search and the count stay put while the list scrolls. */}
+          <View style={{ paddingHorizontal: space[4], paddingBottom: space[2], gap: space[2] }}>
+            <SearchField
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t('skillPicker.searchPlaceholder')}
+              clearLabel={t('skillPicker.searchClear')}
+              returnKeyType="search"
+              autoCorrect={false}
+            />
+            <Text
+              variant="footnote"
+              tone="secondary"
+              tabular
+              accessibilityLiveRegion="polite"
+              style={{ paddingHorizontal: space[4] }}
+            >
               {/* Deliberately NOT named `count` — i18next reads that name as a
                   plural selector and would want the full Arabic CLDR set for
                   a string that needs no plural agreement in either language. */}
@@ -127,19 +148,104 @@ export function RoleSkillPicker({
                 max: ROLE_SKILLS_MAX,
               })}
             </Text>
-            {adultGroups.map((group) => (
-              <SkillGroupCard
-                key={group.id}
-                group={group}
-                lang={lang}
-                picked={picked}
-                locked={locked}
-                draft={draft}
-                otherList={otherList}
-                onToggle={toggle}
-                lockedHint={t('projects.role.skills.lockedHint')}
-              />
-            ))}
+          </View>
+
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: space[4],
+              paddingTop: space[2],
+              paddingBottom: space[8],
+              gap: space[3],
+            }}
+          >
+            {searching ? (
+              hits.length > 0 ? (
+                <View
+                  style={{
+                    borderRadius: radius.lg,
+                    backgroundColor: theme.surface,
+                    paddingHorizontal: space[4],
+                    paddingVertical: space[2],
+                  }}
+                >
+                  {hits.map((hit) => (
+                    <PickerRow
+                      key={hit.value}
+                      label={skillLabel(hit.value, lang)}
+                      context={
+                        hit.subTitle
+                          ? `${hit.groupName[lang]} · ${hit.subTitle[lang]}`
+                          : hit.groupName[lang]
+                      }
+                      lang={lang}
+                      checked={picked.has(hit.value)}
+                      disabled={roleSkillBlock(hit.value, draft, otherList) !== null}
+                      hint={locked.has(hit.value) ? t('projects.role.skills.lockedHint') : undefined}
+                      onPress={() => toggle(hit.value)}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+                  {t('skillPicker.noMatches')}
+                </Text>
+              )
+            ) : (
+              <>
+                {adultGroups.map((group) => (
+                  <SkillGroupCard
+                    key={group.id}
+                    group={group}
+                    lang={lang}
+                    picked={picked}
+                    locked={locked}
+                    draft={draft}
+                    otherList={otherList}
+                    onToggle={toggle}
+                    lockedHint={t('projects.role.skills.lockedHint')}
+                  />
+                ))}
+                {unlisted.length > 0 ? (
+                  <View style={{ gap: space[2] }}>
+                    <Text
+                      variant="footnote"
+                      tone="secondary"
+                      accessibilityRole="header"
+                      style={{ paddingHorizontal: space[4] }}
+                    >
+                      {t('skillPicker.unlistedTitle')}
+                    </Text>
+                    <View
+                      style={{
+                        borderRadius: radius.lg,
+                        backgroundColor: theme.surface,
+                        paddingHorizontal: space[4],
+                        paddingVertical: space[2],
+                      }}
+                    >
+                      {unlisted.map((skill) => (
+                        <PickerRow
+                          key={skill}
+                          label={skillLabel(skill, lang)}
+                          lang={lang}
+                          checked={picked.has(skill)}
+                          disabled={roleSkillBlock(skill, draft, otherList) !== null}
+                          onPress={() => toggle(skill)}
+                        />
+                      ))}
+                    </View>
+                    <Text
+                      variant="footnote"
+                      tone="secondary"
+                      style={{ paddingHorizontal: space[4] }}
+                    >
+                      {t('skillPicker.unlistedNote')}
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            )}
           </ScrollView>
         </SafeAreaView>
       </View>
@@ -200,8 +306,9 @@ function SkillGroupCard({
           backgroundColor: pressed ? theme.pressedFill : 'transparent',
         })}
       >
-        {/* No emoji group icon: the name carries the group (no emoji as
-            icons). The picked count is a plain number, not a badge. */}
+        {/* A vector glyph, never the taxonomy's emoji (no emoji as icons).
+            The picked count is a plain number, not a badge. */}
+        <SkillGroupIcon groupId={group.id} />
         <Text variant="rowTitle" style={{ flex: 1 }}>
           {group.name[lang]}
         </Text>
@@ -264,6 +371,7 @@ function SkillGroupCard({
 
 function PickerRow({
   label,
+  context,
   lang,
   checked,
   disabled,
@@ -271,6 +379,8 @@ function PickerRow({
   onPress,
 }: {
   label: string;
+  /** The group a search result belongs to ("Sports · Combat"). */
+  context?: string;
   lang: 'ar' | 'en';
   checked: boolean;
   disabled: boolean;
@@ -286,7 +396,7 @@ function PickerRow({
       accessibilityState={{ checked, disabled }}
       aria-checked={checked}
       aria-disabled={disabled}
-      accessibilityLabel={hint ? `${label} — ${hint}` : label}
+      accessibilityLabel={[label, context, hint].filter(Boolean).join(', ')}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -325,6 +435,11 @@ function PickerRow({
         <Text variant="callout" tone={disabled ? 'tertiary' : 'primary'}>
           {label}
         </Text>
+        {context ? (
+          <Text variant="footnote" tone="secondary">
+            {context}
+          </Text>
+        ) : null}
         {hint ? (
           <Text variant="footnote" tone="secondary">
             {hint}
