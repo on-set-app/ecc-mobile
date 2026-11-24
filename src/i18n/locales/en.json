@@ -426,8 +426,7 @@
     },
     "identity": {
       "title": "Tell us about yourself",
-      "subtitle": "Your name, age, and where you are based.",
-      "showAll": "Show all"
+      "subtitle": "Your name, age, and where you are based."
     },
     "craft": {
       "title": "What do you do?",
@@ -983,7 +982,7 @@
       "details": "Details",
       "noDeadline": "None",
       "editDetails": "Edit details",
-      "editSchedule": "Edit dates & address",
+      "editSchedule": "Edit dates & location",
       "editRoles": "Edit roles",
       "addCover": "Add a cover",
       "replaceCover": "Replace cover",
@@ -1052,22 +1051,28 @@
       "typeLabel": "Project type",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Brief description, concept, shooting style…",
-      "governorateLabel": "Governorate",
-      "cityLabel": "City",
       "saveAndContinue": "Save draft & continue",
       "saveChanges": "Save changes",
       "editTitle": "Project details",
-      "editSubtitle": "Change the title, type, description or location. The rest of the call stays as it is.",
+      "editSubtitle": "Change the title, type or description. The rest of the call stays as it is.",
       "backToReview": "Your call went back to review. It's hidden from talent until a moderator approves it again — usually within a few hours.",
       "errors": {
         "type": "Pick a project type.",
-        "location": "Pick a governorate and city.",
         "generic": "Couldn't save the draft. Try again.",
         "notEditable": "This call can't be edited right now — it's either in review or closed."
       },
       "liveEditConfirmTitle": "Send the call back to review?",
       "liveEditConfirmBody": "You changed the title, type, description or location. The whole call is hidden from talent until a moderator approves it again — usually within a few hours.",
       "liveEditConfirmCta": "Save and send to review"
+    },
+    "leave": {
+      "discardTitle": "Discard this project?",
+      "discardBody": "What you've entered hasn't been saved yet.",
+      "discardCta": "Discard",
+      "leaveTitle": "Leave project setup?",
+      "leaveBody": "It's saved as a draft in Projects. You can finish it anytime.",
+      "leaveCta": "Leave",
+      "keepEditing": "Keep editing"
     },
     "logistics": {
       "title": "When and where is the shoot?",
@@ -1080,10 +1085,10 @@
       "endBeforeStart": "End date is before start. We'll flag this on save.",
       "locationHeader": "Location",
       "changeLocation": "Change",
-      "locationEditHint": "Tap to change the governorate or city.",
+      "placeLabel": "Governorate & city",
+      "placePlaceholder": "Choose",
       "addressLabel": "Shoot address",
       "addressHint": "Only shared with talent once you confirm their booking.",
-      "addressPlaceholder": "Street, building, floor…",
       "saveChanges": "Save changes",
       "savedChanges": "Changes saved.",
       "saveAndContinue": "Save & continue",
@@ -1093,7 +1098,8 @@
         "dateFormat": "Date format must be YYYY-MM-DD.",
         "save": "Couldn't save the schedule. Try again.",
         "notEditable": "This call can't be edited right now — it's either in review or closed.",
-        "deadlineAfterShoot": "The application deadline has to be on or before the first shoot day."
+        "deadlineAfterShoot": "The application deadline has to be on or before the first shoot day.",
+        "location": "Pick the shoot's governorate and city."
       },
       "applyDeadlineLabel": "Application deadline",
       "applyDeadlineHint": "Optional. Applications close automatically on this date. Leave empty to keep the call open until you close it yourself.",
@@ -1277,6 +1283,7 @@
       "rejectedLabel": "Action needed",
       "shootDatesLabel": "Shoot dates",
       "tbd": "TBD",
+      "noLocation": "No location yet",
       "rolesLabel": "Roles ({{count}})",
       "noRolesTitle": "No roles yet",
       "noRolesHint": "Add the roles you need before sending for review.",
@@ -1290,7 +1297,7 @@
       "publishedLabel": "Casting is live",
       "publishedBody": "Your project is published and visible to talent. You can now browse the talent directory.",
       "draftReentry": {
-        "editLogistics": "Edit shoot dates",
+        "editLogistics": "Shoot dates & location",
         "manageRoles": "Manage roles"
       },
       "editLive": {
@@ -1337,7 +1344,8 @@
       "noCover": "No cover image.",
       "coverHelper": "Optional. Talent see it at the top of your casting call.",
       "noDeadline": "None — applications stay open until you close the call",
-      "noAddress": "Not set yet"
+      "noAddress": "Not set yet",
+      "locationFixHint": "Opens Dates & location to pick the governorate and city."
     },
     "reopen": {
       "label": "Applications closed",

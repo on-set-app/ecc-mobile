@@ -18,7 +18,6 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { cityLabel, governorateLabel, isEgyptGovernorate } from '@/src/lib/location-labels';
 import {
   createProject,
   getProject,
@@ -27,22 +26,27 @@ import {
 } from '@/src/lib/project-client';
 import { projectEditNeedsReview, type ProjectReviewedFields } from '@/src/lib/live-edit-review';
 import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
+import { hasUnsavedIdentityInput } from '@/src/lib/project-wizard-leave';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
+import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import { CreateProjectInput } from '@/src/shared/dto/project';
 import { ProjectTypeValues, type ProjectType } from '@/src/shared/enums';
-import { EgyptGovernorates, MajorCities, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 
 // =============================================================================
 // Q2.7 (P-03): this screen is step 1 of the wizard AND the edit form for a
 // project's identity. Passing `?id=` loads that project, prefills, and PATCHes
-// instead of creating — which is what makes step 2's location tappable.
-// Before this, step 2 told the producer to "discard this draft and start a new
-// project" to change a city, because routing back here would have minted a
-// second orphaned DRAFT.
+// instead of creating, so editing never mints a second orphaned DRAFT.
+//
+// Production round 2 (decision 1): the location moved to step 2 (Dates &
+// location). This step asks only for the title, type and description, and a
+// new project is created without a place — submit asks for it later.
+//
+// Decision 9: leaving a new project with something typed asks "Discard this
+// project?" (useWizardLeaveGuard); the edit form never asks.
 //
 // New project — Sprint 1 = step 1 only (Identity). Saves a DRAFT and routes
 // the producer to /projects/[id] where they can continue editing or come
@@ -56,39 +60,26 @@ import { EgyptGovernorates, MajorCities, type EgyptGovernorate } from '@/src/sha
 // action in the bottom bar.
 // =============================================================================
 
-const POPULAR_GOVERNORATES: readonly EgyptGovernorate[] = [
-  'Cairo',
-  'Giza',
-  'Alexandria',
-  'Qalyubia',
-];
-
 interface FormState {
   title: string;
   type: ProjectType | null;
   description: string;
-  governorate: EgyptGovernorate | null;
-  city: string | null;
 }
 
 const INITIAL: FormState = {
   title: '',
   type: null,
   description: '',
-  governorate: null,
-  city: null,
 };
 
 function NewProjectScreen() {
   const { t, i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editingId = typeof id === 'string' && id.length > 0 ? id : null;
 
   const [form, setForm] = useState<FormState>(INITIAL);
-  const [showAllGovernorates, setShowAllGovernorates] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   // Only an edit has anything to wait for; a fresh project renders at once.
   const [prefilling, setPrefilling] = useState(editingId !== null);
@@ -100,6 +91,11 @@ function NewProjectScreen() {
   const [approved, setApproved] = useState<ProjectReviewedFields | null>(null);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  const { allowLeave } = useWizardLeaveGuard({
+    step: PROJECT_WIZARD_STEPS.IDENTITY,
+    isEditing: editingId !== null,
+    hasUnsavedInput: hasUnsavedIdentityInput(form),
+  });
 
   useEffect(() => {
     if (!editingId) return;
@@ -109,42 +105,18 @@ function NewProjectScreen() {
         const project = await getProject(editingId);
         if (cancelled) return;
         setWasPublished(project.status === 'PUBLISHED');
+        // The location is edited on Dates & location now, which warns about
+        // its own review consequence; this form compares only what it sends.
         setApproved({
           title: project.title,
           description: project.description,
           type: project.type,
-          city: project.city,
-          governorate: project.governorate,
         });
         setForm({
           title: project.title,
           type: project.type,
           description: project.description,
-          // A governorate stored before the taxonomy landed (or by an older
-          // client) would not match any chip. Dropping it to null makes the
-          // producer re-pick rather than silently PATCHing a value the
-          // server now rejects.
-          governorate: isEgyptGovernorate(project.governorate)
-            ? project.governorate
-            : null,
-          // Same for a city typed before cities became a picker: the server
-          // now refuses anything outside the governorate's list.
-          // Decision 6: a draft may not have either half yet.
-          city:
-            isEgyptGovernorate(project.governorate) &&
-            project.city !== null &&
-            MajorCities[project.governorate].includes(project.city)
-              ? project.city
-              : null,
         });
-        // A city outside the popular four means the chip row has to be
-        // expanded or the producer's own governorate is invisible.
-        if (
-          project.governorate !== null &&
-          !POPULAR_GOVERNORATES.includes(project.governorate as EgyptGovernorate)
-        ) {
-          setShowAllGovernorates(true);
-        }
       } catch (err) {
         if (cancelled) return;
         toast.showServerError(
@@ -168,13 +140,10 @@ function NewProjectScreen() {
     // simultaneously — far more useful than the old "first error wins" UX.
     const issues: string[] = [];
     if (!form.type) issues.push(t('projects.new.errors.type'));
-    if (!form.governorate || !form.city) issues.push(t('projects.new.errors.location'));
     const parsed = CreateProjectInput.safeParse({
       title: form.title.trim(),
       type: form.type ?? undefined,
       description: form.description.trim(),
-      city: form.city ?? '',
-      governorate: form.governorate ?? '',
     });
     if (!parsed.success) {
       issues.push(...formatZodIssues(parsed.error.issues, t));
@@ -188,8 +157,8 @@ function NewProjectScreen() {
     }
     if (!parsed.success) return; // for tsc — guarded above
     const data = parsed.data;
-    // A live call whose title, description or location changes is hidden
-    // from talent until a moderator approves it again. Say so first.
+    // A live call whose title, type or description changes is hidden from
+    // talent until a moderator approves it again. Say so first.
     if (editingId && wasPublished && approved && projectEditNeedsReview(approved, data)) {
       confirmSheet.show({
         title: t('projects.new.liveEditConfirmTitle'),
@@ -228,6 +197,8 @@ function NewProjectScreen() {
       const created = await createProject(data);
       // Step 1 → Step 2 (Logistics). The detail view ([id]/index.tsx) is no
       // longer the wizard exit; it's the read view + DRAFT re-entry hub.
+      // Saved: the replace is not a "discard".
+      allowLeave();
       router.replace({ pathname: '/projects/[id]/logistics', params: { id: created.id } } as never);
     } catch (err) {
       // The one refusal worth naming: the call moved into moderation (or was
@@ -245,11 +216,10 @@ function NewProjectScreen() {
     }
   };
 
-  const visibleGovernorates = showAllGovernorates ? EgyptGovernorates : POPULAR_GOVERNORATES;
-  const cities = form.governorate ? MajorCities[form.governorate] : [];
-  // Cancel abandons the composer (step 1) or the edit; there is no Back here.
+  // Cancel abandons the composer (step 1) or the edit; there is no Back
+  // here. The leave guard asks first when typed input would be lost.
   const onCancel = () =>
-    safeBack(router, editingId ? `/projects/${editingId}/logistics` : '/(tabs)/projects');
+    safeBack(router, editingId ? `/projects/${editingId}` : '/(tabs)/projects');
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -320,37 +290,6 @@ function NewProjectScreen() {
             multiline
             maxLength={5000}
           />
-
-          <ChipGroup label={t('projects.new.governorateLabel')}>
-            {visibleGovernorates.map((g) => (
-              <Chip
-                key={g}
-                label={governorateLabel(g, lang)}
-                selected={form.governorate === g}
-                onPress={() => setForm((p) => ({ ...p, governorate: g, city: null }))}
-              />
-            ))}
-            {!showAllGovernorates ? (
-              <Chip
-                label={t('wizard.identity.showAll')}
-                selected={false}
-                onPress={() => setShowAllGovernorates(true)}
-              />
-            ) : null}
-          </ChipGroup>
-
-          {form.governorate ? (
-            <ChipGroup label={t('projects.new.cityLabel')}>
-              {cities.map((c) => (
-                <Chip
-                  key={c}
-                  label={cityLabel(c, lang)}
-                  selected={form.city === c}
-                  onPress={() => setForm((p) => ({ ...p, city: c }))}
-                />
-              ))}
-            </ChipGroup>
-          ) : null}
         </ScrollView>
       </KeyboardAvoider>
       )}

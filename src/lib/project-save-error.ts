@@ -59,7 +59,7 @@ export function projectSaveErrorMessages(
       ];
     }
     case PROJECT_ERROR_CODES.CityInvalid:
-      return [t('projects.new.errors.location')];
+      return [t('projects.logistics.errors.location')];
     case PROJECT_ERROR_CODES.MediaUploadMissing:
       return [t('projects.cover.uploadFailed')];
     default:

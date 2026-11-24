@@ -12,18 +12,35 @@
 // reads the returned status for the after-save message).
 // =============================================================================
 
-export interface ProjectReviewedFields {
-  readonly title: string;
-  readonly description: string;
-  readonly type: string;
+export interface ProjectPlaceFields {
   // Decision 6: a draft may have no location yet (null), and a create/patch
   // body may omit it (undefined). A published call always has both.
   readonly city?: string | null;
   readonly governorate?: string | null;
 }
 
-/** Absent and empty compare equal; a location is never cleared, only moved. */
+export interface ProjectReviewedFields extends ProjectPlaceFields {
+  readonly title: string;
+  readonly description: string;
+  readonly type: string;
+}
+
 const place = (value: string | null | undefined): string => (value ?? '').trim();
+
+/**
+ * A place half the body does not send (undefined) stays as it is; null and
+ * empty compare equal. A location is never cleared, only moved.
+ */
+const placeMoved = (before: string | null | undefined, after: string | null | undefined) =>
+  after !== undefined && place(before) !== place(after);
+
+/** Round 2: the location moved to the Dates & location step, which warns too. */
+export function projectLocationNeedsReview(
+  before: ProjectPlaceFields,
+  after: ProjectPlaceFields,
+): boolean {
+  return placeMoved(before.city, after.city) || placeMoved(before.governorate, after.governorate);
+}
 
 export function projectEditNeedsReview(
   before: ProjectReviewedFields,
@@ -33,8 +50,7 @@ export function projectEditNeedsReview(
     before.title.trim() !== after.title.trim() ||
     before.description.trim() !== after.description.trim() ||
     before.type !== after.type ||
-    place(before.city) !== place(after.city) ||
-    place(before.governorate) !== place(after.governorate)
+    projectLocationNeedsReview(before, after)
   );
 }
 

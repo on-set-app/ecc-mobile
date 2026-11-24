@@ -1,5 +1,6 @@
 import {
   projectEditNeedsReview,
+  projectLocationNeedsReview,
   roleEditNeedsReview,
   type RoleReviewedFields,
 } from './live-edit-review';
@@ -31,6 +32,22 @@ describe('projectEditNeedsReview', () => {
       projectEditNeedsReview(unplaced, { ...project, city: undefined, governorate: undefined }),
     ).toBe(false);
     expect(projectEditNeedsReview(unplaced, project)).toBe(true);
+  });
+});
+
+describe('projectLocationNeedsReview', () => {
+  const live = { city: 'Maadi', governorate: 'Cairo' };
+
+  it('is false when the place is unchanged or not sent', () => {
+    expect(projectLocationNeedsReview(live, { ...live })).toBe(false);
+    expect(projectLocationNeedsReview(live, { city: undefined, governorate: undefined })).toBe(
+      false,
+    );
+  });
+
+  it('is true when the city or the governorate moves', () => {
+    expect(projectLocationNeedsReview(live, { ...live, city: 'Zamalek' })).toBe(true);
+    expect(projectLocationNeedsReview(live, { city: 'Dokki', governorate: 'Giza' })).toBe(true);
   });
 });
 
