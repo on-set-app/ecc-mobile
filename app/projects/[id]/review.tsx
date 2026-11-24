@@ -14,6 +14,7 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { PageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -244,8 +245,9 @@ function ReviewScreen() {
 
         {/* Project — the cover leads, as it will on the call. Optional, and
             changed right here: the rows say what a tap does, the footer
-            says who sees it. */}
-        <ProjectCover cover={cover} />
+            says who sees it. Without a cover the open slate holds that hero
+            slot (decision 11); a chosen cover replaces it at once. */}
+        {cover.shown ? <ProjectCover cover={cover} /> : <PageIllustration kind="slate-open" />}
         {cover.editable ? (
           <ListGroup footer={t('projects.review.coverHelper')}>
             <ListRow

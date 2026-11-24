@@ -24,7 +24,7 @@ MOCKS = [
 
 TREATMENT_LABEL = {'include': 'Add', 'replace-existing-art': 'Replace art', 'optional': 'Optional'}
 # Where the page stands in the app (W4b placement pass).
-STATUS_LABEL = {'placed': 'Placed', 'deferred-to-follow-up': 'Follow-up', 'skipped': 'Skipped'}
+STATUS_LABEL = {'placed': 'Placed', 'skipped': 'Skipped'}
 
 
 def _lookup(messages, key):

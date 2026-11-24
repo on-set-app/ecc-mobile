@@ -32,8 +32,21 @@ const inventory = JSON.parse(
 ) as { pages: InventoryPage[] };
 
 const COMPONENT_IMPORT = '@/src/design/illustrations/PageIllustration';
-/** Pages that wrap the art themselves (carousel motion, sticky segment). */
-const SELF_WRAPPED = new Set(['/welcome', '/legal']);
+/**
+ * Pages that place the art themselves: the welcome carousel (swipe motion),
+ * legal (sticky segment) and the project Review step (the cover's hero slot).
+ */
+const SELF_WRAPPED = new Set(['/welcome', '/legal', '/projects/[id]/review']);
+
+/** Pages that show the art in one state only, and the source that says so. */
+const CONDITIONAL: Record<string, RegExp> = {
+  // Review: the slate only while the project has no cover.
+  '/projects/[id]/review': /cover\.shown \? <ProjectCover\b[^?]*: <PageIllustration\b/,
+  // Roles: the rail only while the roles list is a wizard step (a draft).
+  '/projects/[id]/roles': /visible=\{isDraft\}/,
+  // Role sheet: wizard only (a draft's role), not on a live call.
+  '/projects/[id]/role-builder': /visible=\{inWizard\}/,
+};
 
 function source(page: InventoryPage): string {
   return readFileSync(join(ROOT, page.file), 'utf8');
@@ -74,6 +87,16 @@ describe('page illustration placement', () => {
       expect(source(page)).toMatch(/align="center"/);
     },
   );
+
+  it('leaves every inventory page placed or skipped', () => {
+    expect(placed.length + skipped.length).toBe(inventory.pages.length);
+  });
+
+  it.each(Object.entries(CONDITIONAL))('%s shows its art only in its own state', (route, rule) => {
+    const page = placed.find((p) => p.route === route);
+    expect(page).toBeDefined();
+    expect(source(page as InventoryPage)).toMatch(rule);
+  });
 
   it.each(skipped.map((p) => [p.route, p] as const))('%s stays without art', (_route, page) => {
     expect(source(page)).not.toContain(COMPONENT_IMPORT);

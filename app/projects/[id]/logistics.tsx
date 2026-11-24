@@ -16,6 +16,7 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { MultiDateField } from '@/src/design/components/MultiDateField';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -361,7 +362,9 @@ function LogisticsScreen() {
               (an explicit list). Flipping carries the selection over — see
               switchShootMode. The pickers enforce valid dates. */}
           <Stack gap={3}>
-            <SectionTitle label={t('projects.logistics.datesHeader')} />
+            <WithPageIllustration kind="call-sheet">
+              <SectionTitle label={t('projects.logistics.datesHeader')} />
+            </WithPageIllustration>
             <Segment<ShootMode>
               value={form.schedule.mode}
               onChange={onModeChange}

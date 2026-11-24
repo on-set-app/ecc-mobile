@@ -15,6 +15,7 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -251,15 +252,19 @@ function NewProjectScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {editingId ? (
-            <Text variant="subhead" tone="secondary">
-              {t('projects.new.editSubtitle')}
-            </Text>
+            <WithPageIllustration kind="script">
+              <Text variant="subhead" tone="secondary">
+                {t('projects.new.editSubtitle')}
+              </Text>
+            </WithPageIllustration>
           ) : (
             <Stack gap={5}>
               <WizardSteps current={PROJECT_WIZARD_STEPS.IDENTITY} />
-              <Text variant="title1" accessibilityRole="header">
-                {t('projects.new.title')}
-              </Text>
+              <WithPageIllustration kind="script">
+                <Text variant="title1" accessibilityRole="header">
+                  {t('projects.new.title')}
+                </Text>
+              </WithPageIllustration>
             </Stack>
           )}
 

@@ -66,6 +66,11 @@ interface WithPageIllustrationProps extends Props {
    * element. One element: the gap only belongs between the art and it.
    */
   children: ReactElement;
+  /**
+   * False renders the child alone, for pages that show the art only in one
+   * state (a roles list is a wizard step only while the project is a draft).
+   */
+  visible?: boolean;
 }
 
 /**
@@ -73,7 +78,8 @@ interface WithPageIllustrationProps extends Props {
  * PAGE_ILLUSTRATION_TITLE_GAP, so every page spaces it the same way whatever
  * gap its own container uses. When the art is hidden the gap goes with it.
  */
-export function WithPageIllustration({ children, ...art }: WithPageIllustrationProps) {
+export function WithPageIllustration({ children, visible = true, ...art }: WithPageIllustrationProps) {
+  if (!visible) return children;
   return (
     <View style={{ gap: PAGE_ILLUSTRATION_TITLE_GAP }}>
       <PageIllustration {...art} />
