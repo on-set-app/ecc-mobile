@@ -26,6 +26,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { numericInput } from '@/src/lib/numeric-input';
 import { safeBack } from '@/src/lib/safe-back';
 import { redactedFields } from '@/src/lib/redaction-notice';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
@@ -457,7 +458,7 @@ export function ProfileCompleteScreen() {
                 <Input
                   label={t('hub.field.shoeSizeEu', { defaultValue: 'Shoe size (EU)' })}
                   value={form.shoeSizeEu}
-                  onChangeText={(v) => set('shoeSizeEu', v.replace(/[^0-9]/g, ''))}
+                  onChangeText={(v) => set('shoeSizeEu', numericInput(v))}
                   keyboardType="number-pad"
                   maxLength={2}
                   error={

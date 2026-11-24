@@ -6,6 +6,7 @@ import { Button, Input, Stack, Text, useConfirmSheet, useToast } from '@/src/des
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { numericInput } from '@/src/lib/numeric-input';
 import { addExternalCredit, deleteExternalCredit } from '@/src/lib/talent-client';
 import { formatZodIssue } from '@/src/lib/zod-i18n';
 import type { ExternalCreditView } from '@/src/shared/dto/talent';
@@ -216,7 +217,7 @@ export function ExternalCreditsEditor({ credits, onChanged }: ExternalCreditsEdi
           <Input
             label={t('profile.external.field.year')}
             value={draft.year}
-            onChangeText={(v) => setField('year', v.replace(/[^0-9]/g, ''))}
+            onChangeText={(v) => setField('year', numericInput(v))}
             keyboardType="number-pad"
             maxLength={4}
             error={errors.year}

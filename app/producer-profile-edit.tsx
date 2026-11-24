@@ -23,6 +23,7 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
+import { numericInput } from '@/src/lib/numeric-input';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
@@ -245,7 +246,7 @@ function ProducerProfileEditScreen() {
                 value={form.foundedYear}
                 onChangeText={(v) =>
                   setForm((p) =>
-                    p ? { ...p, foundedYear: v.replace(/[^\d]/g, '').slice(0, 4) } : p,
+                    p ? { ...p, foundedYear: numericInput(v, 4) } : p,
                   )
                 }
                 keyboardType="numeric"

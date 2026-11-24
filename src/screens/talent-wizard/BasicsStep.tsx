@@ -13,6 +13,7 @@ import { setPhone } from '@/src/lib/auth-client';
 import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
 import { isEgyptGovernorate } from '@/src/lib/location-labels';
 import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
+import { numericInput } from '@/src/lib/numeric-input';
 import { EMPTY_BASICS_DRAFT } from '@/src/lib/onboarding-progress';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
 import { createTalentProfile } from '@/src/lib/talent-client';
@@ -352,7 +353,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
                 placeholder={t('wizard.craft.heightPlaceholder')}
                 value={heightCm}
                 onChangeText={(v) => {
-                  setHeightCm(v.replace(/\D/g, '').slice(0, 3));
+                  setHeightCm(numericInput(v, 3));
                   clearError('heightCm');
                 }}
                 error={errors.heightCm}
@@ -367,7 +368,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
                 })}
                 value={weightKg}
                 onChangeText={(v) => {
-                  setWeightKg(v.replace(/\D/g, '').slice(0, 3));
+                  setWeightKg(numericInput(v, 3));
                   clearError('weightKg');
                 }}
                 error={errors.weightKg}

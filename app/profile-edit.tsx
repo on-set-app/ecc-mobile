@@ -34,6 +34,7 @@ import { inputTextAlign } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { numericInput } from '@/src/lib/numeric-input';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
@@ -447,7 +448,7 @@ function ProfileEditScreen() {
                     label={t('wizard.craft.height')}
                     value={form.heightCm}
                     onChangeText={(v) =>
-                      setForm((p) => (p ? { ...p, heightCm: v.replace(/[^0-9]/g, '') } : p))
+                      setForm((p) => (p ? { ...p, heightCm: numericInput(v) } : p))
                     }
                     placeholder={t('wizard.craft.heightPlaceholder')}
                     keyboardType="number-pad"
@@ -458,7 +459,7 @@ function ProfileEditScreen() {
                     label={t('wizard.basics2.weight')}
                     value={form.weightKg}
                     onChangeText={(v) =>
-                      setForm((p) => (p ? { ...p, weightKg: v.replace(/[^0-9]/g, '') } : p))
+                      setForm((p) => (p ? { ...p, weightKg: numericInput(v) } : p))
                     }
                     keyboardType="number-pad"
                     maxLength={3}

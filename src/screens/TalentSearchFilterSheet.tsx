@@ -12,6 +12,7 @@ import {
   type TalentCategory,
 } from '@/src/shared/enums';
 import { governorateLabel } from '@/src/lib/location-labels';
+import { numericInput } from '@/src/lib/numeric-input';
 import { FormSheet } from '@/src/screens/casting/FormSheet';
 
 // =============================================================================
@@ -151,7 +152,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
           <Input
             label={t('discover.filters.ageFrom', { defaultValue: 'Age from' })}
             value={ageMinStr}
-            onChangeText={(v) => setAgeMinStr(v.replace(/[^0-9]/g, ''))}
+            onChangeText={(v) => setAgeMinStr(numericInput(v))}
             keyboardType="number-pad"
             placeholder="13"
           />
@@ -160,7 +161,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
           <Input
             label={t('discover.filters.ageTo', { defaultValue: 'to' })}
             value={ageMaxStr}
-            onChangeText={(v) => setAgeMaxStr(v.replace(/[^0-9]/g, ''))}
+            onChangeText={(v) => setAgeMaxStr(numericInput(v))}
             keyboardType="number-pad"
             placeholder="99"
             error={

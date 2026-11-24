@@ -25,6 +25,7 @@ import { WithPageIllustration } from '@/src/design/illustrations/PageIllustratio
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { numericInput } from '@/src/lib/numeric-input';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
 import {
@@ -149,10 +150,10 @@ function isRoleGender(value: string | null): value is RoleGender {
 
 const numberText = (value: number | null): string => (value !== null ? String(value) : '');
 
-/** Digits only, at most three (every bound the builder takes is < 1000). */
+/** Digits only (an Arabic keyboard's ٠–٩ read as 0–9), at most three: every bound the builder takes is < 1000. */
 const RANGE_INPUT_MAX_DIGITS = 3;
 const digitsOnly = (value: string): string =>
-  value.replace(/[^\d]/g, '').slice(0, RANGE_INPUT_MAX_DIGITS);
+  numericInput(value, RANGE_INPUT_MAX_DIGITS);
 
 /** The form boxes of each look measure. */
 const LOOK_FORM_KEYS = {
@@ -657,7 +658,7 @@ function RoleBuilderScreen() {
             <Input
               label={t('projects.role.headcountLabel')}
               value={form.headcount}
-              onChangeText={(v) => setField('headcount', v.replace(/[^\d]/g, '').slice(0, 2))}
+              onChangeText={(v) => setField('headcount', numericInput(v, 2))}
               keyboardType="numeric"
               helper={t('projects.role.headcountHelper')}
               error={fieldErrors.headcount}
@@ -761,7 +762,7 @@ function RoleBuilderScreen() {
                 label={t('projects.role.payAmountLabel')}
                 prefix={t('common.currencyEgp')}
                 value={form.payAmountEgp}
-                onChangeText={(v) => setField('payAmountEgp', v.replace(/[^\d]/g, '').slice(0, 8))}
+                onChangeText={(v) => setField('payAmountEgp', numericInput(v, 8))}
                 keyboardType="numeric"
                 helper={t('projects.role.payAmountHelper')}
                 error={fieldErrors.payAmountEgp}
