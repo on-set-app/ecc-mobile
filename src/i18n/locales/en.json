@@ -665,7 +665,6 @@
     "openTalentProfile": "View {{name}}",
     "showreel": {
       "label": "Showreel",
-      "sub": "60 seconds · plays inside the profile",
       "set": "Set as showreel",
       "badge": "Showreel",
       "setFailed": "Could not set the showreel."
