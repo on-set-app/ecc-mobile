@@ -20,6 +20,10 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import {
+  WithPageIllustration,
+  type PageIllustrationKind,
+} from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { PhoneField } from '@/src/components/PhoneField';
@@ -262,17 +266,28 @@ export default function ProducerOnboardingScreen() {
 
 type PatchFn = <K extends keyof FormState>(key: K, value: FormState[K]) => void;
 
-// Step header — the same title1 + callout hierarchy as the talent wizard.
-function StepHeader({ title, subtitle }: { title: string; subtitle: string }) {
+// Step header — the same art + title1 + callout hierarchy as the talent
+// wizard; each step brings its own illustration (decision 11).
+function StepHeader({
+  kind,
+  title,
+  subtitle,
+}: {
+  kind: PageIllustrationKind;
+  title: string;
+  subtitle: string;
+}) {
   return (
-    <Stack gap={1}>
-      <Text variant="title1" accessibilityRole="header">
-        {title}
-      </Text>
-      <Text variant="callout" tone="secondary">
-        {subtitle}
-      </Text>
-    </Stack>
+    <WithPageIllustration kind={kind}>
+      <Stack gap={1}>
+        <Text variant="title1" accessibilityRole="header">
+          {title}
+        </Text>
+        <Text variant="callout" tone="secondary">
+          {subtitle}
+        </Text>
+      </Stack>
+    </WithPageIllustration>
   );
 }
 
@@ -283,7 +298,11 @@ function RoleStep({ form, patch }: { form: FormState; patch: PatchFn }) {
   const { t } = useTranslation();
   return (
     <Stack gap={6}>
-      <StepHeader title={t('producerWizard.role.title')} subtitle={t('producerWizard.role.subtitle')} />
+      <StepHeader
+        kind="megaphone"
+        title={t('producerWizard.role.title')}
+        subtitle={t('producerWizard.role.subtitle')}
+      />
       <Stack gap={3}>
         {ProducerCompanyTypeValues.map((ct) => (
           <OptionRow
@@ -325,6 +344,7 @@ function ProfileStep({
   return (
     <Stack gap={6}>
       <StepHeader
+        kind="director-chair"
         title={t('producerWizard.profile.title')}
         subtitle={t('producerWizard.profile.subtitle')}
       />
@@ -393,6 +413,7 @@ function ReviewStep({
   return (
     <Stack gap={6}>
       <StepHeader
+        kind="slate-open"
         title={t('producerWizard.review.title')}
         subtitle={t('producerWizard.review.subtitle')}
       />

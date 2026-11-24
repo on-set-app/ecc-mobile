@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 
 import { Button, DateField, Input, Segment, Stack, Text, useToast } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { space } from '@/src/design/tokens';
 import { PhoneField } from '@/src/components/PhoneField';
 import { ApiError } from '@/src/lib/api';
@@ -245,14 +246,16 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
           gap: space[5],
         }}
       >
-        <Stack gap={1}>
-          <Text variant="title1" accessibilityRole="header">
-            {t('wizard.basics2.title')}
-          </Text>
-          <Text variant="callout" tone="secondary">
-            {t('wizard.basics2.sub')}
-          </Text>
-        </Stack>
+        <WithPageIllustration kind="comp-card">
+          <Stack gap={1}>
+            <Text variant="title1" accessibilityRole="header">
+              {t('wizard.basics2.title')}
+            </Text>
+            <Text variant="callout" tone="secondary">
+              {t('wizard.basics2.sub')}
+            </Text>
+          </Stack>
+        </WithPageIllustration>
 
         {/* Required fields sit straight on the canvas — no "Required" card
             or dot: the optional ones below say ", optional" instead. */}

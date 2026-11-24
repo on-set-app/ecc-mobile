@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AppState, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, ListGroup, ListRow, NativeHeader, Stack, Text, useToast } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { identityVerificationStatusKey } from '@/src/lib/verification-status';
@@ -74,7 +75,9 @@ function VerifyIdentityScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <NativeHeader title={t('verifyIdentity.title')} gestureEnabled={!busy} />
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: insets.bottom + space[8], gap: space[6] }}>
-        <Text variant="callout" tone="secondary">{t('verifyIdentity.camera.intro')}</Text>
+        <WithPageIllustration kind="crew-pass">
+          <Text variant="callout" tone="secondary">{t('verifyIdentity.camera.intro')}</Text>
+        </WithPageIllustration>
         {sandbox && <ListGroup><ListRow title={t('verifyIdentity.camera.sandboxTitle')} subtitle={t('verifyIdentity.camera.sandboxBody')} /></ListGroup>}
         {existing && <ListGroup><ListRow title={t(`verifyIdentity.camera.${statusKey}`)} subtitle={existing.status === 'REJECTED' ? t('verifyIdentity.camera.retryHint') : undefined} /></ListGroup>}
         {failed && <Text variant="callout" tone="secondary">{t('verifyIdentity.camera.loadError')}</Text>}

@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
 import { Button, Input, Stack, Text, useToast } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { AUTH_ERROR_CODES, authErrorCopyKey, isAuthError } from '@/src/lib/auth-error-codes';
@@ -154,18 +155,20 @@ export default function SignupScreen() {
               gap: space[6],
             }}
           >
-            <Stack gap={1}>
-              <Text variant="title1" accessibilityRole="header">
-                {t('auth.signup.title')}
-              </Text>
-              <Text variant="callout" tone="secondary">
-                {pendingCode
-                  ? t('auth.signup.needed', { email: LRI + email + PDI })
-                  : acct === 'agent'
-                    ? t('auth.signup.subProducer')
-                    : t('auth.signup.subTalent')}
-              </Text>
-            </Stack>
+            <WithPageIllustration kind="stage-door">
+              <Stack gap={1}>
+                <Text variant="title1" accessibilityRole="header">
+                  {t('auth.signup.title')}
+                </Text>
+                <Text variant="callout" tone="secondary">
+                  {pendingCode
+                    ? t('auth.signup.needed', { email: LRI + email + PDI })
+                    : acct === 'agent'
+                      ? t('auth.signup.subProducer')
+                      : t('auth.signup.subTalent')}
+                </Text>
+              </Stack>
+            </WithPageIllustration>
 
             <Stack gap={4}>
               <Input

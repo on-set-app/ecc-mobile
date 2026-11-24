@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
 import { Button, Input, Text, useToast } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { AUTH_ERROR_CODES, authErrorCopyKey, isAuthError } from '@/src/lib/auth-error-codes';
@@ -86,9 +87,11 @@ export default function LoginScreen() {
               gap: space[6],
             }}
           >
-            <Text variant="title1" accessibilityRole="header">
-              {t('auth.login.title')}
-            </Text>
+            <WithPageIllustration kind="stage-door">
+              <Text variant="title1" accessibilityRole="header">
+                {t('auth.login.title')}
+              </Text>
+            </WithPageIllustration>
 
             {/* The one explanation sits under the field it explains. */}
             <Input

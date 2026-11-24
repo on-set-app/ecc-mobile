@@ -20,6 +20,7 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -166,12 +167,14 @@ function VerifyProducerScreen() {
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ padding: space[4] }}
         >
-          <ListGroup>
-            <ListRow
-              title={t('projects.verifyBanner.pendingTitle')}
-              subtitle={t('projects.verifyBanner.pendingBody')}
-            />
-          </ListGroup>
+          <WithPageIllustration kind="production-papers">
+            <ListGroup>
+              <ListRow
+                title={t('projects.verifyBanner.pendingTitle')}
+                subtitle={t('projects.verifyBanner.pendingBody')}
+              />
+            </ListGroup>
+          </WithPageIllustration>
         </ScrollView>
       ) : (
       <KeyboardAvoidingView
@@ -186,9 +189,11 @@ function VerifyProducerScreen() {
           <Stack gap={8}>
             {/* The bar names the screen; the content leads with the one
                 deciding sentence. */}
-            <Text variant="callout" tone="secondary">
-              {t('verifyProducer.subtitle')}
-            </Text>
+            <WithPageIllustration kind="production-papers">
+              <Text variant="callout" tone="secondary">
+                {t('verifyProducer.subtitle')}
+              </Text>
+            </WithPageIllustration>
 
             <Stack gap={2}>
               <Text

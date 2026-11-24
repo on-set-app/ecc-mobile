@@ -12,6 +12,7 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -110,14 +111,16 @@ export default function RoleScreen() {
             gap: space[6],
           }}
         >
-          <Stack gap={2}>
-            <Text variant="title1" accessibilityRole="header">
-              {preSelectedFromSplash ? t('roleSplash.confirm.title') : t('role.title')}
-            </Text>
-            <Text variant="callout" tone="secondary">
-              {preSelectedFromSplash ? t('roleSplash.confirm.subtitle') : t('role.subtitle')}
-            </Text>
-          </Stack>
+          <WithPageIllustration kind="two-passes">
+            <Stack gap={2}>
+              <Text variant="title1" accessibilityRole="header">
+                {preSelectedFromSplash ? t('roleSplash.confirm.title') : t('role.title')}
+              </Text>
+              <Text variant="callout" tone="secondary">
+                {preSelectedFromSplash ? t('roleSplash.confirm.subtitle') : t('role.subtitle')}
+              </Text>
+            </Stack>
+          </WithPageIllustration>
 
           {/* Same words as the welcome cards, so the choice reads as the
               same choice wherever it is offered. */}

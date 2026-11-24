@@ -7,6 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
 import { Button, Stack, Text } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { safeBack } from '@/src/lib/safe-back';
@@ -97,14 +98,16 @@ export default function FunnelCatsScreen() {
             gap: space[5],
           }}
         >
-          <Stack gap={1}>
-            <Text variant="title1" accessibilityRole="header">
-              {t('funnel.cats.title')}
-            </Text>
-            <Text variant="callout" tone="secondary">
-              {t('funnel.cats.sub')}
-            </Text>
-          </Stack>
+          <WithPageIllustration kind="spotlight">
+            <Stack gap={1}>
+              <Text variant="title1" accessibilityRole="header">
+                {t('funnel.cats.title')}
+              </Text>
+              <Text variant="callout" tone="secondary">
+                {t('funnel.cats.sub')}
+              </Text>
+            </Stack>
+          </WithPageIllustration>
 
           <View style={{ gap: space[3] }}>
             {rows.map((row) => (

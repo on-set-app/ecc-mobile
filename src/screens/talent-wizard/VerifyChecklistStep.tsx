@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { identityVerificationStatusKey, watchIdentityVerification } from '@/src/lib/verification-status';
@@ -81,14 +82,16 @@ export function VerifyChecklistStep({ onDone }: { onDone: () => void }) {
           gap: space[6],
         }}
       >
-        <Stack gap={1}>
-          <Text variant="title1" accessibilityRole="header">
-            {t('wizard.verifyChecklist.title')}
-          </Text>
-          <Text variant="callout" tone="secondary">
-            {t('wizard.verifyChecklist.sub')}
-          </Text>
-        </Stack>
+        <WithPageIllustration kind="crew-pass">
+          <Stack gap={1}>
+            <Text variant="title1" accessibilityRole="header">
+              {t('wizard.verifyChecklist.title')}
+            </Text>
+            <Text variant="callout" tone="secondary">
+              {t('wizard.verifyChecklist.sub')}
+            </Text>
+          </Stack>
+        </WithPageIllustration>
 
         <ListGroup footer={t('wizard.verifyChecklist.whyId')}>
           {/* Email — done at sign-in code verify. */}
