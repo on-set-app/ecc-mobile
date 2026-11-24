@@ -469,7 +469,8 @@ function SkillRow({
           <Pressable
             onPress={onWarnPress}
             accessibilityRole="button"
-            accessibilityLabel={warnTip}
+            // Name the skill: every row's tip button otherwise reads the same.
+            accessibilityLabel={`${label}: ${warnTip}`}
             accessibilityState={{ expanded: warnOpen }}
             style={{
               width: MIN_TOUCH_TARGET,

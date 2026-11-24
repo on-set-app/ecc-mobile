@@ -3,7 +3,8 @@ Pod::Spec.new do |s|
   s.version        = '1.0.0'
   s.summary        = 'Keeps the UIKit layout-direction trait in step with the in-app language.'
   s.description    = 'Overrides the window scene layout-direction trait so native chrome follows the ON-SET language.'
-  s.author         = ''
+  s.license        = { type: 'UNLICENSED' }
+  s.author         = 'ON-SET'
   s.homepage       = 'https://docs.expo.dev/modules/'
   s.platforms      = {
     :ios => '16.4'

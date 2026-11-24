@@ -98,7 +98,9 @@ export function LocationField({
               onPress={openSheet}
               disabled={disabled}
               chevron
-              accessibilityLabel={shown ? `${label}, ${shown}` : label}
+              // The error under the row is a live region, but a screen reader
+              // that lands on the row itself must hear it too.
+              accessibilityLabel={[label, shown, error].filter(Boolean).join(', ')}
               accessibilityHint={t('locationSheet.fieldHint')}
             />
           </ListGroup>
