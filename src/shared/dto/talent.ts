@@ -262,8 +262,9 @@ export const CreateTalentProfileInput = z.object({
   // Q2.9: taxonomy key, localised client-side.
   governorate: z.enum(EgyptGovernorates),
   // Accepts legacy category values; always canonical after parse
-  // (min/max bound the RAW input — normalization may dedupe). Max 6 =
-  // the full ON-SET taxonomy.
+  // (min/max bound the RAW input — normalization may dedupe). Max 6 is the
+  // pre-round-3 taxonomy, kept so an old build sending all six it knows
+  // (VOICE_OVER included) still saves; the UI cap is TALENT_CATEGORIES_MAX.
   categories: z
     .array(z.enum(TalentCategoryInputValues))
     .min(1)

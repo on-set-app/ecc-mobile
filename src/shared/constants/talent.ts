@@ -1,3 +1,5 @@
+import { TalentCategoryValues } from '../enums';
+
 // =============================================================================
 // Talent profile limits.
 // -----------------------------------------------------------------------------
@@ -9,12 +11,17 @@
 // a number.
 //
 // The DTO (`src/shared/dto/talent.ts`) is a byte-for-byte mirror of the
-// backend's and keeps its literal `.max(6)`. `talent-limits.test.ts` asserts
-// the two agree, so the constant cannot drift from the rule it describes.
+// backend's and keeps its literal `.max(6)` on the RAW list, which may still
+// carry legacy values. `talent-limits.test.ts` asserts the DTO accepts every
+// canonical category and stays open to an old build's six.
 // =============================================================================
 
-/** Categories a talent may claim. 6 = the full ON-SET taxonomy. */
-export const TALENT_CATEGORIES_MAX = 6;
+/**
+ * Categories a talent may claim: every canonical one (five since production
+ * round 3 retired VOICE_OVER). The DTO's raw-input cap stays at six so an
+ * old build sending the pre-round-3 set still saves.
+ */
+export const TALENT_CATEGORIES_MAX = TalentCategoryValues.length;
 
 /** At least one — a profile with no category cannot be searched for. */
 export const TALENT_CATEGORIES_MIN = 1;

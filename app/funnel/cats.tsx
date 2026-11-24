@@ -19,9 +19,9 @@ import { getFunnel, patchFunnel } from '@/src/store/funnel';
 // =============================================================================
 // What do you do? (A-03) — funnel step 1 of the talent sign-up bar.
 // -----------------------------------------------------------------------------
-// ON-SET 2 (pilot A-03): labelled step bar, title1 + one-line sub, the six
+// ON-SET 2 (pilot A-03): labelled step bar, title1 + one-line sub, the five
 // categories as a two-column grid of checkbox tiles in CATEGORY_META's
-// prototype order (c1..c6 — NOT enum order). Selection is ink: a 2 pt ink
+// prototype order (NOT enum order). Selection is ink: a 2 pt ink
 // outline and an ink check badge. Footer: the running count leading, one
 // Continue trailing, disabled until one is picked. Every tap persists to the
 // AsyncStorage funnel store so it survives leaving the funnel or the app.
@@ -79,7 +79,8 @@ export default function FunnelCatsScreen() {
     }
   };
 
-  // Rows of two, so both tiles in a row share the taller one's height.
+  // Rows of two, so both tiles in a row share the taller one's height. With
+  // five categories the last row holds one tile, which spans the row.
   const rows: CategoryMeta[][] = [];
   for (let i = 0; i < CATEGORY_META.length; i += COLUMNS) {
     rows.push(CATEGORY_META.slice(i, i + COLUMNS));
