@@ -1,0 +1,190 @@
+import { z } from 'zod';
+
+// Relative imports: jest's logic project resolves no path aliases.
+import {
+  buildSkillIndex,
+  SKILL_TAXONOMY_SEED,
+  skillTaxonomyEtag,
+  SkillTaxonomyView,
+  type SkillIndexEntry,
+} from '../shared/taxonomy/skill-taxonomy';
+
+// =============================================================================
+// Skill taxonomy store core (production round 3, decision 4).
+// -----------------------------------------------------------------------------
+// The skills taxonomy is admin-managed data served by GET /v1/taxonomy/skills.
+// Every picker and every label reads it from here. The rules:
+//
+//   1. Something is always there. The store starts on the bundled revision-0
+//      seed, swaps in the last copy persisted on this device when hydrate()
+//      reads it, then whatever the server sends. Nothing waits on the network.
+//   2. Revalidate, don't re-download. A refresh sends the copy's ETag as
+//      If-None-Match; 304 keeps the copy as it is.
+//   3. The server is checked, not trusted blindly. A payload that fails
+//      SkillTaxonomyView is ignored, and so is a failed request: the current
+//      copy stays and the error goes to `onError` (dev logging only).
+//   4. A refresh waits for hydration, so a slow storage read can never
+//      overwrite a newer network copy, and the persisted ETag is the one sent.
+//
+// This file is the dependency-injected core so it can be tested in node; the
+// app's instance (AsyncStorage + the API client + the React hook) lives in
+// src/store/skill-taxonomy.ts.
+// =============================================================================
+
+export const SKILL_TAXONOMY_STORAGE_KEY = 'ecc.skillTaxonomy.v1';
+
+/** A skills screen re-checks the server when its copy is older than this. */
+export const SKILL_TAXONOMY_MAX_AGE_MS = 5 * 60 * 1000;
+
+export interface SkillTaxonomySnapshot {
+  readonly taxonomy: SkillTaxonomyView;
+  /** value → entry across every node, archived ones included. */
+  readonly index: ReadonlyMap<string, SkillIndexEntry>;
+}
+
+export type SkillTaxonomyFetchResult =
+  | { readonly status: 'not-modified' }
+  | { readonly status: 'ok'; readonly etag: string | null; readonly payload: unknown };
+
+export interface SkillTaxonomyStorage {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+}
+
+export interface SkillTaxonomyStoreDeps {
+  readonly storage: SkillTaxonomyStorage;
+  /** Conditional GET of the taxonomy. Throws on network or HTTP failure. */
+  readonly fetchTaxonomy: (etag: string | null) => Promise<SkillTaxonomyFetchResult>;
+  readonly now?: () => number;
+  /** Refresh/persistence failures. The store has already recovered. */
+  readonly onError?: (error: unknown) => void;
+}
+
+export interface SkillTaxonomyStore {
+  getSnapshot(): SkillTaxonomySnapshot;
+  subscribe(listener: () => void): () => void;
+  /** Read the persisted copy once; later calls return the same promise. Never rejects. */
+  hydrate(): Promise<void>;
+  /** Revalidate with the server now (coalesced with one in flight). Never rejects. */
+  refresh(): Promise<void>;
+  /** refresh() unless the last successful check is younger than `maxAgeMs`. */
+  refreshIfStale(maxAgeMs?: number): Promise<void>;
+}
+
+/** What goes to disk: the copy and the ETag it was served with. */
+const PersistedSkillTaxonomySchema = z.object({
+  etag: z.string().nullable(),
+  taxonomy: SkillTaxonomyView,
+});
+type PersistedSkillTaxonomy = z.infer<typeof PersistedSkillTaxonomySchema>;
+
+export class InvalidSkillTaxonomyPayloadError extends Error {
+  constructor() {
+    super('GET /taxonomy/skills returned a payload that is not a SkillTaxonomyView; ignored');
+    this.name = 'InvalidSkillTaxonomyPayloadError';
+  }
+}
+
+function snapshotOf(taxonomy: SkillTaxonomyView): SkillTaxonomySnapshot {
+  return { taxonomy, index: buildSkillIndex(taxonomy) };
+}
+
+function parsePersisted(raw: string | null): PersistedSkillTaxonomy | null {
+  if (!raw) return null;
+  try {
+    const parsed = PersistedSkillTaxonomySchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createSkillTaxonomyStore(deps: SkillTaxonomyStoreDeps): SkillTaxonomyStore {
+  const now = deps.now ?? Date.now;
+  const reportError = (error: unknown) => deps.onError?.(error);
+
+  let snapshot = snapshotOf(SKILL_TAXONOMY_SEED);
+  // The seed (revision 0) is never served, so it has no ETag to revalidate.
+  let etag: string | null = null;
+  /** When the server last confirmed or replaced the copy (ms). */
+  let checkedAt: number | null = null;
+  let hydration: Promise<void> | null = null;
+  let inFlight: Promise<void> | null = null;
+  const listeners = new Set<() => void>();
+
+  const apply = (taxonomy: SkillTaxonomyView, nextEtag: string | null) => {
+    snapshot = snapshotOf(taxonomy);
+    etag = nextEtag;
+    for (const listener of listeners) listener();
+  };
+
+  const hydrate = (): Promise<void> => {
+    hydration ??= (async () => {
+      let raw: string | null = null;
+      try {
+        raw = await deps.storage.getItem(SKILL_TAXONOMY_STORAGE_KEY);
+      } catch (error) {
+        reportError(error);
+      }
+      const persisted = parsePersisted(raw);
+      if (persisted) apply(persisted.taxonomy, persisted.etag);
+    })();
+    return hydration;
+  };
+
+  const persist = async (record: PersistedSkillTaxonomy) => {
+    try {
+      await deps.storage.setItem(SKILL_TAXONOMY_STORAGE_KEY, JSON.stringify(record));
+    } catch (error) {
+      // The in-memory copy is applied; the next start just revalidates again.
+      reportError(error);
+    }
+  };
+
+  const revalidate = async () => {
+    await hydrate();
+    let result: SkillTaxonomyFetchResult;
+    try {
+      result = await deps.fetchTaxonomy(etag);
+    } catch (error) {
+      reportError(error);
+      return;
+    }
+    if (result.status === 'not-modified') {
+      checkedAt = now();
+      return;
+    }
+    const parsed = SkillTaxonomyView.safeParse(result.payload);
+    if (!parsed.success) {
+      reportError(new InvalidSkillTaxonomyPayloadError());
+      return;
+    }
+    checkedAt = now();
+    const nextEtag = result.etag ?? skillTaxonomyEtag(parsed.data.revision);
+    apply(parsed.data, nextEtag);
+    await persist({ etag: nextEtag, taxonomy: parsed.data });
+  };
+
+  const refresh = (): Promise<void> => {
+    inFlight ??= revalidate().finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
+  };
+
+  return {
+    getSnapshot: () => snapshot,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    hydrate,
+    refresh,
+    refreshIfStale: (maxAgeMs = SKILL_TAXONOMY_MAX_AGE_MS) => {
+      if (checkedAt !== null && now() - checkedAt < maxAgeMs) return Promise.resolve();
+      return refresh();
+    },
+  };
+}

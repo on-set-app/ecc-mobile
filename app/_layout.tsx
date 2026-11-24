@@ -38,6 +38,7 @@ import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
 import { hydrateSession, useSession } from '@/src/store/session';
+import { hydrateSkillTaxonomy, refreshSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { hydrateLocale } from '@/src/i18n';
 import { forwardAnimationFor } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
@@ -96,9 +97,14 @@ function RootLayoutInner() {
     // before the routing gate renders.
     // The stored language is applied before the splash hides, so a user who
     // picked English never sees a frame of the device language.
-    Promise.all([hydrateSession(), hydrateLocale()]).finally(() =>
+    // The skills taxonomy's persisted copy is a local read, so skill labels
+    // never flash from the bundled seed to the admin's current wording.
+    Promise.all([hydrateSession(), hydrateLocale(), hydrateSkillTaxonomy()]).finally(() =>
       setSessionReady(true),
     );
+    // The network check never holds the splash; it waits for the local read
+    // itself and keeps the current copy on any failure.
+    void refreshSkillTaxonomy();
   }, []);
 
   // Sync the app language to the backend so server-rendered notifications
