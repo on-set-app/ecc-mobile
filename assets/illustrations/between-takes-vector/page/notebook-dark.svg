@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Notes from the floor</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#242426"/></g>
+  <g id="notebook" transform="translate(10 0) rotate(-6 118 134)" stroke-linejoin="round">
+    <rect x="58" y="56" width="118" height="156" rx="8" fill="#242426" stroke="#E8E4DB" stroke-width="4"/>
+    <path d="M76 98 H156 M76 118 H156 M76 138 H146 M76 158 H156 M76 178 H134" fill="none" stroke="#A9A69F" stroke-width="4" stroke-linecap="round"/>
+    <rect id="band" x="150" y="56" width="10" height="156" fill="#F0B23E"/>
+    <g id="spiral" fill="none" stroke="#E8E4DB" stroke-width="5" stroke-linecap="round">
+      <path d="M76 46 V68 M94 46 V68 M112 46 V68 M130 46 V68 M148 46 V68"/>
+    </g>
+  </g>
+</svg>

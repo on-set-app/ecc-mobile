@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Ready to roll</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#242426"/></g>
+  <g id="slate" transform="translate(0 6) rotate(-4 128 152)">
+    <g id="slate-body">
+      <path d="M50 116 H206 V200 Q206 212 194 212 H62 Q50 212 50 200Z" fill="#E8E4DB"/>
+      <path d="M66 150 H190 M66 176 H190 M146 150 V200" fill="none" stroke="#242426" stroke-width="2.5" opacity=".6"/>
+      <path d="M68 162 H112 M68 190 H128 M158 190 H182" fill="none" stroke="#242426" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g id="stick">
+      <rect x="50" y="96" width="156" height="24" rx="5" fill="#E8E4DB"/>
+      <path d="M64 98 H81 L95 118 H78Z M100 98 H117 L131 118 H114Z M136 98 H153 L167 118 H150Z M172 98 H189 L203 118 H186Z" fill="#242426"/>
+    </g>
+    <g id="clapper-arm" transform="rotate(-16 58 96)">
+      <rect x="50" y="70" width="156" height="24" rx="5" fill="#E8E4DB"/>
+      <path d="M78 72 H95 L81 92 H64Z M114 72 H131 L117 92 H100Z M150 72 H167 L153 92 H136Z M186 72 H203 L189 92 H172Z" fill="#242426"/>
+    </g>
+    <g id="hinge"><circle cx="58" cy="96" r="8" fill="#F0B23E"/><circle cx="58" cy="96" r="3" fill="#E8E4DB"/></g>
+  </g>
+</svg>

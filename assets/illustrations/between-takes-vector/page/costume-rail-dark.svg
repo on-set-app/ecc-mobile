@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>The cast on the rail</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#242426"/></g>
+  <g id="rail" fill="none" stroke="#E8E4DB" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M58 206 V60 H198 V206"/>
+    <path d="M42 206 H74 M182 206 H214"/>
+  </g>
+  <g id="wheels" fill="#E8E4DB"><circle cx="46" cy="213" r="5"/><circle cx="70" cy="213" r="5"/><circle cx="186" cy="213" r="5"/><circle cx="210" cy="213" r="5"/></g>
+  <g id="costume-left" stroke="#E8E4DB" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M94 74 V64 A6 6 0 0 1 104 60" fill="none" stroke-width="3.5"/>
+    <path d="M72 88 Q94 78 116 88 L122 154 H66Z" fill="#454448" stroke-width="3.5"/>
+  </g>
+  <g id="costume-right" stroke="#E8E4DB" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M162 74 V64 A6 6 0 0 1 172 60" fill="none" stroke-width="3.5"/>
+    <path d="M140 88 Q162 78 184 88 L188 146 H136Z" fill="#242426" stroke-width="3.5"/>
+  </g>
+  <g id="costume-centre" stroke="#E8E4DB" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M128 76 V64 A6 6 0 0 1 138 60" fill="none" stroke-width="3.5"/>
+    <path d="M104 90 Q128 78 152 90 L160 180 Q128 186 96 180Z" fill="#E8E4DB"/>
+    <path d="M118 88 L128 112 L138 88" fill="none" stroke="#242426" stroke-width="3.5"/>
+  </g>
+  <rect id="tag" x="174" y="96" width="14" height="20" rx="3" fill="#F0B23E" transform="rotate(12 181 106)"/>
+</svg>

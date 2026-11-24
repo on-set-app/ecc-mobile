@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Papers in order</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#EAE6DF"/></g>
+  <rect id="paper-back" x="62" y="54" width="118" height="156" rx="6" fill="#E5E1D9" stroke="#242321" stroke-width="3.5" transform="rotate(-8 121 132)"/>
+  <g id="paper" transform="rotate(4 128 130)" stroke-linejoin="round">
+    <path d="M72 44 H164 L184 64 V212 H72Z" fill="#FBFAF7" stroke="#242321" stroke-width="4"/>
+    <path d="M164 44 V64 H184" fill="#E5E1D9" stroke="#242321" stroke-width="3"/>
+    <path d="M90 80 H146 M90 98 H134 M90 116 H152 M90 134 H124" fill="none" stroke="#8A857C" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g id="rosette" transform="rotate(4 128 130)" stroke-linejoin="round">
+    <path d="M138 178 L128 216 L142 208 L150 220 L156 184Z M166 178 L176 216 L162 208 L154 220 L148 184Z" fill="#242321"/>
+    <circle cx="152" cy="166" r="24" fill="#E8A33D" stroke="#242321" stroke-width="3.5"/>
+    <circle cx="152" cy="166" r="14" fill="none" stroke="#242321" stroke-width="3" opacity=".5"/>
+  </g>
+</svg>

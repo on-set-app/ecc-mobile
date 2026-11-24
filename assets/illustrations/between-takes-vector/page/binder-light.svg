@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>The production bible</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#EAE6DF"/></g>
+  <g id="binder" transform="rotate(-4 124 132)" stroke-linejoin="round">
+    <g id="tabs" stroke="#242321" stroke-width="3.5">
+      <rect x="178" y="66" width="26" height="24" rx="5" fill="#E8A33D"/>
+      <rect x="178" y="106" width="26" height="24" rx="5" fill="#E5E1D9"/>
+      <rect x="178" y="146" width="26" height="24" rx="5" fill="#242321"/>
+    </g>
+    <rect id="pages" x="76" y="52" width="114" height="158" rx="6" fill="#FBFAF7" stroke="#242321" stroke-width="3.5"/>
+    <path d="M182 60 V202" fill="none" stroke="#8A857C" stroke-width="2.5"/>
+    <path id="cover" d="M62 44 H170 Q178 44 178 52 V206 Q178 214 170 214 H62Z" fill="#242321"/>
+    <rect x="62" y="44" width="16" height="170" fill="#E5E1D9"/>
+    <rect id="label" x="100" y="74" width="60" height="38" rx="5" fill="#FBFAF7"/>
+    <path d="M110 88 H150 M110 100 H138" fill="none" stroke="#8A857C" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="70" cy="186" r="5" fill="#242321"/>
+  </g>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Setting the levels</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#242426"/></g>
+  <g id="mixer" transform="rotate(-4 128 152)">
+    <path d="M58 80 H198 Q208 80 208 90 V202 Q208 212 198 212 H58 Q48 212 48 202 V90 Q48 80 58 80Z" fill="#E8E4DB"/>
+    <g id="knobs" fill="#242426"><circle cx="78" cy="104" r="9"/><circle cx="110" cy="104" r="9"/><circle cx="142" cy="104" r="9"/><circle cx="174" cy="104" r="9"/></g>
+    <path d="M78 132 V196 M110 132 V196 M142 132 V196 M174 132 V196" fill="none" stroke="#A9A69F" stroke-width="4" stroke-linecap="round"/>
+    <g id="faders" stroke="#E8E4DB" stroke-width="3">
+      <rect x="66" y="172" width="24" height="14" rx="3" fill="#242426"/><rect x="98" y="146" width="24" height="14" rx="3" fill="#242426"/>
+      <rect x="130" y="160" width="24" height="14" rx="3" fill="#F0B23E"/><rect x="162" y="140" width="24" height="14" rx="3" fill="#242426"/>
+    </g>
+  </g>
+</svg>

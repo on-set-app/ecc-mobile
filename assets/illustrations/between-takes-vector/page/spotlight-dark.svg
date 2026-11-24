@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Your craft in the light</title>
+<g id="ground"><path d="M40 220 C78 214 178 214 216 220 C180 226 76 226 40 220Z" fill="#242426"/></g>
+  <g id="stand" fill="none" stroke="#E8E4DB" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M128 136 V194"/>
+    <path d="M128 190 L92 216 M128 190 L164 216 M128 190 V216"/>
+  </g>
+  <g id="yoke" fill="none" stroke="#E8E4DB" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M98 108 V138 H158 V108"/>
+  </g>
+  <g id="lamp" transform="rotate(-16 128 100)" stroke-linejoin="round">
+    <path d="M76 82 H64 V118 H76" fill="#454448" stroke="#E8E4DB" stroke-width="4"/>
+    <rect x="74" y="66" width="98" height="68" rx="14" fill="#E8E4DB"/>
+    <path d="M98 76 V124 M114 76 V124 M130 76 V124" fill="none" stroke="#242426" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+    <ellipse cx="174" cy="100" rx="15" ry="38" fill="#242426" stroke="#E8E4DB" stroke-width="4"/>
+    <ellipse cx="176" cy="100" rx="7" ry="24" fill="#F0B23E"/>
+  </g>
+</svg>
