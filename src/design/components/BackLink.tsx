@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { I18nManager, Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { mirrorForDirection } from '../../i18n/direction';
+import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { MIN_TOUCH_TARGET } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
@@ -22,10 +24,10 @@ export interface BackLinkProps {
 }
 
 export function BackLink({ onPress, style }: BackLinkProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const theme = useTheme();
   // The chevron points toward the leading edge: left in LTR, right in RTL.
-  const rtl = I18nManager.isRTL || i18n.language !== 'en';
+  const mirror = mirrorForDirection(useLayoutDirection());
   return (
     <Pressable
       onPress={onPress}
@@ -43,7 +45,7 @@ export function BackLink({ onPress, style }: BackLinkProps) {
         style,
       ]}
     >
-      <Svg width={20} height={24} viewBox="0 0 20 24" style={rtl ? { transform: [{ scaleX: -1 }] } : undefined}>
+      <Svg width={20} height={24} viewBox="0 0 20 24" style={mirror}>
         <Path d="M12.5 4.5 5 12l7.5 7.5" stroke={theme.text.primary} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
       <Text variant="callout" weight="400" tone="primary" numberOfLines={1} style={{ fontSize: 17 }}>

@@ -86,9 +86,10 @@ export function readerParagraphs(text: string, fallback: TextDirection): ReaderP
 /**
  * The `textAlign` that puts a paragraph flush with its own start edge.
  *
- * Native swaps physical left and right when the layout is RTL (forceRTL), so
- * the value passed there is mirrored; react-native-web does not swap, so it
- * gets the physical side.
+ * Native text resolves left and right against the text's own layout
+ * direction (Fabric: RCTResolveTextAlignment on iOS, TextLayoutManager on
+ * Android), so in an RTL layout the value passed there is mirrored;
+ * react-native-web does not swap, so it gets the physical side.
  */
 export function readerTextAlign(
   direction: TextDirection,
