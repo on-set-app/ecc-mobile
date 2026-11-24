@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +16,7 @@ import {
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import { PROJECT_ERROR_CODES, getProject, submitProject } from '@/src/lib/project-client';
@@ -25,6 +24,7 @@ import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
+import { ProjectCover, useProjectCover } from '@/src/screens/projects/ProjectCover';
 import { VerifyBanner } from '@/src/screens/projects/VerifyBanner';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
@@ -46,6 +46,9 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 //
 // On success: replaces this step with /projects/[id]/submitted, which says
 // what happens next and leads home or to the (now PENDING_REVIEW) project.
+//
+// Round 2 (decision 3): the cover is offered here, optional — add, replace or
+// remove it on the last step, through the same upload as the project page.
 // =============================================================================
 
 type Load =
@@ -69,6 +72,10 @@ function ReviewScreen() {
   const hasLoadedRef = useRef(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  // Before the loading early-return (hooks run unconditionally).
+  const cover = useProjectCover(load.status === 'ready' ? load.project : null, (updated) =>
+    setLoad({ status: 'ready', project: updated }),
+  );
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -194,19 +201,34 @@ function ReviewScreen() {
       >
         <WizardSteps current={PROJECT_WIZARD_STEPS.REVIEW} />
 
-        {/* Project — the cover leads, as it will on the call. */}
-        {project.coverUrl ? (
-          <Image
-            source={{ uri: project.coverUrl }}
-            style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md }}
-            contentFit="cover"
-            accessibilityLabel={t('projects.review.coverA11y')}
-          />
+        {/* Project — the cover leads, as it will on the call. Optional, and
+            changed right here: the rows say what a tap does, the footer
+            says who sees it. */}
+        <ProjectCover cover={cover} />
+        {cover.editable ? (
+          <ListGroup footer={t('projects.review.coverHelper')}>
+            <ListRow
+              title={cover.shown ? t('projects.cover.replace') : t('projects.cover.add')}
+              chevron={false}
+              disabled={cover.busy}
+              onPress={cover.pick}
+            />
+            {cover.shown ? (
+              <ListRow
+                title={t('projects.cover.remove')}
+                tone="danger"
+                chevron={false}
+                disabled={cover.busy}
+                onPress={cover.remove}
+                accessibilityLabel={t('projects.overview.removeCover')}
+              />
+            ) : null}
+          </ListGroup>
         ) : null}
         <ListGroup header={t('projects.review.sectionIdentity')}>
           <ListRow kind="fact" title={t('projects.new.titleLabel')} value={project.title} />
           <ListRow kind="fact" title={t('projects.new.typeLabel')} value={t(`projects.types.${project.type}`)} />
-          {project.coverUrl ? null : (
+          {cover.shown || cover.editable ? null : (
             <ListRow
               kind="fact"
               title={t('projects.cover.label')}
