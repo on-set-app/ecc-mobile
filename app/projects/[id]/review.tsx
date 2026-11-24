@@ -28,6 +28,7 @@ import {
   submitRefusalBlocker,
 } from '@/src/lib/project-submit-check';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
+import { lookSummaryParts } from '@/src/lib/role-look';
 import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -376,6 +377,8 @@ function RoleSummary({ role }: { role: RoleView }) {
   const meta = [
     t(`projects.role.categoryOptions.${role.category}`),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
+    // Decision 14: the look, worded like the role lists.
+    ...lookSummaryParts(role, t),
     t('projects.review.headcountInline', { count: role.headcount }),
     payLabel,
   ]
