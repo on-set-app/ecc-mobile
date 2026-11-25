@@ -1,9 +1,10 @@
 // Relative imports: jest's logic project resolves no path aliases.
-import {
-  SKILL_GROUPS,
-  type SkillGroup,
-  type SkillLevelScale,
-} from '../shared/taxonomy/skills';
+import type {
+  LocalizedLabelView,
+  SkillAudience,
+  SkillGroupView,
+} from '../shared/taxonomy/skill-taxonomy';
+import type { SkillLevelScale } from '../shared/taxonomy/skills';
 
 import { normalizeSearchText } from './location-search';
 
@@ -13,50 +14,32 @@ import { normalizeSearchText } from './location-search';
 // -----------------------------------------------------------------------------
 // The taxonomy is ~110 items in eight groups; scrolling collapsed groups to
 // find "Kickboxing" is the slow path. A search field above the groups finds
-// any item by its Arabic value or English label whatever the UI language
+// any item by its stored value or either label whatever the UI language
 // (people type either), folded the same way the location sheet folds place
 // names, and lists the matches flat with their group as context.
 //
-// Also here: which groups an audience sees, and which stored picks a picker
-// has no row for (legacy free text, values the taxonomy review retired) —
-// those must still render and stay removable.
+// Production round 3: the groups are the live, admin-managed taxonomy — a
+// picker passes `pickableGroups(taxonomy, audience)` (archived nodes and
+// other audiences already dropped). Also here: which stored picks a picker
+// has no row for (legacy free text, archived skills, a skill hidden for this
+// audience) — those must still render and stay removable.
 // =============================================================================
 
 export const SKILL_AUDIENCES = {
   ADULT: 'adult',
   KID: 'kid',
-} as const satisfies Record<string, string>;
+} as const satisfies Record<string, SkillAudience>;
 
-export type SkillAudience = (typeof SKILL_AUDIENCES)[keyof typeof SKILL_AUDIENCES];
-
-/**
- * The groups an audience picks from, in taxonomy order.
- *   adult — kidOnly groups (School) drop; kidHide items stay (they hide from
- *           kids, not adults)
- *   kid   — kidHide groups and items drop, kidOnly stays; emptied subgroups
- *           and groups are pruned
- */
-export function skillGroupsFor(audience: SkillAudience): SkillGroup[] {
-  if (audience === SKILL_AUDIENCES.ADULT) {
-    return SKILL_GROUPS.filter((group) => group.kidOnly !== true);
-  }
-  return SKILL_GROUPS.filter((group) => group.kidHide !== true)
-    .map((group) => ({
-      ...group,
-      subs: group.subs
-        .map((sub) => ({ ...sub, items: sub.items.filter((item) => item.kidHide !== true) }))
-        .filter((sub) => sub.items.length > 0),
-    }))
-    .filter((group) => group.subs.length > 0);
-}
+export type { SkillAudience };
 
 export interface SkillSearchHit {
-  /** Canonical stored (Arabic) value. */
+  /** Permanent stored value. */
   readonly value: string;
-  readonly groupId: string;
-  readonly groupName: SkillGroup['name'];
-  /** The subgroup's title, when it has one ("Combat", "Foreign languages"). */
-  readonly subTitle?: { readonly ar: string; readonly en: string };
+  readonly label: LocalizedLabelView;
+  readonly groupSlug: string;
+  readonly groupName: LocalizedLabelView;
+  /** The section's title, when it has one ("Combat", "Foreign languages"). */
+  readonly sectionTitle?: LocalizedLabelView;
   /** Present when the item takes a proficiency level. */
   readonly levels?: SkillLevelScale;
   readonly warn: boolean;
@@ -101,20 +84,21 @@ function queryForms(rawQuery: string): string[] {
 }
 
 /**
- * Items in `groups` matching `rawQuery` by Arabic value or English label,
- * best tier first and taxonomy order within a tier.
+ * Items in `groups` matching `rawQuery` by stored value, Arabic label or
+ * English label, best tier first and taxonomy order within a tier.
  */
-export function searchSkills(rawQuery: string, groups: readonly SkillGroup[]): SkillSearchHit[] {
+export function searchSkills(rawQuery: string, groups: readonly SkillGroupView[]): SkillSearchHit[] {
   const forms = queryForms(rawQuery);
   if (forms.length === 0) return [];
 
   const scored: { hit: SkillSearchHit; tier: Tier; order: number }[] = [];
   let order = 0;
   for (const group of groups) {
-    for (const sub of group.subs) {
-      for (const item of sub.items) {
+    for (const section of group.sections) {
+      for (const skill of section.skills) {
         order += 1;
-        const names = [foldName(item.value), foldName(item.en)];
+        // An admin relabel leaves the stored value behind: both stay findable.
+        const names = [...new Set([skill.value, skill.label.ar, skill.label.en])].map(foldName);
         let best: Tier | null = null;
         for (const name of names) {
           for (const form of forms) {
@@ -127,12 +111,13 @@ export function searchSkills(rawQuery: string, groups: readonly SkillGroup[]): S
           tier: best,
           order,
           hit: {
-            value: item.value,
-            groupId: group.id,
+            value: skill.value,
+            label: skill.label,
+            groupSlug: group.slug,
             groupName: group.name,
-            ...(sub.title ? { subTitle: sub.title } : {}),
-            ...(sub.levels ? { levels: sub.levels } : {}),
-            warn: item.warn === true,
+            ...(section.title ? { sectionTitle: section.title } : {}),
+            ...(section.levels ? { levels: section.levels } : {}),
+            warn: skill.warn,
           },
         });
       }
@@ -141,16 +126,23 @@ export function searchSkills(rawQuery: string, groups: readonly SkillGroup[]): S
   return scored.sort((a, b) => a.tier - b.tier || a.order - b.order).map((entry) => entry.hit);
 }
 
+/** Every stored value these groups offer a row for. */
+export function offeredSkillValues(groups: readonly SkillGroupView[]): ReadonlySet<string> {
+  return new Set(
+    groups.flatMap((group) =>
+      group.sections.flatMap((section) => section.skills.map((skill) => skill.value)),
+    ),
+  );
+}
+
 /**
  * Stored skill values these groups offer no row for, in stored order, once
- * each: free text written before the taxonomy, values a review retired, or a
- * skill hidden for this audience. A picker lists them separately so they
- * stay visible and removable instead of riding along unseen.
+ * each: free text written before the taxonomy, archived skills, or a skill
+ * hidden for this audience. A picker lists them separately so they stay
+ * visible and removable instead of riding along unseen.
  */
-export function unlistedSkills(values: readonly string[], groups: readonly SkillGroup[]): string[] {
-  const offered = new Set(
-    groups.flatMap((group) => group.subs.flatMap((sub) => sub.items.map((item) => item.value))),
-  );
+export function unlistedSkills(values: readonly string[], groups: readonly SkillGroupView[]): string[] {
+  const offered = offeredSkillValues(groups);
   return [...new Set(values.filter((value) => !offered.has(value)))];
 }
 

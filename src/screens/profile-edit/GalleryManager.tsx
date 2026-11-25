@@ -148,7 +148,7 @@ export function GalleryManager({ onCoverChanged }: Props) {
     try {
       const all = await listMedia();
       if (seq !== reloadSeq.current) return 'superseded';
-      setAssets(all.filter((a) => a.kind !== 'AUDIO'));
+      setAssets(all);
       return 'ok';
     } catch {
       if (seq !== reloadSeq.current) return 'superseded';

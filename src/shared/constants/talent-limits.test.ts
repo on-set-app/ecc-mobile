@@ -1,6 +1,6 @@
 import { TALENT_BIO_MAX, TALENT_CATEGORIES_MAX, TALENT_CATEGORIES_MIN } from './talent';
 import { CreateTalentProfileInput, UpdateTalentProfileInput } from '../dto/talent';
-import { TalentCategoryInputValues } from '../enums';
+import { TalentCategoryInputValues, TalentCategoryValues } from '../enums';
 
 // The constant exists so screens stop inventing their own cap (T-10). It is
 // only worth anything if it still matches what the API will accept, so these
@@ -18,19 +18,35 @@ function withCategories(count: number) {
   return CreateTalentProfileInput.safeParse({
     ...base,
     // The RAW input list (legacy values included) — the canonical one is
-    // exactly TALENT_CATEGORIES_MAX long, so it cannot express "one too
-    // many", which is the case that matters here.
+    // only TALENT_CATEGORIES_MAX long, so it cannot express "one past the
+    // raw cap", which is the case that matters here.
     categories: TalentCategoryInputValues.slice(0, count),
   });
 }
 
 describe('TALENT_CATEGORIES_MAX', () => {
-  it('is exactly the number of categories the DTO accepts', () => {
-    expect(withCategories(TALENT_CATEGORIES_MAX).success).toBe(true);
+  it('is every canonical category, and the DTO accepts them all', () => {
+    expect(TALENT_CATEGORIES_MAX).toBe(TalentCategoryValues.length);
+    const parsed = CreateTalentProfileInput.safeParse({
+      ...base,
+      categories: [...TalentCategoryValues],
+    });
+    expect(parsed.success).toBe(true);
   });
 
-  it('is the point past which the DTO refuses', () => {
-    expect(withCategories(TALENT_CATEGORIES_MAX + 1).success).toBe(false);
+  it('leaves the raw cap at six, so an old build sending VOICE_OVER still saves', () => {
+    const parsed = CreateTalentProfileInput.safeParse({
+      ...base,
+      categories: ['ACTOR', 'MODEL', 'EXTRA', 'CONTENT_CREATOR', 'VOICE_OVER', 'COMMERCIAL_TALENT'],
+    });
+    expect(parsed.success && parsed.data.categories).toEqual([
+      'ACTOR',
+      'MODEL',
+      'EXTRA',
+      'CONTENT_CREATOR',
+      'COMMERCIAL_TALENT',
+    ]);
+    expect(withCategories(7).success).toBe(false);
   });
 
   it('matches the DTO floor too — a profile with none cannot be searched for', () => {

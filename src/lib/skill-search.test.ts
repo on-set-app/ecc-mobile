@@ -1,31 +1,74 @@
 import {
   SKILL_AUDIENCES,
   keepSeenInOrder,
+  offeredSkillValues,
   searchSkills,
-  skillGroupsFor,
   unlistedSkills,
 } from './skill-search';
-import { SKILL_GROUPS } from '../shared/taxonomy/skills';
+import {
+  pickableGroups,
+  SKILL_TAXONOMY_SEED,
+  type SkillTaxonomyView,
+} from '../shared/taxonomy/skill-taxonomy';
 
-const adult = skillGroupsFor(SKILL_AUDIENCES.ADULT);
-const kid = skillGroupsFor(SKILL_AUDIENCES.KID);
+const adult = pickableGroups(SKILL_TAXONOMY_SEED, SKILL_AUDIENCES.ADULT);
+const kid = pickableGroups(SKILL_TAXONOMY_SEED, SKILL_AUDIENCES.KID);
 const values = (hits: ReturnType<typeof searchSkills>) => hits.map((h) => h.value);
 
-describe('skillGroupsFor', () => {
-  it('keeps taxonomy order and drops the kid-only school group for adults', () => {
-    expect(adult.map((g) => g.id)).toEqual(
-      SKILL_GROUPS.filter((g) => g.kidOnly !== true).map((g) => g.id),
+/** The seed after an admin edit: a relabel, an archive, a new skill. */
+function edited(): SkillTaxonomyView {
+  return {
+    revision: 3,
+    groups: SKILL_TAXONOMY_SEED.groups.map((group) => ({
+      ...group,
+      sections: group.sections.map((section, sectionIndex) => ({
+        ...section,
+        skills: [
+          ...section.skills.map((skill) => {
+            if (skill.value === 'سباحة') return { ...skill, label: { ar: 'عوم', en: 'Swim' } };
+            if (skill.value === 'جيتار') return { ...skill, archived: true };
+            return skill;
+          }),
+          ...(group.slug === 'move' && sectionIndex === 0
+            ? [
+                {
+                  id: 'sk_new',
+                  value: 'رقص تنورة صوفي',
+                  label: { ar: 'رقص تنورة صوفي', en: 'Sufi whirling' },
+                  warn: false,
+                  hideForKids: false,
+                  archived: false,
+                },
+              ]
+            : []),
+        ],
+      })),
+    })),
+  };
+}
+
+describe('pickable groups, as the pickers use them', () => {
+  it('keeps taxonomy order and drops the kids-only school group for adults', () => {
+    expect(adult.map((g) => g.slug)).toEqual(
+      SKILL_TAXONOMY_SEED.groups.filter((g) => g.audience !== 'KIDS').map((g) => g.slug),
     );
-    expect(adult[0].id).toBe('perform');
-    expect(adult.some((g) => g.id === 'school')).toBe(false);
+    expect(adult[0].slug).toBe('perform');
+    expect(adult.some((g) => g.slug === 'school')).toBe(false);
   });
 
-  it('drops kidHide groups and items for kids, keeps school', () => {
-    expect(kid.some((g) => g.id === 'drive')).toBe(false);
-    expect(kid.some((g) => g.id === 'school')).toBe(true);
-    const kidValues = kid.flatMap((g) => g.subs.flatMap((s) => s.items.map((i) => i.value)));
+  it('drops adults-only groups and hide-for-kids items for kids, keeps school', () => {
+    expect(kid.some((g) => g.slug === 'drive')).toBe(false);
+    expect(kid.some((g) => g.slug === 'school')).toBe(true);
+    const kidValues = [...offeredSkillValues(kid)];
     expect(kidValues).not.toContain('Stunts');
     expect(kidValues).not.toContain('طيران درون');
+  });
+
+  it('no longer offers the retired voice-over skills', () => {
+    const offered = offeredSkillValues(adult);
+    expect(offered.has('تعليق صوتي')).toBe(false);
+    expect(offered.has('دبلجة')).toBe(false);
+    expect(offered.has('غناء')).toBe(true);
   });
 });
 
@@ -40,11 +83,17 @@ describe('searchSkills', () => {
     expect(values(hits)).toEqual(
       expect.arrayContaining(['رقص شرقي', 'رقص شعبي وفلكلور', 'رقص معاصر', 'تحطيب']),
     );
-    expect(hits.every((h) => h.groupId === 'move')).toBe(true);
+    expect(hits.every((h) => h.groupSlug === 'move')).toBe(true);
   });
 
   it('finds by the Arabic value whatever the UI language', () => {
     expect(values(searchSkills('سباحة', adult))).toEqual(['سباحة']);
+  });
+
+  it('finds by the Arabic label when it differs from the stored value', () => {
+    // Seed relabel: بوكس is shown as "ملاكمة".
+    expect(values(searchSkills('ملاكمة', adult))).toEqual(['بوكس']);
+    expect(values(searchSkills('بوكس', adult))[0]).toBe('بوكس');
   });
 
   it('folds Arabic spelling variants (taa marbuta, alef forms, the article)', () => {
@@ -63,19 +112,19 @@ describe('searchSkills', () => {
   });
 
   it('keeps taxonomy order within a tier', () => {
-    const hits = searchSkills('ing', adult).filter((h) => h.groupId === 'sport');
-    const sportOrder = SKILL_GROUPS.find((g) => g.id === 'sport')!
-      .subs.flatMap((s) => s.items.map((i) => i.value));
+    const hits = searchSkills('ing', adult).filter((h) => h.groupSlug === 'sport');
+    const sportOrder = [...offeredSkillValues(adult.filter((g) => g.slug === 'sport'))];
     const positions = hits.map((h) => sportOrder.indexOf(h.value));
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 
-  it('carries the group, the subgroup title and its level scale as context', () => {
+  it('carries the label, the group, the section title and its level scale as context', () => {
     const [english] = searchSkills('English', adult);
     expect(english.value).toBe('إنجليزي');
-    expect(english.groupId).toBe('talk');
+    expect(english.label.en).toBe('English');
+    expect(english.groupSlug).toBe('talk');
     expect(english.groupName.en).toBe('Voice & languages');
-    expect(english.subTitle?.en).toBe('Foreign languages');
+    expect(english.sectionTitle?.en).toBe('Foreign languages');
     expect(english.levels).toBe('LANG');
     expect(english.warn).toBe(false);
     const [stunts] = searchSkills('stunts', adult);
@@ -87,6 +136,14 @@ describe('searchSkills', () => {
     expect(searchSkills('poetry', adult)).toEqual([]);
     expect(values(searchSkills('poetry', kid))).toEqual(['إلقاء شعر']);
   });
+
+  it('follows admin edits: new labels and skills are found, archived ones are not', () => {
+    const groups = pickableGroups(edited(), SKILL_AUDIENCES.ADULT);
+    expect(values(searchSkills('swim', groups))).toEqual(['سباحة']);
+    expect(values(searchSkills('عوم', groups))).toEqual(['سباحة']);
+    expect(values(searchSkills('sufi', groups))).toEqual(['رقص تنورة صوفي']);
+    expect(values(searchSkills('guitar', groups))).toEqual([]);
+  });
 });
 
 describe('unlistedSkills', () => {
@@ -97,6 +154,12 @@ describe('unlistedSkills', () => {
   it('treats a skill hidden for this audience as unlisted, so it stays removable', () => {
     expect(unlistedSkills(['إلقاء شعر'], adult)).toEqual(['إلقاء شعر']);
     expect(unlistedSkills(['Stunts'], kid)).toEqual(['Stunts']);
+  });
+
+  it('treats an archived skill as unlisted, so a stored pick stays removable', () => {
+    expect(unlistedSkills(['دبلجة', 'سباحة'], adult)).toEqual(['دبلجة']);
+    const groups = pickableGroups(edited(), SKILL_AUDIENCES.ADULT);
+    expect(unlistedSkills(['جيتار', 'عود'], groups)).toEqual(['جيتار']);
   });
 
   it('de-duplicates', () => {

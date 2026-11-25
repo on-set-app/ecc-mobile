@@ -1,6 +1,6 @@
 // Relative, not '@/src/...' — jest's logic project resolves no path aliases,
 // and this module must stay inside its tested surface.
-import { isKnownSkill } from '../shared/taxonomy/skills';
+import type { SkillIndexEntry } from '../shared/taxonomy/skill-taxonomy';
 
 // =============================================================================
 // Role skill lists (ON-SET Phase 9) — the selection rules behind the req
@@ -53,16 +53,22 @@ export function toggleRoleSkill(
 }
 
 /**
- * Split a stored list into the values the picker can show and the free-text
- * ones it cannot. Order is preserved within each side.
+ * Split a stored list into the values the picker can show and the ones it
+ * cannot: free text, and skills an admin has since archived (still labelled
+ * by the taxonomy index, no longer offered). Order is preserved within each
+ * side.
  */
-export function partitionRoleSkills(list: readonly string[]): {
+export function partitionRoleSkills(
+  list: readonly string[],
+  index: ReadonlyMap<string, SkillIndexEntry>,
+): {
   known: readonly string[];
   legacy: readonly string[];
 } {
+  const offered = (skill: string) => index.get(skill)?.archived === false;
   return {
-    known: list.filter((s) => isKnownSkill(s)),
-    legacy: list.filter((s) => !isKnownSkill(s)),
+    known: list.filter((s) => offered(s)),
+    legacy: list.filter((s) => !offered(s)),
   };
 }
 

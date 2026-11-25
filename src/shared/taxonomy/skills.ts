@@ -3,14 +3,21 @@ import type { Dialect, LegacyTalentCategory } from '../enums/index';
 // =============================================================================
 // ON-SET structured skills taxonomy (Phase 2; reviewed in production round 2).
 // -----------------------------------------------------------------------------
+// PRODUCTION ROUND 3: this static list is no longer what the app shows. The
+// taxonomy is admin-managed database data (GET /v1/taxonomy/skills, read
+// through src/store/skill-taxonomy.ts); SKILL_GROUPS now only generates the
+// frozen revision-0 SKILL_TAXONOMY_SEED in ./skill-taxonomy.ts, the bundled
+// first-launch/offline fallback. Never edit it to change the live taxonomy.
+// SKILL_LEVELS (the level ladders) stays the static source of truth.
+//
 // Phase 2 transcribed it from the ON-SET prototype
 // (.planning/onset-analysis/dc-source.jsx: SKILL_EN, L_LANG, L_PRO, SKILLS).
 // The ARABIC value is the canonical stored value in TalentProfile.skills /
 // skillsDetailed and Role.requiredSkills / preferredSkills — NEVER change an
 // existing value; English is display-only and may be reworded. Values already
 // stored that are not in this taxonomy are the "legacy bucket": they stay
-// valid free text and render as-is (skillLabel falls back to the stored
-// string).
+// valid free text and render as-is (skillLabelFromIndex falls back to the
+// stored string).
 //
 // Production round 2 (decision 13): a Performance group leads; "Speech &
 // languages" became "Voice & languages" and lost its dialect subgroups to the
@@ -311,75 +318,24 @@ export const ALL_SKILL_VALUES: readonly string[] = SKILL_GROUPS.flatMap(
   (group) => group.subs.flatMap((sub) => sub.items.map((item) => item.value)),
 );
 
-const SKILL_EN_BY_VALUE: ReadonlyMap<string, string> = new Map(
-  SKILL_GROUPS.flatMap((group) =>
-    group.subs.flatMap((sub) =>
-      sub.items.map((item) => [item.value, item.en] as const),
-    ),
-  ),
-);
-
-export function isKnownSkill(value: string): boolean {
-  return SKILL_EN_BY_VALUE.has(value);
-}
-
-/**
- * Display label for a stored skill value. Unknown (legacy-bucket) values
- * render as stored, in either language — never throw on old data.
- */
-export function skillLabel(value: string, lang: 'ar' | 'en'): string {
-  if (lang === 'ar') return value;
-  return SKILL_EN_BY_VALUE.get(value) ?? value;
-}
-
-export interface SkillMeta {
-  groupId: string;
-  /** Present when the skill's subgroup offers a proficiency level. */
-  levels?: SkillLevelScale;
-  warn: boolean;
-  kidHide: boolean;
-  kidOnly: boolean;
-}
-
-const SKILL_META_BY_VALUE: ReadonlyMap<string, SkillMeta> = (() => {
-  const map = new Map<string, SkillMeta>();
-  for (const group of SKILL_GROUPS) {
-    for (const sub of group.subs) {
-      for (const item of sub.items) {
-        map.set(item.value, {
-          groupId: group.id,
-          levels: sub.levels,
-          warn: item.warn === true,
-          kidHide: group.kidHide === true || item.kidHide === true,
-          kidOnly: group.kidOnly === true,
-        });
-      }
-    }
-  }
-  return map;
-})();
-
-/**
- * Per-skill metadata for validation + UI (level scale, warn tooltip, kid
- * visibility). Undefined for legacy-bucket values — callers treat those as
- * unleveled free text.
- */
-export function skillMeta(value: string): SkillMeta | undefined {
-  return SKILL_META_BY_VALUE.get(value);
-}
+// Production round 3: the label and metadata lookups (skillLabel, skillMeta,
+// isKnownSkill) are gone — labels, scales and flags are admin-managed now.
+// Read them from the taxonomy store (src/store/skill-taxonomy.ts) through
+// buildSkillIndex / skillLabelFromIndex in ./skill-taxonomy.
 
 /**
  * Skill tag appended by the Phase 2 migration to preserve a talent's
  * pre-ON-SET category identity when their category is remapped
  * (locked decision 2026-08-02). 'غناء' is a canonical taxonomy item;
- * 'رقص' and 'تقديم' live in the legacy bucket by design.
+ * 'رقص' and 'تقديم' live in the legacy bucket by design. VOICE_OVER (retired
+ * in production round 3) has no tag: voice-over left the product.
  */
 export const LEGACY_CATEGORY_SKILL_TAGS = {
   DANCER: 'رقص',
   SINGER: 'غناء',
   PRESENTER: 'تقديم',
   PROMOTER: 'تقديم',
-} as const satisfies Record<LegacyTalentCategory, string>;
+} as const satisfies Record<Exclude<LegacyTalentCategory, 'VOICE_OVER'>, string>;
 
 /**
  * Production round 2 (decision 12): the dialect "skills" the talk group used

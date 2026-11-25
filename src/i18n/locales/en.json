@@ -168,7 +168,7 @@
     },
     "adult": {
       "title": "Talent — Adult (18+)",
-      "sub": "Actor, model, creator, voice, extra"
+      "sub": "Actor, model, creator, extra"
     },
     "agent": {
       "title": "Producer or casting team",
@@ -240,7 +240,7 @@
     "subtitle": "Pick the account that fits you.",
     "talent": {
       "title": "I'm a talent",
-      "subtitle": "Actor, model, extra, dancer, or voice artist."
+      "subtitle": "Actor, model, creator, or extra."
     },
     "producer": {
       "title": "I'm a producer",
@@ -305,7 +305,7 @@
       "sub": "A clear headshot doubles the chance a producer opens your profile.",
       "headshot": "Headshot",
       "fullBody": "Full body",
-      "profile": "Profile",
+      "profile": "Side profile",
       "note": "Plain background, daylight, no filters. Photos are yours — you can delete them any time.",
       "capturedQ": "When was this photo taken?",
       "capturedHelp": "Not the upload date — when the photo was actually taken"
@@ -352,7 +352,6 @@
         "ACTOR": "Actor",
         "MODEL": "Model",
         "EXTRA": "Extra / Background",
-        "VOICE_OVER": "Voice Talent",
         "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
         "DANCER": "Dancer",
@@ -436,7 +435,7 @@
       "height": "Height (cm)",
       "heightPlaceholder": "e.g. 172",
       "dialectsLabel": "Dialects",
-      "dialectsHint": "Pick every dialect you can perform. We'll add voice samples on your profile next."
+      "dialectsHint": "Pick every dialect you can perform."
     }
   },
   "profile": {
@@ -589,7 +588,7 @@
       "slot": {
         "HEADSHOT": "Headshot",
         "FULL_BODY": "Full body",
-        "PROFILE": "Profile",
+        "PROFILE": "Side profile",
         "THREE_QUARTER": "3/4 length",
         "DIGITALS": "Digitals"
       },
@@ -624,16 +623,11 @@
       "profile": "Profile",
       "photoAdd": "Tap to add a headshot",
       "photoChange": "Tap to change",
-      "voice": "Voice samples",
-      "voiceEmpty": "Add a sample for each dialect you perform.",
-      "voiceNoDialects": "Pick at least one dialect under Craft first.",
       "gallery": "Gallery",
       "gallerySummary": "Photos and videos on your public profile",
       "social": "Social links",
       "socialEmpty": "Link Instagram, TikTok, YouTube…",
-      "socialCount": "{{count}} linked",
-      "voiceCount_one": "{{count}} sample",
-      "voiceCount_other": "{{count}} samples"
+      "socialCount": "{{count}} linked"
     },
     "about": "About",
     "memberSince": "Member since {{year}}",
@@ -729,7 +723,6 @@
       "skills": "Add your skills",
       "attributes": "Add your appearance details",
       "primary_photo": "Pick a cover photo",
-      "voice_sample": "Add a voice sample",
       "social_links": "Add your social links",
       "languages": "Add your languages",
       "height": "Add your height",
@@ -764,7 +757,6 @@
         "skills": "You're missing your skills — complete profiles appear first",
         "attributes": "You're missing your appearance details — complete profiles appear first",
         "primary_photo": "You're missing a cover photo — complete profiles appear first",
-        "voice_sample": "You're missing a voice sample — complete profiles appear first",
         "social_links": "You're missing your social links — complete profiles appear first",
         "languages": "You're missing your languages — complete profiles appear first",
         "height": "You're missing your height — complete profiles appear first",
@@ -944,19 +936,6 @@
     "verifyHint": "Verified producers can reach talent directly.",
     "pending": "Under review — usually within 2 working days.",
     "tryAgain": "Try again with a different reference."
-  },
-  "voice": {
-    "recorder": {
-      "tapToRecord": "Tap to record (10–30 seconds)",
-      "recording": "Recording… {{seconds}}s",
-      "uploading": "Uploading…",
-      "record": "Record",
-      "stop": "Stop",
-      "preview": "Preview",
-      "errorEmpty": "No audio captured. Try again.",
-      "errorGeneric": "Couldn't save the recording.",
-      "permissionDenied": "We need microphone access to record voice samples."
-    }
   },
   "projects": {
     "header": "Casting",
@@ -1172,7 +1151,6 @@
         "ACTOR": "Actor",
         "MODEL": "Model",
         "EXTRA": "Extra / Background",
-        "VOICE_OVER": "Voice Talent",
         "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
         "DANCER": "Dancer",
@@ -1881,7 +1859,7 @@
     "empty": "No notifications yet",
     "emptyHint": "Updates on your applications and bookings will show up here.",
     "unreadSubtitle": "{{count}} unread",
-    "markAllRead": "Read all",
+    "markAllRead": "Mark all read",
     "bellA11y": "Notifications",
     "bellA11yUnread": "Notifications, unread",
     "unreadA11y": "Unread",
@@ -1992,7 +1970,7 @@
     },
     "locked": {
       "title": "Talent search opens after your first project",
-      "body": "Publish a casting call and our team approves it. Once your first project is live, you can browse talent directly.",
+      "body": "Submit a casting call for our team to review. Once your first project is approved and live, you can browse talent directly.",
       "cta": "Create a project"
     },
     "errors": {

@@ -25,17 +25,21 @@ import {
 
 import { EgyptGovernorates } from '../taxonomy/egypt';
 import { FEAR_CHIPS, LOOK_CHANGE_CHIPS } from '../taxonomy/attributes';
-import { SKILL_LEVELS, skillMeta } from '../taxonomy/skills';
 import { TalentCategoryField } from './category';
 import { MediaAssetView } from './media';
 import { SafeNameField } from './name';
 
 // =============================================================================
-// Structured skills (ON-SET Phase 3) — canonical Arabic values from
-// shared/taxonomy/skills.ts, optional per-skill proficiency level where the
-// skill's subgroup defines a scale. Stored in TalentProfile.skillsDetailed
+// Structured skills (ON-SET Phase 3) — a skill's permanent stored value from
+// the admin-managed taxonomy, optional per-skill proficiency level where the
+// skill's section defines a scale. Stored in TalentProfile.skillsDetailed
 // (jsonb); the backend mirrors the bare skill values into the legacy
 // `skills` String[] on every write.
+//
+// Production round 3 (decision 4): the taxonomy is database data, so this
+// DTO checks shape only (cap + duplicates). The server validates each pick
+// against the live taxonomy (known skill, level on its scale, no new
+// archived picks).
 // =============================================================================
 
 export const TALENT_SKILLS_DETAILED_MAX = 40;
@@ -60,29 +64,6 @@ export const SkillsDetailedInput = z
         });
       }
       seen.add(pick.skill);
-      const meta = skillMeta(pick.skill);
-      if (!meta) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [index, 'skill'],
-          message: `unknown skill ${pick.skill}`,
-        });
-        return;
-      }
-      if (pick.level === undefined) return;
-      if (!meta.levels) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [index, 'level'],
-          message: 'this skill does not take a proficiency level',
-        });
-      } else if (!SKILL_LEVELS[meta.levels].ar.includes(pick.level)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [index, 'level'],
-          message: `level is not part of the ${meta.levels} scale`,
-        });
-      }
     });
   });
 export type SkillsDetailedInput = z.infer<typeof SkillsDetailedInput>;
@@ -262,8 +243,9 @@ export const CreateTalentProfileInput = z.object({
   // Q2.9: taxonomy key, localised client-side.
   governorate: z.enum(EgyptGovernorates),
   // Accepts legacy category values; always canonical after parse
-  // (min/max bound the RAW input — normalization may dedupe). Max 6 =
-  // the full ON-SET taxonomy.
+  // (min/max bound the RAW input — normalization may dedupe). Max 6 is the
+  // pre-round-3 taxonomy, kept so an old build sending all six it knows
+  // (VOICE_OVER included) still saves; the UI cap is TALENT_CATEGORIES_MAX.
   categories: z
     .array(z.enum(TalentCategoryInputValues))
     .min(1)
@@ -344,16 +326,9 @@ export const BlockedProducerList = z.object({
 });
 export type BlockedProducerList = z.infer<typeof BlockedProducerList>;
 
-export const VoiceSample = z.object({
-  dialect: z.enum(DialectValues),
-  url: z.string().url(),
-  durationMs: z.number().int().nullable(),
-});
-export type VoiceSample = z.infer<typeof VoiceSample>;
-
 // Producer-side talent search query + paginated result. Filters mirror the
 // backend; row shape is intentionally smaller than TalentPublicView (drops
-// bio / skills / voiceSamples) to keep list rendering cheap.
+// bio / skills / the gallery) to keep list rendering cheap.
 /** Longest name query the talent search accepts (matches the API). */
 export const TALENT_SEARCH_QUERY_MAX = 60;
 
@@ -422,7 +397,6 @@ export const TalentPublicView = z.object({
   skillsDetailed: z.array(SkillPick),
   languages: z.array(z.string()),
   dialects: z.array(z.enum(DialectValues)),
-  voiceSamples: z.array(VoiceSample),
   heightCm: z.number().int().nullable(),
   governorate: z.string(),
   city: z.string().nullable(),
@@ -444,9 +418,9 @@ export const TalentPublicView = z.object({
   // Share of ratings scoring ≥4, 0–100. Null until ratingCount reaches
   // RATING_RECOMMEND_MIN_COUNT.
   recommendPct: z.number().int().nullable(),
-  // Ordered public gallery (IMAGE + VIDEO only; AUDIO surfaces as
-  // voiceSamples). Sorted by talent-controlled position. Only present on
-  // single-profile reads — search rows never carry it.
+  // Ordered public gallery (IMAGE + VIDEO). Sorted by talent-controlled
+  // position. Only present on single-profile reads — search rows never
+  // carry it.
   media: z.array(MediaAssetView),
   // Ordered external profiles rendered as an icon row.
   socialLinks: z.array(SocialLink),

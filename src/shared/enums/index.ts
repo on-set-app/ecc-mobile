@@ -15,27 +15,29 @@ export const RoleGenderValues = ['MALE', 'FEMALE'] as const satisfies readonly G
 export type RoleGender = (typeof RoleGenderValues)[number];
 
 // --- ON-SET Phase 2: canonical talent categories. Mirror backend --------
-// The ON-SET taxonomy collapses the original eight categories to six.
-// These are the ONLY values the API emits and the only values new writes
-// may persist. The four legacy values below survive on old DB rows, so
-// input boundaries coerce via coerceTalentCategory/normalizeTalentCategories.
+// The ON-SET taxonomy collapsed the original eight categories to six, and
+// production round 3 retired VOICE_OVER, leaving five. These are the ONLY
+// values the API emits and the only values new writes may persist. The
+// legacy values below survive on old DB rows, so input boundaries coerce
+// via coerceTalentCategory/normalizeTalentCategories.
 export const TalentCategoryValues = [
   'ACTOR',
   'MODEL',
   'EXTRA',
   'CONTENT_CREATOR',
-  'VOICE_OVER',
   'COMMERCIAL_TALENT',
 ] as const;
 export type TalentCategory = (typeof TalentCategoryValues)[number];
 
-// Pre-ON-SET categories. Locked mapping (2026-08-02): DANCER/SINGER →
-// COMMERCIAL_TALENT, PRESENTER/PROMOTER → CONTENT_CREATOR.
+// Retired categories. Locked mapping (2026-08-02): DANCER/SINGER →
+// COMMERCIAL_TALENT, PRESENTER/PROMOTER → CONTENT_CREATOR. Production round
+// 3: VOICE_OVER → ACTOR (dubbing is acting).
 export const LegacyTalentCategoryValues = [
   'DANCER',
   'SINGER',
   'PRESENTER',
   'PROMOTER',
+  'VOICE_OVER',
 ] as const;
 export type LegacyTalentCategory = (typeof LegacyTalentCategoryValues)[number];
 
@@ -44,6 +46,7 @@ export const LEGACY_TALENT_CATEGORY_MAP = {
   SINGER: 'COMMERCIAL_TALENT',
   PRESENTER: 'CONTENT_CREATOR',
   PROMOTER: 'CONTENT_CREATOR',
+  VOICE_OVER: 'ACTOR',
 } as const satisfies Record<LegacyTalentCategory, TalentCategory>;
 
 // Union accepted at input boundaries (z.enum(TalentCategoryInputValues)).
@@ -159,7 +162,9 @@ export const ProducerCompanyTypes = {
   BRAND: 'brand',
 } as const satisfies Record<string, ProducerCompanyType>;
 
-export const MediaKindValues = ['IMAGE', 'VIDEO', 'AUDIO'] as const;
+// Production round 3: AUDIO (dialect voice samples) is retired — the API
+// neither accepts nor emits it.
+export const MediaKindValues = ['IMAGE', 'VIDEO'] as const;
 export type MediaKind = (typeof MediaKindValues)[number];
 
 // Social platforms a talent may link on their public profile. Rendered as

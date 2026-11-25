@@ -87,13 +87,6 @@
         }
       ],
       [
-        "expo-audio",
-        {
-          "microphonePermission": "ON-SET بيستخدم الميكروفون عشان يسجّل الصوت مع السيلف-تيب بتاعك.",
-          "enableBackgroundPlayback": false
-        }
-      ],
-      [
         "expo-notifications",
         {
           "color": "#E9B84B"

@@ -5,6 +5,9 @@ import {
   roleSkillBlock,
   toggleRoleSkill,
 } from './role-skills';
+import { buildSkillIndex, SKILL_TAXONOMY_SEED } from '../shared/taxonomy/skill-taxonomy';
+
+const SEED_INDEX = buildSkillIndex(SKILL_TAXONOMY_SEED);
 
 // Canonical taxonomy values (Arabic is the stored form).
 const DRIVES_AUTO = 'سيارة أوتوماتيك';
@@ -58,13 +61,18 @@ describe('toggleRoleSkill', () => {
 
 describe('partitionRoleSkills', () => {
   it('keeps free text a producer typed before the composer existed', () => {
-    const { known, legacy } = partitionRoleSkills([
-      DRIVES_AUTO,
-      'حاجة اتكتبت بالإيد',
-      MOTORCYCLE,
-    ]);
+    const { known, legacy } = partitionRoleSkills(
+      [DRIVES_AUTO, 'حاجة اتكتبت بالإيد', MOTORCYCLE],
+      SEED_INDEX,
+    );
     expect(known).toEqual([DRIVES_AUTO, MOTORCYCLE]);
     expect(legacy).toEqual(['حاجة اتكتبت بالإيد']);
+  });
+
+  it('keeps an archived skill on the side the picker cannot offer', () => {
+    const { known, legacy } = partitionRoleSkills(['دبلجة', MOTORCYCLE], SEED_INDEX);
+    expect(known).toEqual([MOTORCYCLE]);
+    expect(legacy).toEqual(['دبلجة']);
   });
 });
 

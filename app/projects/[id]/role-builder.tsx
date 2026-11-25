@@ -76,7 +76,8 @@ import {
   type RolePayStatus,
   type TalentCategory,
 } from '@/src/shared/enums';
-import { skillLabel } from '@/src/shared/taxonomy/skills';
+import { skillLabels } from '@/src/lib/skill-labels';
+import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
 // RoleBuilderForm — modal route (R-07). Native bar: Cancel leading, Add or
@@ -212,6 +213,8 @@ function RoleBuilderScreen() {
   const router = useRouter();
   const { id, roleId } = useLocalSearchParams<{ id: string; roleId?: string }>();
   const isEdit = Boolean(roleId);
+  // Skill labels follow the admin-managed taxonomy.
+  const { index: skillIndex } = useSkillTaxonomy();
 
   const [form, setForm] = useState<FormState>(makeInitialForm);
   // P-44: the role builder opened a blank "NEW ROLE" form for a project
@@ -604,7 +607,7 @@ function RoleBuilderScreen() {
 
   const skillsSummary = (skills: readonly string[]) =>
     skills.length > 0
-      ? skills.map((s) => skillLabel(s, lang)).join(lang === 'ar' ? '، ' : ', ')
+      ? skillLabels(skillIndex, skills, lang).join(lang === 'ar' ? '، ' : ', ')
       : t('projects.role.skills.none');
 
   return (

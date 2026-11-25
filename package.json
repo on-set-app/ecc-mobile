@@ -61,7 +61,6 @@
     "@react-navigation/native": "^7.1.8",
     "expo": "~58.0.22",
     "expo-asset": "~58.0.19",
-    "expo-audio": "~58.0.11",
     "expo-blur": "~58.0.5",
     "expo-calendar": "~58.0.6",
     "expo-camera": "~58.0.14",
