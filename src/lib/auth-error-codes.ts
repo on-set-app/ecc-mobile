@@ -13,6 +13,11 @@ export const AUTH_ERROR_CODES = {
   OtpResendCooldown: 'OTP_RESEND_COOLDOWN',
   /** 409 — right code, no account for this email; collect name + consent. */
   SignupRequired: 'SIGNUP_REQUIRED',
+  /**
+   * 409 — right code + a signup block, but the email already has a finished
+   * account; params.role is that account's role. The code stays valid.
+   */
+  AccountExists: 'ACCOUNT_EXISTS',
   AccountLocked: 'ACCOUNT_LOCKED',
   AdminAuthRequired: 'ADMIN_AUTH_REQUIRED',
   /** 409 — PUT /me/phone: the number is on another account. */
@@ -52,6 +57,9 @@ export function authErrorCopyKey(value: unknown): string {
       return 'auth.verify.adminOnly';
     case AUTH_ERROR_CODES.OtpResendCooldown:
       return 'auth.errors.cooldown';
+    case AUTH_ERROR_CODES.AccountExists:
+      // The verify screen shows a sheet instead; this is the fallback line.
+      return 'auth.accountExists.title';
     case AUTH_ERROR_CODES.OtpTooManyAttempts:
       return 'auth.errors.tooMany';
     default:
