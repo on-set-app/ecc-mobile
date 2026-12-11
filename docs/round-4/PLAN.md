@@ -299,3 +299,7 @@ round 3 still isn't on TestFlight. Options:
   warnings (pre-existing); `pnpm test --maxWorkers=3` 114 suites / 1344 tests pass. (With pnpm 10 the
   brief's `pnpm test -- --maxWorkers=3` passes the `--` through and finds no tests; use the form above.)
   Five subagents launched in parallel, worktrees `/home/user/ecc-wt/{a1,a3,c1,c2,g}`, branches `r4/<ws>`.
+- 2026-12-11 — **A1 (mobile) merged** into `feat/production-round-4-set1` (r4/a1 ec4a816, merge 28cee5a):
+  `ACCOUNT_EXISTS` sheet on `/auth/verify` (Sign in = same code, no signup; Use another email = back).
+  Agent checks: typecheck clean, lint 0 errors / 218 warnings, 115 suites / 1366 tests. A3, C1, C2, G
+  still running.
