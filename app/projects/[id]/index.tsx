@@ -41,7 +41,12 @@ import {
   getProjectStats,
 } from '@/src/lib/project-client';
 import { isClosable } from '@/src/lib/project-segments';
-import { deleteDraftErrorKey, hasProjectLocation } from '@/src/lib/project-submit-check';
+import {
+  deadlineBlockerOf,
+  deleteDraftErrorKey,
+  hasProjectLocation,
+  projectSubmitBlockers,
+} from '@/src/lib/project-submit-check';
 import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -313,7 +318,10 @@ function ProjectDetailScreen() {
   // location is part of Dates & location, and submit needs it too.
   const hasDates = Boolean(project.shootStart && project.shootEnd);
   const hasLocation = hasProjectLocation(project);
-  const hasLogistics = hasDates && hasLocation;
+  // Round 4 (G): the deadline belongs to that step and is required too —
+  // missing or invalid, "Continue" leads back there.
+  const hasDeadline = deadlineBlockerOf(projectSubmitBlockers(project)) === null;
+  const hasLogistics = hasDates && hasLocation && hasDeadline;
   const hasRoles = project.roles.length > 0;
   const draftComplete = hasLogistics && hasRoles;
   const logisticsSummary = [

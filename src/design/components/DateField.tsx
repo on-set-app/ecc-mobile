@@ -37,7 +37,7 @@
 // one chrome. They are deliberately not re-exported from the components index.
 // =============================================================================
 import { useTranslation } from 'react-i18next';
-import { useMemo, useState } from 'react';
+import { useImperativeHandle, useMemo, useState, type RefObject } from 'react';
 import {
   Modal,
   Platform,
@@ -733,6 +733,16 @@ export interface DateFieldProps {
   minDate?: Date;
   disabled?: boolean;
   testID?: string;
+  /**
+   * Lets a sibling control open the picker — a "Pick a date" chip beside
+   * quick picks. Filled in while the field is mounted.
+   */
+  pickerRef?: RefObject<DateFieldHandle | null>;
+}
+
+export interface DateFieldHandle {
+  /** Opens the calendar sheet, exactly as tapping the field does. */
+  open: () => void;
 }
 
 export function DateField({
@@ -747,6 +757,7 @@ export function DateField({
   minDate,
   disabled,
   testID,
+  pickerRef,
 }: DateFieldProps) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -780,6 +791,15 @@ export function DateField({
     setOpen(false);
   };
 
+  const openPicker = () => {
+    if (disabled) return;
+    setDraft(isoToYmd(value));
+    setCurrent(initialVisibleYmd(value, minDate, maxDate));
+    setJumperOpen(false);
+    setOpen(true);
+  };
+  useImperativeHandle(pickerRef, () => ({ open: openPicker }));
+
   return (
     <>
       <Trigger
@@ -791,13 +811,7 @@ export function DateField({
         value={display}
         disabled={disabled}
         testID={testID}
-        onPress={() => {
-          const seed = isoToYmd(value);
-          setDraft(seed);
-          setCurrent(initialVisibleYmd(value, minDate, maxDate));
-          setJumperOpen(false);
-          setOpen(true);
-        }}
+        onPress={openPicker}
       />
       <Sheet
         visible={open}

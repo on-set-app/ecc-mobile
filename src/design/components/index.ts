@@ -13,7 +13,13 @@ export { BookingOfferCard, type BookingOfferCardProps } from './BookingOfferCard
 export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
 export { Button } from './Button';
 export { Chip } from './Chip';
-export { DateField, DateRangeField, type DateFieldProps, type DateRangeFieldProps } from './DateField';
+export {
+  DateField,
+  DateRangeField,
+  type DateFieldHandle,
+  type DateFieldProps,
+  type DateRangeFieldProps,
+} from './DateField';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
 export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';

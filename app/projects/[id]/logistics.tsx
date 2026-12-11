@@ -1,12 +1,18 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  DateField,
   DateRangeField,
   KeyboardAvoider,
   NativeHeader,
@@ -21,6 +27,14 @@ import { MultiDateField } from '@/src/design/components/MultiDateField';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import {
+  DEADLINE_ISSUE_COPY,
+  SCHEDULE_FIELDS,
+  scheduleFieldError,
+  validateScheduleForm,
+  type ScheduleField,
+  type ScheduleFieldError,
+} from '@/src/lib/apply-deadline';
 import { projectLocationNeedsReview } from '@/src/lib/live-edit-review';
 import { locationLabel } from '@/src/lib/location-labels';
 import { LOCATION_PICK_MODES, type LocationValue } from '@/src/lib/location-search';
@@ -54,6 +68,7 @@ import {
   type PickedLocation,
 } from '@/src/screens/location/LocationPickerModal';
 import { LocationPreview } from '@/src/screens/location/LocationPreview';
+import { ApplyDeadlineField } from '@/src/screens/projects/ApplyDeadlineField';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
@@ -72,10 +87,17 @@ import { ShootModes, type ShootMode } from '@/src/shared/enums';
 // address, which is no longer typed (see project-location-form.ts for the pin
 // vs sheet rule). Leaving the wizard from here asks first (decision 9).
 //
-// Soft-warning UX: an out-of-order date pair shows a warning caption inline
-// during entry; the field borders only flip to error on submit (Zod fail).
+// Round 4 (G): shoot dates and the application deadline are both required,
+// checked when Save & continue is pressed (the button stays enabled) and said
+// under the field — never in a toast. The rules are the server's, by Cairo
+// day (apply-deadline.ts); its three PROJECT_APPLY_DEADLINE_* refusals land
+// under the deadline field the same way. Editing a live call (`?mode=edit`)
+// requires a deadline too — a legacy call without one is asked for it here —
+// but day-checks it only when the deadline or the shoot start moved, as the
+// server does, so a call whose deadline has passed can still save its pin.
+//
 // Cross-state validation against the DB shootStart/shootEnd is enforced by
-// the backend (409 PROJECT_NOT_EDITABLE) and surfaced in the bottom band.
+// the backend (409 PROJECT_NOT_EDITABLE) and surfaced as a toast.
 // =============================================================================
 
 type Load =
@@ -88,8 +110,8 @@ interface FormState {
   // (the DateRangeField shape); DAYS keeps YYYY-MM-DD shootDays. Both halves
   // stay in state so flipping the toggle back and forth never loses work.
   schedule: ShootScheduleForm;
-  // ON-SET Phase 7 — when applications stop being accepted. Optional; null
-  // means the casting call stays open until the producer closes it.
+  // When applications stop being accepted. Required since round 4; null
+  // only until the producer picks one (or on a legacy call without one).
   applyDeadline: string | null;
   // Governorate + city (public), the map pin and its street line (private —
   // revealed only to an accepted booking).
@@ -127,6 +149,17 @@ function LogisticsScreen() {
   // Shown under the location row after a Save & continue without one;
   // cleared by the next pick.
   const [locationError, setLocationError] = useState<string | null>(null);
+  // Schedule errors appear once Save has been pressed and then follow the
+  // form, so each one goes away as it is fixed. A server refusal about a
+  // schedule field is held until the producer changes the schedule.
+  const [scheduleChecked, setScheduleChecked] = useState(false);
+  const [refusal, setRefusal] = useState<ScheduleFieldError | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const sectionY = useRef<Record<ScheduleField, number>>({
+    [SCHEDULE_FIELDS.SHOOT_DATES]: 0,
+    [SCHEDULE_FIELDS.APPLY_DEADLINE]: 0,
+  });
+  const reduceMotion = useReducedMotion();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -177,22 +210,27 @@ function LogisticsScreen() {
   const onSubmit = async () => {
     if (!id || load.status !== 'ready') return;
     const { project } = load;
+    // Round 4 (G): both dates are required, and the deadline has to pass the
+    // server's day rules. Shown under the fields, which are brought into
+    // view — the button sits below them.
+    setScheduleChecked(true);
+    setRefusal(null);
+    const scheduleErrors = scheduleErrorsOf(project);
     // Decision 6: the wizard asks for the place before roles — submit
     // refuses a project without one. Said under the row and in a toast,
     // because the row can be scrolled out of view.
-    if (!isEditMode && !isLocationComplete(form.location)) {
-      const message = t('projects.logistics.errors.location');
-      setLocationError(message);
-      toast.showError(message);
+    const locationMessage =
+      !isEditMode && !isLocationComplete(form.location)
+        ? t('projects.logistics.errors.location')
+        : null;
+    if (locationMessage) setLocationError(locationMessage);
+    const firstScheduleError = SCHEDULE_FIELD_ORDER.find((field) => scheduleErrors[field]);
+    if (firstScheduleError) {
+      revealFieldError(firstScheduleError, t(scheduleErrors[firstScheduleError] as string));
       return;
     }
-    // The pickers emit valid dates already (range: start <= end; days:
-    // unique, capped). The one cross-field rule worth naming in plain words
-    // before Zod: applications must close by the FIRST shoot day — in DAYS
-    // mode that is the earliest chosen day, not whatever range was there.
-    const earliest = earliestShootIso(form.schedule);
-    if (form.applyDeadline && earliest && form.applyDeadline > earliest) {
-      toast.showError(t('projects.logistics.errors.deadlineAfterShoot'));
+    if (locationMessage) {
+      toast.showError(locationMessage);
       return;
     }
     // Editing a saved call sends only the schedule fields that moved:
@@ -259,6 +297,14 @@ function LogisticsScreen() {
       // between this screen loading and Save.
       // Server refusals in the producer's language — never the raw
       // "shootStart cannot be in the past" (QA 2026-11-02).
+      // A refusal about a schedule field goes under that field, not in a
+      // toast (round 4, G): the deadline codes, and missing shoot dates.
+      const fieldError = err instanceof ApiError ? scheduleFieldError(err) : null;
+      if (fieldError) {
+        setRefusal(fieldError);
+        revealFieldError(fieldError.field, t(fieldError.copyKey));
+        return;
+      }
       const lines = err instanceof ApiError ? projectSaveErrorMessages(err, t) : null;
       if (lines && lines.length > 0) {
         toast.showErrors(lines);
@@ -268,6 +314,27 @@ function LogisticsScreen() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  // Copy keys per schedule field. On an edit only what moved is day-checked
+  // (validateScheduleForm says why); the wizard step checks everything.
+  const scheduleErrorsOf = (project: ProjectView): Record<ScheduleField, string | null> => {
+    const issues = validateScheduleForm({
+      schedule: form.schedule,
+      applyDeadline: form.applyDeadline,
+      loaded: isEditMode ? project : null,
+    });
+    return {
+      [SCHEDULE_FIELDS.SHOOT_DATES]: issues.shootDates,
+      [SCHEDULE_FIELDS.APPLY_DEADLINE]: issues.applyDeadline
+        ? DEADLINE_ISSUE_COPY[issues.applyDeadline]
+        : null,
+    };
+  };
+
+  const revealFieldError = (field: ScheduleField, message: string) => {
+    scrollRef.current?.scrollTo({ y: sectionY.current[field], animated: !reduceMotion });
+    AccessibilityInfo.announceForAccessibility(message);
   };
 
   const navTitle = isEditMode
@@ -302,11 +369,21 @@ function LogisticsScreen() {
     );
   }
 
-  const deadlineMax = earliestShootIso(form.schedule);
   const { place, pin, addressLine } = form.location;
+  const checkedErrors = scheduleChecked ? scheduleErrorsOf(load.project) : null;
+  const fieldErrorText = (field: ScheduleField): string | undefined => {
+    const key = (refusal?.field === field ? refusal.copyKey : null) ?? checkedErrors?.[field];
+    return key ? t(key) : undefined;
+  };
+  const shootDatesError = fieldErrorText(SCHEDULE_FIELDS.SHOOT_DATES);
+
+  const setSchedule = (change: (schedule: ShootScheduleForm) => ShootScheduleForm) => {
+    setRefusal(null);
+    setForm((p) => ({ ...p, schedule: change(p.schedule) }));
+  };
 
   const onModeChange = (mode: ShootMode) =>
-    setForm((p) => ({ ...p, schedule: switchShootMode(p.schedule, mode) }));
+    setSchedule((schedule) => switchShootMode(schedule, mode));
 
   const setLocation = (location: ProjectLocationForm) => {
     setForm((p) => ({ ...p, location }));
@@ -346,6 +423,7 @@ function LogisticsScreen() {
 
       <KeyboardAvoider>
         <ScrollView
+          ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             flexGrow: 1,
@@ -361,9 +439,14 @@ function LogisticsScreen() {
           {/* Shoot days — Continuous (every day start..end) or Separate days
               (an explicit list). Flipping carries the selection over — see
               switchShootMode. The pickers enforce valid dates. */}
-          <Stack gap={3}>
+          <Stack
+            gap={3}
+            onLayout={(e) => {
+              sectionY.current[SCHEDULE_FIELDS.SHOOT_DATES] = e.nativeEvent.layout.y;
+            }}
+          >
             <WithPageIllustration kind="call-sheet">
-              <SectionTitle label={t('projects.logistics.datesHeader')} />
+              <SectionTitle label={t('projects.logistics.datesHeader')} required />
             </WithPageIllustration>
             <Segment<ShootMode>
               value={form.schedule.mode}
@@ -377,11 +460,10 @@ function LogisticsScreen() {
               <MultiDateField
                 accessibilityLabel={t('projects.logistics.shootDaysLabel')}
                 days={form.schedule.shootDays}
-                onChange={(days) =>
-                  setForm((p) => ({ ...p, schedule: { ...p.schedule, shootDays: days } }))
-                }
+                onChange={(days) => setSchedule((schedule) => ({ ...schedule, shootDays: days }))}
                 minDate={new Date()}
                 helper={t('projects.logistics.shootDaysHint')}
+                error={shootDatesError}
               />
             ) : (
               <DateRangeField
@@ -389,34 +471,35 @@ function LogisticsScreen() {
                 start={form.schedule.shootStart}
                 end={form.schedule.shootEnd}
                 onChange={({ start, end }) =>
-                  setForm((p) => ({
-                    ...p,
-                    schedule: { ...p.schedule, shootStart: start, shootEnd: end },
-                  }))
+                  setSchedule((schedule) => ({ ...schedule, shootStart: start, shootEnd: end }))
                 }
                 placeholder={t('common.pickRange')}
                 helper={t('projects.logistics.datesHint')}
+                error={shootDatesError}
                 // Past days used to be pickable and then failed at Save.
                 minDate={new Date()}
               />
             )}
           </Stack>
 
-          {/* ON-SET Phase 7. Optional on purpose: a producer who does not
-              know when they will stop reading applications should not be
-              forced to invent a date. Bounded above by the first shoot day.
-              The past-date check runs at submit, so a draft can sit for weeks
-              without the form fighting the producer over a stale date. */}
-          <Stack gap={3}>
-            <SectionTitle label={t('projects.logistics.applyDeadlineLabel')} />
-            <DateField
-              accessibilityLabel={t('projects.logistics.applyDeadlineLabel')}
-              helper={t('projects.logistics.applyDeadlineHint')}
+          {/* Required since round 4 (G): quick picks counted back from the
+              first shoot day — in DAYS mode the earliest chosen day — then
+              the date itself, bounded by today and that day. */}
+          <Stack
+            gap={3}
+            onLayout={(e) => {
+              sectionY.current[SCHEDULE_FIELDS.APPLY_DEADLINE] = e.nativeEvent.layout.y;
+            }}
+          >
+            <SectionTitle label={t('projects.logistics.applyDeadlineLabel')} required />
+            <ApplyDeadlineField
               value={form.applyDeadline}
-              onChange={(iso) => setForm((p) => ({ ...p, applyDeadline: iso }))}
-              minDate={new Date()}
-              maxDate={deadlineMax ? new Date(deadlineMax) : undefined}
-              placeholder={t('common.pickDate')}
+              onChange={(iso) => {
+                setRefusal(null);
+                setForm((p) => ({ ...p, applyDeadline: iso }));
+              }}
+              shootStart={earliestShootIso(form.schedule)}
+              error={fieldErrorText(SCHEDULE_FIELDS.APPLY_DEADLINE)}
             />
           </Stack>
 
@@ -425,7 +508,7 @@ function LogisticsScreen() {
               private half: only the owner and an accepted booking see it and
               the street line it brings (decision 7), shown as its caption. */}
           <Stack gap={3}>
-            <SectionTitle label={t('projects.logistics.locationHeader')} />
+            <SectionTitle label={t('projects.logistics.locationHeader')} required={!isEditMode} />
             <LocationField
               mode={LOCATION_PICK_MODES.CITY}
               appearance={LOCATION_FIELD_APPEARANCES.ROW}
@@ -484,12 +567,36 @@ function LogisticsScreen() {
   );
 }
 
-/** A section heading: headline, sentence case, no eyebrow (DESIGN.md). */
-function SectionTitle({ label }: { label: string }) {
+/** The schedule fields in screen order — the first one in error is revealed. */
+const SCHEDULE_FIELD_ORDER = [SCHEDULE_FIELDS.SHOOT_DATES, SCHEDULE_FIELDS.APPLY_DEADLINE] as const;
+
+/**
+ * A section heading: headline, sentence case, no eyebrow (DESIGN.md). A
+ * required section says so in words beside the title, not with a colour or
+ * a bare asterisk, and the heading is read as one phrase.
+ */
+function SectionTitle({ label, required = false }: { label: string; required?: boolean }) {
+  const { t } = useTranslation();
+  if (!required) {
+    return (
+      <Text variant="headline" accessibilityRole="header">
+        {label}
+      </Text>
+    );
+  }
+  const tag = t('projects.logistics.requiredTag');
   return (
-    <Text variant="headline" accessibilityRole="header">
-      {label}
-    </Text>
+    <View
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={`${label}, ${tag}`}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space[2] }}
+    >
+      <Text variant="headline">{label}</Text>
+      <Text variant="footnote" tone="secondary">
+        {tag}
+      </Text>
+    </View>
   );
 }
 
