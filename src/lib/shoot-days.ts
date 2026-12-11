@@ -178,9 +178,10 @@ export function sameInstant(a: string | null | undefined, b: string | null | und
 
 /**
  * The schedule part of an edit to an existing project: only what changed
- * against what was loaded. Re-sending an unchanged shootStart or deadline
- * fails "cannot be in the past" once the shoot has started or applications
- * have closed — so saving just an address on a live call must not carry them.
+ * against what was loaded. Re-sending an unchanged shootStart fails "cannot
+ * be in the past" once the shoot has started, and an unchanged deadline is
+ * not re-judged by the server (SET1-CONTRACT §G "On update") — so saving
+ * just an address on a live call must not carry them.
  *
  *   - a mode flip or a changed DAYS list sends the full buildSchedulePatch
  *     (the contract: shootDays needs shootMode; DAYS needs the days);

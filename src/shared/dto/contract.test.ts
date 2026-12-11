@@ -37,9 +37,61 @@ describe('project schedule dates', () => {
     expect(result.success === false && result.error.issues[0]?.path).toEqual(['shootStart']);
   });
 
-  it('refuses a past deadline on a PATCH too', () => {
-    const result = UpdateProjectInput.safeParse({ applyDeadline: iso(-30 * DAY) });
+  it('refuses a past shoot start on a PATCH too', () => {
+    const result = UpdateProjectInput.safeParse({ shootStart: iso(-30 * DAY) });
     expect(result.success).toBe(false);
+    expect(result.success === false && result.error.issues[0]?.path).toEqual(['shootStart']);
+  });
+
+  // Round 4 (SET1-CONTRACT §G): the deadline is judged by Cairo calendar
+  // days — src/lib/apply-deadline.ts on the client, PROJECT_APPLY_DEADLINE_*
+  // on the server. The schemas carry no instant rule for it: an instant
+  // comparison refuses input the day rules allow.
+  it('leaves the deadline day rules to apply-deadline.ts: no past-instant refine', () => {
+    expect(UpdateProjectInput.safeParse({ applyDeadline: iso(-30 * DAY) }).success).toBe(true);
+    expect(
+      CreateProjectInput.safeParse({ ...projectBase, applyDeadline: iso(-30 * DAY) }).success,
+    ).toBe(true);
+  });
+
+  it('accepts a deadline on the same Cairo day as a shoot start stored at Cairo midnight', () => {
+    // 22:00 UTC on the 19th is 00:00 on the 20th in Cairo (winter, UTC+2);
+    // the deadline for the 20th is stored at 00:00 UTC — two hours "after".
+    const sameDay = {
+      shootStart: '2099-01-19T22:00:00.000Z',
+      shootEnd: '2099-01-22T00:00:00.000Z',
+      applyDeadline: '2099-01-20T00:00:00.000Z',
+    };
+    expect(UpdateProjectInput.safeParse({ shootMode: 'RANGE', ...sameDay }).success).toBe(true);
+    expect(CreateProjectInput.safeParse({ ...projectBase, ...sameDay }).success).toBe(true);
+  });
+
+  it('accepts a deadline on the first shoot day in both shoot modes', () => {
+    const deadline = '2099-01-20T00:00:00.000Z';
+    expect(
+      UpdateProjectInput.safeParse({
+        shootMode: 'RANGE',
+        shootStart: deadline,
+        shootEnd: '2099-01-22T00:00:00.000Z',
+        applyDeadline: deadline,
+      }).success,
+    ).toBe(true);
+    expect(
+      UpdateProjectInput.safeParse({
+        shootMode: 'DAYS',
+        shootDays: ['2099-01-22', '2099-01-20'],
+        applyDeadline: deadline,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('still refuses a shoot that ends before it starts', () => {
+    const result = UpdateProjectInput.safeParse({
+      shootMode: 'RANGE',
+      shootStart: '2099-01-22T00:00:00.000Z',
+      shootEnd: '2099-01-20T00:00:00.000Z',
+    });
+    expect(result.success === false && result.error.issues[0]?.path).toEqual(['shootEnd']);
   });
 
   it('accepts future dates', () => {

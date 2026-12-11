@@ -242,9 +242,11 @@ function LogisticsScreen() {
       return;
     }
     // Editing a saved call sends only the schedule fields that moved:
-    // re-sending an unchanged shootStart / deadline fails "cannot be in the
-    // past" once the shoot has started or applications have closed, which
-    // would block saving just the pin.
+    // re-sending an unchanged shootStart fails "cannot be in the past" once
+    // the shoot has started, which would block saving just the pin, and an
+    // unchanged deadline is not re-judged (SET1-CONTRACT §G "On update").
+    // A deadline that is sent was day-checked by scheduleErrorsOf above; the
+    // schema has no deadline rule of its own.
     // With no deadline left to pick, the stored one (none) is kept as it is.
     const editDeadline = isDeadlineUnsettable({ schedule: form.schedule, loaded: project })
       ? project.applyDeadline
