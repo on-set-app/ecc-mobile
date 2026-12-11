@@ -2,6 +2,7 @@ import { PROJECT_ERROR_CODES } from './project-error-codes';
 import {
   PROJECT_SUBMIT_BLOCKERS,
   SUBMIT_BLOCKER_COPY,
+  deadlineBlockerOf,
   deleteDraftErrorKey,
   hasProjectLocation,
   projectSubmitBlockers,
@@ -12,8 +13,11 @@ const ready = {
   city: 'Maadi',
   governorate: 'Cairo',
   shootStart: '2027-01-10T00:00:00.000Z',
+  applyDeadline: '2027-01-05T00:00:00.000Z',
   roles: [{ id: 'r1' }],
 };
+// Cairo 2027-01-02 12:00 — before the deadline and the shoot.
+const NOW = new Date('2027-01-02T10:00:00.000Z');
 
 describe('hasProjectLocation', () => {
   it('needs both halves, blank counting as missing', () => {
@@ -26,21 +30,56 @@ describe('hasProjectLocation', () => {
 
 describe('projectSubmitBlockers', () => {
   it('is empty for a project the server would accept', () => {
-    expect(projectSubmitBlockers(ready)).toEqual([]);
+    expect(projectSubmitBlockers(ready, NOW)).toEqual([]);
   });
 
-  it('names a missing location first, then dates, then roles', () => {
+  it('names a missing location first, then dates, then the deadline, then roles', () => {
     expect(
-      projectSubmitBlockers({ city: null, governorate: null, shootStart: null, roles: [] }),
+      projectSubmitBlockers(
+        { city: null, governorate: null, shootStart: null, applyDeadline: null, roles: [] },
+        NOW,
+      ),
     ).toEqual([
       PROJECT_SUBMIT_BLOCKERS.LOCATION,
       PROJECT_SUBMIT_BLOCKERS.DATES,
+      PROJECT_SUBMIT_BLOCKERS.DEADLINE,
       PROJECT_SUBMIT_BLOCKERS.ROLES,
     ]);
   });
 
+  it('blocks a draft with everything but a deadline', () => {
+    expect(projectSubmitBlockers({ ...ready, applyDeadline: null }, NOW)).toEqual([
+      PROJECT_SUBMIT_BLOCKERS.DEADLINE,
+    ]);
+  });
+
+  it('blocks a deadline whose Cairo day has passed, but not one that is today', () => {
+    // Cairo 2027-01-05 23:59 — still the deadline day.
+    expect(projectSubmitBlockers(ready, new Date('2027-01-05T21:59:00.000Z'))).toEqual([]);
+    // Cairo 2027-01-06 00:00.
+    expect(projectSubmitBlockers(ready, new Date('2027-01-05T22:00:00.000Z'))).toEqual([
+      PROJECT_SUBMIT_BLOCKERS.DEADLINE_PAST,
+    ]);
+  });
+
+  it('blocks a deadline after the shoot-start day, but not one on it', () => {
+    expect(projectSubmitBlockers({ ...ready, applyDeadline: ready.shootStart }, NOW)).toEqual([]);
+    expect(
+      projectSubmitBlockers({ ...ready, applyDeadline: '2027-01-11T00:00:00.000Z' }, NOW),
+    ).toEqual([PROJECT_SUBMIT_BLOCKERS.DEADLINE_AFTER_SHOOT]);
+  });
+
+  it('names one deadline blocker at most, and still checks it without shoot dates', () => {
+    expect(
+      projectSubmitBlockers(
+        { ...ready, shootStart: null, applyDeadline: '2027-01-01T00:00:00.000Z' },
+        NOW,
+      ),
+    ).toEqual([PROJECT_SUBMIT_BLOCKERS.DATES, PROJECT_SUBMIT_BLOCKERS.DEADLINE_PAST]);
+  });
+
   it('blocks a draft with dates and roles but no location', () => {
-    expect(projectSubmitBlockers({ ...ready, city: null })).toEqual([
+    expect(projectSubmitBlockers({ ...ready, city: null }, NOW)).toEqual([
       PROJECT_SUBMIT_BLOCKERS.LOCATION,
     ]);
   });
@@ -50,6 +89,9 @@ describe('submitRefusalBlocker', () => {
   it.each([
     [PROJECT_ERROR_CODES.LocationRequired, PROJECT_SUBMIT_BLOCKERS.LOCATION],
     [PROJECT_ERROR_CODES.ShootDatesRequired, PROJECT_SUBMIT_BLOCKERS.DATES],
+    [PROJECT_ERROR_CODES.ApplyDeadlineRequired, PROJECT_SUBMIT_BLOCKERS.DEADLINE],
+    [PROJECT_ERROR_CODES.ApplyDeadlinePast, PROJECT_SUBMIT_BLOCKERS.DEADLINE_PAST],
+    [PROJECT_ERROR_CODES.ApplyDeadlineAfterShoot, PROJECT_SUBMIT_BLOCKERS.DEADLINE_AFTER_SHOOT],
     [PROJECT_ERROR_CODES.RequiresRole, PROJECT_SUBMIT_BLOCKERS.ROLES],
   ])('maps %s to the same blocker the client checks', (code, blocker) => {
     expect(submitRefusalBlocker({ code })).toBe(blocker);
@@ -82,5 +124,24 @@ describe('deleteDraftErrorKey', () => {
       'projects.detail.deleteDraft.errors.generic',
     );
     expect(deleteDraftErrorKey(null)).toBe('projects.detail.deleteDraft.errors.generic');
+  });
+});
+
+describe('deadlineBlockerOf', () => {
+  it('picks the deadline blocker out of a list, whichever rule it is', () => {
+    expect(
+      deadlineBlockerOf([PROJECT_SUBMIT_BLOCKERS.LOCATION, PROJECT_SUBMIT_BLOCKERS.DEADLINE]),
+    ).toBe(PROJECT_SUBMIT_BLOCKERS.DEADLINE);
+    expect(deadlineBlockerOf([PROJECT_SUBMIT_BLOCKERS.DEADLINE_PAST])).toBe(
+      PROJECT_SUBMIT_BLOCKERS.DEADLINE_PAST,
+    );
+    expect(deadlineBlockerOf([PROJECT_SUBMIT_BLOCKERS.DEADLINE_AFTER_SHOOT])).toBe(
+      PROJECT_SUBMIT_BLOCKERS.DEADLINE_AFTER_SHOOT,
+    );
+  });
+
+  it('is null when nothing is wrong with the deadline', () => {
+    expect(deadlineBlockerOf([PROJECT_SUBMIT_BLOCKERS.LOCATION, PROJECT_SUBMIT_BLOCKERS.ROLES])).toBeNull();
+    expect(deadlineBlockerOf([])).toBeNull();
   });
 });

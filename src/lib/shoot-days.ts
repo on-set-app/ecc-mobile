@@ -170,7 +170,8 @@ export type ScheduleEditPatch = Partial<{
   applyDeadline: string | null;
 }>;
 
-function sameInstant(a: string | null | undefined, b: string | null | undefined): boolean {
+/** Two ISO values naming the same moment, whatever their spelling. */
+export function sameInstant(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a || !b) return (a ?? null) === (b ?? null);
   return new Date(a).getTime() === new Date(b).getTime();
 }
