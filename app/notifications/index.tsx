@@ -21,10 +21,14 @@ import { StateIllustration } from '@/src/design/illustrations/StateIllustration'
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
+import { bellRowRoute } from '@/src/lib/notice-route';
 import { calendarDaysAgo } from '@/src/lib/chat-time';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
+import { TipPlacements } from '@/src/lib/notification-tip';
+import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 import {
   listNotifications,
   markAllNotificationsAsRead,
@@ -111,14 +115,16 @@ function NotificationsScreen() {
       });
       try {
         await markNotificationAsRead(n.id);
+        void syncAppBadge();
       } catch {
         // Re-fetch to recover canonical state. Don't toast — too noisy.
         void refresh();
       }
     }
     // Deep-link
-    if (n.actionRoute) {
-      router.push(n.actionRoute as never);
+    const route = bellRowRoute(n);
+    if (route !== null) {
+      router.push(route as never);
     }
   };
 
@@ -126,6 +132,7 @@ function NotificationsScreen() {
     if (load.status !== 'ready' || load.unreadCount === 0) return;
     try {
       await markAllNotificationsAsRead();
+      void syncAppBadge();
       // Optimistic full flip
       const stamped = new Date().toISOString();
       setLoad({
@@ -206,6 +213,8 @@ function NotificationsScreen() {
             />
           }
         >
+          {/* C2: while notifications are off, say so above the feed. */}
+          <NotificationsOffTip placement={TipPlacements.Inbox} style={{ marginBottom: space[4] }} />
           {load.items.length === 0 ? (
             <View
               style={{

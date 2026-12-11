@@ -32,9 +32,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
-import { isPrimerMoment } from '@/src/lib/notification-primer';
+import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
+import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
+import { useWatchPushPermission } from '@/src/lib/use-push-permission';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
 import { hydrateSession, useSession } from '@/src/store/session';
@@ -164,11 +166,16 @@ function RootLayoutInner() {
         void ensurePushRegistration();
       }
       if (action === 'show-primer') {
-        router.push('/notification-primer' as never);
+        router.push(NOTIFICATION_PRIMER_ROUTE as never);
       }
     })();
   }, [session.status, atHome, router]);
   usePushTapHandler(router);
+  // App-icon badge (C1): synced on start and on foreground, cleared on sign-out.
+  useAppBadgeSync(session.status);
+  // C2: re-check the OS permission on every return to the foreground, and
+  // register the device the moment notifications are switched on.
+  useWatchPushPermission(session.status === 'signed-in');
 
   const ready = sessionReady && fontsLoaded;
 
@@ -252,7 +259,11 @@ function RootStack() {
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="verify-producer" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      {/* Verification: the status pages are pushed; the producer form is a sheet over its page. */}
+      <Stack.Screen name="verify-producer/index" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="verify-producer/submit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="verify-identity/index" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="verify-identity/start" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/new" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/logistics" options={{ animation: forwardAnimation }} />

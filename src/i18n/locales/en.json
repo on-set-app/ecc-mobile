@@ -222,6 +222,13 @@
       "paste": "Paste code",
       "checkSpam": "Can't find the email? Check your spam or junk folder."
     },
+    "accountExists": {
+      "title": "This email already has an account",
+      "talent": "It's a talent account.",
+      "producer": "It's a producer account.",
+      "signIn": "Sign in",
+      "useAnotherEmail": "Use another email"
+    },
     "errors": {
       "generic": "Something went wrong. Try again.",
       "tooMany": "Too many requests. Wait a bit.",
@@ -785,6 +792,29 @@
     "notNow": "Not now",
     "turnedOn": "Notifications on. You can change this in Settings."
   },
+  "notifTip": {
+    "turnOn": "Turn on notifications",
+    "openSettings": "Open Settings",
+    "notNow": "Not now",
+    "notNowHint": "Hides this tip for 30 days",
+    "offBody": "Notifications are off on this device.",
+    "inbox": {
+      "title": "Notifications are off",
+      "body": "Turn them on so replies, offers and messages reach you as they happen."
+    },
+    "applicationSent": {
+      "title": "Get told the moment the producer replies"
+    },
+    "projectSubmitted": {
+      "title": "Know when talent apply"
+    },
+    "messages": {
+      "title": "Know when a new message arrives"
+    },
+    "settingsRow": "Notifications on this device",
+    "statusOn": "On",
+    "statusOff": "Off"
+  },
   "producerWizard": {
     "steps": {
       "label": "Profile steps",
@@ -935,7 +965,36 @@
     "verifyCta": "Verify your account",
     "verifyHint": "Verified producers can reach talent directly.",
     "pending": "Under review — usually within 2 working days.",
-    "tryAgain": "Try again with a different reference."
+    "tryAgain": "Try again with a different reference.",
+    "status": {
+      "title": "Verification",
+      "intro": "Each check you send us, and where it stands.",
+      "states": {
+        "notSubmitted": "Not submitted",
+        "inReview": "In review",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "expired": "Expired",
+        "unknown": "Status unavailable"
+      },
+      "kindGeneric": "Verification check",
+      "submittedOn": "Submitted {{date}}",
+      "reviewedOn": "Reviewed {{date}}",
+      "reason": "Reason: {{reason}}",
+      "inReviewNote": "We're reviewing it. You'll get a notification when there's a decision.",
+      "empty": {
+        "title": "Nothing submitted yet",
+        "producer": "Send one document or link. We usually review it within 2 working days.",
+        "talent": "Check your identity once with your ID and a selfie. Producers only see the verified mark."
+      },
+      "actions": {
+        "start": "Start",
+        "resubmit": "Resubmit",
+        "continue": "Continue check",
+        "another": "Add another check"
+      },
+      "loadError": "Couldn't load your checks."
+    }
   },
   "projects": {
     "header": "Casting",
@@ -1059,7 +1118,7 @@
       "shootRangeLabel": "Shoot dates",
       "shootStartLabel": "Shoot starts",
       "shootEndLabel": "Shoot ends",
-      "datesHint": "Needed before you submit for review. You can leave them blank in the draft for now.",
+      "datesHint": "Pick the first and last shoot day.",
       "endBeforeStart": "End date is before start. We'll flag this on save.",
       "locationHeader": "Location",
       "changeLocation": "Change",
@@ -1078,10 +1137,18 @@
         "save": "Couldn't save the schedule. Try again.",
         "notEditable": "This call can't be edited right now — it's either in review or closed.",
         "deadlineAfterShoot": "The application deadline has to be on or before the first shoot day.",
+        "deadlineRequired": "Pick an application deadline.",
+        "shootDatesRequired": "Pick the shoot dates.",
+        "shootDatesPassed": "The first shoot day has passed. Pick new shoot dates.",
         "location": "Pick the shoot's governorate and city."
       },
       "applyDeadlineLabel": "Application deadline",
-      "applyDeadlineHint": "Optional. Applications close automatically on this date. Leave empty to keep the call open until you close it yourself.",
+      "applyDeadlineHint": "Applications close automatically on this date. It has to be on or before the first shoot day.",
+      "requiredTag": "Required",
+      "deadlinePicks": {
+        "weekBefore": "1 week before shoot",
+        "threeDaysBefore": "3 days before shoot"
+      },
       "modeContinuous": "Continuous",
       "modeSeparate": "Separate days",
       "shootDaysLabel": "Shoot days",
@@ -1317,11 +1384,16 @@
         "notVerifiedCta": "Verify your account",
         "alreadySubmitted": "This project has already been submitted.",
         "missingDates": "Set shoot dates before submitting.",
+        "datesPassed": "The first shoot day has passed. Pick new shoot dates before submitting.",
+        "missingDeadline": "Set an application deadline before submitting.",
+        "deadlinePast": "The application deadline has passed. Pick a new one before submitting.",
+        "deadlineAfterShoot": "The application deadline is after the first shoot day. Change it before submitting.",
         "missingLocation": "Pick the shoot's governorate and city before submitting."
       },
       "noCover": "No cover image.",
       "coverHelper": "Optional. Talent see it at the top of your casting call.",
-      "noDeadline": "None — applications stay open until you close the call",
+      "noDeadline": "No deadline yet",
+      "deadlineFixHint": "Opens Dates & location to set the application deadline.",
       "noAddress": "Not set yet",
       "locationFixHint": "Opens Dates & location to pick the governorate and city."
     },
@@ -2785,6 +2857,7 @@
     "deadline": {
       "daysLeft_one": "1 day left",
       "daysLeft_other": "{{count}} days left",
+      "closesToday": "Closes today",
       "closing": "Closing now",
       "applyBy": "Apply by {{date}}"
     },

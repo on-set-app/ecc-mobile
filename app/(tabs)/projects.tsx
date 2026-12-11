@@ -27,6 +27,7 @@ import {
 import { listOwnVerifications } from '@/src/lib/verification-client';
 import { listOwnProjects, listOwnProjectStats } from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
   DEFAULT_PROJECT_SEGMENT,
   partitionProjects,
@@ -231,7 +232,7 @@ function ProjectsList() {
           before a producer walks the whole composer and gets refused at
           Submit. Only once we know for sure — never during the first fetch. */}
       {verification === 'none' ? (
-        <VerifyBanner onPress={() => router.push('/verify-producer' as never)} />
+        <VerifyBanner onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)} />
       ) : null}
       {verification === 'pending' ? <VerifyPendingNote /> : null}
 

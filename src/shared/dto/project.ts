@@ -67,10 +67,18 @@ export const ProjectCoverUrlView = z.object({
 export type ProjectCoverUrlView = z.infer<typeof ProjectCoverUrlView>;
 
 // =============================================================================
-// Schedule dates cannot be in the past.
+// Shoot dates cannot be in the past.
 // -----------------------------------------------------------------------------
 // One day of slack, so a date typed as local midnight in Cairo (UTC+2/+3) is
 // never rejected as "yesterday" by a UTC server.
+//
+// `applyDeadline` is deliberately not checked here, nor against shootStart
+// below (production round 4, SET1-CONTRACT §G). Its rules compare Cairo
+// calendar days — not before today, not after the first shoot day — and an
+// instant comparison refuses input those rules allow (a deadline on the day
+// of a shoot start stored at Cairo midnight). The day rules live in
+// src/lib/apply-deadline.ts, which the Dates step and the review screen run
+// before anything is sent; the server answers with PROJECT_APPLY_DEADLINE_*.
 // =============================================================================
 export const SCHEDULE_PAST_GRACE_MS = 24 * 60 * 60 * 1000;
 
@@ -78,13 +86,12 @@ export function isNotInThePast(iso: string, now: number = Date.now()): boolean {
   return new Date(iso).getTime() >= now - SCHEDULE_PAST_GRACE_MS;
 }
 
-const SCHEDULE_FIELDS = ['shootStart', 'shootEnd', 'applyDeadline'] as const;
+const SCHEDULE_FIELDS = ['shootStart', 'shootEnd'] as const;
 
 function refineScheduleNotPast(
   d: {
     shootStart?: string | null;
     shootEnd?: string | null;
-    applyDeadline?: string | null;
   },
   ctx: z.RefinementCtx,
 ): void {
@@ -218,8 +225,8 @@ export const CreateProjectInput = z
     shootDays: ShootDays.optional(),
     shootStart: z.string().datetime().optional(),
     shootEnd: z.string().datetime().optional(),
-    // ON-SET Phase 7 — applications close here. Optional; NULL = open until
-    // the producer closes the role by hand.
+    // ON-SET Phase 7 — applications close at the end of this Cairo day.
+    // Optional on the draft; submit requires it (round 4, G).
     applyDeadline: z.string().datetime().optional(),
     lat: Latitude.optional(),
     lng: Longitude.optional(),
@@ -233,16 +240,6 @@ export const CreateProjectInput = z
       d.shootEnd === undefined ||
       new Date(d.shootEnd).getTime() >= new Date(d.shootStart).getTime(),
     { path: ['shootEnd'], message: 'shootEnd must be on or after shootStart' },
-  )
-  .refine(
-    (d) =>
-      d.applyDeadline === undefined ||
-      d.shootStart === undefined ||
-      new Date(d.applyDeadline).getTime() <= new Date(d.shootStart).getTime(),
-    {
-      path: ['applyDeadline'],
-      message: 'applyDeadline must be on or before shootStart',
-    },
   )
   .superRefine(refineScheduleNotPast);
 export type CreateProjectInput = z.infer<typeof CreateProjectInput>;
@@ -278,21 +275,6 @@ export const UpdateProjectInput = z
       return new Date(d.shootEnd as string).getTime() >= new Date(d.shootStart as string).getTime();
     },
     { path: ['shootEnd'], message: 'shootEnd must be on or after shootStart' },
-  )
-  .refine(
-    (d) => {
-      const hasDeadline = d.applyDeadline !== undefined && d.applyDeadline !== null;
-      const hasStart = d.shootStart !== undefined && d.shootStart !== null;
-      if (!hasDeadline || !hasStart) return true;
-      return (
-        new Date(d.applyDeadline as string).getTime() <=
-        new Date(d.shootStart as string).getTime()
-      );
-    },
-    {
-      path: ['applyDeadline'],
-      message: 'applyDeadline must be on or before shootStart',
-    },
   )
   .superRefine(refineScheduleNotPast);
 export type UpdateProjectInput = z.infer<typeof UpdateProjectInput>;

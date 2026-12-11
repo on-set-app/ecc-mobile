@@ -8,7 +8,7 @@ import { useTheme } from '../theme';
 import { MIN_TOUCH_TARGET, space } from '../tokens';
 
 import { ApiError } from '@/src/lib/api';
-import { getUnreadNotificationCount } from '@/src/lib/notification-client';
+import { fetchUnreadCountAndSyncBadge } from '@/src/lib/app-badge';
 
 // =============================================================================
 // NotificationBell — header chip that links to /notifications.
@@ -30,7 +30,8 @@ export function NotificationBell() {
 
   const refresh = useCallback(async () => {
     try {
-      const result = await getUnreadNotificationCount();
+      // The one unread-count fetch: it also re-sets the app-icon badge.
+      const result = await fetchUnreadCountAndSyncBadge();
       setUnread(result.unreadCount);
     } catch (err) {
       // Silent fail — the bell is decorative; better to under-count than

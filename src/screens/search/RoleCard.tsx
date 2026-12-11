@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -8,7 +9,13 @@ import { usePayLabel } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { formatDay } from '@/src/lib/date-format';
-import { deadlineStateOf, hasShootEnded, matchTierOf } from '@/src/lib/discover-chips';
+import {
+  deadlineStateOf,
+  deadlineWordingOf,
+  hasShootEnded,
+  matchTierOf,
+  type DeadlineState,
+} from '@/src/lib/discover-chips';
 import { locationLabel } from '@/src/lib/location-labels';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { formatShootDates } from '@/src/screens/schedule/day-date';
@@ -28,8 +35,6 @@ import { formatShootDates } from '@/src/screens/schedule/day-date';
 // dimmed and says so where the deadline would be.
 // =============================================================================
 
-/** Relative deadline wording only inside 48 hours; a date otherwise. */
-const RELATIVE_DEADLINE_DAYS = 2;
 const DIMMED_OPACITY = 0.55;
 const VERIFIED_MARK_SIZE = 15;
 /** Keeps "Strong match" on one line. */
@@ -41,6 +46,25 @@ export interface RoleCardProps {
   readonly onPress: () => void;
   /** Omit to hide the bookmark affordance. */
   readonly onToggleSave?: (role: DiscoverRoleView) => void;
+}
+
+/** The deadline in words: "Closes today", "2 days left", "Apply by 7 Dec". */
+function deadlineLabel(
+  deadline: DeadlineState,
+  applyDeadline: string,
+  lang: 'en' | 'ar',
+  t: TFunction,
+): string {
+  switch (deadlineWordingOf(deadline)) {
+    case 'closing':
+      return t('search.deadline.closing');
+    case 'closesToday':
+      return t('search.deadline.closesToday');
+    case 'daysLeft':
+      return t('search.deadline.daysLeft', { count: deadline.days });
+    case 'applyBy':
+      return t('search.deadline.applyBy', { date: formatDay(applyDeadline, lang) });
+  }
 }
 
 export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
@@ -69,13 +93,7 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
       ? t('search.ended')
       : !deadline || !project.applyDeadline
         ? null
-        : deadline.expired
-          ? t('search.deadline.closing')
-          : deadline.days <= RELATIVE_DEADLINE_DAYS
-            ? t('search.deadline.daysLeft', { count: deadline.days })
-            : t('search.deadline.applyBy', {
-                date: formatDay(project.applyDeadline, lang),
-              });
+        : deadlineLabel(deadline, project.applyDeadline, lang, t);
 
   const facts = [placeText, shootText].filter(Boolean).join(' · ');
   const terms = [pay.label, deadlineText].filter(Boolean).join(' · ');

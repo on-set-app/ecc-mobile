@@ -178,7 +178,31 @@
     },
     {
       "route": "/verify-identity",
-      "file": "app/verify-identity.tsx",
+      "file": "src/screens/verification/VerificationStatusScreen.tsx",
+      "flow": "verification",
+      "step": null,
+      "kind": "crew-pass",
+      "motif": "A set pass on a lanyard with an amber seal",
+      "placement": "Status page (round 4, A3; shared screen, audience 'talent'). NativeHeader only: first content element, above the intro callout, or above the empty-state title. Not on the loading spinner or the load error.",
+      "align": "start",
+      "treatment": "include",
+      "status": "placed"
+    },
+    {
+      "route": "/verify-producer",
+      "file": "src/screens/verification/VerificationStatusScreen.tsx",
+      "flow": "verification",
+      "step": null,
+      "kind": "production-papers",
+      "motif": "Company papers with an amber rosette seal",
+      "placement": "Status page (round 4, A3; shared screen, audience 'producer'). NativeHeader only: first content element, above the intro callout, or above the empty-state title. Not on the loading spinner or the load error.",
+      "align": "start",
+      "treatment": "include",
+      "status": "placed"
+    },
+    {
+      "route": "/verify-identity/start",
+      "file": "app/verify-identity/start.tsx",
       "flow": "verification",
       "step": null,
       "kind": "crew-pass",
@@ -189,8 +213,8 @@
       "status": "placed"
     },
     {
-      "route": "/verify-producer",
-      "file": "app/verify-producer.tsx",
+      "route": "/verify-producer/submit",
+      "file": "app/verify-producer/submit.tsx",
       "flow": "verification",
       "step": null,
       "kind": "production-papers",

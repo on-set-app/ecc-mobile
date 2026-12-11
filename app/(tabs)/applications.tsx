@@ -31,7 +31,9 @@ import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
 import { formatDayYear } from '@/src/lib/date-format';
+import { TipPlacements } from '@/src/lib/notification-tip';
 import { rememberApplications } from '@/src/screens/my-application/application-cache';
+import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
 import { VerifiedMark } from '@/src/screens/search/RoleCard';
 import {
@@ -312,6 +314,8 @@ export default function MyApplicationsScreen() {
         options={segmentOptions}
         widths="content"
       />
+      {/* C2: shown once an application was sent this session. */}
+      <NotificationsOffTip placement={TipPlacements.ApplicationSent} />
     </View>
   );
 

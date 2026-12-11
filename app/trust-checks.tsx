@@ -18,6 +18,7 @@ import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { VERIFY_IDENTITY_ROUTE } from '@/src/lib/verification-routes';
 import {
   TRUST_COMPLETENESS_MIN,
   trustChecks,
@@ -118,7 +119,7 @@ function TrustChecksBody({
   // Only the owner can act, and only on a check they can close themselves.
   const actionFor = (check: TrustCheck): (() => void) | undefined => {
     if (!isOwner || check.done) return undefined;
-    if (check.key === 'id') return () => router.push('/verify-identity');
+    if (check.key === 'id') return () => router.push(VERIFY_IDENTITY_ROUTE as never);
     if (check.key === 'profile') return () => router.push('/profile-complete' as never);
     return undefined;
   };

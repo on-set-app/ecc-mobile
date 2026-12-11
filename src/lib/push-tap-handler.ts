@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 
 import type { useRouter } from 'expo-router';
 
+import { pushTapRoute } from './notice-route';
+
 type Router = ReturnType<typeof useRouter>;
 
 // =============================================================================
@@ -29,12 +31,6 @@ type Router = ReturnType<typeof useRouter>;
 const IS_EXPO_GO =
   Constants.executionEnvironment === 'storeClient' ||
   Constants.executionEnvironment == null;
-
-interface NotificationData {
-  actionRoute?: string | null;
-  subjectId?: string | null;
-  subjectType?: string | null;
-}
 
 /**
  * Hook: subscribe to notification taps + handle the cold-start case.
@@ -82,11 +78,9 @@ function handleTap(
   router: Router,
   response: import('expo-notifications').NotificationResponse,
 ): void {
-  const data = response.notification.request.content.data as
-    | NotificationData
-    | undefined;
-  const route = data?.actionRoute;
-  if (typeof route === 'string' && route.length > 0) {
+  // Where a notice goes is decided in notice-route.ts (shared with bell rows).
+  const route = pushTapRoute(response.notification.request.content.data);
+  if (route !== null) {
     try {
       router.push(route as never);
     } catch {
