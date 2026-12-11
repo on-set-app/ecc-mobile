@@ -70,5 +70,10 @@ export type NotificationListResult = z.infer<typeof NotificationListResult>;
 // to refresh the bell badge without paying for a full list read.
 export const UnreadCountResult = z.object({
   unreadCount: z.number().int().min(0),
+  // Round 4 (C1): the app-icon badge, what the user hasn't seen (unread bell
+  // notifications + unread message threads, de-duplicated server-side).
+  // Optional here only: a server older than round 4 doesn't send it, and
+  // `src/lib/app-badge.ts` then falls back to `unreadCount`.
+  badge: z.number().int().min(0).optional(),
 });
 export type UnreadCountResult = z.infer<typeof UnreadCountResult>;
