@@ -22,6 +22,14 @@ export const PROJECT_ERROR_CODES = {
   RolesFrozen: 'PROJECT_ROLES_FROZEN',
   /** Shoot dates are required for the action being attempted. */
   ShootDatesRequired: 'PROJECT_SHOOT_DATES_REQUIRED',
+  /**
+   * Round 4 (SET1-CONTRACT §G), same status as ShootDatesRequired. All three
+   * belong to the application-deadline field: missing on a submit path; the
+   * deadline's Cairo day is before today; it is after the shoot-start day.
+   */
+  ApplyDeadlineRequired: 'PROJECT_APPLY_DEADLINE_REQUIRED',
+  ApplyDeadlinePast: 'PROJECT_APPLY_DEADLINE_PAST',
+  ApplyDeadlineAfterShoot: 'PROJECT_APPLY_DEADLINE_AFTER_SHOOT',
   /** 409 — submit on a project with no governorate or no city (decision 6). */
   LocationRequired: 'PROJECT_LOCATION_REQUIRED',
   /** 409 — DELETE on a project that was ever published or has applications. */

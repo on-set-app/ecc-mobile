@@ -1,7 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -24,9 +31,11 @@ import { PROJECT_ERROR_CODES, getProject, submitProject } from '@/src/lib/projec
 import {
   PROJECT_SUBMIT_BLOCKERS,
   SUBMIT_BLOCKER_COPY,
+  deadlineBlockerOf,
   hasProjectLocation,
   projectSubmitBlockers,
   submitRefusalBlocker,
+  type ProjectSubmitBlocker,
 } from '@/src/lib/project-submit-check';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { lookSummaryParts } from '@/src/lib/role-look';
@@ -54,12 +63,16 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 //   - Project must be DRAFT              → 409 PROJECT_INVALID_TRANSITION
 //   - Governorate + city (round 2)       → 409 PROJECT_LOCATION_REQUIRED
 //   - Shoot dates                        → 409 PROJECT_SHOOT_DATES_REQUIRED
+//   - Application deadline (round 4, G)  → PROJECT_APPLY_DEADLINE_REQUIRED /
+//                                          _PAST / _AFTER_SHOOT (same status)
 //   - Project must have ≥1 role          → 409 PROJECT_REQUIRES_ROLE
 // All of them are mapped to localized copy so the producer knows exactly
 // what to fix before retrying. The location, dates and role checks also run
 // here first (project-submit-check.ts), worded the same as the refusal; a
 // missing location is flagged on its row, which leads back to Dates &
-// location.
+// location. A missing or invalid deadline is flagged the same way — on its
+// row and in a line under the group, never in a toast — whether this step
+// noticed it or the server refused.
 //
 // On success: replaces this step with /projects/[id]/submitted, which says
 // what happens next and leads home or to the (now PENDING_REVIEW) project.
@@ -86,6 +99,17 @@ function ReviewScreen() {
   // verification requirement here too, not only as a post-refusal toast.
   // `null` = unknown yet (still loading / fetch failed) and renders nothing.
   const [verified, setVerified] = useState<boolean | null>(null);
+  // A deadline refusal from the server, shown on the deadline row like the
+  // client-side check. Kept with the dates it was about, so it stops
+  // applying once the producer changes them on Dates & location.
+  const [deadlineRefusal, setDeadlineRefusal] = useState<{
+    blocker: ProjectSubmitBlocker;
+    applyDeadline: string | null;
+    shootStart: string | null;
+  } | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const logisticsY = useRef(0);
+  const reduceMotion = useReducedMotion();
   const hasLoadedRef = useRef(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
@@ -129,13 +153,26 @@ function ReviewScreen() {
     }, [refresh]),
   );
 
+  const revealDeadlineBlocker = useCallback(
+    (blocker: ProjectSubmitBlocker) => {
+      scrollRef.current?.scrollTo({ y: logisticsY.current, animated: !reduceMotion });
+      AccessibilityInfo.announceForAccessibility(t(SUBMIT_BLOCKER_COPY[blocker]));
+    },
+    [reduceMotion, t],
+  );
+
   const onSubmit = useCallback(async () => {
     if (!id || submitting) return;
     if (load.status !== 'ready') return;
     // The server would refuse these; say so without the round trip.
     const blockers = projectSubmitBlockers(load.project);
     if (blockers.length > 0) {
-      toast.showErrors(blockers.map((b) => t(SUBMIT_BLOCKER_COPY[b])));
+      // The deadline's line is already on screen under Dates & location;
+      // bring it into view rather than toasting it (round 4, G).
+      const deadline = deadlineBlockerOf(blockers);
+      const others = blockers.filter((b) => b !== deadline);
+      if (others.length > 0) toast.showErrors(others.map((b) => t(SUBMIT_BLOCKER_COPY[b])));
+      if (deadline) revealDeadlineBlocker(deadline);
       return;
     }
     setSubmitting(true);
@@ -148,7 +185,17 @@ function ReviewScreen() {
       router.replace({ pathname: '/projects/[id]/submitted', params: { id } } as never);
     } catch (err) {
       const blocker = err instanceof ApiError ? submitRefusalBlocker(err) : null;
-      if (blocker) {
+      if (blocker && deadlineBlockerOf([blocker])) {
+        // The server judged the deadline differently (its clock, or a
+        // change made elsewhere): said on the deadline row, not in a toast.
+        setDeadlineRefusal({
+          blocker,
+          applyDeadline: load.project.applyDeadline,
+          shootStart: load.project.shootStart,
+        });
+        revealDeadlineBlocker(blocker);
+        void refresh();
+      } else if (blocker) {
         // Changed elsewhere since this step loaded: same words as the
         // client-side check, and the rows catch up on the refetch.
         toast.showError(t(SUBMIT_BLOCKER_COPY[blocker]), { id: `submit-${blocker}` });
@@ -186,7 +233,7 @@ function ReviewScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [allowLeave, confirmSheet, id, load, refresh, router, submitting, t, toast]);
+  }, [allowLeave, confirmSheet, id, load, refresh, revealDeadlineBlocker, router, submitting, t, toast]);
 
   if (load.status !== 'ready') {
     return (
@@ -222,6 +269,20 @@ function ReviewScreen() {
   const hasLocation = hasProjectLocation(project);
   const locationText = locationLabel(project.city, project.governorate, lang);
   const dateRange = formatProjectWhen(project, lang, t);
+  // Round 4 (G): the deadline is required and has to pass the day rules.
+  // Whichever is wrong is shown on its row, which leads back to Dates &
+  // location; a server refusal counts while the dates are still the ones
+  // it refused.
+  const refusedDeadline =
+    deadlineRefusal &&
+    deadlineRefusal.applyDeadline === project.applyDeadline &&
+    deadlineRefusal.shootStart === project.shootStart
+      ? deadlineRefusal.blocker
+      : null;
+  const deadlineBlocker = deadlineBlockerOf(projectSubmitBlockers(project)) ?? refusedDeadline;
+  const deadlineText = project.applyDeadline
+    ? formatProjectDate(project.applyDeadline, lang)
+    : t('projects.review.noDeadline');
   const canSubmit = project.roles.length > 0 && !submitting;
   // Back to the step already in the stack (popping Roles and Review), so
   // Save & continue walks forward again instead of stacking a second copy.
@@ -234,6 +295,7 @@ function ReviewScreen() {
       <NativeHeader title={t('projects.navTitles.review')} />
 
       <ScrollView
+        ref={scrollRef}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -286,54 +348,77 @@ function ReviewScreen() {
           </Text>
         ) : null}
 
-        <ListGroup
-          header={t('projects.review.sectionLogistics')}
-          footer={t('projects.logistics.addressHint')}
+        <View
+          onLayout={(e) => {
+            logisticsY.current = e.nativeEvent.layout.y;
+          }}
         >
-          <ListRow
-            kind="fact"
-            title={t('projects.detail.shootDatesLabel')}
-            value={dateRange ?? t('projects.detail.tbd')}
-          />
-          {hasLocation ? (
-            <ListRow kind="fact" title={t('projects.logistics.locationHeader')} value={locationText} />
-          ) : (
+          <ListGroup
+            header={t('projects.review.sectionLogistics')}
+            footer={t('projects.logistics.addressHint')}
+          >
             <ListRow
               kind="fact"
-              title={t('projects.logistics.locationHeader')}
-              onPress={openLogistics}
-              chevron
-              trailing={
-                <Text variant="callout" tone="danger" align="end">
-                  {t('projects.detail.noLocation')}
-                </Text>
-              }
-              accessibilityLabel={`${t('projects.logistics.locationHeader')}, ${t('projects.detail.noLocation')}`}
-              accessibilityHint={t('projects.review.locationFixHint')}
+              title={t('projects.detail.shootDatesLabel')}
+              value={dateRange ?? t('projects.detail.tbd')}
             />
-          )}
-          <ListRow
-            kind="fact"
-            title={t('projects.logistics.applyDeadlineLabel')}
-            value={
-              project.applyDeadline
-                ? formatProjectDate(project.applyDeadline, lang)
-                : t('projects.overview.noDeadline')
-            }
-          />
-          {/* Private: shown to the producer here, to talent only once a
-              booking is accepted (the footer says so, once). */}
-          <ListRow
-            kind="fact"
-            title={t('projects.logistics.addressLabel')}
-            value={project.addressLine ?? t('projects.review.noAddress')}
-          />
-        </ListGroup>
+            {hasLocation ? (
+              <ListRow kind="fact" title={t('projects.logistics.locationHeader')} value={locationText} />
+            ) : (
+              <ListRow
+                kind="fact"
+                title={t('projects.logistics.locationHeader')}
+                onPress={openLogistics}
+                chevron
+                trailing={
+                  <Text variant="callout" tone="danger" align="end">
+                    {t('projects.detail.noLocation')}
+                  </Text>
+                }
+                accessibilityLabel={`${t('projects.logistics.locationHeader')}, ${t('projects.detail.noLocation')}`}
+                accessibilityHint={t('projects.review.locationFixHint')}
+              />
+            )}
+            {deadlineBlocker ? (
+              <ListRow
+                kind="fact"
+                title={t('projects.logistics.applyDeadlineLabel')}
+                onPress={openLogistics}
+                chevron
+                trailing={
+                  <Text variant="callout" tone="danger" align="end">
+                    {deadlineText}
+                  </Text>
+                }
+                accessibilityLabel={`${t('projects.logistics.applyDeadlineLabel')}, ${deadlineText}`}
+                accessibilityHint={t('projects.review.deadlineFixHint')}
+              />
+            ) : (
+              <ListRow
+                kind="fact"
+                title={t('projects.logistics.applyDeadlineLabel')}
+                value={deadlineText}
+              />
+            )}
+            {/* Private: shown to the producer here, to talent only once a
+                booking is accepted (the footer says so, once). */}
+            <ListRow
+              kind="fact"
+              title={t('projects.logistics.addressLabel')}
+              value={project.addressLine ?? t('projects.review.noAddress')}
+            />
+          </ListGroup>
+        </View>
         {hasLocation ? null : (
           <Text variant="footnote" tone="danger" style={{ paddingHorizontal: space[4] }}>
             {t(SUBMIT_BLOCKER_COPY[PROJECT_SUBMIT_BLOCKERS.LOCATION])}
           </Text>
         )}
+        {deadlineBlocker ? (
+          <Text variant="footnote" tone="danger" style={{ paddingHorizontal: space[4] }}>
+            {t(SUBMIT_BLOCKER_COPY[deadlineBlocker])}
+          </Text>
+        ) : null}
 
         {project.roles.length === 0 ? (
           <Text variant="footnote" tone="danger" style={{ paddingHorizontal: space[4] }}>
