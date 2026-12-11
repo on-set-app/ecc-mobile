@@ -312,3 +312,8 @@ round 3 still isn't on TestFlight. Options:
   "Verification" row; notice routing via `src/lib/notice-route.ts`. Reads `submittedAt ?? createdAt`,
   `decidedAt ?? reviewedAt` (contract point for the PR). Integrated branch after A1+C1+A3: typecheck
   clean, 120 suites / 1457 tests pass. C2, G still running.
+- 2026-12-11 — **C2 (mobile) merged** (r4/c2 907db12, 53665cd; merge e182bfd, one conflict in
+  `app/_layout.tsx` resolved keeping both hooks): notifications-off tips (`src/lib/notification-tip.ts`,
+  `push-permission-watcher.ts`, `NotificationsOffTip`), inbox + Settings row always while off, three
+  moment tips 1/session with 30-day dismissal. Integrated branch after A1+C1+A3+C2: typecheck clean,
+  122 suites / 1508 tests pass. G still running.
