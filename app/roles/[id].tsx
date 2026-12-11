@@ -60,6 +60,7 @@ import type { ConflictInfo } from '@/src/shared/dto/availability';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { isolate } from '@/src/lib/bidi';
+import { noteApplicationSent } from '@/src/screens/notifications/use-notifications-off-tip';
 import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
 
 // =============================================================================
@@ -278,6 +279,8 @@ function RoleDetailScreen() {
       } else {
         toast.showSuccess(t('applications.applySuccess'));
       }
+      // C2: the applications tab may now offer its notifications-off tip.
+      noteApplicationSent();
       // Route to "my applications" so talent sees their newly-submitted app.
       router.replace('/(tabs)/applications' as never);
     } catch (err) {

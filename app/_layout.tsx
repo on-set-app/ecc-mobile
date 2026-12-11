@@ -35,6 +35,7 @@ import { color, fontFamilyFor } from '@/src/design/tokens';
 import { isPrimerMoment } from '@/src/lib/notification-primer';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
+import { useWatchPushPermission } from '@/src/lib/use-push-permission';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
 import { hydrateSession, useSession } from '@/src/store/session';
@@ -169,6 +170,9 @@ function RootLayoutInner() {
     })();
   }, [session.status, atHome, router]);
   usePushTapHandler(router);
+  // C2: re-check the OS permission on every return to the foreground, and
+  // register the device the moment notifications are switched on.
+  useWatchPushPermission(session.status === 'signed-in');
 
   const ready = sessionReady && fontsLoaded;
 

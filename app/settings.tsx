@@ -19,9 +19,13 @@ import { space } from '@/src/design/tokens';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { TipPlacements } from '@/src/lib/notification-tip';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { THEME_PREFERENCES } from '@/src/lib/theme-preference';
 import { signOutToWelcome } from '@/src/lib/sign-out';
+import { TIP_BUTTON_KEY } from '@/src/screens/notifications/NotificationsOffTip';
+import { useNotificationsOffTip } from '@/src/screens/notifications/use-notifications-off-tip';
+import { usePushPermission } from '@/src/lib/use-push-permission';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -56,6 +60,10 @@ function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const session = useSession();
   const isTalent = session.status === 'signed-in' && session.pair.user.role === Roles.TALENT;
+  // C2: the OS permission as a status row. Off is tappable and does the
+  // most direct thing the OS still allows (see notification-tip.ts).
+  const pushPermission = usePushPermission();
+  const pushTip = useNotificationsOffTip(TipPlacements.Settings);
 
   // ---------------------------------------------------------------------------
   // Language
@@ -159,6 +167,17 @@ function SettingsScreen() {
         {/* Notifications — informational only. See notification-tiers.tsx
             for why there are no toggles here. */}
         <ListGroup header={t('settings.notifications')}>
+          {pushTip.decision.show ? (
+            <ListRow
+              title={t('notifTip.settingsRow')}
+              value={t('notifTip.statusOff')}
+              accessibilityHint={t(TIP_BUTTON_KEY[pushTip.decision.button])}
+              disabled={pushTip.busy}
+              onPress={pushTip.onAction}
+            />
+          ) : pushPermission?.status === 'granted' ? (
+            <ListRow title={t('notifTip.settingsRow')} value={t('notifTip.statusOn')} />
+          ) : null}
           <ListRow title={t('settings.notificationTiers')} onPress={() => router.push('/notification-tiers')} />
         </ListGroup>
 

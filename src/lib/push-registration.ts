@@ -180,7 +180,18 @@ function detectBuildType(): DeviceBuildType {
  * removed from Expo Go and a dev build is required. We early-return
  * silently so callers can fire-and-forget without sniffing the runtime.
  */
-export async function ensurePushRegistration(): Promise<string | null> {
+export function ensurePushRegistration(): Promise<string | null> {
+  // Callers overlap (the primer's Continue and the foreground permission
+  // re-check both see the same "granted"); they share one run.
+  registrationInFlight ??= registerForPush().finally(() => {
+    registrationInFlight = null;
+  });
+  return registrationInFlight;
+}
+
+let registrationInFlight: Promise<string | null> | null = null;
+
+async function registerForPush(): Promise<string | null> {
   if (IS_EXPO_GO) {
     return null;
   }
@@ -263,7 +274,26 @@ export async function getPushPermission(): Promise<PushPermission | null> {
   }
 }
 
-async function readPrimerState(): Promise<PrimerState> {
+/**
+ * Ask the OS for notification permission right now, with no explainer first.
+ * For the one case where that is the right thing (round 4, C2): Android has
+ * a "denied" answer but will still show its prompt. Returns the permission
+ * afterwards; registering the token is the caller's next step (the
+ * permission watcher does it when it sees the answer turn granted).
+ */
+export async function requestPushPermission(): Promise<PushPermission | null> {
+  if (IS_EXPO_GO || Platform.OS === 'web') return null;
+  try {
+    const Notifications = loadNotifications();
+    if (!Notifications) return null;
+    await Notifications.requestPermissionsAsync();
+  } catch {
+    // Fall through: report whatever the OS says now.
+  }
+  return getPushPermission();
+}
+
+export async function readPrimerState(): Promise<PrimerState> {
   try {
     return parsePrimerState(await AsyncStorage.getItem(PUSH_PRIMER_STORAGE_KEY));
   } catch {
