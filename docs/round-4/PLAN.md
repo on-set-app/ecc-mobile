@@ -321,3 +321,9 @@ round 3 still isn't on TestFlight. Options:
   `feat/production-round-4-set1`. Full checks on the integrated branch (Node 24.22): `pnpm typecheck`
   clean; `pnpm lint` 0 errors / 218 warnings (= baseline); `pnpm test --maxWorkers=3` 123 suites /
   1565 tests pass; `pnpm check:contrast` 90/90. Next: independent review, fixes, PR.
+- 2026-12-11 — **Independent review done, findings fixed** (880dbc0, 252d188, de37c0b, 8e66802): legacy
+  live project with no deadline and a started shoot can be saved again; a passed first shoot day errors
+  on the shoot dates; only a focused screen claims the moment-tip slot; a verified producer with no
+  check rows shows as approved; small nits. Final checks: `pnpm typecheck` clean; `pnpm lint` 0 errors /
+  218 warnings; `pnpm test --maxWorkers=3` 123 suites / 1578 tests pass; `pnpm check:contrast` 90/90.
+  Not run: anything on a device/simulator, anything against the real backend. Next: PR to `main`.
