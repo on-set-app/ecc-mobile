@@ -1,0 +1,39 @@
+import en from '../i18n/locales/en.json';
+import ar from '../i18n/locales/ar.json';
+
+import { VERIFICATION_STATES, verificationStateMeta } from './verification-state';
+
+function lookup(tree: unknown, key: string): unknown {
+  return key.split('.').reduce<unknown>(
+    (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+    tree,
+  );
+}
+
+describe('verificationStateMeta', () => {
+  it('covers the four contract states plus expired and the generic fallback', () => {
+    expect([...VERIFICATION_STATES].sort()).toEqual(
+      ['approved', 'expired', 'inReview', 'notSubmitted', 'rejected', 'unknown'].sort(),
+    );
+  });
+
+  it('gives every state its own words and its own icon, so colour never carries it alone', () => {
+    const metas = VERIFICATION_STATES.map(verificationStateMeta);
+    expect(new Set(metas.map((m) => m.labelKey)).size).toBe(metas.length);
+    expect(new Set(metas.map((m) => m.icon)).size).toBe(metas.length);
+  });
+
+  it.each(VERIFICATION_STATES)('%s has copy in both languages', (state) => {
+    const { labelKey } = verificationStateMeta(state);
+    expect(typeof lookup(en, labelKey)).toBe('string');
+    expect(typeof lookup(ar, labelKey)).toBe('string');
+  });
+
+  it('keeps red for a rejection and green for an approval only', () => {
+    expect(verificationStateMeta('rejected').tone).toBe('danger');
+    expect(verificationStateMeta('approved').tone).toBe('success');
+    for (const state of ['notSubmitted', 'inReview', 'expired', 'unknown'] as const) {
+      expect(verificationStateMeta(state).tone).toBe('neutral');
+    }
+  });
+});

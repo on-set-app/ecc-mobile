@@ -935,7 +935,36 @@
     "verifyCta": "Verify your account",
     "verifyHint": "Verified producers can reach talent directly.",
     "pending": "Under review — usually within 2 working days.",
-    "tryAgain": "Try again with a different reference."
+    "tryAgain": "Try again with a different reference.",
+    "status": {
+      "title": "Verification",
+      "intro": "Each check you send us, and where it stands.",
+      "states": {
+        "notSubmitted": "Not submitted",
+        "inReview": "In review",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "expired": "Expired",
+        "unknown": "Status unavailable"
+      },
+      "kindGeneric": "Verification check",
+      "submittedOn": "Submitted {{date}}",
+      "reviewedOn": "Reviewed {{date}}",
+      "reason": "Reason: {{reason}}",
+      "inReviewNote": "We're reviewing it. You'll get a notification when there's a decision.",
+      "empty": {
+        "title": "Nothing submitted yet",
+        "producer": "Send one document or link. We usually review it within 2 working days.",
+        "talent": "Check your identity once with your ID and a selfie. Producers only see the verified mark."
+      },
+      "actions": {
+        "start": "Start",
+        "resubmit": "Resubmit",
+        "continue": "Continue check",
+        "another": "Add another check"
+      },
+      "loadError": "Couldn't load your checks."
+    }
   },
   "projects": {
     "header": "Casting",
