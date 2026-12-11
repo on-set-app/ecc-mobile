@@ -307,3 +307,8 @@ round 3 still isn't on TestFlight. Options:
   (server `badge`, fallback `unreadCount`; sync on start/foreground/mark-read/thread open; clear on
   sign-out; Android `showBadge: true` on existing channel ids). Agent checks: typecheck clean, lint
   0 errors / 218 warnings, 116 suites / 1379 tests. A3, C2, G still running.
+- 2026-12-11 — **A3 (mobile) merged** (r4/a3 78c5833, db689a0): `/verify-producer` and `/verify-identity`
+  are status pages; forms moved to `/verify-producer/submit` and `/verify-identity/start`; producer Me
+  "Verification" row; notice routing via `src/lib/notice-route.ts`. Reads `submittedAt ?? createdAt`,
+  `decidedAt ?? reviewedAt` (contract point for the PR). Integrated branch after A1+C1+A3: typecheck
+  clean, 119 suites / 1457 tests pass. C2, G still running.
