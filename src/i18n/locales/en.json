@@ -2857,6 +2857,7 @@
     "deadline": {
       "daysLeft_one": "1 day left",
       "daysLeft_other": "{{count}} days left",
+      "closesToday": "Closes today",
       "closing": "Closing now",
       "applyBy": "Apply by {{date}}"
     },

@@ -3065,6 +3065,7 @@
       "daysLeft_few": "فاضل {{count}} أيام",
       "daysLeft_many": "فاضل {{count}} يوم",
       "daysLeft_other": "فاضل {{count}} يوم",
+      "closesToday": "بيقفل النهارده",
       "closing": "بيقفل دلوقتي",
       "applyBy": "قدّم قبل {{date}}"
     },
