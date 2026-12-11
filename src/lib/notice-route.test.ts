@@ -1,0 +1,97 @@
+import { bellRowRoute, noticeRoute, pushTapRoute } from './notice-route';
+import {
+  VERIFY_IDENTITY_ROUTE,
+  VERIFY_IDENTITY_START_ROUTE,
+  VERIFY_PRODUCER_ROUTE,
+  VERIFY_PRODUCER_SUBMIT_ROUTE,
+} from './verification-routes';
+
+// The app's tsconfig has no Node types; Jest runs this under Node, so the two
+// modules it reads files with are typed here, narrowly (as in modal-routes.test).
+interface FsLike {
+  existsSync(path: string): boolean;
+  readFileSync(path: string, encoding: 'utf8'): string;
+}
+interface PathLike {
+  join(...parts: string[]): string;
+}
+declare const __dirname: string;
+declare function require(id: 'fs'): FsLike;
+declare function require(id: 'path'): PathLike;
+const { existsSync, readFileSync } = require('fs');
+const { join } = require('path');
+
+const APP = join(__dirname, '..', '..', 'app');
+
+describe('the verification notice routes are a wire contract', () => {
+  it('keeps the strings the server and round-3 builds use', () => {
+    expect(VERIFY_PRODUCER_ROUTE).toBe('/verify-producer');
+    expect(VERIFY_IDENTITY_ROUTE).toBe('/verify-identity');
+  });
+
+  // There are no screen render tests in this app, so the source is the
+  // contract (as in modal-routes.test): the notice route must resolve to the
+  // status page and the form must live behind it.
+  it.each([
+    [VERIFY_PRODUCER_ROUTE, VERIFY_PRODUCER_SUBMIT_ROUTE],
+    [VERIFY_IDENTITY_ROUTE, VERIFY_IDENTITY_START_ROUTE],
+  ])('%s is the status page and %s is the form behind it', (statusRoute, formRoute) => {
+    expect(existsSync(join(APP, `${statusRoute}.tsx`))).toBe(false);
+    const status = readFileSync(join(APP, statusRoute, 'index.tsx'), 'utf8');
+    expect(status).toMatch(/\bVerificationStatusScreen\b/);
+    expect(existsSync(join(APP, `${formRoute}.tsx`))).toBe(true);
+    expect(formRoute.startsWith(`${statusRoute}/`)).toBe(true);
+  });
+});
+
+describe('noticeRoute', () => {
+  it.each([VERIFY_PRODUCER_ROUTE, VERIFY_IDENTITY_ROUTE])('opens the status page for %s', (route) => {
+    expect(noticeRoute(route)).toBe(route);
+  });
+
+  it('never opens a verification form from a notice', () => {
+    expect(noticeRoute(VERIFY_PRODUCER_SUBMIT_ROUTE)).toBe(VERIFY_PRODUCER_ROUTE);
+    expect(noticeRoute(VERIFY_IDENTITY_START_ROUTE)).toBe(VERIFY_IDENTITY_ROUTE);
+    expect(noticeRoute(`${VERIFY_PRODUCER_ROUTE}?kind=REFERENCE`)).toBe(VERIFY_PRODUCER_ROUTE);
+    expect(noticeRoute(`${VERIFY_IDENTITY_ROUTE}/`)).toBe(VERIFY_IDENTITY_ROUTE);
+  });
+
+  it('passes every other route through untouched', () => {
+    expect(noticeRoute('/bookings/b1')).toBe('/bookings/b1');
+    expect(noticeRoute('/threads/t1?focus=1')).toBe('/threads/t1?focus=1');
+    expect(noticeRoute('/verify-producer-old')).toBe('/verify-producer-old');
+  });
+
+  it('has nowhere to go without a route', () => {
+    for (const value of [null, undefined, '', 42, {}]) expect(noticeRoute(value)).toBeNull();
+  });
+});
+
+describe('pushTapRoute (push tap)', () => {
+  it.each([
+    ['VERIFICATION_APPROVED', VERIFY_PRODUCER_ROUTE],
+    ['VERIFICATION_REJECTED', VERIFY_PRODUCER_ROUTE],
+    ['VERIFICATION_APPROVED', VERIFY_IDENTITY_ROUTE],
+    ['VERIFICATION_REJECTED', VERIFY_IDENTITY_ROUTE],
+  ])('%s with actionRoute %s opens the status page', (type, actionRoute) => {
+    expect(pushTapRoute({ type, actionRoute, subjectId: 'v1', subjectType: 'VERIFICATION' })).toBe(actionRoute);
+  });
+
+  it('ignores a payload without a usable route', () => {
+    expect(pushTapRoute(undefined)).toBeNull();
+    expect(pushTapRoute(null)).toBeNull();
+    expect(pushTapRoute('x')).toBeNull();
+    expect(pushTapRoute({})).toBeNull();
+    expect(pushTapRoute({ actionRoute: null })).toBeNull();
+  });
+});
+
+describe('bellRowRoute (notifications list row)', () => {
+  it.each([VERIFY_PRODUCER_ROUTE, VERIFY_IDENTITY_ROUTE])('a verification row opens %s', (actionRoute) => {
+    expect(bellRowRoute({ actionRoute })).toBe(actionRoute);
+  });
+
+  it('a row without a route goes nowhere', () => {
+    expect(bellRowRoute({ actionRoute: null })).toBeNull();
+  });
+});

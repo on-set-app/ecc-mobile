@@ -15,6 +15,7 @@ import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { profileLoadErrorKind, type ProfileLoadError } from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
   buildTalentProfileUrl,
   IS_PUBLIC_PROFILE_WEB_LIVE,
@@ -156,7 +157,7 @@ function TalentPublicProfileScreen() {
                 label={t('projects.verifyBanner.cta')}
                 variant="primary"
                 size="md"
-                onPress={() => router.push('/verify-producer' as never)}
+                onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
               />
             ) : null}
             <Button

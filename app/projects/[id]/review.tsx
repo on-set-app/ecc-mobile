@@ -33,6 +33,7 @@ import { lookSummaryParts } from '@/src/lib/role-look';
 import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { ProjectCover, useProjectCover } from '@/src/screens/projects/ProjectCover';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
@@ -168,7 +169,7 @@ function ReviewScreen() {
               {
                 label: t('projects.review.errors.notVerifiedCta'),
                 variant: 'primary',
-                onPress: () => router.push('/verify-producer' as never),
+                onPress: () => router.push(VERIFY_PRODUCER_ROUTE as never),
               },
             ],
           });
@@ -349,7 +350,7 @@ function ReviewScreen() {
         {/* Q2.2 (P-17): say up front, before the tap, that Submit will be
             refused until the account is verified. */}
         {verified === false ? (
-          <VerifyBanner onPress={() => router.push('/verify-producer' as never)} />
+          <VerifyBanner onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)} />
         ) : null}
       </ScrollView>
 

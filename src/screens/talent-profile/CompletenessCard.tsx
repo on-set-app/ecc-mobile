@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ListGroup, ListRow } from '@/src/design/components';
 import { freshnessState, oldestTypedSlotAgeMonths } from '@/src/lib/freshness';
+import { VERIFY_IDENTITY_ROUTE } from '@/src/lib/verification-routes';
 import { TRUST_LADDER_MAX } from '@/src/shared/constants/trust';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
@@ -64,7 +65,7 @@ export function ProfileProgressRow({
       ? onCompleteProfile
       : next.kind === 'stale'
         ? () => router.push('/reminders' as never)
-        : () => router.push('/verify-identity');
+        : () => router.push(VERIFY_IDENTITY_ROUTE as never);
 
   return (
     <ListGroup>

@@ -18,6 +18,7 @@ import {
   pickInitials,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
+import { verificationStateMeta } from '@/src/design/verification-state';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -35,11 +36,19 @@ import {
 } from '@/src/lib/share-profile';
 import { visibilityTitleKey } from '@/src/lib/profile-visibility';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import {
+  parseVerificationChecks,
+  verificationSummary,
+  type VerificationCheckRow,
+  type VerificationSummary,
+} from '@/src/lib/verification-checks';
 import { listOwnVerifications } from '@/src/lib/verification-client';
+import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
 import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
+import { VerificationStateIcon } from '@/src/screens/verification/VerificationStateIcon';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
 import type {
   ProducerLifetimeStats,
@@ -47,7 +56,6 @@ import type {
   ProducerPlanView,
 } from '@/src/shared/dto/producer';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
-import type { VerificationView } from '@/src/shared/dto/verification';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -242,7 +250,7 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   const [refreshing, setRefreshing] = useState(false);
   // Independent fetches that fall back to null: a verification, stats or
   // plan hiccup never blocks rendering the account.
-  const [latestVerification, setLatestVerification] = useState<VerificationView | null>(null);
+  const [checks, setChecks] = useState<VerificationCheckRow[]>([]);
   const [stats, setStats] = useState<ProducerLifetimeStats | null>(null);
   const [plan, setPlan] = useState<ProducerPlanView | null>(null);
   const hasLoadedRef = useRef(false);
@@ -251,12 +259,12 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
     try {
       const [profile, verifications, lifetime, planView] = await Promise.all([
         getOwnProducerProfile(),
-        listOwnVerifications().catch(() => [] as VerificationView[]),
+        listOwnVerifications().catch(() => []),
         getProducerLifetimeStats().catch(() => null),
         getProducerPlan().catch(() => null),
       ]);
       setLoad({ status: 'ready', profile });
-      setLatestVerification(verifications[0] ?? null);
+      setChecks(parseVerificationChecks(verifications));
       setStats(lifetime);
       setPlan(planView);
       hasLoadedRef.current = true;
@@ -329,9 +337,8 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
           </View>
 
           <VerificationRow
-            verified={profile.verified}
-            latest={latestVerification}
-            onPress={() => router.push('/verify-producer' as never)}
+            summary={verificationSummary(checks, { verified: profile.verified })}
+            onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
           />
 
           {/* How talent see you, then the work that happened, then the plan. */}
@@ -423,56 +430,32 @@ function CompanyHeader({ profile, lang }: { profile: ProducerOwnView; lang: 'en'
 }
 
 // =============================================================================
-// VerificationRow — producer trust state as ONE row, not a card.
+// VerificationRow — the producer's "Verification" row (round 4, A3).
 // -----------------------------------------------------------------------------
-//   - verified                    → nothing (the check beside the name says it)
-//   - latest === null             → "Verify your company" ›
-//   - latest.status === 'PENDING' → "Verification in review" (not actionable)
-//   - latest.status === 'REJECTED'→ "Verification needs a fix" + reason ›
-// Tap routes to /verify-producer.
+// Always there, always opens the status page (/verify-producer). It names the
+// current state in words with its icon, and adds one line where there is
+// something to know or do:
+//   - not submitted → why verify (accent: this is the nudge)
+//   - in review     → how long a review takes
+//   - rejected      → the reviewer's reason (danger)
 // =============================================================================
-function VerificationRow({
-  verified,
-  latest,
-  onPress,
-}: {
-  verified: boolean;
-  latest: VerificationView | null;
-  onPress: () => void;
-}) {
+const VERIFICATION_ROW_HINT_KEYS: Partial<Record<VerificationSummary['state'], string>> = {
+  notSubmitted: 'verification.verifyHint',
+  inReview: 'verification.pending',
+  rejected: 'verification.tryAgain',
+};
+
+function VerificationRow({ summary, onPress }: { summary: VerificationSummary; onPress: () => void }) {
   const { t } = useTranslation();
-  if (verified) return null;
-
-  if (latest?.status === 'PENDING') {
-    return (
-      <ListGroup>
-        <ListRow
-          title={t('profile.producer.verifyPendingTitle')}
-          subtitle={t('verification.pending')}
-        />
-      </ListGroup>
-    );
-  }
-
-  if (latest?.status === 'REJECTED') {
-    return (
-      <ListGroup>
-        <ListRow
-          title={t('profile.producer.verifyRejectedTitle')}
-          subtitle={latest.rejectionReason ?? t('verification.tryAgain')}
-          tone="danger"
-          onPress={onPress}
-        />
-      </ListGroup>
-    );
-  }
-
+  const hintKey = VERIFICATION_ROW_HINT_KEYS[summary.state];
   return (
     <ListGroup>
       <ListRow
-        title={t('profile.producer.verifyTitle')}
-        subtitle={t('verification.verifyHint')}
-        tone="accent"
+        title={t('verification.status.title')}
+        subtitle={summary.rejectionReason ?? (hintKey ? t(hintKey) : undefined)}
+        value={t(verificationStateMeta(summary.state).labelKey)}
+        leading={<VerificationStateIcon state={summary.state} />}
+        tone={summary.state === 'rejected' ? 'danger' : summary.state === 'notSubmitted' ? 'accent' : 'primary'}
         onPress={onPress}
       />
     </ListGroup>
