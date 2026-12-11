@@ -1139,6 +1139,7 @@
         "deadlineAfterShoot": "The application deadline has to be on or before the first shoot day.",
         "deadlineRequired": "Pick an application deadline.",
         "shootDatesRequired": "Pick the shoot dates.",
+        "shootDatesPassed": "The first shoot day has passed. Pick new shoot dates.",
         "location": "Pick the shoot's governorate and city."
       },
       "applyDeadlineLabel": "Application deadline",
@@ -1383,6 +1384,7 @@
         "notVerifiedCta": "Verify your account",
         "alreadySubmitted": "This project has already been submitted.",
         "missingDates": "Set shoot dates before submitting.",
+        "datesPassed": "The first shoot day has passed. Pick new shoot dates before submitting.",
         "missingDeadline": "Set an application deadline before submitting.",
         "deadlinePast": "The application deadline has passed. Pick a new one before submitting.",
         "deadlineAfterShoot": "The application deadline is after the first shoot day. Change it before submitting.",

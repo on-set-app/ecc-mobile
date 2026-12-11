@@ -30,11 +30,14 @@ import { ApiError } from '@/src/lib/api';
 import {
   DEADLINE_ISSUE_COPY,
   SCHEDULE_FIELDS,
+  calendarDayToLocalDate,
+  isDeadlineUnsettable,
   scheduleFieldError,
   validateScheduleForm,
   type ScheduleField,
   type ScheduleFieldError,
 } from '@/src/lib/apply-deadline';
+import { todayCalendarDay } from '@/src/lib/calendar-days';
 import { projectLocationNeedsReview } from '@/src/lib/live-edit-review';
 import { locationLabel } from '@/src/lib/location-labels';
 import { LOCATION_PICK_MODES, type LocationValue } from '@/src/lib/location-search';
@@ -95,6 +98,11 @@ import { ShootModes, type ShootMode } from '@/src/shared/enums';
 // requires a deadline too — a legacy call without one is asked for it here —
 // but day-checks it only when the deadline or the shoot start moved, as the
 // server does, so a call whose deadline has passed can still save its pin.
+// The one edit that asks for none: a legacy call without a deadline whose
+// shoot has already started (isDeadlineUnsettable) — no date could pass, so
+// the field is not shown and the deadline is left out of the patch.
+// A first shoot day that has gone by (a stale draft) is said under the shoot
+// dates, not as a deadline error.
 //
 // Cross-state validation against the DB shootStart/shootEnd is enforced by
 // the backend (409 PROJECT_NOT_EDITABLE) and surfaced as a toast.
@@ -237,8 +245,12 @@ function LogisticsScreen() {
     // re-sending an unchanged shootStart / deadline fails "cannot be in the
     // past" once the shoot has started or applications have closed, which
     // would block saving just the pin.
+    // With no deadline left to pick, the stored one (none) is kept as it is.
+    const editDeadline = isDeadlineUnsettable({ schedule: form.schedule, loaded: project })
+      ? project.applyDeadline
+      : (form.applyDeadline ?? null);
     const schedulePatch = isEditMode
-      ? buildScheduleEditPatch(form.schedule, form.applyDeadline ?? null, project)
+      ? buildScheduleEditPatch(form.schedule, editDeadline, project)
       : { ...buildSchedulePatch(form.schedule), applyDeadline: form.applyDeadline ?? null };
     const patch = {
       ...schedulePatch,
@@ -376,6 +388,11 @@ function LogisticsScreen() {
     return key ? t(key) : undefined;
   };
   const shootDatesError = fieldErrorText(SCHEDULE_FIELDS.SHOOT_DATES);
+  // Cairo days, not the phone's: the same "today" the server judges by.
+  const earliestPickable = calendarDayToLocalDate(todayCalendarDay());
+  const showDeadline = !(
+    isEditMode && isDeadlineUnsettable({ schedule: form.schedule, loaded: load.project })
+  );
 
   const setSchedule = (change: (schedule: ShootScheduleForm) => ShootScheduleForm) => {
     setRefusal(null);
@@ -461,7 +478,7 @@ function LogisticsScreen() {
                 accessibilityLabel={t('projects.logistics.shootDaysLabel')}
                 days={form.schedule.shootDays}
                 onChange={(days) => setSchedule((schedule) => ({ ...schedule, shootDays: days }))}
-                minDate={new Date()}
+                minDate={earliestPickable}
                 helper={t('projects.logistics.shootDaysHint')}
                 error={shootDatesError}
               />
@@ -477,31 +494,34 @@ function LogisticsScreen() {
                 helper={t('projects.logistics.datesHint')}
                 error={shootDatesError}
                 // Past days used to be pickable and then failed at Save.
-                minDate={new Date()}
+                minDate={earliestPickable}
               />
             )}
           </Stack>
 
           {/* Required since round 4 (G): quick picks counted back from the
               first shoot day — in DAYS mode the earliest chosen day — then
-              the date itself, bounded by today and that day. */}
-          <Stack
-            gap={3}
-            onLayout={(e) => {
-              sectionY.current[SCHEDULE_FIELDS.APPLY_DEADLINE] = e.nativeEvent.layout.y;
-            }}
-          >
-            <SectionTitle label={t('projects.logistics.applyDeadlineLabel')} required />
-            <ApplyDeadlineField
-              value={form.applyDeadline}
-              onChange={(iso) => {
-                setRefusal(null);
-                setForm((p) => ({ ...p, applyDeadline: iso }));
+              the date itself, bounded by today and that day. Not shown on a
+              legacy call that has no deadline left to pick. */}
+          {showDeadline ? (
+            <Stack
+              gap={3}
+              onLayout={(e) => {
+                sectionY.current[SCHEDULE_FIELDS.APPLY_DEADLINE] = e.nativeEvent.layout.y;
               }}
-              shootStart={earliestShootIso(form.schedule)}
-              error={fieldErrorText(SCHEDULE_FIELDS.APPLY_DEADLINE)}
-            />
-          </Stack>
+            >
+              <SectionTitle label={t('projects.logistics.applyDeadlineLabel')} required />
+              <ApplyDeadlineField
+                value={form.applyDeadline}
+                onChange={(iso) => {
+                  setRefusal(null);
+                  setForm((p) => ({ ...p, applyDeadline: iso }));
+                }}
+                shootStart={earliestShootIso(form.schedule)}
+                error={fieldErrorText(SCHEDULE_FIELDS.APPLY_DEADLINE)}
+              />
+            </Stack>
+          ) : null}
 
           {/* Location (round 2, decision 1). The row opens the LocationSheet
               right here — governorate, then city. The pin under it is the

@@ -34,6 +34,7 @@ import {
   deadlineBlockerOf,
   hasProjectLocation,
   projectSubmitBlockers,
+  scheduleBlockerOf,
   submitRefusalBlocker,
   type ProjectSubmitBlocker,
 } from '@/src/lib/project-submit-check';
@@ -169,10 +170,11 @@ function ReviewScreen() {
     if (blockers.length > 0) {
       // The deadline's line is already on screen under Dates & location;
       // bring it into view rather than toasting it (round 4, G).
-      const deadline = deadlineBlockerOf(blockers);
-      const others = blockers.filter((b) => b !== deadline);
+      // So is a first shoot day that has passed.
+      const inPlace = scheduleBlockerOf(blockers);
+      const others = blockers.filter((b) => b !== inPlace);
       if (others.length > 0) toast.showErrors(others.map((b) => t(SUBMIT_BLOCKER_COPY[b])));
-      if (deadline) revealDeadlineBlocker(deadline);
+      if (inPlace) revealDeadlineBlocker(inPlace);
       return;
     }
     setSubmitting(true);
@@ -279,7 +281,7 @@ function ReviewScreen() {
     deadlineRefusal.shootStart === project.shootStart
       ? deadlineRefusal.blocker
       : null;
-  const deadlineBlocker = deadlineBlockerOf(projectSubmitBlockers(project)) ?? refusedDeadline;
+  const deadlineBlocker = scheduleBlockerOf(projectSubmitBlockers(project)) ?? refusedDeadline;
   const deadlineText = project.applyDeadline
     ? formatProjectDate(project.applyDeadline, lang)
     : t('projects.review.noDeadline');

@@ -6,6 +6,7 @@ import {
   deleteDraftErrorKey,
   hasProjectLocation,
   projectSubmitBlockers,
+  scheduleBlockerOf,
   submitRefusalBlocker,
 } from './project-submit-check';
 
@@ -76,6 +77,34 @@ describe('projectSubmitBlockers', () => {
         NOW,
       ),
     ).toEqual([PROJECT_SUBMIT_BLOCKERS.DATES, PROJECT_SUBMIT_BLOCKERS.DEADLINE_PAST]);
+  });
+
+  it('names the shoot dates, not the deadline, when the first shoot day has passed', () => {
+    // Cairo 2027-01-12: the draft sat past its first shoot day (the 10th).
+    const later = new Date('2027-01-12T10:00:00.000Z');
+    // A deadline of today would otherwise read "after the first shoot day",
+    // and an old one "has passed" — neither can be fixed without new dates.
+    expect(projectSubmitBlockers({ ...ready, applyDeadline: '2027-01-12T00:00:00.000Z' }, later)).toEqual([
+      PROJECT_SUBMIT_BLOCKERS.DATES_PASSED,
+    ]);
+    expect(projectSubmitBlockers(ready, later)).toEqual([PROJECT_SUBMIT_BLOCKERS.DATES_PASSED]);
+    expect(projectSubmitBlockers({ ...ready, applyDeadline: null }, later)).toEqual([
+      PROJECT_SUBMIT_BLOCKERS.DATES_PASSED,
+    ]);
+    // A shoot that starts today is fine.
+    expect(projectSubmitBlockers(ready, new Date('2027-01-10T10:00:00.000Z'))).toEqual([
+      PROJECT_SUBMIT_BLOCKERS.DEADLINE_PAST,
+    ]);
+  });
+
+  it('shows the passed shoot day on the Dates & location row, like a deadline blocker', () => {
+    expect(scheduleBlockerOf([PROJECT_SUBMIT_BLOCKERS.ROLES, PROJECT_SUBMIT_BLOCKERS.DATES_PASSED])).toBe(
+      PROJECT_SUBMIT_BLOCKERS.DATES_PASSED,
+    );
+    expect(deadlineBlockerOf([PROJECT_SUBMIT_BLOCKERS.DATES_PASSED])).toBeNull();
+    expect(SUBMIT_BLOCKER_COPY[PROJECT_SUBMIT_BLOCKERS.DATES_PASSED]).toBe(
+      'projects.review.errors.datesPassed',
+    );
   });
 
   it('blocks a draft with dates and roles but no location', () => {

@@ -3,10 +3,12 @@ import {
   DEADLINE_ISSUE_COPY,
   DEADLINE_QUICK_PICKS,
   SCHEDULE_FIELDS,
+  SHOOT_DATES_PASSED_COPY,
   SHOOT_DATES_REQUIRED_COPY,
   applyDeadlineIssue,
   calendarDayToLocalDate,
   deadlineQuickPicks,
+  isDeadlineUnsettable,
   platformDayOf,
   scheduleFieldError,
   selectedQuickPick,
@@ -320,6 +322,36 @@ describe('validateScheduleForm', () => {
         applyDeadline: APPLY_DEADLINE_ISSUES.PAST,
       });
     });
+
+    it('asks for new shoot dates when the first shoot day has passed (a stale draft)', () => {
+      // Cairo today is 2027-01-10; the draft was written for the 8th.
+      expect(check(range('2027-01-08', '2027-01-12'), day('2027-01-10'))).toEqual({
+        shootDates: SHOOT_DATES_PASSED_COPY,
+        // No deadline can be on or before a day that is gone: not its fault.
+        applyDeadline: null,
+      });
+    });
+
+    it('still names a missing or past deadline beside the passed shoot day', () => {
+      expect(check(range('2027-01-08'), null)).toEqual({
+        shootDates: SHOOT_DATES_PASSED_COPY,
+        applyDeadline: APPLY_DEADLINE_ISSUES.REQUIRED,
+      });
+      expect(check(range('2027-01-08'), day('2027-01-05'))).toEqual({
+        shootDates: SHOOT_DATES_PASSED_COPY,
+        applyDeadline: APPLY_DEADLINE_ISSUES.PAST,
+      });
+    });
+
+    it('accepts a shoot that starts today, and judges separate days by the earliest', () => {
+      expect(check(range('2027-01-10'), day('2027-01-10'))).toEqual(none);
+      const days: ShootScheduleForm = {
+        ...range(null),
+        mode: 'DAYS',
+        shootDays: ['2027-01-20', '2027-01-09'],
+      };
+      expect(check(days, day('2027-01-10')).shootDates).toBe(SHOOT_DATES_PASSED_COPY);
+    });
   });
 
   describe('editing a live project (only what changed is day-checked)', () => {
@@ -373,9 +405,55 @@ describe('validateScheduleForm', () => {
       expect(check(range('2027-02-01', '2027-02-03'), day('2027-01-25'), future)).toEqual(none);
     });
 
-    it('always requires a deadline — a legacy call without one is asked for it', () => {
+    it('requires a deadline on a legacy call whose shoot is still ahead', () => {
+      const legacy: LoadedSchedule = {
+        ...loaded,
+        shootStart: day('2027-01-20'),
+        applyDeadline: null,
+      };
+      const form = range('2027-01-20', '2027-01-30');
+      expect(check(form, null, legacy).applyDeadline).toBe(APPLY_DEADLINE_ISSUES.REQUIRED);
+      expect(isDeadlineUnsettable({ schedule: form, loaded: legacy, now: WINTER_NOON })).toBe(false);
+    });
+
+    it('lets a legacy call without a deadline save once its shoot has started', () => {
+      // No deadline can be both today-or-later and on-or-before a first
+      // shoot day that is gone, and the server accepts the edit without one.
       const legacy: LoadedSchedule = { ...loaded, applyDeadline: null };
-      expect(check(loadedForm, null, legacy).applyDeadline).toBe(APPLY_DEADLINE_ISSUES.REQUIRED);
+      expect(check(loadedForm, null, legacy)).toEqual(none);
+      expect(check(range('2027-01-05', '2027-01-31'), null, legacy)).toEqual(none);
+      expect(isDeadlineUnsettable({ schedule: loadedForm, loaded: legacy, now: WINTER_NOON })).toBe(
+        true,
+      );
+    });
+
+    it('requires the deadline again once that legacy call moves its shoot start ahead', () => {
+      const legacy: LoadedSchedule = { ...loaded, applyDeadline: null };
+      const moved = range('2027-01-20', '2027-01-30');
+      expect(check(moved, null, legacy)).toEqual({
+        shootDates: null,
+        applyDeadline: APPLY_DEADLINE_ISSUES.REQUIRED,
+      });
+      expect(isDeadlineUnsettable({ schedule: moved, loaded: legacy, now: WINTER_NOON })).toBe(false);
+      expect(check(moved, day('2027-01-15'), legacy)).toEqual(none);
+    });
+
+    it('is settable whenever a deadline is on file, the wizard included', () => {
+      expect(isDeadlineUnsettable({ schedule: loadedForm, loaded, now: WINTER_NOON })).toBe(false);
+      expect(isDeadlineUnsettable({ schedule: loadedForm, loaded: null, now: WINTER_NOON })).toBe(
+        false,
+      );
+    });
+
+    it('leaves an untouched shoot start that has passed alone', () => {
+      expect(check(loadedForm, loaded.applyDeadline).shootDates).toBeNull();
+    });
+
+    it('asks for new shoot dates when the start is moved to another day that has passed', () => {
+      expect(check(range('2027-01-07', '2027-01-30'), day('2027-01-10'))).toEqual({
+        shootDates: SHOOT_DATES_PASSED_COPY,
+        applyDeadline: null,
+      });
     });
 
     it('day-checks the deadline a legacy call is given', () => {

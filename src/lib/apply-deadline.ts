@@ -42,6 +42,8 @@ export const DEADLINE_ISSUE_COPY = {
 } as const satisfies Record<ApplyDeadlineIssue, string>;
 
 export const SHOOT_DATES_REQUIRED_COPY = 'projects.logistics.errors.shootDatesRequired';
+/** A stale draft: the first shoot day went by before it was submitted. */
+export const SHOOT_DATES_PASSED_COPY = 'projects.logistics.errors.shootDatesPassed';
 
 /** The Cairo calendar day (`YYYY-MM-DD`) an ISO instant falls on, or null. */
 export function platformDayOf(iso: string | null | undefined): string | null {
@@ -55,6 +57,19 @@ interface DeadlineRuleInput {
   /** The first shoot day's instant; null when the shoot has no dates yet. */
   readonly shootStart: string | null | undefined;
   readonly now?: Date;
+}
+
+/**
+ * Has the first shoot day gone by (Cairo)? Then no deadline can pass both day
+ * rules — today or later, and on or before that day — so the shoot dates are
+ * what is wrong, not the deadline. False with no shoot start.
+ */
+export function shootStartHasPassed(
+  shootStart: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  const shootDay = platformDayOf(shootStart);
+  return shootDay !== null && shootDay < todayCalendarDay(now);
 }
 
 /** The first rule the deadline breaks — required, then past, then after the shoot. */
@@ -191,11 +206,36 @@ interface ScheduleFormInput {
 }
 
 /**
- * Both dates are required, always. The day rules run on the wizard step, and
- * on an edit only when the deadline or the shoot start actually moved — the
- * server does the same on update (SET1-CONTRACT §G "On update"), so a live
- * call whose deadline has already passed can still have its pin or its last
- * shoot day saved.
+ * A legacy live call with no deadline whose shoot has already started, and
+ * whose start is not being moved: there is no deadline left to pick, and the
+ * server accepts the edit without one (SET1-CONTRACT §G "On update"). The
+ * form hides the field and leaves `applyDeadline` out of the patch. Always
+ * false on the wizard step.
+ */
+export function isDeadlineUnsettable({
+  schedule,
+  loaded,
+  now = new Date(),
+}: Pick<ScheduleFormInput, 'schedule' | 'loaded' | 'now'>): boolean {
+  if (loaded === null || loaded.applyDeadline !== null) return false;
+  const shootStart = earliestShootIso(schedule);
+  return sameInstant(shootStart, loaded.shootStart) && shootStartHasPassed(shootStart, now);
+}
+
+/**
+ * Both dates are required. The day rules run on the wizard step, and on an
+ * edit only when the deadline or the shoot start actually moved — the server
+ * does the same on update (SET1-CONTRACT §G "On update"), so a live call
+ * whose deadline has already passed can still have its pin or its last shoot
+ * day saved.
+ *
+ * Two cases turn on a first shoot day that has gone by, when no deadline can
+ * satisfy both day rules:
+ *   - it was just entered, or sat in a stale draft: the shoot dates carry the
+ *     error and the after-shoot rule is skipped, so the deadline is not
+ *     blamed for it;
+ *   - it is a live call's untouched start and the call has no deadline
+ *     (legacy): nothing is asked for at all (`isDeadlineUnsettable`).
  */
 export function validateScheduleForm({
   schedule,
@@ -204,15 +244,22 @@ export function validateScheduleForm({
   now = new Date(),
 }: ScheduleFormInput): ScheduleFormIssues {
   const shootStart = earliestShootIso(schedule);
-  const shootDates = shootStart ? null : SHOOT_DATES_REQUIRED_COPY;
-  const issue = applyDeadlineIssue({ applyDeadline, shootStart, now });
-  if (issue === null || issue === APPLY_DEADLINE_ISSUES.REQUIRED || loaded === null) {
-    return { shootDates, applyDeadline: issue };
+  if (isDeadlineUnsettable({ schedule, loaded, now })) {
+    return { shootDates: null, applyDeadline: null };
   }
-  const moved =
-    !sameInstant(applyDeadline, loaded.applyDeadline) ||
-    !sameInstant(shootStart, loaded.shootStart);
-  return { shootDates, applyDeadline: moved ? issue : null };
+  const shootMoved = loaded === null || !sameInstant(shootStart, loaded.shootStart);
+  const shootPassed = shootMoved && shootStartHasPassed(shootStart, now);
+  const issue = applyDeadlineIssue({
+    applyDeadline,
+    shootStart: shootPassed ? null : shootStart,
+    now,
+  });
+  const deadlineMoved =
+    loaded === null || shootMoved || !sameInstant(applyDeadline, loaded.applyDeadline);
+  return {
+    shootDates: shootStart ? (shootPassed ? SHOOT_DATES_PASSED_COPY : null) : SHOOT_DATES_REQUIRED_COPY,
+    applyDeadline: deadlineMoved || issue === APPLY_DEADLINE_ISSUES.REQUIRED ? issue : null,
+  };
 }
 
 // ---------------------------------------------------------------------------

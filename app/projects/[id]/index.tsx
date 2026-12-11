@@ -42,10 +42,10 @@ import {
 } from '@/src/lib/project-client';
 import { isClosable } from '@/src/lib/project-segments';
 import {
-  deadlineBlockerOf,
   deleteDraftErrorKey,
   hasProjectLocation,
   projectSubmitBlockers,
+  scheduleBlockerOf,
 } from '@/src/lib/project-submit-check';
 import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
@@ -320,7 +320,8 @@ function ProjectDetailScreen() {
   const hasLocation = hasProjectLocation(project);
   // Round 4 (G): the deadline belongs to that step and is required too —
   // missing or invalid, "Continue" leads back there.
-  const hasDeadline = deadlineBlockerOf(projectSubmitBlockers(project)) === null;
+  // So does a first shoot day that has passed (a stale draft).
+  const hasDeadline = scheduleBlockerOf(projectSubmitBlockers(project)) === null;
   const hasLogistics = hasDates && hasLocation && hasDeadline;
   const hasRoles = project.roles.length > 0;
   const draftComplete = hasLogistics && hasRoles;

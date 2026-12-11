@@ -1,4 +1,9 @@
-import { APPLY_DEADLINE_ISSUES, applyDeadlineIssue, type ApplyDeadlineIssue } from './apply-deadline';
+import {
+  APPLY_DEADLINE_ISSUES,
+  applyDeadlineIssue,
+  shootStartHasPassed,
+  type ApplyDeadlineIssue,
+} from './apply-deadline';
 import { PROJECT_ERROR_CODES } from './project-error-codes';
 
 // =============================================================================
@@ -13,11 +18,16 @@ import { PROJECT_ERROR_CODES } from './project-error-codes';
 // be wrong — missing, past, after the shoot start (apply-deadline.ts) — and
 // each is its own blocker so Review can say which, rather than letting an
 // invalid date through to a server refusal. At most one of the three applies.
+//
+// A draft can also outlive its first shoot day. Then no deadline can pass the
+// day rules, so the shoot dates are the blocker and the deadline is not
+// judged at all — the Dates step asks for both once the dates are new.
 // =============================================================================
 
 export const PROJECT_SUBMIT_BLOCKERS = {
   LOCATION: 'location',
   DATES: 'dates',
+  DATES_PASSED: 'datesPassed',
   DEADLINE: 'deadline',
   DEADLINE_PAST: 'deadlinePast',
   DEADLINE_AFTER_SHOOT: 'deadlineAfterShoot',
@@ -31,6 +41,7 @@ export type ProjectSubmitBlocker =
 export const SUBMIT_BLOCKER_COPY = {
   [PROJECT_SUBMIT_BLOCKERS.LOCATION]: 'projects.review.errors.missingLocation',
   [PROJECT_SUBMIT_BLOCKERS.DATES]: 'projects.review.errors.missingDates',
+  [PROJECT_SUBMIT_BLOCKERS.DATES_PASSED]: 'projects.review.errors.datesPassed',
   [PROJECT_SUBMIT_BLOCKERS.DEADLINE]: 'projects.review.errors.missingDeadline',
   [PROJECT_SUBMIT_BLOCKERS.DEADLINE_PAST]: 'projects.review.errors.deadlinePast',
   [PROJECT_SUBMIT_BLOCKERS.DEADLINE_AFTER_SHOOT]: 'projects.review.errors.deadlineAfterShoot',
@@ -56,6 +67,12 @@ const DEADLINE_ISSUE_BLOCKERS = {
 
 const DEADLINE_BLOCKERS: readonly ProjectSubmitBlocker[] = Object.values(DEADLINE_ISSUE_BLOCKERS);
 
+/** Said in place on Review's Dates & location rows, never in a toast. */
+const SCHEDULE_BLOCKERS: readonly ProjectSubmitBlocker[] = [
+  PROJECT_SUBMIT_BLOCKERS.DATES_PASSED,
+  ...DEADLINE_BLOCKERS,
+];
+
 const filled = (value: string | null): boolean => (value ?? '').trim() !== '';
 
 /** Both governorate and city — a draft may have neither yet. */
@@ -71,12 +88,16 @@ export function projectSubmitBlockers(
   const blockers: ProjectSubmitBlocker[] = [];
   if (!hasProjectLocation(project)) blockers.push(PROJECT_SUBMIT_BLOCKERS.LOCATION);
   if (!filled(project.shootStart)) blockers.push(PROJECT_SUBMIT_BLOCKERS.DATES);
-  const deadline = applyDeadlineIssue({
-    applyDeadline: project.applyDeadline,
-    shootStart: project.shootStart,
-    now,
-  });
-  if (deadline) blockers.push(DEADLINE_ISSUE_BLOCKERS[deadline]);
+  if (shootStartHasPassed(project.shootStart, now)) {
+    blockers.push(PROJECT_SUBMIT_BLOCKERS.DATES_PASSED);
+  } else {
+    const deadline = applyDeadlineIssue({
+      applyDeadline: project.applyDeadline,
+      shootStart: project.shootStart,
+      now,
+    });
+    if (deadline) blockers.push(DEADLINE_ISSUE_BLOCKERS[deadline]);
+  }
   if (project.roles.length === 0) blockers.push(PROJECT_SUBMIT_BLOCKERS.ROLES);
   return blockers;
 }
@@ -86,6 +107,16 @@ export function deadlineBlockerOf(
   blockers: readonly ProjectSubmitBlocker[],
 ): ProjectSubmitBlocker | null {
   return blockers.find((blocker) => DEADLINE_BLOCKERS.includes(blocker)) ?? null;
+}
+
+/**
+ * The blocker Review shows under Dates & location: a first shoot day that
+ * has passed, or the deadline blocker. At most one applies.
+ */
+export function scheduleBlockerOf(
+  blockers: readonly ProjectSubmitBlocker[],
+): ProjectSubmitBlocker | null {
+  return blockers.find((blocker) => SCHEDULE_BLOCKERS.includes(blocker)) ?? null;
 }
 
 const REFUSAL_BLOCKERS: Readonly<Record<string, ProjectSubmitBlocker>> = {
