@@ -317,3 +317,7 @@ round 3 still isn't on TestFlight. Options:
   `push-permission-watcher.ts`, `NotificationsOffTip`), inbox + Settings row always while off, three
   moment tips 1/session with 30-day dismissal. Integrated branch after A1+C1+A3+C2: typecheck clean,
   122 suites / 1508 tests pass. G still running.
+- 2026-12-11 — **G (mobile) merged** (r4/g f2dc500, a8ebaae; clean merge). All five workstreams are on
+  `feat/production-round-4-set1`. Full checks on the integrated branch (Node 24.22): `pnpm typecheck`
+  clean; `pnpm lint` 0 errors / 218 warnings (= baseline); `pnpm test --maxWorkers=3` 123 suites /
+  1565 tests pass; `pnpm check:contrast` 90/90. Next: independent review, fixes, PR.
