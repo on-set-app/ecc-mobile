@@ -112,8 +112,35 @@ describe('verificationPage', () => {
 
   it('is the empty state with Start when nothing was submitted', () => {
     for (const audience of ['producer', 'talent'] as const) {
-      expect(verificationPage([], audience)).toEqual({ rows: [], empty: true, action: { type: 'start' } });
+      expect(verificationPage([], audience)).toEqual({
+        rows: [],
+        empty: true,
+        approvedWithoutChecks: false,
+        action: { type: 'start' },
+      });
+      expect(verificationPage([], audience, { verified: false }).empty).toBe(true);
     }
+  });
+
+  it('is approved, not empty, for a verified account with no check rows', () => {
+    // Verified before checks were recorded, or by an admin: the Me row says
+    // "Approved" (verificationSummary), and so must the page — never "Start".
+    expect(verificationPage([], 'producer', { verified: true })).toEqual({
+      rows: [],
+      empty: false,
+      approvedWithoutChecks: true,
+      action: { type: 'another' },
+    });
+    expect(verificationPage([], 'talent', { verified: true }).action).toBeNull();
+  });
+
+  it('lists the checks as they are when a verified account has rows', () => {
+    const rows = rowsOf({ status: 'REJECTED' });
+    const page = verificationPage(rows, 'producer', { verified: true });
+    expect(page.approvedWithoutChecks).toBe(false);
+    expect(page.empty).toBe(false);
+    expect(page.rows).toEqual(rows);
+    expect(page.action).toEqual(verificationPage(rows, 'producer').action);
   });
 
   it('offers a producer nothing while a check is in review', () => {

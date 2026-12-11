@@ -48,7 +48,10 @@ export type VerificationPageAction =
 
 export interface VerificationPage {
   rows: VerificationCheckRow[];
+  /** Nothing filed and not verified: the "nothing submitted yet" state. */
   empty: boolean;
+  /** The profile is verified but no check row says so: show it as approved. */
+  approvedWithoutChecks: boolean;
   action: VerificationPageAction | null;
 }
 
@@ -128,8 +131,11 @@ export function parseVerificationChecks(payload: unknown): VerificationCheckRow[
 function nextAction(
   rows: readonly VerificationCheckRow[],
   audience: VerificationAudience,
+  verified: boolean,
 ): VerificationPageAction | null {
   const latest = rows[0];
+  // Verified with no rows reads as an approval: never "Start".
+  if (!latest && verified) return audience === 'producer' ? { type: 'another' } : null;
   if (!latest) return { type: 'start' };
   // One request in review blocks a second (VERIFICATION_PENDING_EXISTS). A
   // talent can still reopen the identity flow: that screen asks the provider
@@ -144,12 +150,25 @@ function nextAction(
   return null;
 }
 
-/** `rows` must come from parseVerificationChecks (newest first). */
+/**
+ * `rows` must come from parseVerificationChecks (newest first). `verified` is
+ * the profile's own flag, the same one verificationSummary takes: an account
+ * verified with no check on record (before checks were kept, or by an admin)
+ * is shown as approved rather than as "nothing submitted yet".
+ */
 export function verificationPage(
   rows: readonly VerificationCheckRow[],
   audience: VerificationAudience,
+  options: { verified?: boolean } = {},
 ): VerificationPage {
-  return { rows: [...rows], empty: rows.length === 0, action: nextAction(rows, audience) };
+  const noRows = rows.length === 0;
+  const verified = options.verified === true;
+  return {
+    rows: [...rows],
+    empty: noRows && !verified,
+    approvedWithoutChecks: noRows && verified,
+    action: nextAction(rows, audience, verified),
+  };
 }
 
 /**

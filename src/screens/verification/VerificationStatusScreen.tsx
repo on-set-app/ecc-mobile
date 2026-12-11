@@ -11,6 +11,7 @@ import { space } from '@/src/design/tokens';
 import { verificationStateMeta } from '@/src/design/verification-state';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { formatDayYear } from '@/src/lib/date-format';
+import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
   parseVerificationChecks,
   verificationPage,
@@ -46,7 +47,21 @@ const ARTWORK = { producer: 'production-papers', talent: 'crew-pass' } as const;
 type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; rows: VerificationCheckRow[] };
+  | { status: 'ready'; rows: VerificationCheckRow[]; verified: boolean };
+
+/**
+ * The producer profile's own `verified` flag — what the Me row reads, so the
+ * two agree when a verified account has no check on record. Best-effort: a
+ * failed read falls back to what the checks say.
+ */
+async function readVerifiedFlag(audience: VerificationAudience): Promise<boolean> {
+  if (audience !== 'producer') return false;
+  try {
+    return (await getOwnProducerProfile()).verified;
+  } catch {
+    return false;
+  }
+}
 
 export function VerificationStatusScreen({ audience }: { audience: VerificationAudience }) {
   const { t, i18n } = useTranslation();
@@ -60,9 +75,12 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
 
   const reload = useCallback(async () => {
     try {
-      const rows = parseVerificationChecks(await listOwnVerifications());
+      const [checks, verified] = await Promise.all([
+        listOwnVerifications(),
+        readVerifiedFlag(audience),
+      ]);
       hasLoadedRef.current = true;
-      setLoad({ status: 'ready', rows });
+      setLoad({ status: 'ready', rows: parseVerificationChecks(checks), verified });
     } catch (err) {
       // A failed refresh keeps the list that is already on screen.
       if (!hasLoadedRef.current) {
@@ -72,7 +90,7 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
         });
       }
     }
-  }, [t]);
+  }, [audience, t]);
 
   // Refetch on every focus: coming back from the form shows the new check.
   useFocusEffect(
@@ -143,7 +161,13 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
             />
           }
         >
-          <StatusBody audience={audience} rows={load.rows} lang={lang} onAction={onAction} />
+          <StatusBody
+            audience={audience}
+            rows={load.rows}
+            verified={load.verified}
+            lang={lang}
+            onAction={onAction}
+          />
         </ScrollView>
       )}
     </View>
@@ -153,16 +177,18 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
 function StatusBody({
   audience,
   rows,
+  verified,
   lang,
   onAction,
 }: {
   audience: VerificationAudience;
   rows: VerificationCheckRow[];
+  verified: boolean;
   lang: 'en' | 'ar';
   onAction: (action: VerificationPageAction) => void;
 }) {
   const { t } = useTranslation();
-  const page = verificationPage(rows, audience);
+  const page = verificationPage(rows, audience, { verified });
   const action = page.action;
   const actionButton = action ? (
     <Button
@@ -187,6 +213,28 @@ function StatusBody({
             </Text>
           </Stack>
         </WithPageIllustration>
+        {actionButton}
+      </>
+    );
+  }
+
+  // Verified with no check on record: the approval itself is the one row.
+  if (page.approvedWithoutChecks) {
+    const approved = t(verificationStateMeta('approved').labelKey);
+    return (
+      <>
+        <WithPageIllustration kind={ARTWORK[audience]}>
+          <Text variant="title3" accessibilityRole="header">
+            {approved}
+          </Text>
+        </WithPageIllustration>
+        <ListGroup>
+          <ListRow
+            title={t('verification.status.title')}
+            subtitle={approved}
+            leading={<VerificationStateIcon state="approved" />}
+          />
+        </ListGroup>
         {actionButton}
       </>
     );
