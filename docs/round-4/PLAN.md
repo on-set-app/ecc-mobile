@@ -330,3 +330,11 @@ round 3 still isn't on TestFlight. Options:
 - 2026-12-11 — **Mobile PR opened:** https://github.com/on-set-app/ecc-mobile/pull/18
   (`feat/production-round-4-set1` → `main`, not merged). Worktrees and `r4/*` sub-branches removed.
   Waiting on the owner's review/merge and the on-device pass.
+- 2026-12-11 — Backend session (ecc-backend PR #15) flagged two mobile points; both confirmed in the
+  mobile code and fixed (39e8b81, c60c9f4): role cards judged the deadline by instant and showed
+  "expired" on the deadline day itself (now Cairo-day based, new "Closes today" line); the instant
+  `applyDeadline <= shootStart` and 24h-past refines on `applyDeadline` are dropped from the hand-ported
+  project schemas (the Cairo-day rules in `apply-deadline.ts` cover them). Checks: typecheck clean, lint
+  0 errors / 218 warnings, 123 suites / 1593 tests. The backend also says §G codes are **409** by owner
+  decision; the mobile contract copy is not edited yet (awaiting the owner's word). Owner asked (via
+  another chat, with Allow) to merge PR #18 once CI passes and to start TestFlight if possible.
