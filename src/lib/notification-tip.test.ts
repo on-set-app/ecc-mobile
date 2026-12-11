@@ -13,6 +13,7 @@ import {
   decideNotificationTip,
   parseTipDismissals,
   primerHadItsChance,
+  shouldClaimTipSession,
   triggerTipMoment,
   type TipDecisionInput,
   type TipPlacement,
@@ -174,6 +175,21 @@ describe('decideNotificationTip — moment tips', () => {
     expect(decide({ placement: TipPlacements.ProjectSubmitted, session }).show).toBe(false);
     const sent = triggerTipMoment(session, TipPlacements.ApplicationSent);
     expect(decide({ placement: TipPlacements.ApplicationSent, session: sent }).show).toBe(false);
+  });
+
+  test('only a moment tip that is showing on the focused screen takes the slot', () => {
+    const shown = decide({ placement: TipPlacements.Messages });
+    expect(shown.show).toBe(true);
+    const claims = (focused: boolean, placement: TipPlacement = TipPlacements.Messages, decision = shown) =>
+      shouldClaimTipSession({ decision, placement, focused });
+    expect(claims(true)).toBe(true);
+    // Tab screens stay mounted: a tab the user is not looking at must not
+    // use up the session's one moment tip.
+    expect(claims(false)).toBe(false);
+    expect(claims(true, TipPlacements.Messages, { show: false })).toBe(false);
+    // The always-on placements never take it.
+    expect(claims(true, TipPlacements.Inbox)).toBe(false);
+    expect(claims(true, TipPlacements.Settings)).toBe(false);
   });
 
   test('the first claim wins; a later claim changes nothing', () => {

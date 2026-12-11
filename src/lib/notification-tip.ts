@@ -162,6 +162,19 @@ export function decideNotificationTip(input: TipDecisionInput): TipDecision {
   return { show: true, action, button: tipButtonFor(action) };
 }
 
+/**
+ * Should this screen take the session's one moment-tip slot now? Only for a
+ * moment tip that is showing on the screen the user is looking at: tab
+ * screens stay mounted, and one that was never seen must not use the slot up.
+ */
+export function shouldClaimTipSession(input: {
+  decision: TipDecision;
+  placement: TipPlacement;
+  focused: boolean;
+}): boolean {
+  return input.focused && input.decision.show && isMomentTipPlacement(input.placement);
+}
+
 /** A shown moment tip takes the session's one slot; the first claim wins. */
 export function claimTipSession(session: TipSession, placement: TipPlacement): TipSession {
   if (!isMomentTipPlacement(placement) || session.claimedBy !== null) return session;

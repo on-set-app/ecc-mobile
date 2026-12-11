@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, Platform } from 'react-native';
@@ -12,6 +12,7 @@ import {
   createTipDismissalStore,
   createTipSessionStore,
   decideNotificationTip,
+  shouldClaimTipSession,
   type TipDecision,
   type TipDismissals,
   type TipPlacement,
@@ -57,6 +58,7 @@ export function useNotificationsOffTip(placement: TipPlacement): NotificationsOf
   const router = useRouter();
   const toast = useToast();
   const permission = usePushPermission();
+  const focused = useIsFocused();
   const session = useSyncExternalStore(tipSession.subscribe, tipSession.getSnapshot, tipSession.getSnapshot);
   // Read together on focus; `now` is that moment's clock, which is exact
   // enough for a 30-day window and keeps the render pure.
@@ -90,12 +92,13 @@ export function useNotificationsOffTip(placement: TipPlacement): NotificationsOf
       })
     : HIDDEN;
 
-  // A moment tip that is showing takes the session's one slot (a no-op for
-  // the always-on placements and once the slot is taken).
-  const showing = decision.show;
+  // A moment tip that is showing on the focused screen takes the session's
+  // one slot (a no-op once the slot is taken). A tab that is mounted but not
+  // in front must not: its tip was never seen.
+  const claims = shouldClaimTipSession({ decision, placement, focused });
   useEffect(() => {
-    if (showing) tipSession.claim(placement);
-  }, [showing, placement]);
+    if (claims) tipSession.claim(placement);
+  }, [claims, placement]);
 
   const action = decision.show ? decision.action : null;
 
@@ -108,7 +111,8 @@ export function useNotificationsOffTip(placement: TipPlacement): NotificationsOf
       return;
     }
     if (action === TipActions.OpenSettings) {
-      void Linking.openSettings();
+      // Nothing to do if the OS will not open it; the tip stays put.
+      void Linking.openSettings().catch(() => undefined);
       return;
     }
     setBusy(true);
