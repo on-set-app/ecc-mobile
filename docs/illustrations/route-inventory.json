@@ -382,13 +382,13 @@
       "sourceLines": 164
     },
     {
-      "source": "app/verify-identity.tsx",
+      "source": "app/verify-identity/start.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
       "sourceLines": 98
     },
     {
-      "source": "app/verify-producer.tsx",
+      "source": "app/verify-producer/submit.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
       "sourceLines": 279

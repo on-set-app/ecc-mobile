@@ -22,6 +22,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
+import { bellRowRoute } from '@/src/lib/notice-route';
 import { calendarDaysAgo } from '@/src/lib/chat-time';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
@@ -117,8 +118,9 @@ function NotificationsScreen() {
       }
     }
     // Deep-link
-    if (n.actionRoute) {
-      router.push(n.actionRoute as never);
+    const route = bellRowRoute(n);
+    if (route !== null) {
+      router.push(route as never);
     }
   };
 

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -32,6 +32,7 @@ import {
   VERIFICATION_ERROR_CODES,
   VerificationDocTooLargeError,
 } from '@/src/lib/verification-client';
+import { VERIFY_PRODUCER_ROUTE, VERIFY_SUBMIT_KIND_PARAM } from '@/src/lib/verification-routes';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { DocumentCapture } from '@/src/screens/verification/DocumentCapture';
@@ -53,8 +54,10 @@ import {
 //   - PORTFOLIO_URL     — IMDb credit, company site, Behance, etc.
 //   - REFERENCE         — public LinkedIn-of-existing-producer / vouch link
 //
-// On success, navigate back to /(tabs); the producer home re-fetches its
-// verification list on focus and shows a "Verification in review" row.
+// Round 4 (A3): this form sits BEHIND the status page (/verify-producer).
+// Start / Resubmit there open it; Resubmit passes `?kind=` to preselect the
+// kind that was rejected. On success, or Cancel, it goes back to the status
+// page, which re-fetches on focus and shows the new check "In review".
 //
 // ON-SET 2 (P-13): presented as a modal — Cancel leading in the native
 // header; Submit stays the one big button at the end of the form because it
@@ -63,13 +66,22 @@ import {
 
 const NOTE_MAX = 500;
 
+/** The `?kind=` param, when it names a kind a producer may file. */
+function producerKindParam(value: string | string[] | undefined): VerificationKind | null {
+  const kind = Array.isArray(value) ? value[0] : value;
+  return VERIFICATION_PRODUCER_KINDS.find((k) => k === kind) ?? null;
+}
+
 function VerifyProducerScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
 
-  const [kind, setKind] = useState<VerificationKind | null>(null);
+  const params = useLocalSearchParams<Record<typeof VERIFY_SUBMIT_KIND_PARAM, string>>();
+  const [kind, setKind] = useState<VerificationKind | null>(() =>
+    producerKindParam(params[VERIFY_SUBMIT_KIND_PARAM]),
+  );
   const [documentUrl, setDocumentUrl] = useState('');
   const [documentUri, setDocumentUri] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -130,7 +142,7 @@ function VerifyProducerScreen() {
           defaultValue: 'Verification submitted. We will review it shortly.',
         }),
       );
-      safeBack(router, '/(tabs)');
+      safeBack(router, VERIFY_PRODUCER_ROUTE);
     } catch (err) {
       if (err instanceof VerificationDocTooLargeError) {
         toast.showError(t('verifyIdentity.errors.tooLarge'));
@@ -154,7 +166,7 @@ function VerifyProducerScreen() {
       {/* Cancel (not back) — abandons the verification form. */}
       <SheetHeader
         title={t('verifyProducer.headerTitle')}
-        leftAction={{ label: t('common.cancel'), onPress: () => safeBack(router, '/(tabs)') }}
+        leftAction={{ label: t('common.cancel'), onPress: () => safeBack(router, VERIFY_PRODUCER_ROUTE) }}
       />
 
       {pending === 'checking' ? (

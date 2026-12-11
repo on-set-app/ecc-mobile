@@ -10,6 +10,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { identityVerificationStatusKey, watchIdentityVerification } from '@/src/lib/verification-status';
 import { loadLatestIdentityVerification } from '@/src/lib/verification-client';
+import { VERIFY_IDENTITY_START_ROUTE } from '@/src/lib/verification-routes';
 import type { VerificationView } from '@/src/shared/dto/verification';
 import { clearFunnel } from '@/src/store/funnel';
 
@@ -103,7 +104,7 @@ export function VerifyChecklistStep({ onDone }: { onDone: () => void }) {
             leading={checking ? <ActivityIndicator color={theme.text.secondary} /> : <StatusMark done={idApproved} />}
             title={t('wizard.verifyChecklist.id')}
             subtitle={idSubtitle}
-            onPress={() => router.push('/verify-identity')}
+            onPress={() => router.push(VERIFY_IDENTITY_START_ROUTE as never)}
             accessibilityHint={idApproved ? undefined : t('wizard.verifyChecklist.start')}
           />
         </ListGroup>
