@@ -21,6 +21,7 @@ import { StateIllustration } from '@/src/design/illustrations/StateIllustration'
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
 import { calendarDaysAgo } from '@/src/lib/chat-time';
 import { withAuthRoute } from '@/src/lib/route-guard';
@@ -111,6 +112,7 @@ function NotificationsScreen() {
       });
       try {
         await markNotificationAsRead(n.id);
+        void syncAppBadge();
       } catch {
         // Re-fetch to recover canonical state. Don't toast — too noisy.
         void refresh();
@@ -126,6 +128,7 @@ function NotificationsScreen() {
     if (load.status !== 'ready' || load.unreadCount === 0) return;
     try {
       await markAllNotificationsAsRead();
+      void syncAppBadge();
       // Optimistic full flip
       const stamped = new Date().toISOString();
       setLoad({

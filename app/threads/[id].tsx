@@ -48,6 +48,7 @@ import {
 } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
+import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
 import {
   dayBucket,
@@ -243,7 +244,7 @@ function ThreadDetailScreen() {
       // own-send) animates in.
       initialIdsRef.current = new Set(msgs.items.map((m) => m.id));
       // Mark caller's side read on entry (best-effort; ignore errors)
-      void markThreadRead(id).catch(() => undefined);
+      void markThreadRead(id).then(syncAppBadge, () => undefined);
     } catch (err) {
       const message =
         apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadThread', audience: errorAudience });
@@ -271,7 +272,7 @@ function ThreadDetailScreen() {
       if (fresh.length > 0) {
         setMessages((prev) => [...fresh, ...prev]);
         // Also re-mark read since the user is actively viewing
-        void markThreadRead(id).catch(() => undefined);
+        void markThreadRead(id).then(syncAppBadge, () => undefined);
         // A booking lifecycle narration means the thread's embedded
         // booking changed (issued / accepted / declined / …). Refetch the
         // thread so the interactive offer card appears or updates live —
