@@ -14,10 +14,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { Button, Stack, Text, useToast } from '@/src/design/components';
+import { Button, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme, type Theme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
+import {
+  ACCOUNT_EXISTS_CHOICES,
+  accountExistsCopy,
+  accountExistsFromError,
+  draftPlanAfterAccountExists,
+  signInRetryFailure,
+  signInRetryInput,
+  type AccountExistsState,
+} from '@/src/lib/account-exists';
 import {
   AUTH_ERROR_CODES,
   authErrorCopyKey,
@@ -30,9 +39,10 @@ import { shouldKeepFunnelAfterVerify } from '@/src/lib/funnel-retention';
 import { safeBack } from '@/src/lib/safe-back';
 import { enterSignedIn } from '@/src/lib/sign-out';
 import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
-import type { OtpVerifyInput } from '@/src/shared/dto/auth';
+import type { OtpVerifyInput, TokenPair } from '@/src/shared/dto/auth';
 import { Roles } from '@/src/shared/enums';
 import { clearFunnel, getFunnel } from '@/src/store/funnel';
+import { clearPrelaunchRole } from '@/src/store/prelaunchRole';
 import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
 import { markRoleConfirmed, setSession } from '@/src/store/session';
 
@@ -55,6 +65,13 @@ import { markRoleConfirmed, setSession } from '@/src/store/session';
 // of creating an account silently. A `code` param (that continuation) is
 // submitted on arrival. Signup mode carries the funnel's fullName + versioned
 // consent so the account and its consent rows are created in one write.
+//
+// ACCOUNT_EXISTS (round 4, A1) — a correct code with a signup block for an
+// address that already has a finished account: the server keeps the code
+// valid and changes nothing. A sheet says so and offers "Sign in" (the same
+// code again, no signup block, sign-up draft discarded) or "Use another
+// email" (back to email entry, draft kept). src/lib/account-exists.ts holds
+// the state logic.
 // =============================================================================
 
 const CODE_LENGTH = 6;
@@ -90,6 +107,9 @@ export default function VerifyScreen() {
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
   const inputRef = useRef<TextInputInstance>(null);
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
+  // A failed "Sign in" from the ACCOUNT_EXISTS sheet, shown under the boxes.
+  const [signInError, setSignInError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -130,12 +150,13 @@ export default function VerifyScreen() {
     };
   }
 
-  async function onSubmit(value: string) {
-    if (submitting || !email) return;
-    setSubmitting(true);
-    try {
-      const input = await buildVerifyInput(value);
-      const pair = await verifyOtp(input);
+  // Session + funnel + role card + route, shared by an ordinary verify and
+  // the ACCOUNT_EXISTS "Sign in" (`existingAccount`), which is a plain login
+  // whatever mode the screen was opened in.
+  async function completeSignIn(pair: TokenPair, existingAccount: boolean) {
+      const draft = existingAccount
+        ? draftPlanAfterAccountExists(ACCOUNT_EXISTS_CHOICES.SignIn)
+        : null;
       await setSession(pair);
 
       // Q2.4 (P-12, T-31): a signup attempt against an already-registered
@@ -145,7 +166,7 @@ export default function VerifyScreen() {
       // that happened; tell the user plainly and continue as a login.
       // `undefined` (any other endpoint, or an older server) is treated as
       // unknown — never assumed true or false.
-      if (mode === 'signup' && pair.isNewAccount === false) {
+      if (!existingAccount && mode === 'signup' && pair.isNewAccount === false) {
         toast.showInfo(t('auth.verify.alreadyRegistered'), {
           id: 'otp-existing-account',
         });
@@ -156,6 +177,7 @@ export default function VerifyScreen() {
       // never resurfaces on the next signup from this device.
       const funnel = await getFunnel();
       if (
+        draft?.clearFunnel ||
         !shouldKeepFunnelAfterVerify({
           mode,
           isNewAccount: pair.isNewAccount,
@@ -163,6 +185,14 @@ export default function VerifyScreen() {
         })
       ) {
         await clearFunnel();
+      }
+      // The role card picked on Welcome belonged to the abandoned sign-up.
+      if (draft?.clearPrelaunchRole) {
+        try {
+          await clearPrelaunchRole();
+        } catch {
+          /* best-effort — it is never applied below either */
+        }
       }
 
       // Auto-confirm role if the user picked one on the welcome screen. This
@@ -181,7 +211,7 @@ export default function VerifyScreen() {
       // Phase 3: accountType always rides along — the welcome screen only
       // offers Adult (TALENT) and Agent (PRODUCER); KID_TALENT is
       // unreachable until the Phase 10 guardian flow.
-      if (prelaunchRole && !pair.user.roleConfirmed) {
+      if (prelaunchRole && !pair.user.roleConfirmed && (draft?.applyPrelaunchRole ?? true)) {
         try {
           await setRoleApi({
             role: prelaunchRole,
@@ -195,10 +225,70 @@ export default function VerifyScreen() {
       }
 
       enterSignedIn(navigation, router);
+  }
+
+  function showAccountExists(state: AccountExistsState, value: string) {
+    const copy = accountExistsCopy(state);
+    // No cancel row: the contract gives the sheet two actions. A scrim tap
+    // leaves the code in the boxes, and Confirm brings the sheet back.
+    confirmSheet.show({
+      title: t(copy.titleKey),
+      message: copy.messageKey ? t(copy.messageKey) : undefined,
+      actions: [
+        {
+          label: t('auth.accountExists.signIn'),
+          variant: 'primary',
+          onPress: () => void onSignInExisting(value),
+        },
+        {
+          label: t('auth.accountExists.useAnotherEmail'),
+          variant: 'secondary',
+          // Back to email entry; the sign-up draft stays for the next try.
+          onPress: () => safeBack(router, backTarget as never),
+        },
+      ],
+    });
+  }
+
+  // "Sign in" on the sheet: the same, still-valid code as a plain login.
+  async function onSignInExisting(value: string) {
+    if (submitting || !email) return;
+    setSubmitting(true);
+    setSignInError(null);
+    try {
+      const pair = await verifyOtp(signInRetryInput(email, value));
+      await completeSignIn(pair, true);
+    } catch (err) {
+      const failure = signInRetryFailure(err);
+      setSignInError(t(failure.errorKey));
+      if (failure.clearCode) {
+        setCode('');
+        inputRef.current?.focus();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function onSubmit(value: string) {
+    if (submitting || !email) return;
+    setSubmitting(true);
+    setSignInError(null);
+    try {
+      const input = await buildVerifyInput(value);
+      const pair = await verifyOtp(input);
+      await completeSignIn(pair, false);
     } catch (err) {
       // Right code, no account: collect name + consent, keep the code.
       if (isAuthError(err, AUTH_ERROR_CODES.SignupRequired)) {
         router.replace({ pathname: '/auth/signup', params: { email, code: value } });
+        return;
+      }
+      // Right code, but the address already has an account: ask, and keep
+      // the code (the server did not consume it) for "Sign in".
+      const existing = accountExistsFromError(err);
+      if (existing) {
+        showAccountExists(existing, value);
         return;
       }
       toast.showError(t(authErrorCopyKey(err)), { id: 'otp-verify' });
@@ -297,6 +387,12 @@ export default function VerifyScreen() {
                 ))}
               </View>
             </Pressable>
+
+            {signInError ? (
+              <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
+                {signInError}
+              </Text>
+            ) : null}
 
             <View
               style={{

@@ -222,6 +222,13 @@
       "paste": "Paste code",
       "checkSpam": "Can't find the email? Check your spam or junk folder."
     },
+    "accountExists": {
+      "title": "This email already has an account",
+      "talent": "It's a talent account.",
+      "producer": "It's a producer account.",
+      "signIn": "Sign in",
+      "useAnotherEmail": "Use another email"
+    },
     "errors": {
       "generic": "Something went wrong. Try again.",
       "tooMany": "Too many requests. Wait a bit.",
