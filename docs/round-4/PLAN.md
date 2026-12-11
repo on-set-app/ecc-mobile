@@ -327,3 +327,6 @@ round 3 still isn't on TestFlight. Options:
   check rows shows as approved; small nits. Final checks: `pnpm typecheck` clean; `pnpm lint` 0 errors /
   218 warnings; `pnpm test --maxWorkers=3` 123 suites / 1578 tests pass; `pnpm check:contrast` 90/90.
   Not run: anything on a device/simulator, anything against the real backend. Next: PR to `main`.
+- 2026-12-11 — **Mobile PR opened:** https://github.com/on-set-app/ecc-mobile/pull/18
+  (`feat/production-round-4-set1` → `main`, not merged). Worktrees and `r4/*` sub-branches removed.
+  Waiting on the owner's review/merge and the on-device pass.
