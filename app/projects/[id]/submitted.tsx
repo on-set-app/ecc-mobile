@@ -8,7 +8,9 @@ import { Button, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { TipPlacements } from '@/src/lib/notification-tip';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 
 // =============================================================================
 // Submitted (production round 1, decision 9) — the end of the wizard.
@@ -84,6 +86,8 @@ function SubmittedScreen() {
           gap={2}
           style={{ paddingHorizontal: space[4], paddingBottom: space[3], paddingTop: space[3] }}
         >
+          {/* C2: applicants arrive as notifications; say so if they're off. */}
+          <NotificationsOffTip placement={TipPlacements.ProjectSubmitted} style={{ marginBottom: space[2] }} />
           {/* Pilot R-10: the project is the next place worth going; the list
               is the quiet way out. */}
           <Button

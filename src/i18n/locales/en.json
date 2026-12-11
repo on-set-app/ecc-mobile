@@ -792,6 +792,29 @@
     "notNow": "Not now",
     "turnedOn": "Notifications on. You can change this in Settings."
   },
+  "notifTip": {
+    "turnOn": "Turn on notifications",
+    "openSettings": "Open Settings",
+    "notNow": "Not now",
+    "notNowHint": "Hides this tip for 30 days",
+    "offBody": "Notifications are off on this device.",
+    "inbox": {
+      "title": "Notifications are off",
+      "body": "Turn them on so replies, offers and messages reach you as they happen."
+    },
+    "applicationSent": {
+      "title": "Get told the moment the producer replies"
+    },
+    "projectSubmitted": {
+      "title": "Know when talent apply"
+    },
+    "messages": {
+      "title": "Know when a new message arrives"
+    },
+    "settingsRow": "Notifications on this device",
+    "statusOn": "On",
+    "statusOff": "Off"
+  },
   "producerWizard": {
     "steps": {
       "label": "Profile steps",

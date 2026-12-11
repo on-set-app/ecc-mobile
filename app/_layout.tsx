@@ -36,6 +36,7 @@ import { isPrimerMoment } from '@/src/lib/notification-primer';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
+import { useWatchPushPermission } from '@/src/lib/use-push-permission';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
 import { hydrateSession, useSession } from '@/src/store/session';
@@ -172,6 +173,9 @@ function RootLayoutInner() {
   usePushTapHandler(router);
   // App-icon badge (C1): synced on start and on foreground, cleared on sign-out.
   useAppBadgeSync(session.status);
+  // C2: re-check the OS permission on every return to the foreground, and
+  // register the device the moment notifications are switched on.
+  useWatchPushPermission(session.status === 'signed-in');
 
   const ready = sessionReady && fontsLoaded;
 

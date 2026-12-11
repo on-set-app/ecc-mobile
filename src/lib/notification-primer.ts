@@ -21,6 +21,9 @@
 /** Storage key for the primer's show count and last-shown time. */
 export const PUSH_PRIMER_STORAGE_KEY = 'ecc.pushPrimer.v1';
 
+/** The explainer screen (app/notification-primer.tsx). */
+export const NOTIFICATION_PRIMER_ROUTE = '/notification-primer';
+
 /** A-16 AC: "Appears at most twice per install." */
 export const PRIMER_MAX_SHOWS = 2;
 

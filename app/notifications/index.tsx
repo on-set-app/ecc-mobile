@@ -27,6 +27,8 @@ import { bellRowRoute } from '@/src/lib/notice-route';
 import { calendarDaysAgo } from '@/src/lib/chat-time';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
+import { TipPlacements } from '@/src/lib/notification-tip';
+import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 import {
   listNotifications,
   markAllNotificationsAsRead,
@@ -211,6 +213,8 @@ function NotificationsScreen() {
             />
           }
         >
+          {/* C2: while notifications are off, say so above the feed. */}
+          <NotificationsOffTip placement={TipPlacements.Inbox} style={{ marginBottom: space[4] }} />
           {load.items.length === 0 ? (
             <View
               style={{

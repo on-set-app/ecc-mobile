@@ -33,6 +33,8 @@ import {
 import { useSession } from '@/src/store/session';
 import { isolate } from '@/src/lib/bidi';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
+import { TipPlacements } from '@/src/lib/notification-tip';
+import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 import { VerifiedMark } from '@/src/screens/search/RoleCard';
 
 // =============================================================================
@@ -272,6 +274,8 @@ export default function MessagesTab() {
           }),
         }))}
       />
+      {/* C2: a "moment" tip while notifications are off. */}
+      <NotificationsOffTip placement={TipPlacements.Messages} />
     </View>
   );
 
