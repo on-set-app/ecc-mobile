@@ -32,7 +32,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
-import { isPrimerMoment } from '@/src/lib/notification-primer';
+import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
@@ -166,7 +166,7 @@ function RootLayoutInner() {
         void ensurePushRegistration();
       }
       if (action === 'show-primer') {
-        router.push('/notification-primer' as never);
+        router.push(NOTIFICATION_PRIMER_ROUTE as never);
       }
     })();
   }, [session.status, atHome, router]);

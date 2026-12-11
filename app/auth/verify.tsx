@@ -154,77 +154,77 @@ export default function VerifyScreen() {
   // the ACCOUNT_EXISTS "Sign in" (`existingAccount`), which is a plain login
   // whatever mode the screen was opened in.
   async function completeSignIn(pair: TokenPair, existingAccount: boolean) {
-      const draft = existingAccount
-        ? draftPlanAfterAccountExists(ACCOUNT_EXISTS_CHOICES.SignIn)
-        : null;
-      await setSession(pair);
+    const draft = existingAccount
+      ? draftPlanAfterAccountExists(ACCOUNT_EXISTS_CHOICES.SignIn)
+      : null;
+    await setSession(pair);
 
-      // Q2.4 (P-12, T-31): a signup attempt against an already-registered
-      // address upserts into the EXISTING account rather than creating a new
-      // one — the typed name, chosen role card and consent are silently
-      // ignored server-side. `isNewAccount === false` is the only signal
-      // that happened; tell the user plainly and continue as a login.
-      // `undefined` (any other endpoint, or an older server) is treated as
-      // unknown — never assumed true or false.
-      if (!existingAccount && mode === 'signup' && pair.isNewAccount === false) {
-        toast.showInfo(t('auth.verify.alreadyRegistered'), {
-          id: 'otp-existing-account',
+    // Q2.4 (P-12, T-31): a signup attempt against an already-registered
+    // address upserts into the EXISTING account rather than creating a new
+    // one — the typed name, chosen role card and consent are silently
+    // ignored server-side. `isNewAccount === false` is the only signal
+    // that happened; tell the user plainly and continue as a login.
+    // `undefined` (any other endpoint, or an older server) is treated as
+    // unknown — never assumed true or false.
+    if (!existingAccount && mode === 'signup' && pair.isNewAccount === false) {
+      toast.showInfo(t('auth.verify.alreadyRegistered'), {
+        id: 'otp-existing-account',
+      });
+    }
+    // A new talent's funnel (categories, skills, stage name) is still
+    // needed by the onboarding wizard, which clears it once the profile
+    // is saved. Every other outcome clears it now, so a stale funnel
+    // never resurfaces on the next signup from this device.
+    const funnel = await getFunnel();
+    if (
+      draft?.clearFunnel ||
+      !shouldKeepFunnelAfterVerify({
+        mode,
+        isNewAccount: pair.isNewAccount,
+        acct: funnel.acct,
+      })
+    ) {
+      await clearFunnel();
+    }
+    // The role card picked on Welcome belonged to the abandoned sign-up.
+    if (draft?.clearPrelaunchRole) {
+      try {
+        await clearPrelaunchRole();
+      } catch {
+        /* best-effort — it is never applied below either */
+      }
+    }
+
+    // Auto-confirm role if the user picked one on the welcome screen. This
+    // skips the redundant /role screen for the common path. If setRole
+    // fails for any reason, app/index.tsx will redirect to /role for a
+    // manual retry — non-fatal here.
+    //
+    // Critical: after setRoleApi succeeds, the JWT in local storage is
+    // STILL the pre-setRole one (no new JWT is issued by the API). If we
+    // skip markRoleConfirmed, app/index.tsx reads pair.user.roleConfirmed
+    // = false and bounces to /role, AND probeProfile short-circuits to
+    // 'missing', so a returning user with an existing profile gets pushed
+    // through onboarding again — which then 409s on submit. The
+    // markRoleConfirmed helper updates the local pair + re-probes profile.
+    //
+    // Phase 3: accountType always rides along — the welcome screen only
+    // offers Adult (TALENT) and Agent (PRODUCER); KID_TALENT is
+    // unreachable until the Phase 10 guardian flow.
+    if (prelaunchRole && !pair.user.roleConfirmed && (draft?.applyPrelaunchRole ?? true)) {
+      try {
+        await setRoleApi({
+          role: prelaunchRole,
+          accountType:
+            prelaunchRole === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
         });
+        markRoleConfirmed(prelaunchRole);
+      } catch {
+        /* swallow — user will land on /role to retry */
       }
-      // A new talent's funnel (categories, skills, stage name) is still
-      // needed by the onboarding wizard, which clears it once the profile
-      // is saved. Every other outcome clears it now, so a stale funnel
-      // never resurfaces on the next signup from this device.
-      const funnel = await getFunnel();
-      if (
-        draft?.clearFunnel ||
-        !shouldKeepFunnelAfterVerify({
-          mode,
-          isNewAccount: pair.isNewAccount,
-          acct: funnel.acct,
-        })
-      ) {
-        await clearFunnel();
-      }
-      // The role card picked on Welcome belonged to the abandoned sign-up.
-      if (draft?.clearPrelaunchRole) {
-        try {
-          await clearPrelaunchRole();
-        } catch {
-          /* best-effort — it is never applied below either */
-        }
-      }
+    }
 
-      // Auto-confirm role if the user picked one on the welcome screen. This
-      // skips the redundant /role screen for the common path. If setRole
-      // fails for any reason, app/index.tsx will redirect to /role for a
-      // manual retry — non-fatal here.
-      //
-      // Critical: after setRoleApi succeeds, the JWT in local storage is
-      // STILL the pre-setRole one (no new JWT is issued by the API). If we
-      // skip markRoleConfirmed, app/index.tsx reads pair.user.roleConfirmed
-      // = false and bounces to /role, AND probeProfile short-circuits to
-      // 'missing', so a returning user with an existing profile gets pushed
-      // through onboarding again — which then 409s on submit. The
-      // markRoleConfirmed helper updates the local pair + re-probes profile.
-      //
-      // Phase 3: accountType always rides along — the welcome screen only
-      // offers Adult (TALENT) and Agent (PRODUCER); KID_TALENT is
-      // unreachable until the Phase 10 guardian flow.
-      if (prelaunchRole && !pair.user.roleConfirmed && (draft?.applyPrelaunchRole ?? true)) {
-        try {
-          await setRoleApi({
-            role: prelaunchRole,
-            accountType:
-              prelaunchRole === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
-          });
-          markRoleConfirmed(prelaunchRole);
-        } catch {
-          /* swallow — user will land on /role to retry */
-        }
-      }
-
-      enterSignedIn(navigation, router);
+    enterSignedIn(navigation, router);
   }
 
   function showAccountExists(state: AccountExistsState, value: string) {
@@ -316,10 +316,17 @@ export default function VerifyScreen() {
     }
   }
 
+  // The user's own edit of the code (typed or pasted) answers the failed
+  // "Sign in": its error goes. Clearing the boxes after that failure does not.
+  function onCodeEdited(next: string) {
+    setSignInError(null);
+    setCode(next);
+  }
+
   async function onPaste() {
     if (submitting) return;
     const pasted = extractOtpCode(await Clipboard.getStringAsync());
-    if (pasted) setCode(pasted);
+    if (pasted) onCodeEdited(pasted);
   }
 
   const backTarget = mode === 'signup' ? '/auth/signup' : '/auth/login';
@@ -449,7 +456,7 @@ export default function VerifyScreen() {
             ref={inputRef}
             autoFocus
             value={code}
-            onChangeText={(v) => setCode(extractOtpCode(v))}
+            onChangeText={(v) => onCodeEdited(extractOtpCode(v))}
             keyboardType="number-pad"
             textContentType="oneTimeCode"
             autoComplete="one-time-code"
