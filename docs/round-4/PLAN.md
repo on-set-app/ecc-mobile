@@ -311,4 +311,4 @@ round 3 still isn't on TestFlight. Options:
   are status pages; forms moved to `/verify-producer/submit` and `/verify-identity/start`; producer Me
   "Verification" row; notice routing via `src/lib/notice-route.ts`. Reads `submittedAt ?? createdAt`,
   `decidedAt ?? reviewedAt` (contract point for the PR). Integrated branch after A1+C1+A3: typecheck
-  clean, 119 suites / 1457 tests pass. C2, G still running.
+  clean, 120 suites / 1457 tests pass. C2, G still running.
