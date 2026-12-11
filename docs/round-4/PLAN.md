@@ -294,3 +294,8 @@ round 3 still isn't on TestFlight. Options:
   backend and mobile (mobile also gets the clean intro photos in `docs/round-4/assets/`). One cloud
   session per repo runs set 1 and opens one PR per repo. **From here the status log of record is
   `docs/round-4/PLAN.md` on that branch**, not this file.
+- 2026-12-11 — **Mobile cloud session started.** Baseline on `feat/production-round-4-set1` @ 92e21fc
+  (= origin/main afa25ed + docs), Node 24.22: `pnpm typecheck` clean; `pnpm lint` 0 errors / 218
+  warnings (pre-existing); `pnpm test --maxWorkers=3` 114 suites / 1344 tests pass. (With pnpm 10 the
+  brief's `pnpm test -- --maxWorkers=3` passes the `--` through and finds no tests; use the form above.)
+  Five subagents launched in parallel, worktrees `/home/user/ecc-wt/{a1,a3,c1,c2,g}`, branches `r4/<ws>`.
