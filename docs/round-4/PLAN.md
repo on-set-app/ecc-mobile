@@ -303,3 +303,7 @@ round 3 still isn't on TestFlight. Options:
   `ACCOUNT_EXISTS` sheet on `/auth/verify` (Sign in = same code, no signup; Use another email = back).
   Agent checks: typecheck clean, lint 0 errors / 218 warnings, 115 suites / 1366 tests. A3, C1, C2, G
   still running.
+- 2026-12-11 — **C1 (mobile) merged** (r4/c1 97a6d29, a73c39e): `src/lib/app-badge.ts` owns the icon badge
+  (server `badge`, fallback `unreadCount`; sync on start/foreground/mark-read/thread open; clear on
+  sign-out; Android `showBadge: true` on existing channel ids). Agent checks: typecheck clean, lint
+  0 errors / 218 warnings, 116 suites / 1379 tests. A3, C2, G still running.
