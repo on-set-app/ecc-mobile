@@ -33,6 +33,7 @@ import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
 import { isPrimerMoment } from '@/src/lib/notification-primer';
+import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
@@ -169,6 +170,8 @@ function RootLayoutInner() {
     })();
   }, [session.status, atHome, router]);
   usePushTapHandler(router);
+  // App-icon badge (C1): synced on start and on foreground, cleared on sign-out.
+  useAppBadgeSync(session.status);
 
   const ready = sessionReady && fontsLoaded;
 

@@ -103,6 +103,12 @@ function loadNotifications(): NotificationsModule | null {
  * is importance, sound and vibration that freeze), so a talent who switches
  * the app to Arabic sees Arabic tier names in their system settings on the
  * next launch rather than whatever language they first installed in.
+ *
+ * `showBadge: true` (round 4, C1) is Android's default, stated on the channels
+ * the server delivers through; same ids, so nothing is re-created and an
+ * existing install keeps whatever the user chose in system settings. It only
+ * allows the launcher's dot/count: whether a number shows is up to the
+ * launcher (see app-badge.ts).
  */
 async function createTieredChannels(
   Notifications: NotificationsModule,
@@ -118,6 +124,7 @@ async function createTieredChannels(
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 220, 100, 220],
     lightColor: ONSET_ACCENT,
+    showBadge: true,
   });
   await Notifications.setNotificationChannelAsync(
     ANDROID_CHANNEL_IDS.STANDARD,
@@ -127,6 +134,7 @@ async function createTieredChannels(
       importance: Notifications.AndroidImportance.DEFAULT,
       vibrationPattern: [0, 150],
       lightColor: ONSET_ACCENT,
+      showBadge: true,
     },
   );
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_IDS.SILENT, {
@@ -216,6 +224,7 @@ export async function ensurePushRegistration(): Promise<string | null> {
           // colour their channel froze with — Android ignores writes to a
           // live channel's light — so this only reaches fresh installs.
           lightColor: ONSET_ACCENT,
+          showBadge: true,
         },
       );
       await createTieredChannels(Notifications);
