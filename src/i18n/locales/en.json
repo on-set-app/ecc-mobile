@@ -155,16 +155,16 @@
     "next": "Next",
     "pageOf": "Slide {{current}} of {{total}}",
     "slide1": {
-      "title": "Got a project?",
-      "body": "Post your casting call and reach talent all over Egypt."
+      "title": "Your next role starts here",
+      "body": "Casting calls from across Egypt, all in one place."
     },
     "slide2": {
-      "title": "Missing the right face?",
-      "body": "Search talent profiles and find the one your project needs."
+      "title": "Apply in two taps",
+      "body": "Your profile does the talking, and you can follow every application."
     },
     "slide3": {
-      "title": "Time to meet",
-      "body": "ON-SET brings talent and producers together in one place."
+      "title": "Verified people, safe bookings",
+      "body": "Verified talent and producers, and you book on the platform."
     }
   },
   "welcome": {
