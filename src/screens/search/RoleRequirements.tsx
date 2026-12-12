@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { ListGroup, ListRow, Text } from '@/src/design/components';
-import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
+import { toConflictBadge } from '@/src/lib/conflict';
 import { deadlineStateOf } from '@/src/lib/discover-chips';
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { formatDay } from '@/src/lib/date-format';
@@ -100,12 +100,10 @@ function CalendarRow({ role, lang }: { role: DiscoverRoleView; lang: 'en' | 'ar'
   const primary = badge.primary;
   const label = !primary
     ? t('schedule.conflict.generic')
-    : isSelfBlocked(primary)
-      ? t('schedule.conflict.blocked', { when: formatSpan(primary.start, primary.end, lang) })
-      : t('schedule.conflict.booked', {
-          title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
-          when: formatSpan(primary.start, primary.end, lang),
-        });
+    : t('schedule.conflict.booked', {
+        title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
+        when: formatSpan(primary.start, primary.end, lang),
+      });
   return (
     <ListRow
       kind="fact"

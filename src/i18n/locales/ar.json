@@ -3175,7 +3175,6 @@
       "unchecked": "مواعيد التصوير لسه ماتنشرتش",
       "generic": "في تعارض مع ارتباط تاني",
       "booked": "في نفس ميعاد {{title}}، {{when}}",
-      "blocked": "أنت محدد {{when}} إنك مش متاح",
       "anotherJob": "شغل تاني",
       "more_zero": "{{label}} +{{count}}",
       "more_one": "{{label}} +{{count}}",
@@ -3193,7 +3192,6 @@
       "clashTitle_other": "في نفس ميعاد {{count}} ارتباط عندك",
       "clashBody": "تقدر تكمّل عادي — إحنا بس مش عايزينك تعرف بعد فوات الأوان.",
       "itemBooked": "{{title}} · {{when}}",
-      "itemBlocked": "محدد إنك مش متاح · {{when}}",
       "uncheckedTitle": "ماقدرناش نراجع مواعيدك",
       "uncheckedBody": "مواعيد تصوير المشروع لسه ماتنشرتش، فمانقدرش نقارنها بمواعيدك.",
       "clearBody": "مفيش تعارض مع أي حاجة في مواعيدك."

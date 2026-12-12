@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Tag } from '@/src/design/components';
 import { formatSpan } from './day-date';
-import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
+import { toConflictBadge } from '@/src/lib/conflict';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
 import { isolate } from '@/src/lib/bidi';
 
@@ -60,12 +60,10 @@ export function ConflictChip({
   }
 
   const when = formatSpan(primary.start, primary.end, lang);
-  const label = isSelfBlocked(primary)
-    ? t('schedule.conflict.blocked', { when })
-    : t('schedule.conflict.booked', {
-        title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
-        when,
-      });
+  const label = t('schedule.conflict.booked', {
+    title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
+    when,
+  });
 
   return (
     <Tag

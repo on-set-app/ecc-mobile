@@ -40,7 +40,19 @@ export type ConflictBadge =
       primary: ConflictItem | null;
       /** Total clashes, so a chip can say "+2 more". */
       count: number;
+      /** Every clash worth showing, in the server's order. */
+      items: readonly ConflictItem[];
     };
+
+/**
+ * A day the talent blocked themselves, rather than a booking. The Calendar
+ * screen that set and cleared those days is gone (round 4 set 2), so a
+ * talent can no longer act on one: they are dropped here, once, so chips,
+ * notices and counts agree.
+ */
+function isSelfBlocked(item: ConflictItem): boolean {
+  return item.kind === ConflictKinds.BlockedDay;
+}
 
 /**
  * Derive the badge from whatever the API returned.
@@ -60,12 +72,13 @@ export function toConflictBadge(
   switch (info.status) {
     case ConflictChecks.None:
       return { tone: 'clear' };
-    case ConflictChecks.Conflict:
-      return {
-        tone: 'clash',
-        primary: info.items[0] ?? null,
-        count: info.items.length,
-      };
+    case ConflictChecks.Conflict: {
+      const items = info.items.filter((item) => !isSelfBlocked(item));
+      // Only self-blocked days: nothing the talent can act on, so no clash.
+      // An empty list from the server is a malformed payload and still warns.
+      if (items.length === 0 && info.items.length > 0) return { tone: 'clear' };
+      return { tone: 'clash', primary: items[0] ?? null, count: items.length, items };
+    }
     case ConflictChecks.Unknown:
       return { tone: 'unchecked' };
     default:
@@ -77,17 +90,6 @@ export function toConflictBadge(
 /** True only for a checked, real clash — safe to gate a warning dialog on. */
 export function hasConflict(info: ConflictInfo | null | undefined): boolean {
   return toConflictBadge(info).tone === 'clash';
-}
-
-/**
- * Whether a clash is with the talent's own blocked day rather than a booking.
- *
- * Worth distinguishing in copy: "you marked yourself unavailable" is
- * something the user can simply undo, while "you're booked on Ramadan Ad" is
- * a commitment to somebody else.
- */
-export function isSelfBlocked(item: ConflictItem): boolean {
-  return item.kind === ConflictKinds.BlockedDay;
 }
 
 /**

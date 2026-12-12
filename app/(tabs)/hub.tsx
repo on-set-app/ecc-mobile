@@ -19,7 +19,7 @@ import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { formatSpan } from '@/src/screens/schedule/day-date';
-import { hasConflict } from '@/src/lib/conflict';
+import { toConflictBadge } from '@/src/lib/conflict';
 import { listMyBookings } from '@/src/lib/booking-client';
 import { getHub } from '@/src/lib/hub-client';
 import { pendingOffersOf } from '@/src/lib/pending-offers';
@@ -162,11 +162,13 @@ function HubScreen() {
    */
   const openInvitation = useCallback(
     (invitation: HubInvitation) => {
-      if (!hasConflict(invitation.conflict)) {
+      const badge = toConflictBadge(invitation.conflict);
+      if (badge.tone !== 'clash') {
         viewRole(invitation.roleId);
         return;
       }
-      const clash = invitation.conflict?.items[0] ?? null;
+      // Self-blocked days are already dropped (src/lib/conflict.ts).
+      const clash = badge.primary;
       confirmSheet.show({
         title: t('home.invites.clashTitle'),
         message: clash

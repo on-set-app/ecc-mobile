@@ -2,7 +2,6 @@ import type { ConflictInfo, ConflictItem } from '../shared/dto/availability';
 import {
   conflictSpan,
   hasConflict,
-  isSelfBlocked,
   shouldShowScheduleCheck,
   toConflictBadge,
 } from './conflict';
@@ -68,13 +67,41 @@ describe('toConflictBadge', () => {
   it('surfaces the first clash and the total for a "+N more" chip', () => {
     const badge = toConflictBadge({
       status: 'CONFLICT',
-      items: [booking(), blockedDay('2026-09-13')],
+      items: [booking(), booking({ bookingId: 'b2', projectTitle: 'Series' })],
     });
     expect(badge).toEqual({
       tone: 'clash',
       primary: expect.objectContaining({ projectTitle: 'Ramadan Ad' }),
       count: 2,
+      items: [
+        expect.objectContaining({ bookingId: 'b1' }),
+        expect.objectContaining({ bookingId: 'b2' }),
+      ],
     });
+  });
+
+  // The Calendar screen is gone (round 4 set 2): a day the talent blocked
+  // can no longer be unblocked, so it is not something to warn about.
+  it('drops self-blocked days from the clash, its count and its first item', () => {
+    const badge = toConflictBadge({
+      status: 'CONFLICT',
+      items: [blockedDay('2026-09-12'), booking(), blockedDay('2026-09-13')],
+    });
+    expect(badge).toEqual({
+      tone: 'clash',
+      primary: expect.objectContaining({ kind: 'BOOKING' }),
+      count: 1,
+      items: [expect.objectContaining({ kind: 'BOOKING' })],
+    });
+  });
+
+  it('reads a conflict made only of self-blocked days as clear', () => {
+    const onlyBlocked: ConflictInfo = {
+      status: 'CONFLICT',
+      items: [blockedDay('2026-09-12'), blockedDay('2026-09-13')],
+    };
+    expect(toConflictBadge(onlyBlocked)).toEqual({ tone: 'clear' });
+    expect(hasConflict(onlyBlocked)).toBe(false);
   });
 
   it('still reads as a clash when the item list arrives empty', () => {
@@ -84,6 +111,7 @@ describe('toConflictBadge', () => {
       tone: 'clash',
       primary: null,
       count: 0,
+      items: [],
     });
   });
 });
@@ -100,14 +128,6 @@ describe('hasConflict', () => {
     // UNKNOWN gets its own neutral copy elsewhere; it must not raise the
     // "you're already booked" dialog, which would be a claim we cannot make.
     expect(hasConflict({ status: 'UNKNOWN', items: [] })).toBe(false);
-  });
-});
-
-describe('isSelfBlocked', () => {
-  it('separates a day the talent blocked from a commitment to a producer', () => {
-    // "You marked yourself unavailable" is undoable; "you're booked" is not.
-    expect(isSelfBlocked(blockedDay('2026-09-13'))).toBe(true);
-    expect(isSelfBlocked(booking())).toBe(false);
   });
 });
 
