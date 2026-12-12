@@ -425,6 +425,8 @@ function BookingDetailScreen() {
               ACCEPTED/COMPLETED/CANCELLED booking (or a producer's read)
               never shows the misleading "this project has not published
               its shoot dates yet" notice for a project that plainly has.
+              Since the Calendar went (round 4 set 2) the field is null here
+              too, and the notice draws nothing for null.
               Accept stays enabled either way — a clash is information, not
               a veto. */}
           {shouldShowScheduleCheck(booking.status, role) ? (
@@ -507,7 +509,6 @@ function BookingDetailScreen() {
           visible={acceptOpen}
           booking={booking}
           busy={busy}
-          scheduleChecked
           onCancel={() => setAcceptOpen(false)}
           onAccept={() => void onAccept()}
         />

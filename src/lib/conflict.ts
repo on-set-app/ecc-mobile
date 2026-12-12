@@ -29,11 +29,13 @@ import { ConflictChecks, ConflictKinds, Roles } from '../shared/enums';
  * not the raw status: a screen that switches on this cannot forget `unknown`,
  * because there is no fall-through that quietly means "clear".
  */
-export type ConflictTone = 'clear' | 'clash' | 'unchecked';
+export type ConflictTone = 'clear' | 'clash' | 'unchecked' | 'absent';
 
 export type ConflictBadge =
   | { tone: 'clear' }
   | { tone: 'unchecked' }
+  /** No result was sent at all: there is nothing to say. */
+  | { tone: 'absent' }
   | {
       tone: 'clash';
       /** The clash to name in a one-line chip; null only on a malformed payload. */
@@ -57,18 +59,18 @@ function isSelfBlocked(item: ConflictItem): boolean {
 /**
  * Derive the badge from whatever the API returned.
  *
- * A missing or null `conflict` maps to `unchecked`, never to `clear`. Null
- * means the server could not check — today that is "the caller has no talent
- * profile", tomorrow it could be a field a new endpoint has not filled in
- * yet. Defaulting the absent case to reassurance is how this feature would
- * lie; defaulting it to "we didn't check" is only ever noise. Surfaces where
- * the badge is meaningless (a producer browsing) should not render one at
- * all rather than rely on the default.
+ * A missing or null `conflict` maps to `absent`: no check was asked for, so
+ * every surface draws nothing — no chip, no notice, no dialog. Since the
+ * Calendar went (round 4 set 2) the server answers `null` on every discover,
+ * booking and invitation read; mapping that to `unchecked` put "We could not
+ * check your schedule" on every role and offer, for a check nobody runs.
+ * `absent` is still never `clear`: nothing is drawn, so nothing reassures.
+ * `UNKNOWN` — an object saying the check could not run — keeps `unchecked`.
  */
 export function toConflictBadge(
   info: ConflictInfo | null | undefined,
 ): ConflictBadge {
-  if (!info) return { tone: 'unchecked' };
+  if (!info) return { tone: 'absent' };
   switch (info.status) {
     case ConflictChecks.None:
       return { tone: 'clear' };
@@ -85,6 +87,24 @@ export function toConflictBadge(
       // A status this build does not know about. Unrecognised is not clear.
       return { tone: 'unchecked' };
   }
+}
+
+/** What a surface draws for a result. `nothing` is no element at all. */
+export type ConflictDisplay = 'nothing' | 'clear' | 'unchecked' | 'clash';
+
+/**
+ * The one rule the chip, the notice and the role's schedule row share.
+ * `showClear` is for the surfaces that confirm a clean check; it never
+ * turns an absent result into a line of text.
+ */
+export function conflictDisplay(
+  info: ConflictInfo | null | undefined,
+  options: { showClear: boolean },
+): ConflictDisplay {
+  const { tone } = toConflictBadge(info);
+  if (tone === 'absent') return 'nothing';
+  if (tone === 'clear') return options.showClear ? 'clear' : 'nothing';
+  return tone;
 }
 
 /** True only for a checked, real clash — safe to gate a warning dialog on. */

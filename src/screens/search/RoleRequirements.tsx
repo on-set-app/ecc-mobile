@@ -80,13 +80,17 @@ export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
 
 /**
  * "Your calendar" as one fact row (replaces the standalone chip). Rendered
- * only when the server ran a check — `conflict` is null for a caller with no
- * talent profile, and a row there would answer a question nobody asked.
+ * only when the server sent a result — `conflict` is null on every discover
+ * read since the Calendar went (round 4 set 2), and a row there would answer
+ * a question nobody asked.
  */
 function CalendarRow({ role, lang }: { role: DiscoverRoleView; lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const badge = toConflictBadge(role.conflict);
   const title = t('roles.detail.yourCalendar');
+
+  // No result, no row (the caller only mounts this with one).
+  if (badge.tone === 'absent') return null;
 
   // Green is only Booked and Verified: a free calendar is a plain value.
   if (badge.tone === 'clear') {

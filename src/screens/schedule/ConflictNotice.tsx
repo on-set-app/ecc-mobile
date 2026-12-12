@@ -5,7 +5,7 @@ import { Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { formatSpan } from './day-date';
-import { toConflictBadge } from '@/src/lib/conflict';
+import { conflictDisplay, toConflictBadge } from '@/src/lib/conflict';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
 import { isolate } from '@/src/lib/bidi';
 
@@ -25,7 +25,8 @@ import { isolate } from '@/src/lib/bidi';
 //
 // UNKNOWN gets its own paragraph rather than silence: "we could not check" is
 // information, and a talent who reads nothing here would reasonably assume we
-// did check.
+// did check. A null `conflict` is different — no check was asked for — and
+// draws nothing.
 // =============================================================================
 
 export interface ConflictNoticeProps {
@@ -42,8 +43,12 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
 
   // A clean check and a check that could not run are footnotes under the
   // action, not boxes: there is nothing to act on (DESIGN.md noise budget).
-  if (badge.tone === 'clear') {
-    if (!showClear) return null;
+  // `conflict: null` is no check at all (every talent read since the
+  // Calendar went): nothing is drawn, with or without `showClear`.
+  const display = conflictDisplay(conflict, { showClear });
+
+  if (display === 'nothing') return null;
+  if (display === 'clear') {
     return (
       <Text variant="footnote" tone="secondary">
         {t('schedule.notice.clearBody')}
@@ -51,7 +56,7 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
     );
   }
 
-  if (badge.tone === 'unchecked') {
+  if (badge.tone !== 'clash') {
     return (
       <Text variant="footnote" tone="secondary">
         {`${t('schedule.notice.uncheckedTitle')}. ${t('schedule.notice.uncheckedBody')}`}

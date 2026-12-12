@@ -1,5 +1,6 @@
 import type { ConflictInfo, ConflictItem } from '../shared/dto/availability';
 import {
+  conflictDisplay,
   conflictSpan,
   hasConflict,
   shouldShowScheduleCheck,
@@ -52,10 +53,13 @@ describe('toConflictBadge', () => {
     });
   });
 
-  it('reads a null conflict as unchecked, not clear', () => {
-    // Absent is not the same as fine. Null means the server could not check.
-    expect(toConflictBadge(null)).toEqual({ tone: 'unchecked' });
-    expect(toConflictBadge(undefined)).toEqual({ tone: 'unchecked' });
+  it('reads a null conflict as absent: neither unchecked nor clear', () => {
+    // Round 4 set 2: the Calendar is gone, and discover, booking and
+    // invitation reads now answer `conflict: null` for every talent. Null is
+    // "no check was asked for", so there is nothing to say — not a warning
+    // that the schedule could not be checked, and not a tick either.
+    expect(toConflictBadge(null)).toEqual({ tone: 'absent' });
+    expect(toConflictBadge(undefined)).toEqual({ tone: 'absent' });
   });
 
   it('reads a status this build does not know as unchecked', () => {
@@ -124,6 +128,11 @@ describe('hasConflict', () => {
     expect(hasConflict(null)).toBe(false);
   });
 
+  it('does not gate a warning dialog on an absent result', () => {
+    expect(hasConflict(null)).toBe(false);
+    expect(hasConflict(undefined)).toBe(false);
+  });
+
   it('does not gate a warning dialog on an unchecked result', () => {
     // UNKNOWN gets its own neutral copy elsewhere; it must not raise the
     // "you're already booked" dialog, which would be a claim we cannot make.
@@ -175,5 +184,38 @@ describe('shouldShowScheduleCheck', () => {
 
   it('hides for an admin viewer', () => {
     expect(shouldShowScheduleCheck('ISSUED', 'ADMIN')).toBe(false);
+  });
+});
+
+// What each surface draws for a result. The components (ConflictChip,
+// ConflictNotice, the role's "Your schedule" row) only carry this out.
+describe('conflictDisplay', () => {
+  const clash: ConflictInfo = { status: 'CONFLICT', items: [booking()] };
+
+  it.each([
+    ['null (discover, booking, invitation since the Calendar went)', null],
+    ['undefined (a field an endpoint does not send)', undefined],
+  ])('draws nothing anywhere for %s', (_name, info) => {
+    expect(conflictDisplay(info, { showClear: false })).toBe('nothing');
+    // Not even where a clean check would be confirmed.
+    expect(conflictDisplay(info, { showClear: true })).toBe('nothing');
+  });
+
+  it('still warns for a real clash', () => {
+    expect(conflictDisplay(clash, { showClear: false })).toBe('clash');
+    expect(conflictDisplay(clash, { showClear: true })).toBe('clash');
+  });
+
+  it('keeps UNKNOWN as "could not check"', () => {
+    const unknown: ConflictInfo = { status: 'UNKNOWN', items: [] };
+    expect(conflictDisplay(unknown, { showClear: false })).toBe('unchecked');
+    expect(conflictDisplay(unknown, { showClear: true })).toBe('unchecked');
+  });
+
+  it('is silent for NONE unless the surface confirms a clean check', () => {
+    // The hub's `{status: 'NONE', items: []}`: no chip, no dialog.
+    const none: ConflictInfo = { status: 'NONE', items: [] };
+    expect(conflictDisplay(none, { showClear: false })).toBe('nothing');
+    expect(conflictDisplay(none, { showClear: true })).toBe('clear');
   });
 });
