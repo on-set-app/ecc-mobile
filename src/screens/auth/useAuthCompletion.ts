@@ -2,7 +2,7 @@ import { useNavigation, useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useConfirmSheet, useToast } from '@/src/design/components';
+import { useConfirmSheet } from '@/src/design/components';
 import {
   accountExistsCopy,
   signInRetryFailure,
@@ -15,6 +15,7 @@ import { enterSignedIn } from '@/src/lib/sign-out';
 import {
   SIGN_IN_COMPLETION_ERROR_KEY,
   SignInCompletionError,
+  draftAfterRoleCall,
   isSignInCompletionError,
   roleFromAccountChoice,
   signInCompletionPlan,
@@ -52,7 +53,6 @@ export function useAuthCompletion(email: string | undefined) {
   const { t } = useTranslation();
   const router = useRouter();
   const navigation = useNavigation();
-  const toast = useToast();
   const confirmSheet = useConfirmSheet();
 
   // A verify that succeeded and whose completion threw. The server has
@@ -68,7 +68,8 @@ export function useAuthCompletion(email: string | undefined) {
   /**
    * Session → draft → role → the root gate. `signupSent` says whether the
    * verify that produced `pair` carried the `signup` block: without it the
-   * account existed before, and nothing of the draft is applied to it.
+   * account existed before, and nothing of the draft is applied to it; with
+   * it POST /auth/role always follows.
    *
    * Throws SignInCompletionError when a step fails (storage); the caller
    * shows a line and its primary action calls `retryFinish`.
@@ -98,22 +99,13 @@ export function useAuthCompletion(email: string | undefined) {
       const draft = await getFunnel();
       attempt.plan = signInCompletionPlan({
         signupSent,
-        isNewAccount: pair.isNewAccount,
-        roleConfirmed: pair.user.roleConfirmed,
         draftRole: signupSent ? roleFromAccountChoice(draft.acct) : null,
       });
     }
     const { plan } = attempt;
 
-    // Only a server older than set 1 gets here with a signup block and a
-    // finished account (a current one answers ACCOUNT_EXISTS instead). A
-    // half-made account the server completed is a new one: no toast, the
-    // picked role is applied below.
-    if (plan.tellAlreadyRegistered) {
-      toast.showInfo(t('auth.verify.alreadyRegistered'), { id: 'otp-existing-account' });
-    }
-    // A new talent's name and stage name are read by the profile wizard,
-    // which clears the draft once the profile is saved.
+    // A talent's name and stage name are read by the profile wizard, which
+    // clears the draft once the profile is saved.
     if (plan.funnel === 'clear') await clearFunnel();
     else await patchFunnel({ email: undefined, consent: undefined });
     if (plan.clearPrelaunchRole) {
@@ -124,20 +116,32 @@ export function useAuthCompletion(email: string | undefined) {
       }
     }
 
-    // POST /auth/role issues no new JWT, so the local pair is patched too
-    // (markRoleConfirmed); without it the root gate bounces to /role and the
-    // profile probe reports 'missing'. A failed call is not fatal: the gate
-    // sends the user to /role, which pre-selects the card they picked.
+    // Every sign-up verify is followed by POST /auth/role, whatever the
+    // answer says about the row (`isNewAccount`, `roleConfirmed`): the
+    // server may have finished a half-made one. setRole stores the pair the
+    // call returns; markRoleConfirmed re-runs the profile probe with it.
+    // A failed or refused call is not fatal — the root gate takes over:
+    // an unconfirmed role lands on /role (the picked card pre-selected), a
+    // confirmed one on that role's onboarding.
     if (plan.roleToConfirm) {
+      let confirmed = false;
       try {
         await setRoleApi({
           role: plan.roleToConfirm,
           accountType: plan.roleToConfirm === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
         });
         markRoleConfirmed(plan.roleToConfirm);
+        confirmed = true;
       } catch {
-        /* swallow — the user lands on /role to retry */
+        /* swallow — the gate decides where the user goes */
       }
+      const draftFate = draftAfterRoleCall({
+        confirmed,
+        pickedRole: plan.roleToConfirm,
+        accountRole: pair.user.role,
+        accountRoleConfirmed: pair.user.roleConfirmed,
+      });
+      if (draftFate === 'clear') await clearFunnel();
     }
 
     enterSignedIn(navigation, router);

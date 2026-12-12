@@ -113,6 +113,8 @@ export const TokenPair = z.object({
   // login into an already-registered number. `undefined` means unknown
   // (e.g. any other endpoint that returns a TokenPair) and must be treated
   // the same as "don't know", never coerced to true or false.
+  // Round 4 set 2: the app no longer reads it. A sign-up verify that
+  // finishes a half-made row answers false, and is still a sign-up.
   isNewAccount: z.boolean().optional(),
 });
 export type TokenPair = z.infer<typeof TokenPair>;

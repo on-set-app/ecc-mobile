@@ -12,6 +12,7 @@ import {
   accountTypeDraftPatch,
   accountTypeSelectionsForEmail,
   canContinueAccountType,
+  draftAfterRoleCall,
   emailStatusFromResponse,
   emailStepAfterStatus,
   hasSignupTicket,
@@ -87,6 +88,8 @@ describe('email status', () => {
   it.each([
     ['offline', err(0)],
     ['throttled', err(429)],
+    ['too many checks', err(429, 'OTP_TOO_MANY_ATTEMPTS', { retryAfterSeconds: 240 })],
+    ['the backstop limit', err(429, 'RATE_LIMITED')],
     ['an old server without the route', err(404)],
     ['a server error', err(500)],
     ['a thrown TypeError', new TypeError('Network request failed')],
@@ -419,138 +422,94 @@ describe('signup block from the draft', () => {
 
 describe('sign-in completion plan', () => {
   it('a plain sign-in drops the draft and never confirms a role', () => {
-    expect(
-      signInCompletionPlan({
-        signupSent: false,
-        isNewAccount: undefined,
-        roleConfirmed: false,
-        draftRole: Roles.PRODUCER,
-      }),
-    ).toEqual({
-      existingAccount: true,
+    expect(signInCompletionPlan({ signupSent: false, draftRole: null })).toEqual({
       roleToConfirm: null,
       funnel: 'clear',
       clearPrelaunchRole: true,
-      tellAlreadyRegistered: false,
     });
   });
 
-  it('a new talent keeps the funnel for onboarding and confirms the picked role', () => {
-    expect(
-      signInCompletionPlan({
-        signupSent: true,
-        isNewAccount: true,
-        roleConfirmed: false,
-        draftRole: Roles.TALENT,
-      }),
-    ).toEqual({
-      existingAccount: false,
+  it('a plain sign-in ignores a role left in the draft', () => {
+    expect(signInCompletionPlan({ signupSent: false, draftRole: Roles.PRODUCER })).toEqual({
+      roleToConfirm: null,
+      funnel: 'clear',
+      clearPrelaunchRole: true,
+    });
+  });
+
+  it('a talent sign-up confirms the picked role and keeps the draft for onboarding', () => {
+    expect(signInCompletionPlan({ signupSent: true, draftRole: Roles.TALENT })).toEqual({
       roleToConfirm: Roles.TALENT,
       funnel: 'keep-profile-fields',
       clearPrelaunchRole: false,
-      tellAlreadyRegistered: false,
     });
   });
 
-  it('a new producer has no reader left for the funnel', () => {
-    expect(
-      signInCompletionPlan({
-        signupSent: true,
-        isNewAccount: true,
-        roleConfirmed: false,
-        draftRole: Roles.PRODUCER,
-      }),
-    ).toMatchObject({ existingAccount: false, roleToConfirm: Roles.PRODUCER, funnel: 'clear' });
-  });
-
-  it('an older server that does not report isNewAccount is treated as a new account', () => {
-    expect(
-      signInCompletionPlan({
-        signupSent: true,
-        isNewAccount: undefined,
-        roleConfirmed: false,
-        draftRole: Roles.TALENT,
-      }),
-    ).toMatchObject({ existingAccount: false, roleToConfirm: Roles.TALENT });
-  });
-
-  it('an old server that signed the user into an existing account applies nothing', () => {
-    expect(
-      signInCompletionPlan({
-        signupSent: true,
-        isNewAccount: false,
-        roleConfirmed: true,
-        draftRole: Roles.PRODUCER,
-      }),
-    ).toEqual({
-      existingAccount: true,
-      roleToConfirm: null,
+  it('a producer sign-up confirms the picked role; nothing reads its draft', () => {
+    expect(signInCompletionPlan({ signupSent: true, draftRole: Roles.PRODUCER })).toEqual({
+      roleToConfirm: Roles.PRODUCER,
       funnel: 'clear',
-      clearPrelaunchRole: true,
-      tellAlreadyRegistered: true,
-    });
-  });
-
-  // The server finished a user row an earlier attempt left half-made: it
-  // answers isNewAccount false, but nobody ever picked that account's role.
-  it.each([
-    [Roles.TALENT, 'keep-profile-fields'],
-    [Roles.PRODUCER, 'clear'],
-  ] as const)('a half-created account finishing sign-up as %s is a new account', (role, funnel) => {
-    expect(
-      signInCompletionPlan({
-        signupSent: true,
-        isNewAccount: false,
-        roleConfirmed: false,
-        draftRole: role,
-      }),
-    ).toEqual({
-      existingAccount: false,
-      roleToConfirm: role,
-      funnel,
       clearPrelaunchRole: false,
-      tellAlreadyRegistered: false,
     });
   });
 
-  it.each([
-    // signupSent, isNewAccount, roleConfirmed, existingAccount
-    [false, undefined, false, true],
-    [false, undefined, true, true],
-    [false, false, false, true],
-    [false, true, false, true],
-    [true, true, false, false],
-    [true, true, true, false],
-    [true, undefined, false, false],
-    [true, undefined, true, false],
-    [true, false, false, false],
-    [true, false, true, true],
-  ] as const)(
-    'signup sent %s, isNewAccount %s, roleConfirmed %s -> existing %s',
-    (signupSent, isNewAccount, roleConfirmed, existingAccount) => {
-      const plan = signInCompletionPlan({
-        signupSent,
-        isNewAccount,
-        roleConfirmed,
-        draftRole: signupSent ? Roles.TALENT : null,
-      });
-      expect(plan.existingAccount).toBe(existingAccount);
-      expect(plan.tellAlreadyRegistered).toBe(existingAccount && signupSent);
-      expect(plan.roleToConfirm).toBe(
-        !existingAccount && !roleConfirmed ? Roles.TALENT : null,
-      );
-    },
-  );
+  // The server finishes a half-made row (a user with no profile) on the
+  // sign-up verify and answers `isNewAccount: false`; that row may even
+  // carry a confirmed role from the attempt that left it. Neither field is
+  // an input: a verify that carried the `signup` block and succeeded is a
+  // sign-up, and POST /auth/role always follows it.
+  it('is the same plan whatever the server says about the row', () => {
+    const input: Parameters<typeof signInCompletionPlan>[0] = {
+      signupSent: true,
+      draftRole: Roles.TALENT,
+    };
+    const expected = signInCompletionPlan(input);
+    expect(expected.roleToConfirm).toBe(Roles.TALENT);
+    for (const isNewAccount of [true, false, undefined]) {
+      for (const roleConfirmed of [true, false]) {
+        const answer = { ...input, isNewAccount, roleConfirmed };
+        expect(signInCompletionPlan(answer)).toEqual(expected);
+      }
+    }
+  });
+});
 
-  it('never re-confirms a confirmed role', () => {
-    expect(
-      signInCompletionPlan({
-        signupSent: true,
-        isNewAccount: true,
-        roleConfirmed: true,
-        draftRole: Roles.TALENT,
-      }).roleToConfirm,
-    ).toBeNull();
+describe('after POST /auth/role', () => {
+  const failed = (
+    patch: Partial<Parameters<typeof draftAfterRoleCall>[0]>,
+  ): ReturnType<typeof draftAfterRoleCall> =>
+    draftAfterRoleCall({
+      confirmed: false,
+      pickedRole: Roles.TALENT,
+      accountRole: Roles.TALENT,
+      accountRoleConfirmed: false,
+      ...patch,
+    });
+
+  it('keeps the draft when the role was confirmed', () => {
+    expect(failed({ confirmed: true, accountRole: Roles.PRODUCER, accountRoleConfirmed: true })).toBe(
+      'keep',
+    );
+  });
+
+  it('keeps the draft when the call failed and the role is still unpicked: /role asks', () => {
+    expect(failed({ accountRole: Roles.PRODUCER })).toBe('keep');
+  });
+
+  it('keeps the draft when the account already has the picked role', () => {
+    expect(failed({ accountRoleConfirmed: true })).toBe('keep');
+  });
+
+  // A half-made row whose role was confirmed by an earlier attempt, and the
+  // server would not (or could not) change it: the user enters as that role,
+  // whose onboarding must not read a draft written for the other one.
+  it.each([
+    [Roles.TALENT, Roles.PRODUCER],
+    [Roles.PRODUCER, Roles.TALENT],
+  ] as const)('drops the draft when %s was picked and the account stays %s', (picked, account) => {
+    expect(failed({ pickedRole: picked, accountRole: account, accountRoleConfirmed: true })).toBe(
+      'clear',
+    );
   });
 });
 

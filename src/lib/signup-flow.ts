@@ -22,7 +22,8 @@ import { shouldKeepFunnelAfterVerify } from './funnel-retention';
 //   code  ─ verify WITHOUT signup ─┬ signed in        → in (existing account)
 //                                  └ SIGNUP_REQUIRED  → account type
 //   account type (role + consent) → name → verify WITH signup, same code
-//       ├ created                  → POST /auth/role → onboarding
+//       ├ signed in (a new row, or a half-made one the server finished —
+//       │   whatever `isNewAccount` says) → POST /auth/role → onboarding
 //       ├ ACCOUNT_EXISTS (set 1)   → the sheet
 //       └ OTP_EXPIRED / OTP_INVALID → new code, code screen again, draft kept
 //
@@ -332,59 +333,68 @@ export function signupBlockFromDraft(
 // -----------------------------------------------------------------------------
 
 export interface SignInCompletionPlan {
-  /** The session belongs to an account that existed before this flow. */
-  existingAccount: boolean;
   /** The role to confirm with POST /auth/role, or null to leave it alone. */
   roleToConfirm: SignupRole | null;
   /**
-   * `clear`: nothing reads the draft any more. `keep-profile-fields`: a new
+   * `clear`: nothing reads the draft any more. `keep-profile-fields`: a
    * talent's name and stage name feed onboarding; address and consent go.
    */
   funnel: 'clear' | 'keep-profile-fields';
   clearPrelaunchRole: boolean;
-  /** A sign-up landed in an account that was already finished: say so. */
-  tellAlreadyRegistered: boolean;
 }
 
+/**
+ * What follows a successful verify. Only one thing decides it: whether the
+ * call carried the `signup` block.
+ *   * Without it the account existed before: nothing of the draft is applied
+ *     and no role is picked here (if theirs is somehow unconfirmed, /role
+ *     asks, with nothing pre-selected).
+ *   * With it this is a sign-up, whatever the answer says about the row. The
+ *     server also finishes a half-made row (a user with no profile yet) on
+ *     this call and answers `isNewAccount: false`, possibly with a role an
+ *     earlier attempt confirmed — so neither field is read: POST /auth/role
+ *     always follows with the picked role. A finished account never gets
+ *     here; it answers ACCOUNT_EXISTS.
+ */
 export function signInCompletionPlan(input: {
   signupSent: boolean;
-  /** `TokenPair.isNewAccount`; `undefined` from a server that does not report it. */
-  isNewAccount: boolean | undefined;
-  roleConfirmed: boolean;
   draftRole: SignupRole | null;
 }): SignInCompletionPlan {
-  // A sign-up answered `isNewAccount: false` with an unconfirmed role is the
-  // server finishing a user row an earlier attempt left half-made: nobody
-  // ever picked that account's role, so this sign-up is still its first.
-  const finishedBefore = input.isNewAccount === false && input.roleConfirmed;
-  const existingAccount = !input.signupSent || finishedBefore;
-  if (existingAccount) {
-    // Existing accounts never pick a role here: if theirs is somehow
-    // unconfirmed, /role asks, with nothing pre-selected.
-    return {
-      existingAccount: true,
-      roleToConfirm: null,
-      funnel: 'clear',
-      clearPrelaunchRole: true,
-      tellAlreadyRegistered: input.signupSent,
-    };
+  if (!input.signupSent) {
+    return { roleToConfirm: null, funnel: 'clear', clearPrelaunchRole: true };
   }
   const keep =
     input.draftRole !== null &&
     shouldKeepFunnelAfterVerify({
       mode: VERIFY_MODES.Signup,
-      // Decided above: this is the account's first sign-up, whatever the
-      // server called the row.
-      isNewAccount: input.isNewAccount === false ? undefined : input.isNewAccount,
       acct: accountChoiceFromRole(input.draftRole),
     });
   return {
-    existingAccount: false,
-    roleToConfirm: input.roleConfirmed ? null : input.draftRole,
+    roleToConfirm: input.draftRole,
     funnel: keep ? 'keep-profile-fields' : 'clear',
     clearPrelaunchRole: false,
-    tellAlreadyRegistered: false,
   };
+}
+
+/**
+ * The draft once POST /auth/role has answered. A failed call never blocks
+ * the way in — the root gate takes over: an unconfirmed role goes to /role
+ * (the picked card pre-selected), a confirmed one to that role's onboarding.
+ * Only one case touches the draft: the account keeps a confirmed role that
+ * is not the picked one (a half-made row from an earlier attempt, and the
+ * change was refused or did not get through). Its onboarding must not read
+ * a draft written for the other role.
+ */
+export function draftAfterRoleCall(input: {
+  /** POST /auth/role succeeded. */
+  confirmed: boolean;
+  pickedRole: SignupRole;
+  /** `TokenPair.user` of the verify answer. */
+  accountRole: string;
+  accountRoleConfirmed: boolean;
+}): 'keep' | 'clear' {
+  if (input.confirmed || !input.accountRoleConfirmed) return 'keep';
+  return input.accountRole === input.pickedRole ? 'keep' : 'clear';
 }
 
 /**

@@ -215,7 +215,6 @@
       "invalid": "Incorrect code. Try again.",
       "expired": "Code expired. Request a new one.",
       "locked": "This account was deleted and is locked. Contact support to restore it.",
-      "alreadyRegistered": "This email already has an account. We've logged you in instead.",
       "adminOnly": "Admin accounts sign in through the back office, not the app.",
       "paste": "Paste code",
       "checkSpam": "Can't find the email? Check your spam or junk folder.",
