@@ -372,3 +372,9 @@ round 3 still isn't on TestFlight. Options:
 - 2026-12-12 — **Set 2 PR 1 opened:** https://github.com/on-set-app/ecc-mobile/pull/19 (session branch →
   `main`, not merged). Worktrees and `r4s2/*` branches removed. Next: PR 2 (producer sign-up + business
   verification) once the backend confirms contract Part 2; PR 3 (icon motion, Liquid Glass tab bar).
+- 2026-12-12 — Backend Part 1 (ecc-backend PR #16) reported merged and deployed. PR #19 checked against
+  its notes and aligned (40b962d, 100207f): the role is always confirmed after a sign-up verify
+  (whatever `isNewAccount` says); a `null` conflict draws nothing on talent screens. Owner wording
+  applied: role cards "Talent" / "Producer / Agency" ("موهبة" / "منتج / وكالة"), "Terms of Service"
+  ("شروط الخدمة") on the consent link, legal tab and Settings row; Arabic title stays "اختر نوع حسابك".
+  Checks: typecheck clean; lint 0 errors / 215 warnings; 127 suites / 1732 tests.
