@@ -338,3 +338,14 @@ round 3 still isn't on TestFlight. Options:
   0 errors / 218 warnings, 123 suites / 1593 tests. The backend also says §G codes are **409** by owner
   decision; the mobile contract copy is not edited yet (awaiting the owner's word). Owner asked (via
   another chat, with Allow) to merge PR #18 once CI passes and to start TestFlight if possible.
+- 2026-12-11 — PR #18 merged to `main` at the owner's request (merge ab284f3, CI green on 4f743c9);
+  TestFlight workflow run 48873484564 on `main` succeeded.
+- 2026-12-12 — **Set 2 re-planned from the owner's feedback** (decisions are at the top of
+  `docs/round-4/SET2-CONTRACT.md`): email-first sign-up, intro photos + account-type screen + producer
+  sign-up count as onboarding and come before the old set 2; Calendar is removed; icon motion and a
+  Liquid Glass tab bar are added. Three mobile PRs: (1) sign-up + intro + account type + Calendar
+  removal, (2) producer sign-up + business verification, (3) motion + tab bar.
+  PR 1 work is on branch `claude/on-set-prod-r4-s1-mobile-4vzimh` (the session's branch, fast-forwarded
+  to main ab284f3). Three subagents in worktrees `/home/user/ecc-wt/{signup,intro,calendar}`, branches
+  `r4s2/<ws>`. Checks: `pnpm typecheck`, `pnpm lint` (0 errors / 218 warnings baseline),
+  `pnpm test --maxWorkers=3` (123 suites / 1593 tests baseline).
