@@ -97,7 +97,11 @@ export default function SignupNameScreen() {
   if (!ticket) return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
 
   const nameValid = fullName.trim().length >= MIN_NAME_LENGTH;
-  const isTalent = acct !== 'agent';
+  // The role comes from the draft: until it is read nothing role-specific
+  // is drawn (step bar, subtitle, stage name), so a producer never sees the
+  // talent variant flash by.
+  const isTalent = hydrated && acct !== 'agent';
+  const isProducer = hydrated && acct === 'agent';
 
   /** The code died: a new one, then the code screen finishes the sign-up. */
   async function reaskCode() {
@@ -201,9 +205,11 @@ export default function SignupNameScreen() {
                 <Text variant="title1" accessibilityRole="header">
                   {t('auth.signup.title')}
                 </Text>
-                <Text variant="callout" tone="secondary">
-                  {isTalent ? t('auth.signup.subTalent') : t('auth.signup.subProducer')}
-                </Text>
+                {isTalent || isProducer ? (
+                  <Text variant="callout" tone="secondary">
+                    {isTalent ? t('auth.signup.subTalent') : t('auth.signup.subProducer')}
+                  </Text>
+                ) : null}
               </Stack>
             </WithPageIllustration>
 

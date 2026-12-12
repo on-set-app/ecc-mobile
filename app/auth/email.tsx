@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -44,6 +44,8 @@ export default function EmailEntryScreen() {
   const [rawEmail, setRawEmail] = useState(params.email ?? '');
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // `submitting` is state: two taps in one frame both read it as false.
+  const inFlight = useRef(false);
   /** The address the server said has an account; cleared by any edit. */
   const [knownAccount, setKnownAccount] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
@@ -72,32 +74,31 @@ export default function EmailEntryScreen() {
     router.push({ pathname: AUTH_ROUTES.Verify, params: { email, mode: VERIFY_MODES.Entry } });
   }
 
-  async function onContinue() {
-    if (!parsed.success || submitting) return;
+  /** One status/code request at a time, however fast the taps come. */
+  async function runOnce(request: () => Promise<void>) {
+    if (!parsed.success || inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     setRequestError(null);
     try {
+      await request();
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  const onContinue = () =>
+    runOnce(async () => {
       const status = await lookUpEmailStatus(() => fetchEmailStatus({ email }));
       if (emailStepAfterStatus(status) === EMAIL_STEPS.OfferSignIn) {
         setKnownAccount(email);
         return;
       }
       await sendCode();
-    } finally {
-      setSubmitting(false);
-    }
-  }
+    });
 
-  async function onSignIn() {
-    if (!parsed.success || submitting) return;
-    setSubmitting(true);
-    setRequestError(null);
-    try {
-      await sendCode();
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const onSignIn = () => runOnce(sendCode);
 
   const invalid =
     (touched || rawEmail.length > SHOW_INVALID_AFTER) && rawEmail.includes('@') && !parsed.success;
@@ -155,8 +156,11 @@ export default function EmailEntryScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="go"
-                // Addresses are LTR even inside the Arabic layout.
-                style={{ writingDirection: 'ltr', textAlign: lang === 'ar' ? 'right' : 'left' }}
+                // Addresses are LTR even inside the Arabic layout. Input pins
+                // the text to the layout's start side (inputTextAlign).
+                style={{ writingDirection: 'ltr' }}
+                // The address being checked is the one the code goes to.
+                readOnly={submitting}
                 maxLength={LOGIN_EMAIL_MAX_LENGTH}
                 helper={offerSignIn ? undefined : t('auth.email.helper')}
                 error={
