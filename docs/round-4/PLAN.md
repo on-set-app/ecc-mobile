@@ -349,3 +349,7 @@ round 3 still isn't on TestFlight. Options:
   to main ab284f3). Three subagents in worktrees `/home/user/ecc-wt/{signup,intro,calendar}`, branches
   `r4s2/<ws>`. Checks: `pnpm typecheck`, `pnpm lint` (0 errors / 218 warnings baseline),
   `pnpm test --maxWorkers=3` (123 suites / 1593 tests baseline).
+- 2026-12-12 — **Calendar removal merged** into the set-2 branch (r4s2/calendar 91fe44e, ed62f59): screen,
+  Home entry, role-detail link, calendar-only code/strings, the add-to-device-calendar prompt and the
+  `expo-calendar` dependency. Frozen install OK; typecheck clean; 122 suites / 1557 tests pass.
+  Sign-up and intro agents still running.
