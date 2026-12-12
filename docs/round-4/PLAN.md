@@ -357,3 +357,9 @@ round 3 still isn't on TestFlight. Options:
   conflict in `route-inventory.json`, count set to 66): `/intro` with three WebP photos, live EN/AR
   headlines, Skip, Get Started, seen-until-first-sign-in gate. Headline copy is the agent's and needs
   the owner's confirmation. Typecheck clean; 125 suites / 1594 tests pass. Sign-up agent still running.
+- 2026-12-12 — Owner-approved intro headlines applied (401305e). **Email-first sign-up merged** into the
+  set-2 branch (r4s2/signup a733bca, 73ac9ac, 397db61; conflicts in `app/_layout.tsx`, `app/index.tsx`,
+  `page-inventory.json` resolved keeping both sides): `/auth/email` → code → `/auth/account-type` (new
+  users only, role + consent) → name → onboarding; `/welcome` and `/auth/login` are redirects; the intro
+  exits to the email screen. Integrated: typecheck clean, lint 0 errors / 215 warnings, 126 suites /
+  1689 tests pass. Next: independent review, fixes, PR 1.
