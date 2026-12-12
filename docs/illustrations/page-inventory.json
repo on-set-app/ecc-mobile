@@ -14,6 +14,20 @@
   },
   "pages": [
     {
+      "route": "/intro",
+      "file": "app/intro.tsx",
+      "flow": "sign-up",
+      "step": "intro photos",
+      "kind": null,
+      "motif": "None: three full-bleed photographs are the page",
+      "placement": "None",
+      "align": "start",
+      "treatment": "optional",
+      "status": "skipped",
+      "notes": "Round 4 (E1): each slide is a full-screen photo with a live headline; a drawing on top of a photograph would compete with it.",
+      "placementNote": "Skipped on review: no illustration on this page."
+    },
+    {
       "route": "/welcome",
       "file": "app/welcome.tsx",
       "flow": "sign-up",

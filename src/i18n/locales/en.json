@@ -148,6 +148,25 @@
   "locale": {
     "toggle": "العربية"
   },
+  "intro": {
+    "skip": "Skip",
+    "skipA11y": "Skip intro",
+    "getStarted": "Get Started",
+    "next": "Next",
+    "pageOf": "Slide {{current}} of {{total}}",
+    "slide1": {
+      "title": "Got a project?",
+      "body": "Post your casting call and reach talent all over Egypt."
+    },
+    "slide2": {
+      "title": "Missing the right face?",
+      "body": "Search talent profiles and find the one your project needs."
+    },
+    "slide3": {
+      "title": "Time to meet",
+      "body": "ON-SET brings talent and producers together in one place."
+    }
+  },
   "welcome": {
     "pick": "I am here as",
     "cta": "Create my account",

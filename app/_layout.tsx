@@ -32,6 +32,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
+import { hydrateIntroSeen } from '@/src/lib/intro';
 import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
@@ -101,7 +102,13 @@ function RootLayoutInner() {
     // picked English never sees a frame of the device language.
     // The skills taxonomy's persisted copy is a local read, so skill labels
     // never flash from the bundled seed to the admin's current wording.
-    Promise.all([hydrateSession(), hydrateLocale(), hydrateSkillTaxonomy()]).finally(() =>
+    // The intro-seen flag is read here too, so the gate can decide in render.
+    Promise.all([
+      hydrateSession(),
+      hydrateLocale(),
+      hydrateSkillTaxonomy(),
+      hydrateIntroSeen(),
+    ]).finally(() =>
       setSessionReady(true),
     );
     // The network check never holds the splash; it waits for the local read
@@ -249,6 +256,7 @@ function RootStack() {
       }}
     >
       <Stack.Screen name="index" />
+      <Stack.Screen name="intro" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       <Stack.Screen name="funnel/cats" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="funnel/skills" options={{ animation: forwardAnimation }} />
