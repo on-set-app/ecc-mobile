@@ -38,6 +38,21 @@ export function introPagePosition(
   return isRtlDirection(direction) ? count - 1 - clamped : clamped;
 }
 
+/**
+ * The horizontal scroll offset that shows slide `index`. The pager is given
+ * it as its starting offset, so the first frame is already the right page:
+ * in Arabic slide 1 is the last page, and a scroll deferred until after
+ * layout would show slide 3 first.
+ */
+export function introPageOffset(
+  index: number,
+  count: number,
+  direction: LayoutDirection,
+  pageWidth: number,
+): number {
+  return introPagePosition(index, count, direction) * Math.max(pageWidth, 0);
+}
+
 /** The slide nearest a horizontal scroll offset. */
 export function introSlideIndexAt(
   offsetX: number,

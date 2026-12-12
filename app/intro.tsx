@@ -1,7 +1,7 @@
 import { type ImageSource } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FlatList,
@@ -24,6 +24,7 @@ import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { INTRO_NEXT_ROUTE, markIntroSeen } from '@/src/lib/intro';
 import {
   INTRO_SLIDES,
+  introPageOffset,
   introPagePosition,
   introSlideIndexAt,
   introVisualOrder,
@@ -84,6 +85,18 @@ export default function IntroScreen() {
   const { width, height } = frame;
   const last = isLastIntroSlide(index, COUNT);
 
+  // The list is re-mounted on a language or size change. Where it opens is
+  // fixed per mount — the slide showing at that moment — because a
+  // `contentOffset` that changed with every swipe would scroll the list.
+  const listKey = `${direction}-${width}`;
+  const [opening, setOpening] = useState(() => ({ key: listKey, index }));
+  if (opening.key !== listKey) setOpening({ key: listKey, index });
+  const openingIndex = opening.key === listKey ? opening.index : index;
+  const openingOffset = useMemo(
+    () => ({ x: introPageOffset(openingIndex, COUNT, direction, width), y: 0 }),
+    [openingIndex, direction, width],
+  );
+
   const onFrameLayout = (event: LayoutChangeEvent) => {
     const next = event.nativeEvent.layout;
     if (next.width !== width || next.height !== height) {
@@ -99,7 +112,7 @@ export default function IntroScreen() {
   const goNext = () => {
     const next = nextIntroSlideIndex(index, COUNT);
     listRef.current?.scrollToOffset({
-      offset: introPagePosition(next, COUNT, direction) * width,
+      offset: introPageOffset(next, COUNT, direction, width),
       animated: !reduceMotion,
     });
     // An animated scroll reports its own progress (onScroll); a jump is final.
@@ -122,7 +135,7 @@ export default function IntroScreen() {
       <View style={{ flex: 1, direction: LAYOUT_DIRECTIONS.LTR }}>
         <FlatList
           // Re-mounted on a language or size change, reopening on the same slide.
-          key={`${direction}-${width}`}
+          key={listKey}
           ref={listRef}
           data={introVisualOrder(COUNT, direction)}
           horizontal
@@ -130,7 +143,11 @@ export default function IntroScreen() {
           bounces={false}
           showsHorizontalScrollIndicator={false}
           keyExtractor={(slideIndex) => INTRO_SLIDES[slideIndex].key}
-          initialScrollIndex={introPagePosition(index, COUNT, direction)}
+          // Starts on the right page in the first frame: in Arabic slide 1
+          // is the last page, and initialScrollIndex alone scrolls there
+          // only after layout. Both name the same page.
+          contentOffset={openingOffset}
+          initialScrollIndex={introPagePosition(openingIndex, COUNT, direction)}
           initialNumToRender={COUNT}
           getItemLayout={(_, page) => ({ length: width, offset: width * page, index: page })}
           onScroll={onScroll}

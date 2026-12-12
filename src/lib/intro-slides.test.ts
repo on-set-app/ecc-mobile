@@ -1,6 +1,7 @@
 import { LAYOUT_DIRECTIONS } from '../i18n/direction';
 import {
   INTRO_SLIDES,
+  introPageOffset,
   introPagePosition,
   introSlideIndexAt,
   introVisualOrder,
@@ -40,6 +41,35 @@ describe('introPagePosition', () => {
   it('clamps an out-of-range index', () => {
     expect(introPagePosition(9, COUNT, LTR)).toBe(2);
     expect(introPagePosition(-1, COUNT, RTL)).toBe(2);
+  });
+});
+
+describe('introPageOffset', () => {
+  it('is where the pager must start to show a slide, in English', () => {
+    expect([0, 1, 2].map((i) => introPageOffset(i, COUNT, LTR, WIDTH))).toEqual([
+      0,
+      WIDTH,
+      WIDTH * 2,
+    ]);
+  });
+
+  it('starts on the last page for slide 1 in Arabic', () => {
+    expect([0, 1, 2].map((i) => introPageOffset(i, COUNT, RTL, WIDTH))).toEqual([
+      WIDTH * 2,
+      WIDTH,
+      0,
+    ]);
+  });
+
+  it('keeps the same slide when the language flips', () => {
+    for (let i = 0; i < COUNT; i += 1) {
+      const reopened = introPageOffset(i, COUNT, RTL, WIDTH);
+      expect(introSlideIndexAt(reopened, WIDTH, COUNT, RTL)).toBe(i);
+    }
+  });
+
+  it('is 0 before the width is known', () => {
+    expect(introPageOffset(0, COUNT, RTL, 0)).toBe(0);
   });
 });
 
