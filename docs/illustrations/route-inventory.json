@@ -1,7 +1,7 @@
 {
   "generated": "2026-11-15",
   "scope": "All current mobile app TSX routes including layouts; disposition is a design recommendation, not runtime verification",
-  "routeFileCount": 66,
+  "routeFileCount": 68,
   "routes": [
     {
       "source": "app/(tabs)/_layout.tsx",
@@ -97,25 +97,37 @@
       "source": "app/auth/_layout.tsx",
       "asset": null,
       "disposition": "Navigation infrastructure; no illustration",
-      "sourceLines": 22
+      "sourceLines": 19
+    },
+    {
+      "source": "app/auth/account-type.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 172
+    },
+    {
+      "source": "app/auth/email.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 206
     },
     {
       "source": "app/auth/login.tsx",
       "asset": null,
-      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 151
+      "disposition": "Redirect to /auth/email (retired route, round 4 set 2); no UI",
+      "sourceLines": 19
     },
     {
       "source": "app/auth/signup.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 292
+      "sourceLines": 250
     },
     {
       "source": "app/auth/verify.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 409
+      "sourceLines": 436
     },
     {
       "source": "app/blocked-accounts.tsx",
@@ -396,8 +408,8 @@
     {
       "source": "app/welcome.tsx",
       "asset": null,
-      "disposition": "Preserve existing onboarding / role art",
-      "sourceLines": 444
+      "disposition": "Redirect to /auth/email (retired route, round 4 set 2); no UI",
+      "sourceLines": 18
     }
   ]
 }

@@ -1,8 +1,6 @@
 import {
-  ACCOUNT_EXISTS_CHOICES,
   accountExistsCopy,
   accountExistsFromError,
-  draftPlanAfterAccountExists,
   signInRetryFailure,
   signInRetryInput,
 } from './account-exists';
@@ -76,24 +74,6 @@ describe('signInRetryInput', () => {
     const input = signInRetryInput('a@b.co', '123456');
     expect(input).toEqual({ email: 'a@b.co', code: '123456' });
     expect('signup' in input).toBe(false);
-  });
-});
-
-describe('draftPlanAfterAccountExists', () => {
-  it('discards the whole sign-up draft when signing in to the existing account', () => {
-    expect(draftPlanAfterAccountExists(ACCOUNT_EXISTS_CHOICES.SignIn)).toEqual({
-      clearFunnel: true,
-      clearPrelaunchRole: true,
-      applyPrelaunchRole: false,
-    });
-  });
-
-  it('keeps the draft for another try with a different email', () => {
-    expect(draftPlanAfterAccountExists(ACCOUNT_EXISTS_CHOICES.UseAnotherEmail)).toEqual({
-      clearFunnel: false,
-      clearPrelaunchRole: false,
-      applyPrelaunchRole: true,
-    });
   });
 });
 

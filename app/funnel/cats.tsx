@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -10,15 +10,24 @@ import { Button, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { safeBack } from '@/src/lib/safe-back';
+import { SIGNUP_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 import { TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
 import { CATEGORY_META, categoryLabel, type CategoryMeta } from '@/src/shared/taxonomy/categories';
 import type { TalentCategory } from '@/src/shared/enums';
 import { getFunnel, patchFunnel } from '@/src/store/funnel';
+import { useSession } from '@/src/store/session';
 
 // =============================================================================
-// What do you do? (A-03) — funnel step 1 of the talent sign-up bar.
+// What do you do? (A-03) — step 2 of the talent sign-up bar.
 // -----------------------------------------------------------------------------
+// Round 4 set 2: this step now comes AFTER the account exists (email → code →
+// account type → name → here → skills → profile wizard). The root gate sends
+// a new talent here through /talent-onboarding, which will not open without
+// a category. Nothing is behind this screen for a signed-in user, so its
+// leading action is Sign out (as on /role), not Back. A signed-out visitor
+// (an old link) has no account to attach the picks to: email entry.
+//
 // ON-SET 2 (pilot A-03): labelled step bar, title1 + one-line sub, the five
 // categories as a two-column grid of checkbox tiles in CATEGORY_META's
 // prototype order (NOT enum order). Selection is ink: a 2 pt ink
@@ -37,7 +46,8 @@ export default function FunnelCatsScreen() {
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
-  const steps = useSignupSteps(0);
+  const steps = useSignupSteps('cats');
+  const signedOut = useSession().status === 'signed-out';
 
   const [selected, setSelected] = useState<TalentCategory[]>([]);
   const [saving, setSaving] = useState(false);
@@ -66,6 +76,8 @@ export default function FunnelCatsScreen() {
     });
   };
 
+  if (signedOut) return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+
   const canContinue = selected.length > 0;
 
   const onContinue = async () => {
@@ -73,7 +85,7 @@ export default function FunnelCatsScreen() {
     setSaving(true);
     try {
       await patchFunnel({ categories: selected });
-      router.push('/funnel/skills');
+      router.push(TALENT_FUNNEL_ROUTES.Skills);
     } finally {
       setSaving(false);
     }
@@ -89,7 +101,7 @@ export default function FunnelCatsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-        <FunnelHeader onBack={() => safeBack(router, '/welcome')} steps={steps} />
+        <FunnelHeader onSignOut={() => void signOutToWelcome(router)} steps={steps} />
 
         <ScrollView
           contentContainerStyle={{

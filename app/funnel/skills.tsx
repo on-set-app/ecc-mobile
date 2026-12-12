@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -9,6 +9,11 @@ import { Button, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import {
+  SIGNUP_ENTRY_ROUTE,
+  TALENT_FUNNEL_ROUTES,
+  TALENT_ONBOARDING_ROUTE,
+} from '@/src/lib/auth-routes';
 import { safeBack } from '@/src/lib/safe-back';
 import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
 import type { SkillPick } from '@/src/shared/dto/talent';
@@ -16,19 +21,19 @@ import { getFunnel, patchFunnel } from '@/src/store/funnel';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
-// Your skills (A-04) — funnel step 2 of the talent sign-up bar (adult mode
-// only; the accordion itself is kid-capable but the kid path is unreachable).
+// Your skills (A-04) — step 3 of the talent sign-up bar (adult mode only; the
+// accordion itself is kid-capable but the kid path is unreachable).
 // -----------------------------------------------------------------------------
 // ON-SET 2 (pilot A-04): Back leading, "Skip" as plain text trailing in the
 // bar, title + sub scrolling with the list, and a footer with the running
 // count leading and one Continue trailing. Continue and Skip both persist
-// the current picks to the funnel store and move on to signup — skills are
-// optional, the screen is not.
+// the current picks to the funnel store and move on to the profile wizard —
+// skills are optional, the screen is not.
 //
-// Signed-in escape hatch: an authed profile-less user can land back here
-// (the wizard bounces to cats when the funnel has no categories — fresh
-// device, cleared storage). They already own a session, so Continue/Skip
-// returns them to the wizard instead of demanding a second code round.
+// Round 4 set 2: the account exists by now (email → code → account type →
+// name → categories → here), so Continue/Skip opens the profile wizard. A
+// signed-out visitor (an old link) has no account to attach the picks to:
+// email entry.
 // =============================================================================
 
 export default function FunnelSkillsScreen() {
@@ -36,7 +41,7 @@ export default function FunnelSkillsScreen() {
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
-  const steps = useSignupSteps(1);
+  const steps = useSignupSteps('skills');
 
   const session = useSession();
 
@@ -59,21 +64,19 @@ export default function FunnelSkillsScreen() {
     setSaving(true);
     try {
       await patchFunnel({ skills });
-      if (session.status === 'signed-in') {
-        router.replace('/talent-onboarding');
-      } else {
-        router.push('/auth/signup');
-      }
+      router.replace(TALENT_ONBOARDING_ROUTE);
     } finally {
       setSaving(false);
     }
   };
 
+  if (session.status === 'signed-out') return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
         <FunnelHeader
-          onBack={() => safeBack(router, '/funnel/cats')}
+          onBack={() => safeBack(router, TALENT_FUNNEL_ROUTES.Cats)}
           trailing={{
             label: t('common.skip'),
             onPress: () => void persistAndContinue(),

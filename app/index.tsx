@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
-import { homeHrefForRole } from '@/src/lib/route-access';
+import { SIGNED_OUT_HREF, homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
 import { getTalentOnboarding } from '@/src/store/onboarding';
 import { useSession } from '@/src/store/session';
@@ -20,10 +20,11 @@ export default function Index() {
 
   if (session.status === 'loading') return holding;
   if (session.status === 'signed-out') {
-    // Phase 3: every signed-out user lands on /welcome (hero + carousel +
-    // account-type cards). The legacy `onboarded` fork is gone; the flag is
-    // still written elsewhere and removing it is deferred cleanup.
-    return <Redirect href={'/welcome' as never} />;
+    // Round 4 set 2: every signed-out user lands on the email-entry screen;
+    // the account type is picked after the code, by new users only. The
+    // legacy `onboarded` fork is gone; the flag is still written elsewhere
+    // and removing it is deferred cleanup.
+    return <Redirect href={SIGNED_OUT_HREF as never} />;
   }
 
   const { pair, profileStatus } = session;
@@ -56,7 +57,7 @@ export default function Index() {
 
 /**
  * Q2.5 (T-11): where the user was heading before the route guard bounced
- * them to /welcome, else their home. Lazy state (not a ref read during
+ * them to the sign-in entry, else their home. Lazy state (not a ref read during
  * render) keeps the one-shot consume stable across re-renders.
  *
  * ON-SET Phase 8: a talent's home is Home, a producer's is Me.

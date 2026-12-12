@@ -1,0 +1,172 @@
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AccountTypeCard } from '@/src/components/AccountTypeCard';
+import { ConsentCheckbox } from '@/src/components/ConsentCheckbox';
+import FunnelHeader from '@/src/components/FunnelHeader';
+import { Button, Stack, Text } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
+import { useTheme } from '@/src/design/theme';
+import { space } from '@/src/design/tokens';
+import { AUTH_ROUTES, SIGNUP_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import { safeBack } from '@/src/lib/safe-back';
+import {
+  accountTypeDraftPatch,
+  accountTypeSelectionsForEmail,
+  canContinueAccountType,
+  hasSignupTicket,
+  type SignupRole,
+} from '@/src/lib/signup-flow';
+import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
+import { Roles } from '@/src/shared/enums';
+import { getFunnel, patchFunnel } from '@/src/store/funnel';
+import { setPrelaunchRole } from '@/src/store/prelaunchRole';
+
+// =============================================================================
+// Choose your account type (round 4 set 2) — new users only. Reached from the
+// code screen when the server answers SIGNUP_REQUIRED; an address that
+// already has an account signs in there and never sees this screen.
+// -----------------------------------------------------------------------------
+// Two role cards (radio: ink outline + filled check, never colour alone), the
+// consent tick with the Terms and Privacy documents one tap away, the
+// language button, and Continue — disabled until a role is picked AND consent
+// is ticked. This is the only place consent is taken; its versions travel in
+// the `signup` block of the last verify. Nothing is sent from here: Continue
+// writes role + consent to the sign-up draft and opens the name step, with
+// the checked code still in hand.
+// =============================================================================
+
+export default function AccountTypeScreen() {
+  const { t, i18n } = useTranslation();
+  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const router = useRouter();
+  const params = useLocalSearchParams<{ email?: string; code?: string }>();
+  const ticket = hasSignupTicket(params);
+  const email = params.email ?? '';
+  const code = params.code ?? '';
+
+  const [role, setRole] = useState<SignupRole | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Set by the first tap: a late restore must not undo what the user chose.
+  const edited = useRef(false);
+
+  // Coming back to this address's own draft (Back from the name step after
+  // the app was reopened, a second code): restore what was picked.
+  useEffect(() => {
+    if (!ticket) return;
+    let cancelled = false;
+    void getFunnel().then((draft) => {
+      if (cancelled || edited.current) return;
+      const restored = accountTypeSelectionsForEmail(draft, email, LEGAL_DOC_VERSIONS);
+      setRole(restored.role);
+      setConsent(restored.consent);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ticket, email]);
+
+  if (!ticket) return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+
+  const canContinue = canContinueAccountType({ role, consent });
+
+  const pick = (next: SignupRole) => {
+    edited.current = true;
+    setRole(next);
+  };
+
+  const toggleConsent = () => {
+    edited.current = true;
+    setConsent((value) => !value);
+  };
+
+  const openLegal = (tab: 'terms' | 'privacy') => {
+    router.push({
+      pathname: AUTH_ROUTES.Legal,
+      params: { tab, from: SIGNUP_ENTRY_ROUTE },
+    } as never);
+  };
+
+  const onContinue = async () => {
+    if (role === null || !canContinue || saving) return;
+    setSaving(true);
+    try {
+      const draft = await getFunnel();
+      await patchFunnel(accountTypeDraftPatch(draft, role, email, LEGAL_DOC_VERSIONS));
+      // Also the card /role pre-selects if confirming the role fails later.
+      await setPrelaunchRole(role).catch(() => undefined);
+      router.push({ pathname: AUTH_ROUTES.Name, params: { email, code } });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }}>
+        <FunnelHeader onBack={() => safeBack(router, SIGNUP_ENTRY_ROUTE as never)} showLanguage />
+
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: space[4],
+            paddingTop: space[5],
+            paddingBottom: space[6],
+            gap: space[6],
+          }}
+        >
+          <WithPageIllustration kind="two-passes">
+            <Text variant="title1" accessibilityRole="header">
+              {t('auth.accountType.title')}
+            </Text>
+          </WithPageIllustration>
+
+          <Stack gap={3} accessibilityRole="radiogroup" accessibilityLabel={t('auth.accountType.title')}>
+            <AccountTypeCard
+              kind="talent"
+              title={t('welcome.adult.title')}
+              sub={t('welcome.adult.sub')}
+              selected={role === Roles.TALENT}
+              onPress={() => pick(Roles.TALENT)}
+            />
+            <AccountTypeCard
+              kind="producer"
+              title={t('welcome.agent.title')}
+              sub={t('welcome.agent.sub')}
+              selected={role === Roles.PRODUCER}
+              onPress={() => pick(Roles.PRODUCER)}
+            />
+          </Stack>
+
+          <ConsentCheckbox
+            checked={consent}
+            onToggle={toggleConsent}
+            lead={t('auth.signup.consentAgree')}
+            termsLabel={t('auth.signup.consentTerms')}
+            joiner={t('auth.signup.consentAnd')}
+            privacyLabel={t('auth.signup.consentPrivacy')}
+            tail={t('auth.signup.consentEnd')}
+            onOpenTerms={() => openLegal('terms')}
+            onOpenPrivacy={() => openLegal('privacy')}
+          />
+        </ScrollView>
+
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
+          <Button
+            label={t('common.continue')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={!canContinue}
+            loading={saving}
+            accessibilityHint={canContinue ? undefined : t('auth.accountType.continueHint')}
+            onPress={() => void onContinue()}
+          />
+        </View>
+      </SafeAreaView>
+    </View>
+  );
+}

@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,37 +14,35 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { Button, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import { Button, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme, type Theme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
+import { accountExistsFromError } from '@/src/lib/account-exists';
+import { authErrorCopyKey, retryAfterSeconds } from '@/src/lib/auth-error-codes';
+import { requestOtp, verifyOtp } from '@/src/lib/auth-client';
 import {
-  ACCOUNT_EXISTS_CHOICES,
-  accountExistsCopy,
-  accountExistsFromError,
-  draftPlanAfterAccountExists,
-  signInRetryFailure,
-  signInRetryInput,
-  type AccountExistsState,
-} from '@/src/lib/account-exists';
-import {
-  AUTH_ERROR_CODES,
-  authErrorCopyKey,
-  isAuthError,
-  retryAfterSeconds,
-} from '@/src/lib/auth-error-codes';
-import { requestOtp, setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
+  AUTH_ROUTES,
+  SIGNUP_ENTRY_ROUTE,
+  VERIFY_MODES,
+  VERIFY_NOTICES,
+  verifyModeFromParam,
+  type VerifyNotice,
+} from '@/src/lib/auth-routes';
 import { extractOtpCode, maskEmail } from '@/src/lib/otp-code';
-import { shouldKeepFunnelAfterVerify } from '@/src/lib/funnel-retention';
 import { safeBack } from '@/src/lib/safe-back';
-import { enterSignedIn } from '@/src/lib/sign-out';
+import {
+  CODE_SOURCES,
+  SIGNUP_STEPS,
+  nextStepAfterVerify,
+  noticeAfterNewCodeRequest,
+  signupBlockFromDraft,
+  verifyOutcomeFromError,
+} from '@/src/lib/signup-flow';
+import { goToEmailEntry, useAuthCompletion } from '@/src/screens/auth/useAuthCompletion';
 import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
-import type { OtpVerifyInput, TokenPair } from '@/src/shared/dto/auth';
-import { Roles } from '@/src/shared/enums';
-import { clearFunnel, getFunnel } from '@/src/store/funnel';
-import { clearPrelaunchRole } from '@/src/store/prelaunchRole';
-import { usePrelaunchRole } from '@/src/store/prelaunchRoleContext';
-import { markRoleConfirmed, setSession } from '@/src/store/session';
+import type { OtpVerifyInput } from '@/src/shared/dto/auth';
+import { getFunnel } from '@/src/store/funnel';
 
 // =============================================================================
 // Enter code (A-07) — email code since 2026-11-02; ON-SET 2 restyle (pilot
@@ -54,24 +52,25 @@ import { markRoleConfirmed, setSession } from '@/src/store/session';
 // KEPT (load-bearing, plan §1): 6-digit code, hidden autofill TextInput
 // (one-time-code: iOS offers codes from Mail in the QuickType bar, Android
 // its autofill), auto-submit at 6 digits, resend flow, and the setSession →
-// setRole → markRoleConfirmed ordering (no new JWT is issued by /auth/role —
-// markRoleConfirmed patches the local pair or index.tsx bounces the user back
-// to /role forever).
+// setRole → markRoleConfirmed ordering (now in useAuthCompletion).
 //
 // Email-specific: masked address in the copy, a Paste button (the code often
 // arrives in another app), Arabic-Indic digits accepted, the resend timer
-// follows the server's cooldown, and SIGNUP_REQUIRED — a correct code for an
-// address with no account — goes to signup with the still-valid code instead
-// of creating an account silently. A `code` param (that continuation) is
-// submitted on arrival. Signup mode carries the funnel's fullName + versioned
-// consent so the account and its consent rows are created in one write.
+// follows the server's cooldown.
 //
-// ACCOUNT_EXISTS (round 4, A1) — a correct code with a signup block for an
-// address that already has a finished account: the server keeps the code
-// valid and changes nothing. A sheet says so and offers "Sign in" (the same
-// code again, no signup block, sign-up draft discarded) or "Use another
-// email" (back to email entry, draft kept). src/lib/account-exists.ts holds
-// the state logic.
+// Round 4 set 2 (email-first sign-up) — two modes (`mode` param):
+//   * entry (default) — the first check, never with a `signup` block. The
+//     server sorts the user: an existing account signs in (and never sees
+//     the account-type screen); SIGNUP_REQUIRED — a correct code, no account,
+//     the code stays usable — opens account type with the code in hand.
+//   * signup — the first code died at the last step (name), so a new one was
+//     sent. This screen then finishes the sign-up itself: the typed code goes
+//     out WITH the `signup` block built from the draft (role, consent, name
+//     all kept).
+//
+// ACCOUNT_EXISTS (round 4 set 1, A1) stays as the race safety net: the sheet
+// offers "Sign in" (the same code, no signup block) or "Use another email".
+// Errors are a line under the boxes, never a toast.
 // =============================================================================
 
 const CODE_LENGTH = 6;
@@ -80,8 +79,19 @@ const OTP_BOX_HEIGHT = 56;
 const OTP_BOX_MAX_WIDTH = 52;
 
 // Directional isolates — keep the address and "0:30" LTR inside Arabic copy.
-const LRI = '⁦';
-const PDI = '⁩';
+const LRI = '\u2066';
+const PDI = '\u2069';
+
+const NOTICE_KEYS: Record<VerifyNotice, string> = {
+  [VERIFY_NOTICES.NewCodeSent]: 'auth.verify.newCodeSent',
+  [VERIFY_NOTICES.CodeExpired]: 'auth.verify.expired',
+};
+
+function noticeKeyFromParam(value: unknown): string | null {
+  return typeof value === 'string' && value in NOTICE_KEYS
+    ? NOTICE_KEYS[value as VerifyNotice]
+    : null;
+}
 
 function formatCountdown(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
@@ -91,25 +101,24 @@ function formatCountdown(totalSeconds: number): string {
 
 export default function VerifyScreen() {
   const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(lang);
   const router = useRouter();
-  const navigation = useNavigation();
-  const { email, mode, code: codeParam } = useLocalSearchParams<{
-    email: string;
-    mode?: string;
-    code?: string;
-  }>();
-  const { role: prelaunchRole } = usePrelaunchRole();
+  const params = useLocalSearchParams<{ email?: string; mode?: string; notice?: string }>();
+  const email = params.email;
+  const mode = verifyModeFromParam(params.mode);
+  const signupMode = mode === VERIFY_MODES.Signup;
+  const { finish, showAccountExists } = useAuthCompletion(email);
 
-  const [code, setCode] = useState(() => extractOtpCode(codeParam ?? ''));
+  const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
   const inputRef = useRef<TextInputInstance>(null);
-  const toast = useToast();
-  const confirmSheet = useConfirmSheet();
-  // A failed "Sign in" from the ACCOUNT_EXISTS sheet, shown under the boxes.
-  const [signInError, setSignInError] = useState<string | null>(null);
+  // Why the screen is asking (again), and the last failure: one line each
+  // under the boxes. Typing answers a failure, so an edit clears it.
+  const [noticeKey, setNoticeKey] = useState(() => noticeKeyFromParam(params.notice));
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -127,199 +136,106 @@ export default function VerifyScreen() {
 
   const boxes = useMemo(() => Array.from({ length: CODE_LENGTH }), []);
 
-  async function buildVerifyInput(value: string): Promise<OtpVerifyInput> {
+  if (!email) return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+
+  function clearCode() {
+    setCode('');
+    inputRef.current?.focus();
+  }
+
+  /**
+   * The verify body. Entry mode never carries `signup`. Signup mode builds it
+   * from the draft; a draft with a step missing (storage wiped) sends the
+   * user to that step with this code instead of signing them up half-asked.
+   */
+  async function buildVerifyInput(value: string): Promise<OtpVerifyInput | null> {
     const base: OtpVerifyInput = { email: email!, code: value };
-    if (mode !== 'signup') return base;
-    // Signup mode: attach fullName + versioned consent from the funnel store
-    // so the server records UserConsent atomically with the user upsert.
-    // If the funnel was cleared (storage wiped mid-funnel), DEGRADE to a
-    // plain login verify — never block verification on missing metadata.
-    const funnel = await getFunnel();
-    const fullName = funnel.fullName.trim();
-    if (fullName.length < 2) return base;
-    return {
-      ...base,
-      signup: {
-        fullName,
-        consent: {
-          termsVersion: LEGAL_DOC_VERSIONS.TERMS,
-          privacyVersion: LEGAL_DOC_VERSIONS.PRIVACY,
-          locale: i18n.language === 'en' ? 'en' : 'ar',
-        },
-      },
-    };
+    if (!signupMode) return base;
+    const block = signupBlockFromDraft(await getFunnel(), email!, lang, LEGAL_DOC_VERSIONS);
+    if (!block.ok) {
+      router.replace({ pathname: block.route, params: { email: email!, code: value } });
+      return null;
+    }
+    return { ...base, signup: block.signup };
   }
 
-  // Session + funnel + role card + route, shared by an ordinary verify and
-  // the ACCOUNT_EXISTS "Sign in" (`existingAccount`), which is a plain login
-  // whatever mode the screen was opened in.
-  async function completeSignIn(pair: TokenPair, existingAccount: boolean) {
-    const draft = existingAccount
-      ? draftPlanAfterAccountExists(ACCOUNT_EXISTS_CHOICES.SignIn)
-      : null;
-    await setSession(pair);
-
-    // Q2.4 (P-12, T-31): a signup attempt against an already-registered
-    // address upserts into the EXISTING account rather than creating a new
-    // one — the typed name, chosen role card and consent are silently
-    // ignored server-side. `isNewAccount === false` is the only signal
-    // that happened; tell the user plainly and continue as a login.
-    // `undefined` (any other endpoint, or an older server) is treated as
-    // unknown — never assumed true or false.
-    if (!existingAccount && mode === 'signup' && pair.isNewAccount === false) {
-      toast.showInfo(t('auth.verify.alreadyRegistered'), {
-        id: 'otp-existing-account',
-      });
-    }
-    // A new talent's funnel (categories, skills, stage name) is still
-    // needed by the onboarding wizard, which clears it once the profile
-    // is saved. Every other outcome clears it now, so a stale funnel
-    // never resurfaces on the next signup from this device.
-    const funnel = await getFunnel();
-    if (
-      draft?.clearFunnel ||
-      !shouldKeepFunnelAfterVerify({
-        mode,
-        isNewAccount: pair.isNewAccount,
-        acct: funnel.acct,
-      })
-    ) {
-      await clearFunnel();
-    }
-    // The role card picked on Welcome belonged to the abandoned sign-up.
-    if (draft?.clearPrelaunchRole) {
-      try {
-        await clearPrelaunchRole();
-      } catch {
-        /* best-effort — it is never applied below either */
-      }
-    }
-
-    // Auto-confirm role if the user picked one on the welcome screen. This
-    // skips the redundant /role screen for the common path. If setRole
-    // fails for any reason, app/index.tsx will redirect to /role for a
-    // manual retry — non-fatal here.
-    //
-    // Critical: after setRoleApi succeeds, the JWT in local storage is
-    // STILL the pre-setRole one (no new JWT is issued by the API). If we
-    // skip markRoleConfirmed, app/index.tsx reads pair.user.roleConfirmed
-    // = false and bounces to /role, AND probeProfile short-circuits to
-    // 'missing', so a returning user with an existing profile gets pushed
-    // through onboarding again — which then 409s on submit. The
-    // markRoleConfirmed helper updates the local pair + re-probes profile.
-    //
-    // Phase 3: accountType always rides along — the welcome screen only
-    // offers Adult (TALENT) and Agent (PRODUCER); KID_TALENT is
-    // unreachable until the Phase 10 guardian flow.
-    if (prelaunchRole && !pair.user.roleConfirmed && (draft?.applyPrelaunchRole ?? true)) {
-      try {
-        await setRoleApi({
-          role: prelaunchRole,
-          accountType:
-            prelaunchRole === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
-        });
-        markRoleConfirmed(prelaunchRole);
-      } catch {
-        /* swallow — user will land on /role to retry */
-      }
-    }
-
-    enterSignedIn(navigation, router);
-  }
-
-  function showAccountExists(state: AccountExistsState, value: string) {
-    const copy = accountExistsCopy(state);
-    // No cancel row: the contract gives the sheet two actions. A scrim tap
-    // leaves the code in the boxes, and Confirm brings the sheet back.
-    confirmSheet.show({
-      title: t(copy.titleKey),
-      message: copy.messageKey ? t(copy.messageKey) : undefined,
-      actions: [
-        {
-          label: t('auth.accountExists.signIn'),
-          variant: 'primary',
-          onPress: () => void onSignInExisting(value),
-        },
-        {
-          label: t('auth.accountExists.useAnotherEmail'),
-          variant: 'secondary',
-          // Back to email entry; the sign-up draft stays for the next try.
-          onPress: () => safeBack(router, backTarget as never),
-        },
-      ],
-    });
-  }
-
-  // "Sign in" on the sheet: the same, still-valid code as a plain login.
-  async function onSignInExisting(value: string) {
-    if (submitting || !email) return;
-    setSubmitting(true);
-    setSignInError(null);
+  /** The typed code is dead at the last step: send another, say so. */
+  async function sendReplacementCode() {
+    let requestError: unknown = null;
     try {
-      const pair = await verifyOtp(signInRetryInput(email, value));
-      await completeSignIn(pair, true);
+      await requestOtp({ email: email!, locale: lang });
+      setSecondsLeft(RESEND_SECONDS);
     } catch (err) {
-      const failure = signInRetryFailure(err);
-      setSignInError(t(failure.errorKey));
-      if (failure.clearCode) {
-        setCode('');
-        inputRef.current?.focus();
-      }
-    } finally {
-      setSubmitting(false);
+      requestError = err;
+      const wait = retryAfterSeconds(err);
+      if (wait !== null) setSecondsLeft(wait);
     }
+    setNoticeKey(NOTICE_KEYS[noticeAfterNewCodeRequest(requestError)]);
+    clearCode();
   }
 
   async function onSubmit(value: string) {
-    if (submitting || !email) return;
+    if (submitting) return;
     setSubmitting(true);
-    setSignInError(null);
+    setError(null);
     try {
       const input = await buildVerifyInput(value);
+      if (!input) return;
       const pair = await verifyOtp(input);
-      await completeSignIn(pair, false);
+      await finish(pair, { signupSent: input.signup !== undefined });
     } catch (err) {
-      // Right code, no account: collect name + consent, keep the code.
-      if (isAuthError(err, AUTH_ERROR_CODES.SignupRequired)) {
-        router.replace({ pathname: '/auth/signup', params: { email, code: value } });
-        return;
-      }
-      // Right code, but the address already has an account: ask, and keep
-      // the code (the server did not consume it) for "Sign in".
+      const step = nextStepAfterVerify({
+        outcome: verifyOutcomeFromError(err),
+        signupSent: signupMode,
+        codeSource: CODE_SOURCES.Typed,
+      });
       const existing = accountExistsFromError(err);
-      if (existing) {
-        showAccountExists(existing, value);
-        return;
+      if (step === SIGNUP_STEPS.AccountType) {
+        // Right code, no account: account type next, the code kept for the
+        // last step. Existing accounts never get here — they signed in above.
+        router.replace({ pathname: AUTH_ROUTES.AccountType, params: { email, code: value } });
+      } else if (step === SIGNUP_STEPS.AccountExistsSheet && existing) {
+        showAccountExists(existing, value, {
+          onBusy: setSubmitting,
+          onFailed: (errorKey, codeIsDead) => {
+            setError(t(errorKey));
+            if (codeIsDead) clearCode();
+          },
+        });
+      } else if (step === SIGNUP_STEPS.ReaskCode) {
+        await sendReplacementCode();
+      } else {
+        setNoticeKey(null);
+        setError(t(authErrorCopyKey(err)));
+        clearCode();
       }
-      toast.showError(t(authErrorCopyKey(err)), { id: 'otp-verify' });
-      setCode('');
-      inputRef.current?.focus();
     } finally {
       setSubmitting(false);
     }
   }
 
   async function onResend() {
-    if (resending || secondsLeft > 0 || !email) return;
+    if (resending || secondsLeft > 0) return;
     setResending(true);
+    setError(null);
     try {
-      await requestOtp({ email, locale: i18n.language === 'en' ? 'en' : 'ar' });
+      await requestOtp({ email: email!, locale: lang });
       setSecondsLeft(RESEND_SECONDS);
       setCode('');
     } catch (err) {
       // The server's cooldown wins over our timer when they disagree.
       const wait = retryAfterSeconds(err);
       if (wait !== null) setSecondsLeft(wait);
-      toast.showError(t(authErrorCopyKey(err)), { id: 'otp-resend' });
+      setError(t(authErrorCopyKey(err)));
     } finally {
       setResending(false);
     }
   }
 
-  // The user's own edit of the code (typed or pasted) answers the failed
-  // "Sign in": its error goes. Clearing the boxes after that failure does not.
+  // The user's own edit of the code (typed or pasted) answers the last
+  // failure: its line goes. Clearing the boxes after a failure does not.
   function onCodeEdited(next: string) {
-    setSignInError(null);
+    setError(null);
     setCode(next);
   }
 
@@ -329,14 +245,15 @@ export default function VerifyScreen() {
     if (pasted) onCodeEdited(pasted);
   }
 
-  const backTarget = mode === 'signup' ? '/auth/signup' : '/auth/login';
+  // Entry mode sits on the email screen; signup mode on the name step.
+  const goBack = () => safeBack(router, SIGNUP_ENTRY_ROUTE as never);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
         {/* Back only: the code screen is one step, the language button lives
             on the screens before it. */}
-        <FunnelHeader onBack={() => safeBack(router, backTarget as never)} />
+        <FunnelHeader onBack={goBack} />
         {/* The system number pad opens on focus; keep Confirm above it. */}
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
@@ -356,10 +273,10 @@ export default function VerifyScreen() {
               <Text variant="callout" tone="secondary">
                 {t('auth.verify.sub6', { email: LRI + maskEmail(email) + PDI })}
               </Text>
-              {/* "Change email" pops back to signup/login — a11y label matches
+              {/* "Change email" pops back to email entry — a11y label matches
                   the visible label. */}
               <Pressable
-                onPress={() => safeBack(router, backTarget as never)}
+                onPress={() => goToEmailEntry(router)}
                 accessibilityRole="button"
                 accessibilityLabel={t('auth.verify.change')}
                 style={{ alignSelf: 'flex-start', minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
@@ -395,9 +312,13 @@ export default function VerifyScreen() {
               </View>
             </Pressable>
 
-            {signInError ? (
+            {error ? (
               <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-                {signInError}
+                {error}
+              </Text>
+            ) : noticeKey ? (
+              <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">
+                {t(noticeKey)}
               </Text>
             ) : null}
 
