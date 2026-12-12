@@ -363,3 +363,9 @@ round 3 still isn't on TestFlight. Options:
   users only, role + consent) → name → onboarding; `/welcome` and `/auth/login` are redirects; the intro
   exits to the email screen. Integrated: typecheck clean, lint 0 errors / 215 warnings, 126 suites /
   1689 tests pass. Next: independent review, fixes, PR 1.
+- 2026-12-12 — **Independent review of PR 1 done, findings fixed** (54780bd, 4d9704e, c357c9d, 0fe2f30,
+  ee076a4, bad1b01): half-created accounts finish as new accounts; self-blocked days dropped from
+  conflicts; honest code screen after a failed resend; completion errors apart from verify errors; RTL
+  intro first frame; signed-in guard on `/intro` and `/auth/*`; dead welcome strings removed. Final
+  checks: typecheck clean; lint 0 errors / 215 warnings; 126 suites / 1729 tests; contrast 90/90.
+  Not run: any device/simulator, any real backend, `expo prebuild` after removing `expo-calendar`.
