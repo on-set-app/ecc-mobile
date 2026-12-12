@@ -1,20 +1,11 @@
 import {
   addDays,
-  addMonths,
-  chunkDays,
   daysBetween,
-  endOfMonth,
   expandRange,
   formatCalendarDay,
   formatDayRange,
-  horizonDay,
-  isBlockable,
   isCalendarDay,
-  monthGrid,
-  orderRange,
-  startOfMonth,
   toCalendarDay,
-  weekdayIndex,
 } from './calendar-days';
 
 // =============================================================================
@@ -93,113 +84,6 @@ describe('expandRange', () => {
   it('returns nothing for an inverted range instead of throwing', () => {
     // Dragging a selection backwards is a normal gesture, not an error.
     expect(expandRange('2026-09-14', '2026-09-12')).toEqual([]);
-  });
-});
-
-describe('orderRange', () => {
-  it('normalizes a backwards drag', () => {
-    expect(orderRange('2026-09-14', '2026-09-12')).toEqual({
-      from: '2026-09-12',
-      to: '2026-09-14',
-    });
-  });
-});
-
-describe('month helpers', () => {
-  it('finds the first and last day of a month', () => {
-    expect(startOfMonth('2026-09-12')).toBe('2026-09-01');
-    expect(endOfMonth('2026-09-12')).toBe('2026-09-30');
-  });
-
-  it('finds the last day of February in both a leap and a common year', () => {
-    expect(endOfMonth('2028-02-10')).toBe('2028-02-29');
-    expect(endOfMonth('2026-02-10')).toBe('2026-02-28');
-  });
-
-  it('steps months across a year boundary in both directions', () => {
-    expect(addMonths('2026-12-15', 1)).toBe('2027-01-01');
-    expect(addMonths('2026-01-15', -1)).toBe('2025-12-01');
-  });
-
-  it('does not overflow when the source day has no counterpart', () => {
-    // Naive date maths turns 31 Jan + 1 month into 3 March. Anchoring on the
-    // first of the month is why this returns February at all.
-    expect(addMonths('2026-01-31', 1)).toBe('2026-02-01');
-  });
-});
-
-describe('weekdayIndex', () => {
-  it('reads the weekday off the UTC clock', () => {
-    // 2026-09-12 is a Saturday.
-    expect(weekdayIndex('2026-09-12')).toBe(6);
-    expect(weekdayIndex('2026-09-13')).toBe(0);
-  });
-});
-
-describe('monthGrid', () => {
-  it('pads to whole weeks', () => {
-    const grid = monthGrid('2026-09-12');
-    expect(grid.length % 7).toBe(0);
-  });
-
-  it('starts on the configured weekday', () => {
-    const sundayFirst = monthGrid('2026-09-12', 0);
-    expect(weekdayIndex(sundayFirst[0].day)).toBe(0);
-    const mondayFirst = monthGrid('2026-09-12', 1);
-    expect(weekdayIndex(mondayFirst[0].day)).toBe(1);
-  });
-
-  it('carries real neighbouring days, flagged out of month', () => {
-    // Real days rather than nulls: they are tappable in every calendar the
-    // user already knows, and nulls would push that call into the view.
-    const grid = monthGrid('2026-09-12');
-    expect(grid[0].inMonth).toBe(false);
-    expect(grid[0].day).toBe('2026-08-30');
-    expect(grid.filter((cell) => cell.inMonth)).toHaveLength(30);
-  });
-
-  it('covers every day of the month exactly once', () => {
-    const inMonth = monthGrid('2028-02-05')
-      .filter((cell) => cell.inMonth)
-      .map((cell) => cell.day);
-    expect(inMonth).toHaveLength(29);
-    expect(new Set(inMonth).size).toBe(29);
-  });
-});
-
-describe('isBlockable', () => {
-  const today = '2026-09-12';
-
-  it('accepts today', () => {
-    expect(isBlockable(today, today)).toBe(true);
-  });
-
-  it('rejects the past — blocking yesterday says nothing', () => {
-    expect(isBlockable('2026-09-11', today)).toBe(false);
-  });
-
-  it('accepts the last day inside the horizon and rejects the first outside', () => {
-    // A calendar that accepts a tap the server rejects reads as lost input.
-    expect(isBlockable(horizonDay(today), today)).toBe(true);
-    expect(isBlockable(addDays(horizonDay(today), 1), today)).toBe(false);
-  });
-});
-
-describe('chunkDays', () => {
-  it('splits a long selection into request-sized batches', () => {
-    const days = expandRange('2026-09-01', '2026-11-30'); // 91 days
-    const chunks = chunkDays(days);
-    expect(chunks[0]).toHaveLength(60);
-    expect(chunks[1]).toHaveLength(31);
-    expect(chunks.flat()).toEqual(days);
-  });
-
-  it('leaves a short selection as one batch', () => {
-    expect(chunkDays(['2026-09-12'])).toEqual([['2026-09-12']]);
-  });
-
-  it('returns nothing for an empty selection', () => {
-    expect(chunkDays([])).toEqual([]);
   });
 });
 

@@ -1,6 +1,5 @@
 import type { ConflictInfo, ConflictItem } from '../shared/dto/availability';
 import {
-  conflictDays,
   conflictSpan,
   hasConflict,
   isSelfBlocked,
@@ -156,31 +155,5 @@ describe('shouldShowScheduleCheck', () => {
 
   it('hides for an admin viewer', () => {
     expect(shouldShowScheduleCheck('ISSUED', 'ADMIN')).toBe(false);
-  });
-});
-
-describe('conflictDays', () => {
-  it('expands every clash to its days, deduplicated and ascending', () => {
-    expect(
-      conflictDays({
-        status: 'CONFLICT',
-        items: [booking(), blockedDay('2026-09-13'), blockedDay('2026-09-16')],
-      }),
-    ).toEqual(['2026-09-12', '2026-09-13', '2026-09-14', '2026-09-16']);
-  });
-
-  it('is empty when nothing was found or nothing was checked', () => {
-    expect(conflictDays({ status: 'NONE', items: [] })).toEqual([]);
-    expect(conflictDays({ status: 'UNKNOWN', items: [] })).toEqual([]);
-    expect(conflictDays(null)).toEqual([]);
-  });
-
-  it('yields nothing rather than looping on a malformed window', () => {
-    expect(
-      conflictDays({
-        status: 'CONFLICT',
-        items: [booking({ start: '2026-09-14', end: '2026-09-12' })],
-      }),
-    ).toEqual([]);
   });
 });

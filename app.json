@@ -80,13 +80,6 @@
         }
       ],
       [
-        "expo-calendar",
-        {
-          "calendarPermission": "ON-SET بيضيف التصوير اللي بتوافق عليه لأجندتك، عشان اليوم المحجوز يبان في كل حتة.",
-          "remindersPermission": false
-        }
-      ],
-      [
         "expo-notifications",
         {
           "color": "#E9B84B"

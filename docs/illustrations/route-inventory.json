@@ -1,7 +1,7 @@
 {
   "generated": "2026-11-15",
   "scope": "All current mobile app TSX routes including layouts; disposition is a design recommendation, not runtime verification",
-  "routeFileCount": 66,
+  "routeFileCount": 65,
   "routes": [
     {
       "source": "app/(tabs)/_layout.tsx",
@@ -128,12 +128,6 @@
       "asset": "booked",
       "disposition": "Only deliberate post-acceptance moment; no new blocking screen by default",
       "sourceLines": 820
-    },
-    {
-      "source": "app/calendar.tsx",
-      "asset": null,
-      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 491
     },
     {
       "source": "app/client-links/[id].tsx",

@@ -311,8 +311,6 @@ function HubScreen() {
               <HubShortcuts
                 tapesRequested={load.hub.counters.tapesRequested}
                 onOpenTapes={() => router.push('/(tabs)/tapes')}
-                calendarLabel={t('home.calendar')}
-                onOpenCalendar={() => router.push('/calendar')}
               />
             </>
           ) : null}

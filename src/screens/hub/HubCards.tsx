@@ -183,32 +183,26 @@ export function InvitationList({
 // ---------------------------------------------------------------------------
 
 /**
- * The calendar, plus requested tapes when there are any. The other counters
- * (applications, saved roles, completed) said again what their own tabs say,
- * so they are gone (say each thing once).
+ * Requested tapes, when there are any. The other counters (applications,
+ * saved roles, completed) said again what their own tabs say, so they are
+ * gone (say each thing once) — and with nothing waiting there is no group.
  */
 export function HubShortcuts({
   tapesRequested,
   onOpenTapes,
-  calendarLabel,
-  onOpenCalendar,
 }: {
   tapesRequested: number;
   onOpenTapes: () => void;
-  calendarLabel: string;
-  onOpenCalendar: () => void;
 }) {
   const { t } = useTranslation();
+  if (tapesRequested <= 0) return null;
   return (
     <ListGroup>
-      {tapesRequested > 0 ? (
-        <ListRow
-          title={t('home.counter.tapesRequested')}
-          value={String(tapesRequested)}
-          onPress={onOpenTapes}
-        />
-      ) : null}
-      <ListRow title={calendarLabel} onPress={onOpenCalendar} />
+      <ListRow
+        title={t('home.counter.tapesRequested')}
+        value={String(tapesRequested)}
+        onPress={onOpenTapes}
+      />
     </ListGroup>
   );
 }

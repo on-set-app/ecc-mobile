@@ -67,7 +67,7 @@ describe('resolveRouteAccess', () => {
   });
 
   it('prefers a screen-supplied landing for the other role', () => {
-    // The talent calendar has a closer producer equivalent than Me.
+    // A talent screen may have a closer producer equivalent than Me.
     expect(
       resolveRouteAccess({
         status: 'signed-in',
