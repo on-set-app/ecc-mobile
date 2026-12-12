@@ -168,9 +168,6 @@
     }
   },
   "welcome": {
-    "pick": "I am here as",
-    "cta": "Create my account",
-    "haveAccount": "I already have an account",
     "slideNext": "Next",
     "slideRestart": "From the start",
     "slide1": {
@@ -204,25 +201,21 @@
       "stagePh": "The name you work under",
       "stageHelp": "If different from your legal name",
       "consentAgree": "I agree to the ",
-      "consentLine": "By continuing you agree to the ",
       "consentTerms": "Terms & Conditions",
       "consentAnd": " and the ",
       "consentPrivacy": "Privacy Policy",
       "consentEnd": ".",
-      "emailHelp": "We'll email you a 6-digit code. No password.",
-      "cta": "Send verification code",
-      "have": "Already registered?",
-      "login": "Log in",
-      "needed": "There's no account for {{email}} yet. Add your name and accept the terms to create one.",
       "ctaCreate": "Create account"
     },
-    "login": {
-      "title": "Welcome back",
-      "sub": "Enter your email and we will send you a sign-in code.",
-      "cta": "Send me a code",
-      "noPassword": "No passwords here. Every login is a fresh code by email.",
-      "new": "New here?",
-      "signup": "Sign up"
+    "email": {
+      "title": "What's your email?",
+      "sub": "Sign in or create your account. Both start with your email.",
+      "helper": "We'll email you a 6-digit code. No password.",
+      "exists": "You already have an account"
+    },
+    "accountType": {
+      "title": "Choose your account type",
+      "continueHint": "Pick an account type and accept the terms to continue."
     },
     "verify": {
       "title": "Enter the code",
@@ -239,7 +232,8 @@
       "alreadyRegistered": "This email already has an account. We've logged you in instead.",
       "adminOnly": "Admin accounts sign in through the back office, not the app.",
       "paste": "Paste code",
-      "checkSpam": "Can't find the email? Check your spam or junk folder."
+      "checkSpam": "Can't find the email? Check your spam or junk folder.",
+      "newCodeSent": "That code expired, so we sent you a new one. Enter it to finish."
     },
     "accountExists": {
       "title": "This email already has an account",

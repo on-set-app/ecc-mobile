@@ -6,6 +6,11 @@ import { BackLink, HeaderTextButton, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
+import {
+  TALENT_SIGNUP_STEP_ORDER,
+  talentSignupStepIndex,
+  type TalentSignupStepKey,
+} from '@/src/lib/signup-flow';
 
 // =============================================================================
 // FunnelHeader — the chrome of the pre-auth funnel and the onboarding wizards
@@ -14,9 +19,11 @@ import { setAppLocale, type AppLocale } from '@/src/i18n';
 //
 //   leading  — Back (BackLink) on every step after the first. A wizard whose
 //              first step leaves the flow shows Cancel there instead (modal
-//              grammar: Cancel on step 1, Back after; never Back and X).
-//   trailing — a plain text action ("Skip") or, on /welcome only, the
-//              language button.
+//              grammar: Cancel on step 1, Back after; never Back and X). The
+//              first signed-in step of sign-up has nothing behind it, so its
+//              one way out is "Sign out", as on /role.
+//   trailing — a plain text action ("Skip") or the language button (the
+//              email and account-type screens).
 //   below    — the labelled step bar (`FunnelSteps`), when the screen is a
 //              step of a flow.
 //
@@ -25,13 +32,15 @@ import { setAppLocale, type AppLocale } from '@/src/i18n';
 // =============================================================================
 
 export interface FunnelHeaderProps {
-  /** Back handler. Omit to hide Back (e.g. on /welcome). */
+  /** Back handler. Omit to hide Back (the first screen of a flow). */
   onBack?: () => void;
   /** Cancel handler — replaces Back on the first step of a wizard. */
   onCancel?: () => void;
+  /** Sign-out handler — replaces Back where the account already exists. */
+  onSignOut?: () => void;
   /** Trailing bar text action ("Skip"). */
   trailing?: { label: string; onPress: () => void; disabled?: boolean };
-  /** Show the language button (welcome only). */
+  /** Show the language button (email entry and account type). */
   showLanguage?: boolean;
   /** Step bar under the row. */
   steps?: FunnelStepsProps;
@@ -40,6 +49,7 @@ export interface FunnelHeaderProps {
 export default function FunnelHeader({
   onBack,
   onCancel,
+  onSignOut,
   trailing,
   showLanguage = false,
   steps,
@@ -47,7 +57,8 @@ export default function FunnelHeader({
   const { t } = useTranslation();
 
   let leading: ReactNode = null;
-  if (onCancel) leading = <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />;
+  if (onSignOut) leading = <HeaderTextButton label={t('common.signOut')} onPress={onSignOut} />;
+  else if (onCancel) leading = <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />;
   else if (onBack) leading = <BackLink onPress={onBack} />;
 
   return (
@@ -132,18 +143,17 @@ export interface FunnelStepsProps {
 
 const STEP_BAR_HEIGHT = 4;
 
-/** The talent sign-up funnel: What you do · Skills · Account · Profile. */
-export function useSignupSteps(value: number): FunnelStepsProps {
+/**
+ * The talent sign-up bar: Account · What you do · Skills · Profile. The
+ * account comes first since round 4 set 2 (email-first sign-up); the order
+ * lives in signup-flow.ts.
+ */
+export function useSignupSteps(step: TalentSignupStepKey): FunnelStepsProps {
   const { t } = useTranslation();
   return {
     label: t('funnel.steps.label'),
-    value,
-    items: [
-      t('funnel.steps.cats'),
-      t('funnel.steps.skills'),
-      t('funnel.steps.account'),
-      t('funnel.steps.profile'),
-    ],
+    value: talentSignupStepIndex(step),
+    items: TALENT_SIGNUP_STEP_ORDER.map((key) => t(`funnel.steps.${key}`)),
   };
 }
 

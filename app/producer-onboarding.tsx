@@ -33,6 +33,7 @@ import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
 import { locationLabel } from '@/src/lib/location-labels';
 import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 import { createProducerProfile } from '@/src/lib/producer-client';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { CreateProducerProfileInput } from '@/src/shared/dto/producer';
@@ -139,15 +140,14 @@ export default function ProducerOnboardingScreen() {
   };
 
   const goBack = () => {
-    if (stepIdx > 0) {
-      setStepIdx(stepIdx - 1);
-      return;
-    }
-    // Phase 3: back out of the wizard to the account-type chooser WITHOUT
-    // signing out — a back-swipe must never destroy an authenticated
-    // session (the old exit did clearSession + /role-splash).
-    router.replace('/welcome' as never);
+    if (stepIdx > 0) setStepIdx(stepIdx - 1);
   };
+
+  // Round 4 set 2: the account and its role exist before this wizard opens
+  // and there is no account-type chooser behind it any more, so the first
+  // step's way out is an explicit "Sign out" (as on /role), never a
+  // back-swipe.
+  const onSignOut = () => void signOutToWelcome(router);
 
   const submit = async () => {
     if (submitting) return;
@@ -210,10 +210,10 @@ export default function ProducerOnboardingScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}
         >
-          {/* Wizard chrome: Cancel on the first step (it leaves the wizard,
-              keeping the session), Back after; one labelled step bar. */}
+          {/* Wizard chrome: Sign out on the first step (nothing is behind
+              it), Back after; one labelled step bar. */}
           <FunnelHeader
-            onCancel={stepIdx === 0 ? goBack : undefined}
+            onSignOut={stepIdx === 0 ? onSignOut : undefined}
             onBack={stepIdx > 0 ? goBack : undefined}
             steps={{
               label: t('producerWizard.steps.label'),

@@ -1,5 +1,7 @@
 import { Roles, type UserRole } from '../shared/enums';
 
+import { SIGNUP_ENTRY_ROUTE } from './auth-routes';
+
 // =============================================================================
 // Route access — the decision half of the deep-link guard (Q2.5, T-11, V-08).
 // -----------------------------------------------------------------------------
@@ -41,8 +43,12 @@ export interface RouteAccessInput {
   wrongRoleHref?: string | null;
 }
 
-/** Signed-out landing. Hero + account-type cards, with Log in underneath. */
-export const SIGNED_OUT_HREF = '/welcome';
+/**
+ * Signed-out landing: the email-entry screen (round 4 set 2). Sign-in and
+ * sign-up both start there; the intro photos, shown until the first sign-in
+ * on the device, come before it.
+ */
+export const SIGNED_OUT_HREF = SIGNUP_ENTRY_ROUTE;
 
 /** Account-type picker, for a session whose role was never confirmed. */
 export const ROLE_PICKER_HREF = '/role';

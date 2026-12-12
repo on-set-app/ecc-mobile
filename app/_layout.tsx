@@ -48,7 +48,7 @@ import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { LayoutDirectionProvider } from '@/src/i18n/LayoutDirectionProvider';
 
 // Hold the splash screen until both:
-//   1. The session is hydrated (so we don't bounce off /welcome)
+//   1. The session is hydrated (so we don't bounce off the sign-in entry)
 //   2. The IBM Plex faces are loaded (so we don't flash the system font).
 // Plex Sans (Latin) and Plex Sans Arabic share metrics by design; Condensed is
 // the one display line per screen and Mono is slate data only. Only the
@@ -257,6 +257,7 @@ function RootStack() {
     >
       <Stack.Screen name="index" />
       <Stack.Screen name="intro" options={{ animation: 'fade', gestureEnabled: false }} />
+      {/* Retired: redirects to email entry (old links). */}
       <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       <Stack.Screen name="funnel/cats" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="funnel/skills" options={{ animation: forwardAnimation }} />

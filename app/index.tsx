@@ -21,11 +21,10 @@ export default function Index() {
 
   if (session.status === 'loading') return holding;
   if (session.status === 'signed-out') {
-    // Phase 3: every signed-out user lands on /welcome (hero + carousel +
-    // account-type cards). The legacy `onboarded` fork is gone; the flag is
-    // still written elsewhere and removing it is deferred cleanup.
-    // Round 4 (E1): the intro photos come first, until Skip / Get Started or
-    // the first sign-in on this device.
+    // Round 4 set 2: signed-out users see the intro photos first (until Skip /
+    // Get Started or the first sign-in on this device), then the email-entry
+    // screen; the account type is picked after the code, by new users only.
+    // The legacy `onboarded` flag is still written elsewhere.
     const entry = signedOutEntryRoute({
       introSeen: isIntroSeen(),
       everSignedIn: session.onboarded,
@@ -63,7 +62,7 @@ export default function Index() {
 
 /**
  * Q2.5 (T-11): where the user was heading before the route guard bounced
- * them to /welcome, else their home. Lazy state (not a ref read during
+ * them to the sign-in entry, else their home. Lazy state (not a ref read during
  * render) keeps the one-shot consume stable across re-renders.
  *
  * ON-SET Phase 8: a talent's home is Home, a producer's is Me.
