@@ -2,6 +2,9 @@ import { Roles } from '../shared/enums';
 import {
   homeHrefForRole,
   resolveRouteAccess,
+  resolveSignedOutScreenAccess,
+  sessionStatusOnArrival,
+  SIGNED_IN_GATE_HREF,
   ROLE_PICKER_HREF,
   SIGNED_OUT_HREF,
 } from './route-access';
@@ -107,5 +110,44 @@ describe('homeHrefForRole', () => {
     // used to bounce through it to Home.
     expect(homeHrefForRole(Roles.PRODUCER)).toBe('/(tabs)/me');
     expect(homeHrefForRole(null)).toBe('/(tabs)/me');
+  });
+});
+
+describe('resolveSignedOutScreenAccess (/intro, /auth/*)', () => {
+  it('waits while the session is still hydrating', () => {
+    expect(resolveSignedOutScreenAccess('loading')).toEqual({ kind: 'wait' });
+  });
+
+  it('renders for a signed-out arrival', () => {
+    expect(resolveSignedOutScreenAccess('signed-out')).toEqual({ kind: 'allow' });
+  });
+
+  it('sends a signed-in arrival (a deep link) to the root gate', () => {
+    expect(SIGNED_IN_GATE_HREF).toBe('/');
+    expect(resolveSignedOutScreenAccess('signed-in')).toEqual({
+      kind: 'redirect',
+      href: SIGNED_IN_GATE_HREF,
+    });
+  });
+});
+
+describe('sessionStatusOnArrival', () => {
+  it('latches the first settled status', () => {
+    expect(sessionStatusOnArrival('loading', 'loading')).toBe('loading');
+    expect(sessionStatusOnArrival('loading', 'signed-out')).toBe('signed-out');
+    expect(sessionStatusOnArrival('loading', 'signed-in')).toBe('signed-in');
+  });
+
+  it('ignores the sign-in that happens on the screen itself', () => {
+    // Completion navigates away on its own (enterSignedIn); a redirect here
+    // would race it.
+    expect(sessionStatusOnArrival('signed-out', 'signed-in')).toBe('signed-out');
+    expect(resolveSignedOutScreenAccess(sessionStatusOnArrival('signed-out', 'signed-in'))).toEqual(
+      { kind: 'allow' },
+    );
+  });
+
+  it('keeps redirecting an arrival that was signed in', () => {
+    expect(sessionStatusOnArrival('signed-in', 'signed-out')).toBe('signed-in');
   });
 });

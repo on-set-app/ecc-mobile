@@ -1,5 +1,5 @@
 import { type ImageSource } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +32,7 @@ import {
   nextIntroSlideIndex,
   type IntroSlideKey,
 } from '@/src/lib/intro-slides';
+import { useSignedOutScreenGuard } from '@/src/lib/route-guard';
 import { IntroSlide, ScrimFade } from '@/src/screens/intro/IntroSlide';
 
 // =============================================================================
@@ -65,7 +66,17 @@ const COUNT = INTRO_SLIDES.length;
 const DOT = 6;
 const DOT_ACTIVE_WIDTH = 18;
 
-export default function IntroScreen() {
+// A signed-in user who lands here by deep link goes to the root gate. The
+// guard sits outside the screen body so the body's hooks run for a
+// signed-out visitor only.
+export default function IntroRoute() {
+  const access = useSignedOutScreenGuard();
+  if (access.kind === 'wait') return <View style={{ flex: 1, backgroundColor: color.slateInk }} />;
+  if (access.kind === 'redirect') return <Redirect href={access.href as never} />;
+  return <IntroScreen />;
+}
+
+function IntroScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();

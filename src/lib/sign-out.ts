@@ -5,7 +5,7 @@ import { clearSession } from '../store/session';
 import { appDeferredCommits } from './deferred-commit';
 import { markIntroSeen } from './intro';
 import { clearReturnPath } from './return-path';
-import { SIGNED_OUT_HREF } from './route-access';
+import { SIGNED_IN_GATE_HREF, SIGNED_OUT_HREF } from './route-access';
 
 type AppRouter = ReturnType<typeof useRouter>;
 
@@ -29,7 +29,6 @@ export async function signOutToWelcome(router: AppRouter): Promise<void> {
 
 /** The root-stack route (app/index.tsx) that sends a fresh session home. */
 const SIGNED_IN_GATE_ROUTE = 'index';
-const SIGNED_IN_GATE_HREF = '/';
 
 /** The navigator state fields a full RESET payload must carry. */
 export interface NavigatorStateLike {
