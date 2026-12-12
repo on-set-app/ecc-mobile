@@ -35,6 +35,23 @@ describe('resolveInitialLocale', () => {
     expect(resolveInitialLocale(null, 'fr')).toBe('ar');
     expect(resolveInitialLocale(null, undefined)).toBe('ar');
   });
+
+  // Owner decision 2026-12-12: the first launch follows the phone.
+  it.each([
+    ['en', 'en'],
+    ['EN', 'en'],
+    ['en-GB', 'en'],
+    ['en_US', 'en'],
+    ['ar', 'ar'],
+    ['ar-EG', 'ar'],
+    ['fr', 'ar'],
+    ['de-DE', 'ar'],
+    ['', 'ar'],
+    [null, 'ar'],
+    [undefined, 'ar'],
+  ] as const)('first launch on a phone set to %j starts in %s', (device, expected) => {
+    expect(resolveInitialLocale(null, device)).toBe(expected);
+  });
 });
 
 describe('stored locale', () => {
