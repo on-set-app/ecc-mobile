@@ -62,8 +62,10 @@ export function useAuthCompletion(email: string | undefined) {
       draftRole: options.signupSent ? roleFromAccountChoice(draft.acct) : null,
     });
 
-    // Only a server older than set 1 gets here with a signup block and an
-    // existing account (a current one answers ACCOUNT_EXISTS instead).
+    // Only a server older than set 1 gets here with a signup block and a
+    // finished account (a current one answers ACCOUNT_EXISTS instead). A
+    // half-made account the server completed is a new one: no toast, the
+    // picked role is applied below.
     if (plan.tellAlreadyRegistered) {
       toast.showInfo(t('auth.verify.alreadyRegistered'), { id: 'otp-existing-account' });
     }
@@ -102,7 +104,9 @@ export function useAuthCompletion(email: string | undefined) {
    * ACCOUNT_EXISTS (SET1-CONTRACT.md §A1), the race safety net: the address
    * got a finished account between the two verifies. "Sign in" sends the
    * same, still-valid code again as a plain login; "Use another email" goes
-   * back to email entry with the draft kept.
+   * back to email entry. The draft stays on disk until the next address
+   * reaches the account-type screen, which drops what was typed for this
+   * one (accountTypeDraftPatch) — nothing of it is carried over.
    */
   function showAccountExists(
     state: AccountExistsState,

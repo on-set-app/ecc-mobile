@@ -7,6 +7,7 @@ import { AUTH_ERROR_CODES, isAuthError } from './auth-error-codes';
 import {
   AUTH_ROUTES,
   TALENT_FUNNEL_ROUTES,
+  VERIFY_MODES,
   VERIFY_NOTICES,
   type VerifyNotice,
 } from './auth-routes';
@@ -308,7 +309,7 @@ export interface SignInCompletionPlan {
    */
   funnel: 'clear' | 'keep-profile-fields';
   clearPrelaunchRole: boolean;
-  /** An old server signed a sign-up into an existing account: say so. */
+  /** A sign-up landed in an account that was already finished: say so. */
   tellAlreadyRegistered: boolean;
 }
 
@@ -319,7 +320,11 @@ export function signInCompletionPlan(input: {
   roleConfirmed: boolean;
   draftRole: SignupRole | null;
 }): SignInCompletionPlan {
-  const existingAccount = !input.signupSent || input.isNewAccount === false;
+  // A sign-up answered `isNewAccount: false` with an unconfirmed role is the
+  // server finishing a user row an earlier attempt left half-made: nobody
+  // ever picked that account's role, so this sign-up is still its first.
+  const finishedBefore = input.isNewAccount === false && input.roleConfirmed;
+  const existingAccount = !input.signupSent || finishedBefore;
   if (existingAccount) {
     // Existing accounts never pick a role here: if theirs is somehow
     // unconfirmed, /role asks, with nothing pre-selected.
@@ -334,8 +339,10 @@ export function signInCompletionPlan(input: {
   const keep =
     input.draftRole !== null &&
     shouldKeepFunnelAfterVerify({
-      mode: 'signup',
-      isNewAccount: input.isNewAccount,
+      mode: VERIFY_MODES.Signup,
+      // Decided above: this is the account's first sign-up, whatever the
+      // server called the row.
+      isNewAccount: input.isNewAccount === false ? undefined : input.isNewAccount,
       acct: accountChoiceFromRole(input.draftRole),
     });
   return {

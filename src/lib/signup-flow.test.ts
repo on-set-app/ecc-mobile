@@ -426,6 +426,57 @@ describe('sign-in completion plan', () => {
     });
   });
 
+  // The server finished a user row an earlier attempt left half-made: it
+  // answers isNewAccount false, but nobody ever picked that account's role.
+  it.each([
+    [Roles.TALENT, 'keep-profile-fields'],
+    [Roles.PRODUCER, 'clear'],
+  ] as const)('a half-created account finishing sign-up as %s is a new account', (role, funnel) => {
+    expect(
+      signInCompletionPlan({
+        signupSent: true,
+        isNewAccount: false,
+        roleConfirmed: false,
+        draftRole: role,
+      }),
+    ).toEqual({
+      existingAccount: false,
+      roleToConfirm: role,
+      funnel,
+      clearPrelaunchRole: false,
+      tellAlreadyRegistered: false,
+    });
+  });
+
+  it.each([
+    // signupSent, isNewAccount, roleConfirmed, existingAccount
+    [false, undefined, false, true],
+    [false, undefined, true, true],
+    [false, false, false, true],
+    [false, true, false, true],
+    [true, true, false, false],
+    [true, true, true, false],
+    [true, undefined, false, false],
+    [true, undefined, true, false],
+    [true, false, false, false],
+    [true, false, true, true],
+  ] as const)(
+    'signup sent %s, isNewAccount %s, roleConfirmed %s -> existing %s',
+    (signupSent, isNewAccount, roleConfirmed, existingAccount) => {
+      const plan = signInCompletionPlan({
+        signupSent,
+        isNewAccount,
+        roleConfirmed,
+        draftRole: signupSent ? Roles.TALENT : null,
+      });
+      expect(plan.existingAccount).toBe(existingAccount);
+      expect(plan.tellAlreadyRegistered).toBe(existingAccount && signupSent);
+      expect(plan.roleToConfirm).toBe(
+        !existingAccount && !roleConfirmed ? Roles.TALENT : null,
+      );
+    },
+  );
+
   it('never re-confirms a confirmed role', () => {
     expect(
       signInCompletionPlan({
