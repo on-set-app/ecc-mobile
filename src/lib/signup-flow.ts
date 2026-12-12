@@ -3,7 +3,7 @@ import { Roles } from '../shared/enums';
 import type { FunnelAccountChoice, FunnelState, SignupConsentDraft } from '../store/funnel';
 
 import { accountExistsFromError } from './account-exists';
-import { AUTH_ERROR_CODES, isAuthError } from './auth-error-codes';
+import { AUTH_ERROR_CODES, isAuthError, retryAfterSeconds } from './auth-error-codes';
 import {
   AUTH_ROUTES,
   TALENT_FUNNEL_ROUTES,
@@ -183,14 +183,47 @@ export function nextStepAfterEmailAndVerify(
   return nextStepAfterVerify({ outcome, signupSent: false, codeSource: CODE_SOURCES.Typed });
 }
 
-/** What the code screen says after the app asked for a replacement code. */
-export function noticeAfterNewCodeRequest(requestError: unknown): VerifyNotice {
-  if (requestError === null || requestError === undefined) return VERIFY_NOTICES.NewCodeSent;
-  // Cooldown: a code went out moments ago and is still good.
-  if (isAuthError(requestError, AUTH_ERROR_CODES.OtpResendCooldown)) {
-    return VERIFY_NOTICES.NewCodeSent;
+/** The code screen's resend timer after a code went out. */
+export const OTP_RESEND_SECONDS = 30;
+
+/** A wait longer than this in the `wait` param is not one the server sent. */
+export const MAX_RESEND_WAIT_SECONDS = 3600;
+
+export interface ReplacementCodeScreen {
+  /** The line under the boxes. */
+  notice: VerifyNotice;
+  /** Seconds until Resend is offered; 0 offers it at once. */
+  resendWaitSeconds: number;
+}
+
+/**
+ * How the code screen opens after the app asked for a replacement code. It
+ * only says "we sent you a new one", and only starts the resend timer, when
+ * one was sent.
+ */
+export function codeScreenAfterNewCodeRequest(requestError: unknown): ReplacementCodeScreen {
+  if (requestError === null || requestError === undefined) {
+    return { notice: VERIFY_NOTICES.NewCodeSent, resendWaitSeconds: OTP_RESEND_SECONDS };
   }
-  return VERIFY_NOTICES.CodeExpired;
+  // Cooldown: a code went out moments ago and nothing new was sent. Resend
+  // opens when the server allows the next request.
+  if (isAuthError(requestError, AUTH_ERROR_CODES.OtpResendCooldown)) {
+    return {
+      notice: VERIFY_NOTICES.CodeJustSent,
+      resendWaitSeconds: retryAfterSeconds(requestError) ?? OTP_RESEND_SECONDS,
+    };
+  }
+  // Offline, throttled, a server error: no code is on its way, so Resend is
+  // there to press.
+  return { notice: VERIFY_NOTICES.CodeExpired, resendWaitSeconds: 0 };
+}
+
+const WAIT_PARAM_PATTERN = /^\d{1,6}$/;
+
+/** The code screen's `wait` param: seconds until Resend, the usual timer if absent. */
+export function resendWaitFromParam(value: unknown): number {
+  if (typeof value !== 'string' || !WAIT_PARAM_PATTERN.test(value)) return OTP_RESEND_SECONDS;
+  return Math.min(Number(value), MAX_RESEND_WAIT_SECONDS);
 }
 
 // -----------------------------------------------------------------------------
@@ -353,6 +386,25 @@ export function signInCompletionPlan(input: {
     tellAlreadyRegistered: false,
   };
 }
+
+/**
+ * The verify succeeded — the server consumed the code — and what follows
+ * (storing the session, the draft) threw. Not a verify failure: the code
+ * must not be cleared or blamed; completion is what gets retried.
+ */
+export class SignInCompletionError extends Error {
+  constructor(cause: unknown) {
+    super('Sign-in completion failed', { cause });
+    this.name = 'SignInCompletionError';
+  }
+}
+
+export function isSignInCompletionError(value: unknown): value is SignInCompletionError {
+  return value instanceof SignInCompletionError;
+}
+
+/** The line for a failed completion: generic, with "try again". */
+export const SIGN_IN_COMPLETION_ERROR_KEY = 'auth.errors.generic';
 
 // -----------------------------------------------------------------------------
 // Guards and ordering

@@ -16,10 +16,12 @@ import { AUTH_ROUTES, SIGNUP_ENTRY_ROUTE, VERIFY_MODES } from '@/src/lib/auth-ro
 import { safeBack } from '@/src/lib/safe-back';
 import {
   CODE_SOURCES,
+  SIGN_IN_COMPLETION_ERROR_KEY,
   SIGNUP_STEPS,
+  codeScreenAfterNewCodeRequest,
   hasSignupTicket,
+  isSignInCompletionError,
   nextStepAfterVerify,
-  noticeAfterNewCodeRequest,
   signupBlockFromDraft,
   verifyOutcomeFromError,
 } from '@/src/lib/signup-flow';
@@ -58,7 +60,7 @@ export default function SignupNameScreen() {
   const email = params.email ?? '';
   const code = params.code ?? '';
   const steps = useSignupSteps('account');
-  const { finish, showAccountExists } = useAuthCompletion(email);
+  const { finish, hasPendingFinish, retryFinish, showAccountExists } = useAuthCompletion(email);
 
   const [acct, setAcct] = useState<FunnelAccountChoice>('adult');
   const [hydrated, setHydrated] = useState(false);
@@ -105,12 +107,16 @@ export default function SignupNameScreen() {
     } catch (err) {
       requestError = err;
     }
+    // The code screen opens saying what happened: "we sent a new one" and
+    // the resend timer only when one was sent.
+    const screen = codeScreenAfterNewCodeRequest(requestError);
     router.push({
       pathname: AUTH_ROUTES.Verify,
       params: {
         email,
         mode: VERIFY_MODES.Signup,
-        notice: noticeAfterNewCodeRequest(requestError),
+        notice: screen.notice,
+        wait: String(screen.resendWaitSeconds),
       },
     });
   }
@@ -120,6 +126,12 @@ export default function SignupNameScreen() {
     setSubmitting(true);
     setSubmitError(null);
     try {
+      // The account was made and only storing the session failed: finish
+      // that instead of verifying a consumed code again.
+      if (hasPendingFinish()) {
+        await retryFinish();
+        return;
+      }
       const draft = await patchFunnel({
         fullName: fullName.trim(),
         stageName: stageName.trim() ? stageName.trim() : undefined,
@@ -136,6 +148,7 @@ export default function SignupNameScreen() {
         const pair = await verifyOtp({ email, code, signup: block.signup });
         await finish(pair, { signupSent: true });
       } catch (err) {
+        if (isSignInCompletionError(err)) throw err;
         const step = nextStepAfterVerify({
           outcome: verifyOutcomeFromError(err),
           signupSent: true,
@@ -153,6 +166,11 @@ export default function SignupNameScreen() {
           setSubmitError(t(authErrorCopyKey(err)));
         }
       }
+    } catch {
+      // Not a verify failure (those are handled above): the session or the
+      // draft could not be stored. The code is not blamed; the button retries
+      // (completion alone, when the account was already made).
+      setSubmitError(t(SIGN_IN_COMPLETION_ERROR_KEY));
     } finally {
       setSubmitting(false);
     }

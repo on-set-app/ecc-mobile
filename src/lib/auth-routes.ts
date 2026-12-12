@@ -53,6 +53,8 @@ export const VERIFY_NOTICES = {
   NewCodeSent: 'newCodeSent',
   /** The first code died and the new one could not be sent. */
   CodeExpired: 'codeExpired',
+  /** The server's cooldown: a code went out moments ago, no new one was sent. */
+  CodeJustSent: 'codeJustSent',
 } as const;
 
 export type VerifyNotice = (typeof VERIFY_NOTICES)[keyof typeof VERIFY_NOTICES];

@@ -18,13 +18,18 @@ import {
   lookUpEmailStatus,
   nextStepAfterEmailAndVerify,
   nextStepAfterVerify,
-  noticeAfterNewCodeRequest,
+  resendWaitFromParam,
   roleFromAccountChoice,
   signInCompletionPlan,
+  SignInCompletionError,
   signupBlockFromDraft,
   talentOnboardingEntryRoute,
   talentSignupStepIndex,
   verifyOutcomeFromError,
+  codeScreenAfterNewCodeRequest,
+  isSignInCompletionError,
+  MAX_RESEND_WAIT_SECONDS,
+  OTP_RESEND_SECONDS,
 } from './signup-flow';
 
 const err = (status: number, code?: string, params?: Record<string, unknown>) => ({
@@ -215,14 +220,74 @@ describe('the last step: verify with the signup block', () => {
     ).toBe(SIGNUP_STEPS.AccountExistsSheet);
   });
 
-  it('says whether the new code went out', () => {
-    expect(noticeAfterNewCodeRequest(null)).toBe(VERIFY_NOTICES.NewCodeSent);
-    // A code sent seconds ago is in the inbox already.
-    expect(noticeAfterNewCodeRequest(err(429, 'OTP_RESEND_COOLDOWN'))).toBe(
-      VERIFY_NOTICES.NewCodeSent,
-    );
-    expect(noticeAfterNewCodeRequest(err(0))).toBe(VERIFY_NOTICES.CodeExpired);
-    expect(noticeAfterNewCodeRequest(err(429))).toBe(VERIFY_NOTICES.CodeExpired);
+  describe('the code screen after asking for a replacement code', () => {
+    it('a code that went out: say so and start the resend timer', () => {
+      expect(codeScreenAfterNewCodeRequest(null)).toEqual({
+        notice: VERIFY_NOTICES.NewCodeSent,
+        resendWaitSeconds: OTP_RESEND_SECONDS,
+      });
+      expect(codeScreenAfterNewCodeRequest(undefined)).toEqual({
+        notice: VERIFY_NOTICES.NewCodeSent,
+        resendWaitSeconds: OTP_RESEND_SECONDS,
+      });
+    });
+
+    it('cooldown: nothing new was sent, Resend opens when the server says', () => {
+      expect(
+        codeScreenAfterNewCodeRequest(err(429, 'OTP_RESEND_COOLDOWN', { retryAfterSeconds: 12 })),
+      ).toEqual({ notice: VERIFY_NOTICES.CodeJustSent, resendWaitSeconds: 12 });
+      expect(
+        codeScreenAfterNewCodeRequest(err(429, 'OTP_RESEND_COOLDOWN', { retryAfterSeconds: 4.2 })),
+      ).toEqual({ notice: VERIFY_NOTICES.CodeJustSent, resendWaitSeconds: 5 });
+    });
+
+    it('cooldown without a wait: the usual timer', () => {
+      expect(codeScreenAfterNewCodeRequest(err(429, 'OTP_RESEND_COOLDOWN'))).toEqual({
+        notice: VERIFY_NOTICES.CodeJustSent,
+        resendWaitSeconds: OTP_RESEND_SECONDS,
+      });
+    });
+
+    it.each([
+      ['offline', err(0)],
+      ['throttled', err(429)],
+      ['server error', err(500)],
+      ['a thrown non-error', 'boom'],
+    ])('%s: no claim that a code was sent, Resend available at once', (_name, failure) => {
+      expect(codeScreenAfterNewCodeRequest(failure)).toEqual({
+        notice: VERIFY_NOTICES.CodeExpired,
+        resendWaitSeconds: 0,
+      });
+    });
+  });
+
+  describe('the resend wait carried to the code screen', () => {
+    it.each([
+      ['0', 0],
+      ['12', 12],
+      ['30', 30],
+      [undefined, OTP_RESEND_SECONDS],
+      ['', OTP_RESEND_SECONDS],
+      ['-3', OTP_RESEND_SECONDS],
+      ['abc', OTP_RESEND_SECONDS],
+      ['1.5', OTP_RESEND_SECONDS],
+      [['5'], OTP_RESEND_SECONDS],
+      ['999999', MAX_RESEND_WAIT_SECONDS],
+    ])('%j -> %s', (value, expected) => {
+      expect(resendWaitFromParam(value)).toBe(expected);
+    });
+  });
+});
+
+describe('a verify that succeeded but could not be completed', () => {
+  it('is told apart from a verify failure', () => {
+    const cause = new Error('storage is full');
+    const failure = new SignInCompletionError(cause);
+    expect(isSignInCompletionError(failure)).toBe(true);
+    expect(failure.cause).toBe(cause);
+    expect(isSignInCompletionError(cause)).toBe(false);
+    expect(isSignInCompletionError(err(401, 'OTP_INVALID'))).toBe(false);
+    expect(isSignInCompletionError(null)).toBe(false);
   });
 });
 

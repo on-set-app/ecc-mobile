@@ -1,4 +1,5 @@
 import { useNavigation, useRouter } from 'expo-router';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useConfirmSheet, useToast } from '@/src/design/components';
@@ -11,7 +12,14 @@ import {
 import { setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
 import { SIGNUP_ENTRY_ROUTE } from '@/src/lib/auth-routes';
 import { enterSignedIn } from '@/src/lib/sign-out';
-import { roleFromAccountChoice, signInCompletionPlan } from '@/src/lib/signup-flow';
+import {
+  SIGN_IN_COMPLETION_ERROR_KEY,
+  SignInCompletionError,
+  isSignInCompletionError,
+  roleFromAccountChoice,
+  signInCompletionPlan,
+  type SignInCompletionPlan,
+} from '@/src/lib/signup-flow';
 import type { TokenPair } from '@/src/shared/dto/auth';
 import { Roles } from '@/src/shared/enums';
 import { clearFunnel, getFunnel, patchFunnel } from '@/src/store/funnel';
@@ -47,20 +55,55 @@ export function useAuthCompletion(email: string | undefined) {
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
 
+  // A verify that succeeded and whose completion threw. The server has
+  // consumed the code, so the pair is all there is: it is kept here and
+  // completion is run again instead of another verify. The plan is kept
+  // once made, because the draft it was read from may be gone by the retry.
+  const pending = useRef<{
+    pair: TokenPair;
+    signupSent: boolean;
+    plan: SignInCompletionPlan | null;
+  } | null>(null);
+
   /**
    * Session → draft → role → the root gate. `signupSent` says whether the
    * verify that produced `pair` carried the `signup` block: without it the
    * account existed before, and nothing of the draft is applied to it.
+   *
+   * Throws SignInCompletionError when a step fails (storage); the caller
+   * shows a line and its primary action calls `retryFinish`.
    */
   async function finish(pair: TokenPair, options: { signupSent: boolean }): Promise<void> {
+    pending.current = { pair, signupSent: options.signupSent, plan: null };
+    await retryFinish();
+  }
+
+  const hasPendingFinish = (): boolean => pending.current !== null;
+
+  async function retryFinish(): Promise<void> {
+    const attempt = pending.current;
+    if (!attempt) return;
+    try {
+      await complete(attempt);
+    } catch (cause) {
+      throw new SignInCompletionError(cause);
+    }
+    pending.current = null;
+  }
+
+  async function complete(attempt: NonNullable<typeof pending.current>): Promise<void> {
+    const { pair, signupSent } = attempt;
     await setSession(pair);
-    const draft = await getFunnel();
-    const plan = signInCompletionPlan({
-      signupSent: options.signupSent,
-      isNewAccount: pair.isNewAccount,
-      roleConfirmed: pair.user.roleConfirmed,
-      draftRole: options.signupSent ? roleFromAccountChoice(draft.acct) : null,
-    });
+    if (!attempt.plan) {
+      const draft = await getFunnel();
+      attempt.plan = signInCompletionPlan({
+        signupSent,
+        isNewAccount: pair.isNewAccount,
+        roleConfirmed: pair.user.roleConfirmed,
+        draftRole: signupSent ? roleFromAccountChoice(draft.acct) : null,
+      });
+    }
+    const { plan } = attempt;
 
     // Only a server older than set 1 gets here with a signup block and a
     // finished account (a current one answers ACCOUNT_EXISTS instead). A
@@ -140,6 +183,11 @@ export function useAuthCompletion(email: string | undefined) {
       const pair = await verifyOtp(signInRetryInput(email, code));
       await finish(pair, { signupSent: false });
     } catch (err) {
+      if (isSignInCompletionError(err)) {
+        // Signed in on the server, not stored here: the code is not at fault.
+        handlers.onFailed(SIGN_IN_COMPLETION_ERROR_KEY, false);
+        return;
+      }
       const failure = signInRetryFailure(err);
       handlers.onFailed(failure.errorKey, failure.clearCode);
     } finally {
@@ -147,5 +195,5 @@ export function useAuthCompletion(email: string | undefined) {
     }
   }
 
-  return { finish, showAccountExists };
+  return { finish, hasPendingFinish, retryFinish, showAccountExists };
 }

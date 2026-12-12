@@ -33,9 +33,13 @@ import { extractOtpCode, maskEmail } from '@/src/lib/otp-code';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   CODE_SOURCES,
+  OTP_RESEND_SECONDS,
+  SIGN_IN_COMPLETION_ERROR_KEY,
   SIGNUP_STEPS,
+  codeScreenAfterNewCodeRequest,
+  isSignInCompletionError,
   nextStepAfterVerify,
-  noticeAfterNewCodeRequest,
+  resendWaitFromParam,
   signupBlockFromDraft,
   verifyOutcomeFromError,
 } from '@/src/lib/signup-flow';
@@ -74,7 +78,6 @@ import { getFunnel } from '@/src/store/funnel';
 // =============================================================================
 
 const CODE_LENGTH = 6;
-const RESEND_SECONDS = 30;
 const OTP_BOX_HEIGHT = 56;
 const OTP_BOX_MAX_WIDTH = 52;
 
@@ -85,6 +88,7 @@ const PDI = '\u2069';
 const NOTICE_KEYS: Record<VerifyNotice, string> = {
   [VERIFY_NOTICES.NewCodeSent]: 'auth.verify.newCodeSent',
   [VERIFY_NOTICES.CodeExpired]: 'auth.verify.expired',
+  [VERIFY_NOTICES.CodeJustSent]: 'auth.errors.cooldown',
 };
 
 function noticeKeyFromParam(value: unknown): string | null {
@@ -104,16 +108,23 @@ export default function VerifyScreen() {
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
-  const params = useLocalSearchParams<{ email?: string; mode?: string; notice?: string }>();
+  const params = useLocalSearchParams<{
+    email?: string;
+    mode?: string;
+    notice?: string;
+    wait?: string;
+  }>();
   const email = params.email;
   const mode = verifyModeFromParam(params.mode);
   const signupMode = mode === VERIFY_MODES.Signup;
-  const { finish, showAccountExists } = useAuthCompletion(email);
+  const { finish, hasPendingFinish, retryFinish, showAccountExists } = useAuthCompletion(email);
 
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
+  // `wait` comes with a replacement-code request that sent nothing (0) or
+  // hit the server's cooldown; otherwise a code just went out.
+  const [secondsLeft, setSecondsLeft] = useState(() => resendWaitFromParam(params.wait));
   const inputRef = useRef<TextInputInstance>(null);
   // Why the screen is asking (again), and the last failure: one line each
   // under the boxes. Typing answers a failure, so an edit clears it.
@@ -159,18 +170,20 @@ export default function VerifyScreen() {
     return { ...base, signup: block.signup };
   }
 
-  /** The typed code is dead at the last step: send another, say so. */
+  /**
+   * The typed code is dead at the last step: send another. The line and the
+   * resend timer say what happened — "we sent a new one" only when one went.
+   */
   async function sendReplacementCode() {
     let requestError: unknown = null;
     try {
       await requestOtp({ email: email!, locale: lang });
-      setSecondsLeft(RESEND_SECONDS);
     } catch (err) {
       requestError = err;
-      const wait = retryAfterSeconds(err);
-      if (wait !== null) setSecondsLeft(wait);
     }
-    setNoticeKey(NOTICE_KEYS[noticeAfterNewCodeRequest(requestError)]);
+    const screen = codeScreenAfterNewCodeRequest(requestError);
+    setSecondsLeft(screen.resendWaitSeconds);
+    setNoticeKey(NOTICE_KEYS[screen.notice]);
     clearCode();
   }
 
@@ -179,11 +192,23 @@ export default function VerifyScreen() {
     setSubmitting(true);
     setError(null);
     try {
+      // The code was already accepted and only storing the session failed:
+      // Confirm finishes that, it does not verify a consumed code again.
+      if (hasPendingFinish()) {
+        await retryFinish();
+        return;
+      }
       const input = await buildVerifyInput(value);
       if (!input) return;
       const pair = await verifyOtp(input);
       await finish(pair, { signupSent: input.signup !== undefined });
     } catch (err) {
+      if (isSignInCompletionError(err)) {
+        // The verify succeeded; the code stays in the boxes for the retry.
+        setNoticeKey(null);
+        setError(t(SIGN_IN_COMPLETION_ERROR_KEY));
+        return;
+      }
       const step = nextStepAfterVerify({
         outcome: verifyOutcomeFromError(err),
         signupSent: signupMode,
@@ -220,7 +245,7 @@ export default function VerifyScreen() {
     setError(null);
     try {
       await requestOtp({ email: email!, locale: lang });
-      setSecondsLeft(RESEND_SECONDS);
+      setSecondsLeft(OTP_RESEND_SECONDS);
       setCode('');
     } catch (err) {
       // The server's cooldown wins over our timer when they disagree.
