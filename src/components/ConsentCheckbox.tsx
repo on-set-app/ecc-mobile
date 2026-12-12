@@ -7,7 +7,7 @@ import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { CheckGlyph } from './AccountTypeCard';
 
 // =============================================================================
-// ConsentCheckbox — "I agree to the Terms & Conditions and the Privacy
+// ConsentCheckbox — "I agree to the Terms of Service and the Privacy
 // Policy." with both documents tappable (round 4 set 2: consent is a tick on
 // the account-type screen, and Continue waits for it).
 // -----------------------------------------------------------------------------

@@ -169,11 +169,11 @@
   },
   "welcome": {
     "adult": {
-      "title": "Talent — Adult (18+)",
+      "title": "Talent",
       "sub": "Actor, model, creator, extra"
     },
     "agent": {
-      "title": "Producer or casting team",
+      "title": "Producer / Agency",
       "sub": "Production company, casting director or talent agent"
     }
   },
@@ -187,7 +187,7 @@
       "stagePh": "The name you work under",
       "stageHelp": "If different from your legal name",
       "consentAgree": "I agree to the ",
-      "consentTerms": "Terms & Conditions",
+      "consentTerms": "Terms of Service",
       "consentAnd": " and the ",
       "consentPrivacy": "Privacy Policy",
       "consentEnd": ".",
@@ -2331,7 +2331,7 @@
   "legal": {
     "label": "Legal",
     "tab": {
-      "terms": "Terms & Conditions",
+      "terms": "Terms of Service",
       "privacy": "Privacy Policy"
     },
     "sections": "Sections",
@@ -2357,7 +2357,7 @@
     "notifications": "Notifications",
     "notificationTiers": "How notifications work",
     "legal": "Legal",
-    "terms": "Terms & Conditions",
+    "terms": "Terms of Service",
     "privacy": "Privacy Policy",
     "errors": {
       "delete": "Couldn't delete your account. Try again.",
