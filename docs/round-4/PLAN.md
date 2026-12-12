@@ -353,3 +353,7 @@ round 3 still isn't on TestFlight. Options:
   Home entry, role-detail link, calendar-only code/strings, the add-to-device-calendar prompt and the
   `expo-calendar` dependency. Frozen install OK; typecheck clean; 122 suites / 1557 tests pass.
   Sign-up and intro agents still running.
+- 2026-12-12 — **Intro photo screens merged** into the set-2 branch (r4s2/intro ee1beb1, f66b086; one
+  conflict in `route-inventory.json`, count set to 66): `/intro` with three WebP photos, live EN/AR
+  headlines, Skip, Get Started, seen-until-first-sign-in gate. Headline copy is the agent's and needs
+  the owner's confirmation. Typecheck clean; 125 suites / 1594 tests pass. Sign-up agent still running.
