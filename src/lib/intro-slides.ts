@@ -1,0 +1,59 @@
+import { isRtlDirection, type LayoutDirection } from '../i18n/direction';
+
+// =============================================================================
+// Intro photo screens — slide order and paging maths (round 4, E1).
+// -----------------------------------------------------------------------------
+// The pager itself is always laid out left to right, so a scroll offset means
+// the same thing on every platform and in both languages. Direction is applied
+// here instead: in Arabic the slides are handed to the pager mirrored, so
+// slide 1 is the rightmost page, the pager opens on it, and swiping toward
+// the right brings the next slide — the way an Arabic reader pages.
+// =============================================================================
+
+export const INTRO_SLIDES = [
+  { key: 'slide1' },
+  { key: 'slide2' },
+  { key: 'slide3' },
+] as const satisfies readonly { key: string }[];
+
+export type IntroSlideKey = (typeof INTRO_SLIDES)[number]['key'];
+
+function clampIndex(index: number, count: number): number {
+  return Math.min(Math.max(index, 0), Math.max(count - 1, 0));
+}
+
+/** Slide indices in the order the pager lays its pages out, left to right. */
+export function introVisualOrder(count: number, direction: LayoutDirection): number[] {
+  const order = Array.from({ length: count }, (_, i) => i);
+  return isRtlDirection(direction) ? order.reverse() : order;
+}
+
+/** The page (0 = leftmost) that shows slide `index`. */
+export function introPagePosition(
+  index: number,
+  count: number,
+  direction: LayoutDirection,
+): number {
+  const clamped = clampIndex(index, count);
+  return isRtlDirection(direction) ? count - 1 - clamped : clamped;
+}
+
+/** The slide nearest a horizontal scroll offset. */
+export function introSlideIndexAt(
+  offsetX: number,
+  pageWidth: number,
+  count: number,
+  direction: LayoutDirection,
+): number {
+  if (pageWidth <= 0) return 0;
+  const page = clampIndex(Math.round(offsetX / pageWidth), count);
+  return isRtlDirection(direction) ? count - 1 - page : page;
+}
+
+export function nextIntroSlideIndex(index: number, count: number): number {
+  return clampIndex(index + 1, count);
+}
+
+export function isLastIntroSlide(index: number, count: number): boolean {
+  return index >= count - 1;
+}

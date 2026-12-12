@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
+import { isIntroSeen, signedOutEntryRoute } from '@/src/lib/intro';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
 import { homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
@@ -23,7 +24,13 @@ export default function Index() {
     // Phase 3: every signed-out user lands on /welcome (hero + carousel +
     // account-type cards). The legacy `onboarded` fork is gone; the flag is
     // still written elsewhere and removing it is deferred cleanup.
-    return <Redirect href={'/welcome' as never} />;
+    // Round 4 (E1): the intro photos come first, until Skip / Get Started or
+    // the first sign-in on this device.
+    const entry = signedOutEntryRoute({
+      introSeen: isIntroSeen(),
+      everSignedIn: session.onboarded,
+    });
+    return <Redirect href={entry as never} />;
   }
 
   const { pair, profileStatus } = session;

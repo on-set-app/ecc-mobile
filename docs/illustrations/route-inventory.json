@@ -1,7 +1,7 @@
 {
   "generated": "2026-11-15",
   "scope": "All current mobile app TSX routes including layouts; disposition is a design recommendation, not runtime verification",
-  "routeFileCount": 65,
+  "routeFileCount": 66,
   "routes": [
     {
       "source": "app/(tabs)/_layout.tsx",
@@ -386,6 +386,12 @@
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
       "sourceLines": 279
+    },
+    {
+      "source": "app/intro.tsx",
+      "asset": null,
+      "disposition": "Round 4 intro photo screens; full-bleed photographs, no illustration",
+      "sourceLines": 285
     },
     {
       "source": "app/welcome.tsx",

@@ -3,6 +3,7 @@ import type { useRouter } from 'expo-router';
 
 import { clearSession } from '../store/session';
 import { appDeferredCommits } from './deferred-commit';
+import { markIntroSeen } from './intro';
 import { clearReturnPath } from './return-path';
 import { SIGNED_OUT_HREF } from './route-access';
 
@@ -64,6 +65,8 @@ export function rootStack(navigation: NavigatorLike): NavigatorLike | null {
  * underneath and the back swipe on the first signed-in screen returned to it.
  */
 export function enterSignedIn(navigation: NavigatorLike, router: AppRouter): void {
+  // The intro photos are for a device that has never signed in (round 4, E1).
+  void markIntroSeen();
   const root = rootStack(navigation);
   if (!root) {
     // Never expected; still reach the gate rather than strand the user.
