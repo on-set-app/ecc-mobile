@@ -369,3 +369,6 @@ round 3 still isn't on TestFlight. Options:
   intro first frame; signed-in guard on `/intro` and `/auth/*`; dead welcome strings removed. Final
   checks: typecheck clean; lint 0 errors / 215 warnings; 126 suites / 1729 tests; contrast 90/90.
   Not run: any device/simulator, any real backend, `expo prebuild` after removing `expo-calendar`.
+- 2026-12-12 — **Set 2 PR 1 opened:** https://github.com/on-set-app/ecc-mobile/pull/19 (session branch →
+  `main`, not merged). Worktrees and `r4s2/*` branches removed. Next: PR 2 (producer sign-up + business
+  verification) once the backend confirms contract Part 2; PR 3 (icon motion, Liquid Glass tab bar).
