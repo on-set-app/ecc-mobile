@@ -1,11 +1,13 @@
 // =============================================================================
 // Schedule constants (ON-SET Phase 8) — mirrored to the mobile tree.
 // -----------------------------------------------------------------------------
-// Availability, conflict detection and the scheduled-notification family all
-// key off the same handful of numbers. They live here rather than at their
-// call sites because the client renders windows the server enforces: a
-// horizon the calendar screen lets you scroll past but the API rejects is a
-// bug the user experiences as the app losing their input.
+// Conflict detection and the scheduled-notification family all key off the
+// same handful of numbers. They live here rather than at their call sites
+// because the client renders what the server enforces.
+//
+// The mobile mirror omits the unavailable-days limits (UNAVAILABLE_*): the
+// Calendar screen that used them was removed (2026-12-12) and the app no
+// longer calls that API.
 // =============================================================================
 
 /**
@@ -17,35 +19,11 @@
  * user's own screen roughly one shoot in twelve.
  *
  * It lives in the mirrored constants rather than beside the server's conflict
- * maths because the client also has to answer "which day is today" to render
- * a calendar, and the two answers must be the same one. A device set to
- * another timezone must still see the calendar the server enforces.
+ * maths because the client also has to answer "which day is today" (deadlines,
+ * shoot days), and the two answers must be the same one. A device set to
+ * another timezone must still see the days the server enforces.
  */
 export const PLATFORM_TIMEZONE = 'Africa/Cairo';
-
-/**
- * How far ahead a talent may block days.
- *
- * A year is longer than any Egyptian production books ahead, and short enough
- * that the calendar query stays a bounded range scan rather than an unbounded
- * table read.
- */
-export const UNAVAILABLE_DAY_HORIZON_DAYS = 365;
-
-/**
- * How many days one block/unblock request may carry.
- *
- * The calendar screen blocks a range by tapping two ends, so a request is
- * naturally a handful of days; 60 covers "I'm away for two months" without
- * letting a single request write a year of rows.
- */
-export const UNAVAILABLE_DAYS_MAX_PER_REQUEST = 60;
-
-/**
- * The widest window the calendar may read in one request. Twelve months of
- * days is ~366 rows — one index scan, no pagination needed.
- */
-export const UNAVAILABLE_DAYS_MAX_RANGE_DAYS = 366;
 
 /**
  * Wire format for a calendar day: `YYYY-MM-DD`, never an ISO instant.

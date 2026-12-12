@@ -1,15 +1,11 @@
-import {
-  CALENDAR_DAY_PATTERN,
-  PLATFORM_TIMEZONE,
-  UNAVAILABLE_DAYS_MAX_PER_REQUEST,
-  UNAVAILABLE_DAY_HORIZON_DAYS,
-} from '../shared/constants/schedule';
+import { CALENDAR_DAY_PATTERN, PLATFORM_TIMEZONE } from '../shared/constants/schedule';
 import { AR_INTL_LOCALE } from './intl-locale';
 
 // =============================================================================
 // Calendar-day arithmetic (ON-SET Phase 8).
 // -----------------------------------------------------------------------------
-// Everything the availability calendar needs to do to a `YYYY-MM-DD` string,
+// Everything the app needs to do to a `YYYY-MM-DD` string (shoot days,
+// deadlines, conflict windows),
 // with one rule running through it: **a calendar day never becomes an
 // instant.** Days go in, days come out, and the only place a Date appears is
 // the one function whose job is to ask "what day is it".
@@ -26,7 +22,6 @@ import { AR_INTL_LOCALE } from './intl-locale';
 // =============================================================================
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const DAYS_PER_WEEK = 7;
 
 const DAY_PARTS_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: PLATFORM_TIMEZONE,
@@ -105,76 +100,6 @@ export function expandRange(from: string, to: string): string[] {
   return out;
 }
 
-/** The two ends of a drag, ordered. */
-export function orderRange(a: string, b: string): { from: string; to: string } {
-  return a <= b ? { from: a, to: b } : { from: b, to: a };
-}
-
-/** First day of the month `day` belongs to. */
-export function startOfMonth(day: string): string {
-  return `${day.slice(0, 7)}-01`;
-}
-
-/** First day of the month `delta` months from `day`'s month. */
-export function addMonths(day: string, delta: number): string {
-  const [year, month] = day.split('-').map(Number);
-  const total = year * 12 + (month - 1) + delta;
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${Math.floor(total / 12)}-${pad((total % 12) + 1)}-01`;
-}
-
-/** Last day of the month `day` belongs to. */
-export function endOfMonth(day: string): string {
-  return addDays(addMonths(day, 1), -1);
-}
-
-/** 0 = Sunday … 6 = Saturday. Read off the UTC clock, so device-independent. */
-export function weekdayIndex(day: string): number {
-  return new Date(toUtcMidnight(day)).getUTCDay();
-}
-
-/**
- * A month grid padded to whole weeks, so the calendar renders a rectangle.
- *
- * Leading and trailing cells are real days from the neighbouring months
- * rather than nulls: they are tappable in every calendar users already know,
- * and returning nulls would push that decision into the view. The caller
- * dims them via `inMonth`.
- */
-export function monthGrid(
-  anchor: string,
-  weekStartsOn = 0,
-): { day: string; inMonth: boolean }[] {
-  const first = startOfMonth(anchor);
-  const last = endOfMonth(anchor);
-  const lead = (weekdayIndex(first) - weekStartsOn + DAYS_PER_WEEK) % DAYS_PER_WEEK;
-  const gridStart = addDays(first, -lead);
-  const trail =
-    (weekStartsOn + DAYS_PER_WEEK - 1 - weekdayIndex(last) + DAYS_PER_WEEK) %
-    DAYS_PER_WEEK;
-  const gridEnd = addDays(last, trail);
-  const month = first.slice(0, 7);
-  return expandRange(gridStart, gridEnd).map((day) => ({
-    day,
-    inMonth: day.slice(0, 7) === month,
-  }));
-}
-
-/**
- * Can this day be blocked? Past days cannot (blocking yesterday says
- * nothing), and neither can days beyond the horizon the API enforces —
- * a calendar that accepts a tap the server rejects reads as lost input.
- */
-export function isBlockable(day: string, today: string): boolean {
-  if (day < today) return false;
-  return daysBetween(today, day) <= UNAVAILABLE_DAY_HORIZON_DAYS;
-}
-
-/** The furthest month the calendar may scroll to. */
-export function horizonDay(today: string): string {
-  return addDays(today, UNAVAILABLE_DAY_HORIZON_DAYS);
-}
-
 // ---------------------------------------------------------------------------
 // Formatting
 // ---------------------------------------------------------------------------
@@ -215,21 +140,4 @@ export function formatDayRange(
     ? formatCalendarDay(start, lang, { day: 'numeric' })
     : formatCalendarDay(start, lang);
   return `${from}–${formatCalendarDay(end, lang)}`;
-}
-
-/**
- * Split a selection into request-sized batches.
- *
- * A two-month block is 60+ days and the API caps one request at
- * UNAVAILABLE_DAYS_MAX_PER_REQUEST. Both writes are idempotent, so a batch
- * that fails after an earlier one succeeded leaves a partially-blocked range
- * that the next attempt completes rather than corrupts.
- */
-export function chunkDays(
-  days: readonly string[],
-  size: number = UNAVAILABLE_DAYS_MAX_PER_REQUEST,
-): string[][] {
-  const out: string[][] = [];
-  for (let i = 0; i < days.length; i += size) out.push(days.slice(i, i + size));
-  return out;
 }

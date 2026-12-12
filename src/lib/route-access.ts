@@ -36,7 +36,7 @@ export interface RouteAccessInput {
   /**
    * Where to send a signed-in user who is on the wrong role's screen. Defaults
    * to that user's own home. Screens override it when they have a closer
-   * equivalent (the talent calendar sends producers to their projects list).
+   * equivalent than Me or Home.
    */
   wrongRoleHref?: string | null;
 }

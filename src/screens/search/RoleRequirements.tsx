@@ -32,11 +32,9 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 export interface RoleRequirementsProps {
   readonly role: DiscoverRoleView;
   readonly lang: 'en' | 'ar';
-  /** Opens the calendar when the shoot clashes with something. */
-  readonly onOpenCalendar?: () => void;
 }
 
-export function RoleRequirements({ role, lang, onOpenCalendar }: RoleRequirementsProps) {
+export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
   const { t } = useTranslation();
   const project = role.project;
   const deadline = deadlineStateOf(project.applyDeadline);
@@ -74,7 +72,7 @@ export function RoleRequirements({ role, lang, onOpenCalendar }: RoleRequirement
         value={t('roles.req.slotsCount', { count: role.headcount })}
       />
       {role.conflict ? (
-        <CalendarRow role={role} lang={lang} onOpenCalendar={onOpenCalendar} />
+        <CalendarRow role={role} lang={lang} />
       ) : null}
     </ListGroup>
   );
@@ -85,15 +83,7 @@ export function RoleRequirements({ role, lang, onOpenCalendar }: RoleRequirement
  * only when the server ran a check — `conflict` is null for a caller with no
  * talent profile, and a row there would answer a question nobody asked.
  */
-function CalendarRow({
-  role,
-  lang,
-  onOpenCalendar,
-}: {
-  role: DiscoverRoleView;
-  lang: 'en' | 'ar';
-  onOpenCalendar?: () => void;
-}) {
+function CalendarRow({ role, lang }: { role: DiscoverRoleView; lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const badge = toConflictBadge(role.conflict);
   const title = t('roles.detail.yourCalendar');
@@ -120,7 +110,6 @@ function CalendarRow({
     <ListRow
       kind="fact"
       title={title}
-      onPress={onOpenCalendar}
       accessibilityLabel={`${title}, ${label}`}
       trailing={
         <Text variant="callout" tone="danger" weight="600" align="end" style={{ flexShrink: 1, maxWidth: '65%' }}>

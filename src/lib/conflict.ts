@@ -1,7 +1,6 @@
 import type { ConflictInfo, ConflictItem } from '../shared/dto/availability';
 import type { BookingStatus, UserRole } from '../shared/enums';
 import { ConflictChecks, ConflictKinds, Roles } from '../shared/enums';
-import { expandRange } from './calendar-days';
 
 // =============================================================================
 // Conflict presentation (ON-SET Phase 8).
@@ -127,20 +126,4 @@ export function shouldShowScheduleCheck(
   viewerRole: UserRole,
 ): boolean {
   return viewerRole === Roles.TALENT && status === 'ISSUED';
-}
-
-/**
- * All days covered by a conflict result, ascending and de-duplicated — what
- * the calendar screen highlights when several commitments overlap a range.
- */
-export function conflictDays(info: ConflictInfo | null | undefined): string[] {
-  const badge = toConflictBadge(info);
-  if (badge.tone !== 'clash' || !info) return [];
-  const seen = new Set<string>();
-  for (const item of info.items) {
-    for (const day of expandRange(item.start, item.end)) seen.add(day);
-  }
-  // Sorting strings is sorting days: `YYYY-MM-DD` is fixed-width and
-  // most-significant-first, so lexicographic order is chronological order.
-  return [...seen].sort();
 }

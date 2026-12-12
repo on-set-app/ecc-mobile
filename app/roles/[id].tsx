@@ -481,11 +481,7 @@ function RoleDetailScreen() {
           ) : null}
         </Stack>
 
-        <RoleRequirements
-          role={role}
-          lang={lang}
-          onOpenCalendar={() => router.push('/calendar')}
-        />
+        <RoleRequirements role={role} lang={lang} />
 
         {role.description ? (
           <Stack gap={2}>

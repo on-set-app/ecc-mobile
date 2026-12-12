@@ -530,7 +530,6 @@
     { "route": "/projects/[id]/compare", "file": "app/projects/[id]/compare.tsx", "reason": "Comparison table." },
     { "route": "/blocked-accounts", "file": "app/blocked-accounts.tsx", "reason": "List." },
     { "route": "/profiles/talent/[id]/credits", "file": "app/profiles/talent/[id]/credits.tsx", "reason": "Paginated list." },
-    { "route": "/calendar", "file": "app/calendar.tsx", "reason": "Calendar grid; the month header needs the space." },
     { "route": "/threads/[id]", "file": "app/threads/[id].tsx", "reason": "Chat thread." },
     { "route": "/tapes/record/[id]", "file": "app/tapes/record/[id].tsx", "reason": "Live camera recorder (only the permission gate gets art, see pages)." },
     { "route": "/tapes/review/[id]", "file": "app/tapes/review/[id].tsx", "reason": "Media player; empty state has its own art plan." },
