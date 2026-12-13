@@ -64,6 +64,7 @@ export function ProducerSubmitFields({ kind, values, errors, disabled, onChange 
           keyboardType="url"
           helper={t('verifyProducer.urlHelper')}
           error={error('url')}
+          disabled={disabled}
         />
       ) : fields.twoSided ? (
         // Both sides, as two separate photos.

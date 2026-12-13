@@ -65,6 +65,12 @@ describe('tax ID number', () => {
     ['١٢٣٤٥٦٧٨٩', '123456789'],
     ['١٢٣-٤٥٦-٧٨٩', '123456789'],
     ['۱۲۳۴۵۶۷۸۹', '123456789'],
+    // A minus sign (U+2212) typed for the dash, and the direction marks an
+    // Arabic keyboard or a paste leaves around digits.
+    ['123\u2212456\u2212789', '123456789'],
+    ['\u200f123-456-789\u200e', '123456789'],
+    ['\u202b123456789\u202c', '123456789'],
+    ['\u2067123 456 789\u2069\u061c', '123456789'],
   ])('normalises %j', (raw, digits) => {
     expect(normalizeTaxIdNumber(raw)).toBe(digits);
     expect(isTaxIdNumber(raw)).toBe(true);

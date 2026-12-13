@@ -34,10 +34,13 @@ import {
   loadProducerVerificationSummary,
 } from '@/src/lib/verification-client';
 import {
+  VERIFY_IDENTITY_ACTION_PARAM,
   VERIFY_IDENTITY_START_ROUTE,
   VERIFY_PRODUCER_IDENTITY_ROUTE,
   VERIFY_PRODUCER_SUBMIT_ROUTE,
   VERIFY_SUBMIT_KIND_PARAM,
+  VERIFY_SUBMIT_LEGACY_PARAM,
+  VERIFY_SUBMIT_LEGACY_VALUE,
 } from '@/src/lib/verification-routes';
 import { ProducerIdMethods, isVerificationTalentKind, type ProducerIdMethod } from '@/src/shared/enums';
 
@@ -154,20 +157,30 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
       router.push(VERIFY_IDENTITY_START_ROUTE as never);
       return;
     }
-    // Resubmitting a known producer kind opens the form on that kind.
+    // The set-1 form: its own picker, with the rejected kind preselected.
     const kind = action.type === 'resubmit' ? action.kind : null;
-    router.push(
-      (kind && !isVerificationTalentKind(kind)
-        ? { pathname: VERIFY_PRODUCER_SUBMIT_ROUTE, params: { [VERIFY_SUBMIT_KIND_PARAM]: kind } }
-        : VERIFY_PRODUCER_SUBMIT_ROUTE) as never,
-    );
+    router.push({
+      pathname: VERIFY_PRODUCER_SUBMIT_ROUTE,
+      params: {
+        [VERIFY_SUBMIT_LEGACY_PARAM]: VERIFY_SUBMIT_LEGACY_VALUE,
+        ...(kind && !isVerificationTalentKind(kind) ? { [VERIFY_SUBMIT_KIND_PARAM]: kind } : {}),
+      },
+    } as never);
   };
 
   /** Checklist: open the form on that document, or Didit for an individual's ID. */
   const onItemAction = (item: ChecklistItem, idMethod: ProducerIdMethod) => {
     // Didit owns the individual's ID, whether it is to start or to resume.
+    // The action goes with it: a renewal may start over an approved identity.
     if (item.id === IDENTITY_REQUIREMENT_ID && idMethod === ProducerIdMethods.DIDIT) {
-      router.push(VERIFY_PRODUCER_IDENTITY_ROUTE as never);
+      router.push(
+        (item.action
+          ? {
+              pathname: VERIFY_PRODUCER_IDENTITY_ROUTE,
+              params: { [VERIFY_IDENTITY_ACTION_PARAM]: item.action.type },
+            }
+          : VERIFY_PRODUCER_IDENTITY_ROUTE) as never,
+      );
       return;
     }
     if (!item.action) return;

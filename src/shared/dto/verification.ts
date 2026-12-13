@@ -69,13 +69,20 @@ export const VerificationDocUrlView = z.object({
 export type VerificationDocUrlView = z.infer<typeof VerificationDocUrlView>;
 
 /**
- * A tax registration number as the server stores it: digits only. Dashes and
- * spaces (it is printed 123-456-789) and Arabic-Indic or Persian digits are
- * accepted and normalised, the rule the backend states for `taxIdNumber`.
+ * A tax registration number as the server stores it: digits only. Dashes,
+ * spaces and direction marks (it is printed 123-456-789) and Arabic-Indic or
+ * Persian digits are accepted and normalised, the rule the backend states for `taxIdNumber`.
  */
 export function normalizeTaxIdNumber(input: string): string {
-  return toAsciiDigits(input).replace(/[\s\-\u2010-\u2015]/g, "");
+  return toAsciiDigits(input).replace(TAX_ID_SEPARATORS, "");
 }
+
+/**
+ * What may sit between or around the digits: spaces, a hyphen, the dashes
+ * U+2010–2015, a minus sign (U+2212), and the direction marks an Arabic
+ * keyboard or a paste carries (U+061C, U+200E/F, U+202A–202E, U+2066–2069).
+ */
+const TAX_ID_SEPARATORS = /[\s\-\u2010-\u2015\u2212\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 const TAX_ID_PATTERN = new RegExp(`^\\d{${TAX_ID_NUMBER_LENGTH}}$`);
 

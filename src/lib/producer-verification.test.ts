@@ -4,6 +4,8 @@ import {
   producerChecklist,
   producerEntityType,
   producerIdMethodOf,
+  producerKindsFor,
+  sentProducerEntityType,
   producerRequirements,
   producerVerificationRow,
   projectGoLiveNote,
@@ -46,6 +48,40 @@ describe('producerEntityType', () => {
 
   it('derives it when the field is a value this build does not know', () => {
     expect(producerEntityType({ companyType: 'freelance', entityType: 'PARTNERSHIP' })).toBe('INDIVIDUAL');
+  });
+});
+
+describe('sentProducerEntityType', () => {
+  it('is the server field, or null when the server did not send one it knows', () => {
+    expect(sentProducerEntityType({ entityType: 'INDIVIDUAL' })).toBe('INDIVIDUAL');
+    expect(sentProducerEntityType({ entityType: 'PARTNERSHIP' })).toBeNull();
+    expect(sentProducerEntityType({ entityType: null })).toBeNull();
+    expect(sentProducerEntityType({})).toBeNull();
+  });
+});
+
+describe('producerKindsFor', () => {
+  it('a company: its own documents and the retired kinds, never a personal ID', () => {
+    expect(producerKindsFor('COMPANY')).toEqual([
+      'COMMERCIAL_REGISTRY',
+      'TAX_ID',
+      'REPRESENTATIVE_ID',
+      'BUSINESS_LICENSE',
+      'AGENCY_CREDENTIALS',
+      'FILM_SYNDICATE',
+      'PORTFOLIO_URL',
+      'REFERENCE',
+    ]);
+  });
+
+  it('an individual: the two IDs and the retired kinds, never a company document', () => {
+    expect(producerKindsFor('INDIVIDUAL')).toEqual([
+      'NATIONAL_ID',
+      'PASSPORT',
+      'FILM_SYNDICATE',
+      'PORTFOLIO_URL',
+      'REFERENCE',
+    ]);
   });
 });
 

@@ -9,8 +9,15 @@ import { WithPageIllustration } from '@/src/design/illustrations/PageIllustratio
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { formatDayYear } from '@/src/lib/date-format';
+import {
+  identityCaptureControls,
+  identitySessionFailure,
+  type IdentitySessionFailure,
+} from '@/src/lib/identity-capture';
 import { isNativeVerificationAvailable, openIdentityVerification } from '@/src/lib/identity-verification';
-import { submitKindsParam } from '@/src/lib/producer-verification-submit';
+import type { ChecklistActionType } from '@/src/lib/producer-verification';
+import { calendarDate, submitKindsParam } from '@/src/lib/producer-verification-submit';
 import type { VerificationAudience } from '@/src/lib/verification-checks';
 import {
   getIdentityVerificationConfig,
@@ -36,12 +43,20 @@ import { VERIFICATION_TALENT_KINDS } from '@/src/shared/enums';
 // module, or the server refuses the session (it answers 409 for producers
 // while Didit is in sandbox) — the screen says so in place and offers
 // "Upload your ID instead". A talent has no such form.
+//
+// A producer's checklist may open this to renew (or re-file) an identity
+// that is already approved: `action` carries that, and Start is then offered
+// over the approved row. What is offered, and how a failed session start is
+// read, are src/lib/identity-capture.
 // =============================================================================
 
-/** The server's refusal of a Didit session for a producer (sandbox). */
-const SESSION_REFUSED_STATUS = 409;
+interface Props {
+  audience: VerificationAudience;
+  /** Producer only: the checklist action that opened the screen. */
+  action?: ChecklistActionType | null;
+}
 
-export function IdentityCaptureScreen({ audience }: { audience: VerificationAudience }) {
+export function IdentityCaptureScreen({ audience, action = null }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith('en') ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -54,6 +69,8 @@ export function IdentityCaptureScreen({ audience }: { audience: VerificationAudi
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [refused, setRefused] = useState(false);
+  /** A session the server would not open, said in place. */
+  const [notice, setNotice] = useState<Extract<IdentitySessionFailure, { type: 'message' }> | null>(null);
   const busyRef = useRef(false);
   const refreshing = useRef(false);
 
@@ -90,6 +107,7 @@ export function IdentityCaptureScreen({ audience }: { audience: VerificationAudi
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
+    setNotice(null);
     try {
       const session = await startIdentityVerification(lang);
       try {
@@ -99,9 +117,10 @@ export function IdentityCaptureScreen({ audience }: { audience: VerificationAudi
         await reload();
       }
     } catch (error) {
-      if (audience === 'producer' && error instanceof ApiError && error.status === SESSION_REFUSED_STATUS) {
-        setRefused(true);
-      } else if (error instanceof ApiError) toast.showServerError(error.message);
+      const failure = identitySessionFailure(audience, error instanceof ApiError ? error : null);
+      if (failure?.type === 'refused') setRefused(true);
+      else if (failure) setNotice(failure);
+      else if (error instanceof ApiError) toast.showServerError(error.message);
       else toast.showError(t('verifyIdentity.camera.error'));
     } finally {
       busyRef.current = false;
@@ -111,13 +130,15 @@ export function IdentityCaptureScreen({ audience }: { audience: VerificationAudi
 
   const nativeAvailable = isNativeVerificationAvailable();
   const sandbox = config?.environment === 'sandbox';
-  const approved = existing?.status === 'APPROVED';
-  const pending = existing?.status === 'PENDING' && existing.provider === 'DIDIT';
-  const reviewing = pending && existing?.providerStatus === 'In Review';
   const statusKey = existing ? identityVerificationStatusKey(existing) : null;
   const unavailable = (config !== null && !config.enabled) || !nativeAvailable;
-  // Producer only: this flow can't run, the upload form can.
-  const offerUpload = audience === 'producer' && !approved && !reviewing && (refused || unavailable);
+  const { start: startButton, offerUpload } = identityCaptureControls({
+    audience,
+    latest: existing,
+    refused,
+    unavailable,
+    action,
+  });
 
   const openUpload = () =>
     router.replace({
@@ -179,12 +200,17 @@ export function IdentityCaptureScreen({ audience }: { audience: VerificationAudi
             )}
           </>
         )}
+        {notice ? (
+          <Text variant="callout" tone="danger" accessibilityLiveRegion="polite">
+            {t(notice.key, notice.date ? { date: formatDayYear(calendarDate(notice.date), lang) } : undefined)}
+          </Text>
+        ) : null}
         <Stack gap={3}>
           {offerUpload ? (
             <Button label={t('verifyProducer.identity.uploadInstead')} onPress={openUpload} />
-          ) : !approved && !reviewing ? (
+          ) : startButton ? (
             <Button
-              label={t(pending ? 'verifyIdentity.camera.resume' : 'verifyIdentity.camera.start')}
+              label={t(startButton === 'resume' ? 'verifyIdentity.camera.resume' : 'verifyIdentity.camera.start')}
               onPress={start}
               loading={busy}
               disabled={loading || busy || !config?.enabled || !nativeAvailable}

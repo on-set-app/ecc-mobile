@@ -25,5 +25,20 @@ export const VERIFY_IDENTITY_START_ROUTE = '/verify-identity/start';
  */
 export const VERIFY_SUBMIT_KIND_PARAM = 'kind';
 
+/**
+ * Search param set when the form is opened from the set-1 status page (a
+ * server without the verification summary): the form shows the set-1 picker,
+ * and `kind` only preselects in it.
+ */
+export const VERIFY_SUBMIT_LEGACY_PARAM = 'legacy';
+export const VERIFY_SUBMIT_LEGACY_VALUE = '1';
+
+/**
+ * Search param on the producer identity route: the checklist action that
+ * opened it (add / resubmit / renew). With one, the capture may be started
+ * over an identity that is already approved.
+ */
+export const VERIFY_IDENTITY_ACTION_PARAM = 'action';
+
 /** Notice routes that must land on a status page, never on a form. */
 export const VERIFICATION_STATUS_ROUTES = [VERIFY_PRODUCER_ROUTE, VERIFY_IDENTITY_ROUTE] as const;

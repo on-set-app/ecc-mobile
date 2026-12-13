@@ -4,6 +4,7 @@ import {
   ProducerEntityTypes,
   ProducerEntityTypeValues,
   ProducerIdMethods,
+  VERIFICATION_PRODUCER_LEGACY_KINDS,
   VerificationKindValues,
   type ProducerEntityType,
   type ProducerIdMethod,
@@ -92,11 +93,20 @@ export function producerEntityType(profile: {
   companyType: string;
   entityType?: string | null;
 }): ProducerEntityType {
-  const sent = ProducerEntityTypeValues.find((value) => value === profile.entityType);
+  const sent = sentProducerEntityType(profile);
   if (sent) return sent;
   return profile.companyType === ProducerCompanyTypes.FREELANCE
     ? ProducerEntityTypes.INDIVIDUAL
     : ProducerEntityTypes.COMPANY;
+}
+
+/**
+ * The entity type as the server sent it. Null on a server from before the
+ * field (or for a value this build does not know): nothing may be restricted
+ * by entity type there.
+ */
+export function sentProducerEntityType(profile: { entityType?: string | null }): ProducerEntityType | null {
+  return ProducerEntityTypeValues.find((value) => value === profile.entityType) ?? null;
 }
 
 /** One need: a document, or (`kinds.length > 1`) any one of several. */
@@ -122,6 +132,24 @@ const REQUIREMENTS: Record<ProducerEntityType, readonly ProducerRequirement[]> =
 
 export function producerRequirements(entityType: ProducerEntityType): readonly ProducerRequirement[] {
   return REQUIREMENTS[entityType];
+}
+
+function requirementKinds(entityType: ProducerEntityType): VerificationKind[] {
+  return REQUIREMENTS[entityType].flatMap((requirement) => [...requirement.kinds]);
+}
+
+/**
+ * Every kind an account of this entity type may file: its own documents, and
+ * the retired kinds the summary may still name. Never a document that belongs
+ * to the other entity type (a company's tax ID on an individual's account).
+ */
+export function producerKindsFor(entityType: ProducerEntityType): VerificationKind[] {
+  const own = requirementKinds(entityType);
+  const others = ProducerEntityTypeValues.filter((value) => value !== entityType).flatMap(requirementKinds);
+  const retired = VERIFICATION_PRODUCER_LEGACY_KINDS.filter(
+    (kind) => !own.includes(kind) && !others.includes(kind),
+  );
+  return [...own, ...retired];
 }
 
 /** Approved, and inside the last 30 days before the approval expires. */

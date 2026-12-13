@@ -1,7 +1,9 @@
 import {
+  calendarDate,
   hasPendingFor,
   producerSubmitFailure,
   producerSubmitFields,
+  producerSubmitForm,
   producerSubmitKinds,
   producerSubmitSchemaFailure,
   validateProducerSubmission,
@@ -29,6 +31,92 @@ describe('producerSubmitKinds (the ?kind= param)', () => {
 
   it.each([[undefined], [''], ['nope']])('is empty for %j', (value) => {
     expect(producerSubmitKinds(value)).toEqual([]);
+  });
+});
+
+describe('producerSubmitForm (what the form opens on)', () => {
+  it('one kind from the checklist: that document, no picker', () => {
+    expect(producerSubmitForm({ kind: 'TAX_ID' }, 'COMPANY')).toEqual({
+      mode: 'form',
+      legacy: false,
+      asked: ['TAX_ID'],
+      offered: ['TAX_ID'],
+      preselected: 'TAX_ID',
+    });
+  });
+
+  it('an individual chooses between the two identity kinds, the first preselected', () => {
+    expect(producerSubmitForm({ kind: 'PASSPORT,NATIONAL_ID' }, 'INDIVIDUAL')).toMatchObject({
+      mode: 'form',
+      asked: ['PASSPORT', 'NATIONAL_ID'],
+      preselected: 'PASSPORT',
+    });
+  });
+
+  it('no kind at all (an old link): the set-1 picker, nothing preselected', () => {
+    expect(producerSubmitForm({}, 'COMPANY')).toEqual({
+      mode: 'form',
+      legacy: true,
+      asked: [],
+      offered: ['FILM_SYNDICATE', 'COMMERCIAL_REGISTRY', 'PORTFOLIO_URL', 'REFERENCE'],
+      preselected: null,
+    });
+  });
+
+  it('old server, Resubmit: the set-1 picker with the rejected kind preselected, not locked to it', () => {
+    expect(producerSubmitForm({ kind: 'PORTFOLIO_URL', legacy: '1' }, null)).toEqual({
+      mode: 'form',
+      legacy: true,
+      asked: [],
+      offered: ['FILM_SYNDICATE', 'COMMERCIAL_REGISTRY', 'PORTFOLIO_URL', 'REFERENCE'],
+      preselected: 'PORTFOLIO_URL',
+    });
+  });
+
+  it('old server, Resubmit of a kind that picker does not hold: nothing preselected', () => {
+    expect(producerSubmitForm({ kind: 'TAX_ID', legacy: '1' }, null)).toMatchObject({
+      legacy: true,
+      preselected: null,
+    });
+  });
+
+  it('drops a kind that is not for the account\'s entity type', () => {
+    expect(producerSubmitForm({ kind: 'TAX_ID,PASSPORT' }, 'INDIVIDUAL')).toMatchObject({
+      asked: ['PASSPORT'],
+      offered: ['PASSPORT'],
+      preselected: 'PASSPORT',
+    });
+  });
+
+  it.each([
+    ['TAX_ID', 'INDIVIDUAL'],
+    ['REPRESENTATIVE_ID', 'INDIVIDUAL'],
+    ['COMMERCIAL_REGISTRY', 'INDIVIDUAL'],
+    ['NATIONAL_ID,PASSPORT', 'COMPANY'],
+    ['nope', 'COMPANY'],
+  ] as const)('%s on a %s account: back to the status page', (kind, entityType) => {
+    expect(producerSubmitForm({ kind }, entityType)).toEqual({ mode: 'redirect' });
+  });
+
+  it('a retired kind the summary may name is kept for either entity type', () => {
+    expect(producerSubmitForm({ kind: 'FILM_SYNDICATE' }, 'INDIVIDUAL')).toMatchObject({ asked: ['FILM_SYNDICATE'] });
+    expect(producerSubmitForm({ kind: 'FILM_SYNDICATE' }, 'COMPANY')).toMatchObject({ asked: ['FILM_SYNDICATE'] });
+  });
+
+  it('does not judge the kind when the entity type is not known', () => {
+    expect(producerSubmitForm({ kind: 'TAX_ID' }, null)).toMatchObject({ asked: ['TAX_ID'], legacy: false });
+  });
+});
+
+describe('calendarDate', () => {
+  it('reads a date-only value as that calendar day, wherever the device is', () => {
+    const day = calendarDate('2027-01-05');
+    expect(day).toBeInstanceOf(Date);
+    expect([(day as Date).getFullYear(), (day as Date).getMonth(), (day as Date).getDate()]).toEqual([2027, 0, 5]);
+  });
+
+  it('leaves a full timestamp as it is', () => {
+    expect(calendarDate('2027-01-05T10:00:00.000Z')).toBe('2027-01-05T10:00:00.000Z');
   });
 });
 
@@ -128,14 +216,29 @@ describe('producerSubmitFailure', () => {
     },
   );
 
-  it('entity mismatch (VALIDATION_FAILED with no field of this form)', () => {
-    expect(producerSubmitFailure({ code: 'VALIDATION_FAILED' })).toEqual({
-      field: 'form',
-      key: 'verifyProducer.errors.notForAccount',
-    });
+  it.each([['kind'], ['entityType']])('entity mismatch: VALIDATION_FAILED on %s', (path) => {
     expect(
-      producerSubmitFailure({ code: 'VALIDATION_FAILED', params: { issues: [{ path: ['kind'], message: 'x' }] } }),
+      producerSubmitFailure({ code: 'VALIDATION_FAILED', params: { issues: [{ path: [path], message: 'x' }] } }),
     ).toEqual({ field: 'form', key: 'verifyProducer.errors.notForAccount' });
+  });
+
+  it.each([[undefined], [{}], [{ issues: [] }], [{ issues: [{ path: ['note'], message: 'x' }] }]])(
+    'VALIDATION_FAILED that names nothing this form knows (%j): the generic line, not the account-type one',
+    (params) => {
+      expect(producerSubmitFailure({ code: 'VALIDATION_FAILED', params })).toEqual({
+        field: 'form',
+        key: 'verifyProducer.errors.generic',
+      });
+    },
+  );
+
+  it('a field of this form wins over the account-type mismatch', () => {
+    expect(
+      producerSubmitFailure({
+        code: 'VALIDATION_FAILED',
+        params: { issues: [{ path: ['kind'] }, { path: ['taxIdNumber'] }] },
+      }),
+    ).toEqual({ field: 'taxId', key: 'verifyProducer.errors.taxId' });
   });
 
   it.each([
