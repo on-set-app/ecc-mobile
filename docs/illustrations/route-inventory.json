@@ -1,7 +1,7 @@
 {
   "generated": "2026-11-15",
   "scope": "All current mobile app TSX routes including layouts; disposition is a design recommendation, not runtime verification",
-  "routeFileCount": 68,
+  "routeFileCount": 69,
   "routes": [
     {
       "source": "app/(tabs)/_layout.tsx",
@@ -199,7 +199,7 @@
       "source": "app/producer-onboarding.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 476
+      "sourceLines": 246
     },
     {
       "source": "app/producer-profile-edit.tsx",
@@ -391,13 +391,19 @@
       "source": "app/verify-identity/start.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 98
+      "sourceLines": 9
+    },
+    {
+      "source": "app/verify-producer/identity.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 11
     },
     {
       "source": "app/verify-producer/submit.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 279
+      "sourceLines": 336
     },
     {
       "source": "app/intro.tsx",

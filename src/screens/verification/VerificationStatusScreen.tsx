@@ -10,23 +10,42 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { verificationStateMeta } from '@/src/design/verification-state';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { formatDayYear } from '@/src/lib/date-format';
+import { isNativeVerificationAvailable } from '@/src/lib/identity-verification';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
+import {
+  IDENTITY_REQUIREMENT_ID,
+  producerChecklist,
+  producerEntityType,
+  producerIdMethodOf,
+  type ChecklistItem,
+  type ProducerChecklist as ProducerChecklistModel,
+} from '@/src/lib/producer-verification';
+import { submitKindsParam } from '@/src/lib/producer-verification-submit';
 import {
   parseVerificationChecks,
   verificationPage,
   type VerificationAudience,
-  type VerificationCheckRow,
+  type VerificationCheckRow as CheckRowModel,
   type VerificationPageAction,
 } from '@/src/lib/verification-checks';
-import { listOwnVerifications } from '@/src/lib/verification-client';
 import {
+  getIdentityVerificationConfig,
+  listOwnVerifications,
+  loadProducerVerificationSummary,
+} from '@/src/lib/verification-client';
+import {
+  VERIFY_IDENTITY_ACTION_PARAM,
   VERIFY_IDENTITY_START_ROUTE,
+  VERIFY_PRODUCER_IDENTITY_ROUTE,
   VERIFY_PRODUCER_SUBMIT_ROUTE,
   VERIFY_SUBMIT_KIND_PARAM,
+  VERIFY_SUBMIT_LEGACY_PARAM,
+  VERIFY_SUBMIT_LEGACY_VALUE,
 } from '@/src/lib/verification-routes';
-import { isVerificationTalentKind } from '@/src/shared/enums';
+import { ProducerIdMethods, isVerificationTalentKind, type ProducerIdMethod } from '@/src/shared/enums';
 
+import { ProducerChecklist } from './ProducerChecklist';
+import { VerificationCheckRow } from './VerificationCheckRow';
 import { VerificationStateIcon } from './VerificationStateIcon';
 
 // =============================================================================
@@ -40,6 +59,11 @@ import { VerificationStateIcon } from './VerificationStateIcon';
 // land here, so the answer is on screen before any form is.
 //
 // The model — which rows, which action — is src/lib/verification-checks.
+//
+// Round 4 set 2: a producer on a server with the verification summary gets
+// the CHECKLIST instead (./ProducerChecklist): the account's state, and the
+// documents its entity type is verified with, each with its own action. A
+// server without the summary route (404) keeps the list above, unchanged.
 // =============================================================================
 
 const ARTWORK = { producer: 'production-papers', talent: 'crew-pass' } as const;
@@ -47,20 +71,46 @@ const ARTWORK = { producer: 'production-papers', talent: 'crew-pass' } as const;
 type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; rows: VerificationCheckRow[]; verified: boolean };
+  | {
+      status: 'ready';
+      rows: CheckRowModel[];
+      verified: boolean;
+      /** Producer on a server with the summary; null = the set-1 list. */
+      checklist: ProducerChecklistModel | null;
+      idMethod: ProducerIdMethod;
+    };
 
-/**
- * The producer profile's own `verified` flag — what the Me row reads, so the
- * two agree when a verified account has no check on record. Best-effort: a
- * failed read falls back to what the checks say.
- */
-async function readVerifiedFlag(audience: VerificationAudience): Promise<boolean> {
-  if (audience !== 'producer') return false;
-  try {
-    return (await getOwnProducerProfile()).verified;
-  } catch {
-    return false;
+type Ready = Extract<Load, { status: 'ready' }>;
+
+/** The talent page, and the producer page on a server without the summary. */
+async function loadChecks(audience: VerificationAudience): Promise<Ready> {
+  if (audience !== 'producer') {
+    const rows = parseVerificationChecks(await listOwnVerifications());
+    return { status: 'ready', rows, verified: false, checklist: null, idMethod: ProducerIdMethods.UPLOAD };
   }
+  // The profile's `verified` flag is what the Me row reads, so the two agree
+  // when a verified account has no check on record. Best-effort on a server
+  // without the summary; with it, the profile also names the entity type the
+  // checklist is built for, so a failed read is a failed page.
+  const [checks, summary, profile, config] = await Promise.all([
+    listOwnVerifications(),
+    loadProducerVerificationSummary(),
+    getOwnProducerProfile().catch(() => null),
+    // Only decides Didit or upload for an individual's ID: absent = upload.
+    getIdentityVerificationConfig().catch(() => null),
+  ]);
+  const rows = parseVerificationChecks(checks);
+  if (summary && !profile) throw new Error('producer profile unavailable');
+  return {
+    status: 'ready',
+    rows,
+    verified: profile?.verified === true,
+    checklist:
+      summary && profile
+        ? producerChecklist({ entityType: producerEntityType(profile), summary, rows, now: new Date() })
+        : null,
+    idMethod: producerIdMethodOf(config, { nativeAvailable: isNativeVerificationAvailable() }),
+  };
 }
 
 export function VerificationStatusScreen({ audience }: { audience: VerificationAudience }) {
@@ -75,12 +125,9 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
 
   const reload = useCallback(async () => {
     try {
-      const [checks, verified] = await Promise.all([
-        listOwnVerifications(),
-        readVerifiedFlag(audience),
-      ]);
+      const ready = await loadChecks(audience);
       hasLoadedRef.current = true;
-      setLoad({ status: 'ready', rows: parseVerificationChecks(checks), verified });
+      setLoad(ready);
     } catch (err) {
       // A failed refresh keeps the list that is already on screen.
       if (!hasLoadedRef.current) {
@@ -110,13 +157,37 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
       router.push(VERIFY_IDENTITY_START_ROUTE as never);
       return;
     }
-    // Resubmitting a known producer kind opens the form on that kind.
+    // The set-1 form: its own picker, with the rejected kind preselected.
     const kind = action.type === 'resubmit' ? action.kind : null;
-    router.push(
-      (kind && !isVerificationTalentKind(kind)
-        ? { pathname: VERIFY_PRODUCER_SUBMIT_ROUTE, params: { [VERIFY_SUBMIT_KIND_PARAM]: kind } }
-        : VERIFY_PRODUCER_SUBMIT_ROUTE) as never,
-    );
+    router.push({
+      pathname: VERIFY_PRODUCER_SUBMIT_ROUTE,
+      params: {
+        [VERIFY_SUBMIT_LEGACY_PARAM]: VERIFY_SUBMIT_LEGACY_VALUE,
+        ...(kind && !isVerificationTalentKind(kind) ? { [VERIFY_SUBMIT_KIND_PARAM]: kind } : {}),
+      },
+    } as never);
+  };
+
+  /** Checklist: open the form on that document, or Didit for an individual's ID. */
+  const onItemAction = (item: ChecklistItem, idMethod: ProducerIdMethod) => {
+    // Didit owns the individual's ID, whether it is to start or to resume.
+    // The action goes with it: a renewal may start over an approved identity.
+    if (item.id === IDENTITY_REQUIREMENT_ID && idMethod === ProducerIdMethods.DIDIT) {
+      router.push(
+        (item.action
+          ? {
+              pathname: VERIFY_PRODUCER_IDENTITY_ROUTE,
+              params: { [VERIFY_IDENTITY_ACTION_PARAM]: item.action.type },
+            }
+          : VERIFY_PRODUCER_IDENTITY_ROUTE) as never,
+      );
+      return;
+    }
+    if (!item.action) return;
+    router.push({
+      pathname: VERIFY_PRODUCER_SUBMIT_ROUTE,
+      params: { [VERIFY_SUBMIT_KIND_PARAM]: submitKindsParam(item.action.kinds) },
+    } as never);
   };
 
   return (
@@ -161,13 +232,22 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
             />
           }
         >
-          <StatusBody
-            audience={audience}
-            rows={load.rows}
-            verified={load.verified}
-            lang={lang}
-            onAction={onAction}
-          />
+          {load.checklist ? (
+            <ProducerChecklist
+              checklist={load.checklist}
+              lang={lang}
+              onAction={(item) => onItemAction(item, load.idMethod)}
+              identityResumable={load.idMethod === ProducerIdMethods.DIDIT}
+            />
+          ) : (
+            <StatusBody
+              audience={audience}
+              rows={load.rows}
+              verified={load.verified}
+              lang={lang}
+              onAction={onAction}
+            />
+          )}
         </ScrollView>
       )}
     </View>
@@ -182,7 +262,7 @@ function StatusBody({
   onAction,
 }: {
   audience: VerificationAudience;
-  rows: VerificationCheckRow[];
+  rows: CheckRowModel[];
   verified: boolean;
   lang: 'en' | 'ar';
   onAction: (action: VerificationPageAction) => void;
@@ -250,39 +330,10 @@ function StatusBody({
       </WithPageIllustration>
       <ListGroup footer={inReview ? t('verification.status.inReviewNote') : undefined}>
         {page.rows.map((row) => (
-          <CheckRow key={row.id} row={row} lang={lang} />
+          <VerificationCheckRow key={row.id} row={row} lang={lang} />
         ))}
       </ListGroup>
       {actionButton}
     </>
-  );
-}
-
-/** One check: icon + kind, then state in words, dates and the rejection reason. */
-function CheckRow({ row, lang }: { row: VerificationCheckRow; lang: 'en' | 'ar' }) {
-  const { t } = useTranslation();
-  const title =
-    row.kind === null
-      ? t('verification.status.kindGeneric')
-      : t(`${isVerificationTalentKind(row.kind) ? 'verifyIdentity' : 'verifyProducer'}.kinds.${row.kind}.title`);
-  const facts = [
-    t(verificationStateMeta(row.state).labelKey),
-    row.submittedAt
-      ? t('verification.status.submittedOn', { date: formatDayYear(row.submittedAt, lang) })
-      : null,
-    row.decidedAt ? t('verification.status.reviewedOn', { date: formatDayYear(row.decidedAt, lang) }) : null,
-  ].filter((fact): fact is string => fact !== null);
-  const lines = [
-    facts.join(' · '),
-    row.rejectionReason ? t('verification.status.reason', { reason: row.rejectionReason }) : null,
-  ].filter((line): line is string => line !== null);
-
-  return (
-    <ListRow
-      title={title}
-      subtitle={lines.join('\n')}
-      leading={<VerificationStateIcon state={row.state} />}
-      accessibilityLabel={[title, ...facts, ...lines.slice(1)].join(', ')}
-    />
   );
 }

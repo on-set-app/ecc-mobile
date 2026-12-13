@@ -5,7 +5,13 @@ import type {
   VerificationDocUrlView,
   VerificationView,
 } from '../shared/dto/verification';
-import { apiRequest } from './api';
+import type { ProducerIdMethod } from '../shared/enums';
+import { ApiError, apiRequest } from './api';
+import {
+  isSummaryRouteMissing,
+  parseVerificationSummary,
+  type ProducerVerificationSummary,
+} from './producer-verification';
 import { latestIdentityVerification } from './verification-status';
 
 // =============================================================================
@@ -15,17 +21,10 @@ import { latestIdentityVerification } from './verification-status';
 // talents filing identity documents. Admin review endpoints stay out of the
 // mobile client — those live in the (eventual) admin console.
 //
-// Error codes:
-//   VERIFICATION_PENDING_EXISTS     (409) one request is already in review
-//   VERIFICATION_KIND_NOT_ALLOWED   (403) this account type can't file that kind
-//   VERIFICATION_DOCUMENT_MISMATCH  (409) key isn't under the caller's prefix
+// Error codes: ./verification-error-codes (re-exported here).
 // =============================================================================
 
-export const VERIFICATION_ERROR_CODES = {
-  PendingExists: 'VERIFICATION_PENDING_EXISTS',
-  KindNotAllowed: 'VERIFICATION_KIND_NOT_ALLOWED',
-  DocumentMismatch: 'VERIFICATION_DOCUMENT_MISMATCH',
-} as const satisfies Record<string, string>;
+export { VERIFICATION_ERROR_CODES } from './verification-error-codes';
 
 export function submitVerification(
   input: CreateVerificationInput,
@@ -35,6 +34,27 @@ export function submitVerification(
 
 export function listOwnVerifications(): Promise<VerificationView[]> {
   return apiRequest<VerificationView[]>('/verifications/me', { method: 'GET' });
+}
+
+/**
+ * Round 4 set 2 — the producer account's verification in one read. Null on a
+ * server from before the route existed (404): the caller falls back to what
+ * the check rows say. Any other failure throws.
+ */
+export async function loadProducerVerificationSummary(): Promise<ProducerVerificationSummary | null> {
+  try {
+    return parseVerificationSummary(
+      await apiRequest<unknown>('/verifications/me/summary', { method: 'GET' }),
+    );
+  } catch (err) {
+    if (err instanceof ApiError && isSummaryRouteMissing(err.status)) return null;
+    throw err;
+  }
+}
+
+/** The summary for surfaces that only decorate: any failure reads as "no summary". */
+export function loadProducerVerificationSummaryQuietly(): Promise<ProducerVerificationSummary | null> {
+  return loadProducerVerificationSummary().catch(() => null);
 }
 
 export function getVerificationDocUploadUrl(
@@ -95,7 +115,17 @@ export async function uploadVerificationDocument(
   return signed.key;
 }
 
-export function getIdentityVerificationConfig(): Promise<{ enabled: boolean; environment: 'disabled' | 'sandbox' | 'live' }> {
+/**
+ * `producerIdMethod` (round 4 set 2) says how an INDIVIDUAL producer proves
+ * their identity. Absent on an older server: read it with producerIdMethodOf.
+ */
+export interface IdentityVerificationConfig {
+  enabled: boolean;
+  environment: 'disabled' | 'sandbox' | 'live';
+  producerIdMethod?: ProducerIdMethod;
+}
+
+export function getIdentityVerificationConfig(): Promise<IdentityVerificationConfig> {
   return apiRequest('/verifications/identity/config', { method: 'GET' });
 }
 

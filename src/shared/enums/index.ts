@@ -162,6 +162,22 @@ export const ProducerCompanyTypes = {
   BRAND: 'brand',
 } as const satisfies Record<string, ProducerCompanyType>;
 
+// Round 4 set 2: what a producer account IS, which decides the documents it
+// is verified with. The server derives it from the group (`companyType`):
+// studio, brand and agency are companies; freelance is one person.
+export const ProducerEntityTypeValues = ['COMPANY', 'INDIVIDUAL'] as const;
+export type ProducerEntityType = (typeof ProducerEntityTypeValues)[number];
+export const ProducerEntityTypes = {
+  COMPANY: 'COMPANY',
+  INDIVIDUAL: 'INDIVIDUAL',
+} as const satisfies Record<string, ProducerEntityType>;
+
+export function producerEntityTypeForGroup(group: ProducerCompanyType): ProducerEntityType {
+  return group === ProducerCompanyTypes.FREELANCE
+    ? ProducerEntityTypes.INDIVIDUAL
+    : ProducerEntityTypes.COMPANY;
+}
+
 // Production round 3: AUDIO (dialect voice samples) is retired — the API
 // neither accepts nor emits it.
 export const MediaKindValues = ['IMAGE', 'VIDEO'] as const;
@@ -194,6 +210,11 @@ export const VerificationKindValues = [
   // ON-SET Phase 6 — talent identity.
   'NATIONAL_ID',
   'PASSPORT',
+  // Round 4 set 2 — company documents.
+  'TAX_ID',
+  'REPRESENTATIVE_ID',
+  'BUSINESS_LICENSE',
+  'AGENCY_CREDENTIALS',
 ] as const;
 export type VerificationKind = (typeof VerificationKindValues)[number];
 
@@ -209,21 +230,59 @@ export const VERIFICATION_DOCUMENT_KINDS = [
   'COMMERCIAL_REGISTRY',
   'NATIONAL_ID',
   'PASSPORT',
+  'TAX_ID',
+  'REPRESENTATIVE_ID',
+  'BUSINESS_LICENSE',
+  'AGENCY_CREDENTIALS',
 ] as const;
 
-/** Kinds only a talent may file. */
+/**
+ * A person's own identity document. The only kinds a talent may file; since
+ * round 4 set 2 an INDIVIDUAL producer files one of them too.
+ */
 export const VERIFICATION_TALENT_KINDS = ['NATIONAL_ID', 'PASSPORT'] as const;
 
-/** Kinds only a producer may file. */
-export const VERIFICATION_PRODUCER_KINDS = [
+/**
+ * Producer kinds from before round 4 set 2. Rows filed with them stay
+ * readable, but the app offers them for a new submission only on a server
+ * without the verification summary, or when the summary names them.
+ */
+export const VERIFICATION_PRODUCER_LEGACY_KINDS = [
   'FILM_SYNDICATE',
   'COMMERCIAL_REGISTRY',
   'PORTFOLIO_URL',
   'REFERENCE',
 ] as const;
 
-/** Only the Egyptian national ID has a reverse side worth capturing. */
-export const VERIFICATION_TWO_SIDED_KINDS = ['NATIONAL_ID'] as const;
+/** Kinds only a producer may file. */
+export const VERIFICATION_PRODUCER_KINDS = [
+  ...VERIFICATION_PRODUCER_LEGACY_KINDS,
+  'TAX_ID',
+  'REPRESENTATIVE_ID',
+  'BUSINESS_LICENSE',
+  'AGENCY_CREDENTIALS',
+] as const;
+
+/** ID cards have a reverse side: the holder's own, or a company representative's. */
+export const VERIFICATION_TWO_SIDED_KINDS = ['NATIONAL_ID', 'REPRESENTATIVE_ID'] as const;
+
+/** The account-level producer verification state (GET /verifications/me/summary). */
+export const ProducerVerificationStateValues = [
+  'NOT_SUBMITTED',
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+  'EXPIRED',
+] as const;
+export type ProducerVerificationSummaryState = (typeof ProducerVerificationStateValues)[number];
+
+/** How an INDIVIDUAL producer proves their identity (identity config response). */
+export const ProducerIdMethodValues = ['DIDIT', 'UPLOAD'] as const;
+export type ProducerIdMethod = (typeof ProducerIdMethodValues)[number];
+export const ProducerIdMethods = {
+  DIDIT: 'DIDIT',
+  UPLOAD: 'UPLOAD',
+} as const satisfies Record<string, ProducerIdMethod>;
 
 export function isVerificationLinkKind(kind: VerificationKind): boolean {
   return (VERIFICATION_LINK_KINDS as readonly string[]).includes(kind);
@@ -400,6 +459,10 @@ export const NotificationTypeValues = [
   'SAVED_SEARCH_MATCH',
   // ON-SET 2 (R-18): a client sent picks through a client link. Opens /client-links/:id.
   'CLIENT_PICKS_RECEIVED',
+  // Round 4 set 2: a producer approval runs out 12 months after it was
+  // granted. Sent 30 and 7 days before, and on the day. Open /verify-producer.
+  'PRODUCER_VERIFICATION_EXPIRING',
+  'PRODUCER_VERIFICATION_EXPIRED',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -434,6 +497,8 @@ export const NotificationTypes = {
   ReportResolved: 'REPORT_RESOLVED',
   SavedSearchMatch: 'SAVED_SEARCH_MATCH',
   ClientPicksReceived: 'CLIENT_PICKS_RECEIVED',
+  ProducerVerificationExpiring: 'PRODUCER_VERIFICATION_EXPIRING',
+  ProducerVerificationExpired: 'PRODUCER_VERIFICATION_EXPIRED',
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority. Mirror backend shared/enums ----

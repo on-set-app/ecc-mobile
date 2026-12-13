@@ -18,6 +18,13 @@ export const PROJECT_ERROR_CODES = {
   RequiresRole: 'PROJECT_REQUIRES_ROLE',
   /** Submit before the producer's own account is verified. */
   ProducerNotVerified: 'PRODUCER_NOT_VERIFIED',
+  /**
+   * Round 4 set 2 (409, `params.state`). The server returns it only when an
+   * ADMIN approves a project whose producer is not verified; submitting needs
+   * no verification, so the app is never sent it. Listed so that a server
+   * that does send it is answered like ProducerNotVerified.
+   */
+  ProducerVerificationRequired: 'PRODUCER_VERIFICATION_REQUIRED',
   /** A live project's roles cannot be restructured. */
   RolesFrozen: 'PROJECT_ROLES_FROZEN',
   /** Shoot dates are required for the action being attempted. */

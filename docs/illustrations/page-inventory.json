@@ -154,40 +154,40 @@
     },
     {
       "route": "/producer-onboarding (type)",
-      "file": "app/producer-onboarding.tsx",
+      "file": "src/screens/producer-onboarding/ProducerOnboardingSteps.tsx",
       "flow": "producer onboarding",
       "step": "1 of 3",
       "kind": "megaphone",
       "motif": "A director's megaphone: how you call the shots",
-      "placement": "Give the local StepHeader (~lines 277-288) a `kind` prop and render PageIllustration above its title1; RoleStep t('producerWizard.role.title') (~line 297)",
+      "placement": "The local StepHeader takes a `kind` prop and renders the art above its title1; GroupStep, title t('producerWizard.role.title')",
       "align": "start",
       "treatment": "include",
       "status": "placed"
     },
     {
       "route": "/producer-onboarding (about you)",
-      "file": "app/producer-onboarding.tsx",
+      "file": "src/screens/producer-onboarding/ProducerOnboardingSteps.tsx",
       "flow": "producer onboarding",
       "step": "2 of 3",
       "kind": "director-chair",
       "motif": "A director's chair with an amber name strip on the canvas",
-      "placement": "StepHeader of ProfileStep, above title1 t('producerWizard.profile.title') (~line 343)",
+      "placement": "StepHeader of ProfileStep, above title1 t('producerWizard.profile.title')",
       "align": "start",
       "treatment": "include",
       "status": "placed"
     },
     {
-      "route": "/producer-onboarding (check)",
-      "file": "app/producer-onboarding.tsx",
+      "route": "/producer-onboarding (verification)",
+      "file": "src/screens/producer-onboarding/ProducerOnboardingSteps.tsx",
       "flow": "producer onboarding",
       "step": "3 of 3",
-      "kind": "slate-open",
-      "motif": "An open clapperboard: one last look before you roll",
-      "placement": "StepHeader of ReviewStep, above title1 t('producerWizard.review.title') (~line 448)",
+      "kind": "production-papers",
+      "motif": "Company papers with an amber rosette seal",
+      "placement": "StepHeader of VerificationStep, above title1 t('producerWizard.verification.title')",
       "align": "start",
       "treatment": "include",
       "status": "placed",
-      "notes": "Shares slate-open with the project Review step: the same review-before-submit moment."
+      "notes": "Round 4 set 2: replaced the review step (slate-open). Shares production-papers with /verify-producer: the same documents."
     },
     {
       "route": "/verify-identity",
@@ -208,22 +208,35 @@
       "step": null,
       "kind": "production-papers",
       "motif": "Company papers with an amber rosette seal",
-      "placement": "Status page (round 4, A3; shared screen, audience 'producer'). NativeHeader only: first content element, above the intro callout, or above the empty-state title. Not on the loading spinner or the load error.",
+      "placement": "Status page (round 4, A3; shared screen, audience 'producer'). NativeHeader only: first content element, above the intro callout, or above the empty-state title. Not on the loading spinner or the load error. Round 4 set 2: the checklist (./ProducerChecklist.tsx) draws the same art above the account's state.",
       "align": "start",
       "treatment": "include",
       "status": "placed"
     },
     {
       "route": "/verify-identity/start",
-      "file": "app/verify-identity/start.tsx",
+      "file": "src/screens/verification/IdentityCaptureScreen.tsx",
       "flow": "verification",
       "step": null,
       "kind": "crew-pass",
       "motif": "A set pass on a lanyard with an amber seal",
-      "placement": "No in-content title (NativeHeader only): first content element, above the callout t('verifyIdentity.camera.intro') (~line 77)",
+      "placement": "Shared screen (audience 'talent'). No in-content title (NativeHeader only): first content element, above the callout t('verifyIdentity.camera.intro')",
       "align": "start",
       "treatment": "include",
       "status": "placed"
+    },
+    {
+      "route": "/verify-producer/identity",
+      "file": "src/screens/verification/IdentityCaptureScreen.tsx",
+      "flow": "verification",
+      "step": null,
+      "kind": "crew-pass",
+      "motif": "A set pass on a lanyard with an amber seal",
+      "placement": "Shared screen (audience 'producer', round 4 set 2). No in-content title (NativeHeader only): first content element, above the callout t('verifyIdentity.camera.intro')",
+      "align": "start",
+      "treatment": "include",
+      "status": "placed",
+      "notes": "An individual producer's own ID: the same identity check as /verify-identity/start."
     },
     {
       "route": "/verify-producer/submit",
@@ -232,11 +245,11 @@
       "step": null,
       "kind": "production-papers",
       "motif": "Company papers with an amber rosette seal",
-      "placement": "SheetHeader modal, no in-content title: above the callout t('verifyProducer.subtitle') (~line 190); also above the pending-review info list. Not on the checking spinner.",
+      "placement": "SheetHeader modal: above the document's title3 and callout (one kind), or above the lead callout (a choice of kinds); also above the pending-review info list. Not on the checking spinner.",
       "align": "start",
       "treatment": "include",
       "status": "placed",
-      "placementNote": "Placed above the subtitle callout and above the pending-review list; never on the checking spinner."
+      "placementNote": "Placed above the lead text and above the pending-review list; never on the checking spinner."
     },
     {
       "route": "/notification-primer",

@@ -96,7 +96,7 @@ describe('page inventory', () => {
       '/auth/email', '/auth/verify', '/auth/account-type', '/auth/signup', '/funnel/cats',
       '/funnel/skills', '/role',
       '/talent-onboarding (basics)', '/talent-onboarding (photos)', '/talent-onboarding (verify)',
-      '/producer-onboarding (type)', '/producer-onboarding (about you)', '/producer-onboarding (check)',
+      '/producer-onboarding (type)', '/producer-onboarding (about you)', '/producer-onboarding (verification)',
       '/verify-identity', '/verify-producer', '/notification-primer',
       '/projects/new', '/projects/[id]/logistics', '/projects/[id]/roles',
       '/projects/[id]/role-builder', '/projects/[id]/review', '/projects/[id]/submitted',

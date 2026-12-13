@@ -10,6 +10,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { GoLiveNote, useProjectGoLiveNote } from '@/src/screens/projects/GoLiveNote';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 
 // =============================================================================
@@ -32,6 +33,7 @@ function SubmittedScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const goLive = useProjectGoLiveNote();
 
   const goHome = useCallback(() => {
     router.dismissTo(HOME_HREF as never);
@@ -86,6 +88,9 @@ function SubmittedScreen() {
           gap={2}
           style={{ paddingHorizontal: space[4], paddingBottom: space[3], paddingTop: space[3] }}
         >
+          {/* Round 4 set 2: it won't go live until the producer's own
+              verification is approved; say so, with the way there. */}
+          {goLive.note ? <GoLiveNote note={goLive.note} style={{ marginBottom: space[2] }} /> : null}
           {/* C2: applicants arrive as notifications; say so if they're off. */}
           <NotificationsOffTip placement={TipPlacements.ProjectSubmitted} style={{ marginBottom: space[2] }} />
           {/* Pilot R-10: the project is the next place worth going; the list

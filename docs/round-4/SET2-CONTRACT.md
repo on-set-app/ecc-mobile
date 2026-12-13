@@ -87,6 +87,21 @@ with the `signup` block and the **same code**.
 
 ## Part 2 — producer sign-up and business verification (mobile PR 2) — DRAFT
 
+> **Final names (2026-12-13), as reported by the backend session for ecc-backend PR #17.** Where
+> the draft below differs, these win; mobile PR 2 is built to them. The mobile session cannot read
+> the backend repo, so these are the names as relayed, not as read from its code.
+> - `entityType: "COMPANY" | "INDIVIDUAL"` on the producer profile.
+> - Kinds added: `TAX_ID`, `REPRESENTATIVE_ID`, `BUSINESS_LICENSE`, `AGENCY_CREDENTIALS`.
+>   `TAX_ID` carries `taxIdNumber` (9 digits).
+> - `GET /v1/verifications/me/summary` → `{ state, approvedAt, expiresAt, missingKinds }`.
+>   The app falls back to the set-1 rows when this answers 404.
+> - `producerIdMethod: "DIDIT" | "UPLOAD"` is on the identity config response (not the summary);
+>   the app treats an absent value as `UPLOAD`.
+> - `VERIFICATION_ALREADY_APPROVED` (409, `params: { kind, renewableFrom }`); renewal opens 30 days
+>   before the 12-month expiry.
+> - `PRODUCER_VERIFICATION_REQUIRED` is returned only on admin approve, never to the app's calls.
+> - Open: whether `VERIFICATION_PENDING_EXISTS` is per kind or per account. The app assumes per kind.
+
 The backend owns the shared types; where a name below collides with existing code, the backend
 picks the final name, lists it in its PR, and mobile follows.
 

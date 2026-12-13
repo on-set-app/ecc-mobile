@@ -528,6 +528,10 @@
           "advancedSearch": "Advanced talent search",
           "teamSeats": "Seats for your team"
         }
+      },
+      "groupLocked": {
+        "COMPANY": "A company account can't become an independent professional account here, because the verification documents are different.",
+        "INDIVIDUAL": "An independent professional account can't become a company account here, because the verification documents are different."
       }
     },
     "errors": {
@@ -818,26 +822,26 @@
       "label": "Profile steps",
       "type": "Type",
       "about": "About you",
-      "check": "Check"
+      "verify": "Verification"
     },
     "role": {
       "title": "How do you cast?",
-      "subtitle": "Choose what fits best. You can refine later.",
+      "subtitle": "Choose what fits best. It decides which documents we ask for.",
       "options": {
         "studio": {
-          "title": "Production studio",
+          "title": "Production company",
           "subtitle": "Film, TV, or commercial production house."
         },
         "agency": {
-          "title": "Casting agency",
+          "title": "Agency",
           "subtitle": "Agency representing or sourcing talent."
         },
         "freelance": {
-          "title": "Freelance producer",
-          "subtitle": "Individual producer or casting director."
+          "title": "Independent professional",
+          "subtitle": "For individuals working without a company."
         },
         "brand": {
-          "title": "Brand or advertiser",
+          "title": "Brand",
           "subtitle": "In-house marketing team or creative."
         }
       }
@@ -857,18 +861,7 @@
       "websitePlaceholder": "https://…",
       "websiteHelper": "IMDb, Instagram, Behance, or your own site."
     },
-    "review": {
-      "title": "Looks good?",
-      "subtitle": "You can edit this later from your profile.",
-      "role": "Type",
-      "companyName": "Name",
-      "location": "Location",
-      "website": "Website",
-      "phone": "Mobile number",
-      "submit": "Create my profile"
-    },
     "errors": {
-      "role": "Choose a profile type.",
       "companyName": "Name must be at least 2 characters.",
       "location": "Select a governorate and city.",
       "website": "Enter a valid URL (include https://).",
@@ -876,7 +869,17 @@
     },
     "profile": {
       "title": "Tell us about you",
-      "subtitle": "Your name, where you are based, and an optional link."
+      "subtitle": "Your name, where you are based, and an optional link.",
+      "location": "Location",
+      "submit": "Create my profile"
+    },
+    "verification": {
+      "title": "Verify your account",
+      "subtitleCompany": "To verify a company, we need these documents.",
+      "subtitleIndividual": "To verify you, we need one ID document.",
+      "goLiveNote": "You can do this later, but your first project can't go live until your verification is approved.",
+      "start": "Start verification",
+      "later": "Later"
     }
   },
   "tabs": {
@@ -932,8 +935,8 @@
         "placeholder": "https://… (license document URL)"
       },
       "COMMERCIAL_REGISTRY": {
-        "title": "Commercial Registry",
-        "subtitle": "Commercial Registry record for your company.",
+        "title": "Commercial Registry certificate",
+        "subtitle": "Your company's Commercial Registry certificate.",
         "placeholder": "https://… (registry record URL)"
       },
       "PORTFOLIO_URL": {
@@ -945,16 +948,52 @@
         "title": "Industry reference",
         "subtitle": "A vouch from someone the industry knows.",
         "placeholder": "https://linkedin.com/in/… (your reference)"
+      },
+      "TAX_ID": {
+        "title": "Tax ID",
+        "subtitle": "Your company's tax card and its 9-digit registration number."
+      },
+      "REPRESENTATIVE_ID": {
+        "title": "Representative's ID",
+        "subtitle": "National ID of the person who represents the company. Front and back."
+      },
+      "BUSINESS_LICENSE": {
+        "title": "Business licence",
+        "subtitle": "Your company's licence to operate."
+      },
+      "AGENCY_CREDENTIALS": {
+        "title": "Agency credentials",
+        "subtitle": "A document showing the agency is registered or accredited."
       }
     },
     "errors": {
       "kind": "Pick one type to continue.",
       "url": "Enter a valid public URL.",
-      "pending": "You already have a request under review.",
-      "generic": "Couldn't submit. Try again."
+      "pending": "This is already in review. No need to send it again.",
+      "generic": "Couldn't submit. Try again.",
+      "document": "Add a photo or scan of the document.",
+      "front": "Add a photo of the front of the ID.",
+      "back": "Add a photo of the back of the ID too.",
+      "sameSides": "The front and the back are the same photo. Take a separate photo of each side.",
+      "taxId": "Enter the 9-digit tax registration number.",
+      "alreadyApprovedFrom": "This document is already approved. You can renew it from {{date}}.",
+      "alreadyApproved": "This document is already approved. It can't be renewed yet.",
+      "notForAccount": "This document doesn't match your account type, so we can't accept it. Go back and pick one from your list."
     },
-    "documentLabel": "Licence document",
-    "documentHint": "A clear photo or scan. We delete it once the check is done."
+    "documentLabel": "Photo or scan of the document",
+    "documentHint": "A clear photo or scan. We delete it once the check is done.",
+    "requirements": {
+      "IDENTITY": {
+        "title": "National ID or passport",
+        "subtitle": "Your own ID. One of the two is enough."
+      }
+    },
+    "taxIdLabel": "Tax registration number",
+    "taxIdHelper": "9 digits, as printed on the tax card.",
+    "identity": {
+      "unavailable": "Camera verification isn't available for your account right now. You can upload your ID instead.",
+      "uploadInstead": "Upload your ID instead"
+    }
   },
   "verification": {
     "statusUnverifiedLabel": "Trust",
@@ -989,9 +1028,40 @@
         "start": "Start",
         "resubmit": "Resubmit",
         "continue": "Continue check",
-        "another": "Add another check"
+        "another": "Add another check",
+        "add": "Add",
+        "renew": "Renew"
       },
-      "loadError": "Couldn't load your checks."
+      "loadError": "Couldn't load your checks.",
+      "approvedUntil": "Approved until {{date}}",
+      "summary": {
+        "notSubmitted": "Send the documents below. Your first project can't go live until they're approved.",
+        "inReview": "We're reviewing what you sent. You'll get a notification when there's a decision.",
+        "approved": "Your account is verified. Your projects can go live.",
+        "rejected": "Something wasn't accepted. Check the reason below and send it again.",
+        "expired": "Your verification has expired. Live projects stay live, but new projects can't go live until you renew it.",
+        "expiredOn": "Your verification expired on {{date}}. Live projects stay live, but new projects can't go live until you renew it.",
+        "unknown": "We couldn't read your verification status. Update the app, or try again later."
+      },
+      "renewal": {
+        "title": "Time to renew",
+        "body": "Your verification expires on {{date}}. Renew the documents marked below so new projects can keep going live."
+      },
+      "sections": {
+        "required": "Required",
+        "optional": "Optional",
+        "alsoAccepted": "Also accepted",
+        "earlier": "Earlier checks"
+      },
+      "updateNeeded": "This version of the app can't show everything we need from you. Update ON-SET to see the full list."
+    },
+    "row": {
+      "notSubmitted": "Your first project can't go live until you're verified.",
+      "approvedUntil": "Valid until {{date}}.",
+      "expiresSoonValue": "Expires soon",
+      "expiresSoon": "Expires on {{date}}. Renew it so new projects keep going live.",
+      "rejected": "Something wasn't accepted. Open to see why.",
+      "expired": "Renew it so new projects can go live."
     }
   },
   "projects": {
@@ -1453,6 +1523,21 @@
       "roleApplied_other": "{{count}} applicants",
       "roleBooked_one": "1 booked",
       "roleBooked_other": "{{count}} booked"
+    },
+    "goLiveNote": {
+      "title": "Goes live after verification",
+      "body": {
+        "verify": "You can submit this project now. It will go live once your account verification is approved.",
+        "inReview": "Your verification is in review. This project will go live once it's approved.",
+        "rejected": "Part of your verification wasn't accepted. This project will go live once you fix it and it's approved.",
+        "expired": "Your verification has expired. This project will go live once you renew it and it's approved."
+      },
+      "cta": {
+        "verify": "Verify your account",
+        "inReview": "View verification",
+        "rejected": "Fix verification",
+        "expired": "Renew verification"
+      }
     }
   },
   "applications": {

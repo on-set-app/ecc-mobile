@@ -378,3 +378,19 @@ round 3 still isn't on TestFlight. Options:
   applied: role cards "Talent" / "Producer / Agency" ("موهبة" / "منتج / وكالة"), "Terms of Service"
   ("شروط الخدمة") on the consent link, legal tab and Settings row; Arabic title stays "اختر نوع حسابك".
   Checks: typecheck clean; lint 0 errors / 215 warnings; 127 suites / 1732 tests.
+- 2026-12-13 — **Set 2 PR 2 built** on `claude/on-set-prod-r4-s2-producer` (cut from PR #19's head
+  eea224f): producer sign-up (company / individual), business-verification checklist and one-document
+  submit, renewal, verification state on Me and Projects, go-live note, group lock in Edit profile.
+  Built to the backend's relayed PR #17 names (now recorded at the top of SET2-CONTRACT Part 2).
+- 2026-12-13 — **Set 2 PR 2 independent review:** 12 findings, all fixed (a8ee568..a454ad0): Didit
+  renewal dead end, set-1 Resubmit picker on old servers, Projects banner read from the summary,
+  sign-up resumes on the verification step, double-press guard, 409 handling, checklist edge cases.
+  Left as is: same-photo detection by URI, pre-existing `toast.showErrors` in the wizard. Final
+  checks: typecheck clean; lint 0 errors / 215 warnings; 133 suites / 1985 tests. Not run: any
+  device/simulator, any real backend, the Didit native flow. Next: open PR 2 (stacked on #19); PR 3.
+- 2026-12-13 — **Set 2 PR 2 opened:** https://github.com/on-set-app/ecc-mobile/pull/20 (stacked on #19, base is
+  #19's branch; retarget to `main` once #19 merges; not merged). Next: PR 3 (icon motion proposal, Liquid
+  Glass tab bar).
+- 2026-12-13 — **PR #19 merged into `feat/production-round-4-set1`** at the owner's request (merge commit
+  3f59f82; checks re-read green on eea224f just before; `main` untouched). PR #20 retargeted to the same
+  branch; its CI is green on f3e71f8 (typecheck, lint, test).
