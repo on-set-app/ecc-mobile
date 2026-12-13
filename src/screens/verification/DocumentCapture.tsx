@@ -29,6 +29,8 @@ export interface DocumentCaptureProps {
   readonly uri: string | null;
   readonly onPicked: (uri: string) => void;
   readonly disabled?: boolean;
+  /** A problem with this side, shown under it (never in a toast). */
+  readonly error?: string;
 }
 
 export function DocumentCapture({
@@ -37,6 +39,7 @@ export function DocumentCapture({
   uri,
   onPicked,
   disabled = false,
+  error,
 }: DocumentCaptureProps) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -80,7 +83,7 @@ export function DocumentCapture({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={uri ? `${label}, ${t('verifyIdentity.captured')}` : label}
+        accessibilityLabel={[label, uri ? t('verifyIdentity.captured') : null, error].filter(Boolean).join(', ')}
         onPress={() => void pick('camera')}
         disabled={disabled || busy}
         style={{
@@ -88,7 +91,7 @@ export function DocumentCapture({
           borderRadius: radius.md,
           borderWidth: uri ? 0 : 1,
           borderStyle: 'dashed',
-          borderColor: theme.borderControl,
+          borderColor: error ? theme.danger : theme.borderControl,
           backgroundColor: theme.surface,
           alignItems: 'center',
           justifyContent: 'center',
@@ -109,7 +112,11 @@ export function DocumentCapture({
         )}
       </Pressable>
 
-      {hint ? (
+      {error ? (
+        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : hint ? (
         <Text variant="footnote" tone="secondary">
           {hint}
         </Text>

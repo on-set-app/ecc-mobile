@@ -3,6 +3,7 @@ import {
   producerSubmitFailure,
   producerSubmitFields,
   producerSubmitKinds,
+  producerSubmitSchemaFailure,
   validateProducerSubmission,
   type ProducerSubmitDraft,
 } from './producer-verification-submit';
@@ -176,6 +177,22 @@ describe('producerSubmitFailure', () => {
     });
     expect(producerSubmitFailure({})).toEqual({ field: 'form', key: 'verifyProducer.errors.generic' });
     expect(producerSubmitFailure(null)).toEqual({ field: 'form', key: 'verifyProducer.errors.generic' });
+  });
+});
+
+describe('producerSubmitSchemaFailure', () => {
+  it('points at the field the schema names', () => {
+    expect(producerSubmitSchemaFailure([{ path: ['backKey'], message: 'x' }])).toEqual({
+      field: 'back',
+      key: 'verifyProducer.errors.back',
+    });
+  });
+
+  it('is the generic line otherwise, never the account-type one', () => {
+    expect(producerSubmitSchemaFailure([{ path: ['note'], message: 'x' }])).toEqual({
+      field: 'form',
+      key: 'verifyProducer.errors.generic',
+    });
   });
 });
 

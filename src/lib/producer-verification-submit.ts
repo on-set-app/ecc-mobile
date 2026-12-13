@@ -175,6 +175,14 @@ export function producerSubmitFailure(err: ServerErrorLike | null | undefined): 
 }
 
 /**
+ * The request failed the shared schema on this device, after the form's own
+ * checks passed: under the field the issue names, else the generic line.
+ */
+export function producerSubmitSchemaFailure(issues: readonly unknown[]): ProducerSubmitFailure {
+  return validationTarget({ issues }) ?? { field: 'form', key: 'verifyProducer.errors.generic' };
+}
+
+/**
  * Whether a request already in review stands in the way. With kinds (the
  * checklist flow) only a request of one of those kinds does; with none (the
  * set-1 form, on a server without the summary) any request in review does,
