@@ -1,7 +1,8 @@
-import { bellRowRoute, noticeRoute, pushTapRoute } from './notice-route';
+import { bellRowRoute, noticeRoute, pushTapRoute, RETIRED_CALENDAR_ROUTE } from './notice-route';
 import {
   VERIFY_IDENTITY_ROUTE,
   VERIFY_IDENTITY_START_ROUTE,
+  VERIFY_PRODUCER_IDENTITY_ROUTE,
   VERIFY_PRODUCER_ROUTE,
   VERIFY_PRODUCER_SUBMIT_ROUTE,
 } from './verification-routes';
@@ -35,6 +36,7 @@ describe('the verification notice routes are a wire contract', () => {
   it.each([
     [VERIFY_PRODUCER_ROUTE, VERIFY_PRODUCER_SUBMIT_ROUTE],
     [VERIFY_IDENTITY_ROUTE, VERIFY_IDENTITY_START_ROUTE],
+    [VERIFY_PRODUCER_ROUTE, VERIFY_PRODUCER_IDENTITY_ROUTE],
   ])('%s is the status page and %s is the form behind it', (statusRoute, formRoute) => {
     expect(existsSync(join(APP, `${statusRoute}.tsx`))).toBe(false);
     const status = readFileSync(join(APP, statusRoute, 'index.tsx'), 'utf8');
@@ -52,6 +54,7 @@ describe('noticeRoute', () => {
   it('never opens a verification form from a notice', () => {
     expect(noticeRoute(VERIFY_PRODUCER_SUBMIT_ROUTE)).toBe(VERIFY_PRODUCER_ROUTE);
     expect(noticeRoute(VERIFY_IDENTITY_START_ROUTE)).toBe(VERIFY_IDENTITY_ROUTE);
+    expect(noticeRoute(VERIFY_PRODUCER_IDENTITY_ROUTE)).toBe(VERIFY_PRODUCER_ROUTE);
     expect(noticeRoute(`${VERIFY_PRODUCER_ROUTE}?kind=REFERENCE`)).toBe(VERIFY_PRODUCER_ROUTE);
     expect(noticeRoute(`${VERIFY_IDENTITY_ROUTE}/`)).toBe(VERIFY_IDENTITY_ROUTE);
   });
@@ -60,6 +63,34 @@ describe('noticeRoute', () => {
     expect(noticeRoute('/bookings/b1')).toBe('/bookings/b1');
     expect(noticeRoute('/threads/t1?focus=1')).toBe('/threads/t1?focus=1');
     expect(noticeRoute('/verify-producer-old')).toBe('/verify-producer-old');
+  });
+
+  // The Calendar screen was removed (2026-12-12) but the backend did not
+  // change, and old notices stay in the bell: its route must land somewhere.
+  describe('the retired calendar route', () => {
+    const TALENT_HOME = '/(tabs)/hub';
+
+    it('is the string old notices carry, and no screen answers it any more', () => {
+      expect(RETIRED_CALENDAR_ROUTE).toBe('/calendar');
+      expect(existsSync(join(APP, 'calendar.tsx'))).toBe(false);
+      expect(existsSync(join(APP, 'calendar', 'index.tsx'))).toBe(false);
+    });
+
+    it('lands on a screen that exists: the talent Home', () => {
+      expect(existsSync(join(APP, '(tabs)', 'hub.tsx'))).toBe(true);
+      expect(noticeRoute('/calendar')).toBe(TALENT_HOME);
+      expect(noticeRoute('/calendar?day=2026-12-20')).toBe(TALENT_HOME);
+      expect(noticeRoute('/calendar/2026-12-20')).toBe(TALENT_HOME);
+    });
+
+    it('does the same from a push tap and from a bell row', () => {
+      expect(pushTapRoute({ type: 'SHOOT_REMINDER', actionRoute: '/calendar' })).toBe(TALENT_HOME);
+      expect(bellRowRoute({ actionRoute: '/calendar' })).toBe(TALENT_HOME);
+    });
+
+    it('leaves routes that merely start with the same letters alone', () => {
+      expect(noticeRoute('/calendar-sync')).toBe('/calendar-sync');
+    });
   });
 
   it('has nowhere to go without a route', () => {
@@ -73,6 +104,11 @@ describe('pushTapRoute (push tap)', () => {
     ['VERIFICATION_REJECTED', VERIFY_PRODUCER_ROUTE],
     ['VERIFICATION_APPROVED', VERIFY_IDENTITY_ROUTE],
     ['VERIFICATION_REJECTED', VERIFY_IDENTITY_ROUTE],
+    // Round 4 set 2: the approval is about to run out, or has.
+    ['PRODUCER_VERIFICATION_EXPIRING', VERIFY_PRODUCER_ROUTE],
+    ['PRODUCER_VERIFICATION_EXPIRED', VERIFY_PRODUCER_ROUTE],
+    // The route decides, not the type: one this build has never heard of still opens.
+    ['PRODUCER_VERIFICATION_SOMETHING_NEW', VERIFY_PRODUCER_ROUTE],
   ])('%s with actionRoute %s opens the status page', (type, actionRoute) => {
     expect(pushTapRoute({ type, actionRoute, subjectId: 'v1', subjectType: 'VERIFICATION' })).toBe(actionRoute);
   });

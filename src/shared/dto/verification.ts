@@ -1,16 +1,19 @@
 import { z } from "zod";
 
 import {
+  TAX_ID_NUMBER_LENGTH,
   VERIFICATION_DOC_MAX_BYTES,
   VERIFICATION_REFERENCE_MAX_LENGTH,
 } from "../constants/trust";
 import {
   isVerificationLinkKind,
   isVerificationTwoSidedKind,
+  ProducerVerificationStateValues,
   UserRoleValues,
   VerificationKindValues,
   VerificationStatusValues,
 } from "../enums";
+import { toAsciiDigits } from "./phone";
 
 // =============================================================================
 // Verification DTOs.
@@ -22,7 +25,8 @@ import {
 //   already publish. We store a URL. Nothing is ours to protect or delete.
 //
 //   DOCUMENT kinds (FILM_SYNDICATE, COMMERCIAL_REGISTRY, NATIONAL_ID,
-//   PASSPORT) — the user hands us a scan of a government document. We store
+//   PASSPORT, and since round 4 set 2 TAX_ID, REPRESENTATIVE_ID,
+//   BUSINESS_LICENSE, AGENCY_CREDENTIALS) — the user hands us a scan. We store
 //   an object KEY under a private prefix, mint a short-lived signed URL for
 //   exactly one reviewer, and destroy the object once the decision is
 //   recorded (PDPL 151/2020: keep the verdict, not the identity document).
@@ -64,6 +68,36 @@ export const VerificationDocUrlView = z.object({
 });
 export type VerificationDocUrlView = z.infer<typeof VerificationDocUrlView>;
 
+/**
+ * A tax registration number as the server stores it: digits only. Dashes,
+ * spaces and direction marks (it is printed 123-456-789) and Arabic-Indic or
+ * Persian digits are accepted and normalised, the rule the backend states for `taxIdNumber`.
+ */
+export function normalizeTaxIdNumber(input: string): string {
+  return toAsciiDigits(input).replace(TAX_ID_SEPARATORS, "");
+}
+
+/**
+ * What may sit between or around the digits: spaces, a hyphen, the dashes
+ * U+2010–2015, a minus sign (U+2212), and the direction marks an Arabic
+ * keyboard or a paste carries (U+061C, U+200E/F, U+202A–202E, U+2066–2069).
+ */
+const TAX_ID_SEPARATORS = /[\s\-\u2010-\u2015\u2212\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+const TAX_ID_PATTERN = new RegExp(`^\\d{${TAX_ID_NUMBER_LENGTH}}$`);
+
+/** True when the normalised value is exactly the nine digits of a tax ID. */
+export function isTaxIdNumber(input: string): boolean {
+  return TAX_ID_PATTERN.test(normalizeTaxIdNumber(input));
+}
+
+export const TaxIdNumber = z
+  .string()
+  .transform(normalizeTaxIdNumber)
+  .refine(isTaxIdNumber, {
+    message: `taxIdNumber must be ${TAX_ID_NUMBER_LENGTH} digits`,
+  });
+
 export const CreateVerificationInput = z
   .object({
     kind: z.enum(VerificationKindValues),
@@ -81,14 +115,35 @@ export const CreateVerificationInput = z
       .optional(),
     /** DOCUMENT kinds only — a private object key from /verifications/upload-url. */
     documentKey: z.string().trim().min(1).max(512).optional(),
-    /** NATIONAL_ID only — the reverse side. */
+    /**
+     * Two-sided kinds only (NATIONAL_ID, REPRESENTATIVE_ID) — the reverse
+     * side. REPRESENTATIVE_ID and a producer's NATIONAL_ID need it; it is a
+     * second upload, never the front again.
+     */
     backKey: z.string().trim().min(1).max(512).optional(),
+    /** TAX_ID only — the nine-digit tax registration number. */
+    taxIdNumber: TaxIdNumber.optional(),
     // Optional free-text "what should we look at" hint, e.g. an IMDb credit
     // ID for PORTFOLIO_URL or a contact name for REFERENCE.
     note: z.string().trim().max(500).optional(),
   })
   .superRefine((value, ctx) => {
     const isLink = isVerificationLinkKind(value.kind);
+
+    if (value.kind === "TAX_ID" && value.taxIdNumber === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["taxIdNumber"],
+        message: "TAX_ID requires taxIdNumber",
+      });
+    }
+    if (value.kind !== "TAX_ID" && value.taxIdNumber !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["taxIdNumber"],
+        message: `${value.kind} cannot carry taxIdNumber`,
+      });
+    }
 
     if (isLink) {
       if (!value.documentUrl) {
@@ -128,6 +183,22 @@ export const CreateVerificationInput = z
         code: z.ZodIssueCode.custom,
         path: ["backKey"],
         message: `${value.kind} has no reverse side`,
+      });
+    }
+    // The role decides whether NATIONAL_ID needs the back (a producer's
+    // does); the representative's ID always does.
+    if (value.kind === "REPRESENTATIVE_ID" && !value.backKey) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["backKey"],
+        message: "REPRESENTATIVE_ID requires both sides",
+      });
+    }
+    if (value.backKey && value.backKey === value.documentKey) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["backKey"],
+        message: "backKey must be a different upload from documentKey",
       });
     }
   });
@@ -173,6 +244,29 @@ export const VerificationView = z.object({
   referenceNumber: z.string().nullable(),
 });
 export type VerificationView = z.infer<typeof VerificationView>;
+
+/**
+ * Round 4 set 2 — GET /v1/verifications/me/summary: the producer account's
+ * verification in one read.
+ *
+ *  - `expiresAt` is `approvedAt` + 12 months; after it `state` is EXPIRED.
+ *  - `missingKinds` lists every kind that would satisfy each unmet need (an
+ *    INDIVIDUAL producer gets NATIONAL_ID and PASSPORT: one is enough). It is
+ *    empty when APPROVED, except in the 30 days before `expiresAt`.
+ *
+ * This is the strict wire shape. The app reads the response through
+ * src/lib/producer-verification (tolerant of states and kinds added later).
+ */
+export const VerificationSummaryResult = z.object({
+  state: z.enum(ProducerVerificationStateValues),
+  approvedAt: z.string().datetime().nullable(),
+  expiresAt: z.string().datetime().nullable(),
+  missingKinds: z.array(z.enum(VerificationKindValues)),
+});
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
+export type VerificationSummaryResult = z.infer<
+  typeof VerificationSummaryResult
+>;
 
 // Admin queue rows additionally say WHO filed the verification — a reviewer
 // cannot judge an anonymous document. Admin-only surface (/v1/admin/**).

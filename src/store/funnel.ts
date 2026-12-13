@@ -6,18 +6,31 @@ import type { SkillPick } from '../shared/dto/talent';
 // =============================================================================
 // Pre-auth funnel state (ON-SET Phase 3).
 // -----------------------------------------------------------------------------
-// The welcome → cats → skills → signup funnel runs BEFORE an account exists,
-// so every selection lives in AsyncStorage: the screens unmount as the user
-// moves back and forth, and the app may be closed mid-funnel. Cleared on
-// successful profile create and on clearSession.
+// The sign-up draft. Round 4 set 2 (email-first): account type + consent and
+// the name are collected BEFORE the account exists (between the two code
+// verifies); a talent's categories and skills right after it, before the
+// profile wizard. Every selection lives in AsyncStorage: the screens unmount
+// as the user moves back and forth, and the app may be closed mid-flow.
+// Cleared on successful profile create and on clearSession.
 // =============================================================================
 
 const FUNNEL_KEY = 'ecc.funnel.v1';
 
 export type FunnelAccountChoice = 'adult' | 'agent';
 
+/** The document versions ticked on the account-type screen. */
+export interface SignupConsentDraft {
+  termsVersion: string;
+  privacyVersion: string;
+}
+
 export interface FunnelState {
+  /** The role card picked on the account-type screen. */
   acct: FunnelAccountChoice;
+  /** The address this draft was written for; another address starts clean. */
+  email?: string;
+  /** Present once the consent box was ticked for `email`. */
+  consent?: SignupConsentDraft;
   /** Canonical category enum values picked on the cats screen. */
   categories: TalentCategory[];
   /** Canonical Arabic skill values + optional level (skills accordion). */

@@ -1,12 +1,18 @@
 import { useIsFocused, usePathname, useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ComponentType } from 'react';
 
 import { Roles, type UserRole } from '../shared/enums';
 import { useSession } from '../store/session';
 import { setReturnPath, shouldRememberReturnPath } from './return-path';
-import { resolveRouteAccess, type RouteAccess } from './route-access';
+import {
+  resolveRouteAccess,
+  resolveSignedOutScreenAccess,
+  sessionStatusOnArrival,
+  type RouteAccess,
+  type SignedOutScreenAccess,
+} from './route-access';
 
 // =============================================================================
 // Route guard — the React half of the deep-link gate (Q2.5, T-11, V-08).
@@ -81,6 +87,20 @@ export function useRouteGuard(options: RouteGuardOptions = {}): RouteAccess {
   }, [redirectTo, reason, pathname, router, isFocused]);
 
   return access;
+}
+
+/**
+ * The guard for /intro and /auth/*: a signed-in user who arrives there (a
+ * deep link) is sent to the root gate. The caller renders the `<Redirect>`.
+ * A sign-in that happens on the screen does not redirect — completion
+ * navigates away itself.
+ */
+export function useSignedOutScreenGuard(): SignedOutScreenAccess {
+  const { status } = useSession();
+  const [latched, setLatched] = useState(status);
+  const onArrival = sessionStatusOnArrival(latched, status);
+  if (onArrival !== latched) setLatched(onArrival);
+  return resolveSignedOutScreenAccess(onArrival);
 }
 
 /**

@@ -7,6 +7,11 @@ import {
   markTapeDraftSent,
   saveTapeDraft,
 } from '../lib/tape-draft-store';
+import {
+  hydrateProducerOnboarding,
+  isProducerOnboardingPending,
+  markProducerOnboardingPending,
+} from './producer-onboarding';
 import { clearSession } from './session';
 
 jest.mock('@react-native-async-storage/async-storage', () => {
@@ -39,5 +44,17 @@ describe('clearSession', () => {
     expect(
       initialTapeDraft({ ownerId: 'producer-1', applicationId: 'a3', roleId: 'r1' }).instructions,
     ).toBe('');
+  });
+
+  it('forgets the producer\'s unanswered verification step', async () => {
+    await hydrateProducerOnboarding('producer-1');
+    markProducerOnboardingPending('producer-1');
+
+    await clearSession();
+
+    expect(isProducerOnboardingPending()).toBe(false);
+    // Signing in again on this device goes home, not back into the wizard.
+    await hydrateProducerOnboarding('producer-1');
+    expect(isProducerOnboardingPending()).toBe(false);
   });
 });

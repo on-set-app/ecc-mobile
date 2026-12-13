@@ -35,14 +35,10 @@ import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { hasShootEnded } from '@/src/lib/discover-chips';
-import { addShootsToDeviceCalendar } from '@/src/lib/device-calendar';
 import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { groupConsecutiveDays } from '@/src/lib/shoot-days';
-import { shootWindowDays } from '@/src/lib/shoot-window';
-import { shootDayToIso } from '@/src/shared/dto/project';
 import {
   acceptBooking,
   cancelBooking,
@@ -159,68 +155,6 @@ function BookingDetailScreen() {
     }, [refresh]),
   );
 
-  /**
-   * Offer to put the accepted shoot in the talent's own calendar.
-   *
-   * Asked, not assumed: this writes to a real calendar the person shares with
-   * the rest of their life, so it happens behind an explicit yes and never as
-   * a side effect of accepting. A refusal at either step — the prompt or the
-   * OS permission — is a no-op with a quiet toast. The booking is already
-   * accepted and nothing about it depends on this.
-   */
-  const offerCalendarWrite = (booking: BookingView) => {
-    // Named for the embed, not shadowing the actor `role` above it.
-    const shootRole = booking.role;
-    // Captured before the callbacks: narrowing on a property does not
-    // survive into a nested closure, and the closure is where it is read.
-    const startIso = shootRole?.shootStart;
-    if (!shootRole || !startIso) return;
-    confirmSheet.show({
-      title: t('bookings.calendar.title'),
-      message: t('bookings.calendar.body'),
-      cancelLabel: t('bookings.calendar.no'),
-      actions: [
-        {
-          label: t('bookings.calendar.yes'),
-          variant: 'primary',
-          onPress: () => {
-            void (async () => {
-              const base = {
-                title: t('bookings.calendar.eventTitle', {
-                  role: shootRole.title,
-                  project: shootRole.projectTitle,
-                }),
-                notes: booking.producer?.companyName ?? null,
-                // addressLine is present only once this talent holds the
-                // accepted booking — which, here, they just did.
-                location: shootRole.addressLine ?? shootRole.city,
-              };
-              // A DAYS shoot gets one event per run of consecutive days, so
-              // the free days between them stay free in the talent's calendar.
-              const listedDays = shootWindowDays(shootRole);
-              const events =
-                listedDays.length > 0
-                  ? groupConsecutiveDays(listedDays).map((run) => ({
-                      ...base,
-                      startIso: shootDayToIso(run.start),
-                      endIso: run.end === run.start ? null : shootDayToIso(run.end),
-                    }))
-                  : [{ ...base, startIso, endIso: shootRole.shootEnd }];
-              const result = await addShootsToDeviceCalendar(events);
-              if (result.status === 'written') {
-                toast.showSuccess(t('bookings.calendar.added'));
-              } else if (result.status === 'denied') {
-                toast.showInfo(t('bookings.calendar.denied'));
-              } else {
-                toast.showInfo(t('bookings.calendar.failed'));
-              }
-            })();
-          },
-        },
-      ],
-    });
-  };
-
   // Talent: accept
   const onAccept = async () => {
     if (busy || !id) return;
@@ -230,9 +164,6 @@ function BookingDetailScreen() {
       setLoad({ status: 'ready', booking: updated });
       setAcceptOpen(false);
       toast.showSuccess(t('bookings.acceptSuccess'));
-      // The calendar question is another sheet; ask it once the accept sheet
-      // has slid away (iOS cannot present a modal while one is dismissing).
-      setTimeout(() => offerCalendarWrite(updated), SHEET_DISMISS_MS);
     } catch (err) {
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.acceptFailed', audience: errorAudience }),
@@ -494,6 +425,8 @@ function BookingDetailScreen() {
               ACCEPTED/COMPLETED/CANCELLED booking (or a producer's read)
               never shows the misleading "this project has not published
               its shoot dates yet" notice for a project that plainly has.
+              Since the Calendar went (round 4 set 2) the field is null here
+              too, and the notice draws nothing for null.
               Accept stays enabled either way — a clash is information, not
               a veto. */}
           {shouldShowScheduleCheck(booking.status, role) ? (
@@ -576,7 +509,6 @@ function BookingDetailScreen() {
           visible={acceptOpen}
           booking={booking}
           busy={busy}
-          scheduleChecked
           onCancel={() => setAcceptOpen(false)}
           onAccept={() => void onAccept()}
         />
@@ -596,8 +528,6 @@ function BookingDetailScreen() {
 }
 
 const COUNTERPART_AVATAR = 40;
-/** Slide-out time of a sheet before the next one may be presented. */
-const SHEET_DISMISS_MS = 400;
 
 // =============================================================================
 // Action bar — the one committing action, pinned above the home indicator.

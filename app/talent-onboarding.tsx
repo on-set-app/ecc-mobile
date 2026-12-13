@@ -9,7 +9,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
+import { SIGNUP_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
 import { initialTalentOnboardingStep } from '@/src/lib/onboarding-progress';
+import { talentOnboardingEntryRoute } from '@/src/lib/signup-flow';
 import FunnelHeader from '@/src/components/FunnelHeader';
 import { useTheme } from '@/src/design/theme';
 import { BasicsStep } from '@/src/screens/talent-wizard/BasicsStep';
@@ -19,7 +21,7 @@ import {
   type PhotoSlots,
 } from '@/src/screens/talent-wizard/PhotosStep';
 import { VerifyChecklistStep } from '@/src/screens/talent-wizard/VerifyChecklistStep';
-import { clearFunnel } from '@/src/store/funnel';
+import { clearFunnel, getFunnel } from '@/src/store/funnel';
 import { useSession } from '@/src/store/session';
 import {
   clearTalentOnboarding,
@@ -28,8 +30,14 @@ import {
 } from '@/src/store/onboarding';
 
 // =============================================================================
-// Talent onboarding — ON-SET Phase 3 rebuild (funnel step 4/4).
+// Talent onboarding — ON-SET Phase 3 rebuild (sign-up step 4/4).
 // -----------------------------------------------------------------------------
+// Round 4 set 2 (email-first sign-up): the account now exists before the
+// talent picks categories and skills, so this route is where the root gate
+// sends a new talent first. With no profile and no category picked yet it
+// hands over to /funnel/cats (→ skills → back here); the profile cannot be
+// created without a category.
+//
 // Thin 3-step shell: basics → photos → get-verified checklist (pilot A-09 to
 // A-12; the phone of A-10 lives in Basics). The step components live in
 // src/screens/talent-wizard/.
@@ -39,9 +47,9 @@ import {
 // and requires an existing profile. Photos + checklist run post-create and
 // are individually skippable straight to tabs.
 //
-// Back at step 1 exits to /welcome WITHOUT clearing the session — an
-// intentional change from the old sign-out-on-back (plan §6.9): a signed-in
-// user should never be logged out by a back swipe.
+// Back at step 1 returns to the skills step (the one before it in the
+// sign-up bar), keeping the session: a signed-in user is never logged out
+// by a back swipe (plan §6.9).
 // =============================================================================
 
 const STEPS = ['basics', 'photos', 'verify'] as const;
@@ -50,11 +58,44 @@ type Step = (typeof STEPS)[number];
 export default function TalentOnboardingScreen() {
   const session = useSession();
   if (session.status === 'loading') return <ProfileCheckState />;
-  if (session.status === 'signed-out') return <Redirect href="/welcome" />;
+  if (session.status === 'signed-out') return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
   if (!session.pair.user.roleConfirmed || session.pair.user.role !== 'TALENT') return <Redirect href="/" />;
   if (session.profileStatus === 'loading') return <ProfileCheckState />;
   if (session.profileStatus === 'error') return <ProfileCheckState failed />;
-  return <TalentWizard key={session.pair.user.id} userId={session.pair.user.id} profileExists={session.profileStatus === 'present'} />;
+  return (
+    <CategoriesGate
+      key={session.pair.user.id}
+      userId={session.pair.user.id}
+      profileExists={session.profileStatus === 'present'}
+    />
+  );
+}
+
+/**
+ * Categories first: a talent with no profile and no category in the sign-up
+ * draft goes to the picker before the wizard opens, instead of filling Basics
+ * and being sent back at Continue.
+ */
+function CategoriesGate({ userId, profileExists }: { userId: string; profileExists: boolean }) {
+  // `undefined` while the draft is read; a profile needs no read at all.
+  const [categoryCount, setCategoryCount] = useState<number | undefined>(
+    profileExists ? 0 : undefined,
+  );
+  useEffect(() => {
+    if (profileExists) return;
+    let cancelled = false;
+    void getFunnel().then((draft) => {
+      if (!cancelled) setCategoryCount(draft.categories.length);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileExists]);
+
+  if (categoryCount === undefined) return <ProfileCheckState />;
+  const detour = talentOnboardingEntryRoute({ profileExists, categoryCount });
+  if (detour) return <Redirect href={detour} />;
+  return <TalentWizard userId={userId} profileExists={profileExists} />;
 }
 
 function TalentWizard({ userId, profileExists }: { userId: string; profileExists: boolean }) {
@@ -82,11 +123,10 @@ function TalentWizard({ userId, profileExists }: { userId: string; profileExists
       setStepIdx(stepIdx - 1);
       return;
     }
-    // No in-wizard previous step: return to the welcome funnel, keeping
-    // the session intact (see header comment). Leaving from the first step
-    // is leaving, so the saved progress goes with it.
-    clearTalentOnboarding();
-    router.replace('/welcome');
+    // No in-wizard previous step: back to the skills step, keeping the
+    // session intact (see header comment). The Basics draft stays, so
+    // coming forward again restores what was typed.
+    router.replace(TALENT_FUNNEL_ROUTES.Skills);
   };
 
   // Post-create exit that bypasses the remaining optional steps. The funnel
@@ -109,12 +149,11 @@ function TalentWizard({ userId, profileExists }: { userId: string; profileExists
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}
         >
-          {/* Wizard chrome (pilot A-09…A-12): Cancel on the first step —
-              it leaves the wizard — and Back after it; never both. One
-              labelled step bar; no "Step n of 3" caption. */}
+          {/* Wizard chrome (pilot A-09…A-12): Back on every step — from
+              the first it returns to the skills step. One labelled step
+              bar; no "Step n of 3" caption. */}
           <FunnelHeader
-            onCancel={stepIdx === 0 ? goBack : undefined}
-            onBack={stepIdx > 0 ? goBack : undefined}
+            onBack={goBack}
             steps={{
               label: t('wizard.stepsLabel'),
               value: stepIdx,

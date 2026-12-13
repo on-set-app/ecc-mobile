@@ -18,7 +18,6 @@ import {
   pickInitials,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { verificationStateMeta } from '@/src/design/verification-state';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -30,6 +29,10 @@ import {
   getProducerPlan,
 } from '@/src/lib/producer-client';
 import {
+  producerVerificationRow,
+  type ProducerVerificationSummary,
+} from '@/src/lib/producer-verification';
+import {
   buildTalentProfileUrl,
   IS_PUBLIC_PROFILE_WEB_LIVE,
   shareTalentProfile,
@@ -40,15 +43,17 @@ import {
   parseVerificationChecks,
   verificationSummary,
   type VerificationCheckRow,
-  type VerificationSummary,
 } from '@/src/lib/verification-checks';
-import { listOwnVerifications } from '@/src/lib/verification-client';
+import {
+  listOwnVerifications,
+  loadProducerVerificationSummaryQuietly,
+} from '@/src/lib/verification-client';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
 import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
-import { VerificationStateIcon } from '@/src/screens/verification/VerificationStateIcon';
+import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVerificationRow';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
 import type {
   ProducerLifetimeStats,
@@ -251,20 +256,24 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   // Independent fetches that fall back to null: a verification, stats or
   // plan hiccup never blocks rendering the account.
   const [checks, setChecks] = useState<VerificationCheckRow[]>([]);
+  const [summary, setSummary] = useState<ProducerVerificationSummary | null>(null);
   const [stats, setStats] = useState<ProducerLifetimeStats | null>(null);
   const [plan, setPlan] = useState<ProducerPlanView | null>(null);
   const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
     try {
-      const [profile, verifications, lifetime, planView] = await Promise.all([
+      const [profile, verifications, verificationSummary_, lifetime, planView] = await Promise.all([
         getOwnProducerProfile(),
         listOwnVerifications().catch(() => []),
+        // Null on a server without the summary: the row reads the checks.
+        loadProducerVerificationSummaryQuietly(),
         getProducerLifetimeStats().catch(() => null),
         getProducerPlan().catch(() => null),
       ]);
       setLoad({ status: 'ready', profile });
       setChecks(parseVerificationChecks(verifications));
+      setSummary(verificationSummary_);
       setStats(lifetime);
       setPlan(planView);
       hasLoadedRef.current = true;
@@ -336,8 +345,14 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
             <CompanyHeader profile={profile} lang={lang} />
           </View>
 
-          <VerificationRow
-            summary={verificationSummary(checks, { verified: profile.verified })}
+          <ProducerVerificationRow
+            row={producerVerificationRow(
+              summary,
+              verificationSummary(checks, { verified: profile.verified }),
+              new Date(),
+              checks,
+            )}
+            lang={lang}
             onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
           />
 
@@ -426,39 +441,6 @@ function CompanyHeader({ profile, lang }: { profile: ProducerOwnView; lang: 'en'
         </Text>
       </View>
     </View>
-  );
-}
-
-// =============================================================================
-// VerificationRow — the producer's "Verification" row (round 4, A3).
-// -----------------------------------------------------------------------------
-// Always there, always opens the status page (/verify-producer). It names the
-// current state in words with its icon, and adds one line where there is
-// something to know or do:
-//   - not submitted → why verify (accent: this is the nudge)
-//   - in review     → how long a review takes
-//   - rejected      → the reviewer's reason (danger)
-// =============================================================================
-const VERIFICATION_ROW_HINT_KEYS: Partial<Record<VerificationSummary['state'], string>> = {
-  notSubmitted: 'verification.verifyHint',
-  inReview: 'verification.pending',
-  rejected: 'verification.tryAgain',
-};
-
-function VerificationRow({ summary, onPress }: { summary: VerificationSummary; onPress: () => void }) {
-  const { t } = useTranslation();
-  const hintKey = VERIFICATION_ROW_HINT_KEYS[summary.state];
-  return (
-    <ListGroup>
-      <ListRow
-        title={t('verification.status.title')}
-        subtitle={summary.rejectionReason ?? (hintKey ? t(hintKey) : undefined)}
-        value={t(verificationStateMeta(summary.state).labelKey)}
-        leading={<VerificationStateIcon state={summary.state} />}
-        tone={summary.state === 'rejected' ? 'danger' : summary.state === 'notSubmitted' ? 'accent' : 'primary'}
-        onPress={onPress}
-      />
-    </ListGroup>
   );
 }
 

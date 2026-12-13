@@ -1,7 +1,6 @@
 import type { ConflictInfo, ConflictItem } from '../shared/dto/availability';
 import type { BookingStatus, UserRole } from '../shared/enums';
 import { ConflictChecks, ConflictKinds, Roles } from '../shared/enums';
-import { expandRange } from './calendar-days';
 
 // =============================================================================
 // Conflict presentation (ON-SET Phase 8).
@@ -30,43 +29,58 @@ import { expandRange } from './calendar-days';
  * not the raw status: a screen that switches on this cannot forget `unknown`,
  * because there is no fall-through that quietly means "clear".
  */
-export type ConflictTone = 'clear' | 'clash' | 'unchecked';
+export type ConflictTone = 'clear' | 'clash' | 'unchecked' | 'absent';
 
 export type ConflictBadge =
   | { tone: 'clear' }
   | { tone: 'unchecked' }
+  /** No result was sent at all: there is nothing to say. */
+  | { tone: 'absent' }
   | {
       tone: 'clash';
       /** The clash to name in a one-line chip; null only on a malformed payload. */
       primary: ConflictItem | null;
       /** Total clashes, so a chip can say "+2 more". */
       count: number;
+      /** Every clash worth showing, in the server's order. */
+      items: readonly ConflictItem[];
     };
+
+/**
+ * A day the talent blocked themselves, rather than a booking. The Calendar
+ * screen that set and cleared those days is gone (round 4 set 2), so a
+ * talent can no longer act on one: they are dropped here, once, so chips,
+ * notices and counts agree.
+ */
+function isSelfBlocked(item: ConflictItem): boolean {
+  return item.kind === ConflictKinds.BlockedDay;
+}
 
 /**
  * Derive the badge from whatever the API returned.
  *
- * A missing or null `conflict` maps to `unchecked`, never to `clear`. Null
- * means the server could not check — today that is "the caller has no talent
- * profile", tomorrow it could be a field a new endpoint has not filled in
- * yet. Defaulting the absent case to reassurance is how this feature would
- * lie; defaulting it to "we didn't check" is only ever noise. Surfaces where
- * the badge is meaningless (a producer browsing) should not render one at
- * all rather than rely on the default.
+ * A missing or null `conflict` maps to `absent`: no check was asked for, so
+ * every surface draws nothing — no chip, no notice, no dialog. Since the
+ * Calendar went (round 4 set 2) the server answers `null` on every discover,
+ * booking and invitation read; mapping that to `unchecked` put "We could not
+ * check your schedule" on every role and offer, for a check nobody runs.
+ * `absent` is still never `clear`: nothing is drawn, so nothing reassures.
+ * `UNKNOWN` — an object saying the check could not run — keeps `unchecked`.
  */
 export function toConflictBadge(
   info: ConflictInfo | null | undefined,
 ): ConflictBadge {
-  if (!info) return { tone: 'unchecked' };
+  if (!info) return { tone: 'absent' };
   switch (info.status) {
     case ConflictChecks.None:
       return { tone: 'clear' };
-    case ConflictChecks.Conflict:
-      return {
-        tone: 'clash',
-        primary: info.items[0] ?? null,
-        count: info.items.length,
-      };
+    case ConflictChecks.Conflict: {
+      const items = info.items.filter((item) => !isSelfBlocked(item));
+      // Only self-blocked days: nothing the talent can act on, so no clash.
+      // An empty list from the server is a malformed payload and still warns.
+      if (items.length === 0 && info.items.length > 0) return { tone: 'clear' };
+      return { tone: 'clash', primary: items[0] ?? null, count: items.length, items };
+    }
     case ConflictChecks.Unknown:
       return { tone: 'unchecked' };
     default:
@@ -75,20 +89,27 @@ export function toConflictBadge(
   }
 }
 
+/** What a surface draws for a result. `nothing` is no element at all. */
+export type ConflictDisplay = 'nothing' | 'clear' | 'unchecked' | 'clash';
+
+/**
+ * The one rule the chip, the notice and the role's schedule row share.
+ * `showClear` is for the surfaces that confirm a clean check; it never
+ * turns an absent result into a line of text.
+ */
+export function conflictDisplay(
+  info: ConflictInfo | null | undefined,
+  options: { showClear: boolean },
+): ConflictDisplay {
+  const { tone } = toConflictBadge(info);
+  if (tone === 'absent') return 'nothing';
+  if (tone === 'clear') return options.showClear ? 'clear' : 'nothing';
+  return tone;
+}
+
 /** True only for a checked, real clash — safe to gate a warning dialog on. */
 export function hasConflict(info: ConflictInfo | null | undefined): boolean {
   return toConflictBadge(info).tone === 'clash';
-}
-
-/**
- * Whether a clash is with the talent's own blocked day rather than a booking.
- *
- * Worth distinguishing in copy: "you marked yourself unavailable" is
- * something the user can simply undo, while "you're booked on Ramadan Ad" is
- * a commitment to somebody else.
- */
-export function isSelfBlocked(item: ConflictItem): boolean {
-  return item.kind === ConflictKinds.BlockedDay;
 }
 
 /**
@@ -127,20 +148,4 @@ export function shouldShowScheduleCheck(
   viewerRole: UserRole,
 ): boolean {
   return viewerRole === Roles.TALENT && status === 'ISSUED';
-}
-
-/**
- * All days covered by a conflict result, ascending and de-duplicated — what
- * the calendar screen highlights when several commitments overlap a range.
- */
-export function conflictDays(info: ConflictInfo | null | undefined): string[] {
-  const badge = toConflictBadge(info);
-  if (badge.tone !== 'clash' || !info) return [];
-  const seen = new Set<string>();
-  for (const item of info.items) {
-    for (const day of expandRange(item.start, item.end)) seen.add(day);
-  }
-  // Sorting strings is sorting days: `YYYY-MM-DD` is fixed-width and
-  // most-significant-first, so lexicographic order is chronological order.
-  return [...seen].sort();
 }

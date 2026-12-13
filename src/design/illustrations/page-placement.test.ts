@@ -33,10 +33,10 @@ const inventory = JSON.parse(
 
 const COMPONENT_IMPORT = '@/src/design/illustrations/PageIllustration';
 /**
- * Pages that place the art themselves: the welcome carousel (swipe motion),
- * legal (sticky segment) and the project Review step (the cover's hero slot).
+ * Pages that place the art themselves: legal (sticky segment) and the project
+ * Review step (the cover's hero slot).
  */
-const SELF_WRAPPED = new Set(['/welcome', '/legal', '/projects/[id]/review']);
+const SELF_WRAPPED = new Set(['/legal', '/projects/[id]/review']);
 
 /** Pages that show the art in one state only, and the source that says so. */
 const CONDITIONAL: Record<string, RegExp> = {

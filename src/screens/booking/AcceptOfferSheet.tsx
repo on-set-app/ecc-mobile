@@ -30,13 +30,6 @@ interface AcceptOfferSheetProps {
   busy: boolean;
   onCancel: () => void;
   onAccept: () => void;
-  /**
-   * The payload came from a read that runs the schedule check (the talent's
-   * booking read). Elsewhere (the chat's embedded booking) a null conflict
-   * means "not computed here", so the line is left out rather than claiming
-   * the check could not run.
-   */
-  scheduleChecked?: boolean;
   /** The producer's name when the booking payload does not embed it (the chat). */
   producerName?: string;
 }
@@ -47,7 +40,6 @@ export function AcceptOfferSheet({
   busy,
   onCancel,
   onAccept,
-  scheduleChecked = false,
   producerName,
 }: AcceptOfferSheetProps) {
   const { t, i18n } = useTranslation();
@@ -89,10 +81,9 @@ export function AcceptOfferSheet({
       </ListGroup>
 
       {/* The server's schedule check: the clash with its item and dates, or a
-          one-line "nothing clashes", or that it could not check. */}
-      {booking.conflict != null || scheduleChecked ? (
-        <ConflictNotice conflict={booking.conflict} showClear />
-      ) : null}
+          one-line "nothing clashes", or that it could not check. Nothing at
+          all for `conflict: null` (ConflictNotice). */}
+      <ConflictNotice conflict={booking.conflict} showClear />
 
       <ListGroup header={t('acceptOffer.whenHeader')}>
         <ListRow kind="fact" title={t('acceptOffer.producerTold', { producer: isolate(producer) })} />

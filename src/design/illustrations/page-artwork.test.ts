@@ -93,9 +93,10 @@ describe('page inventory', () => {
   it('covers every sign-up and create-project step', () => {
     const routes = inventory.pages.map((p) => p.route);
     for (const route of [
-      '/funnel/cats', '/funnel/skills', '/auth/signup', '/auth/login', '/auth/verify', '/role',
+      '/auth/email', '/auth/verify', '/auth/account-type', '/auth/signup', '/funnel/cats',
+      '/funnel/skills', '/role',
       '/talent-onboarding (basics)', '/talent-onboarding (photos)', '/talent-onboarding (verify)',
-      '/producer-onboarding (type)', '/producer-onboarding (about you)', '/producer-onboarding (check)',
+      '/producer-onboarding (type)', '/producer-onboarding (about you)', '/producer-onboarding (verification)',
       '/verify-identity', '/verify-producer', '/notification-primer',
       '/projects/new', '/projects/[id]/logistics', '/projects/[id]/roles',
       '/projects/[id]/role-builder', '/projects/[id]/review', '/projects/[id]/submitted',

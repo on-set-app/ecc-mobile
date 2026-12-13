@@ -34,6 +34,7 @@ import { formatDayYear } from '@/src/lib/date-format';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { rememberApplications } from '@/src/screens/my-application/application-cache';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
+import { conflictDisplay } from '@/src/lib/conflict';
 import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
 import { VerifiedMark } from '@/src/screens/search/RoleCard';
 import {
@@ -549,13 +550,14 @@ function InvitationCard({
           </Text>
         ) : null}
 
-        {/* Whether this collides with something the talent already holds —
-            computed by the server on the talent's list read, so a null here
-            means it could not be computed and the chip says so rather than
-            staying quiet. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
-          <ConflictChip conflict={invite.conflict} />
-        </View>
+        {/* Whether this collides with something the talent already holds.
+            The server sends null since the Calendar went (round 4 set 2):
+            the chip then draws nothing. */}
+        {conflictDisplay(invite.conflict, { showClear: false }) === 'nothing' ? null : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
+            <ConflictChip conflict={invite.conflict} />
+          </View>
+        )}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Button

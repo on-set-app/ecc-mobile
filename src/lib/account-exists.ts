@@ -8,8 +8,13 @@ import { AUTH_ERROR_CODES, authErrorCopyKey, isAuthError } from './auth-error-co
 // answers 409 `ACCOUNT_EXISTS`, `params: { role: 'TALENT' | 'PRODUCER' }`,
 // the code is NOT consumed, and the same code without the block signs in.
 // -----------------------------------------------------------------------------
-// The state logic of the sheet lives here so jest can reach it; the verify
-// screen only renders the result.
+// The state logic of the sheet lives here so jest can reach it; the sheet
+// itself is in src/screens/auth/useAuthCompletion.ts (shared by the code
+// screen and the name step). Round 4 set 2 made the email screen say "you
+// already have an account" up front, so this is now the safety net for a
+// race: the address got an account between the two verifies. What "Sign in"
+// does to the sign-up draft is `signInCompletionPlan` in signup-flow.ts (a
+// plain sign-in drops it and never confirms the picked role).
 // =============================================================================
 
 /** The account kinds the sheet can name. */
@@ -45,39 +50,6 @@ export function accountExistsCopy(state: AccountExistsState): {
 /** "Sign in": the same code again, as a plain login. Never a `signup` block. */
 export function signInRetryInput(email: string, code: string): OtpVerifyInput {
   return { email, code };
-}
-
-export const ACCOUNT_EXISTS_CHOICES = {
-  SignIn: 'signIn',
-  UseAnotherEmail: 'useAnotherEmail',
-} as const;
-
-export type AccountExistsChoice =
-  (typeof ACCOUNT_EXISTS_CHOICES)[keyof typeof ACCOUNT_EXISTS_CHOICES];
-
-export interface SignupDraftPlan {
-  /** Drop the pre-auth funnel (name, stage name, account choice, categories, skills). */
-  clearFunnel: boolean;
-  /** Drop the role card picked on Welcome. */
-  clearPrelaunchRole: boolean;
-  /** Whether verify may confirm the Welcome role card on the account. */
-  applyPrelaunchRole: boolean;
-}
-
-/**
- * What happens to the sign-up draft after each choice.
- *
- * Sign in: the draft was written for an account that will not be created, so
- * all of it goes, and the Welcome role card is never confirmed on the
- * existing account (if that account somehow has no confirmed role, the user
- * picks one on /role like any other sign-in).
- *
- * Use another email: the user is still signing up, so the name, role card,
- * categories and skills stay; only the address changes.
- */
-export function draftPlanAfterAccountExists(choice: AccountExistsChoice): SignupDraftPlan {
-  const signIn = choice === ACCOUNT_EXISTS_CHOICES.SignIn;
-  return { clearFunnel: signIn, clearPrelaunchRole: signIn, applyPrelaunchRole: !signIn };
 }
 
 /** The failures after which the typed code can never work again. */

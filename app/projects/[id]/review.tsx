@@ -47,6 +47,7 @@ import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { ProjectCover, useProjectCover } from '@/src/screens/projects/ProjectCover';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
+import { GoLiveNote, useProjectGoLiveNote } from '@/src/screens/projects/GoLiveNote';
 import { VerifyBanner } from '@/src/screens/projects/VerifyBanner';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
@@ -60,7 +61,9 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // primary action — Submit for review — in the bottom bar.
 //
 // Server contract (POST /v1/projects/:id/submit):
-//   - Producer must be verified         → 403 PRODUCER_NOT_VERIFIED
+//   - Producer must be verified         → 403 PRODUCER_NOT_VERIFIED, only on
+//     a server from before round 4 set 2. Since then Submit needs no
+//     verification: the project waits to go live, and GoLiveNote says so.
 //   - Project must be DRAFT              → 409 PROJECT_INVALID_TRANSITION
 //   - Governorate + city (round 2)       → 409 PROJECT_LOCATION_REQUIRED
 //   - Shoot dates                        → 409 PROJECT_SHOOT_DATES_REQUIRED
@@ -100,6 +103,7 @@ function ReviewScreen() {
   // verification requirement here too, not only as a post-refusal toast.
   // `null` = unknown yet (still loading / fetch failed) and renders nothing.
   const [verified, setVerified] = useState<boolean | null>(null);
+  const goLive = useProjectGoLiveNote();
   // A deadline refusal from the server, shown on the deadline row like the
   // client-side check. Kept with the dates it was about, so it stops
   // applying once the producer changes them on Dates & location.
@@ -205,7 +209,10 @@ function ReviewScreen() {
       } else if (err instanceof ApiError) {
         // Map known server-side error codes to localized copy. Unknown codes
         // fall through to the generic submit error.
-        if (err.code === PROJECT_ERROR_CODES.ProducerNotVerified) {
+        if (
+          err.code === PROJECT_ERROR_CODES.ProducerNotVerified ||
+          err.code === PROJECT_ERROR_CODES.ProducerVerificationRequired
+        ) {
           // Q2.2 (P-17): a toast alone left the producer stuck on this
           // screen with no path forward. Offer the CTA to /verify-producer
           // right in the refusal.
@@ -436,7 +443,11 @@ function ReviewScreen() {
 
         {/* Q2.2 (P-17): say up front, before the tap, that Submit will be
             refused until the account is verified. */}
-        {verified === false ? (
+        {/* Round 4 set 2: on a server with the verification summary Submit
+            is not refused; the project just won't go live until the
+            verification is approved, and the note says so. */}
+        {goLive.note ? <GoLiveNote note={goLive.note} /> : null}
+        {goLive.legacyBanner && verified === false ? (
           <VerifyBanner onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)} />
         ) : null}
       </ScrollView>

@@ -27,13 +27,19 @@ export function isLocaleChoice(value: unknown): value is LocaleChoice {
   return value === 'ar' || value === 'en';
 }
 
-/** Stored choice first, then the device language; Arabic is the default. */
+/**
+ * Stored choice first. With none (first launch) the app follows the phone:
+ * English when the phone's language is English, Arabic otherwise (owner
+ * decision 2026-12-12). `deviceLanguage` is expo-localization's
+ * `languageCode` ("en"); a full tag ("en-GB", "EN_us") is read the same way.
+ */
 export function resolveInitialLocale(
   stored: LocaleChoice | null,
-  deviceLanguage: string | undefined,
+  deviceLanguage: string | null | undefined,
 ): LocaleChoice {
   if (stored) return stored;
-  return deviceLanguage === 'en' ? 'en' : 'ar';
+  const primary = deviceLanguage?.trim().toLowerCase().split(/[-_]/)[0];
+  return primary === 'en' ? 'en' : 'ar';
 }
 
 async function read(key: string): Promise<LocaleChoice | null> {

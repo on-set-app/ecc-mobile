@@ -1,7 +1,23 @@
+// babel-jest hoists the jest.mock calls below above this import.
+import { hasSeenIntro, isIntroSeen, resetIntroSeenForTests } from './intro';
+
 jest.mock('../store/session', () => ({ clearSession: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({
   CommonActions: { reset: (payload: unknown) => ({ type: 'RESET', payload }) },
 }));
+
+jest.mock('@react-native-async-storage/async-storage', () => {
+  const store = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItem: jest.fn(async (k: string) => store.get(k) ?? null),
+      setItem: jest.fn(async (k: string, v: string) => {
+        store.set(k, v);
+      }),
+    },
+  };
+});
 
 import type { NavigationAction } from '@react-navigation/native';
 
@@ -61,5 +77,21 @@ describe('enterSignedIn', () => {
   it('falls back to replacing with the gate if no navigator owns it', () => {
     enterSignedIn(nav(['login']), router);
     expect(router.replace).toHaveBeenCalledWith('/');
+  });
+
+  // Round 4 (E1): the intro photos are shown until the first sign-in.
+  it('marks the intro seen, so signing out later never shows the photos', async () => {
+    resetIntroSeenForTests();
+    expect(isIntroSeen()).toBe(false);
+    enterSignedIn(tree().auth, router);
+    expect(isIntroSeen()).toBe(true);
+    await Promise.resolve();
+    expect(await hasSeenIntro()).toBe(true);
+  });
+
+  it('marks the intro seen on the fallback path too', () => {
+    resetIntroSeenForTests();
+    enterSignedIn(nav(['login']), router);
+    expect(isIntroSeen()).toBe(true);
   });
 });

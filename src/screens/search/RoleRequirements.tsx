@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { ListGroup, ListRow, Text } from '@/src/design/components';
-import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
+import { toConflictBadge } from '@/src/lib/conflict';
 import { deadlineStateOf } from '@/src/lib/discover-chips';
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { formatDay } from '@/src/lib/date-format';
@@ -32,11 +32,9 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 export interface RoleRequirementsProps {
   readonly role: DiscoverRoleView;
   readonly lang: 'en' | 'ar';
-  /** Opens the calendar when the shoot clashes with something. */
-  readonly onOpenCalendar?: () => void;
 }
 
-export function RoleRequirements({ role, lang, onOpenCalendar }: RoleRequirementsProps) {
+export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
   const { t } = useTranslation();
   const project = role.project;
   const deadline = deadlineStateOf(project.applyDeadline);
@@ -74,7 +72,7 @@ export function RoleRequirements({ role, lang, onOpenCalendar }: RoleRequirement
         value={t('roles.req.slotsCount', { count: role.headcount })}
       />
       {role.conflict ? (
-        <CalendarRow role={role} lang={lang} onOpenCalendar={onOpenCalendar} />
+        <CalendarRow role={role} lang={lang} />
       ) : null}
     </ListGroup>
   );
@@ -82,21 +80,17 @@ export function RoleRequirements({ role, lang, onOpenCalendar }: RoleRequirement
 
 /**
  * "Your calendar" as one fact row (replaces the standalone chip). Rendered
- * only when the server ran a check — `conflict` is null for a caller with no
- * talent profile, and a row there would answer a question nobody asked.
+ * only when the server sent a result — `conflict` is null on every discover
+ * read since the Calendar went (round 4 set 2), and a row there would answer
+ * a question nobody asked.
  */
-function CalendarRow({
-  role,
-  lang,
-  onOpenCalendar,
-}: {
-  role: DiscoverRoleView;
-  lang: 'en' | 'ar';
-  onOpenCalendar?: () => void;
-}) {
+function CalendarRow({ role, lang }: { role: DiscoverRoleView; lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const badge = toConflictBadge(role.conflict);
   const title = t('roles.detail.yourCalendar');
+
+  // No result, no row (the caller only mounts this with one).
+  if (badge.tone === 'absent') return null;
 
   // Green is only Booked and Verified: a free calendar is a plain value.
   if (badge.tone === 'clear') {
@@ -110,17 +104,14 @@ function CalendarRow({
   const primary = badge.primary;
   const label = !primary
     ? t('schedule.conflict.generic')
-    : isSelfBlocked(primary)
-      ? t('schedule.conflict.blocked', { when: formatSpan(primary.start, primary.end, lang) })
-      : t('schedule.conflict.booked', {
-          title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
-          when: formatSpan(primary.start, primary.end, lang),
-        });
+    : t('schedule.conflict.booked', {
+        title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
+        when: formatSpan(primary.start, primary.end, lang),
+      });
   return (
     <ListRow
       kind="fact"
       title={title}
-      onPress={onOpenCalendar}
       accessibilityLabel={`${title}, ${label}`}
       trailing={
         <Text variant="callout" tone="danger" weight="600" align="end" style={{ flexShrink: 1, maxWidth: '65%' }}>

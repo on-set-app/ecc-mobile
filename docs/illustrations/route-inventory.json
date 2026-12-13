@@ -1,7 +1,7 @@
 {
   "generated": "2026-11-15",
   "scope": "All current mobile app TSX routes including layouts; disposition is a design recommendation, not runtime verification",
-  "routeFileCount": 66,
+  "routeFileCount": 69,
   "routes": [
     {
       "source": "app/(tabs)/_layout.tsx",
@@ -97,25 +97,37 @@
       "source": "app/auth/_layout.tsx",
       "asset": null,
       "disposition": "Navigation infrastructure; no illustration",
-      "sourceLines": 22
+      "sourceLines": 19
+    },
+    {
+      "source": "app/auth/account-type.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 172
+    },
+    {
+      "source": "app/auth/email.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 206
     },
     {
       "source": "app/auth/login.tsx",
       "asset": null,
-      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 151
+      "disposition": "Redirect to /auth/email (retired route, round 4 set 2); no UI",
+      "sourceLines": 19
     },
     {
       "source": "app/auth/signup.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 292
+      "sourceLines": 250
     },
     {
       "source": "app/auth/verify.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 409
+      "sourceLines": 436
     },
     {
       "source": "app/blocked-accounts.tsx",
@@ -128,12 +140,6 @@
       "asset": "booked",
       "disposition": "Only deliberate post-acceptance moment; no new blocking screen by default",
       "sourceLines": 820
-    },
-    {
-      "source": "app/calendar.tsx",
-      "asset": null,
-      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 491
     },
     {
       "source": "app/client-links/[id].tsx",
@@ -193,7 +199,7 @@
       "source": "app/producer-onboarding.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 476
+      "sourceLines": 246
     },
     {
       "source": "app/producer-profile-edit.tsx",
@@ -385,19 +391,31 @@
       "source": "app/verify-identity/start.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 98
+      "sourceLines": 9
+    },
+    {
+      "source": "app/verify-producer/identity.tsx",
+      "asset": null,
+      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
+      "sourceLines": 11
     },
     {
       "source": "app/verify-producer/submit.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 279
+      "sourceLines": 336
+    },
+    {
+      "source": "app/intro.tsx",
+      "asset": null,
+      "disposition": "Round 4 intro photo screens; full-bleed photographs, no illustration",
+      "sourceLines": 285
     },
     {
       "source": "app/welcome.tsx",
       "asset": null,
-      "disposition": "Preserve existing onboarding / role art",
-      "sourceLines": 444
+      "disposition": "Redirect to /auth/email (retired route, round 4 set 2); no UI",
+      "sourceLines": 18
     }
   ]
 }

@@ -4,10 +4,13 @@ import { View } from 'react-native';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
+import { isIntroSeen, signedOutEntryRoute } from '@/src/lib/intro';
+import { PRODUCER_ONBOARDING_ROUTE, resumesProducerOnboarding } from '@/src/lib/producer-onboarding-flow';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
 import { homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
 import { getTalentOnboarding } from '@/src/store/onboarding';
+import { isProducerOnboardingPending } from '@/src/store/producer-onboarding';
 import { useSession } from '@/src/store/session';
 
 export default function Index() {
@@ -20,10 +23,15 @@ export default function Index() {
 
   if (session.status === 'loading') return holding;
   if (session.status === 'signed-out') {
-    // Phase 3: every signed-out user lands on /welcome (hero + carousel +
-    // account-type cards). The legacy `onboarded` fork is gone; the flag is
-    // still written elsewhere and removing it is deferred cleanup.
-    return <Redirect href={'/welcome' as never} />;
+    // Round 4 set 2: signed-out users see the intro photos first (until Skip /
+    // Get Started or the first sign-in on this device), then the email-entry
+    // screen; the account type is picked after the code, by new users only.
+    // The legacy `onboarded` flag is still written elsewhere.
+    const entry = signedOutEntryRoute({
+      introSeen: isIntroSeen(),
+      everSignedIn: session.onboarded,
+    });
+    return <Redirect href={entry as never} />;
   }
 
   const { pair, profileStatus } = session;
@@ -33,7 +41,7 @@ export default function Index() {
   if (profileStatus === 'missing') {
     if (pair.user.role === Roles.TALENT) return <Redirect href="/talent-onboarding" />;
     if (pair.user.role === Roles.PRODUCER) {
-      return <Redirect href={'/producer-onboarding' as never} />;
+      return <Redirect href={PRODUCER_ONBOARDING_ROUTE as never} />;
     }
   }
 
@@ -47,6 +55,14 @@ export default function Index() {
     return <Redirect href={'/talent-onboarding' as never} />;
   }
 
+  // Round 4 set 2: the producer's profile is created before the wizard's
+  // last step (the verification landing), so an app closed on that step
+  // came back here, saw a profile, and skipped it. The step is remembered
+  // for this account until Start or Later is pressed.
+  if (resumesProducerOnboarding({ role: pair.user.role, pending: isProducerOnboardingPending() })) {
+    return <Redirect href={PRODUCER_ONBOARDING_ROUTE as never} />;
+  }
+
   // Only now, with the account type confirmed and a profile in place, is the
   // user actually able to open the screen they deep-linked to. Consuming it
   // any earlier would fire the redirect mid-onboarding and lose it — so the
@@ -56,7 +72,7 @@ export default function Index() {
 
 /**
  * Q2.5 (T-11): where the user was heading before the route guard bounced
- * them to /welcome, else their home. Lazy state (not a ref read during
+ * them to the sign-in entry, else their home. Lazy state (not a ref read during
  * render) keeps the one-shot consume stable across re-renders.
  *
  * ON-SET Phase 8: a talent's home is Home, a producer's is Me.

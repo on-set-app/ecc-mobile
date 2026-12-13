@@ -32,6 +32,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
+import { hydrateIntroSeen } from '@/src/lib/intro';
 import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
@@ -47,7 +48,7 @@ import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { LayoutDirectionProvider } from '@/src/i18n/LayoutDirectionProvider';
 
 // Hold the splash screen until both:
-//   1. The session is hydrated (so we don't bounce off /welcome)
+//   1. The session is hydrated (so we don't bounce off the sign-in entry)
 //   2. The IBM Plex faces are loaded (so we don't flash the system font).
 // Plex Sans (Latin) and Plex Sans Arabic share metrics by design; Condensed is
 // the one display line per screen and Mono is slate data only. Only the
@@ -101,7 +102,13 @@ function RootLayoutInner() {
     // picked English never sees a frame of the device language.
     // The skills taxonomy's persisted copy is a local read, so skill labels
     // never flash from the bundled seed to the admin's current wording.
-    Promise.all([hydrateSession(), hydrateLocale(), hydrateSkillTaxonomy()]).finally(() =>
+    // The intro-seen flag is read here too, so the gate can decide in render.
+    Promise.all([
+      hydrateSession(),
+      hydrateLocale(),
+      hydrateSkillTaxonomy(),
+      hydrateIntroSeen(),
+    ]).finally(() =>
       setSessionReady(true),
     );
     // The network check never holds the splash; it waits for the local read
@@ -249,6 +256,8 @@ function RootStack() {
       }}
     >
       <Stack.Screen name="index" />
+      <Stack.Screen name="intro" options={{ animation: 'fade', gestureEnabled: false }} />
+      {/* Retired: redirects to email entry (old links). */}
       <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       <Stack.Screen name="funnel/cats" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="funnel/skills" options={{ animation: forwardAnimation }} />
@@ -262,6 +271,7 @@ function RootStack() {
       {/* Verification: the status pages are pushed; the producer form is a sheet over its page. */}
       <Stack.Screen name="verify-producer/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-producer/submit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="verify-producer/identity" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/start" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/new" options={{ animation: forwardAnimation }} />
