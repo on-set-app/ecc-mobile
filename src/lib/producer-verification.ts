@@ -124,24 +124,32 @@ export function producerRequirements(entityType: ProducerEntityType): readonly P
   return REQUIREMENTS[entityType];
 }
 
-export interface RenewalWindow {
-  /** Approved, and inside the last 30 days before the approval expires. */
-  due: boolean;
-  daysLeft: number | null;
-}
-
-export function renewalWindow(
+/** Approved, and inside the last 30 days before the approval expires. */
+export function inRenewalWindow(
   summary: Pick<ProducerVerificationSummary, 'state' | 'expiresAt'> | null,
   now: Date,
-): RenewalWindow {
-  if (!summary || summary.state !== 'approved' || !summary.expiresAt) {
-    return { due: false, daysLeft: null };
-  }
+): boolean {
+  if (!summary || summary.state !== 'approved' || !summary.expiresAt) return false;
   const left = Date.parse(summary.expiresAt) - now.getTime();
-  if (left < 0 || left > PRODUCER_VERIFICATION_RENEWAL_DAYS * DAY_MS) {
-    return { due: false, daysLeft: null };
-  }
-  return { due: true, daysLeft: Math.ceil(left / DAY_MS) };
+  return left >= 0 && left <= PRODUCER_VERIFICATION_RENEWAL_DAYS * DAY_MS;
+}
+
+/**
+ * What the renewal window asks of the producer:
+ *  - `due`       the server still names a document to renew: prompt for it;
+ *  - `inReview`  nothing left to send and a renewal is waiting: say so, calmly;
+ *  - `none`      outside the window, or nothing to say.
+ */
+export type RenewalState = 'none' | 'due' | 'inReview';
+
+export function renewalState(
+  summary: Pick<ProducerVerificationSummary, 'state' | 'expiresAt' | 'missingKinds'> | null,
+  rows: readonly VerificationCheckRow[],
+  now: Date,
+): RenewalState {
+  if (!summary || !inRenewalWindow(summary, now)) return 'none';
+  if (summary.missingKinds.length > 0) return 'due';
+  return rows.some((row) => row.state === 'inReview') ? 'inReview' : 'none';
 }
 
 export type ChecklistActionType = 'add' | 'resubmit' | 'renew';
@@ -166,7 +174,7 @@ export interface ProducerChecklist {
   state: VerificationSummaryState;
   approvedAt: string | null;
   expiresAt: string | null;
-  renewal: RenewalWindow;
+  renewal: RenewalState;
   required: ChecklistItem[];
   optional: ChecklistItem[];
   /** Kinds outside this entity type's list that the server says would count. */
@@ -182,24 +190,46 @@ function actionKinds(item: ProducerRequirement, row: VerificationCheckRow | null
   return [row.kind, ...item.kinds.filter((kind) => kind !== row.kind)];
 }
 
+/**
+ * The row that speaks for a need. `rows` is newest first, so the first match
+ * is the latest attempt, and it decides. One exception, for a need met by any
+ * one of several kinds (an individual's national ID or passport): while the
+ * server does not name the need as missing, an approved row stands over a
+ * later attempt of another kind that was not accepted.
+ */
+function requirementRow(
+  requirement: ProducerRequirement,
+  rows: readonly VerificationCheckRow[],
+  named: boolean,
+  summary: ProducerVerificationSummary,
+): VerificationCheckRow | null {
+  const mine = rows.filter((r) => r.kind !== null && requirement.kinds.includes(r.kind));
+  const latest = mine[0] ?? null;
+  if (!latest || named || summary.state === 'expired') return latest;
+  if (latest.state === 'approved' || latest.state === 'inReview') return latest;
+  return mine.find((r) => r.state === 'approved' && r.kind !== latest.kind) ?? latest;
+}
+
 function checklistItem(
   requirement: ProducerRequirement,
   rows: readonly VerificationCheckRow[],
   summary: ProducerVerificationSummary,
+  renewing: boolean,
 ): ChecklistItem {
-  // `rows` is newest first, so the first match is the latest attempt.
-  const row = rows.find((r) => r.kind !== null && requirement.kinds.includes(r.kind)) ?? null;
   const named = requirement.kinds.some((kind) => summary.missingKinds.includes(kind));
+  const row = requirementRow(requirement, rows, named, summary);
   // The account's approval ran out: what it rested on has to be sent again.
   const lapsed = summary.state === 'expired' && (named || requirement.required);
   const kinds = actionKinds(requirement, row);
   const base = { id: requirement.id, kinds: requirement.kinds, required: requirement.required, row };
 
   if (!row) {
-    // Approved with nothing on record (approved by an admin, or before rows
-    // were kept): the requirement is met, there is nothing to add.
-    if (requirement.required && summary.state === 'approved' && !named) {
-      return { ...base, state: 'approved', action: null };
+    if (requirement.required && summary.state === 'approved') {
+      // Approved with nothing on record (approved by an admin, or before rows
+      // were kept): the requirement is met, there is nothing to add.
+      if (!named) return { ...base, state: 'approved', action: null };
+      // Named in the renewal window: what the approval rests on is renewed.
+      if (renewing) return { ...base, state: 'approved', action: { type: 'renew', kinds } };
     }
     return { ...base, state: 'notSubmitted', action: { type: 'add', kinds } };
   }
@@ -211,8 +241,12 @@ function checklistItem(
     case 'approved':
       if (lapsed) return { ...base, state: 'expired', action: { type: 'renew', kinds } };
       return { ...base, state: 'approved', action: named ? { type: 'renew', kinds } : null };
+    case 'unknown':
+      // A status this build can't read. If the server still asks for the
+      // document it can be sent; otherwise wait.
+      return { ...base, state: 'unknown', action: named ? { type: 'add', kinds } : null };
     default:
-      // In review, or a status this build can't read: wait.
+      // In review: wait.
       return { ...base, state: row.state, action: null };
   }
 }
@@ -234,14 +268,15 @@ export function producerChecklist(input: {
   const extra: ProducerRequirement[] = summary.missingKinds
     .filter((kind) => !listed.has(kind))
     .map((kind) => ({ id: kind, kinds: [kind], required: false }));
-  const items = requirements.map((r) => checklistItem(r, rows, summary));
-  const alsoAccepted = extra.map((r) => checklistItem(r, rows, summary));
+  const renewing = inRenewalWindow(summary, now);
+  const items = requirements.map((r) => checklistItem(r, rows, summary, renewing));
+  const alsoAccepted = extra.map((r) => checklistItem(r, rows, summary, renewing));
   const shown = new Set([...items, ...alsoAccepted].flatMap((item) => item.kinds));
   return {
     state: summary.state,
     approvedAt: summary.approvedAt,
     expiresAt: summary.expiresAt,
-    renewal: renewalWindow(summary, now),
+    renewal: renewalState(summary, rows, now),
     required: items.filter((item) => item.required),
     optional: items.filter((item) => !item.required),
     alsoAccepted,
@@ -282,12 +317,14 @@ function legacyRow(fallback: VerificationSummary): ProducerVerificationRow {
 /**
  * The producer "Verification" row on Me. `summary` is null on a server
  * without the route; `fallback` is verificationSummary() of the check rows,
- * which also carries the reviewer's reason for a rejection.
+ * which also carries the reviewer's reason for a rejection; `rows` are the
+ * check rows themselves, which say whether a renewal is waiting.
  */
 export function producerVerificationRow(
   summary: ProducerVerificationSummary | null,
   fallback: VerificationSummary,
   now: Date,
+  rows: readonly VerificationCheckRow[] = [],
 ): ProducerVerificationRow {
   if (!summary) return legacyRow(fallback);
   const { state } = summary;
@@ -298,7 +335,12 @@ export function producerVerificationRow(
     case 'inReview':
       return { state, valueKey, hint: { key: 'verification.pending' }, tone: 'primary' };
     case 'approved': {
-      if (renewalWindow(summary, now).due && summary.expiresAt) {
+      const renewal = renewalState(summary, rows, now);
+      // Renewals filed and waiting: nothing to prompt for.
+      if (renewal === 'inReview') {
+        return { state, valueKey, hint: { key: 'verification.pending' }, tone: 'primary' };
+      }
+      if (renewal === 'due' && summary.expiresAt) {
         return {
           state,
           valueKey: 'verification.row.expiresSoonValue',

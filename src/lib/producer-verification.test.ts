@@ -7,7 +7,8 @@ import {
   producerRequirements,
   producerVerificationRow,
   projectGoLiveNote,
-  renewalWindow,
+  inRenewalWindow,
+  renewalState,
   type ProducerVerificationSummary,
 } from './producer-verification';
 import { parseVerificationChecks } from './verification-checks';
@@ -131,23 +132,39 @@ describe('isSummaryRouteMissing', () => {
   });
 });
 
-describe('renewalWindow', () => {
+describe('inRenewalWindow', () => {
   it('opens 30 days before the approval expires', () => {
-    expect(renewalWindow(summary({ state: 'approved', expiresAt: '2027-01-12T09:00:00.000Z' }), NOW)).toEqual({
-      due: true,
-      daysLeft: 30,
-    });
-    expect(renewalWindow(summary({ state: 'approved', expiresAt: '2027-01-13T09:00:01.000Z' }), NOW).due).toBe(false);
-  });
-
-  it('counts the days left, rounding a part day up', () => {
-    expect(renewalWindow(summary({ state: 'approved', expiresAt: '2026-12-19T12:00:00.000Z' }), NOW).daysLeft).toBe(7);
+    expect(inRenewalWindow(summary({ state: 'approved', expiresAt: '2027-01-12T09:00:00.000Z' }), NOW)).toBe(true);
+    expect(inRenewalWindow(summary({ state: 'approved', expiresAt: '2027-01-13T09:00:01.000Z' }), NOW)).toBe(false);
   });
 
   it('is closed for any state but approved, and without a date', () => {
-    expect(renewalWindow(summary({ state: 'expired', expiresAt: '2026-12-01T00:00:00.000Z' }), NOW).due).toBe(false);
-    expect(renewalWindow(summary({ state: 'approved' }), NOW).due).toBe(false);
-    expect(renewalWindow(null, NOW)).toEqual({ due: false, daysLeft: null });
+    expect(inRenewalWindow(summary({ state: 'expired', expiresAt: '2026-12-01T00:00:00.000Z' }), NOW)).toBe(false);
+    expect(inRenewalWindow(summary({ state: 'approved' }), NOW)).toBe(false);
+    expect(inRenewalWindow(null, NOW)).toBe(false);
+  });
+});
+
+describe('renewalState', () => {
+  const soon = { state: 'approved', expiresAt: '2026-12-20T09:00:00.000Z' } as const;
+
+  it('is due only while the server still names something to renew', () => {
+    expect(renewalState(summary({ ...soon, missingKinds: ['TAX_ID'] }), [], NOW)).toBe('due');
+  });
+
+  it('is in review once the renewals are filed and waiting', () => {
+    const filed = rows({ kind: 'TAX_ID', status: 'APPROVED' }, { kind: 'TAX_ID', status: 'PENDING' });
+    expect(renewalState(summary(soon), filed, NOW)).toBe('inReview');
+  });
+
+  it('says nothing in the window with nothing named and nothing waiting', () => {
+    expect(renewalState(summary(soon), rows({ kind: 'TAX_ID', status: 'APPROVED' }), NOW)).toBe('none');
+  });
+
+  it('says nothing outside the window', () => {
+    const later = summary({ state: 'approved', expiresAt: '2027-06-01T00:00:00.000Z', missingKinds: ['TAX_ID'] });
+    expect(renewalState(later, rows({ kind: 'TAX_ID', status: 'PENDING' }), NOW)).toBe('none');
+    expect(renewalState(null, [], NOW)).toBe('none');
   });
 });
 
@@ -233,7 +250,7 @@ describe('producerChecklist', () => {
       rows: rows({ kind: 'NATIONAL_ID', status: 'APPROVED' }),
       now: NOW,
     });
-    expect(list.renewal.due).toBe(false);
+    expect(list.renewal).toBe('none');
     expect(list.required[0].state).toBe('approved');
     expect(list.required[0].action).toBeNull();
   });
@@ -253,7 +270,7 @@ describe('producerChecklist', () => {
       ),
       now: NOW,
     });
-    expect(list.renewal).toEqual({ due: true, daysLeft: 7 });
+    expect(list.renewal).toBe('due');
     expect(list.required.map((i) => [i.id, i.state, i.action?.type ?? null])).toEqual([
       ['COMMERCIAL_REGISTRY', 'approved', 'renew'],
       ['TAX_ID', 'approved', 'renew'],
@@ -270,6 +287,69 @@ describe('producerChecklist', () => {
     });
     expect(list.required[0].state).toBe('inReview');
     expect(list.required[0].action).toBeNull();
+    // Nothing left to prompt for: the calmer "in review" note, not "Time to renew".
+    expect(list.renewal).toBe('inReview');
+  });
+
+  it('a row in a status this build cannot read, of a kind the server still asks for, can be added', () => {
+    const list = producerChecklist({
+      entityType: 'COMPANY',
+      summary: summary({ state: 'notSubmitted', missingKinds: ['TAX_ID'] }),
+      rows: rows({ kind: 'TAX_ID', status: 'ON_HOLD' }),
+      now: NOW,
+    });
+    expect(list.required.find((i) => i.id === 'TAX_ID')).toMatchObject({
+      state: 'unknown',
+      action: { type: 'add', kinds: ['TAX_ID'] },
+    });
+  });
+
+  it('individual: an approved ID stands over a later rejection of the other kind', () => {
+    const list = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ state: 'approved', expiresAt: '2027-06-01T00:00:00.000Z' }),
+      rows: rows({ kind: 'NATIONAL_ID', status: 'APPROVED' }, { kind: 'PASSPORT', status: 'REJECTED' }),
+      now: NOW,
+    });
+    expect(list.required[0]).toMatchObject({ state: 'approved', action: null });
+    expect(list.required[0].row?.kind).toBe('NATIONAL_ID');
+  });
+
+  it('individual: the later rejection decides while the server still names the need', () => {
+    const list = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ state: 'rejected', missingKinds: ['NATIONAL_ID', 'PASSPORT'] }),
+      rows: rows({ kind: 'NATIONAL_ID', status: 'APPROVED' }, { kind: 'PASSPORT', status: 'REJECTED' }),
+      now: NOW,
+    });
+    expect(list.required[0]).toMatchObject({ state: 'rejected', action: { type: 'resubmit' } });
+  });
+
+  it('approved with no row, named in the renewal window: "Renew", not "Add"', () => {
+    const list = producerChecklist({
+      entityType: 'COMPANY',
+      summary: summary({ state: 'approved', expiresAt: '2026-12-20T09:00:00.000Z', missingKinds: ['TAX_ID'] }),
+      rows: [],
+      now: NOW,
+    });
+    expect(list.required.map((i) => [i.id, i.state, i.action?.type ?? null])).toEqual([
+      ['COMMERCIAL_REGISTRY', 'approved', null],
+      ['TAX_ID', 'approved', 'renew'],
+      ['REPRESENTATIVE_ID', 'approved', null],
+    ]);
+  });
+
+  it('approved with no row, named outside the renewal window: a new need, "Add"', () => {
+    const list = producerChecklist({
+      entityType: 'COMPANY',
+      summary: summary({ state: 'approved', expiresAt: '2027-06-01T00:00:00.000Z', missingKinds: ['TAX_ID'] }),
+      rows: [],
+      now: NOW,
+    });
+    expect(list.required.find((i) => i.id === 'TAX_ID')).toMatchObject({
+      state: 'notSubmitted',
+      action: { type: 'add' },
+    });
   });
 
   it('expired: approved documents read as expired and can be renewed', () => {
@@ -405,14 +485,32 @@ describe('producerVerificationRow (Me)', () => {
     });
   });
 
-  it('approved and about to expire: "Expires soon"', () => {
-    expect(
-      producerVerificationRow(summary({ state: 'approved', expiresAt: '2026-12-20T09:00:00.000Z' }), fallback, NOW),
-    ).toEqual({
+  it('approved, about to expire, something still to renew: "Expires soon"', () => {
+    const due = summary({ state: 'approved', expiresAt: '2026-12-20T09:00:00.000Z', missingKinds: ['TAX_ID'] });
+    expect(producerVerificationRow(due, fallback, NOW)).toEqual({
       state: 'approved',
       valueKey: 'verification.row.expiresSoonValue',
       hint: { key: 'verification.row.expiresSoon', date: '2026-12-20T09:00:00.000Z' },
       tone: 'accent',
+    });
+  });
+
+  it('approved, about to expire, renewals filed and waiting: approved, under review', () => {
+    const filed = summary({ state: 'approved', expiresAt: '2026-12-20T09:00:00.000Z' });
+    const waiting = rows({ kind: 'TAX_ID', status: 'APPROVED' }, { kind: 'TAX_ID', status: 'PENDING' });
+    expect(producerVerificationRow(filed, fallback, NOW, waiting)).toEqual({
+      state: 'approved',
+      valueKey: 'verification.status.states.approved',
+      hint: { key: 'verification.pending' },
+      tone: 'primary',
+    });
+  });
+
+  it('approved, about to expire, nothing named and nothing waiting: until when', () => {
+    const quiet = summary({ state: 'approved', expiresAt: '2026-12-20T09:00:00.000Z' });
+    expect(producerVerificationRow(quiet, fallback, NOW).hint).toEqual({
+      key: 'verification.row.approvedUntil',
+      date: '2026-12-20T09:00:00.000Z',
     });
   });
 

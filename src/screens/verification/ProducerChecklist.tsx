@@ -89,7 +89,7 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
         </Stack>
       </WithPageIllustration>
 
-      {renewal.due && expiry ? (
+      {renewal === 'due' && expiry ? (
         <Stack gap={1}>
           <Text variant="headline" accessibilityRole="header">
             {t('verification.status.renewal.title')}
@@ -98,6 +98,12 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
             {t('verification.status.renewal.body', { date: expiry })}
           </Text>
         </Stack>
+      ) : null}
+      {/* Renewals sent and waiting: nothing to prompt for. */}
+      {renewal === 'inReview' ? (
+        <Text variant="subhead" tone="secondary">
+          {t('verification.status.inReviewNote')}
+        </Text>
       ) : null}
 
       {section('required', checklist.required)}

@@ -350,6 +350,7 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
               summary,
               verificationSummary(checks, { verified: profile.verified }),
               new Date(),
+              checks,
             )}
             lang={lang}
             onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
