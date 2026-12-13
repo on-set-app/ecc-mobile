@@ -1,20 +1,22 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { Button, Stack, useToast } from '@/src/design/components';
+import { Button, Stack, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { setPhone } from '@/src/lib/auth-client';
 import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
-import { createProducerProfile } from '@/src/lib/producer-client';
+import { createProducerProfile, getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
   PRODUCER_ONBOARDING_STEPS,
+  isProducerProfileExistsError,
+  producerOnboardingEntryStep,
   producerOnboardingLanding,
   type ProducerOnboardingChoice,
   type ProducerOnboardingStep,
@@ -36,7 +38,12 @@ import {
 } from '@/src/screens/producer-onboarding/ProducerOnboardingSteps';
 import { CreateProducerProfileInput } from '@/src/shared/dto/producer';
 import type { ProducerEntityType } from '@/src/shared/enums';
-import { markProfilePresent } from '@/src/store/session';
+import {
+  clearProducerOnboarding,
+  isProducerOnboardingPending,
+  markProducerOnboardingPending,
+} from '@/src/store/producer-onboarding';
+import { markProfilePresent, useSession } from '@/src/store/session';
 
 // =============================================================================
 // Producer sign-up (round 4 set 2, PLAN decision 4): group → profile →
@@ -51,6 +58,12 @@ import { markProfilePresent } from '@/src/store/session';
 //
 // `entityType` is not sent: the server derives it from the group, and the
 // step reads it back from the profile it returns.
+//
+// Because the profile exists before the last step, that step is remembered
+// (src/store/producer-onboarding) from the moment the profile is created
+// until Start or Later is pressed. An app closed on it opens on it again:
+// the root gate sends the account back here, and the wizard opens on the
+// verification step with the profile read from the server.
 // =============================================================================
 
 const STEPS = PRODUCER_ONBOARDING_STEPS;
@@ -60,15 +73,40 @@ export default function ProducerOnboardingScreen() {
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
 
-  const [stepIdx, setStepIdx] = useState(0);
+  const session = useSession();
+  const userId = session.status === 'signed-in' ? session.pair.user.id : null;
+  const profilePresent = session.status === 'signed-in' && session.profileStatus === 'present';
+
+  // Opens on the verification step when it was left unanswered (see above).
+  const [stepIdx, setStepIdx] = useState(() =>
+    STEPS.indexOf(producerOnboardingEntryStep({ profilePresent, pending: isProducerOnboardingPending() })),
+  );
   const [form, setForm] = useState<ProducerOnboardingForm>(INITIAL_PRODUCER_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<ProducerProfileErrors>({});
   // Set once the profile exists: what the verification step lists.
   const [entityType, setEntityType] = useState<ProducerEntityType | null>(null);
+  // Resuming on the verification step: the profile could not be read.
+  const [resumeFailed, setResumeFailed] = useState(false);
+  const finishedRef = useRef(false);
   const toast = useToast();
 
   const step: ProducerOnboardingStep = STEPS[stepIdx];
+
+  /** Resumed on the verification step: read what the saved profile needs. */
+  const loadEntityType = useCallback(() => {
+    getOwnProducerProfile()
+      .then((profile) => {
+        setEntityType(producerEntityType(profile));
+        setResumeFailed(false);
+      })
+      .catch(() => setResumeFailed(true));
+  }, []);
+
+  const resuming = step === 'verification' && entityType === null;
+  useEffect(() => {
+    if (resuming) loadEntityType();
+  }, [resuming, loadEntityType]);
 
   const patch: PatchProducerForm = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -105,6 +143,12 @@ export default function ProducerOnboardingScreen() {
 
   /** Leave the wizard: Create project, with the verification page over it for "Start". */
   const finish = (choice: ProducerOnboardingChoice) => {
+    // Once: a second press (Start then Later, or a double tap) would stack
+    // the landing twice.
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    // Answered: a relaunch goes home, not back to this step.
+    clearProducerOnboarding();
     const landing = producerOnboardingLanding(choice);
     router.replace(landing.replace as never);
     for (const route of landing.push) router.push(route as never);
@@ -140,19 +184,22 @@ export default function ProducerOnboardingScreen() {
         setErrors({ phone: message });
         return;
       }
-      const profile = await createProducerProfile(parsed.data);
+      let profile;
+      try {
+        profile = await createProducerProfile(parsed.data);
+      } catch (err) {
+        // A create retried after its answer was lost: the profile is there.
+        // Read it and carry on to the verification step, as on a success.
+        if (!isProducerProfileExistsError(err)) throw err;
+        profile = await getOwnProducerProfile();
+      }
+      // Remembered before the gate can see a profile: closing the app on
+      // the next step must open on it again.
+      if (userId) markProducerOnboardingPending(userId);
       markProfilePresent();
       setEntityType(producerEntityType(profile));
       setStepIdx(STEPS.indexOf('verification'));
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'PRODUCER_PROFILE_EXISTS') {
-        // Returning user with profile somehow ended up here. Mark present
-        // and route home — the form they're staring at would 409 on every
-        // submit otherwise.
-        markProfilePresent();
-        router.replace('/(tabs)');
-        return;
-      }
       toast.showServerError(
         err instanceof ApiError ? err.message : t('producerWizard.errors.submit'),
       );
@@ -197,6 +244,28 @@ export default function ProducerOnboardingScreen() {
             {step === 'group' ? <GroupStep form={form} patch={patch} /> : null}
             {step === 'profile' ? <ProfileStep form={form} patch={patch} errors={errors} /> : null}
             {step === 'verification' && entityType ? <VerificationStep entityType={entityType} /> : null}
+            {resuming ? (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[4] }}>
+                {resumeFailed ? (
+                  <>
+                    <Text variant="callout" tone="secondary" align="center">
+                      {t('common.errorGeneric')}
+                    </Text>
+                    <Button
+                      label={t('common.retry')}
+                      variant="secondary"
+                      size="md"
+                      onPress={() => {
+                        setResumeFailed(false);
+                        loadEntityType();
+                      }}
+                    />
+                  </>
+                ) : (
+                  <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
+                )}
+              </View>
+            ) : null}
           </ScrollView>
 
           <Stack gap={2} style={{ paddingHorizontal: space[4], paddingBottom: space[4], paddingTop: space[3] }}>
@@ -220,7 +289,7 @@ export default function ProducerOnboardingScreen() {
                 onPress={() => void createProfile()}
               />
             ) : null}
-            {step === 'verification' ? (
+            {step === 'verification' && entityType ? (
               <>
                 <Button
                   label={t('producerWizard.verification.start')}

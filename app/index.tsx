@@ -5,10 +5,12 @@ import { View } from 'react-native';
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
 import { isIntroSeen, signedOutEntryRoute } from '@/src/lib/intro';
+import { PRODUCER_ONBOARDING_ROUTE, resumesProducerOnboarding } from '@/src/lib/producer-onboarding-flow';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
 import { homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
 import { getTalentOnboarding } from '@/src/store/onboarding';
+import { isProducerOnboardingPending } from '@/src/store/producer-onboarding';
 import { useSession } from '@/src/store/session';
 
 export default function Index() {
@@ -39,7 +41,7 @@ export default function Index() {
   if (profileStatus === 'missing') {
     if (pair.user.role === Roles.TALENT) return <Redirect href="/talent-onboarding" />;
     if (pair.user.role === Roles.PRODUCER) {
-      return <Redirect href={'/producer-onboarding' as never} />;
+      return <Redirect href={PRODUCER_ONBOARDING_ROUTE as never} />;
     }
   }
 
@@ -51,6 +53,14 @@ export default function Index() {
   const onboarding = getTalentOnboarding();
   if (pair.user.role === Roles.TALENT && onboarding !== null && onboarding.step > 0) {
     return <Redirect href={'/talent-onboarding' as never} />;
+  }
+
+  // Round 4 set 2: the producer's profile is created before the wizard's
+  // last step (the verification landing), so an app closed on that step
+  // came back here, saw a profile, and skipped it. The step is remembered
+  // for this account until Start or Later is pressed.
+  if (resumesProducerOnboarding({ role: pair.user.role, pending: isProducerOnboardingPending() })) {
+    return <Redirect href={PRODUCER_ONBOARDING_ROUTE as never} />;
   }
 
   // Only now, with the account type confirmed and a profile in place, is the

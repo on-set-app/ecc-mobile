@@ -10,6 +10,7 @@ import { clearSyncedLocale } from '../lib/locale-preference';
 import { clearFunnel } from './funnel';
 import { clearTalentOnboarding, hydrateTalentOnboarding } from './onboarding';
 import { clearPrelaunchRole } from './prelaunchRole';
+import { clearProducerOnboarding, hydrateProducerOnboarding } from './producer-onboarding';
 import { parseStoredPair } from './stored-pair';
 
 const TOKEN_KEY = 'ecc.session.v1';
@@ -46,6 +47,11 @@ function getSnapshot(): SessionState {
   return state;
 }
 
+/** Both wizards' saved progress, read for the account before any gate runs. */
+async function hydrateOnboarding(userId: string | null): Promise<void> {
+  await Promise.all([hydrateTalentOnboarding(userId), hydrateProducerOnboarding(userId)]);
+}
+
 export async function hydrateSession(): Promise<void> {
   const [rawPair, rawOnboarded] = await Promise.all([
     AsyncStorage.getItem(TOKEN_KEY),
@@ -55,7 +61,7 @@ export async function hydrateSession(): Promise<void> {
   if (rawPair) {
     const pair = parseStoredPair(rawPair);
     if (pair) {
-      await hydrateTalentOnboarding(pair.user.id);
+      await hydrateOnboarding(pair.user.id);
       state = { status: 'signed-in', pair, onboarded: true, profileStatus: 'loading' };
       emit();
       void probeProfile();
@@ -64,7 +70,7 @@ export async function hydrateSession(): Promise<void> {
     // Unreadable (corrupt, or not a session at all): start signed out.
     await AsyncStorage.removeItem(TOKEN_KEY);
   }
-  await hydrateTalentOnboarding(null);
+  await hydrateOnboarding(null);
   state = { status: 'signed-out', onboarded };
   emit();
 }
@@ -74,7 +80,7 @@ export async function setSession(pair: TokenPair): Promise<void> {
   await AsyncStorage.setItem(ONBOARDED_KEY, '1');
   const previous = state;
   const sameUser = previous.status === 'signed-in' && previous.pair.user.id === pair.user.id;
-  if (!sameUser) await hydrateTalentOnboarding(pair.user.id);
+  if (!sameUser) await hydrateOnboarding(pair.user.id);
   state = {
     status: 'signed-in', pair, onboarded: true,
     profileStatus: sameUser ? previous.profileStatus : 'loading',
@@ -87,7 +93,9 @@ export async function setSession(pair: TokenPair): Promise<void> {
 export async function clearSession(options: { resetOnboarding?: boolean } = {}): Promise<void> {
   ++profileProbeVersion;
   clearTalentOnboarding();
-  await hydrateTalentOnboarding(null);
+  // The producer's "verification step still to answer" marker goes with them.
+  clearProducerOnboarding();
+  await hydrateOnboarding(null);
   await AsyncStorage.removeItem(TOKEN_KEY);
   await clearPrelaunchRole();
   // Q2.5: a pending deep-link destination belongs to the session that was

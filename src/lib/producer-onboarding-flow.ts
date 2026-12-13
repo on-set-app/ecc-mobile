@@ -1,8 +1,11 @@
 import {
+  Roles,
   producerEntityTypeForGroup,
   type ProducerCompanyType,
   type ProducerEntityType,
+  type UserRole,
 } from '../shared/enums';
+import { PRODUCER_ERROR_CODES } from './producer-error-codes';
 import { VERIFY_PRODUCER_ROUTE } from './verification-routes';
 
 // =============================================================================
@@ -18,6 +21,10 @@ import { VERIFY_PRODUCER_ROUTE } from './verification-routes';
 //   3. verification  what is needed, then "Start verification" or "Later".
 //
 // Both ways out land on Create project, never on Me.
+//
+// The profile exists from the end of step 2, so step 3 is remembered (the
+// marker in src/store/producer-onboarding) until Start or Later is pressed:
+// an app closed on step 3 opens on it again instead of skipping the landing.
 // =============================================================================
 
 export const PRODUCER_ONBOARDING_STEPS = ['group', 'profile', 'verification'] as const;
@@ -55,6 +62,41 @@ export function producerOnboardingLanding(choice: ProducerOnboardingChoice): Pro
     replace: PRODUCER_PROJECTS_ROUTE,
     push: choice === 'start' ? [CREATE_PROJECT_ROUTE, VERIFY_PRODUCER_ROUTE] : [CREATE_PROJECT_ROUTE],
   };
+}
+
+/** The wizard's own route. */
+export const PRODUCER_ONBOARDING_ROUTE = '/producer-onboarding';
+
+/**
+ * The root gate, for an account that already has a profile: back into the
+ * wizard while its verification step is still unanswered. Producers only.
+ */
+export function resumesProducerOnboarding(input: { role: UserRole; pending: boolean }): boolean {
+  return input.role === Roles.PRODUCER && input.pending;
+}
+
+/**
+ * The step the wizard opens on. The marker only resumes an account whose
+ * profile the server confirmed: stored state never stands in for a profile.
+ */
+export function producerOnboardingEntryStep(input: {
+  profilePresent: boolean;
+  pending: boolean;
+}): ProducerOnboardingStep {
+  return input.profilePresent && input.pending ? 'verification' : 'group';
+}
+
+/**
+ * POST /producers/me answered "this account already has a profile": a create
+ * that was retried after its first answer was lost. In the wizard that is a
+ * success — the profile is there — not a reason to leave it.
+ */
+export function isProducerProfileExistsError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { code?: unknown }).code === PRODUCER_ERROR_CODES.ProfileExists
+  );
 }
 
 /**
