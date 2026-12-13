@@ -47,3 +47,13 @@ export const VERIFICATION_DOC_TTL_SECONDS = 900;
 
 /** e.g. a Film Syndicate licence number. Free-text — formats vary by issuer. */
 export const VERIFICATION_REFERENCE_MAX_LENGTH = 64;
+
+/** Egyptian tax registration number: nine digits (printed as 123-456-789). */
+export const TAX_ID_NUMBER_LENGTH = 9;
+
+/**
+ * A producer approval can be renewed from this many days before it expires
+ * (it expires 12 months after it was granted). Mirrors the backend window in
+ * which `missingKinds` is filled again for an APPROVED producer.
+ */
+export const PRODUCER_VERIFICATION_RENEWAL_DAYS = 30;

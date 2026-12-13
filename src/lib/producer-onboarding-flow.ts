@@ -1,0 +1,67 @@
+import {
+  producerEntityTypeForGroup,
+  type ProducerCompanyType,
+  type ProducerEntityType,
+} from '../shared/enums';
+import { VERIFY_PRODUCER_ROUTE } from './verification-routes';
+
+// =============================================================================
+// Producer sign-up (round 4 set 2, PLAN decision 4) — the order of the wizard
+// and where it lets go of the producer.
+// -----------------------------------------------------------------------------
+//   1. group         Production company / Brand / Agency / Independent
+//                    professional. The group decides the entity type, and
+//                    with it the documents asked for in step 3.
+//   2. profile       name, location, link, mobile number. Continue creates
+//                    the profile: a verification can only be filed by an
+//                    account that has one.
+//   3. verification  what is needed, then "Start verification" or "Later".
+//
+// Both ways out land on Create project, never on Me.
+// =============================================================================
+
+export const PRODUCER_ONBOARDING_STEPS = ['group', 'profile', 'verification'] as const;
+export type ProducerOnboardingStep = (typeof PRODUCER_ONBOARDING_STEPS)[number];
+
+/** The order the group cards are shown in. */
+export const PRODUCER_GROUP_ORDER: readonly ProducerCompanyType[] = [
+  'studio',
+  'brand',
+  'agency',
+  'freelance',
+];
+
+/** The producer's home tab: what sits under Create project after sign-up. */
+export const PRODUCER_PROJECTS_ROUTE = '/(tabs)/projects';
+/** The first step of the create-project wizard. */
+export const CREATE_PROJECT_ROUTE = '/projects/new';
+
+export type ProducerOnboardingChoice = 'start' | 'later';
+
+export interface ProducerOnboardingLanding {
+  /** Replaces the wizard, so there is no way back into it. */
+  replace: string;
+  /** Pushed on top, in order; the last one is what the producer sees. */
+  push: string[];
+}
+
+/**
+ * Where the wizard ends. "Later" shows Create project. "Start" shows the
+ * verification page over it, so finishing (or backing out of) verification
+ * still lands on Create project.
+ */
+export function producerOnboardingLanding(choice: ProducerOnboardingChoice): ProducerOnboardingLanding {
+  return {
+    replace: PRODUCER_PROJECTS_ROUTE,
+    push: choice === 'start' ? [CREATE_PROJECT_ROUTE, VERIFY_PRODUCER_ROUTE] : [CREATE_PROJECT_ROUTE],
+  };
+}
+
+/**
+ * The groups Edit profile offers. A change of group that would change the
+ * entity type is not offered: the verification documents differ, and the
+ * server refuses the mismatch (400 VALIDATION_FAILED).
+ */
+export function editableProducerGroups(entityType: ProducerEntityType): ProducerCompanyType[] {
+  return PRODUCER_GROUP_ORDER.filter((group) => producerEntityTypeForGroup(group) === entityType);
+}

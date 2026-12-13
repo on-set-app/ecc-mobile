@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ProducerCompanyTypeValues } from '../enums';
+import { ProducerCompanyTypeValues, ProducerEntityTypeValues } from '../enums';
 import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
 import { EgyptGovernorates } from '../taxonomy/egypt';
 
@@ -39,6 +39,9 @@ const FoundedYear = z
 export const CreateProducerProfileInput = z.object({
   companyName: z.string().trim().min(2).max(120),
   companyType: z.enum(ProducerCompanyTypeValues),
+  // Round 4 set 2. Optional: the server derives it from `companyType` (the
+  // group) and answers 400 VALIDATION_FAILED when a sent value disagrees.
+  entityType: z.enum(ProducerEntityTypeValues).optional(),
   city: z.string().trim().min(1),
   // Q2.9: taxonomy key, localised client-side.
   governorate: z.enum(EgyptGovernorates),
@@ -91,6 +94,9 @@ export type ProducerPublicView = z.infer<typeof ProducerPublicView>;
  * edit form with an empty city and a permanently disabled Save button.
  */
 export const ProducerOwnView = ProducerPublicView.extend({
+  // Round 4 set 2. Absent on a server from before it: read it through
+  // producerEntityType (src/lib/producer-verification), never directly.
+  entityType: z.enum(ProducerEntityTypeValues).optional(),
   city: z.string(),
   memberSince: z.string().datetime(),
 });
