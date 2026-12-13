@@ -271,6 +271,7 @@ function RootStack() {
       {/* Verification: the status pages are pushed; the producer form is a sheet over its page. */}
       <Stack.Screen name="verify-producer/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-producer/submit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="verify-producer/identity" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/start" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/new" options={{ animation: forwardAnimation }} />

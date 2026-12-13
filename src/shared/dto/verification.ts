@@ -256,6 +256,7 @@ export const VerificationSummaryResult = z.object({
   expiresAt: z.string().datetime().nullable(),
   missingKinds: z.array(z.enum(VerificationKindValues)),
 });
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type VerificationSummaryResult = z.infer<
   typeof VerificationSummaryResult
 >;

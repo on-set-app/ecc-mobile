@@ -2,6 +2,7 @@ import { bellRowRoute, noticeRoute, pushTapRoute, RETIRED_CALENDAR_ROUTE } from 
 import {
   VERIFY_IDENTITY_ROUTE,
   VERIFY_IDENTITY_START_ROUTE,
+  VERIFY_PRODUCER_IDENTITY_ROUTE,
   VERIFY_PRODUCER_ROUTE,
   VERIFY_PRODUCER_SUBMIT_ROUTE,
 } from './verification-routes';
@@ -35,6 +36,7 @@ describe('the verification notice routes are a wire contract', () => {
   it.each([
     [VERIFY_PRODUCER_ROUTE, VERIFY_PRODUCER_SUBMIT_ROUTE],
     [VERIFY_IDENTITY_ROUTE, VERIFY_IDENTITY_START_ROUTE],
+    [VERIFY_PRODUCER_ROUTE, VERIFY_PRODUCER_IDENTITY_ROUTE],
   ])('%s is the status page and %s is the form behind it', (statusRoute, formRoute) => {
     expect(existsSync(join(APP, `${statusRoute}.tsx`))).toBe(false);
     const status = readFileSync(join(APP, statusRoute, 'index.tsx'), 'utf8');
@@ -52,6 +54,7 @@ describe('noticeRoute', () => {
   it('never opens a verification form from a notice', () => {
     expect(noticeRoute(VERIFY_PRODUCER_SUBMIT_ROUTE)).toBe(VERIFY_PRODUCER_ROUTE);
     expect(noticeRoute(VERIFY_IDENTITY_START_ROUTE)).toBe(VERIFY_IDENTITY_ROUTE);
+    expect(noticeRoute(VERIFY_PRODUCER_IDENTITY_ROUTE)).toBe(VERIFY_PRODUCER_ROUTE);
     expect(noticeRoute(`${VERIFY_PRODUCER_ROUTE}?kind=REFERENCE`)).toBe(VERIFY_PRODUCER_ROUTE);
     expect(noticeRoute(`${VERIFY_IDENTITY_ROUTE}/`)).toBe(VERIFY_IDENTITY_ROUTE);
   });
@@ -101,6 +104,11 @@ describe('pushTapRoute (push tap)', () => {
     ['VERIFICATION_REJECTED', VERIFY_PRODUCER_ROUTE],
     ['VERIFICATION_APPROVED', VERIFY_IDENTITY_ROUTE],
     ['VERIFICATION_REJECTED', VERIFY_IDENTITY_ROUTE],
+    // Round 4 set 2: the approval is about to run out, or has.
+    ['PRODUCER_VERIFICATION_EXPIRING', VERIFY_PRODUCER_ROUTE],
+    ['PRODUCER_VERIFICATION_EXPIRED', VERIFY_PRODUCER_ROUTE],
+    // The route decides, not the type: one this build has never heard of still opens.
+    ['PRODUCER_VERIFICATION_SOMETHING_NEW', VERIFY_PRODUCER_ROUTE],
   ])('%s with actionRoute %s opens the status page', (type, actionRoute) => {
     expect(pushTapRoute({ type, actionRoute, subjectId: 'v1', subjectType: 'VERIFICATION' })).toBe(actionRoute);
   });
