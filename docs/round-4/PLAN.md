@@ -391,3 +391,6 @@ round 3 still isn't on TestFlight. Options:
 - 2026-12-13 — **Set 2 PR 2 opened:** https://github.com/on-set-app/ecc-mobile/pull/20 (stacked on #19, base is
   #19's branch; retarget to `main` once #19 merges; not merged). Next: PR 3 (icon motion proposal, Liquid
   Glass tab bar).
+- 2026-12-13 — **PR #19 merged into `feat/production-round-4-set1`** at the owner's request (merge commit
+  3f59f82; checks re-read green on eea224f just before; `main` untouched). PR #20 retargeted to the same
+  branch; its CI is green on f3e71f8 (typecheck, lint, test).
