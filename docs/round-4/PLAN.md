@@ -388,3 +388,6 @@ round 3 still isn't on TestFlight. Options:
   Left as is: same-photo detection by URI, pre-existing `toast.showErrors` in the wizard. Final
   checks: typecheck clean; lint 0 errors / 215 warnings; 133 suites / 1985 tests. Not run: any
   device/simulator, any real backend, the Didit native flow. Next: open PR 2 (stacked on #19); PR 3.
+- 2026-12-13 — **Set 2 PR 2 opened:** https://github.com/on-set-app/ecc-mobile/pull/20 (stacked on #19, base is
+  #19's branch; retarget to `main` once #19 merges; not merged). Next: PR 3 (icon motion proposal, Liquid
+  Glass tab bar).
