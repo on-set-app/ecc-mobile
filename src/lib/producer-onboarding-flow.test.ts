@@ -42,4 +42,8 @@ describe('editableProducerGroups (profile edit)', () => {
   it('an individual stays an independent professional', () => {
     expect(editableProducerGroups('INDIVIDUAL')).toEqual(['freelance']);
   });
+
+  it('an old server that sends no entity type: every group, as before', () => {
+    expect(editableProducerGroups(null)).toEqual(['studio', 'brand', 'agency', 'freelance']);
+  });
 });

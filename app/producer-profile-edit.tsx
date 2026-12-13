@@ -26,7 +26,7 @@ import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search'
 import { numericInput } from '@/src/lib/numeric-input';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { editableProducerGroups } from '@/src/lib/producer-onboarding-flow';
-import { producerEntityType } from '@/src/lib/producer-verification';
+import { sentProducerEntityType } from '@/src/lib/producer-verification';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { signOutToWelcome } from '@/src/lib/sign-out';
@@ -89,6 +89,7 @@ function ProducerProfileEditScreen() {
   const [form, setForm] = useState<FormState | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   // Company or individual: fixed for the account, it limits the groups below.
+  // Null when the server sent none (an old server): no group is held back.
   const [entityType, setEntityType] = useState<ProducerEntityType | null>(null);
   const toast = useToast();
 
@@ -101,7 +102,7 @@ function ProducerProfileEditScreen() {
       .then((profile) => {
         if (!active) return;
         setForm(fromProfile(profile));
-        setEntityType(producerEntityType(profile));
+        setEntityType(sentProducerEntityType(profile));
         setLogoUrl(profile.logoUrl);
         setLoadError(null);
         setLoading(false);
@@ -192,7 +193,7 @@ function ProducerProfileEditScreen() {
     );
   }
 
-  if (loadError || !form || !entityType) {
+  if (loadError || !form) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
@@ -300,9 +301,11 @@ function ProducerProfileEditScreen() {
               ))}
               {/* Round 4 set 2: a group of the other entity type is not
                   offered (the server refuses the change); say why. */}
-              <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-                {t(`profile.producer.groupLocked.${entityType}`)}
-              </Text>
+              {entityType ? (
+                <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+                  {t(`profile.producer.groupLocked.${entityType}`)}
+                </Text>
+              ) : null}
             </Stack>
           </Stack>
         </ScrollView>

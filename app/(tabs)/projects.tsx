@@ -20,11 +20,12 @@ import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
+import type { ProducerVerificationSummary } from '@/src/lib/producer-verification';
 import {
-  producerVerificationState,
+  producerVerificationBanner,
   type ProducerVerificationState,
 } from '@/src/lib/producer-verification-state';
-import { listOwnVerifications } from '@/src/lib/verification-client';
+import { listOwnVerifications, loadProducerVerificationSummary } from '@/src/lib/verification-client';
 import { listOwnProjects, listOwnProjectStats } from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
@@ -67,6 +68,10 @@ type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; projects: ProjectView[] };
+
+/** The summary read failed (not a 404): nothing is known about the banner. */
+const SUMMARY_FAILED = 'failed';
+type SummaryRead = ProducerVerificationSummary | null | typeof SUMMARY_FAILED;
 
 /** The status a whole shelf shares: repeating it on every card is noise. */
 const SHELF_STATUS: Partial<Record<ProjectSegment, ProjectStatus>> = {
@@ -130,20 +135,26 @@ function ProjectsList() {
       // Counts are decoration on a list that must render without them. The
       // list is awaited; the stats settle alongside and a failure there
       // leaves the cards countless rather than taking the screen down.
-      const [projects, statRows, profile, verifications] = await Promise.all([
+      const [projects, statRows, profile, verifications, summary] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
         getOwnProducerProfile().catch(() => null),
         listOwnVerifications().catch(() => null),
+        // Null = a server without the summary (404): the set-1 rules below.
+        loadProducerVerificationSummary().catch((): SummaryRead => SUMMARY_FAILED),
       ]);
       setLoad({ status: 'ready', projects });
       if (statRows) setStats(indexStats(statRows));
-      // If the verification list fails, show no banner rather than risk
-      // inviting a second submission over a pending one.
-      if (profile && verifications) {
-        setVerification(producerVerificationState(profile.verified, verifications));
-      } else if (profile?.verified) {
-        setVerification('verified');
+      // The summary decides when the server has one (the same read as the
+      // Me row and the go-live note); a failed read of it says nothing new,
+      // so the banner on screen stays as it is.
+      if (summary !== SUMMARY_FAILED) {
+        const banner = producerVerificationBanner({
+          summary,
+          verified: profile ? profile.verified : null,
+          verifications,
+        });
+        if (banner !== null || summary !== null) setVerification(banner);
       }
       hasLoadedRef.current = true;
     } catch (err) {

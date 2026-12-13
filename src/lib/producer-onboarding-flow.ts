@@ -60,8 +60,11 @@ export function producerOnboardingLanding(choice: ProducerOnboardingChoice): Pro
 /**
  * The groups Edit profile offers. A change of group that would change the
  * entity type is not offered: the verification documents differ, and the
- * server refuses the mismatch (400 VALIDATION_FAILED).
+ * server refuses the mismatch (400 VALIDATION_FAILED). `entityType` is null
+ * when the server did not send one (a server from before the field, which
+ * takes any group): then every group is offered.
  */
-export function editableProducerGroups(entityType: ProducerEntityType): ProducerCompanyType[] {
+export function editableProducerGroups(entityType: ProducerEntityType | null): ProducerCompanyType[] {
+  if (!entityType) return [...PRODUCER_GROUP_ORDER];
   return PRODUCER_GROUP_ORDER.filter((group) => producerEntityTypeForGroup(group) === entityType);
 }
