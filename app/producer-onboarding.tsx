@@ -281,7 +281,7 @@ export default function ProducerOnboardingScreen() {
             ) : null}
             {step === 'profile' ? (
               <Button
-                label={t('producerWizard.review.submit')}
+                label={t('producerWizard.profile.submit')}
                 variant="primary"
                 size="lg"
                 fullWidth

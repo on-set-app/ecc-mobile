@@ -124,7 +124,7 @@ export function ProfileStep({
       {/* Round 2 (decision 5): governorate, then city, in one sheet. */}
       <LocationField
         mode={LOCATION_PICK_MODES.CITY}
-        label={t('producerWizard.review.location')}
+        label={t('producerWizard.profile.location')}
         value={form.governorate ? { governorate: form.governorate, city: form.city } : null}
         onChange={(picked) => {
           patch('governorate', picked.governorate);

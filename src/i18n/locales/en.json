@@ -861,10 +861,6 @@
       "websitePlaceholder": "https://…",
       "websiteHelper": "IMDb, Instagram, Behance, or your own site."
     },
-    "review": {
-      "location": "Location",
-      "submit": "Create my profile"
-    },
     "errors": {
       "companyName": "Name must be at least 2 characters.",
       "location": "Select a governorate and city.",
@@ -873,7 +869,9 @@
     },
     "profile": {
       "title": "Tell us about you",
-      "subtitle": "Your name, where you are based, and an optional link."
+      "subtitle": "Your name, where you are based, and an optional link.",
+      "location": "Location",
+      "submit": "Create my profile"
     },
     "verification": {
       "title": "Verify your account",

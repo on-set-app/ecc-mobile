@@ -895,10 +895,6 @@
       "websitePlaceholder": "https://…",
       "websiteHelper": "IMDb أو Instagram أو Behance أو موقعك."
     },
-    "review": {
-      "location": "المكان",
-      "submit": "اعمل ملفي"
-    },
     "errors": {
       "companyName": "الاسم لازم يكون حرفين على الأقل.",
       "location": "اختار المحافظة والمدينة.",
@@ -907,7 +903,9 @@
     },
     "profile": {
       "title": "احكيلنا عنك",
-      "subtitle": "اسمك، وبتشتغل منين، ورابط لو حابب."
+      "subtitle": "اسمك، وبتشتغل منين، ورابط لو حابب.",
+      "location": "المكان",
+      "submit": "اعمل ملفي"
     },
     "verification": {
       "title": "وثّق حسابك",
