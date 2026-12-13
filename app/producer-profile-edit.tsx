@@ -25,6 +25,8 @@ import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
+import { editableProducerGroups } from '@/src/lib/producer-onboarding-flow';
+import { producerEntityType } from '@/src/lib/producer-verification';
 import { safeBack } from '@/src/lib/safe-back';
 import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { signOutToWelcome } from '@/src/lib/sign-out';
@@ -32,9 +34,9 @@ import { withProducerRoute } from '@/src/lib/route-guard';
 import type { ProducerOwnView } from '@/src/shared/dto/producer';
 import { UpdateProducerProfileInput } from '@/src/shared/dto/producer';
 import {
-  ProducerCompanyTypeValues,
   ProducerCompanyTypes,
   type ProducerCompanyType,
+  type ProducerEntityType,
 } from '@/src/shared/enums';
 import { type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { LocationField } from '@/src/screens/location/LocationField';
@@ -46,6 +48,12 @@ import { FieldLabel } from '@/src/screens/profile-edit/EditSection';
 // in the native header (modal grammar), every field flat on the canvas in
 // one column. The logo changes here too; it saves on its own as soon as it
 // uploads, like the talent gallery.
+//
+// Round 4 set 2: the group can change only within the account's entity type
+// (company ↔ company). A company can't become an independent professional
+// here, or the reverse: the verification documents differ and the server
+// answers that change with 400 VALIDATION_FAILED. The other groups are not
+// offered, and a line under the list says why.
 // =============================================================================
 
 interface FormState {
@@ -80,6 +88,8 @@ function ProducerProfileEditScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  // Company or individual: fixed for the account, it limits the groups below.
+  const [entityType, setEntityType] = useState<ProducerEntityType | null>(null);
   const toast = useToast();
 
   // The fetch lives in the effect and only sets state once it settles, so
@@ -91,6 +101,7 @@ function ProducerProfileEditScreen() {
       .then((profile) => {
         if (!active) return;
         setForm(fromProfile(profile));
+        setEntityType(producerEntityType(profile));
         setLogoUrl(profile.logoUrl);
         setLoadError(null);
         setLoading(false);
@@ -181,7 +192,7 @@ function ProducerProfileEditScreen() {
     );
   }
 
-  if (loadError || !form) {
+  if (loadError || !form || !entityType) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
@@ -275,10 +286,10 @@ function ProducerProfileEditScreen() {
               }
             />
 
-            {/* Company archetype — single choice. */}
+            {/* The group — single choice, within the account's entity type. */}
             <Stack gap={2}>
               <FieldLabel>{t('profile.editSections.role')}</FieldLabel>
-              {ProducerCompanyTypeValues.map((ct) => (
+              {editableProducerGroups(entityType).map((ct) => (
                 <OptionRow
                   key={ct}
                   title={t(`producerWizard.role.options.${ct}.title`)}
@@ -287,6 +298,11 @@ function ProducerProfileEditScreen() {
                   onPress={() => setForm((p) => (p ? { ...p, companyType: ct } : p))}
                 />
               ))}
+              {/* Round 4 set 2: a group of the other entity type is not
+                  offered (the server refuses the change); say why. */}
+              <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+                {t(`profile.producer.groupLocked.${entityType}`)}
+              </Text>
             </Stack>
           </Stack>
         </ScrollView>
