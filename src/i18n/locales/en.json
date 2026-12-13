@@ -148,30 +148,32 @@
   "locale": {
     "toggle": "العربية"
   },
-  "welcome": {
-    "pick": "I am here as",
-    "cta": "Create my account",
-    "haveAccount": "I already have an account",
-    "slideNext": "Next",
-    "slideRestart": "From the start",
+  "intro": {
+    "skip": "Skip",
+    "skipA11y": "Skip intro",
+    "getStarted": "Get Started",
+    "next": "Next",
+    "pageOf": "Slide {{current}} of {{total}}",
     "slide1": {
-      "title": "Real roles, verified producers",
-      "body": "Every casting call comes from a company whose licence we checked. No fake auditions, no middleman."
+      "title": "Your next role starts here",
+      "body": "Casting calls from across Egypt, all in one place."
     },
     "slide2": {
-      "title": "Your profile is your comp card",
-      "body": "Photos in the industry order and a showreel — everything a casting director looks for, in one place."
+      "title": "Apply in two taps",
+      "body": "Your profile does the talking, and you can follow every application."
     },
     "slide3": {
-      "title": "Self-tape from your phone",
-      "body": "Read the sides, record, pick your best take, and send. A tape triples your chance of a callback."
-    },
+      "title": "Verified people, safe bookings",
+      "body": "Verified talent and producers, and you book on the platform."
+    }
+  },
+  "welcome": {
     "adult": {
-      "title": "Talent — Adult (18+)",
+      "title": "Talent",
       "sub": "Actor, model, creator, extra"
     },
     "agent": {
-      "title": "Producer or casting team",
+      "title": "Producer / Agency",
       "sub": "Production company, casting director or talent agent"
     }
   },
@@ -185,25 +187,21 @@
       "stagePh": "The name you work under",
       "stageHelp": "If different from your legal name",
       "consentAgree": "I agree to the ",
-      "consentLine": "By continuing you agree to the ",
-      "consentTerms": "Terms & Conditions",
+      "consentTerms": "Terms of Service",
       "consentAnd": " and the ",
       "consentPrivacy": "Privacy Policy",
       "consentEnd": ".",
-      "emailHelp": "We'll email you a 6-digit code. No password.",
-      "cta": "Send verification code",
-      "have": "Already registered?",
-      "login": "Log in",
-      "needed": "There's no account for {{email}} yet. Add your name and accept the terms to create one.",
       "ctaCreate": "Create account"
     },
-    "login": {
-      "title": "Welcome back",
-      "sub": "Enter your email and we will send you a sign-in code.",
-      "cta": "Send me a code",
-      "noPassword": "No passwords here. Every login is a fresh code by email.",
-      "new": "New here?",
-      "signup": "Sign up"
+    "email": {
+      "title": "What's your email?",
+      "sub": "Sign in or create your account. Both start with your email.",
+      "helper": "We'll email you a 6-digit code. No password.",
+      "exists": "You already have an account"
+    },
+    "accountType": {
+      "title": "Choose your account type",
+      "continueHint": "Pick an account type and accept the terms to continue."
     },
     "verify": {
       "title": "Enter the code",
@@ -217,10 +215,10 @@
       "invalid": "Incorrect code. Try again.",
       "expired": "Code expired. Request a new one.",
       "locked": "This account was deleted and is locked. Contact support to restore it.",
-      "alreadyRegistered": "This email already has an account. We've logged you in instead.",
       "adminOnly": "Admin accounts sign in through the back office, not the app.",
       "paste": "Paste code",
-      "checkSpam": "Can't find the email? Check your spam or junk folder."
+      "checkSpam": "Can't find the email? Check your spam or junk folder.",
+      "newCodeSent": "That code expired, so we sent you a new one. Enter it to finish."
     },
     "accountExists": {
       "title": "This email already has an account",
@@ -1867,16 +1865,6 @@
       "activeConflict": "An offer is already open for this applicant.",
       "invalidTransition": "This booking has changed. Refresh to see where it stands."
     },
-    "calendar": {
-      "title": "Add this to your calendar?",
-      "body": "We can put the shoot in your phone calendar so the day is blocked everywhere you look.",
-      "yes": "Add it",
-      "no": "Not now",
-      "eventTitle": "{{role}} — {{project}}",
-      "added": "Added to your calendar.",
-      "denied": "No calendar access. You can turn it on in your phone settings.",
-      "failed": "Could not add it to your calendar."
-    },
     "yourNote": "Your note",
     "completeAfterShoot": "You can mark it complete after the last shoot day ({{date}}).",
     "offerPay": "Pay: {{pay}}",
@@ -2310,7 +2298,7 @@
       "freeToApply": "Free to apply",
       "about": "About the role",
       "whosCasting": "Who's casting",
-      "yourCalendar": "Your calendar",
+      "yourCalendar": "Your schedule",
       "calendarFree": "Free",
       "addressNote": "The street address is shared only after you accept a booking.",
       "withdraw": "Withdraw",
@@ -2343,7 +2331,7 @@
   "legal": {
     "label": "Legal",
     "tab": {
-      "terms": "Terms & Conditions",
+      "terms": "Terms of Service",
       "privacy": "Privacy Policy"
     },
     "sections": "Sections",
@@ -2369,7 +2357,7 @@
     "notifications": "Notifications",
     "notificationTiers": "How notifications work",
     "legal": "Legal",
-    "terms": "Terms & Conditions",
+    "terms": "Terms of Service",
     "privacy": "Privacy Policy",
     "errors": {
       "delete": "Couldn't delete your account. Try again.",
@@ -2902,7 +2890,6 @@
   "home": {
     "title": "Today",
     "allClear": "Nothing needs you right now.",
-    "calendar": "Calendar",
     "when": {
       "today": "Today",
       "tomorrow": "Tomorrow",
@@ -2953,63 +2940,18 @@
       "unchecked": "Shoot dates not published",
       "generic": "Clashes with another commitment",
       "booked": "Clashes with {{title}}, {{when}}",
-      "blocked": "You marked {{when}} unavailable",
       "anotherJob": "another job",
       "more_one": "{{label}} +{{count}} more",
       "more_other": "{{label}} +{{count}} more"
     },
-    "title": "Calendar",
-    "tapHint": "Tap a day to see what's on it or block it.",
-    "prevMonth": "Previous month",
-    "nextMonth": "Next month",
-    "weekday": {
-      "0": "Sun",
-      "1": "Mon",
-      "2": "Tue",
-      "3": "Wed",
-      "4": "Thu",
-      "5": "Fri",
-      "6": "Sat"
-    },
-    "legend": {
-      "shoot": "Confirmed shoot",
-      "application": "Applied",
-      "deadline": "Closing",
-      "blocked": "Unavailable"
-    },
-    "block": {
-      "title": "Mark days unavailable",
-      "body": "Producers still see your profile. We warn you when a role clashes with a day you blocked.",
-      "cta": "Block a range"
-    },
-    "range": {
-      "pickStart": "Tap the first day",
-      "pickEnd": "Now tap the last day"
-    },
-    "day": {
-      "blocked": "Marked unavailable",
-      "empty": "Nothing on this day.",
-      "block": "Mark unavailable",
-      "unblock": "Mark available",
-      "notBlockable": "Only days from today up to a year ahead can be blocked.",
-      "unavailable": "I'm unavailable this day",
-      "blockedWithShoot": "You have a shoot this day. Blocking it won't cancel the booking.",
-      "closeA11y": "Close day"
-    },
-    "undated_one": "{{count}} job has no shoot dates yet, so it is not on the calendar.",
-    "undated_other": "{{count}} jobs have no shoot dates yet, so they are not on the calendar.",
     "notice": {
       "clashTitle_one": "Clashes with something you already have",
       "clashTitle_other": "Clashes with {{count}} things you already have",
       "clashBody": "You can go ahead anyway — we just did not want you to find out later.",
       "itemBooked": "{{title}} · {{when}}",
-      "itemBlocked": "You marked yourself unavailable · {{when}}",
       "uncheckedTitle": "We could not check your schedule",
       "uncheckedBody": "This project has not published its shoot dates yet, so we have nothing to compare.",
-      "clearBody": "No clashes with anything in your calendar."
-    },
-    "errors": {
-      "load": "Some of your schedule couldn't load, so days may look free when they aren't."
+      "clearBody": "No clashes with anything in your schedule."
     }
   },
   "notifTiers": {

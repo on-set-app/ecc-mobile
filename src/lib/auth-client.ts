@@ -1,4 +1,5 @@
 import type {
+  EmailStatusInput,
   OtpRequestInput,
   OtpVerifyInput,
   PhoneView,
@@ -10,6 +11,17 @@ import type {
 import { setPrelaunchRole } from '../store/prelaunchRole';
 import { setSession } from '../store/session';
 import { apiRequest } from './api';
+
+// Round 4 set 2: does this address have a finished account? Anonymous, sends
+// no email. The raw body is returned; `lookUpEmailStatus` (signup-flow.ts)
+// parses it and turns every failure into "unknown".
+export function fetchEmailStatus(input: EmailStatusInput): Promise<unknown> {
+  return apiRequest<unknown>('/auth/email/status', {
+    method: 'POST',
+    body: input,
+    anonymous: true,
+  });
+}
 
 export function requestOtp(input: OtpRequestInput): Promise<void> {
   return apiRequest<void>('/auth/otp/request', { method: 'POST', body: input, anonymous: true });

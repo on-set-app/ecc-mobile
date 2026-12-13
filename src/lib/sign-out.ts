@@ -3,16 +3,18 @@ import type { useRouter } from 'expo-router';
 
 import { clearSession } from '../store/session';
 import { appDeferredCommits } from './deferred-commit';
+import { markIntroSeen } from './intro';
 import { clearReturnPath } from './return-path';
-import { SIGNED_OUT_HREF } from './route-access';
+import { SIGNED_IN_GATE_HREF, SIGNED_OUT_HREF } from './route-access';
 
 type AppRouter = ReturnType<typeof useRouter>;
 
 /**
- * End the session and land on Welcome with nothing signed-in left behind.
+ * End the session and land on the signed-out entry (the email screen since
+ * round 4 set 2; it was Welcome) with nothing signed-in left behind.
  *
  * `router.replace` alone swaps only the top screen: the tabs (and any pushed
- * screen) stayed mounted under Welcome, still holding the old account's
+ * screen) stayed mounted under the entry, still holding the old account's
  * state. Dismissing the stack first unmounts them.
  */
 export async function signOutToWelcome(router: AppRouter): Promise<void> {
@@ -27,7 +29,6 @@ export async function signOutToWelcome(router: AppRouter): Promise<void> {
 
 /** The root-stack route (app/index.tsx) that sends a fresh session home. */
 const SIGNED_IN_GATE_ROUTE = 'index';
-const SIGNED_IN_GATE_HREF = '/';
 
 /** The navigator state fields a full RESET payload must carry. */
 export interface NavigatorStateLike {
@@ -64,6 +65,8 @@ export function rootStack(navigation: NavigatorLike): NavigatorLike | null {
  * underneath and the back swipe on the first signed-in screen returned to it.
  */
 export function enterSignedIn(navigation: NavigatorLike, router: AppRouter): void {
+  // The intro photos are for a device that has never signed in (round 4, E1).
+  void markIntroSeen();
   const root = rootStack(navigation);
   if (!root) {
     // Never expected; still reach the gate rather than strand the user.

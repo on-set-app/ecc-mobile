@@ -25,6 +25,7 @@ import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import type { Gender } from '@/src/shared/enums';
 import { type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { LocationField } from '@/src/screens/location/LocationField';
+import { TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
 import { clearFunnel, getFunnel, type FunnelState } from '@/src/store/funnel';
 import { markProfilePresent, useSession } from '@/src/store/session';
 
@@ -161,7 +162,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
     // instead of submitting a payload the API will reject.
     if (funnel.categories.length === 0) {
       toast.showError(t('wizard.errors.categories'), { id: 'wizard-basics' });
-      router.replace('/funnel/cats');
+      router.replace(TALENT_FUNNEL_ROUTES.Cats);
       return;
     }
 

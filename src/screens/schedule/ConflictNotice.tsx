@@ -5,7 +5,7 @@ import { Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { formatSpan } from './day-date';
-import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
+import { conflictDisplay, toConflictBadge } from '@/src/lib/conflict';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
 import { isolate } from '@/src/lib/bidi';
 
@@ -15,8 +15,8 @@ import { isolate } from '@/src/lib/bidi';
 // The chip goes on cards; this goes in the apply sheet, the offer-accept
 // screen and the invitation dialog — the three places a talent is about to
 // take on a date. It lists every clash rather than just the first, because
-// "you're already booked that week" is a different decision from "one of
-// those days is one you blocked yourself".
+// "you're already booked that week" is a different decision from "one day
+// overlaps".
 //
 // It NEVER blocks. There is always a reason we cannot see — a half-day, an
 // evening call, an arrangement with both producers — and the platform's job
@@ -25,7 +25,8 @@ import { isolate } from '@/src/lib/bidi';
 //
 // UNKNOWN gets its own paragraph rather than silence: "we could not check" is
 // information, and a talent who reads nothing here would reasonably assume we
-// did check.
+// did check. A null `conflict` is different — no check was asked for — and
+// draws nothing.
 // =============================================================================
 
 export interface ConflictNoticeProps {
@@ -42,8 +43,12 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
 
   // A clean check and a check that could not run are footnotes under the
   // action, not boxes: there is nothing to act on (DESIGN.md noise budget).
-  if (badge.tone === 'clear') {
-    if (!showClear) return null;
+  // `conflict: null` is no check at all (every talent read since the
+  // Calendar went): nothing is drawn, with or without `showClear`.
+  const display = conflictDisplay(conflict, { showClear });
+
+  if (display === 'nothing') return null;
+  if (display === 'clear') {
     return (
       <Text variant="footnote" tone="secondary">
         {t('schedule.notice.clearBody')}
@@ -51,7 +56,7 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
     );
   }
 
-  if (badge.tone === 'unchecked') {
+  if (badge.tone !== 'clash') {
     return (
       <Text variant="footnote" tone="secondary">
         {`${t('schedule.notice.uncheckedTitle')}. ${t('schedule.notice.uncheckedBody')}`}
@@ -59,7 +64,8 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
     );
   }
 
-  const items = conflict?.items ?? [];
+  // Self-blocked days are already dropped (src/lib/conflict.ts).
+  const { items } = badge;
 
   return (
     <View
@@ -85,14 +91,10 @@ export function ConflictNotice({ conflict, showClear = false }: ConflictNoticePr
               variant="subhead"
               style={{ color: theme.warningInk }}
             >
-              {isSelfBlocked(item)
-                ? t('schedule.notice.itemBlocked', {
-                    when: formatSpan(item.start, item.end, lang),
-                  })
-                : t('schedule.notice.itemBooked', {
-                    title: isolate(item.projectTitle ?? t('schedule.conflict.anotherJob')),
-                    when: formatSpan(item.start, item.end, lang),
-                  })}
+              {t('schedule.notice.itemBooked', {
+                title: isolate(item.projectTitle ?? t('schedule.conflict.anotherJob')),
+                when: formatSpan(item.start, item.end, lang),
+              })}
             </Text>
           ))}
         </Stack>

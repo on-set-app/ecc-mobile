@@ -1,4 +1,4 @@
-import { bellRowRoute, noticeRoute, pushTapRoute } from './notice-route';
+import { bellRowRoute, noticeRoute, pushTapRoute, RETIRED_CALENDAR_ROUTE } from './notice-route';
 import {
   VERIFY_IDENTITY_ROUTE,
   VERIFY_IDENTITY_START_ROUTE,
@@ -60,6 +60,34 @@ describe('noticeRoute', () => {
     expect(noticeRoute('/bookings/b1')).toBe('/bookings/b1');
     expect(noticeRoute('/threads/t1?focus=1')).toBe('/threads/t1?focus=1');
     expect(noticeRoute('/verify-producer-old')).toBe('/verify-producer-old');
+  });
+
+  // The Calendar screen was removed (2026-12-12) but the backend did not
+  // change, and old notices stay in the bell: its route must land somewhere.
+  describe('the retired calendar route', () => {
+    const TALENT_HOME = '/(tabs)/hub';
+
+    it('is the string old notices carry, and no screen answers it any more', () => {
+      expect(RETIRED_CALENDAR_ROUTE).toBe('/calendar');
+      expect(existsSync(join(APP, 'calendar.tsx'))).toBe(false);
+      expect(existsSync(join(APP, 'calendar', 'index.tsx'))).toBe(false);
+    });
+
+    it('lands on a screen that exists: the talent Home', () => {
+      expect(existsSync(join(APP, '(tabs)', 'hub.tsx'))).toBe(true);
+      expect(noticeRoute('/calendar')).toBe(TALENT_HOME);
+      expect(noticeRoute('/calendar?day=2026-12-20')).toBe(TALENT_HOME);
+      expect(noticeRoute('/calendar/2026-12-20')).toBe(TALENT_HOME);
+    });
+
+    it('does the same from a push tap and from a bell row', () => {
+      expect(pushTapRoute({ type: 'SHOOT_REMINDER', actionRoute: '/calendar' })).toBe(TALENT_HOME);
+      expect(bellRowRoute({ actionRoute: '/calendar' })).toBe(TALENT_HOME);
+    });
+
+    it('leaves routes that merely start with the same letters alone', () => {
+      expect(noticeRoute('/calendar-sync')).toBe('/calendar-sync');
+    });
   });
 
   it('has nowhere to go without a route', () => {

@@ -1,5 +1,7 @@
 import { Roles, type UserRole } from '../shared/enums';
 
+import { SIGNUP_ENTRY_ROUTE } from './auth-routes';
+
 // =============================================================================
 // Route access — the decision half of the deep-link guard (Q2.5, T-11, V-08).
 // -----------------------------------------------------------------------------
@@ -36,13 +38,20 @@ export interface RouteAccessInput {
   /**
    * Where to send a signed-in user who is on the wrong role's screen. Defaults
    * to that user's own home. Screens override it when they have a closer
-   * equivalent (the talent calendar sends producers to their projects list).
+   * equivalent than Me or Home.
    */
   wrongRoleHref?: string | null;
 }
 
-/** Signed-out landing. Hero + account-type cards, with Log in underneath. */
-export const SIGNED_OUT_HREF = '/welcome';
+/**
+ * Signed-out landing: the email-entry screen (round 4 set 2). Sign-in and
+ * sign-up both start there; the intro photos, shown until the first sign-in
+ * on the device, come before it.
+ */
+export const SIGNED_OUT_HREF = SIGNUP_ENTRY_ROUTE;
+
+/** The root gate (app/index.tsx): it sends a session home, to onboarding or to /role. */
+export const SIGNED_IN_GATE_HREF = '/';
 
 /** Account-type picker, for a session whose role was never confirmed. */
 export const ROLE_PICKER_HREF = '/role';
@@ -78,5 +87,33 @@ export function resolveRouteAccess(input: RouteAccessInput): RouteAccess {
     };
   }
 
+  return { kind: 'allow' };
+}
+
+// -----------------------------------------------------------------------------
+// The signed-out screens (/intro, /auth/*) — the mirror-image guard.
+// -----------------------------------------------------------------------------
+// A signed-in user reaching them by deep link goes to the root gate, as the
+// old /welcome did. The decision uses the session as it was when the screen
+// was reached, not as it is now: signing in ON these screens is how they
+// end, and completion leaves by itself (enterSignedIn) — a redirect fired by
+// the session flipping would race it.
+// -----------------------------------------------------------------------------
+
+export type SessionStatus = RouteAccessInput['status'];
+
+/** The first settled status a mount saw; later changes do not move it. */
+export function sessionStatusOnArrival(latched: SessionStatus, current: SessionStatus): SessionStatus {
+  return latched === 'loading' ? current : latched;
+}
+
+export type SignedOutScreenAccess =
+  | { kind: 'wait' }
+  | { kind: 'allow' }
+  | { kind: 'redirect'; href: typeof SIGNED_IN_GATE_HREF };
+
+export function resolveSignedOutScreenAccess(statusOnArrival: SessionStatus): SignedOutScreenAccess {
+  if (statusOnArrival === 'loading') return { kind: 'wait' };
+  if (statusOnArrival === 'signed-in') return { kind: 'redirect', href: SIGNED_IN_GATE_HREF };
   return { kind: 'allow' };
 }

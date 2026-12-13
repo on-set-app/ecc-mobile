@@ -122,8 +122,8 @@ export default function RoleScreen() {
             </Stack>
           </WithPageIllustration>
 
-          {/* Same words as the welcome cards, so the choice reads as the
-              same choice wherever it is offered. */}
+          {/* Same words as the account-type cards (/auth/account-type), so
+              the choice reads as the same choice wherever it is offered. */}
           <Stack gap={3}>
             <OptionRow
               title={t('welcome.adult.title')}

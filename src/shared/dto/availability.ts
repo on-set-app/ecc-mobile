@@ -1,21 +1,16 @@
 import { z } from 'zod';
 
-import {
-  CALENDAR_DAY_PATTERN,
-  UNAVAILABLE_DAYS_MAX_PER_REQUEST,
-} from '../constants/schedule';
+import { CALENDAR_DAY_PATTERN } from '../constants/schedule';
 import { ConflictCheckValues, ConflictKindValues } from '../enums';
 
 // =============================================================================
-// Availability + conflict DTOs — ON-SET Phase 8.
+// Conflict DTOs — ON-SET Phase 8.
 // -----------------------------------------------------------------------------
-// Two related contracts:
-//   1. the days a talent has marked themselves unavailable, and
-//   2. what a candidate shoot window collides with.
-//
-// They share a file because they share a definition of "a day". Splitting
-// them is how the calendar and the conflict checker end up disagreeing about
-// whether the 14th is blocked.
+// What a candidate shoot window collides with. The backend file also holds
+// the unavailable-days DTOs (the days a talent blocked themselves); the
+// mobile port omits them since the Calendar screen was removed (2026-12-12)
+// and the app no longer calls that API. A self-blocked day can still arrive
+// here as a ConflictItem of kind UNAVAILABLE_DAY.
 // =============================================================================
 
 // ---------------------------------------------------------------------------
@@ -45,48 +40,6 @@ export const CalendarDay = z
     );
   }, 'must be a real calendar date');
 export type CalendarDay = z.infer<typeof CalendarDay>;
-
-// ---------------------------------------------------------------------------
-// Unavailable days
-// ---------------------------------------------------------------------------
-
-/**
- * `GET /v1/talents/me/unavailable-days?from=&to=` — inclusive on both ends.
- *
- * Both bounds are required. An open-ended read would be an unbounded scan
- * that grows with the account's age, for a screen that only ever renders one
- * month at a time.
- */
-export const ListUnavailableDaysQuery = z.object({
-  from: CalendarDay,
-  to: CalendarDay,
-});
-export type ListUnavailableDaysQuery = z.infer<typeof ListUnavailableDaysQuery>;
-
-/**
- * `PUT /v1/talents/me/unavailable-days` — block days.
- * `DELETE /v1/talents/me/unavailable-days` — unblock them.
- *
- * Both take the same body and both are idempotent: blocking an already-blocked
- * day and unblocking a free one are successes, not conflicts. The user's
- * intent ("the 14th is blocked") is already satisfied, and an error on the
- * second tap would be a lie about the state of their calendar.
- *
- * PUT is additive — it does NOT replace the set. A replace semantics here
- * would mean a client rendering September could silently wipe October.
- */
-export const MutateUnavailableDaysInput = z.object({
-  days: z.array(CalendarDay).min(1).max(UNAVAILABLE_DAYS_MAX_PER_REQUEST),
-});
-export type MutateUnavailableDaysInput = z.infer<
-  typeof MutateUnavailableDaysInput
->;
-
-export const UnavailableDaysResult = z.object({
-  /** Blocked days inside the requested range, ascending. */
-  days: z.array(CalendarDay),
-});
-export type UnavailableDaysResult = z.infer<typeof UnavailableDaysResult>;
 
 // ---------------------------------------------------------------------------
 // Conflicts

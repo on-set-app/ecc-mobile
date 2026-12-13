@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Tag } from '@/src/design/components';
 import { formatSpan } from './day-date';
-import { isSelfBlocked, toConflictBadge } from '@/src/lib/conflict';
+import { conflictDisplay, toConflictBadge } from '@/src/lib/conflict';
 import type { ConflictInfo } from '@/src/shared/dto/availability';
 import { isolate } from '@/src/lib/bidi';
 
@@ -17,6 +17,7 @@ import { isolate } from '@/src/lib/bidi';
 //   clash     warning tone, names what it clashes with and when
 //   unchecked neutral tone, says the dates aren't published — never a tick
 //   clear     nothing at all
+//   absent    nothing at all — `conflict: null`, no check was asked for
 //
 // "Clear" renders nothing on purpose. A green "no conflicts" badge on every
 // card is noise that trains the eye to skip the row, which is exactly the row
@@ -40,12 +41,14 @@ export function ConflictChip({
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const badge = toConflictBadge(conflict);
 
-  if (badge.tone === 'clear') {
-    if (!showClear) return null;
+  const display = conflictDisplay(conflict, { showClear });
+
+  if (display === 'nothing') return null;
+  if (display === 'clear') {
     return <Tag label={t('schedule.conflict.clear')} tone="success" size={size} />;
   }
 
-  if (badge.tone === 'unchecked') {
+  if (badge.tone !== 'clash') {
     // Deliberately neutral, never success: the check did not run. The copy
     // says why, so the talent knows the silence is missing information
     // rather than an all-clear.
@@ -60,12 +63,10 @@ export function ConflictChip({
   }
 
   const when = formatSpan(primary.start, primary.end, lang);
-  const label = isSelfBlocked(primary)
-    ? t('schedule.conflict.blocked', { when })
-    : t('schedule.conflict.booked', {
-        title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
-        when,
-      });
+  const label = t('schedule.conflict.booked', {
+    title: isolate(primary.projectTitle ?? t('schedule.conflict.anotherJob')),
+    when,
+  });
 
   return (
     <Tag

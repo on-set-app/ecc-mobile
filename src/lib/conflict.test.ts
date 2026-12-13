@@ -1,9 +1,8 @@
 import type { ConflictInfo, ConflictItem } from '../shared/dto/availability';
 import {
-  conflictDays,
+  conflictDisplay,
   conflictSpan,
   hasConflict,
-  isSelfBlocked,
   shouldShowScheduleCheck,
   toConflictBadge,
 } from './conflict';
@@ -54,10 +53,13 @@ describe('toConflictBadge', () => {
     });
   });
 
-  it('reads a null conflict as unchecked, not clear', () => {
-    // Absent is not the same as fine. Null means the server could not check.
-    expect(toConflictBadge(null)).toEqual({ tone: 'unchecked' });
-    expect(toConflictBadge(undefined)).toEqual({ tone: 'unchecked' });
+  it('reads a null conflict as absent: neither unchecked nor clear', () => {
+    // Round 4 set 2: the Calendar is gone, and discover, booking and
+    // invitation reads now answer `conflict: null` for every talent. Null is
+    // "no check was asked for", so there is nothing to say — not a warning
+    // that the schedule could not be checked, and not a tick either.
+    expect(toConflictBadge(null)).toEqual({ tone: 'absent' });
+    expect(toConflictBadge(undefined)).toEqual({ tone: 'absent' });
   });
 
   it('reads a status this build does not know as unchecked', () => {
@@ -69,13 +71,41 @@ describe('toConflictBadge', () => {
   it('surfaces the first clash and the total for a "+N more" chip', () => {
     const badge = toConflictBadge({
       status: 'CONFLICT',
-      items: [booking(), blockedDay('2026-09-13')],
+      items: [booking(), booking({ bookingId: 'b2', projectTitle: 'Series' })],
     });
     expect(badge).toEqual({
       tone: 'clash',
       primary: expect.objectContaining({ projectTitle: 'Ramadan Ad' }),
       count: 2,
+      items: [
+        expect.objectContaining({ bookingId: 'b1' }),
+        expect.objectContaining({ bookingId: 'b2' }),
+      ],
     });
+  });
+
+  // The Calendar screen is gone (round 4 set 2): a day the talent blocked
+  // can no longer be unblocked, so it is not something to warn about.
+  it('drops self-blocked days from the clash, its count and its first item', () => {
+    const badge = toConflictBadge({
+      status: 'CONFLICT',
+      items: [blockedDay('2026-09-12'), booking(), blockedDay('2026-09-13')],
+    });
+    expect(badge).toEqual({
+      tone: 'clash',
+      primary: expect.objectContaining({ kind: 'BOOKING' }),
+      count: 1,
+      items: [expect.objectContaining({ kind: 'BOOKING' })],
+    });
+  });
+
+  it('reads a conflict made only of self-blocked days as clear', () => {
+    const onlyBlocked: ConflictInfo = {
+      status: 'CONFLICT',
+      items: [blockedDay('2026-09-12'), blockedDay('2026-09-13')],
+    };
+    expect(toConflictBadge(onlyBlocked)).toEqual({ tone: 'clear' });
+    expect(hasConflict(onlyBlocked)).toBe(false);
   });
 
   it('still reads as a clash when the item list arrives empty', () => {
@@ -85,6 +115,7 @@ describe('toConflictBadge', () => {
       tone: 'clash',
       primary: null,
       count: 0,
+      items: [],
     });
   });
 });
@@ -97,18 +128,15 @@ describe('hasConflict', () => {
     expect(hasConflict(null)).toBe(false);
   });
 
+  it('does not gate a warning dialog on an absent result', () => {
+    expect(hasConflict(null)).toBe(false);
+    expect(hasConflict(undefined)).toBe(false);
+  });
+
   it('does not gate a warning dialog on an unchecked result', () => {
     // UNKNOWN gets its own neutral copy elsewhere; it must not raise the
     // "you're already booked" dialog, which would be a claim we cannot make.
     expect(hasConflict({ status: 'UNKNOWN', items: [] })).toBe(false);
-  });
-});
-
-describe('isSelfBlocked', () => {
-  it('separates a day the talent blocked from a commitment to a producer', () => {
-    // "You marked yourself unavailable" is undoable; "you're booked" is not.
-    expect(isSelfBlocked(blockedDay('2026-09-13'))).toBe(true);
-    expect(isSelfBlocked(booking())).toBe(false);
   });
 });
 
@@ -159,28 +187,35 @@ describe('shouldShowScheduleCheck', () => {
   });
 });
 
-describe('conflictDays', () => {
-  it('expands every clash to its days, deduplicated and ascending', () => {
-    expect(
-      conflictDays({
-        status: 'CONFLICT',
-        items: [booking(), blockedDay('2026-09-13'), blockedDay('2026-09-16')],
-      }),
-    ).toEqual(['2026-09-12', '2026-09-13', '2026-09-14', '2026-09-16']);
+// What each surface draws for a result. The components (ConflictChip,
+// ConflictNotice, the role's "Your schedule" row) only carry this out.
+describe('conflictDisplay', () => {
+  const clash: ConflictInfo = { status: 'CONFLICT', items: [booking()] };
+
+  it.each([
+    ['null (discover, booking, invitation since the Calendar went)', null],
+    ['undefined (a field an endpoint does not send)', undefined],
+  ])('draws nothing anywhere for %s', (_name, info) => {
+    expect(conflictDisplay(info, { showClear: false })).toBe('nothing');
+    // Not even where a clean check would be confirmed.
+    expect(conflictDisplay(info, { showClear: true })).toBe('nothing');
   });
 
-  it('is empty when nothing was found or nothing was checked', () => {
-    expect(conflictDays({ status: 'NONE', items: [] })).toEqual([]);
-    expect(conflictDays({ status: 'UNKNOWN', items: [] })).toEqual([]);
-    expect(conflictDays(null)).toEqual([]);
+  it('still warns for a real clash', () => {
+    expect(conflictDisplay(clash, { showClear: false })).toBe('clash');
+    expect(conflictDisplay(clash, { showClear: true })).toBe('clash');
   });
 
-  it('yields nothing rather than looping on a malformed window', () => {
-    expect(
-      conflictDays({
-        status: 'CONFLICT',
-        items: [booking({ start: '2026-09-14', end: '2026-09-12' })],
-      }),
-    ).toEqual([]);
+  it('keeps UNKNOWN as "could not check"', () => {
+    const unknown: ConflictInfo = { status: 'UNKNOWN', items: [] };
+    expect(conflictDisplay(unknown, { showClear: false })).toBe('unchecked');
+    expect(conflictDisplay(unknown, { showClear: true })).toBe('unchecked');
+  });
+
+  it('is silent for NONE unless the surface confirms a clean check', () => {
+    // The hub's `{status: 'NONE', items: []}`: no chip, no dialog.
+    const none: ConflictInfo = { status: 'NONE', items: [] };
+    expect(conflictDisplay(none, { showClear: false })).toBe('nothing');
+    expect(conflictDisplay(none, { showClear: true })).toBe('clear');
   });
 });

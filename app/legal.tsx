@@ -35,7 +35,7 @@ import {
 } from '@/src/screens/legal/content.ar';
 
 // =============================================================================
-// Legal screen — Terms & Conditions / Privacy Policy.
+// Legal screen — Terms of Service / Privacy Policy.
 // -----------------------------------------------------------------------------
 // Both documents ship in Arabic and English (QA 2026-11-02: it was English
 // only, forced LTR, with a placeholder footer). The document follows the app
