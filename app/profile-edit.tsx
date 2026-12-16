@@ -48,7 +48,7 @@ import {
 import { numericInput } from '@/src/lib/numeric-input';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { normalizeSkillPicks } from '@/src/lib/skill-picks';
+import { skillPicksForSave } from '@/src/lib/skill-picks';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
@@ -195,7 +195,7 @@ function ProfileEditScreen() {
   // the Gallery card on mount.
   const { section } = useLocalSearchParams<{ section?: string }>();
   // Skill levels are checked against the live taxonomy before saving.
-  const { index: skillIndex } = useSkillTaxonomy();
+  const { index: skillIndex, levels: skillLevels } = useSkillTaxonomy();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -285,8 +285,9 @@ function ProfileEditScreen() {
       // Legacy `skills` intentionally omitted — the server mirrors it from
       // skillsDetailed on every write. Levels are made valid for each
       // skill's current scale (an admin may have changed it) so the server
-      // never rejects a level the talent cannot see.
-      skillsDetailed: normalizeSkillPicks(form.skillsDetailed, skillIndex),
+      // never rejects a level the talent cannot see. No level on a
+      // BACKGROUND/LICENCE pick goes as null (round 4 set 3, §2.2).
+      skillsDetailed: skillPicksForSave(form.skillsDetailed, skillIndex, skillLevels),
       dialects: form.dialects,
       ...(isEgyptGovernorate(form.governorate) ? { governorate: form.governorate } : {}),
       weightKg: Number.isFinite(weight) ? weight : undefined,
@@ -297,7 +298,7 @@ function ProfileEditScreen() {
       socialLinks: toSocialLinks(form.socialRaw),
     };
     return UpdateTalentProfileInput.safeParse(raw);
-  }, [form, skillIndex]);
+  }, [form, skillIndex, skillLevels]);
 
   // Round 4 (F): what is wrong right now, under the field it is about —
   // checked when a field is left, all at once on Save (which stays

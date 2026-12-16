@@ -34,7 +34,7 @@ import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
 import { EMPTY_BASICS_DRAFT } from '@/src/lib/onboarding-progress';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
-import { normalizeSkillPicks } from '@/src/lib/skill-picks';
+import { skillPicksForSave } from '@/src/lib/skill-picks';
 import { createTalentProfile } from '@/src/lib/talent-client';
 import { getTalentOnboarding, saveTalentOnboarding } from '@/src/store/onboarding';
 import { getSkillTaxonomy } from '@/src/store/skill-taxonomy';
@@ -189,6 +189,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
     const weightParsed = weightKg.trim() ? Number.parseInt(weightKg, 10) : undefined;
     const displayName = (funnelStageName || funnelFullName || typedName).trim();
 
+    const skillTaxonomy = getSkillTaxonomy();
     const parsed = CreateTalentProfileInput.safeParse({
       displayName,
       ...(funnelStageName ? { stageName: funnelStageName } : {}),
@@ -199,7 +200,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
       // Levels made valid for the taxonomy as it is now — the funnel's picks
       // may predate a scale change the background refresh brought in.
       ...(funnel.skills.length > 0
-        ? { skillsDetailed: normalizeSkillPicks(funnel.skills, getSkillTaxonomy().index) }
+        ? { skillsDetailed: skillPicksForSave(funnel.skills, skillTaxonomy.index, skillTaxonomy.levels) }
         : {}),
       ...(heightParsed !== undefined ? { heightCm: heightParsed } : {}),
       ...(weightParsed !== undefined ? { weightKg: weightParsed } : {}),

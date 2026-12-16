@@ -6,7 +6,8 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { AnimatedIcon, Chip, SearchField, Text, useSelectIconTrigger, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
-import { normalizeSkillPicks, rememberUnlistedPicks } from '@/src/lib/skill-picks';
+import type { SkillLevelOption } from '@/src/lib/skill-levels';
+import { defaultSkillLevel, normalizeSkillPicks, rememberUnlistedPicks } from '@/src/lib/skill-picks';
 import {
   offeredSkillValues,
   searchSkills,
@@ -20,7 +21,7 @@ import {
   skillLabelFromIndex,
   type SkillGroupView,
 } from '@/src/shared/taxonomy/skill-taxonomy';
-import { SKILL_LEVELS, type SkillLevelScale } from '@/src/shared/taxonomy/skills';
+import type { SkillLevelScale } from '@/src/shared/taxonomy/skills';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
@@ -34,10 +35,12 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 // managed (production round 3); mounting re-checks a copy older than five
 // minutes and the rows follow any update.
 //
-// STORED values are the skill's permanent `value` and the canonical Arabic
-// level (SKILL_LEVELS[scale].ar[i]); labels in either language come from the
-// taxonomy, level names from SKILL_LEVELS[scale][lang].
-// Picking a leveled skill defaults to the FIRST canonical Arabic level.
+// STORED values are the skill's permanent `value` and the level's permanent
+// `value`; labels in either language come from the taxonomy, level names
+// from its `levelScales` (else the bundled ladders — round 4 set 3, B2:
+// LANG, PRO, BACKGROUND and LICENCE all work the same way).
+// Picking a leveled skill defaults to the FIRST (lowest) level. Tapping the
+// chosen level again clears it: a pick with no level is valid on any scale.
 //
 // ON-SET 2 (pilot A-04): one inset group, a headline row per group with the
 // picked count as plain text and a chevron, hairlines between groups. Ink
@@ -82,7 +85,7 @@ export function SkillsAccordion({
   const theme = useTheme(lang);
   const toast = useToast();
 
-  const { taxonomy, index } = useSkillTaxonomy({ refreshIfStale: true });
+  const { taxonomy, index, levels: ladders } = useSkillTaxonomy({ refreshIfStale: true });
   const groups = useMemo(() => pickableGroups(taxonomy, mode), [taxonomy, mode]);
   const offered = useMemo(() => offeredSkillValues(groups), [groups]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -96,7 +99,10 @@ export function SkillsAccordion({
   // section's scale, so a stored level may no longer be on it. The chips show
   // the normalized level and every edit emits normalized picks; the hosts
   // normalize again on save (the accordion may never have been opened).
-  const picks = useMemo(() => normalizeSkillPicks(value, index), [value, index]);
+  const picks = useMemo(
+    () => normalizeSkillPicks(value, index, ladders),
+    [value, index, ladders],
+  );
 
   const pickedBySkill = useMemo(() => {
     const map = new Map<string, SkillPick>();
@@ -136,7 +142,7 @@ export function SkillsAccordion({
       toast.showWarning(t('funnel.skills.capReached', { max: TALENT_SKILLS_DETAILED_MAX }));
       return;
     }
-    onChange(normalizeSkillPicks([...picks, pick], index));
+    onChange(normalizeSkillPicks([...picks, pick], index, ladders));
   };
 
   const removePick = (skillValue: string) => {
@@ -149,8 +155,8 @@ export function SkillsAccordion({
       removePick(skillValue);
       return;
     }
-    // Leveled subgroup → default to the FIRST canonical Arabic level.
-    const level = levels ? SKILL_LEVELS[levels].ar[0] : undefined;
+    // Leveled section → default to the FIRST (lowest) level.
+    const level = defaultSkillLevel(levels, ladders);
     addPick(level !== undefined ? { skill: skillValue, level } : { skill: skillValue });
   };
 
@@ -159,8 +165,14 @@ export function SkillsAccordion({
     else addPick(seen);
   };
 
-  const setLevel = (skillValue: string, level: string) => {
-    onChange(picks.map((pick) => (pick.skill === skillValue ? { ...pick, level } : pick)));
+  /** `undefined` clears the level (the pick stays). */
+  const setLevel = (skillValue: string, level: string | undefined) => {
+    onChange(
+      picks.map((pick) => {
+        if (pick.skill !== skillValue) return pick;
+        return level === undefined ? { skill: pick.skill } : { ...pick, level };
+      }),
+    );
   };
 
   // A refresh that un-archives a seen pick puts it back in its group; it
@@ -182,14 +194,15 @@ export function SkillsAccordion({
     return {
       label: skillLabelFromIndex(index, skillValue, lang),
       picked: pick !== undefined,
-      level: pick?.level,
-      scale: levels,
+      level: pick?.level ?? undefined,
+      ladder: levels ? ladders[levels] : undefined,
       warn,
       warnOpen: warnOpenFor === skillValue,
       lang,
       warnTip: t('funnel.skills.warnTip'),
+      levelClearHint: t('skillPicker.levelClearHint'),
       onToggle: () => toggleSkill(skillValue, levels),
-      onLevel: (level: string) => setLevel(skillValue, level),
+      onLevel: (level: string | undefined) => setLevel(skillValue, level),
       onWarnPress: () => setWarnOpenFor((prev) => (prev === skillValue ? null : skillValue)),
     };
   };
@@ -346,10 +359,11 @@ export function SkillsAccordion({
                       label={skillLabelFromIndex(index, seen.skill, lang)}
                       picked={pickedBySkill.has(seen.skill)}
                       level={undefined}
-                      scale={undefined}
+                      ladder={undefined}
                       warn={false}
                       warnOpen={false}
                       warnTip=""
+                      levelClearHint=""
                       lang={lang}
                       onToggle={() => toggleUnlisted(seen)}
                       onLevel={() => undefined}
@@ -390,8 +404,9 @@ export function SkillsAccordion({
 
 // =============================================================================
 // One skill row: checkbox + label (+ info glyph) and, when picked on a
-// leveled subgroup, an inline level chip row. Localized level labels are
-// display-only — the STORED value is always the canonical Arabic string.
+// leveled section, an inline level chip row (any of the four scales).
+// Localized level labels are display-only — the STORED value is always the
+// level's `value`. Tapping the chosen chip again clears the level.
 // In search results the row also names its group (`context`).
 // =============================================================================
 function SkillRow({
@@ -399,10 +414,11 @@ function SkillRow({
   context,
   picked,
   level,
-  scale,
+  ladder,
   warn,
   warnOpen,
   warnTip,
+  levelClearHint,
   lang,
   onToggle,
   onLevel,
@@ -412,13 +428,16 @@ function SkillRow({
   context?: string;
   picked: boolean;
   level: string | undefined;
-  scale: SkillLevelScale | undefined;
+  /** The section's levels, lowest first; absent when it has no scale. */
+  ladder: readonly SkillLevelOption[] | undefined;
   warn: boolean;
   warnOpen: boolean;
   warnTip: string;
+  levelClearHint: string;
   lang: 'ar' | 'en';
   onToggle: () => void;
-  onLevel: (canonicalArabicLevel: string) => void;
+  /** A level's stored value, or `undefined` to clear the level. */
+  onLevel: (levelValue: string | undefined) => void;
   onWarnPress: () => void;
 }) {
   const theme = useTheme(lang);
@@ -515,7 +534,7 @@ function SkillRow({
         </Text>
       ) : null}
 
-      {picked && scale ? (
+      {picked && ladder && ladder.length > 0 ? (
         <View
           style={{
             flexDirection: 'row',
@@ -525,15 +544,19 @@ function SkillRow({
             paddingBottom: space[2],
           }}
         >
-          {SKILL_LEVELS[scale].ar.map((canonical, index) => (
-            <Chip
-              key={canonical}
-              label={SKILL_LEVELS[scale][lang][index]}
-              size="sm"
-              selected={level === canonical}
-              onPress={() => onLevel(canonical)}
-            />
-          ))}
+          {ladder.map((option) => {
+            const selected = level === option.value;
+            return (
+              <Chip
+                key={option.value}
+                label={option.label[lang]}
+                size="sm"
+                selected={selected}
+                accessibilityHint={selected ? levelClearHint : undefined}
+                onPress={() => onLevel(selected ? undefined : option.value)}
+              />
+            );
+          })}
         </View>
       ) : null}
     </View>
