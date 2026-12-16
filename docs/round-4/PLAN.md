@@ -428,3 +428,19 @@ round 3 still isn't on TestFlight. Options:
   Review found four real bugs (double bottom inset, server error blocking retry, closed section with an
   error, off-screen form message), all fixed. Checks: typecheck clean; lint 0 errors / 215 warnings;
   142 suites / 2137 tests; contrast 90/90. Not run: any device or simulator.
+- 2026-12-16 — Mobile: three remaining tracks started.
+  **E3 (icon motion, rest)** merged as #27 (61d92ba). It adds the shared `AnimatedIcon` and
+  `useSelectIconTrigger`, with a spring on the press that selects a tile, success moments
+  (verification, booking accepted, submitted) and a one-time empty-state entrance, and puts the tab
+  icon on the same primitive. The review found four low issues (quick tab re-bounce, booked-art
+  replay after retry, entrance replay on rotate, arm left over after a no-op press), all fixed.
+  Checks: typecheck clean; lint 0 errors / 215 warnings; 142 suites / 2170 tests; contrast 90/90;
+  CI green. Not run: device or simulator. No strings changed.
+  **Set 3 contract** `docs/round-4/SET3-CONTRACT.md` was agreed with the backend and merged as #26
+  (33640d2). It uses the owner's seven block reasons; unblock reopens the threads the block closed;
+  a group flip is not refused, so the app locks the group. Owner questions 1 and 3–5 use the
+  defaults. The mobile build waits on the backend endpoints being merged.
+  **E2 mockups** are on the design canvas https://claude.ai/artifact/2HWWrNLZJwKFvva962rgp4. The
+  owner picked Talent Home B and Project page B with text-first role cards (a type icon and colour
+  cover, no role or project media). Producer Home and the Talent card are still to pick. Nothing is
+  built from the mockups yet.
