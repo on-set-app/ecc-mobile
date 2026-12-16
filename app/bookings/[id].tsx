@@ -26,6 +26,7 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { bookingAcceptedWhileOpen } from '@/src/design/booking-status';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
@@ -121,6 +122,10 @@ function BookingDetailScreen() {
   // T-21: Accept opens the confirmation sheet; the sheet's button accepts.
   const [acceptOpen, setAcceptOpen] = useState(false);
   const [ratings, setRatings] = useState<BookingRatingsView | null>(null);
+  // The status the page first loaded with: the "booked" art plays its
+  // entrance only when the booking is accepted while the page is open.
+  const [firstSeenStatus, setFirstSeenStatus] = useState<BookingView['status'] | null>(null);
+  if (load.status === 'ready' && firstSeenStatus === null) setFirstSeenStatus(load.booking.status);
 
   // Double-blind ratings block for COMPLETED bookings. Non-fatal on error:
   // the block simply doesn't render, and the focus effect refetches on the
@@ -406,7 +411,13 @@ function BookingDetailScreen() {
       >
         {/* Lead with the answer: one sentence says where this booking
             stands; the ticket below carries the terms and the one status. */}
-        {booking.status === 'ACCEPTED' ? <StateIllustration kind="booked" size={120} /> : null}
+        {booking.status === 'ACCEPTED' ? (
+          <StateIllustration
+            kind="booked"
+            size={120}
+            entrance={bookingAcceptedWhileOpen({ firstSeen: firstSeenStatus, current: booking.status })}
+          />
+        ) : null}
         <Text variant="title2" uiDirection>
           {t(`bookings.headline.${viewer === 'PRODUCER' ? 'producer' : 'talent'}.${booking.status}`, {
             name: isolate(counterpartyName),

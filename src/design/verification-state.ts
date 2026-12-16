@@ -34,3 +34,22 @@ export const VERIFICATION_STATES = Object.keys(META) as VerificationSummaryState
 export function verificationStateMeta(state: VerificationSummaryState): VerificationStateMeta {
   return META[state];
 }
+
+/**
+ * Verification states that confirm something the person did: they submitted
+ * (in review) or were approved. Rejected, expired and the rest are not.
+ */
+const SUCCESS_STATES: ReadonlySet<VerificationSummaryState> = new Set(['inReview', 'approved']);
+
+/**
+ * The success-moment trigger for a verification state icon
+ * (docs/design/motion-guideline.md): the state itself when it confirms
+ * something, else null. Fed to AnimatedIcon, the icon bounces once when the
+ * state changes INTO one of these (not submitted → in review after the
+ * person submits, in review → approved) and stays still otherwise.
+ */
+export function verificationSuccessTrigger(
+  state: VerificationSummaryState,
+): VerificationSummaryState | null {
+  return SUCCESS_STATES.has(state) ? state : null;
+}

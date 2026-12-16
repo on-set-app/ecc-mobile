@@ -2,6 +2,9 @@ import type { ReactElement } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
+import { IconEffects } from '@/src/lib/icon-motion';
+
+import { AnimatedIcon } from '../components/AnimatedIcon';
 import { useTheme } from '../theme';
 import { pageArtwork } from './page-artwork.generated';
 import {
@@ -19,6 +22,13 @@ interface Props {
   size?: number;
   /** 'start' above start-aligned titles (the right edge in Arabic), 'center' on centred status pages. */
   align?: PageIllustrationAlign;
+  /**
+   * Play one gentle entrance when the art mounts. Off by default: page art
+   * is decoration. Only a success screen, which the person reaches by
+   * finishing something (a project sent for review), turns it on
+   * (docs/design/motion-guideline.md). Never moves under Reduce Motion.
+   */
+  entrance?: boolean;
 }
 
 const ALIGN_SELF = { start: 'flex-start', center: 'center' } as const;
@@ -40,10 +50,16 @@ export function usePageIllustrationSize(size: number = PAGE_ILLUSTRATION_SIZE): 
  * never mirrored in RTL (only its position follows the layout direction).
  * Returns null at accessibility text sizes and in short / landscape windows.
  */
-export function PageIllustration({ kind, size = PAGE_ILLUSTRATION_SIZE, align = 'start' }: Props) {
+export function PageIllustration({
+  kind,
+  size = PAGE_ILLUSTRATION_SIZE,
+  align = 'start',
+  entrance = false,
+}: Props) {
   const { scheme } = useTheme();
   const dimension = usePageIllustrationSize(size);
   if (dimension === null) return null;
+  const art = <SvgXml xml={pageArtwork[kind][scheme]} width={dimension} height={dimension} />;
 
   return (
     <View
@@ -54,7 +70,13 @@ export function PageIllustration({ kind, size = PAGE_ILLUSTRATION_SIZE, align = 
       pointerEvents="none"
       style={{ width: dimension, height: dimension, alignSelf: ALIGN_SELF[align], flexShrink: 0 }}
     >
-      <SvgXml xml={pageArtwork[kind][scheme]} width={dimension} height={dimension} />
+      {entrance ? (
+        <AnimatedIcon effect={IconEffects.Appear} playOnMount>
+          {art}
+        </AnimatedIcon>
+      ) : (
+        art
+      )}
     </View>
   );
 }
