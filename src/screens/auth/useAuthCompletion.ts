@@ -30,7 +30,7 @@ import type { TokenPair } from '@/src/shared/dto/auth';
 import { Roles } from '@/src/shared/enums';
 import { clearFunnel, getFunnel, patchFunnel } from '@/src/store/funnel';
 import { clearPrelaunchRole } from '@/src/store/prelaunchRole';
-import { clearPendingInvite, getPendingInvite } from '@/src/store/referral';
+import { getPendingInvite } from '@/src/store/referral';
 import { markRoleConfirmed, setSession } from '@/src/store/session';
 
 // =============================================================================
@@ -175,9 +175,9 @@ export function useAuthCompletion(email: string | undefined) {
           accountType: plan.roleToConfirm === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
           ...(referralCode ? { referralCode } : {}),
         });
+        // setRole has cleared the invite link's code (any confirmed role).
         markRoleConfirmed(plan.roleToConfirm);
         confirmed = true;
-        if (plan.roleToConfirm === Roles.TALENT) await clearPendingInvite();
       } catch (err) {
         const failure = referralFailureFromError(err);
         if (failure && attempt.stayOnReferralError) {

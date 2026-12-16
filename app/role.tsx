@@ -24,7 +24,6 @@ import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
 import { useReferralField } from '@/src/screens/auth/useReferralField';
 import { Roles } from '@/src/shared/enums';
 import { getPrelaunchRole } from '@/src/store/prelaunchRole';
-import { clearPendingInvite } from '@/src/store/referral';
 import { markRoleConfirmed } from '@/src/store/session';
 
 // =============================================================================
@@ -92,7 +91,6 @@ export default function RoleScreen() {
         accountType: selected === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
         ...(referralCode ? { referralCode } : {}),
       });
-      if (selected === Roles.TALENT) await clearPendingInvite();
       // Critical: update local session so subsequent navigation through
       // app/index.tsx sees roleConfirmed=true. Without this, the user can
       // be bounced back to /role on the next route change, and probeProfile

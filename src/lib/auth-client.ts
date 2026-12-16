@@ -8,6 +8,7 @@ import type {
   TokenPair,
 } from '../shared/dto/auth';
 import { setPrelaunchRole } from '../store/prelaunchRole';
+import { clearPendingInvite } from '../store/referral';
 import { setSession } from '../store/session';
 import { apiRequest } from './api';
 
@@ -46,6 +47,9 @@ export async function setRole(input: SetRoleInput): Promise<TokenPair> {
   });
   await setSession(pair);
   await setPrelaunchRole(pair.user.role);
+  // A confirmed role, talent (with or without a code) or producer, ends the
+  // invite link's job (referral contract §1): the field never reads it again.
+  await clearPendingInvite();
   return pair;
 }
 
