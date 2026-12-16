@@ -96,10 +96,14 @@ describe('readBlockResponse', () => {
     });
   });
 
-  it.each([undefined, null, '', {}, { withdrawnApplications: 1 }, { ...COUNTS, closedThreads: -1, reportId: null }])(
-    'reads %p as an older server',
+  it.each([undefined, null, ''])('reads the empty body %p as an older server', (payload) => {
+    expect(readBlockResponse(payload)).toEqual({ server: 'legacy' });
+  });
+
+  it.each([{}, { withdrawnApplications: 1 }, { ...COUNTS, closedThreads: -1, reportId: null }])(
+    'reads the unreadable body %p as a set-3 server that claims nothing',
     (payload) => {
-      expect(readBlockResponse(payload)).toEqual({ server: 'legacy' });
+      expect(readBlockResponse(payload)).toEqual({ server: 'current', counts: COUNTS, reportId: null });
     },
   );
 });
@@ -180,6 +184,16 @@ describe('runBlock', () => {
     });
     expect(await runBlock(PRODUCER, draft({ alsoReport: true }), d)).toEqual({ server: 'legacy', report: 'failed' });
   });
+
+  it.each([{}, { withdrawnApplications: 1 }, { ...COUNTS, declinedBookings: 'two', reportId: 'r1' }])(
+    'files no report of its own after the unreadable body %p, and says only "Blocked."',
+    async (payload) => {
+      const d = deps(payload);
+      const outcome = await runBlock(PRODUCER, draft({ reason: 'SCAM', alsoReport: true }), d);
+      expect(d.report).not.toHaveBeenCalled();
+      expect(blockResultSummary(outcome)).toEqual({ severity: 'success', lines: [{ key: 'block.blockedToast' }] });
+    },
+  );
 
   it('lets a refused block through to the sheet', async () => {
     const d = {

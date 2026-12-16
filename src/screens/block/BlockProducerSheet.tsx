@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -77,6 +77,9 @@ export function BlockProducerSheet({ visible, producerId, producerName, onClose,
   const toast = useToast();
   const [draft, setDraft] = useState<BlockDraft>(EMPTY_BLOCK_DRAFT);
   const [busy, setBusy] = useState(false);
+  // `busy` only lands on the next render; this stops a second tap in the
+  // same frame from sending a second block.
+  const inFlight = useRef(false);
 
   const noteProblem = blockNoteProblem(draft);
   const errors: FieldErrorMap<BlockField> = noteProblem
@@ -98,8 +101,9 @@ export function BlockProducerSheet({ visible, producerId, producerName, onClose,
   };
 
   const submit = async () => {
-    if (!producerId || busy) return;
+    if (!producerId || inFlight.current) return;
     if (!form.validate()) return;
+    inFlight.current = true;
     form.setMessage(null);
     setBusy(true);
     try {
@@ -114,6 +118,7 @@ export function BlockProducerSheet({ visible, producerId, producerName, onClose,
       if (mapped) form.showServerErrors(mapped);
       else toast.showError(apiErrorCopy(err, t, { fallbackKey: 'block.errors.failed' }));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
@@ -151,6 +156,8 @@ export function BlockProducerSheet({ visible, producerId, producerName, onClose,
               key={reason}
               label={t(`block.reasons.${reason}`)}
               selected={draft.reason === reason}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: draft.reason === reason, selected: draft.reason === reason, disabled: busy }}
               disabled={busy}
               onPress={() => pickReason(reason)}
             />

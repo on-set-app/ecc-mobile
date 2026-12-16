@@ -78,14 +78,28 @@ export type BlockResponse =
   | { readonly server: typeof BlockServers.Current; readonly counts: BlockCounts; readonly reportId: string | null }
   | { readonly server: typeof BlockServers.Legacy };
 
+const NO_COUNTS: BlockCounts = {
+  withdrawnApplications: 0,
+  declinedBookings: 0,
+  declinedInvitations: 0,
+  closedThreads: 0,
+};
+
+/** The no-body shapes apiRequest returns (204 → undefined, empty 200 → null). */
+function isEmptyBody(payload: unknown): boolean {
+  return payload === undefined || payload === null || payload === '';
+}
+
 /**
- * A set-3 server answers with the counts. Anything else (no body, or a body
- * without the counts) is an older server: the block went through, but the
- * app cannot say what the cascade did.
+ * A set-3 server answers with the counts; an older one with no body (the
+ * block went through, but the app cannot say what the cascade did). A body
+ * that is there but does not parse still comes from a set-3 server: it
+ * filed any report itself, so the app claims no counts and files nothing.
  */
 export function readBlockResponse(payload: unknown): BlockResponse {
+  if (isEmptyBody(payload)) return { server: BlockServers.Legacy };
   const parsed = BlockProducerResult.safeParse(payload);
-  if (!parsed.success) return { server: BlockServers.Legacy };
+  if (!parsed.success) return { server: BlockServers.Current, counts: NO_COUNTS, reportId: null };
   const { reportId, ...counts } = parsed.data;
   return { server: BlockServers.Current, counts, reportId };
 }
@@ -131,7 +145,9 @@ export interface BlockDeps {
 /**
  * Block, then on an older server file the report the talent asked for. A
  * refused block throws (the sheet shows it); a failed fallback report does
- * not undo the block, it is only said in the result.
+ * not undo the block, it is only said in the result. An open report from
+ * this talent on this producer is not a failure: the server deduplicates
+ * by answering with that report (report-client.ts), so it counts as sent.
  */
 export async function runBlock(producerId: string, draft: BlockDraft, deps: BlockDeps): Promise<BlockOutcome> {
   const response = readBlockResponse(await deps.block(buildBlockRequest(producerId, draft)));
