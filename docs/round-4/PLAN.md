@@ -486,3 +486,14 @@ round 3 still isn't on TestFlight. Options:
     cached by an older build is fetched again.
   Built-in producer-type and skill lists are placeholders until Mario sends the real lists.
   Waiting on the backend: #22 project types. Not run: device or simulator. No TestFlight build, no deploy.
+- 2026-12-16 — Mobile: **#41 project types merged** (6fbe942) on green CI, after an independent review whose
+  7 findings were all fixed. That completes every set 3 mobile item.
+  - The type list comes from `GET /v1/taxonomy/project-types` and is cached as `ecc.projectTypes.v1`.
+  - Create/edit send `typeKey` to a new server and `type` to an older one, never both; edit sends it only
+    when it changed.
+  - Every type shown resolves through the list (label in AR/EN, icon and colour from `legacyType`).
+  - Filters use `projectTypeKey`/`projectTypeGroup`, mapped to the old `projectType` until the server
+    answers or on an older server.
+  - The built-in list is the backend's starting list (8 types in "general") with my placeholder labels.
+  Mario cancelled the post-deploy end-to-end test for now: no Maestro, no CI job, no checklist.
+  Not run: device or simulator. No TestFlight build, no deploy.
