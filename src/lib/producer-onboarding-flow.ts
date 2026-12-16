@@ -9,26 +9,72 @@ import { PRODUCER_ERROR_CODES } from './producer-error-codes';
 import { VERIFY_PRODUCER_ROUTE } from './verification-routes';
 
 // =============================================================================
-// Producer sign-up (round 4 set 2, PLAN decision 4) — the order of the wizard
-// and where it lets go of the producer.
+// Producer sign-up (round 4 set 2, PLAN decision 4; set 3 contract §5.3) —
+// the order of the wizard and where it lets go of the producer.
 // -----------------------------------------------------------------------------
 //   1. group         Production company / Brand / Agency / Independent
 //                    professional. The group decides the entity type, and
-//                    with it the documents asked for in step 3.
-//   2. profile       name, location, link, mobile number. Continue creates
-//                    the profile: a verification can only be filed by an
-//                    account that has one.
-//   3. verification  what is needed, then "Start verification" or "Later".
+//                    with it the documents asked for at verification.
+//   2. type          that group's account types (set 3). Skipped when the
+//                    group has one type or none: there is nothing to choose,
+//                    so the only type is implied.
+//   3. profile       name, contact person (organisations), mobile number,
+//                    location; optional logo, about, website, social links.
+//                    Continue creates the profile: a verification can only
+//                    be filed by an account that has one.
+//   4. verification  what is needed, then "Start verification" or "Later".
+//
+// A server without the account-type list (404, contract §5.4) gets the set-2
+// wizard: no type step, `companyType` only, none of the new fields.
 //
 // Both ways out land on Create project, never on Me.
 //
-// The profile exists from the end of step 2, so step 3 is remembered (the
-// marker in src/store/producer-onboarding) until Start or Later is pressed:
-// an app closed on step 3 opens on it again instead of skipping the landing.
+// The profile exists from the end of the profile step, so the verification
+// step is remembered (the marker in src/store/producer-onboarding) until
+// Start or Later is pressed: an app closed on it opens on it again.
 // =============================================================================
 
-export const PRODUCER_ONBOARDING_STEPS = ['group', 'profile', 'verification'] as const;
+export const PRODUCER_ONBOARDING_STEPS = ['group', 'type', 'profile', 'verification'] as const;
 export type ProducerOnboardingStep = (typeof PRODUCER_ONBOARDING_STEPS)[number];
+
+/**
+ * 'current' — the set-3 wizard and fields; 'legacy' — the set-2 wizard, for
+ * a server that answered 404 for the account-type list.
+ */
+export type ProducerWizardMode = 'current' | 'legacy';
+
+export function producerWizardMode(support: 'unknown' | 'supported' | 'unsupported'): ProducerWizardMode {
+  return support === 'unsupported' ? 'legacy' : 'current';
+}
+
+/** The steps this producer walks, in order. */
+export function producerWizardSteps(input: {
+  mode: ProducerWizardMode;
+  /** The picked group has more than one type to choose from. */
+  typeChoice: boolean;
+}): ProducerOnboardingStep[] {
+  return PRODUCER_ONBOARDING_STEPS.filter(
+    (step) => step !== 'type' || (input.mode === 'current' && input.typeChoice),
+  );
+}
+
+/** The step after `step` (itself when it is the last). */
+export function nextProducerStep(
+  steps: readonly ProducerOnboardingStep[],
+  step: ProducerOnboardingStep,
+): ProducerOnboardingStep {
+  const index = steps.indexOf(step);
+  return steps[Math.min(index + 1, steps.length - 1)] ?? step;
+}
+
+/** The step before `step`, or null on the first. */
+export function previousProducerStep(
+  steps: readonly ProducerOnboardingStep[],
+  step: ProducerOnboardingStep,
+): ProducerOnboardingStep | null {
+  const index = steps.indexOf(step);
+  return index > 0 ? steps[index - 1] : null;
+}
 
 /** The order the group cards are shown in. */
 export const PRODUCER_GROUP_ORDER: readonly ProducerCompanyType[] = [
@@ -103,7 +149,8 @@ export function isProducerProfileExistsError(err: unknown): boolean {
 }
 
 /**
- * The groups Edit profile offers. A change of group that would change the
+ * The groups Edit profile offers on a set-2 server (no account-type list).
+ * A change of group that would change the
  * entity type is not offered: the verification documents differ, and the
  * server refuses the mismatch (400 VALIDATION_FAILED). `entityType` is null
  * when the server did not send one (a server from before the field, which

@@ -5,15 +5,58 @@ import {
   PRODUCER_PROJECTS_ROUTE,
   editableProducerGroups,
   isProducerProfileExistsError,
+  nextProducerStep,
+  previousProducerStep,
   producerOnboardingEntryStep,
+  producerWizardMode,
+  producerWizardSteps,
   producerOnboardingLanding,
   resumesProducerOnboarding,
 } from './producer-onboarding-flow';
 import { VERIFY_PRODUCER_ROUTE } from './verification-routes';
 
 describe('producer onboarding steps', () => {
-  it('group, profile, then verification', () => {
-    expect(PRODUCER_ONBOARDING_STEPS).toEqual(['group', 'profile', 'verification']);
+  it('group, type, profile, then verification', () => {
+    expect(PRODUCER_ONBOARDING_STEPS).toEqual(['group', 'type', 'profile', 'verification']);
+  });
+
+  it('shows the type step only when the group has a choice (set 3)', () => {
+    expect(producerWizardSteps({ mode: 'current', typeChoice: true })).toEqual([
+      'group',
+      'type',
+      'profile',
+      'verification',
+    ]);
+    expect(producerWizardSteps({ mode: 'current', typeChoice: false })).toEqual([
+      'group',
+      'profile',
+      'verification',
+    ]);
+  });
+
+  it('a server without the account-type list gets the set-2 wizard', () => {
+    expect(producerWizardSteps({ mode: 'legacy', typeChoice: true })).toEqual([
+      'group',
+      'profile',
+      'verification',
+    ]);
+  });
+
+  it('walks forward and back through the steps it shows', () => {
+    const steps = producerWizardSteps({ mode: 'current', typeChoice: false });
+    expect(nextProducerStep(steps, 'group')).toBe('profile');
+    expect(previousProducerStep(steps, 'profile')).toBe('group');
+    expect(previousProducerStep(steps, 'group')).toBeNull();
+    expect(nextProducerStep(steps, 'verification')).toBe('verification');
+    const withType = producerWizardSteps({ mode: 'current', typeChoice: true });
+    expect(nextProducerStep(withType, 'group')).toBe('type');
+    expect(previousProducerStep(withType, 'profile')).toBe('type');
+  });
+
+  it('falls back to set 2 only on a 404 for the list, never on "not heard yet"', () => {
+    expect(producerWizardMode('unsupported')).toBe('legacy');
+    expect(producerWizardMode('supported')).toBe('current');
+    expect(producerWizardMode('unknown')).toBe('current');
   });
 
   it('offers the four groups, the independent professional last', () => {

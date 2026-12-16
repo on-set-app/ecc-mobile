@@ -1,27 +1,134 @@
-import { isOptionalUrlValid, producerProfileIssues } from './producer-profile-form';
+import { CreateProducerProfileInput } from '../shared/dto/producer';
+import { PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED } from '../shared/taxonomy/producer-account-types';
+import {
+  asksContactPerson,
+  buildCreateProducerProfile,
+  invalidProducerSocialPlatforms,
+  isOptionalUrlValid,
+  producerProfileIssues,
+  toProducerSocialLinks,
+  type ProducerProfileDraft,
+} from './producer-profile-form';
 
-const VALID = {
+const SEED = PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED;
+
+const VALID: ProducerProfileDraft = {
+  group: 'PRODUCTION_COMPANY',
+  accountTypeKey: null,
   companyName: 'Studio Misr',
+  contactName: 'Mona Adel',
+  jobTitle: 'Head of casting',
   governorate: 'Cairo',
   city: 'Nasr City',
   website: '',
   phone: '1012345678',
+  about: '',
+  socialRaw: {},
 };
 
 describe('producerProfileIssues', () => {
   it('has nothing to say about a complete profile', () => {
-    expect(producerProfileIssues(VALID)).toEqual({});
+    expect(producerProfileIssues(VALID, { contactPerson: true })).toEqual({});
   });
 
   it('names every field that is missing or wrong, each under its own key', () => {
     expect(
-      producerProfileIssues({ companyName: ' a ', governorate: 'Cairo', city: null, website: 'nope', phone: '12' }),
+      producerProfileIssues(
+        {
+          ...VALID,
+          companyName: ' a ',
+          contactName: 'M',
+          jobTitle: 'x'.repeat(81),
+          city: null,
+          website: 'nope',
+          phone: '12',
+          about: 'x'.repeat(1001),
+          socialRaw: { INSTAGRAM: 'https://tiktok.com/@a' },
+        },
+        { contactPerson: true },
+      ),
     ).toEqual({
       companyName: 'producerWizard.errors.companyName',
+      contactName: 'producerWizard.errors.contactName',
+      jobTitle: 'producerWizard.errors.jobTitle',
       location: 'producerWizard.errors.location',
       website: 'producerWizard.errors.website',
       phone: 'validation.phone.invalidFormat',
+      about: 'producerWizard.errors.about',
+      socialLinks: 'producerWizard.errors.socialLinks',
     });
+  });
+
+  it('does not ask an individual (or a set-2 server) for a contact person', () => {
+    expect(producerProfileIssues({ ...VALID, contactName: '', jobTitle: '' }, { contactPerson: false })).toEqual({});
+  });
+});
+
+describe('asksContactPerson', () => {
+  it('organisations on a set-3 server only', () => {
+    expect(asksContactPerson('current', SEED, 'AGENCY')).toBe(true);
+    expect(asksContactPerson('current', SEED, 'BRAND')).toBe(true);
+    expect(asksContactPerson('current', SEED, 'INDEPENDENT')).toBe(false);
+    expect(asksContactPerson('legacy', SEED, 'AGENCY')).toBe(false);
+    expect(asksContactPerson('current', SEED, null)).toBe(false);
+  });
+});
+
+describe('producer social links', () => {
+  it('turns handles and links into canonical URLs, LinkedIn included, never WEBSITE', () => {
+    expect(
+      toProducerSocialLinks({
+        INSTAGRAM: '@nilepictures',
+        LINKEDIN: 'linkedin.com/company/nile-pictures',
+        WEBSITE: 'https://nile.example',
+      }),
+    ).toEqual([
+      { platform: 'INSTAGRAM', url: 'https://instagram.com/nilepictures' },
+      { platform: 'LINKEDIN', url: 'https://linkedin.com/company/nile-pictures' },
+    ]);
+  });
+
+  it('flags a value that is not a link for its platform', () => {
+    expect(invalidProducerSocialPlatforms({ LINKEDIN: 'just-a-handle', X: '@ok' })).toEqual(['LINKEDIN']);
+  });
+});
+
+describe('buildCreateProducerProfile', () => {
+  it('set 3: the group, its only type, the contact person and the filled extras', () => {
+    const body = buildCreateProducerProfile(
+      { ...VALID, about: '  We make ads.  ', socialRaw: { INSTAGRAM: '@studio' }, website: 'https://s.example' },
+      { mode: 'current', taxonomy: SEED },
+    );
+    expect(body).toEqual({
+      companyName: 'Studio Misr',
+      governorate: 'Cairo',
+      city: 'Nasr City',
+      website: 'https://s.example',
+      accountGroup: 'PRODUCTION_COMPANY',
+      accountTypeKey: 'MEDIA_PRODUCTION_HOUSE',
+      contactName: 'Mona Adel',
+      jobTitle: 'Head of casting',
+      about: 'We make ads.',
+      socialLinks: [{ platform: 'INSTAGRAM', url: 'https://instagram.com/studio' }],
+    });
+    expect(CreateProducerProfileInput.safeParse(body).success).toBe(true);
+  });
+
+  it('set 3: an independent professional sends no contact person', () => {
+    const body = buildCreateProducerProfile({ ...VALID, group: 'INDEPENDENT' }, { mode: 'current', taxonomy: SEED });
+    expect(body).not.toHaveProperty('contactName');
+    expect(body).not.toHaveProperty('jobTitle');
+    expect(body).not.toHaveProperty('companyType');
+    expect(body.accountTypeKey).toBe('PRODUCER');
+  });
+
+  it('set 2 server: companyType and none of the new fields (§5.4)', () => {
+    const body = buildCreateProducerProfile(
+      { ...VALID, group: 'BRAND', about: 'x', socialRaw: { INSTAGRAM: '@a' } },
+      { mode: 'legacy', taxonomy: SEED },
+    );
+    expect(body).toEqual({ companyName: 'Studio Misr', governorate: 'Cairo', city: 'Nasr City', companyType: 'brand' });
+    expect(CreateProducerProfileInput.safeParse(body).success).toBe(true);
   });
 });
 

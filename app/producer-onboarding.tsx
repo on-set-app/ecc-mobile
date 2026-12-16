@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,14 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import {
-  BottomBar,
-  Button,
-  FormMessage,
-  SCREEN_EDGES_ABOVE_BOTTOM_BAR,
-  Text,
-  useToast,
-} from '@/src/design/components';
+import { SCREEN_EDGES_ABOVE_BOTTOM_BAR, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { space } from '@/src/design/tokens';
@@ -33,22 +25,37 @@ import {
   type FieldErrorMap,
 } from '@/src/lib/form-errors';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
-import { createProducerProfile, getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
-  PRODUCER_ONBOARDING_STEPS,
+  accountTypeChoiceNeeded,
+  accountTypeMissing,
+  activeAccountTypes,
+  producerAccountGroupOrder,
+  resolveAccountTypeKey,
+} from '@/src/lib/producer-account-types';
+import { createProducerProfile, getOwnProducerProfile } from '@/src/lib/producer-client';
+import { PRODUCER_ERROR_CODES } from '@/src/lib/producer-error-codes';
+import {
   isProducerProfileExistsError,
+  nextProducerStep,
+  previousProducerStep,
   producerOnboardingEntryStep,
   producerOnboardingLanding,
+  producerWizardMode,
+  producerWizardSteps,
   type ProducerOnboardingChoice,
   type ProducerOnboardingStep,
+  type ProducerWizardMode,
 } from '@/src/lib/producer-onboarding-flow';
 import {
   PRODUCER_PROFILE_FIELDS,
+  asksContactPerson,
+  buildCreateProducerProfile,
   producerProfileIssues,
   type ProducerProfileField,
 } from '@/src/lib/producer-profile-form';
 import { producerEntityType } from '@/src/lib/producer-verification';
 import { signOutToWelcome } from '@/src/lib/sign-out';
+import { uploadProducerLogo } from '@/src/lib/upload-logo';
 import {
   INITIAL_PRODUCER_FORM,
   type PatchProducerForm,
@@ -57,10 +64,18 @@ import {
 import {
   GroupStep,
   ProfileStep,
+  TypeStep,
   VerificationStep,
 } from '@/src/screens/producer-onboarding/ProducerOnboardingSteps';
-import { CreateProducerProfileInput } from '@/src/shared/dto/producer';
-import type { ProducerEntityType } from '@/src/shared/enums';
+import { ResumeState, WizardActions } from '@/src/screens/producer-onboarding/WizardActions';
+import { CreateProducerProfileInput, PRODUCER_ABOUT_MAX } from '@/src/shared/dto/producer';
+import type { ProducerAccountGroup, ProducerEntityType } from '@/src/shared/enums';
+import {
+  ensureProducerAccountTypesChecked,
+  getProducerAccountTypes,
+  refreshProducerAccountTypes,
+  useProducerAccountTypes,
+} from '@/src/store/producer-account-types';
 import {
   clearProducerOnboarding,
   isProducerOnboardingPending,
@@ -69,15 +84,22 @@ import {
 import { markProfilePresent, useSession } from '@/src/store/session';
 
 // =============================================================================
-// Producer sign-up (round 4 set 2, PLAN decision 4): group → profile →
-// verification. The order and where the wizard ends are
-// src/lib/producer-onboarding-flow; the steps are
-// src/screens/producer-onboarding.
+// Producer sign-up (round 4 set 2, PLAN decision 4; set 3 contract §5.3):
+// group → type → profile → verification. The order, the set-2 fallback and
+// where the wizard ends are src/lib/producer-onboarding-flow; the request is
+// src/lib/producer-profile-form; the steps are src/screens/producer-onboarding.
+//
+// The type step shows only when the picked group has several types to choose
+// from; with one (today, every group) it is implied and skipped. Which form
+// this is — set 3, or set 2 for a server without the account-type list (404,
+// §5.4) — is settled when the group step is left: Continue waits for the
+// list's first answer if none has come yet.
 //
 // The profile is created when the profile step is finished, not at the end:
 // a verification can only be filed by an account that has a profile. So the
 // verification step has no Back — the answers behind it are saved, and are
-// edited from Edit profile. It ends on Create project either way.
+// edited from Edit profile. It ends on Create project either way. A logo
+// picked on the profile step is uploaded right after the profile exists.
 //
 // `entityType` is not sent: the server derives it from the group, and the
 // step reads it back from the profile it returns.
@@ -89,29 +111,45 @@ import { markProfilePresent, useSession } from '@/src/store/session';
 // verification step with the profile read from the server.
 // =============================================================================
 
-const STEPS = PRODUCER_ONBOARDING_STEPS;
-
 /** Where the create-profile schema's paths sit on the profile step. */
 const PROFILE_ISSUE_ALIASES: Readonly<Record<string, ProducerProfileField>> = {
   governorate: 'location',
   city: 'location',
 };
 
+/** The step bar's label per step. */
+const STEP_LABEL_KEYS: Readonly<Record<ProducerOnboardingStep, string>> = {
+  group: 'producerWizard.steps.group',
+  type: 'producerWizard.steps.type',
+  profile: 'producerWizard.steps.about',
+  verification: 'producerWizard.steps.verify',
+};
+
 export default function ProducerOnboardingScreen() {
   const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(lang);
   const router = useRouter();
 
   const session = useSession();
   const userId = session.status === 'signed-in' ? session.pair.user.id : null;
   const profilePresent = session.status === 'signed-in' && session.profileStatus === 'present';
 
+  const accountTypes = useProducerAccountTypes({ refreshIfStale: true });
+  const taxonomy = accountTypes.taxonomy;
+
   // Opens on the verification step when it was left unanswered (see above).
-  const [stepIdx, setStepIdx] = useState(() =>
-    STEPS.indexOf(producerOnboardingEntryStep({ profilePresent, pending: isProducerOnboardingPending() })),
+  const [step, setStep] = useState<ProducerOnboardingStep>(() =>
+    producerOnboardingEntryStep({ profilePresent, pending: isProducerOnboardingPending() }),
   );
+  // Settled when the group step is left; until then, what the list says now.
+  const [decidedMode, setDecidedMode] = useState<ProducerWizardMode | null>(null);
+  const mode = decidedMode ?? producerWizardMode(accountTypes.support);
   const [form, setForm] = useState<ProducerOnboardingForm>(INITIAL_PRODUCER_FORM);
   const [submitting, setSubmitting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  // The type picked was refused (archived meanwhile): said on the type step.
+  const [typeError, setTypeError] = useState<string | undefined>(undefined);
   // Set once the profile exists: what the verification step lists.
   const [entityType, setEntityType] = useState<ProducerEntityType | null>(null);
   // Resuming on the verification step: the profile could not be read.
@@ -120,32 +158,42 @@ export default function ProducerOnboardingScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const toast = useToast();
 
+  const typeChoice = form.group
+    ? accountTypeChoiceNeeded(taxonomy, form.group)
+    : producerAccountGroupOrder(taxonomy).some((g) => accountTypeChoiceNeeded(taxonomy, g));
+  const steps = producerWizardSteps({ mode, typeChoice });
+  const stepIdx = Math.max(0, steps.indexOf(step));
+  const contactPerson = asksContactPerson(mode, taxonomy, form.group);
+  const groupTypes = form.group ? activeAccountTypes(taxonomy, form.group) : [];
+
   // Round 4 (F): every problem on the profile step is said under its field —
   // checked when the field is left, all of them on Submit (A-14). The group
-  // step needs no message: Continue is disabled until a group is picked (a
-  // single choice).
+  // and type steps need no message: Continue is disabled until a choice is
+  // made (a single choice).
   const profileErrors = useMemo(() => {
-    const keys = producerProfileIssues(form);
+    const keys = producerProfileIssues(form, { contactPerson });
     const out: FieldErrorMap<ProducerProfileField> = {};
     for (const field of PRODUCER_PROFILE_FIELDS) {
       const key = keys[field];
-      if (key) out[field] = t(key);
+      if (key) out[field] = t(key, { max: PRODUCER_ABOUT_MAX });
     }
     return out;
-  }, [form, t]);
+  }, [form, contactPerson, t]);
   const formErrors = useFormErrors({
     order: PRODUCER_PROFILE_FIELDS,
     errors: profileErrors,
     values: {
       companyName: form.companyName,
+      contactName: form.contactName,
+      jobTitle: form.jobTitle,
       location: form.city,
       website: form.website,
       phone: form.phone,
+      about: form.about,
+      socialLinks: form.socialRaw,
     },
     scrollRef,
   });
-
-  const step: ProducerOnboardingStep = STEPS[stepIdx];
 
   /** Resumed on the verification step: read what the saved profile needs. */
   const loadEntityType = useCallback(() => {
@@ -164,6 +212,45 @@ export default function ProducerOnboardingScreen() {
 
   const patch: PatchProducerForm = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const selectGroup = (group: ProducerAccountGroup) => {
+    // A type belongs to its group: a pick from another group is dropped.
+    setForm((prev) => ({
+      ...prev,
+      group,
+      accountTypeKey: activeAccountTypes(taxonomy, group).some((x) => x.key === prev.accountTypeKey)
+        ? prev.accountTypeKey
+        : null,
+    }));
+  };
+
+  const selectType = (key: string) => {
+    setTypeError(undefined);
+    patch('accountTypeKey', key);
+  };
+
+  /** Leave the group step: settle set 3 or set 2 first (contract §5.4). */
+  const leaveGroupStep = async () => {
+    if (!form.group || checking) return;
+    setChecking(true);
+    try {
+      const snapshot = await ensureProducerAccountTypesChecked();
+      const nextMode = producerWizardMode(snapshot.support);
+      setDecidedMode(nextMode);
+      const nextSteps = producerWizardSteps({
+        mode: nextMode,
+        typeChoice: accountTypeChoiceNeeded(snapshot.taxonomy, form.group),
+      });
+      setStep(nextProducerStep(nextSteps, 'group'));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const goBack = () => {
+    const previous = previousProducerStep(steps, step);
+    if (previous) setStep(previous);
   };
 
   // Round 4 set 2: the account and its role exist before this wizard opens
@@ -185,18 +272,31 @@ export default function ProducerOnboardingScreen() {
     for (const route of landing.push) router.push(route as never);
   };
 
+  /** The type was refused: re-read the list and ask again where there is a choice. */
+  const onTypeRefused = async () => {
+    patch('accountTypeKey', null);
+    await refreshProducerAccountTypes();
+    const fresh = getProducerAccountTypes().taxonomy;
+    const message = t('producerWizard.errors.accountTypeInvalid');
+    if (form.group && accountTypeChoiceNeeded(fresh, form.group)) {
+      setTypeError(message);
+      setStep('type');
+    } else {
+      formErrors.setMessage(message);
+    }
+  };
+
   const createProfile = async () => {
     if (submitting) return;
     if (!formErrors.validate()) return;
+    if (mode === 'current' && form.group && accountTypeMissing(taxonomy, form.group, form.accountTypeKey)) {
+      setStep('type');
+      return;
+    }
 
-    const website = form.website.trim();
-    const parsed = CreateProducerProfileInput.safeParse({
-      companyName: form.companyName.trim(),
-      companyType: form.companyType!,
-      governorate: form.governorate!,
-      city: form.city!,
-      website: website.length > 0 ? website : undefined,
-    });
+    const parsed = CreateProducerProfileInput.safeParse(
+      buildCreateProducerProfile(form, { mode, taxonomy }),
+    );
     if (!parsed.success) {
       // The step's own checks cover the schema; anything left over is placed
       // under its field, or said once above the button.
@@ -237,8 +337,18 @@ export default function ProducerOnboardingScreen() {
       if (userId) markProducerOnboardingPending(userId);
       markProfilePresent();
       setEntityType(producerEntityType(profile));
-      setStepIdx(STEPS.indexOf('verification'));
+      setStep('verification');
+      // The profile is saved either way; a logo that fails is added later.
+      if (form.logoUri) {
+        uploadProducerLogo(form.logoUri).catch(() =>
+          toast.showError(t('producerWizard.errors.logoUpload')),
+        );
+      }
     } catch (err) {
+      if (err instanceof ApiError && err.code === PRODUCER_ERROR_CODES.AccountTypeInvalid) {
+        await onTypeRefused();
+        return;
+      }
       // A refusal about the answers goes under them; anything else (no
       // reply, a server failure) is a result, so it stays a toast.
       const mapped =
@@ -260,6 +370,13 @@ export default function ProducerOnboardingScreen() {
     }
   };
 
+  // The group step is called "Type" when no type step follows it (set 2).
+  const stepLabel = (item: ProducerOnboardingStep) =>
+    t(item === 'group' && !steps.includes('type') ? STEP_LABEL_KEYS.type : STEP_LABEL_KEYS[item]);
+  const typePicked = form.group
+    ? resolveAccountTypeKey(taxonomy, form.group, form.accountTypeKey) !== undefined
+    : false;
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView edges={SCREEN_EDGES_ABOVE_BOTTOM_BAR} style={{ flex: 1 }}>
@@ -268,19 +385,15 @@ export default function ProducerOnboardingScreen() {
           style={{ flex: 1 }}
         >
           {/* Wizard chrome: Sign out on the first step (nothing is behind
-              it), Back on the second, neither on the third (the profile is
-              saved); one labelled step bar. */}
+              it), Back on the type and profile steps, neither on
+              verification (the profile is saved); one labelled step bar. */}
           <FunnelHeader
             onSignOut={step === 'group' ? onSignOut : undefined}
-            onBack={step === 'profile' ? () => setStepIdx(STEPS.indexOf('group')) : undefined}
+            onBack={step === 'type' || step === 'profile' ? goBack : undefined}
             steps={{
               label: t('producerWizard.steps.label'),
               value: stepIdx,
-              items: [
-                t('producerWizard.steps.type'),
-                t('producerWizard.steps.about'),
-                t('producerWizard.steps.verify'),
-              ],
+              items: steps.map(stepLabel),
             }}
           />
 
@@ -294,74 +407,46 @@ export default function ProducerOnboardingScreen() {
               paddingBottom: space[6],
             }}
           >
-            {step === 'group' ? <GroupStep form={form} patch={patch} /> : null}
-            {step === 'profile' ? <ProfileStep form={form} patch={patch} formErrors={formErrors} /> : null}
+            {step === 'group' ? (
+              <GroupStep form={form} groups={producerAccountGroupOrder(taxonomy)} onSelect={selectGroup} />
+            ) : null}
+            {step === 'type' ? (
+              <TypeStep form={form} types={groupTypes} lang={lang} onSelect={selectType} error={typeError} />
+            ) : null}
+            {step === 'profile' ? (
+              <ProfileStep
+                form={form}
+                patch={patch}
+                formErrors={formErrors}
+                contactPerson={contactPerson}
+                extras={mode === 'current'}
+              />
+            ) : null}
             {step === 'verification' && entityType ? <VerificationStep entityType={entityType} /> : null}
             {resuming ? (
-              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[4] }}>
-                {resumeFailed ? (
-                  <>
-                    <Text variant="callout" tone="secondary" align="center">
-                      {t('common.errorGeneric')}
-                    </Text>
-                    <Button
-                      label={t('common.retry')}
-                      variant="secondary"
-                      size="md"
-                      onPress={() => {
-                        setResumeFailed(false);
-                        loadEntityType();
-                      }}
-                    />
-                  </>
-                ) : (
-                  <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
-                )}
-              </View>
+              <ResumeState
+                failed={resumeFailed}
+                onRetry={() => {
+                  setResumeFailed(false);
+                  loadEntityType();
+                }}
+              />
             ) : null}
           </ScrollView>
 
-          <BottomBar style={{ gap: space[2] }}>
-            {step === 'profile' ? <FormMessage ref={formErrors.messageRef()} message={formErrors.message} /> : null}
-            {step === 'group' ? (
-              <Button
-                label={t('common.continue')}
-                variant="primary"
-                size="lg"
-                fullWidth
-                disabled={!form.companyType}
-                onPress={() => setStepIdx(STEPS.indexOf('profile'))}
-              />
-            ) : null}
-            {step === 'profile' ? (
-              <Button
-                label={t('producerWizard.profile.submit')}
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={submitting}
-                onPress={() => void createProfile()}
-              />
-            ) : null}
-            {step === 'verification' && entityType ? (
-              <>
-                <Button
-                  label={t('producerWizard.verification.start')}
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  onPress={() => finish('start')}
-                />
-                <Button
-                  label={t('producerWizard.verification.later')}
-                  variant="ghost"
-                  size="lg"
-                  fullWidth
-                  onPress={() => finish('later')}
-                />
-              </>
-            ) : null}
-          </BottomBar>
+          <WizardActions
+            step={step}
+            formErrors={formErrors}
+            canLeaveGroup={Boolean(form.group)}
+            checking={checking}
+            typePicked={typePicked}
+            submitting={submitting}
+            verificationReady={Boolean(entityType)}
+            onLeaveGroup={() => void leaveGroupStep()}
+            onLeaveType={() => setStep('profile')}
+            onSubmitProfile={() => void createProfile()}
+            onFinish={finish}
+          />
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>

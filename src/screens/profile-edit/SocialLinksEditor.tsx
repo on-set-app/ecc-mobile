@@ -38,15 +38,20 @@ const PLACEHOLDER_BY_PLATFORM: Readonly<Record<SocialPlatform, string>> = {
   FACEBOOK: 'username',
   X: '@username',
   IMDB: 'https://imdb.com/name/…',
+  LINKEDIN: 'https://linkedin.com/…',
   WEBSITE: 'https://…',
 };
 
 interface Props {
   readonly value: SocialRawMap;
   readonly onChange: (next: SocialRawMap) => void;
+  /** The rows offered (round 4 set 3: producers have no WEBSITE row). All by default. */
+  readonly platforms?: readonly SocialPlatform[];
+  /** The line above the rows; talent's "hidden until booking" note by default. */
+  readonly note?: string;
 }
 
-export function SocialLinksEditor({ value, onChange }: Props) {
+export function SocialLinksEditor({ value, onChange, platforms = SocialPlatformValues, note }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
 
@@ -55,10 +60,10 @@ export function SocialLinksEditor({ value, onChange }: Props) {
       {/* Same rule as contact details in the bio (QA 2026-11-02): producers
           only see these once a booking is accepted. */}
       <Text variant="footnote" tone="secondary">
-        {t('profile.social.hiddenUntilBooking')}
+        {note ?? t('profile.social.hiddenUntilBooking')}
       </Text>
-      {SocialPlatformValues.map((platform) => {
-        const raw = value[platform];
+      {platforms.map((platform) => {
+        const raw = value[platform] ?? '';
         const invalid =
           raw.trim().length > 0 && normalizeSocialInput(platform, raw) === null;
         return (

@@ -549,6 +549,10 @@
           "teamSeats": "Seats for your team"
         }
       },
+      "accountType": "Account type",
+      "contactPerson": "Contact person",
+      "groupLockedVerified": "Your account is verified, so its group can't change here. Contact support if it needs to.",
+      "groupChangeNote": "This group is verified with different documents, so you'll be asked for those.",
       "groupLocked": {
         "COMPANY": "A company account can't become an independent professional account here, because the verification documents are different.",
         "INDIVIDUAL": "An independent professional account can't become a company account here, because the verification documents are different."
@@ -636,6 +640,7 @@
         "FACEBOOK": "Facebook",
         "X": "X",
         "IMDB": "IMDb",
+        "LINKEDIN": "LinkedIn",
         "WEBSITE": "Website"
       },
       "hiddenUntilBooking": "Producers see your social links and contact details only after they've booked you and you accepted."
@@ -840,9 +845,32 @@
   "producerWizard": {
     "steps": {
       "label": "Profile steps",
+      "group": "Group",
       "type": "Type",
       "about": "About you",
       "verify": "Verification"
+    },
+    "accountType": {
+      "title": "What describes you best?",
+      "subtitle": "Choose the type that fits your work."
+    },
+    "contact": {
+      "name": "Contact person",
+      "namePlaceholder": "e.g. Mona Adel",
+      "jobTitle": "Job title",
+      "jobTitlePlaceholder": "e.g. Casting director",
+      "helper": "Only you and the ON-SET team see the contact person. Talent don't."
+    },
+    "extras": {
+      "title": "More about you (optional)"
+    },
+    "about": {
+      "label": "About",
+      "placeholder": "What you produce, and the kind of talent you usually cast."
+    },
+    "social": {
+      "label": "Social links",
+      "note": "Talent see these on your profile."
     },
     "role": {
       "title": "How do you cast?",
@@ -885,11 +913,18 @@
       "companyName": "Name must be at least 2 characters.",
       "location": "Select a governorate and city.",
       "website": "Enter a valid URL (include https://).",
-      "submit": "Couldn't create your profile. Try again."
+      "submit": "Couldn't create your profile. Try again.",
+      "contactName": "Enter the contact person's name (2 to 80 characters).",
+      "jobTitle": "Enter their job title (2 to 80 characters).",
+      "about": "Keep it to {{max}} characters.",
+      "socialLinks": "Fix the links marked above.",
+      "accountType": "Choose an account type.",
+      "accountTypeInvalid": "That account type isn't available any more. Choose another one.",
+      "logoUpload": "Your profile is saved, but the logo didn't upload. Add it from Edit profile."
     },
     "profile": {
       "title": "Tell us about you",
-      "subtitle": "Your name, where you are based, and an optional link.",
+      "subtitle": "Who you are, how to reach you, and where you're based.",
       "location": "Location",
       "submit": "Create my profile"
     },
