@@ -482,7 +482,7 @@ round 3 still isn't on TestFlight. Options:
     - Sign-up: group → type → profile, with contact person and job title (never shown to talent),
       about, social links and a deferred logo.
     - LinkedIn is on (backend confirmed it); verified producers can't change their group.
-  - #39 (open): skills with 4 level scales; `levelScales` labels; the cache key moves to v2 so a list
+  - #39 (64ce7c4): skills with 4 level scales; `levelScales` labels; the cache key moves to v2 so a list
     cached by an older build is fetched again.
   Built-in producer-type and skill lists are placeholders until Mario sends the real lists.
   Waiting on the backend: #22 project types. Not run: device or simulator. No TestFlight build, no deploy.
