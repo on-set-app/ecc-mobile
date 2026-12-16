@@ -97,12 +97,16 @@ Every animated icon goes through one primitive, `AnimatedIcon`
 3. Pick the trigger:
    - **Tile select:** `const select = useSelectIconTrigger(selected)`; call `select.arm()` in the
      press handler (and in any accessibility "activate" action) before the selection changes, and
-     pass `trigger={select.trigger}`. The icon plays once when `selected` next turns on after a
-     press; restored picks, refreshes and presses that select nothing stay silent.
+     pass `trigger={select.trigger}`. The parent must apply the selection in that same handler
+     (optimistically, if it then calls the server). The icon plays once if the render after the
+     press shows `selected` on. The arm is one-shot, so restored picks, refreshes, and a later
+     selection after a press that selected nothing (a list at its cap, a failed save) stay silent.
    - **Success on an icon that stays on screen:** a pure function that maps the state to the
      trigger, `null` for states that are not a success (e.g. `verificationSuccessTrigger`).
    - **Empty state / success art:** `effect={IconEffects.Appear}` and `playOnMount`, set only when
-     the art is news (e.g. `bookingAcceptedWhileOpen`).
+     the art is news (e.g. `bookingAcceptedWhileOpen`). If the host can hide the art and show it
+     again (big text, rotation), spread `useFirstEntrance(entrance)` onto `AnimatedIcon` instead,
+     so the entrance plays only the first time; a host higher up latches through `onShown`.
 4. Wrap the glyph so the wrapper hugs it (`alignSelf: 'flex-start'` in a stretched column), or
    the scale will pull it toward the middle of its row.
 5. Put any new decision in a pure, tested function (`src/lib`, `src/design`), never inline.

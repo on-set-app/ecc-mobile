@@ -105,13 +105,28 @@ export function iconTriggerMotion(
 }
 
 /**
- * The next state of a selectable tile's trigger. A tile's icon plays only for
- * a selection the person just made with a press: the press "arms" the tile,
- * and the next off → on change of `selected` bumps the trigger. A selection
- * that arrives any other way (picks restored from storage after mount, a
- * server refresh) finds the tile unarmed and stays silent, and a press that
- * selects nothing (a navigation button, a capped list) leaves the trigger as
- * it is. Any change of `selected` disarms.
+ * Whether an entrance should play when its art mounts. Art that can unmount
+ * and remount while its state stays on screen (hidden at big text sizes or
+ * in a short landscape window, then shown again on rotate; an error view in
+ * between) plays its entrance only the first time it is shown.
+ */
+export function entrancePlaysOnMount(input: { entrance: boolean; shownBefore: boolean }): boolean {
+  return input.entrance && !input.shownBefore;
+}
+
+/**
+ * The next state of a selectable tile's trigger, evaluated on every render.
+ * A tile's icon plays only for a selection the person just made with a
+ * press: the press "arms" the tile, and if the render that follows the press
+ * shows `selected` turned on, the trigger bumps. The arm is one-shot: that
+ * same render disarms whatever happened, so a press that selects nothing (a
+ * navigation button, a list at its cap, a save that failed) cannot leave the
+ * tile armed for a later restore or server refresh. A selection that arrives
+ * any other way finds the tile unarmed and stays silent.
+ *
+ * So the parent must apply the selection in the press handler itself (the
+ * same batch), optimistically if it then talks to the server — every tile
+ * using this does.
  */
 export function nextSelectTrigger(input: {
   trigger: number;
@@ -119,7 +134,7 @@ export function nextSelectTrigger(input: {
   wasSelected: boolean;
   isSelected: boolean;
 }): { trigger: number; armed: boolean } {
-  if (input.wasSelected === input.isSelected) return { trigger: input.trigger, armed: input.armed };
+  if (input.wasSelected === input.isSelected) return { trigger: input.trigger, armed: false };
   const plays = input.armed && input.isSelected;
   return { trigger: plays ? input.trigger + 1 : input.trigger, armed: false };
 }

@@ -4,7 +4,7 @@ import { SvgXml } from 'react-native-svg';
 
 import { IconEffects } from '@/src/lib/icon-motion';
 
-import { AnimatedIcon } from '../components/AnimatedIcon';
+import { AnimatedIcon, useFirstEntrance } from '../components/AnimatedIcon';
 import { useTheme } from '../theme';
 import { pageArtwork } from './page-artwork.generated';
 import {
@@ -58,6 +58,8 @@ export function PageIllustration({
 }: Props) {
   const { scheme } = useTheme();
   const dimension = usePageIllustrationSize(size);
+  // Hiding the art (null size) and showing it again on rotate must not replay.
+  const firstEntrance = useFirstEntrance(entrance);
   if (dimension === null) return null;
   const art = <SvgXml xml={pageArtwork[kind][scheme]} width={dimension} height={dimension} />;
 
@@ -71,7 +73,7 @@ export function PageIllustration({
       style={{ width: dimension, height: dimension, alignSelf: ALIGN_SELF[align], flexShrink: 0 }}
     >
       {entrance ? (
-        <AnimatedIcon effect={IconEffects.Appear} playOnMount>
+        <AnimatedIcon effect={IconEffects.Appear} {...firstEntrance}>
           {art}
         </AnimatedIcon>
       ) : (

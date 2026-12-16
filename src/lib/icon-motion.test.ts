@@ -7,6 +7,7 @@ import {
   iconSelectMotion,
   iconTriggerMotion,
   IconMotions,
+  entrancePlaysOnMount,
   isTabSelected,
   nextSelectTrigger,
   type IconEffect,
@@ -279,9 +280,9 @@ describe('nextSelectTrigger', () => {
     );
   });
 
-  it('keeps the arm while nothing changes (a press that selects nothing yet, a re-render)', () => {
+  it('drops the arm on the render after a press that selected nothing (one-shot per press)', () => {
     expect(nextSelectTrigger({ trigger: 2, armed: true, wasSelected: false, isSelected: false })).toEqual(
-      { trigger: 2, armed: true },
+      { trigger: 2, armed: false },
     );
     expect(nextSelectTrigger({ trigger: 2, armed: false, wasSelected: true, isSelected: true })).toEqual(
       { trigger: 2, armed: false },
@@ -345,6 +346,17 @@ describe('a selectable tile over a session', () => {
   it('plays nothing under Reduce Motion', () => {
     expect(play('ios', false, [{ press: true, selected: true }], true)).toEqual([IconMotions.None]);
   });
+
+  it('press, no selection, then selected by restore → still', () => {
+    // A press at the cap (or a failed save) selects nothing; a later restore
+    // or server refresh that selects the tile must not bounce it.
+    expect(
+      play('android', false, [
+        { press: true, selected: false },
+        { press: false, selected: true },
+      ]),
+    ).toEqual([IconMotions.None, IconMotions.None]);
+  });
 });
 
 describe('ICON_APPEAR_MOTION', () => {
@@ -369,5 +381,19 @@ describe('effect × glyph coverage', () => {
         }
       }
     }
+  });
+});
+
+describe('entrancePlaysOnMount', () => {
+  it('plays the first time the art is shown', () => {
+    expect(entrancePlaysOnMount({ entrance: true, shownBefore: false })).toBe(true);
+  });
+
+  it('does not replay when the art remounts (rotate, text size, error view and back)', () => {
+    expect(entrancePlaysOnMount({ entrance: true, shownBefore: true })).toBe(false);
+  });
+
+  it('never plays when the case has no entrance', () => {
+    expect(entrancePlaysOnMount({ entrance: false, shownBefore: false })).toBe(false);
   });
 });

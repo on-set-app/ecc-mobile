@@ -25,3 +25,15 @@ describe('bookingAcceptedWhileOpen', () => {
     expect(bookingAcceptedWhileOpen({ firstSeen: 'ISSUED', current: 'ISSUED' })).toBe(false);
   });
 });
+
+describe('booked art over a page visit', () => {
+  it('plays once per accept: after it is shown the page has seen ACCEPTED, so a remount (error, reload) is still', () => {
+    let firstSeen: 'ISSUED' | 'ACCEPTED' = 'ISSUED';
+    // The talent accepts while the page is open: the art enters.
+    expect(bookingAcceptedWhileOpen({ firstSeen, current: 'ACCEPTED' })).toBe(true);
+    // The art reports it was shown; the page latches.
+    firstSeen = 'ACCEPTED';
+    // An error view replaces the page, then a reload brings the art back.
+    expect(bookingAcceptedWhileOpen({ firstSeen, current: 'ACCEPTED' })).toBe(false);
+  });
+});

@@ -15,6 +15,7 @@ import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import {
   ICON_APPEAR_MOTION,
   ICON_SELECT_MOTION,
+  entrancePlaysOnMount,
   IconEffects,
   IconGlyphs,
   iconMountMotion,
@@ -60,6 +61,12 @@ type AnimatedIconProps = {
   effect?: IconEffect;
   /** Play on first mount too (empty states, success art). Off by default. */
   playOnMount?: boolean;
+  /**
+   * Called once mounted. A parent that can unmount and remount the icon
+   * (art hidden at big text sizes, an error view) latches with it so the
+   * entrance plays only the first time.
+   */
+  onShown?: () => void;
   style?: StyleProp<ViewStyle>;
 } & ({ symbol: SymbolGlyph; children?: never } | { symbol?: never; children: ReactNode });
 
@@ -67,6 +74,7 @@ export function AnimatedIcon({
   trigger,
   effect = IconEffects.Bounce,
   playOnMount = false,
+  onShown,
   style,
   symbol,
   children,
@@ -91,7 +99,16 @@ export function AnimatedIcon({
   if (!Object.is(previous, trigger)) {
     setPrevious(trigger);
     const kind = iconTriggerMotion({ ...context, previous, current: trigger });
-    if (kind !== IconMotions.None) setPlayed((current) => ({ kind, plays: current.plays + 1 }));
+    // A change that plays nothing (the trigger turning off) still detaches an
+    // attached SF Symbol effect, keeping the count: otherwise a quick off →
+    // on would hand expo-symbols the same spec, no prop change, no bounce.
+    setPlayed((current) =>
+      kind === IconMotions.None
+        ? current.kind === IconMotions.None
+          ? current
+          : { ...current, kind: IconMotions.None }
+        : { kind, plays: current.plays + 1 },
+    );
   }
 
   // An entrance that plays on mount starts hidden in the very first frame, so
@@ -139,6 +156,10 @@ export function AnimatedIcon({
     return undefined;
   }, [played, scale, opacity]);
 
+  useEffect(() => {
+    onShown?.();
+  }, [onShown]);
+
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.get(),
     transform: [{ scale: scale.get() }],
@@ -162,17 +183,39 @@ export function AnimatedIcon({
 
 /**
  * The trigger for a selectable tile's icon. Call `arm()` in the tile's press
- * handler; the icon then plays once when `selected` next turns on. A
- * selection nobody pressed for (picks restored after mount, a server
- * refresh) and a press that selects nothing stay silent (nextSelectTrigger).
+ * handler, before the parent applies the selection in that same handler; the
+ * icon plays once if the render after the press shows `selected` turned on.
+ * The arm is one-shot, so a selection nobody pressed for (picks restored
+ * after mount, a server refresh) and a press that selects nothing stay
+ * silent (nextSelectTrigger).
  */
 export function useSelectIconTrigger(selected: boolean): { trigger: number; arm: () => void } {
   const [state, setState] = useState({ trigger: 0, armed: false, wasSelected: selected });
-  if (state.wasSelected !== selected) {
+  // Also on the render after a press that changed nothing: that disarms.
+  if (state.wasSelected !== selected || state.armed) {
     setState({ ...nextSelectTrigger({ ...state, isSelected: selected }), wasSelected: selected });
   }
   const arm = useCallback(() => {
     setState((current) => (current.armed ? current : { ...current, armed: true }));
   }, []);
   return { trigger: state.trigger, arm };
+}
+
+/**
+ * For art whose AnimatedIcon can unmount and remount while the host stays
+ * mounted (StateIllustration, PageIllustration hide the art at big text
+ * sizes and in short windows): the entrance plays only the first time the
+ * art is shown. Spread the result onto AnimatedIcon. `onShown` is also
+ * passed on, for a host that must latch higher up.
+ */
+export function useFirstEntrance(
+  entrance: boolean,
+  onShown?: () => void,
+): { playOnMount: boolean; onShown: () => void } {
+  const [shownBefore, setShownBefore] = useState(false);
+  const markShown = useCallback(() => {
+    setShownBefore(true);
+    onShown?.();
+  }, [onShown]);
+  return { playOnMount: entrancePlaysOnMount({ entrance, shownBefore }), onShown: markShown };
 }

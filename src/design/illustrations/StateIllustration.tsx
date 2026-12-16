@@ -3,7 +3,7 @@ import { SvgXml } from 'react-native-svg';
 
 import { IconEffects } from '@/src/lib/icon-motion';
 
-import { AnimatedIcon } from '../components/AnimatedIcon';
+import { AnimatedIcon, useFirstEntrance } from '../components/AnimatedIcon';
 import { useTheme } from '../theme';
 import { stateArtwork } from './state-artwork.generated';
 
@@ -20,6 +20,8 @@ interface Props {
    * Reduce Motion always shows it at once.
    */
   entrance?: boolean;
+  /** Called once the art has been shown (a host that remounts this latches with it). */
+  onShown?: () => void;
 }
 
 /**
@@ -28,9 +30,11 @@ interface Props {
  * Still frames; the only motion is one entrance as the state appears (none
  * under Reduce Motion), never a loop.
  */
-export function StateIllustration({ kind, size = 144, entrance = true }: Props) {
+export function StateIllustration({ kind, size = 144, entrance = true, onShown }: Props) {
   const { scheme } = useTheme();
   const { width, height, fontScale } = useWindowDimensions();
+  // Hiding the art (below) and showing it again on rotate must not replay.
+  const firstEntrance = useFirstEntrance(entrance, onShown);
 
   // Spend available space on the existing copy/actions at accessibility sizes
   // and in landscape. Returning null also removes the parent's flex gap.
@@ -46,7 +50,7 @@ export function StateIllustration({ kind, size = 144, entrance = true }: Props) 
       pointerEvents="none"
       style={{ width: dimension, height: dimension, alignSelf: 'center', flexShrink: 0 }}
     >
-      <AnimatedIcon effect={IconEffects.Appear} playOnMount={entrance}>
+      <AnimatedIcon effect={IconEffects.Appear} {...firstEntrance}>
         <SvgXml xml={stateArtwork[kind][scheme]} width={dimension} height={dimension} />
       </AnimatedIcon>
     </View>
