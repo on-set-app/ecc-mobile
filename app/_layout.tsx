@@ -324,6 +324,8 @@ function RootStack() {
         options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
       />
       <Stack.Screen name="roles/[id]" options={{ animation: forwardAnimation }} />
+      {/* The talent's project page (round 4, "Project page B"). */}
+      <Stack.Screen name="roles/project/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen
         name="projects/[id]/role-builder"
         options={{ presentation: 'modal', animation: 'slide_from_bottom' }}

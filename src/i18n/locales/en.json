@@ -1109,9 +1109,6 @@
       "editDetails": "Edit details",
       "editSchedule": "Edit dates & location",
       "editRoles": "Edit roles",
-      "addCover": "Add a cover",
-      "replaceCover": "Replace cover",
-      "removeCover": "Remove cover",
       "continue": "Continue",
       "casting": "Casting"
     },
@@ -1131,6 +1128,20 @@
       "body": "Your casting call is in review. It's usually reviewed within a few hours — we'll notify you as soon as it's live.",
       "home": "Back to projects",
       "viewProject": "View project"
+    },
+    "today": {
+      "newApplicants": "New applicants",
+      "newApplicantsA11y_one": "{{count}} new applicant",
+      "newApplicantsA11y_other": "{{count}} new applicants",
+      "tapesToReview": "Tapes to review",
+      "tapesA11y_one": "{{count}} tape to review",
+      "tapesA11y_other": "{{count}} tapes to review",
+      "offersPending": "Offers pending",
+      "offersPendingSub": "Waiting on talent to answer",
+      "offersA11y_one": "{{count}} offer waiting on talent",
+      "offersA11y_other": "{{count}} offers waiting on talent",
+      "yourProjects": "Your projects",
+      "latestFacesA11y": "Photos show the latest applicants"
     },
     "types": {
       "FILM": "Film",
@@ -1400,15 +1411,7 @@
       "headcountInline_other": "{{count}} people"
     },
     "cover": {
-      "label": "Cover image",
-      "empty": "No cover yet",
-      "add": "Add a cover",
-      "replace": "Replace cover",
-      "remove": "Remove",
-      "lockedHint": "The cover can't change while the call is in review or closed.",
-      "uploadFailed": "Couldn't upload that image. Try again.",
-      "removeFailed": "Couldn't remove the cover. Try again.",
-      "liveConfirmBody": "Changing or removing the cover sends the call back to review. The whole call is hidden from talent until a moderator approves it again — usually within a few hours."
+      "uploadFailed": "Couldn't upload that image. Try again."
     },
     "detail": {
       "rejectedLabel": "Action needed",
@@ -1476,8 +1479,6 @@
         "deadlineAfterShoot": "The application deadline is after the first shoot day. Change it before submitting.",
         "missingLocation": "Pick the shoot's governorate and city before submitting."
       },
-      "noCover": "No cover image.",
-      "coverHelper": "Optional. Talent see it at the top of your casting call.",
       "noDeadline": "No deadline yet",
       "deadlineFixHint": "Opens Dates & location to set the application deadline.",
       "noAddress": "Not set yet",
@@ -2124,8 +2125,10 @@
   "discover": {
     "title": "Talent",
     "orderNote": "Recently active first",
-    "ratedBy": "rated {{value}} by {{count}}",
-    "headshotA11y": "Headshot of {{name}}",
+    "card": {
+      "reel": "Reel",
+      "reelWithDurationA11y": "Reel, {{duration}}"
+    },
     "subtitle": "Browse talents on ON-SET.",
     "empty": {
       "noResults": "No talents match these filters.",
@@ -2410,12 +2413,21 @@
       "calendarFree": "Free",
       "addressNote": "The street address is shared only after you accept a booking.",
       "withdraw": "Withdraw",
+      "closedTitle": "Applications have closed",
+      "closedBody": "The apply-by date for this role has passed.",
       "rating_one": "Rated {{rating}} by {{count}}",
       "rating_other": "Rated {{rating}} by {{count}}",
       "paidOnTime": "{{pct}}% paid on time",
       "paidOnTimeNote": "Paid on time is reported by talent who worked with them, not checked by ON-SET.",
       "verifiedProducer": "Verified by ON-SET",
       "notVerified": "Not verified yet"
+    },
+    "project": {
+      "rolesTitle": "Roles ({{count}})",
+      "rolesTitleNoCount": "Roles",
+      "applyA11y": "Apply for {{role}}",
+      "footnote": "Free to apply. The street address is shared only after you accept a booking.",
+      "openA11y": "View the project {{title}}"
     },
     "apply": {
       "noteLabel": "Note, optional",
@@ -3039,7 +3051,16 @@
       "title_other": "{{count}} offers are waiting for your answer",
       "cta": "Review offer",
       "openHint": "Opens the offer so you can accept or decline it",
-      "fallbackTitle": "Booking offer"
+      "fallbackTitle": "Booking offer",
+      "othersTitle": "Other offers"
+    },
+    "tapeDue": {
+      "label": "Tape due"
+    },
+    "roles": {
+      "title": "Roles for you",
+      "seeAll": "See all",
+      "seeAllA11y": "See all roles"
     }
   },
   "schedule": {

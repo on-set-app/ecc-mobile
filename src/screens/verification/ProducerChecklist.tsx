@@ -78,7 +78,7 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
       <WithPageIllustration kind="production-papers">
         <Stack gap={2}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <VerificationStateIcon state={state} />
+            <VerificationStateIcon state={state} playOnSuccess />
             <Text variant="title3" accessibilityRole="header" style={{ flexShrink: 1 }}>
               {headline}
             </Text>
@@ -170,7 +170,7 @@ function ItemRow({
     <ListRow
       title={title}
       subtitle={lines.join('\n')}
-      leading={<VerificationStateIcon state={item.state} />}
+      leading={<VerificationStateIcon state={item.state} playOnSuccess />}
       value={actionLabel}
       onPress={item.action || resumable ? () => onAction(item) : undefined}
       accessibilityLabel={[title, ...lines, actionLabel].filter(Boolean).join(', ')}

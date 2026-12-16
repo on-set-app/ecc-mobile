@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { Chip, SearchField, Text, useToast } from '@/src/design/components';
+import { AnimatedIcon, Chip, SearchField, Text, useSelectIconTrigger, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
 import { normalizeSkillPicks, rememberUnlistedPicks } from '@/src/lib/skill-picks';
@@ -422,12 +422,17 @@ function SkillRow({
   onWarnPress: () => void;
 }) {
   const theme = useTheme(lang);
+  // The box springs once when a press picks the skill (motion guideline).
+  const selectMotion = useSelectIconTrigger(picked);
 
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
         <Pressable
-          onPress={onToggle}
+          onPress={() => {
+            selectMotion.arm();
+            onToggle();
+          }}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: picked }}
           aria-checked={picked}
@@ -441,7 +446,8 @@ function SkillRow({
             paddingVertical: context ? space[1] : 0,
           }}
         >
-          <View
+          <AnimatedIcon
+            trigger={selectMotion.trigger}
             style={{
               width: CHECKBOX_SIZE,
               height: CHECKBOX_SIZE,
@@ -464,7 +470,7 @@ function SkillRow({
                 />
               </Svg>
             ) : null}
-          </View>
+          </AnimatedIcon>
           <View style={{ flex: 1 }}>
             <Text variant="callout">{label}</Text>
             {context ? (

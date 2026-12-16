@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Text } from '@/src/design/components';
+import { AnimatedIcon, Text, useSelectIconTrigger } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 
@@ -13,6 +13,9 @@ import { radius, space } from '@/src/design/tokens';
 // Ink does the selecting, and never colour alone: a selected card takes a
 // 2 pt ink outline AND its radio fills with an ink check; the state is also
 // in the accessibility state.
+//
+// The glyph springs once when a press selects the card (never on mount, a
+// re-render or deselect; docs/design/motion-guideline.md).
 // =============================================================================
 
 const CARD_MIN_HEIGHT = 76;
@@ -32,9 +35,13 @@ interface Props {
 
 export function AccountTypeCard({ kind, title, sub, selected, onPress }: Props) {
   const theme = useTheme();
+  const selectMotion = useSelectIconTrigger(selected);
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        selectMotion.arm();
+        onPress();
+      }}
       accessibilityRole="radio"
       accessibilityLabel={`${title}, ${sub}`}
       accessibilityState={{ checked: selected, selected }}
@@ -52,7 +59,8 @@ export function AccountTypeCard({ kind, title, sub, selected, onPress }: Props) 
         backgroundColor: pressed ? theme.pressedFill : theme.surface,
       })}
     >
-      <View
+      <AnimatedIcon
+        trigger={selectMotion.trigger}
         style={{
           width: GLYPH_SIZE,
           height: GLYPH_SIZE,
@@ -67,7 +75,7 @@ export function AccountTypeCard({ kind, title, sub, selected, onPress }: Props) 
         ) : (
           <FilmGlyph color={theme.text.primary} />
         )}
-      </View>
+      </AnimatedIcon>
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="headline">{title}</Text>
         <Text variant="subhead" tone="secondary">

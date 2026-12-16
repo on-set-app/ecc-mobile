@@ -18,6 +18,14 @@
 // Every pair a usage note promises is checked by scripts/check-contrast.ts.
 // =============================================================================
 
+// Values that other tokens alias. Declared once so an alias follows a change
+// to its source (the project-type groups below reuse chip, text.primary,
+// info and infoSoft rather than copying their hexes).
+const CHIP = { light: '#EEEDEA', dark: '#232326' } as const;
+const TEXT_PRIMARY = { light: '#121212', dark: '#F2F1EE' } as const;
+const INFO = { light: '#2357B8', dark: '#86B2F4' } as const;
+const INFO_SOFT = { light: '#E7EEFB', dark: '#16243C' } as const;
+
 export const color = {
   // ==========================================================================
   // Grounds
@@ -27,7 +35,7 @@ export const color = {
   /** Cards, inputs, sheets and list groups, set on `bg`. */
   surface: { light: '#FFFFFF', dark: '#18181A' },
   /** Third neutral: segment tracks, chips at rest, icon tiles, disabled buttons, skeletons. */
-  chip: { light: '#EEEDEA', dark: '#232326' },
+  chip: CHIP,
   /** Pressed state of full-width rows on `surface`. */
   pressedFill: { light: '#ECEBE7', dark: '#26262A' },
   /** Selected thumb of a segmented control on its chip track (iOS lifts it lighter in dark). */
@@ -37,7 +45,7 @@ export const color = {
   // Text
   // ==========================================================================
   text: {
-    primary: { light: '#121212', dark: '#F2F1EE' },
+    primary: TEXT_PRIMARY,
     secondary: { light: '#5A5650', dark: '#A9A6A0' },
     tertiary: { light: '#66625B', dark: '#8F8C86' },
   },
@@ -82,14 +90,39 @@ export const color = {
    * The only blue: links inside running text. Not a status colour (DESIGN.md
    * noise budget allows three status tones: neutral, accent text, green).
    */
-  info: { light: '#2357B8', dark: '#86B2F4' },
-  infoSoft: { light: '#E7EEFB', dark: '#16243C' },
+  info: INFO,
+  infoSoft: INFO_SOFT,
   /** The verified tick beside a name. Green means checked by ON-SET. */
   verified: { light: '#0D6E4B', dark: '#34C38A' },
   /** @deprecated v2 removed the minor flag colour; kept as warning ink for old call sites. */
   minor: { light: '#7A4900', dark: '#E9B35B' },
   /** @deprecated v1 seasonal highlight; rides accent text in v2. */
   seasonHighlight: { light: '#8A5600', dark: '#F0B23E' },
+
+  // ==========================================================================
+  // Project types (round 4). Roles and projects carry no photo or video, so a
+  // project shows its type group as a muted tint with the icon in a darker
+  // tone of the same hue (ProjectTypeTile). Four groups cover the eight
+  // project types (src/design/project-type.ts). Mirrors the design system's
+  // `type-drama-*`, `type-advertising-*`, `type-online-*` and
+  // `type-music-live-*` (`-tint` / `-icon`). Drama and Advertising alias
+  // existing tokens; teal and plum exist only here. The design system also
+  // defines high-contrast values for teal and plum; the app has no
+  // high-contrast theme, so only light and dark are mirrored. Amber stays
+  // for actions only. The type's name is always shown or spoken with it.
+  // ==========================================================================
+  projectType: {
+    drama: { tint: CHIP, icon: TEXT_PRIMARY },
+    advertising: { tint: INFO_SOFT, icon: INFO },
+    online: {
+      tint: { light: '#E3F1F3', dark: '#10292D' },
+      icon: { light: '#1E6670', dark: '#6CC4CF' },
+    },
+    musicLive: {
+      tint: { light: '#F3EAF2', dark: '#2E1A2C' },
+      icon: { light: '#7A3B72', dark: '#D69CCB' },
+    },
+  },
 
   // Booking lifecycle (calendar dots and timeline marks).
   booking: {

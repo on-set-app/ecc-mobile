@@ -1143,9 +1143,6 @@
       "editDetails": "عدّل التفاصيل",
       "editSchedule": "عدّل المواعيد واللوكيشن",
       "editRoles": "عدّل الأدوار",
-      "addCover": "ضيف غلاف",
-      "replaceCover": "غيّر الغلاف",
-      "removeCover": "شيل الغلاف",
       "continue": "كمّل",
       "casting": "الكاستينج"
     },
@@ -1165,6 +1162,32 @@
       "body": "إعلانك في المراجعة دلوقتي. غالبًا بنراجعه خلال كام ساعة — وهنبعتلك إشعار أول ما ينزل.",
       "home": "ارجع للمشاريع",
       "viewProject": "شوف المشروع"
+    },
+    "today": {
+      "newApplicants": "متقدمين جداد",
+      "newApplicantsA11y_zero": "مفيش متقدمين جداد",
+      "newApplicantsA11y_one": "متقدم جديد واحد",
+      "newApplicantsA11y_two": "متقدمين جداد اتنين",
+      "newApplicantsA11y_few": "{{count}} متقدمين جداد",
+      "newApplicantsA11y_many": "{{count}} متقدم جديد",
+      "newApplicantsA11y_other": "{{count}} متقدم جديد",
+      "tapesToReview": "سيلف تيب محتاج مراجعة",
+      "tapesA11y_zero": "مفيش سيلف تيب محتاج مراجعة",
+      "tapesA11y_one": "سيلف تيب واحد محتاج مراجعة",
+      "tapesA11y_two": "سيلف تيب اتنين محتاجين مراجعة",
+      "tapesA11y_few": "{{count}} سيلف تيب محتاجين مراجعة",
+      "tapesA11y_many": "{{count}} سيلف تيب محتاجين مراجعة",
+      "tapesA11y_other": "{{count}} سيلف تيب محتاجين مراجعة",
+      "offersPending": "عروض مستنية رد",
+      "offersPendingSub": "مستنيين رد المواهب",
+      "offersA11y_zero": "مفيش عروض مستنية رد",
+      "offersA11y_one": "عرض واحد مستني رد",
+      "offersA11y_two": "عرضين مستنيين رد",
+      "offersA11y_few": "{{count}} عروض مستنية رد",
+      "offersA11y_many": "{{count}} عرض مستني رد",
+      "offersA11y_other": "{{count}} عرض مستني رد",
+      "yourProjects": "مشاريعك",
+      "latestFacesA11y": "الصور لآخر المتقدمين"
     },
     "types": {
       "FILM": "فيلم",
@@ -1442,15 +1465,7 @@
       "headcountInline_other": "{{count}} فرد"
     },
     "cover": {
-      "label": "صورة الغلاف",
-      "empty": "مفيش غلاف لسه",
-      "add": "ضيف غلاف",
-      "replace": "غيّر الغلاف",
-      "remove": "شيل",
-      "lockedHint": "صورة الغلاف ماينفعش تتغير والإعلان تحت المراجعة أو مقفول.",
-      "uploadFailed": "ماقدرناش نرفع الصورة. جرّب تاني.",
-      "removeFailed": "ماقدرناش نشيل الغلاف. جرّب تاني.",
-      "liveConfirmBody": "تغيير صورة الغلاف أو شيلها بيرجّع الإعلان للمراجعة، والإعلان كله هيختفي عن المواهب لحد ما المراجع يوافق عليه تاني — غالبًا خلال كام ساعة."
+      "uploadFailed": "ماقدرناش نرفع الصورة. جرّب تاني."
     },
     "detail": {
       "rejectedLabel": "محتاج إجراء",
@@ -1522,8 +1537,6 @@
         "deadlineAfterShoot": "آخر ميعاد للتقديم بعد أول يوم تصوير. غيّره قبل الإرسال.",
         "missingLocation": "اختار محافظة ومدينة التصوير قبل الإرسال."
       },
-      "noCover": "مفيش صورة غلاف.",
-      "coverHelper": "اختياري. المواهب بيشوفوها فوق إعلان الكاستينج بتاعك.",
       "noDeadline": "لسه مفيش آخر ميعاد",
       "deadlineFixHint": "بيفتح «المواعيد واللوكيشن» عشان تحدد آخر ميعاد للتقديم.",
       "noAddress": "لسه متحددش",
@@ -2249,8 +2262,10 @@
   "discover": {
     "title": "المواهب",
     "orderNote": "اللي دخلوا مؤخرًا بيظهروا الأول",
-    "ratedBy": "تقييمه {{value}} من {{count}}",
-    "headshotA11y": "صورة وش {{name}}",
+    "card": {
+      "reel": "شوريل",
+      "reelWithDurationA11y": "شوريل، {{duration}}"
+    },
     "subtitle": "تصفّح المواهب على ON-SET.",
     "empty": {
       "noResults": "مفيش مواهب تناسب الفلاتر دي.",
@@ -2543,6 +2558,8 @@
       "calendarFree": "فاضي",
       "addressNote": "العنوان بالتفصيل بيظهر بس بعد ما تقبل الحجز.",
       "withdraw": "اسحب التقديم",
+      "closedTitle": "التقديم على الدور ده اتقفل",
+      "closedBody": "آخر ميعاد للتقديم عدّى.",
       "rating_zero": "تقييم {{rating}} من {{count}}",
       "rating_one": "تقييم {{rating}} من {{count}}",
       "rating_two": "تقييم {{rating}} من {{count}}",
@@ -2553,6 +2570,13 @@
       "paidOnTimeNote": "الدفع في الميعاد ده من كلام المواهب اللي اشتغلت معاهم، مش إحنا اللي بنتأكد منه.",
       "verifiedProducer": "موثّق من ON-SET",
       "notVerified": "لسه مش موثّق"
+    },
+    "project": {
+      "rolesTitle": "الأدوار ({{count}})",
+      "rolesTitleNoCount": "الأدوار",
+      "applyA11y": "قدّم على دور {{role}}",
+      "footnote": "التقديم مجاني. العنوان بالتفصيل بيظهر بس بعد ما تقبل الحجز.",
+      "openA11y": "شوف مشروع {{title}}"
     },
     "apply": {
       "noteLabel": "رسالة، اختيارية",
@@ -3255,7 +3279,16 @@
       "title_other": "في {{count}} عرض مستني ردّك",
       "cta": "راجع العرض",
       "openHint": "بيفتح العرض عشان توافق أو تعتذر",
-      "fallbackTitle": "عرض حجز"
+      "fallbackTitle": "عرض حجز",
+      "othersTitle": "عروض تانية"
+    },
+    "tapeDue": {
+      "label": "ميعاد السيلف تيب"
+    },
+    "roles": {
+      "title": "أدوار مناسبة لملفك",
+      "seeAll": "شوف الكل",
+      "seeAllA11y": "شوف كل الأدوار"
     }
   },
   "schedule": {

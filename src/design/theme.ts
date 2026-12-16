@@ -29,6 +29,19 @@ export interface BookingTheme {
   cancelled: string;
 }
 
+/** One project-type group: the tile's tint and the icon drawn on it. */
+export interface ProjectTypeSwatch {
+  tint: string;
+  icon: string;
+}
+
+export interface ProjectTypeTheme {
+  drama: ProjectTypeSwatch;
+  advertising: ProjectTypeSwatch;
+  online: ProjectTypeSwatch;
+  musicLive: ProjectTypeSwatch;
+}
+
 export interface ShadowTheme {
   sm: string;
   md: string;
@@ -86,6 +99,8 @@ export interface Theme {
   minor: string;
   seasonHighlight: string;
   booking: BookingTheme;
+  /** Project-type tiles (ProjectTypeTile): tint + icon per type group. */
+  projectType: ProjectTypeTheme;
 
   shadow: ShadowTheme;
 
@@ -160,6 +175,15 @@ export function ThemePreferenceProvider({ children }: { children: ReactNode }) {
   return createElement(ThemePreferenceContext.Provider, { value }, children);
 }
 
+type SchemedSwatch = {
+  tint: { light: string; dark: string };
+  icon: { light: string; dark: string };
+};
+
+function swatch(source: SchemedSwatch, scheme: Scheme): ProjectTypeSwatch {
+  return { tint: source.tint[scheme], icon: source.icon[scheme] };
+}
+
 export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
   const system = useColorScheme();
   const { preference } = useContext(ThemePreferenceContext);
@@ -212,6 +236,12 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
         completed: color.booking.completed[scheme],
         disputed: color.booking.disputed[scheme],
         cancelled: color.booking.cancelled[scheme],
+      },
+      projectType: {
+        drama: swatch(color.projectType.drama, scheme),
+        advertising: swatch(color.projectType.advertising, scheme),
+        online: swatch(color.projectType.online, scheme),
+        musicLive: swatch(color.projectType.musicLive, scheme),
       },
 
       shadow: {
