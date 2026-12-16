@@ -2423,6 +2423,8 @@
       "calendarFree": "Free",
       "addressNote": "The street address is shared only after you accept a booking.",
       "withdraw": "Withdraw",
+      "closedTitle": "Applications have closed",
+      "closedBody": "The apply-by date for this role has passed.",
       "rating_one": "Rated {{rating}} by {{count}}",
       "rating_other": "Rated {{rating}} by {{count}}",
       "paidOnTime": "{{pct}}% paid on time",
@@ -2432,6 +2434,7 @@
     },
     "project": {
       "rolesTitle": "Roles ({{count}})",
+      "rolesTitleNoCount": "Roles",
       "applyA11y": "Apply for {{role}}",
       "footnote": "Free to apply. The street address is shared only after you accept a booking.",
       "openA11y": "View the project {{title}}"

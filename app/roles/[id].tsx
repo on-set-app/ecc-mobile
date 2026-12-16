@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -43,7 +43,7 @@ import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
 import { redactedFields } from '@/src/lib/redaction-notice';
-import { hasShootEnded, visibleMatchTier } from '@/src/lib/discover-chips';
+import { visibleMatchTier } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { APPLICATION_ERROR_CODES } from '@/src/lib/application-error-codes';
@@ -52,7 +52,13 @@ import { formatLookRange } from '@/src/lib/role-look';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { locationLabel } from '@/src/lib/location-labels';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
-import { ROLE_INTENT_APPLY } from '@/src/lib/project-page';
+import {
+  PROJECT_FROM_ROLE,
+  ROLE_INTENT_APPLY,
+  roleApplyState,
+  shouldStartApplyIntent,
+  takeApplyIntent,
+} from '@/src/lib/role-apply-gate';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
@@ -136,7 +142,12 @@ function RoleDetailScreen() {
   // Apply button.
   const [ownProfile, setOwnProfile] = useState<TalentPublicView | null>(null);
   const [profileSettled, setProfileSettled] = useState(false);
+  // The project page can also hand the intent back when it returns here
+  // (role-apply-gate's queue), instead of stacking a second copy of this role.
+  const [queuedIntent, setQueuedIntent] = useState(false);
   const applyIntentHandledRef = useRef(false);
+  const focused = useIsFocused();
+  const wasFocusedRef = useRef(false);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -272,20 +283,66 @@ function RoleDetailScreen() {
     });
   };
 
-  // Started once per visit, and only for a role the talent can still apply to.
-  const applyIntentReady =
-    intent === ROLE_INTENT_APPLY &&
-    load.status === 'ready' &&
-    load.role.myApplicationStatus === null &&
-    !hasShootEnded(load.role.project.shootEnd) &&
-    profileSettled;
+  // Take an intent queued by the project page each time this screen regains
+  // focus (it went back here rather than pushing a copy).
+  useFocusEffect(
+    useCallback(() => {
+      if (id && takeApplyIntent(id)) {
+        applyIntentHandledRef.current = false;
+        setQueuedIntent(true);
+      }
+    }, [id]),
+  );
+  // Leaving the screen (blur) before the auto-start ran cancels it, so no
+  // sheet opens over another screen. Unmounting cancels it by itself.
   useEffect(() => {
-    if (!applyIntentReady || applyIntentHandledRef.current) return;
+    if (focused) {
+      wasFocusedRef.current = true;
+    } else if (wasFocusedRef.current) {
+      applyIntentHandledRef.current = true;
+      setQueuedIntent(false);
+    }
+  }, [focused]);
+
+  // Started once per visit, and only for a role the talent can still apply
+  // to (src/lib/role-apply-gate.ts).
+  const intentRole =
+    load.status === 'ready'
+      ? {
+          myApplicationStatus: load.role.myApplicationStatus,
+          shootEnd: load.role.project.shootEnd,
+          applyDeadline: load.role.project.applyDeadline,
+        }
+      : null;
+  const effectiveIntent = queuedIntent ? ROLE_INTENT_APPLY : intent;
+  const roleLoaded = intentRole !== null;
+  useEffect(() => {
+    if (
+      !shouldStartApplyIntent({
+        intent: effectiveIntent,
+        role: intentRole,
+        profileSettled,
+        focused,
+        handled: applyIntentHandledRef.current,
+      })
+    ) {
+      return;
+    }
     applyIntentHandledRef.current = true;
+    setQueuedIntent(false);
     onApplyPressed();
-    // onApplyPressed is rebuilt every render; the ref makes this fire once.
+    // Keyed on the inputs that can change the answer; onApplyPressed is
+    // rebuilt every render and the ref makes this fire once per visit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applyIntentReady]);
+  }, [
+    effectiveIntent,
+    intentRole?.myApplicationStatus,
+    intentRole?.shootEnd,
+    intentRole?.applyDeadline,
+    roleLoaded,
+    profileSettled,
+    focused,
+  ]);
 
   const onSubmit = async () => {
     if (!id || submitting) return;
@@ -415,8 +472,15 @@ function RoleDetailScreen() {
   // under it. Applying to a shoot that has happened wastes the talent's
   // time and puts a dead row in the producer's inbox. Anything else the
   // server considers non-open would also land here.
-  const hasEnded = hasShootEnded(project.shootEnd);
-  const isOpen = !hasEnded;
+  // One gate for the Apply button and the intent=apply auto-start
+  // (role-apply-gate): applied, shoot ended, deadline passed, or open.
+  const applyState = roleApplyState({
+    myApplicationStatus: role.myApplicationStatus,
+    shootEnd: project.shootEnd,
+    applyDeadline: project.applyDeadline,
+  });
+  const hasEnded = applyState === 'ended';
+  const isOpen = applyState === 'open';
   const placeText = locationLabel(project.city, project.governorate, lang);
   const shootText = formatShootDates(project, lang, (count) =>
     t('roles.shootDaysCount', { count }),
@@ -438,8 +502,13 @@ function RoleDetailScreen() {
     backgroundColor: theme.bg,
   } as const;
 
+  // `from=role`: the project page may come back here (with the apply intent)
+  // instead of pushing a second copy of this role.
   const openProject = () =>
-    router.push({ pathname: '/roles/project/[id]', params: { id: role.id } } as never);
+    router.push({
+      pathname: '/roles/project/[id]',
+      params: { id: role.id, from: PROJECT_FROM_ROLE },
+    } as never);
 
   const openProducer = () =>
     router.push({
@@ -591,6 +660,13 @@ function RoleDetailScreen() {
             <Text variant="headline">{t('search.endedTitle')}</Text>
             <Text variant="footnote" tone="secondary">
               {t('search.endedBody')}
+            </Text>
+          </View>
+        ) : applyState === 'deadlinePassed' ? (
+          <View style={[footerStyle, { gap: space[1] }]}>
+            <Text variant="headline">{t('roles.detail.closedTitle')}</Text>
+            <Text variant="footnote" tone="secondary">
+              {t('roles.detail.closedBody')}
             </Text>
           </View>
         ) : isOpen ? (

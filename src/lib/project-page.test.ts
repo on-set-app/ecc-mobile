@@ -1,6 +1,11 @@
 import type { DiscoverRoleView } from '../shared/dto/discovery';
 
-import { projectRolesOf, projectRolesQuery, sharedProjectPay } from './project-page';
+import {
+  loadProjectRoles,
+  projectRolesOf,
+  projectRolesQuery,
+  sharedProjectPay,
+} from './project-page';
 
 function role(id: string, over: Partial<DiscoverRoleView> = {}, projectId = 'p1'): DiscoverRoleView {
   return {
@@ -61,5 +66,60 @@ describe('sharedProjectPay', () => {
   });
   it('says it varies for no roles', () => {
     expect(sharedProjectPay([])).toEqual({ kind: 'varies' });
+  });
+});
+
+describe('loadProjectRoles', () => {
+  const seed = role('s', { createdAt: '2026-12-05T00:00:00.000Z' });
+  seed.project = { id: 'p1', title: 'Beit El Ezz', type: 'TV' } as DiscoverRoleView['project'];
+  const page = (items: DiscoverRoleView[], nextCursor: string | null) => ({
+    items,
+    nextCursor,
+    truncated: false,
+    total: null,
+  });
+
+  it('asks the feed newest first, by title and type, and is whole at the last page', async () => {
+    const fetchFeed = jest.fn().mockResolvedValue(page([role('a'), role('x', {}, 'p2')], null));
+    const result = await loadProjectRoles(seed, fetchFeed);
+    expect(fetchFeed).toHaveBeenCalledWith(
+      expect.objectContaining({ q: 'Beit El Ezz', projectType: 'TV', sort: 'NEWEST', limit: 50 }),
+    );
+    expect(result.roles.map((r) => r.id).sort()).toEqual(['a', 's']);
+    expect(result.exhaustive).toBe(true);
+  });
+
+  it('stops on the first page past the project block', async () => {
+    const fetchFeed = jest
+      .fn()
+      .mockResolvedValueOnce(page([role('x', {}, 'p2')], '1'))
+      .mockResolvedValueOnce(page([role('a')], '2'))
+      .mockResolvedValueOnce(page([role('y', {}, 'p2')], '3'));
+    const result = await loadProjectRoles(seed, fetchFeed);
+    expect(fetchFeed).toHaveBeenCalledTimes(3);
+    expect(result.exhaustive).toBe(true);
+  });
+
+  it('is not exhaustive when the page cap is hit mid-block', async () => {
+    const fetchFeed = jest.fn().mockResolvedValue(page([role('a')], 'more'));
+    const result = await loadProjectRoles(seed, fetchFeed);
+    expect(fetchFeed).toHaveBeenCalledTimes(3);
+    expect(result.exhaustive).toBe(false);
+  });
+
+  it('does not search a title that is too short', async () => {
+    const short = { ...seed, project: { ...seed.project, title: 'A' } };
+    const fetchFeed = jest.fn();
+    await expect(loadProjectRoles(short, fetchFeed)).resolves.toEqual({
+      roles: [short],
+      exhaustive: false,
+    });
+    expect(fetchFeed).not.toHaveBeenCalled();
+  });
+
+  it('passes a feed failure through', async () => {
+    await expect(
+      loadProjectRoles(seed, jest.fn().mockRejectedValue(new Error('down'))),
+    ).rejects.toThrow('down');
   });
 });

@@ -2568,6 +2568,8 @@
       "calendarFree": "فاضي",
       "addressNote": "العنوان بالتفصيل بيظهر بس بعد ما تقبل الحجز.",
       "withdraw": "اسحب التقديم",
+      "closedTitle": "التقديم على الدور ده اتقفل",
+      "closedBody": "آخر ميعاد للتقديم عدّى.",
       "rating_zero": "تقييم {{rating}} من {{count}}",
       "rating_one": "تقييم {{rating}} من {{count}}",
       "rating_two": "تقييم {{rating}} من {{count}}",
@@ -2581,6 +2583,7 @@
     },
     "project": {
       "rolesTitle": "الأدوار ({{count}})",
+      "rolesTitleNoCount": "الأدوار",
       "applyA11y": "قدّم على دور {{role}}",
       "footnote": "التقديم مجاني. العنوان بالتفصيل بيظهر بس بعد ما تقبل الحجز.",
       "openA11y": "شوف مشروع {{title}}"

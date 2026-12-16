@@ -7,7 +7,7 @@ import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { numberRange } from '@/src/lib/bidi';
-import { hasShootEnded } from '@/src/lib/discover-chips';
+import { roleApplyState } from '@/src/lib/role-apply-gate';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 // =============================================================================
@@ -24,10 +24,13 @@ const PRESSED_OPACITY = 0.6;
 export function ProjectRoleList({
   roles,
   lang,
+  count,
   onOpen,
 }: {
   roles: readonly DiscoverRoleView[];
   lang: 'en' | 'ar';
+  /** The project's role count, or null while it isn't known for sure. */
+  count: number | null;
   onOpen: (roleId: string, apply: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -35,7 +38,9 @@ export function ProjectRoleList({
   return (
     <View style={{ gap: space[2], paddingTop: space[2] }}>
       <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
-        {t('roles.project.rolesTitle', { count: roles.length })}
+        {count === null
+          ? t('roles.project.rolesTitleNoCount')
+          : t('roles.project.rolesTitle', { count })}
       </Text>
       <View style={{ backgroundColor: theme.surface, borderRadius: radius.lg, overflow: 'hidden' }}>
         {roles.map((role, i) => (
@@ -83,7 +88,14 @@ function ProjectRoleRow({
           ? t('projects.role.ageInlineMaxOnly', { max: role.ageMax })
           : null;
   const meta = [gender, age, pay.label].filter(Boolean).join(' · ');
-  const ended = role.closedAt !== null || hasShootEnded(role.project.shootEnd);
+  // The role page's own gate: no Apply once the shoot has ended or the
+  // apply-by date has passed.
+  const state = roleApplyState({
+    myApplicationStatus: role.myApplicationStatus,
+    shootEnd: role.project.shootEnd,
+    applyDeadline: role.project.applyDeadline,
+  });
+  const ended = role.closedAt !== null || (state !== 'open' && state !== 'applied');
 
   return (
     <View

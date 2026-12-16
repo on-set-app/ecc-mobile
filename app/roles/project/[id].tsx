@@ -20,13 +20,12 @@ import { formatDay } from '@/src/lib/date-format';
 import { getOpenRole, listOpenRoles } from '@/src/lib/discovery-client';
 import { locationLabel } from '@/src/lib/location-labels';
 import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
+import { loadProjectRoles, sharedProjectPay } from '@/src/lib/project-page';
 import {
-  PROJECT_ROLES_FETCH_LIMIT,
+  PROJECT_FROM_ROLE,
+  queueApplyIntent,
   ROLE_INTENT_APPLY,
-  projectRolesOf,
-  projectRolesQuery,
-  sharedProjectPay,
-} from '@/src/lib/project-page';
+} from '@/src/lib/role-apply-gate';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
@@ -46,7 +45,9 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 //
 // Opened from a role (`id` is the ROLE the talent came from): there is no
 // talent-side project read, so the role carries the project and the other
-// roles come from the feed (src/lib/project-page.ts, best-effort). Apply
+// roles come from the feed (src/lib/project-page.ts, best-effort). The count
+// and the project-wide pay wait until that lookup has settled with a whole
+// answer. Apply
 // opens that role's page with the apply step started, so the fit check and
 // the note sheet stay in one place.
 // =============================================================================
@@ -54,14 +55,24 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; roles: DiscoverRoleView[]; seed: DiscoverRoleView };
+  | {
+      status: 'ready';
+      seed: DiscoverRoleView;
+      roles: DiscoverRoleView[];
+      /**
+       * The sibling lookup's answer: 'pending' until it settles, 'known' when
+       * it read the whole project, 'partial' on a failure, a title too short
+       * to search, or a page cap. Only 'known' shows a count and shared pay.
+       */
+      siblings: 'pending' | 'known' | 'partial';
+    };
 
 function ProjectPageScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
@@ -77,20 +88,26 @@ function ProjectPageScreen() {
       setLoad((prev) =>
         prev.status === 'ready' && prev.seed.id === seed.id
           ? { ...prev, seed }
-          : { status: 'ready', seed, roles: [seed] },
+          : { status: 'ready', seed, roles: [seed], siblings: 'pending' },
       );
       hasLoadedRef.current = true;
       void getProducerPublicProfile(seed.project.producer.id)
         .then((profile) => setLogoUrl(profile.logoUrl))
         .catch(() => setLogoUrl(null));
-      const q = projectRolesQuery(seed.project.title);
-      if (q) {
-        void listOpenRoles({ q, projectType: seed.project.type, limit: PROJECT_ROLES_FETCH_LIMIT })
-          .then((result) =>
-            setLoad({ status: 'ready', seed, roles: projectRolesOf(seed, result.items) }),
-          )
-          .catch(() => undefined);
-      }
+      void loadProjectRoles(seed, listOpenRoles)
+        .then((found) =>
+          setLoad({
+            status: 'ready',
+            seed,
+            roles: found.roles,
+            siblings: found.exhaustive ? 'known' : 'partial',
+          }),
+        )
+        .catch(() =>
+          setLoad((prev) =>
+            prev.status === 'ready' ? { ...prev, siblings: 'partial' } : prev,
+          ),
+        );
     } catch (err) {
       if (!hasLoadedRef.current) {
         setLoad({
@@ -152,7 +169,7 @@ function ProjectPageScreen() {
     );
   }
 
-  const { seed, roles } = load;
+  const { seed, roles, siblings } = load;
   const project = seed.project;
   const typeText = t(`projects.types.${project.type}`, { defaultValue: project.type });
   const shootText = formatShootDates(project, lang, (count) =>
@@ -163,9 +180,11 @@ function ProjectPageScreen() {
     .map(isolate)
     .join(' · ');
 
-  const pay = sharedProjectPay(roles);
+  // Pay belongs to roles: the header states it only when the whole project
+  // is known and every role pays the same, never the seed's pay as a guess.
+  const pay = siblings === 'known' ? sharedProjectPay(roles) : null;
   const payText =
-    pay.kind === 'shared'
+    pay?.kind === 'shared'
       ? (() => {
           const display = payDisplayOf(pay.payStatus, pay.payAmountEgp);
           return display.kind === 'amount'
@@ -183,11 +202,19 @@ function ProjectPageScreen() {
       pathname: '/profiles/producer/[id]',
       params: { id: project.producer.id },
     } as never);
-  const openRole = (roleId: string, apply: boolean) =>
+  const openRole = (roleId: string, apply: boolean) => {
+    // The role the talent came from is one step back: return to it (with the
+    // apply intent queued) instead of stacking a second copy of it.
+    if (roleId === seed.id && from === PROJECT_FROM_ROLE && router.canGoBack()) {
+      if (apply) queueApplyIntent(roleId);
+      router.back();
+      return;
+    }
     router.push({
       pathname: '/roles/[id]',
       params: apply ? { id: roleId, intent: ROLE_INTENT_APPLY } : { id: roleId },
     } as never);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -231,7 +258,12 @@ function ProjectPageScreen() {
           ) : null}
         </View>
 
-        <ProjectRoleList roles={roles} lang={lang} onOpen={openRole} />
+        <ProjectRoleList
+          roles={roles}
+          lang={lang}
+          count={siblings === 'known' ? roles.length : null}
+          onOpen={openRole}
+        />
 
         <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[1] }}>
           {t('roles.project.footnote')}
