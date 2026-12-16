@@ -38,7 +38,11 @@ import {
   refusedProjectTypeKey,
 } from '@/src/lib/project-save-error';
 import type { ProjectTypeSupport } from '@/src/lib/project-type-store';
-import { choiceOfProject, type ProjectTypeChoice } from '@/src/lib/project-types';
+import {
+  choiceAfterRefusal,
+  choiceOfProject,
+  type ProjectTypeChoice,
+} from '@/src/lib/project-types';
 import { hasUnsavedIdentityInput } from '@/src/lib/project-wizard-leave';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -94,6 +98,11 @@ type SaveBody =
   | { readonly kind: 'create'; readonly data: CreateProjectInput }
   | { readonly kind: 'update'; readonly data: UpdateProjectInput };
 
+/** saveBody: the picked type can't be said to this server (a field error). */
+const SAVE_BODY_TYPE_UNSAYABLE = 'type-unsayable';
+/** saveBody: the schema refused something else (the generic error). */
+const SAVE_BODY_UNPARSABLE = 'unparsable';
+
 const INITIAL: FormState = {
   title: '',
   type: null,
@@ -120,10 +129,12 @@ function NewProjectScreen() {
   // The project's type when the edit opened: kept in the picker even if
   // archived, and the baseline for "did the type change".
   const [initialType, setInitialType] = useState<ProjectTypeChoice | null>(null);
-  // A key the server refused on the last save; no longer offered.
-  const [refusedTypeKey, setRefusedTypeKey] = useState<string | null>(null);
-  // Errors and the leave guard compare plain values; the type by its key.
-  const formValues = { ...form, type: form.type?.key ?? null };
+  // Keys the server refused (PROJECT_TYPE_INVALID); no longer offered.
+  const [refusedTypeKeys, setRefusedTypeKeys] = useState<ReadonlySet<string>>(() => new Set());
+  // How many times the producer picked a type. A server error under the
+  // type stays until they pick again — not when the screen drops the
+  // refused key from the form itself.
+  const [typePicks, setTypePicks] = useState(0);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -131,14 +142,14 @@ function NewProjectScreen() {
   // and all of them on Save — instead of a stack of toasts.
   const formErrors = useFormErrors({
     order: PROJECT_IDENTITY_FIELDS,
-    errors: projectIdentityErrors(form, t),
-    values: formValues,
+    errors: projectIdentityErrors(form, t, refusedTypeKeys),
+    values: { title: form.title, description: form.description, type: typePicks },
     scrollRef,
   });
   const { allowLeave } = useWizardLeaveGuard({
     step: PROJECT_WIZARD_STEPS.IDENTITY,
     isEditing: editingId !== null,
-    hasUnsavedInput: hasUnsavedIdentityInput(formValues),
+    hasUnsavedInput: hasUnsavedIdentityInput({ ...form, type: form.type?.key ?? null }),
   });
 
   useEffect(() => {
@@ -189,12 +200,17 @@ function NewProjectScreen() {
     const { support } = await ensureProjectTypesFresh();
     setSubmitting(false);
     const body = saveBody(support);
-    if (!body) {
+    if (body === SAVE_BODY_TYPE_UNSAYABLE) {
       // A type this server cannot be told (a new key, and no list there).
       formErrors.showServerErrors({
         fields: { type: t(PROJECT_TYPE_ERROR_COPY.INVALID) },
         message: null,
       });
+      return;
+    }
+    if (body === SAVE_BODY_UNPARSABLE) {
+      // validate() checked these fields; anything else is not the type's fault.
+      toast.showError(t('projects.new.errors.generic'));
       return;
     }
     // A live call whose title, type or description changes is hidden from
@@ -218,20 +234,21 @@ function NewProjectScreen() {
     await save(body);
   };
 
-  /** The body for this server, parsed by the shared schema; null if the type can't be said. */
-  const saveBody = (support: ProjectTypeSupport): SaveBody | null => {
+  /** The body for this server, parsed by the shared schema. */
+  const saveBody = (
+    support: ProjectTypeSupport,
+  ): SaveBody | typeof SAVE_BODY_TYPE_UNSAYABLE | typeof SAVE_BODY_UNPARSABLE => {
     const input = projectIdentityInput(form, {
       support,
       initial: editingId ? initialType : null,
     });
-    if (!input) return null;
-    // validate() above checked the same fields with the same schema.
+    if (!input) return SAVE_BODY_TYPE_UNSAYABLE;
     if (editingId) {
       const parsed = UpdateProjectInput.safeParse(input);
-      return parsed.success ? { kind: 'update', data: parsed.data } : null;
+      return parsed.success ? { kind: 'update', data: parsed.data } : SAVE_BODY_UNPARSABLE;
     }
     const parsed = CreateProjectInput.safeParse(input);
-    return parsed.success ? { kind: 'create', data: parsed.data } : null;
+    return parsed.success ? { kind: 'create', data: parsed.data } : SAVE_BODY_UNPARSABLE;
   };
 
   const save = async (body: SaveBody) => {
@@ -269,9 +286,15 @@ function NewProjectScreen() {
         return;
       }
       if (err instanceof ApiError && err.code === PROJECT_ERROR_CODES.TypeInvalid) {
-        // Said under the type field (below); the list is re-read and the
-        // refused key is no longer offered, so the producer picks again.
-        setRefusedTypeKey(refusedProjectTypeKey(err) ?? form.type?.key ?? null);
+        // Said under the type field (below); the list is re-read, the
+        // refused key is no longer offered and leaves the form, so the
+        // producer picks again (or keeps the project's own type).
+        const refusedKey = refusedProjectTypeKey(err) ?? form.type?.key ?? null;
+        if (refusedKey) {
+          const refused = new Set(refusedTypeKeys).add(refusedKey);
+          setRefusedTypeKeys(refused);
+          setForm((p) => ({ ...p, type: choiceAfterRefusal(p.type, initialType, refused) }));
+        }
         void refreshProjectTypes();
       }
       const mapped =
@@ -354,9 +377,12 @@ function NewProjectScreen() {
           <ProjectTypePicker
             label={t('projects.new.typeLabel')}
             value={form.type}
-            onChange={(type) => setForm((p) => ({ ...p, type }))}
+            onChange={(type) => {
+              setTypePicks((n) => n + 1);
+              setForm((p) => ({ ...p, type }));
+            }}
             keep={initialType?.key ?? null}
-            exclude={refusedTypeKey}
+            exclude={refusedTypeKeys}
             error={formErrors.errorFor('type')}
             fieldRef={formErrors.fieldRef('type')}
           />

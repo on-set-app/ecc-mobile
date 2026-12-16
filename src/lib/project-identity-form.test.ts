@@ -24,6 +24,14 @@ describe('projectIdentityErrors', () => {
     expect(projectIdentityErrors(values, t)).toEqual({});
   });
 
+  it('treats a key the server refused as no type, so the save is blocked', () => {
+    const values = { title: 'Ramadan ad', type: FEATURE, description: 'A thirty second spot for TV.' };
+    expect(projectIdentityErrors(values, t, new Set(['FEATURE_FILM']))).toEqual({
+      type: 'projects.new.errors.type',
+    });
+    expect(projectIdentityErrors(values, t, new Set(['PODCAST']))).toEqual({});
+  });
+
   it('puts one message under each field that would be refused', () => {
     const errors = projectIdentityErrors({ title: '', type: null, description: '' }, t);
     expect(Object.keys(errors).sort()).toEqual(['description', 'title', 'type']);

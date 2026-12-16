@@ -30,7 +30,8 @@ export interface ProjectTypeTileProps {
   /**
    * The old enum value whose colour and icon draw the tile
    * (ProjectTypeValues). Round 4 set 3: for a listed type, its `legacyType`
-   * (useProjectTypeDisplay's `tileType`). Null or unknown: the neutral tile.
+   * (useProjectTypeDisplay's `tileType`). Null or unknown: the Drama tint and
+   * film icon (projectTypeGroupOf's fallback).
    */
   readonly type: string | null;
   readonly size?: ProjectTypeTileSize;

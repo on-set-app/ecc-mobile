@@ -30,7 +30,10 @@ import { isNotFoundError } from './producer-account-type-store';
 // Parsing is tolerant per node, so a newer server never empties the list:
 // a malformed group or type is dropped, a repeated key keeps its first
 // place, a `legacyType` this build does not know reads as null (the type is
-// still offered and labelled; its tile is the neutral one).
+// still offered and labelled; its tile falls back to the Drama tint).
+//
+// A list with no type left to pick (none, or all archived) is not a list a
+// producer can use: it is reported and ignored, never applied or saved.
 //
 // The skills lesson (e474f3d): a copy saved by one build must not hide data
 // a newer build needs. So the device keeps the payload AS SERVED, not this
@@ -155,6 +158,11 @@ export function parseProjectTypes(payload: unknown): ProjectTypeList | null {
   return { revision: outer.data.revision, groups };
 }
 
+/** True when at least one type can be picked (neither it nor its group archived). */
+export function hasUsableProjectType(taxonomy: ProjectTypeList): boolean {
+  return taxonomy.groups.some((group) => !group.archived && group.types.some((type) => !type.archived));
+}
+
 export function buildProjectTypeIndex(
   taxonomy: ProjectTypeList,
 ): ReadonlyMap<string, ProjectTypeIndexEntry> {
@@ -206,7 +214,7 @@ export function readPersistedProjectTypes(raw: string | null): ReadCopy | null {
     if (!record.success) return null;
     const ownShape = record.data.shape === PROJECT_TYPES_RECORD_SHAPE;
     const taxonomy = parseProjectTypes(ownShape ? record.data.payload : (record.data.payload ?? record.data.taxonomy));
-    if (!taxonomy) return null;
+    if (!taxonomy || !hasUsableProjectType(taxonomy)) return null;
     return { taxonomy, etag: ownShape ? (record.data.etag ?? null) : null };
   } catch {
     return null;
@@ -279,12 +287,17 @@ export function createProjectTypeStore(deps: ProjectTypeStoreDeps): ProjectTypeS
       return;
     }
     const parsed = parseProjectTypes(result.payload);
-    if (!parsed) {
-      reportError(new Error('GET /taxonomy/project-types: not a list; ignored'));
+    if (!parsed || !hasUsableProjectType(parsed)) {
+      reportError(new Error('GET /taxonomy/project-types: no type to pick; ignored'));
       return;
     }
     if (parsed.revision < snapshot.taxonomy.revision) {
-      // The server has the list (so it is supported) but this copy is behind.
+      // The server has the list (so it is supported) but this copy is behind
+      // (a lagging replica, an intermediary cache). Keep the newer copy, and
+      // count it as a check so every mount and save does not ask again. The
+      // cost, as in the skills store: if the server's revision counter were
+      // ever reset, devices keep their copy until the new count passes it.
+      checkedAt = now();
       set(snapshot.taxonomy, 'supported');
       reportError(new Error(`stale project types r${parsed.revision}; ignored`));
       return;

@@ -36,7 +36,8 @@ export function legacyProjectTypeCopy(type: ProjectType): string {
   return `projects.types.${type}`;
 }
 
-function pick(label: LocalizedLabelView, lang: Lang): string {
+/** A list label in the reader's language, trimmed; the other language if that one is empty. */
+export function localizedLabel(label: LocalizedLabelView, lang: Lang): string {
   const own = label[lang].trim();
   return own || label[lang === 'ar' ? 'en' : 'ar'].trim();
 }
@@ -54,7 +55,8 @@ export interface ProjectTypeDisplay {
   readonly label: string;
   /**
    * The old enum value whose design tokens draw the tile (teal, plum …), or
-   * null for the neutral tile. A new type keeps its `legacyType`'s colour.
+   * null for the fallback tile (the Drama tint and film icon,
+   * projectTypeGroupOf). A new type keeps its `legacyType`'s colour.
    */
   readonly tileType: ProjectType | null;
 }
@@ -62,8 +64,8 @@ export interface ProjectTypeDisplay {
 /**
  * `typeKey` → the list's label (archived types included) and its
  * `legacyType`'s tile. A key the list does not hold (a newer server, an
- * older copy) falls back to `type`, then to the neutral tile and a generic
- * word.
+ * older copy) falls back to `type`, then to the fallback Drama-tint tile
+ * and a generic word.
  */
 export function projectTypeDisplay(
   ref: ProjectTypeRef,
@@ -74,7 +76,7 @@ export function projectTypeDisplay(
   const entry = ref.typeKey ? index.get(ref.typeKey) : undefined;
   const legacy = isLegacyProjectType(ref.type) ? ref.type : null;
   const label = entry
-    ? pick(entry.label, lang)
+    ? localizedLabel(entry.label, lang)
     : legacy
       ? t(legacyProjectTypeCopy(legacy))
       : t(PROJECT_TYPE_FALLBACK_COPY);
@@ -95,21 +97,26 @@ export interface ProjectTypePickerSection {
   readonly types: readonly ProjectTypeEntry[];
 }
 
+const NO_KEYS: ReadonlySet<string> = new Set();
+
 /**
  * Groups, then types, in the list's order, without archived nodes — except
  * `keep` (the project's current type), which stays where it is so an edit
- * shows what is stored. `exclude` drops a key the server just refused.
+ * shows what is stored. `exclude` drops the keys the server refused.
  * Empty groups are left out.
  */
 export function projectTypePickerSections(
   taxonomy: ProjectTypeList,
-  { keep = null, exclude = null }: { keep?: string | null; exclude?: string | null } = {},
+  {
+    keep = null,
+    exclude = NO_KEYS,
+  }: { keep?: string | null; exclude?: ReadonlySet<string> } = {},
 ): ProjectTypePickerSection[] {
   const sections: ProjectTypePickerSection[] = [];
   for (const group of taxonomy.groups) {
     const types = group.types.filter(
       (type) =>
-        type.key !== exclude && (type.key === keep || (!type.archived && !group.archived)),
+        !exclude.has(type.key) && (type.key === keep || (!type.archived && !group.archived)),
     );
     if (types.length > 0) sections.push({ slug: group.slug, name: group.name, types });
   }
@@ -140,9 +147,27 @@ export function choiceOfProject(
   index: ReadonlyMap<string, ProjectTypeIndexEntry>,
   support: ProjectTypeSupport,
 ): ProjectTypeChoice {
+  // A row that names its key is the truth, whatever `support` last said.
+  if (project.typeKey) {
+    return { key: project.typeKey, legacyType: index.get(project.typeKey)?.legacyType ?? project.type };
+  }
   if (support === 'unsupported') return legacyChoice(project.type);
-  if (!project.typeKey) return { key: LEGACY_PROJECT_TYPE_MAP[project.type], legacyType: project.type };
-  return { key: project.typeKey, legacyType: index.get(project.typeKey)?.legacyType ?? project.type };
+  return { key: LEGACY_PROJECT_TYPE_MAP[project.type], legacyType: project.type };
+}
+
+/**
+ * After a PROJECT_TYPE_INVALID: what the form's type becomes. The refused
+ * key is dropped — back to the project's own type when that is a different
+ * key not refused itself (an unchanged type is never sent, so it is safe),
+ * else nothing, so "Pick a project type." blocks the next save.
+ */
+export function choiceAfterRefusal(
+  current: ProjectTypeChoice | null,
+  initial: ProjectTypeChoice | null,
+  refused: ReadonlySet<string>,
+): ProjectTypeChoice | null {
+  if (!current || !refused.has(current.key)) return current;
+  return initial && !refused.has(initial.key) ? initial : null;
 }
 
 // --- Create / update body ----------------------------------------------------------------
@@ -210,11 +235,13 @@ export function withProjectTypeFilter<F extends ProjectTypeFilter>(
 /**
  * The project-type filter as this server understands it, other facets
  * untouched.
- *   - A server with the list (or not heard from yet) takes what was picked,
- *     at most one of the three (key, then group, then the old value).
- *   - An old server (404) knows only `projectType`: a key becomes its old
- *     value (from the list, or the key itself when it is one); a group has
- *     no old equivalent and is dropped rather than sent to be refused.
+ *   - A server known to have the list takes what was picked, at most one
+ *     of the three (key, then group, then the old value).
+ *   - An old server (404), and one not heard from yet, get only
+ *     `projectType`, as projectTypeFields does for a save: a key that is an
+ *     old value is sent as one, another key as its list `legacyType`, else
+ *     dropped; a group has no old equivalent and is dropped rather than sent
+ *     to be refused. Safe on both servers while the seed is the identity map.
  * A saved search's old `projectType` is sent as it is to both: a new server
  * keeps its meaning (every type whose legacyType it is).
  */
@@ -224,14 +251,15 @@ export function projectTypeFilterForServer<F extends ProjectTypeFilter>(
   index: ReadonlyMap<string, ProjectTypeIndexEntry>,
 ): F {
   const { projectType, projectTypeKey, projectTypeGroup, ...rest } = filters;
-  if (support !== 'unsupported') {
+  if (support === 'supported') {
     if (projectTypeKey) return { ...rest, projectTypeKey } as F;
     if (projectTypeGroup) return { ...rest, projectTypeGroup } as F;
     return (projectType ? { ...rest, projectType } : rest) as F;
   }
   const legacy = projectTypeKey
-    ? (index.get(projectTypeKey)?.legacyType ??
-      (isLegacyProjectType(projectTypeKey) ? projectTypeKey : null))
+    ? isLegacyProjectType(projectTypeKey)
+      ? projectTypeKey
+      : (index.get(projectTypeKey)?.legacyType ?? null)
     : projectTypeGroup
       ? null
       : (projectType ?? null);
@@ -251,8 +279,17 @@ export function projectTypeFilterLabel(
   }
   if (filters.projectTypeGroup) {
     const group = taxonomy.groups.find((g) => g.slug === filters.projectTypeGroup);
-    return group ? pick(group.name, lang) : t(PROJECT_TYPE_FALLBACK_COPY);
+    return group ? localizedLabel(group.name, lang) : t(PROJECT_TYPE_FALLBACK_COPY);
   }
   if (filters.projectType) return t(legacyProjectTypeCopy(filters.projectType));
   return null;
+}
+
+/**
+ * The project-type part of a filter set as one comparable string, so a
+ * screen can tell when only that part changed (the server's answer about
+ * the list switched what is sent) and restart its paging.
+ */
+export function projectTypeFilterSignature(filters: ProjectTypeFilter): string {
+  return [filters.projectType ?? '', filters.projectTypeKey ?? '', filters.projectTypeGroup ?? ''].join('|');
 }

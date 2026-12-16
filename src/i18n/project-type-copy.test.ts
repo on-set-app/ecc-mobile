@@ -23,6 +23,8 @@ function lookup(tree: Tree, path: string): string | undefined {
 const KEYS = [
   PROJECT_TYPE_FALLBACK_COPY,
   'projects.typePicker.archivedNote',
+  'projects.typePicker.empty',
+  'common.retry',
   'search.filters.anyInGroup',
   ...Object.values(PROJECT_TYPE_ERROR_COPY),
   ...ProjectTypeValues.map(legacyProjectTypeCopy),

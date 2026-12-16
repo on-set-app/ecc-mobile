@@ -23,6 +23,14 @@ export type ProjectIdentityField = (typeof PROJECT_IDENTITY_FIELDS)[number];
 
 export const PROJECT_TYPE_REQUIRED_COPY = 'projects.new.errors.type';
 
+/**
+ * Stands in for the type when the schema checks the other fields: the type
+ * is judged on its own (picked, and not refused), never by the schema.
+ */
+export const IDENTITY_CHECK_TYPE_KEY_STANDIN = 'TYPE_CHECKED_SEPARATELY';
+
+const NO_REFUSED_KEYS: ReadonlySet<string> = new Set();
+
 export interface ProjectIdentityValues {
   readonly title: string;
   readonly type: ProjectTypeChoice | null;
@@ -50,22 +58,25 @@ export function projectIdentityInput(values: ProjectIdentityValues, target: Proj
   };
 }
 
-/** One message per field that would be refused right now. */
+/**
+ * One message per field that would be refused right now. A type the server
+ * refused (`refused`) counts as no type: "Pick a project type." blocks the
+ * save until another is picked.
+ */
 export function projectIdentityErrors(
   values: ProjectIdentityValues,
   t: TFunction,
+  refused: ReadonlySet<string> = NO_REFUSED_KEYS,
 ): FieldErrorMap<ProjectIdentityField> {
-  // The type is checked below; any key stands in for it so the schema
-  // judges only the title and the description.
   const parsed = CreateProjectInput.safeParse({
     title: values.title.trim(),
-    typeKey: values.type?.key ?? PROJECT_TYPE_REQUIRED_COPY,
+    typeKey: IDENTITY_CHECK_TYPE_KEY_STANDIN,
     description: values.description.trim(),
   });
   const fields: FieldErrorMap<ProjectIdentityField> = parsed.success
     ? {}
     : { ...issuesToFieldErrors(parsed.error.issues, t, { fields: PROJECT_IDENTITY_FIELDS }).fields };
   // "Pick a project type." reads better than the schema's generic line.
-  if (!values.type) fields.type = t(PROJECT_TYPE_REQUIRED_COPY);
+  if (!values.type || refused.has(values.type.key)) fields.type = t(PROJECT_TYPE_REQUIRED_COPY);
   return fields;
 }

@@ -6,6 +6,7 @@ import { Chip, Stack, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import {
   legacyProjectTypeCopy,
+  localizedLabel,
   pickerShowsGroupTitles,
   projectTypeFilterLabel,
   projectTypePickerSections,
@@ -76,7 +77,7 @@ export function ProjectTypeFilterSection({ filters, onPick }: Props) {
     <Stack gap={3}>
       {stray ? <ChipRow>{stray}</ChipRow> : null}
       {sections.map((section) => {
-        const groupName = section.name[lang] || section.name.en;
+        const groupName = localizedLabel(section.name, lang);
         return (
           <Stack key={section.slug} gap={2}>
             {titled ? (
@@ -94,7 +95,7 @@ export function ProjectTypeFilterSection({ filters, onPick }: Props) {
                   )
                 : null}
               {section.types.map((type) =>
-                chip(type.key, type.label[lang] || type.label.en, filters.projectTypeKey === type.key, {
+                chip(type.key, localizedLabel(type.label, lang), filters.projectTypeKey === type.key, {
                   kind: 'key',
                   key: type.key,
                 }),

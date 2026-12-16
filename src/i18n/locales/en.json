@@ -1194,6 +1194,7 @@
       "SHORT_FILM": "Short film"
     },
     "typePicker": {
+      "empty": "Project types couldn't load.",
       "unknownType": "Project",
       "archivedNote": "This type isn't offered any more. You can keep it or pick another.",
       "errors": {

@@ -4,6 +4,7 @@ import {
   PROJECT_TYPES_STORAGE_KEY,
   buildProjectTypeIndex,
   createProjectTypeStore,
+  hasUsableProjectType,
   parseProjectTypes,
   readPersistedProjectTypes,
   type ProjectTypeFetchResult,
@@ -191,13 +192,33 @@ describe('project-type store', () => {
     expect(JSON.parse(data.get(PROJECT_TYPES_STORAGE_KEY)!).shape).toBe(PROJECT_TYPES_RECORD_SHAPE);
   });
 
+  it('treats a list with no type to pick as invalid: reported, not applied, not saved', async () => {
+    const { storage, data } = memoryStorage();
+    const onError = jest.fn();
+    const allArchived = {
+      revision: 9,
+      groups: [{ ...REVISION_3.groups[1]!, types: [REVISION_3.groups[1]!.types[1]!] }],
+    };
+    for (const payload of [{ revision: 9, groups: [] }, allArchived]) {
+      const store = createProjectTypeStore({ storage, fetchTaxonomy: async () => ok(payload), onError });
+      await store.refresh();
+      expect(store.getSnapshot().taxonomy).toBe(PROJECT_TYPE_TAXONOMY_SEED);
+    }
+    expect(onError).toHaveBeenCalledTimes(2);
+    expect(data.has(PROJECT_TYPES_STORAGE_KEY)).toBe(false);
+    expect(hasUsableProjectType(PROJECT_TYPE_TAXONOMY_SEED)).toBe(true);
+    expect(
+      readPersistedProjectTypes(JSON.stringify({ shape: PROJECT_TYPES_RECORD_SHAPE, etag: 'x', payload: allArchived })),
+    ).toBeNull();
+  });
+
   it('ignores an unreadable record and stays on the seed', () => {
     expect(readPersistedProjectTypes('{not json')).toBeNull();
     expect(readPersistedProjectTypes(JSON.stringify({ shape: 1, etag: 'x', payload: 'nope' }))).toBeNull();
     expect(readPersistedProjectTypes(null)).toBeNull();
   });
 
-  it('never goes back to a lower revision, but knows the server has the list', async () => {
+  it('never goes back to a lower revision, but knows the server has the list and counts the check', async () => {
     const { storage } = memoryStorage({
       [PROJECT_TYPES_STORAGE_KEY]: JSON.stringify({
         shape: PROJECT_TYPES_RECORD_SHAPE,
@@ -205,14 +226,19 @@ describe('project-type store', () => {
         payload: REVISION_3,
       }),
     });
+    const fetchTaxonomy = jest.fn(async () =>
+      ok({ ...PROJECT_TYPE_TAXONOMY_SEED, revision: 2 }, '"project-types-r2"'),
+    );
     const store = createProjectTypeStore({
       storage,
-      fetchTaxonomy: async () => ok({ ...PROJECT_TYPE_TAXONOMY_SEED, revision: 2 }, '"project-types-r2"'),
+      fetchTaxonomy,
       onError: jest.fn(),
     });
     await store.refresh();
     expect(store.getSnapshot().taxonomy).toEqual(REVISION_3);
     expect(store.getSnapshot().support).toBe('supported');
+    await store.refreshIfStale();
+    expect(fetchTaxonomy).toHaveBeenCalledTimes(1);
   });
 
   it('a 404 overrides a copy persisted from an earlier server', async () => {

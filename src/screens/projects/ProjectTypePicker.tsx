@@ -2,18 +2,23 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type HostInstance } from 'react-native';
 
-import { Chip, FieldError, Stack, Text } from '@/src/design/components';
+import { Button, Chip, FieldError, Stack, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import {
   choiceOfEntry,
   legacyChoice,
   legacyProjectTypeCopy,
+  localizedLabel,
   pickerShowsGroupTitles,
   projectTypePickerSections,
   type ProjectTypeChoice,
 } from '@/src/lib/project-types';
 import { ProjectTypeValues } from '@/src/shared/enums';
-import { useProjectTypeDisplay, useProjectTypes } from '@/src/store/project-types';
+import {
+  refreshProjectTypes,
+  useProjectTypeDisplay,
+  useProjectTypes,
+} from '@/src/store/project-types';
 
 // =============================================================================
 // The project wizard's type field (round 4 set 3, contract §3.5): groups,
@@ -22,7 +27,8 @@ import { useProjectTypeDisplay, useProjectTypes } from '@/src/store/project-type
 // note) so the producer sees what is stored and may keep it.
 //
 // A server without the list (404) gets the 8 old types, as before (§3.7).
-// A key the server just refused (`exclude`) is no longer offered.
+// Keys the server refused (`exclude`) are no longer offered. A list with
+// nothing to pick says so, with a retry that re-reads it.
 // =============================================================================
 
 export interface ProjectTypePickerProps {
@@ -31,8 +37,8 @@ export interface ProjectTypePickerProps {
   readonly onChange: (choice: ProjectTypeChoice) => void;
   /** The project's type when the form opened (edit), kept even if archived. */
   readonly keep: string | null;
-  /** A key the server refused; dropped from the choices. */
-  readonly exclude: string | null;
+  /** Keys the server refused; dropped from the choices. */
+  readonly exclude: ReadonlySet<string>;
   readonly error?: string;
   readonly fieldRef?: (node: HostInstance | null) => void;
 }
@@ -76,22 +82,37 @@ export function ProjectTypePicker({
     const listed = sections.some((s) => s.types.some((type) => type.key === selectedKey));
     // The stored type of a project the list does not name (a newer key than
     // this copy knows): still shown, selected, so the edit is honest.
-    const stray = value && !listed && value.key !== exclude ? value : null;
+    const stray = value && !listed && !exclude.has(value.key) ? value : null;
     body = (
       <Stack gap={3}>
         {stray ? (
           <ChipRow>{chip(stray.key, describeType({ typeKey: stray.key, type: stray.legacyType }).label, stray)}</ChipRow>
         ) : null}
+        {sections.length === 0 ? (
+          <Stack gap={1}>
+            <Text variant="footnote" tone="secondary">
+              {t('projects.typePicker.empty')}
+            </Text>
+            <View style={{ alignItems: 'flex-start' }}>
+              <Button
+                label={t('common.retry')}
+                variant="ghost"
+                size="sm"
+                onPress={() => void refreshProjectTypes()}
+              />
+            </View>
+          </Stack>
+        ) : null}
         {sections.map((section) => (
           <Stack key={section.slug} gap={2}>
             {titled ? (
               <Text variant="footnote" tone="secondary" accessibilityRole="header">
-                {section.name[lang] || section.name.en}
+                {localizedLabel(section.name, lang)}
               </Text>
             ) : null}
             <ChipRow>
               {section.types.map((type) =>
-                chip(type.key, type.label[lang] || type.label.en, choiceOfEntry(type)),
+                chip(type.key, localizedLabel(type.label, lang), choiceOfEntry(type)),
               )}
             </ChipRow>
           </Stack>

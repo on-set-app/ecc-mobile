@@ -3,13 +3,16 @@ import { PROJECT_TYPE_TAXONOMY_SEED } from '../shared/taxonomy/project-types';
 import { buildProjectTypeIndex, type ProjectTypeList } from './project-type-store';
 import {
   PROJECT_TYPE_FALLBACK_COPY,
+  choiceAfterRefusal,
   choiceOfProject,
+  localizedLabel,
   legacyChoice,
   pickerShowsGroupTitles,
   projectTypeDisplay,
   projectTypeFields,
   projectTypeFilterForServer,
   projectTypeFilterLabel,
+  projectTypeFilterSignature,
   projectTypePickerSections,
   withProjectTypeFilter,
 } from './project-types';
@@ -59,12 +62,12 @@ describe('projectTypeDisplay', () => {
     });
   });
 
-  it('draws a type with an unknown legacyType from the row\'s old type, else the neutral tile', () => {
+  it('draws a type with an unknown legacyType from the row\'s old type, else the fallback Drama tint', () => {
     expect(projectTypeDisplay({ typeKey: 'PODCAST', type: 'WEB' }, INDEX, 'en', t).tileType).toBe('WEB');
     expect(projectTypeDisplay({ typeKey: 'PODCAST' }, INDEX, 'en', t).tileType).toBeNull();
   });
 
-  it('falls back to the old type for a key the list does not hold, then to a neutral tile', () => {
+  it('falls back to the old type for a key the list does not hold, then to the fallback Drama tint', () => {
     expect(projectTypeDisplay({ typeKey: 'NEWER', type: 'COMMERCIAL' }, INDEX, 'en', t)).toEqual({
       label: 't:projects.types.COMMERCIAL',
       tileType: 'COMMERCIAL',
@@ -109,9 +112,18 @@ describe('projectTypePickerSections', () => {
     expect(kept.map((s) => s.slug)).toEqual(['general', 'drama', 'retired']);
   });
 
-  it('drops a key the server refused', () => {
-    const sections = projectTypePickerSections(LIST, { keep: 'FEATURE_FILM', exclude: 'FEATURE_FILM' });
+  it('drops every key the server refused', () => {
+    const sections = projectTypePickerSections(LIST, {
+      keep: 'FEATURE_FILM',
+      exclude: new Set(['FEATURE_FILM', 'FILM']),
+    });
+    expect(sections[0]!.types.map((x) => x.key)).not.toContain('FILM');
     expect(sections[1]!.types.map((x) => x.key)).toEqual(['PODCAST']);
+  });
+
+  it('is empty when nothing can be picked', () => {
+    const allArchived = { revision: 1, groups: [{ ...LIST.groups[2]! }] };
+    expect(projectTypePickerSections(allArchived)).toEqual([]);
   });
 
   it('needs no group titles for the one-group starting list', () => {
@@ -167,9 +179,16 @@ describe('choiceOfProject', () => {
 
   it('names a project with no key by the legacy map, or by its enum on an old server', () => {
     expect(choiceOfProject({ type: 'TV' }, INDEX, 'supported')).toEqual({ key: 'TV', legacyType: 'TV' });
-    expect(choiceOfProject({ typeKey: 'FEATURE_FILM', type: 'FILM' }, INDEX, 'unsupported')).toEqual(
-      legacyChoice('FILM'),
-    );
+    expect(choiceOfProject({ type: 'TV' }, INDEX, 'unsupported')).toEqual(legacyChoice('TV'));
+  });
+
+  it('uses the row\'s key whenever it has one, whatever support says', () => {
+    for (const support of ['supported', 'unsupported', 'unknown'] as const) {
+      expect(choiceOfProject({ typeKey: 'FEATURE_FILM', type: 'FILM' }, INDEX, support)).toEqual({
+        key: 'FEATURE_FILM',
+        legacyType: 'FILM',
+      });
+    }
   });
 
   it('keeps an unknown key, with the row\'s old type', () => {
@@ -177,6 +196,30 @@ describe('choiceOfProject', () => {
       key: 'NEWER',
       legacyType: 'WEB',
     });
+  });
+});
+
+describe('choiceAfterRefusal', () => {
+  const sitcom = { key: 'SITCOM', legacyType: 'TV' } as const;
+  const feature = { key: 'FEATURE_FILM', legacyType: 'FILM' } as const;
+
+  it('drops a refused pick, back to the project\'s own type when that is not refused', () => {
+    expect(choiceAfterRefusal(feature, sitcom, new Set(['FEATURE_FILM']))).toBe(sitcom);
+    expect(choiceAfterRefusal(feature, null, new Set(['FEATURE_FILM']))).toBeNull();
+    expect(choiceAfterRefusal(feature, feature, new Set(['FEATURE_FILM']))).toBeNull();
+    expect(choiceAfterRefusal(feature, sitcom, new Set(['FEATURE_FILM', 'SITCOM']))).toBeNull();
+  });
+
+  it('keeps a pick that was not refused', () => {
+    expect(choiceAfterRefusal(feature, sitcom, new Set(['PODCAST']))).toBe(feature);
+    expect(choiceAfterRefusal(null, sitcom, new Set(['PODCAST']))).toBeNull();
+  });
+});
+
+describe('localizedLabel', () => {
+  it('trims, and falls back to the other language when empty', () => {
+    expect(localizedLabel({ en: ' Film ', ar: ' فيلم ' }, 'ar')).toBe('فيلم');
+    expect(localizedLabel({ en: 'Film', ar: '  ' }, 'ar')).toBe('Film');
   });
 });
 
@@ -203,9 +246,26 @@ describe('project-type filters (§3.5)', () => {
         INDEX,
       ),
     ).toEqual({ projectTypeKey: 'FEATURE_FILM' });
-    expect(projectTypeFilterForServer({ projectTypeGroup: 'drama' }, 'unknown', INDEX)).toEqual({
-      projectTypeGroup: 'drama',
+  });
+
+  it('says a filter to a server not heard from yet the old way, like a save', () => {
+    expect(projectTypeFilterForServer({ projectTypeKey: 'TV' }, 'unknown', INDEX)).toEqual({ projectType: 'TV' });
+    expect(projectTypeFilterForServer({ projectTypeKey: 'FEATURE_FILM' }, 'unknown', INDEX)).toEqual({
+      projectType: 'FILM',
     });
+    expect(projectTypeFilterForServer({ projectTypeKey: 'PODCAST' }, 'unknown', INDEX)).toEqual({});
+    expect(projectTypeFilterForServer({ projectTypeKey: 'NEWER' }, 'unknown', INDEX)).toEqual({});
+    expect(projectTypeFilterForServer({ projectTypeGroup: 'drama', q: 'x' }, 'unknown', INDEX)).toEqual({ q: 'x' });
+    expect(projectTypeFilterForServer({ projectType: 'EVENT' }, 'unknown', INDEX)).toEqual({ projectType: 'EVENT' });
+  });
+
+  it('signs only the project-type part of a filter set', () => {
+    expect(projectTypeFilterSignature({ projectTypeKey: 'TV' })).not.toBe(
+      projectTypeFilterSignature({ projectType: 'TV' }),
+    );
+    expect(projectTypeFilterSignature({ projectTypeKey: 'TV', q: 'a' } as never)).toBe(
+      projectTypeFilterSignature({ projectTypeKey: 'TV', q: 'b' } as never),
+    );
   });
 
   it('keeps an old saved search\'s projectType on a new server (it keeps its meaning)', () => {

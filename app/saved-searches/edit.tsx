@@ -77,7 +77,9 @@ function SaveSearchSheet() {
   const [load, setLoad] = useState<Load>(() =>
     editing ? { status: 'loading' } : { status: 'ready', existing: null, filters: newFilters },
   );
-  const [name, setName] = useState(() => (editing ? '' : summarizeFilters(newFilters, t, lang, getProjectTypes())));
+  const [name, setName] = useState(() =>
+    editing ? '' : summarizeFilters(newFilters, t, lang, getProjectTypes()),
+  );
   const [frequency, setFrequency] = useState<SavedSearchFrequency>(SavedSearchFrequencies.Daily);
   const [busy, setBusy] = useState(false);
   const [permission, setPermission] = useState<PushPermission | null>(null);
