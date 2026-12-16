@@ -23,9 +23,15 @@ import {
  *   set3     — GET/PATCH /talents/me carried `pendingPrompts` (§1.3);
  *   pre-set3 — it answered without the key (§1.4): offer the old five, no
  *              prompts;
- *   unknown  — no own-profile read yet (sign-up, producers). The backend
- *              deploys set 3 first (Rules: deploy order), so this offers
- *              the nine.
+ *   unknown  — no own-profile read yet.
+ *
+ * LIMIT: the old-server fallback covers only talent screens after the app
+ * has read the talent's own profile (Edit profile, Today, the role filter
+ * sheet once Today or Edit profile has loaded). Sign-up (no profile exists
+ * yet) and every producer screen (no own talent profile) always offer the
+ * nine and rely on the backend deploying set 3 before this build ships
+ * (SET3-CONTRACT Rules: deploy order); against an older server a new type
+ * picked there is refused with a 400.
  */
 export type TalentTypesServer = 'set3' | 'pre-set3' | 'unknown';
 
@@ -69,6 +75,20 @@ export function categoryPickCap(offered: readonly string[]): number {
 /** Whether a value is one this build knows (else it is shown by its wire value). */
 export function isKnownTalentCategory(value: string): value is TalentCategory {
   return (TalentCategoryValues as readonly string[]).includes(value);
+}
+
+/**
+ * The categories the input schema can check: the known ones. A value from a
+ * server ahead of this build isn't in this build's enum, but that server
+ * accepts it, so Edit profile sends it back untouched and validates only
+ * the rest. Undefined when nothing is left to check (the "at least one"
+ * rule is the screen's own check).
+ */
+export function categoriesToValidate(
+  categories: readonly string[],
+): TalentCategory[] | undefined {
+  const known = categories.filter(isKnownTalentCategory);
+  return known.length > 0 ? known : undefined;
 }
 
 // ---------------------------------------------------------------------------

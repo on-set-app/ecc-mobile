@@ -55,7 +55,9 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
   const [filters, setFilters] = useState<TalentSearchFilters>(initial);
   // Round 4 set 3 (B1): the nine types; a MODEL filter already applied
   // (a saved search) stays listed as "Modeling (any type)" but is never
-  // offered for a new pick. Producers can't tell the server's version.
+  // offered for a new pick. No old-server fallback here: only a talent's
+  // own profile says which server this is, so producers always get the
+  // nine and rely on the backend deploying set 3 first.
   const categoryOptions = offeredCategories('unknown', initial.category ? [initial.category] : []);
   const [ageMinStr, setAgeMinStr] = useState(() => ageText(initial.ageMin));
   const [ageMaxStr, setAgeMaxStr] = useState(() => ageText(initial.ageMax));

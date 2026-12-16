@@ -3,6 +3,7 @@ import { PICKABLE_TALENT_CATEGORIES } from '../shared/enums';
 import {
   addVoiceActing,
   answerModelingKind,
+  categoriesToValidate,
   categoryPickCap,
   isKnownTalentCategory,
   offeredCategories,
@@ -63,6 +64,17 @@ describe('isKnownTalentCategory', () => {
     expect(isKnownTalentCategory('PARTS_MODEL')).toBe(true);
     expect(isKnownTalentCategory('MODEL')).toBe(true);
     expect(isKnownTalentCategory('DANCER')).toBe(false);
+  });
+});
+
+describe('categoriesToValidate', () => {
+  it('keeps the known values for the schema and leaves an unknown one out', () => {
+    expect(categoriesToValidate(['ACTOR', 'STUNT_DOUBLE', 'MODEL'])).toEqual(['ACTOR', 'MODEL']);
+  });
+
+  it('is undefined when only unknown values are held', () => {
+    expect(categoriesToValidate(['STUNT_DOUBLE'])).toBeUndefined();
+    expect(categoriesToValidate([])).toBeUndefined();
   });
 });
 

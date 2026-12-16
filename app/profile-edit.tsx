@@ -72,7 +72,11 @@ import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import { TALENT_BIO_MAX } from '@/src/shared/constants/talent';
 import { SocialPlatformValues } from '@/src/shared/enums';
 import { type Dialect, type TalentCategory } from '@/src/shared/enums';
-import { categoryPickCap, offeredCategories } from '@/src/lib/talent-types';
+import {
+  categoriesToValidate,
+  categoryPickCap,
+  offeredCategories,
+} from '@/src/lib/talent-types';
 import { useTalentTypesServer } from '@/src/store/talent-types';
 import { toggleDialect } from '@/src/lib/dialect-sections';
 import {
@@ -275,7 +279,9 @@ function ProfileEditScreen() {
       bio: form.bio.trim() === '' ? undefined : form.bio.trim(),
       heightCm: Number.isFinite(height) ? height : undefined,
       openToTravel: form.openToTravel,
-      categories: form.categories,
+      // Validated without a value from a newer server (not in this build's
+      // enum); onSave sends the full list, so it survives (B1, §1.4).
+      categories: categoriesToValidate(form.categories),
       // Legacy `skills` intentionally omitted — the server mirrors it from
       // skillsDetailed on every write. Levels are made valid for each
       // skill's current scale (an admin may have changed it) so the server
@@ -349,7 +355,7 @@ function ProfileEditScreen() {
     if (!patch || !patch.success) return; // tsc narrowing
     setSaving(true);
     try {
-      const saved = await updateTalentProfile(patch.data);
+      const saved = await updateTalentProfile({ ...patch.data, categories: form.categories });
       // The server hides contact details in free text until a booking is
       // accepted; say so instead of a bare "Saved" (QA 2026-11-02).
       const changed = redactedFields(

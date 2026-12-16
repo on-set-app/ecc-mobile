@@ -34,8 +34,10 @@ import { useTalentTypesServer } from '@/src/store/talent-types';
 // ON-SET 2 (pilot A-03): labelled step bar, title1 + one-line sub, the
 // categories as a two-column grid of checkbox tiles in CATEGORY_META's
 // order. Round 4 set 3 (B1): the nine types, never the transitional MODEL —
-// unless a draft from an older build restored it, so it can be removed (the
-// old five on a server known to be pre-set-3, §1.4). Selection is ink: a 2 pt ink
+// unless a draft from an older build restored it, so it can be removed. No
+// talent profile exists yet at this step, so the app can't tell an old
+// server (§1.4): it offers the nine and relies on the backend deploying
+// set 3 first. Selection is ink: a 2 pt ink
 // outline and an ink check badge. Footer: the running count leading, one
 // Continue trailing, disabled until one is picked. Every tap persists to the
 // AsyncStorage funnel store so it survives leaving the funnel or the app.
@@ -189,7 +191,10 @@ export default function FunnelCatsScreen() {
               accessibilityLiveRegion="polite"
             >
               {canContinue
-                ? t('funnel.cats.count', { n: selected.length, max: categoryPickCap(offered) })
+                ? t('funnel.cats.count', {
+                    n: selected.length,
+                    max: categoryPickCap(tiles.map((meta) => meta.value)),
+                  })
                 : t('funnel.cats.hintPick')}
             </Text>
           )}

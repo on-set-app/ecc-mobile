@@ -67,8 +67,9 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
   const [filters, setFilters] = useState<RoleFilters>(initial);
-  // Round 4 set 3 (B1): the nine types (the old five on a pre-set-3
-  // server); a MODEL filter already applied stays listed, labelled
+  // Round 4 set 3 (B1): the nine types (the old five on a server known to
+  // be pre-set-3, once Today or Edit profile has read the talent's own
+  // profile; before that, the nine); a MODEL filter already applied stays listed, labelled
   // "Modeling (any type)", but is never offered for a new pick.
   const typesServer = useTalentTypesServer();
   const categoryOptions = offeredCategories(typesServer, initial.category ? [initial.category] : []);

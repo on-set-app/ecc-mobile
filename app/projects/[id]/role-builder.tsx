@@ -264,8 +264,9 @@ function RoleBuilderScreen() {
   const [reviewedRole, setReviewedRole] = useState<RoleReviewedFields | null>(null);
   // Round 4 set 3 (B1, §1.2): new picks come from the nine types. A role
   // saved with MODEL keeps it, shown as "Modeling (any type)", but MODEL is
-  // never offered otherwise. Producers can't tell the server's version
-  // (only the talent's own profile says it), so they always get the nine.
+  // never offered otherwise. No old-server fallback here: only a talent's
+  // own profile says which server this is, so producers always get the
+  // nine and rely on the backend deploying set 3 first.
   const [heldCategory, setHeldCategory] = useState<TalentCategory | null>(null);
   const isLive = projectStatus === 'PUBLISHED';
   // The sheet is part of the composer (wizard step 3) only on a draft; the

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -6,12 +6,8 @@ import { Button, Chip, FieldError, Stack, Surface, Text } from '@/src/design/com
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { dismissTalentPrompt, updateTalentProfile } from '@/src/lib/talent-client';
-import {
-  addVoiceActing,
-  answerModelingKind,
-  MODELING_KIND_OPTIONS,
-  visibleTalentPrompts,
-} from '@/src/lib/talent-types';
+import { promptAnswer, promptsToShow } from '@/src/lib/talent-prompt-sync';
+import { MODELING_KIND_OPTIONS } from '@/src/lib/talent-types';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { ModelingTalentCategory, TalentPrompt } from '@/src/shared/enums';
 
@@ -27,21 +23,93 @@ import type { ModelingTalentCategory, TalentPrompt } from '@/src/shared/enums';
 // on every device. In-app only: no push, no bell row. A plain card with the
 // screen's tinted (not primary) action, so the offer banner keeps the one
 // primary button. Errors sit in the card, under its actions.
+//
+// Both answers PATCH the whole categories array, so only one request runs at
+// a time: every card is disabled while any is in flight (a ref stops a
+// double tap inside one frame), and each answer is built from the newest
+// profile, never the copy a card rendered with (src/lib/talent-prompt-sync).
 // =============================================================================
 
-type Busy = 'answer' | 'dismiss' | null;
+type Busy = { prompt: TalentPrompt; kind: 'answer' | 'dismiss' } | null;
 
 export function TalentPromptCards({
   profile,
-  onProfile,
+  resolved,
+  onAnswered,
   onDismissed,
 }: {
   profile: TalentPublicView;
-  /** The PATCH answer: the fresh own profile (its pendingPrompts cleared). */
-  onProfile: (next: TalentPublicView) => void;
+  /** Prompts answered or dismissed this session (hidden whatever a snapshot says). */
+  resolved: ReadonlySet<TalentPrompt>;
+  /** The PATCH answer: the fresh own profile. */
+  onAnswered: (prompt: TalentPrompt, next: TalentPublicView) => void;
   onDismissed: (prompt: TalentPrompt) => void;
 }) {
-  const prompts = visibleTalentPrompts(profile);
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState<Busy>(null);
+  const [errors, setErrors] = useState<Partial<Record<TalentPrompt, string>>>({});
+  const inFlight = useRef(false);
+  // The newest profile: the prop as rendered, or a PATCH answer that landed
+  // before the parent re-rendered.
+  const latest = useRef(profile);
+  useEffect(() => {
+    latest.current = profile;
+  }, [profile]);
+
+  const setError = (prompt: TalentPrompt, message: string | null) =>
+    setErrors((prev) => ({ ...prev, [prompt]: message ?? undefined }));
+
+  const run = async (
+    prompt: TalentPrompt,
+    kind: 'answer' | 'dismiss',
+    request: () => Promise<void>,
+    fallbackKey: string,
+  ) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy({ prompt, kind });
+    setError(prompt, null);
+    try {
+      await request();
+    } catch (err) {
+      setError(prompt, apiErrorCopy(err, t, { fallbackKey }));
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
+  };
+
+  const answer = (prompt: TalentPrompt, chosen: readonly ModelingTalentCategory[]) => {
+    if (inFlight.current) return;
+    const categories = promptAnswer(prompt, latest.current.categories, chosen);
+    if (!categories) {
+      setError(prompt, t('home.prompts.modelingKind.pickOne'));
+      return;
+    }
+    void run(
+      prompt,
+      'answer',
+      async () => {
+        const next = await updateTalentProfile({ categories });
+        latest.current = next;
+        onAnswered(prompt, next);
+      },
+      'home.prompts.saveError',
+    );
+  };
+
+  const dismiss = (prompt: TalentPrompt) =>
+    void run(
+      prompt,
+      'dismiss',
+      async () => {
+        await dismissTalentPrompt(prompt);
+        onDismissed(prompt);
+      },
+      'common.errorGeneric',
+    );
+
+  const prompts = promptsToShow(profile, resolved);
   if (prompts.length === 0) return null;
   return (
     <Stack gap={3}>
@@ -49,9 +117,11 @@ export function TalentPromptCards({
         <PromptCard
           key={prompt}
           prompt={prompt}
-          profile={profile}
-          onProfile={onProfile}
-          onDismissed={onDismissed}
+          busy={busy}
+          error={errors[prompt] ?? null}
+          onClearError={() => setError(prompt, null)}
+          onAnswer={(chosen) => answer(prompt, chosen)}
+          onDismiss={() => dismiss(prompt)}
         />
       ))}
     </Stack>
@@ -60,58 +130,27 @@ export function TalentPromptCards({
 
 function PromptCard({
   prompt,
-  profile,
-  onProfile,
-  onDismissed,
+  busy,
+  error,
+  onClearError,
+  onAnswer,
+  onDismiss,
 }: {
   prompt: TalentPrompt;
-  profile: TalentPublicView;
-  onProfile: (next: TalentPublicView) => void;
-  onDismissed: (prompt: TalentPrompt) => void;
+  busy: Busy;
+  error: string | null;
+  onClearError: () => void;
+  onAnswer: (chosen: readonly ModelingTalentCategory[]) => void;
+  onDismiss: () => void;
 }) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<ModelingTalentCategory[]>([]);
-  const [busy, setBusy] = useState<Busy>(null);
-  const [error, setError] = useState<string | null>(null);
   const isModeling = prompt === 'MODELING_KIND';
+  const mine = busy?.prompt === prompt;
 
   const toggle = (type: ModelingTalentCategory) => {
-    setError(null);
+    onClearError();
     setChosen((prev) => (prev.includes(type) ? prev.filter((v) => v !== type) : [...prev, type]));
-  };
-
-  const answer = async () => {
-    if (busy) return;
-    const categories = isModeling
-      ? answerModelingKind(profile.categories, chosen)
-      : addVoiceActing(profile.categories);
-    if (!categories) {
-      setError(t('home.prompts.modelingKind.pickOne'));
-      return;
-    }
-    setBusy('answer');
-    setError(null);
-    try {
-      onProfile(await updateTalentProfile({ categories }));
-    } catch (err) {
-      setError(apiErrorCopy(err, t, { fallbackKey: 'home.prompts.saveError' }));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const dismiss = async () => {
-    if (busy) return;
-    setBusy('dismiss');
-    setError(null);
-    try {
-      await dismissTalentPrompt(prompt);
-      onDismissed(prompt);
-    } catch (err) {
-      setError(apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }));
-    } finally {
-      setBusy(null);
-    }
   };
 
   const copy = isModeling ? 'home.prompts.modelingKind' : 'home.prompts.voiceActing';
@@ -138,6 +177,7 @@ function PromptCard({
               size="sm"
               label={t(`wizard.categories.options.${type}`)}
               selected={chosen.includes(type)}
+              disabled={busy !== null}
               onPress={() => toggle(type)}
             />
           ))}
@@ -148,18 +188,18 @@ function PromptCard({
           label={t(`${copy}.cta`)}
           variant="tinted"
           size="md"
-          loading={busy === 'answer'}
-          disabled={busy === 'dismiss'}
-          onPress={() => void answer()}
+          loading={mine && busy?.kind === 'answer'}
+          disabled={busy !== null && !(mine && busy.kind === 'answer')}
+          onPress={() => onAnswer(chosen)}
         />
         <Button
           label={t('home.prompts.notNow')}
           variant="ghost"
           size="md"
-          loading={busy === 'dismiss'}
-          disabled={busy === 'answer'}
+          loading={mine && busy?.kind === 'dismiss'}
+          disabled={busy !== null && !(mine && busy.kind === 'dismiss')}
           accessibilityHint={t('home.prompts.notNowHint')}
-          onPress={() => void dismiss()}
+          onPress={onDismiss}
         />
       </View>
       {error ? <FieldError message={error} /> : null}

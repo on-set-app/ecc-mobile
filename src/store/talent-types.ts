@@ -9,7 +9,9 @@ import { talentTypesServerOf, type TalentTypesServer } from '../lib/talent-types
 // `pendingPrompts` it is a set-3 server, without it an older one, where the
 // talent-side pickers fall back to the old five types. In memory only: the
 // next launch learns it again from the first profile read, and until then
-// the app assumes set 3 (the backend deploys first).
+// the app assumes set 3. Only a talent's own profile read sets it, so
+// sign-up and producer screens never fall back: they rely on the backend
+// deploying set 3 first (see TalentTypesServer in src/lib/talent-types).
 // =============================================================================
 
 let server: TalentTypesServer = 'unknown';
