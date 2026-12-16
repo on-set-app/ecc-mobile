@@ -46,5 +46,14 @@ const RANGE_DASH = '–';
  * in order without touching the sentence around it.
  */
 export function numberRange(min: number | string, max: number | string): string {
-  return `${LEFT_TO_RIGHT_ISOLATE}${min}${RANGE_DASH}${max}${POP_DIRECTIONAL_ISOLATE}`;
+  return ltrIsolate(`${min}${RANGE_DASH}${max}`);
+}
+
+/**
+ * A run of digits and punctuation ("4.8 (3)") kept left-to-right inside an
+ * Arabic line, so the brackets and the number stay in order.
+ */
+export function ltrIsolate(value: string): string {
+  if (value.length === 0) return value;
+  return `${LEFT_TO_RIGHT_ISOLATE}${value}${POP_DIRECTIONAL_ISOLATE}`;
 }
