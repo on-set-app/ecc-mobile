@@ -2,9 +2,15 @@
 // Icon motion — which effect an icon plays when its state changes.
 // See docs/design/motion-guideline.md. Pure: no React, no native modules.
 // -----------------------------------------------------------------------------
-// Motion marks a state CHANGE (here: a tab becoming selected). It never plays
-// on first mount, on a re-render, or on deselection, and Reduce Motion turns
-// it off entirely — the instant outline → filled swap is the whole feedback.
+// Motion marks a state CHANGE: a tab or tile becoming selected, a success, an
+// empty state appearing. It never plays on a re-render or on deselection, only
+// on first mount where the case says so (an empty state's entrance), and
+// Reduce Motion turns it off entirely — the instant state swap (outline →
+// filled, empty → checked) is the whole feedback.
+//
+// Every animated icon renders through AnimatedIcon
+// (src/design/components/AnimatedIcon.tsx), which asks this module what to
+// play. The component never decides on its own.
 // =============================================================================
 
 export const IconMotions = {
@@ -12,6 +18,8 @@ export const IconMotions = {
   SymbolBounce: 'symbol-bounce',
   /** Android and custom glyphs: one short Reanimated scale spring. */
   ScaleSpring: 'scale-spring',
+  /** Entrance (all platforms): fade in from transparent with a slight scale. */
+  AppearIn: 'appear-in',
   /** No movement. */
   None: 'none',
 } as const;
@@ -20,6 +28,101 @@ export type IconMotion = (typeof IconMotions)[keyof typeof IconMotions];
 
 const SYMBOL_EFFECT_PLATFORM = 'ios';
 const SCALE_SPRING_PLATFORM = 'android';
+/** Platforms that play any icon motion at all (web does not). */
+const MOTION_PLATFORMS: readonly string[] = [SYMBOL_EFFECT_PLATFORM, SCALE_SPRING_PLATFORM];
+
+/** What an animated icon plays when it is triggered. */
+export const IconEffects = {
+  /** Select and success: one bounce (SF Symbol) or scale spring (any other glyph). */
+  Bounce: 'bounce',
+  /** Empty states and art that arrives with a success: one gentle entrance. */
+  Appear: 'appear',
+} as const;
+
+export type IconEffect = (typeof IconEffects)[keyof typeof IconEffects];
+
+/** What the icon is drawn with: an SF Symbol can play a native effect on iOS. */
+export const IconGlyphs = {
+  SfSymbol: 'sf-symbol',
+  Custom: 'custom',
+} as const;
+
+export type IconGlyph = (typeof IconGlyphs)[keyof typeof IconGlyphs];
+
+/**
+ * The value an AnimatedIcon watches. A change to an "on" value plays the
+ * effect; a change to an "off" value (null, undefined, false) never does, so
+ * deselecting is silent. A counter works too: every bump is a new change.
+ */
+export type IconTrigger = string | number | boolean | null | undefined;
+
+function isTriggerOff(trigger: IconTrigger): boolean {
+  return trigger === null || trigger === undefined || trigger === false;
+}
+
+/** The motion an effect maps to on a platform, before any edge rules. */
+function effectMotion(input: { platform: string; effect: IconEffect; glyph: IconGlyph }): IconMotion {
+  if (!MOTION_PLATFORMS.includes(input.platform)) return IconMotions.None;
+  if (input.effect === IconEffects.Appear) return IconMotions.AppearIn;
+  // expo-symbols effects exist only for SF Symbols, and only on iOS; any
+  // other glyph (our SVGs, Material icons) springs on every platform.
+  if (input.platform === SYMBOL_EFFECT_PLATFORM && input.glyph === IconGlyphs.SfSymbol) {
+    return IconMotions.SymbolBounce;
+  }
+  return IconMotions.ScaleSpring;
+}
+
+interface IconMotionContext {
+  platform: string;
+  reduceMotion: boolean;
+  effect: IconEffect;
+  glyph: IconGlyph;
+}
+
+/**
+ * The motion when an AnimatedIcon first mounts. Silent unless the case plays
+ * on arrival (`playOnMount`: an empty state appearing, a success screen
+ * opening) and Reduce Motion is off.
+ */
+export function iconMountMotion(input: IconMotionContext & { playOnMount: boolean }): IconMotion {
+  if (input.reduceMotion || !input.playOnMount) return IconMotions.None;
+  return effectMotion(input);
+}
+
+/**
+ * The motion when an AnimatedIcon's trigger may have changed between two
+ * renders. Plays only on a change to an "on" value: the same value again (a
+ * re-render, a screen regaining focus) and a change to "off" are silent.
+ */
+export function iconTriggerMotion(
+  input: IconMotionContext & { previous: IconTrigger; current: IconTrigger },
+): IconMotion {
+  if (input.reduceMotion) return IconMotions.None;
+  if (Object.is(input.previous, input.current) || isTriggerOff(input.current)) {
+    return IconMotions.None;
+  }
+  return effectMotion(input);
+}
+
+/**
+ * The next state of a selectable tile's trigger. A tile's icon plays only for
+ * a selection the person just made with a press: the press "arms" the tile,
+ * and the next off → on change of `selected` bumps the trigger. A selection
+ * that arrives any other way (picks restored from storage after mount, a
+ * server refresh) finds the tile unarmed and stays silent, and a press that
+ * selects nothing (a navigation button, a capped list) leaves the trigger as
+ * it is. Any change of `selected` disarms.
+ */
+export function nextSelectTrigger(input: {
+  trigger: number;
+  armed: boolean;
+  wasSelected: boolean;
+  isSelected: boolean;
+}): { trigger: number; armed: boolean } {
+  if (input.wasSelected === input.isSelected) return { trigger: input.trigger, armed: input.armed };
+  const plays = input.armed && input.isSelected;
+  return { trigger: plays ? input.trigger + 1 : input.trigger, armed: false };
+}
 
 /**
  * Whether a tab is the selected tab, from the TAB NAVIGATOR's own state: the
@@ -44,13 +147,16 @@ export function iconSelectMotion(input: {
   /** Selected now. */
   isSelected: boolean;
 }): IconMotion {
-  if (input.reduceMotion) return IconMotions.None;
   // Only the off → on edge moves. Staying selected (a re-render) and being
-  // deselected do not.
-  if (input.wasSelected || !input.isSelected) return IconMotions.None;
-  if (input.platform === SYMBOL_EFFECT_PLATFORM) return IconMotions.SymbolBounce;
-  if (input.platform === SCALE_SPRING_PLATFORM) return IconMotions.ScaleSpring;
-  return IconMotions.None;
+  // deselected do not. A tab icon is an SF Symbol.
+  return iconTriggerMotion({
+    platform: input.platform,
+    reduceMotion: input.reduceMotion,
+    effect: IconEffects.Bounce,
+    glyph: IconGlyphs.SfSymbol,
+    previous: input.wasSelected,
+    current: input.isSelected,
+  });
 }
 
 /** The select effect, in numbers. Named in docs/design/motion-guideline.md. */
@@ -67,4 +173,16 @@ export const ICON_SELECT_MOTION = {
    * played; a bounce is well under this.
    */
   symbolEffectWindowMs: 1000,
+} as const;
+
+/**
+ * The entrance (empty states, success art), in numbers. Its duration and
+ * easing are the general fade: `motion.duration.base` and
+ * `motion.easing.standard` (src/design/tokens.ts).
+ */
+export const ICON_APPEAR_MOTION = {
+  /** Opacity the art starts from. */
+  fromOpacity: 0,
+  /** Scale the art starts from: barely smaller, so it settles rather than pops. */
+  fromScale: 0.96,
 } as const;

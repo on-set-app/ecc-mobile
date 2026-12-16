@@ -1,9 +1,18 @@
 import {
+  ICON_APPEAR_MOTION,
   ICON_SELECT_MOTION,
+  IconEffects,
+  IconGlyphs,
+  iconMountMotion,
   iconSelectMotion,
+  iconTriggerMotion,
   IconMotions,
   isTabSelected,
+  nextSelectTrigger,
+  type IconEffect,
+  type IconGlyph,
   type IconMotion,
+  type IconTrigger,
 } from './icon-motion';
 
 const select = { wasSelected: false, isSelected: true, reduceMotion: false };
@@ -105,5 +114,260 @@ describe('ICON_SELECT_MOTION', () => {
     expect(ICON_SELECT_MOTION.springFromScale).toBeGreaterThanOrEqual(0.8);
     expect(ICON_SELECT_MOTION.springFromScale).toBeLessThan(1);
     expect(ICON_SELECT_MOTION.springDampingRatio).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('iconTriggerMotion', () => {
+  const bounce = { effect: IconEffects.Bounce, reduceMotion: false };
+
+  it('bounces an SF Symbol natively on iOS, and springs it on Android', () => {
+    const change = { ...bounce, glyph: IconGlyphs.SfSymbol, previous: null, current: 1 };
+    expect(iconTriggerMotion({ ...change, platform: 'ios' })).toBe(IconMotions.SymbolBounce);
+    expect(iconTriggerMotion({ ...change, platform: 'android' })).toBe(IconMotions.ScaleSpring);
+  });
+
+  it('springs a custom glyph on both platforms (no native effect for SVGs)', () => {
+    const change = { ...bounce, glyph: IconGlyphs.Custom, previous: 0, current: 1 };
+    expect(iconTriggerMotion({ ...change, platform: 'ios' })).toBe(IconMotions.ScaleSpring);
+    expect(iconTriggerMotion({ ...change, platform: 'android' })).toBe(IconMotions.ScaleSpring);
+  });
+
+  it('plays the entrance for the appear effect, whatever the glyph', () => {
+    for (const glyph of [IconGlyphs.SfSymbol, IconGlyphs.Custom]) {
+      for (const platform of ['ios', 'android']) {
+        expect(
+          iconTriggerMotion({
+            platform,
+            glyph,
+            effect: IconEffects.Appear,
+            reduceMotion: false,
+            previous: null,
+            current: 'approved',
+          }),
+        ).toBe(IconMotions.AppearIn);
+      }
+    }
+  });
+
+  it('does nothing on web', () => {
+    for (const effect of [IconEffects.Bounce, IconEffects.Appear]) {
+      expect(
+        iconTriggerMotion({
+          platform: 'web',
+          effect,
+          glyph: IconGlyphs.Custom,
+          reduceMotion: false,
+          previous: 0,
+          current: 1,
+        }),
+      ).toBe(IconMotions.None);
+    }
+  });
+
+  it('never moves under Reduce Motion', () => {
+    for (const platform of ['ios', 'android', 'web']) {
+      for (const effect of [IconEffects.Bounce, IconEffects.Appear]) {
+        for (const glyph of [IconGlyphs.SfSymbol, IconGlyphs.Custom]) {
+          expect(
+            iconTriggerMotion({ platform, effect, glyph, reduceMotion: true, previous: 0, current: 1 }),
+          ).toBe(IconMotions.None);
+        }
+      }
+    }
+  });
+
+  it('is silent on a re-render with the same trigger', () => {
+    for (const same of [1, 'approved', true]) {
+      expect(
+        iconTriggerMotion({
+          ...bounce,
+          platform: 'ios',
+          glyph: IconGlyphs.Custom,
+          previous: same,
+          current: same,
+        }),
+      ).toBe(IconMotions.None);
+    }
+  });
+
+  it('is silent when the trigger turns off (deselect, a state that is not a success)', () => {
+    for (const off of [null, undefined, false]) {
+      expect(
+        iconTriggerMotion({
+          ...bounce,
+          platform: 'android',
+          glyph: IconGlyphs.Custom,
+          previous: 'approved',
+          current: off,
+        }),
+      ).toBe(IconMotions.None);
+    }
+  });
+
+  it('plays on a change from one "on" value to another (in review → approved)', () => {
+    expect(
+      iconTriggerMotion({
+        ...bounce,
+        platform: 'android',
+        glyph: IconGlyphs.Custom,
+        previous: 'inReview',
+        current: 'approved',
+      }),
+    ).toBe(IconMotions.ScaleSpring);
+  });
+
+  it('treats 0 as a counter value, not as off', () => {
+    expect(
+      iconTriggerMotion({
+        ...bounce,
+        platform: 'android',
+        glyph: IconGlyphs.Custom,
+        previous: null,
+        current: 0,
+      }),
+    ).toBe(IconMotions.ScaleSpring);
+  });
+});
+
+describe('iconMountMotion', () => {
+  const base = { reduceMotion: false, glyph: IconGlyphs.Custom };
+
+  it('is silent on mount by default (select, success)', () => {
+    for (const platform of ['ios', 'android']) {
+      for (const effect of [IconEffects.Bounce, IconEffects.Appear]) {
+        expect(iconMountMotion({ ...base, platform, effect, playOnMount: false })).toBe(
+          IconMotions.None,
+        );
+      }
+    }
+  });
+
+  it('plays the entrance on mount when the case asks (empty state, success screen)', () => {
+    for (const platform of ['ios', 'android']) {
+      expect(
+        iconMountMotion({ ...base, platform, effect: IconEffects.Appear, playOnMount: true }),
+      ).toBe(IconMotions.AppearIn);
+    }
+  });
+
+  it('never plays on mount under Reduce Motion or on web', () => {
+    expect(
+      iconMountMotion({ ...base, platform: 'ios', effect: IconEffects.Appear, playOnMount: true, reduceMotion: true }),
+    ).toBe(IconMotions.None);
+    expect(
+      iconMountMotion({ ...base, platform: 'web', effect: IconEffects.Appear, playOnMount: true }),
+    ).toBe(IconMotions.None);
+  });
+});
+
+describe('nextSelectTrigger', () => {
+  it('bumps the trigger when a press selects the tile', () => {
+    expect(nextSelectTrigger({ trigger: 0, armed: true, wasSelected: false, isSelected: true })).toEqual(
+      { trigger: 1, armed: false },
+    );
+  });
+
+  it('stays silent for a selection nobody pressed for (restored picks after mount)', () => {
+    expect(nextSelectTrigger({ trigger: 0, armed: false, wasSelected: false, isSelected: true })).toEqual(
+      { trigger: 0, armed: false },
+    );
+  });
+
+  it('stays silent on deselect, and disarms', () => {
+    expect(nextSelectTrigger({ trigger: 3, armed: true, wasSelected: true, isSelected: false })).toEqual(
+      { trigger: 3, armed: false },
+    );
+  });
+
+  it('keeps the arm while nothing changes (a press that selects nothing yet, a re-render)', () => {
+    expect(nextSelectTrigger({ trigger: 2, armed: true, wasSelected: false, isSelected: false })).toEqual(
+      { trigger: 2, armed: true },
+    );
+    expect(nextSelectTrigger({ trigger: 2, armed: false, wasSelected: true, isSelected: true })).toEqual(
+      { trigger: 2, armed: false },
+    );
+  });
+});
+
+describe('a selectable tile over a session', () => {
+  type Step = { press: boolean; selected: boolean };
+
+  /** Motions a tile's custom glyph plays as presses and selection arrive. */
+  function play(
+    platform: string,
+    initiallySelected: boolean,
+    steps: Step[],
+    reduceMotion = false,
+  ): IconMotion[] {
+    let state = { trigger: 0, armed: false };
+    let wasSelected = initiallySelected;
+    return steps.map(({ press, selected }) => {
+      if (press) state = { ...state, armed: true };
+      const previous: IconTrigger = state.trigger;
+      state = nextSelectTrigger({ ...state, wasSelected, isSelected: selected });
+      wasSelected = selected;
+      return iconTriggerMotion({
+        platform,
+        reduceMotion,
+        effect: IconEffects.Bounce,
+        glyph: IconGlyphs.Custom,
+        previous,
+        current: state.trigger,
+      });
+    });
+  }
+
+  it('plays once per selecting press, and again after a deselect and reselect', () => {
+    expect(
+      play('ios', false, [
+        { press: true, selected: true },
+        { press: false, selected: true },
+        { press: true, selected: false },
+        { press: true, selected: true },
+      ]),
+    ).toEqual([IconMotions.ScaleSpring, IconMotions.None, IconMotions.None, IconMotions.ScaleSpring]);
+  });
+
+  it('plays nothing for a tile mounted selected, or selected by a restore', () => {
+    expect(play('android', true, [{ press: false, selected: true }])).toEqual([IconMotions.None]);
+    expect(play('android', false, [{ press: false, selected: true }])).toEqual([IconMotions.None]);
+  });
+
+  it('plays nothing for a press that never selects (a bookmark that navigates)', () => {
+    expect(
+      play('ios', false, [
+        { press: true, selected: false },
+        { press: true, selected: false },
+      ]),
+    ).toEqual([IconMotions.None, IconMotions.None]);
+  });
+
+  it('plays nothing under Reduce Motion', () => {
+    expect(play('ios', false, [{ press: true, selected: true }], true)).toEqual([IconMotions.None]);
+  });
+});
+
+describe('ICON_APPEAR_MOTION', () => {
+  it('is a gentle fade with a barely-there scale', () => {
+    expect(ICON_APPEAR_MOTION.fromOpacity).toBe(0);
+    expect(ICON_APPEAR_MOTION.fromScale).toBeGreaterThanOrEqual(0.9);
+    expect(ICON_APPEAR_MOTION.fromScale).toBeLessThan(1);
+  });
+});
+
+// Keeps the exported unions honest: every effect × glyph pair resolves.
+describe('effect × glyph coverage', () => {
+  it('resolves every pair on every platform without throwing', () => {
+    const effects: IconEffect[] = Object.values(IconEffects);
+    const glyphs: IconGlyph[] = Object.values(IconGlyphs);
+    for (const platform of ['ios', 'android', 'web']) {
+      for (const effect of effects) {
+        for (const glyph of glyphs) {
+          expect(Object.values(IconMotions)).toContain(
+            iconTriggerMotion({ platform, effect, glyph, reduceMotion: false, previous: 0, current: 1 }),
+          );
+        }
+      }
+    }
   });
 });
