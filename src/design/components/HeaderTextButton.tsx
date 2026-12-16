@@ -1,5 +1,7 @@
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { useReducedMotion } from 'react-native-reanimated';
+
 import { SHEET_PILL_HEIGHT, sheetActionLook, sheetFillColor, sheetInkColor } from '../sheet-action';
 import { useTheme } from '../theme';
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
@@ -40,6 +42,7 @@ export function HeaderTextButton({
   tone = 'primary',
 }: Props) {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const look = sheetActionLook({ prominent, tone, disabled, busy });
   const ink = sheetInkColor(look.ink, theme.scheme);
   const weight = prominent || emphasized ? '600' : '400';
@@ -55,8 +58,9 @@ export function HeaderTextButton({
         minHeight: MIN_TOUCH_TARGET,
         minWidth: MIN_TOUCH_TARGET,
         justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: look.shape === 'pill' ? 0 : space[1],
+        // Text keeps the old start-aligned stretch, so pushed-screen headers
+        // and in-content Cancels do not move; only a pill is centred.
+        ...(look.shape === 'pill' ? { alignItems: 'center' as const, paddingHorizontal: 0 } : { paddingHorizontal: space[1] }),
         // Native bars inset their items by the layout margin; the web JS
         // header does not, which left text actions 4 pt from the edge.
         marginHorizontal: Platform.OS === 'web' ? space[3] : 0,
@@ -74,6 +78,7 @@ export function HeaderTextButton({
                   backgroundColor: sheetFillColor(pressed ? look.pressedFill : look.fill, theme.scheme),
                   alignItems: 'center',
                   justifyContent: 'center',
+                  transform: [{ scale: pressed && !reduceMotion ? look.pressedScale : 1 }],
                 }
               : { justifyContent: 'center' }
           }

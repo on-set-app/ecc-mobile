@@ -1,5 +1,5 @@
 import type { Scheme } from './theme';
-import { MIN_TOUCH_TARGET, color } from './tokens';
+import { MIN_TOUCH_TARGET, color, space } from './tokens';
 
 // =============================================================================
 // Sheet actions (round 4, E4 — PLAN decision 10).
@@ -49,7 +49,12 @@ export interface SheetActionLook {
   spinner: boolean;
   /** Whether a press does anything. */
   pressable: boolean;
+  /** Scale while pressed (the primary Button's press feedback); 1 = none. */
+  pressedScale: number;
 }
+
+/** Press feedback of a pill: the primary Button's 0.97 scale. */
+export const SHEET_PILL_PRESSED_SCALE = 0.97;
 
 export function sheetActionLook({
   prominent,
@@ -58,17 +63,19 @@ export function sheetActionLook({
   busy = false,
 }: SheetActionInput): SheetActionLook {
   const pressable = !disabled && !busy;
+  // Busy wins over disabled: a verb in flight keeps its colour (callers
+  // often disable while sending), only a real disabled state mutes it.
+  const muted = disabled && !busy;
   if (!prominent) {
-    const ink: SheetInkToken = disabled ? 'textTertiary' : tone === 'danger' ? 'danger' : 'textPrimary';
-    return { shape: 'text', fill: null, pressedFill: null, ink, weight: '400', spinner: busy, pressable };
+    const ink: SheetInkToken = muted ? 'textTertiary' : tone === 'danger' ? 'danger' : 'textPrimary';
+    return { shape: 'text', fill: null, pressedFill: null, ink, weight: '400', spinner: busy, pressable, pressedScale: 1 };
   }
-  if (disabled) {
-    return { shape: 'pill', fill: 'chip', pressedFill: 'chip', ink: 'textTertiary', weight: '600', spinner: busy, pressable };
-  }
-  if (tone === 'danger') {
-    return { shape: 'pill', fill: 'danger', pressedFill: 'danger', ink: 'dangerContrast', weight: '600', spinner: busy, pressable };
-  }
-  return { shape: 'pill', fill: 'accent', pressedFill: 'accentPressed', ink: 'accentContrast', weight: '600', spinner: busy, pressable };
+  const pill = { shape: 'pill', weight: '600', spinner: busy, pressable, pressedScale: SHEET_PILL_PRESSED_SCALE } as const;
+  if (muted) return { ...pill, fill: 'chip', pressedFill: 'chip', ink: 'textTertiary' };
+  // No darker danger token exists, so a destructive pill's press is the
+  // scale alone; the fill (and so its AA contrast) does not change.
+  if (tone === 'danger') return { ...pill, fill: 'danger', pressedFill: 'danger', ink: 'dangerContrast' };
+  return { ...pill, fill: 'accent', pressedFill: 'accentPressed', ink: 'accentContrast' };
 }
 
 const FILLS: Record<SheetFillToken, { light: string; dark: string }> = {
@@ -97,14 +104,15 @@ export function sheetInkColor(token: SheetInkToken, scheme: Scheme): string {
 /**
  * FormSheet's verb: in flight while the verb says so, or — when the verb
  * does not say — while the sheet itself is busy (its one request is the
- * verb's). A busy verb keeps its colour; only a real `disabled` mutes it.
+ * verb's). A locked sheet also disables the verb; sheetActionLook keeps a
+ * busy verb's colour anyway, so only a real disabled state mutes it.
  */
 export function formSheetVerbState(
   verb: { disabled?: boolean; busy?: boolean },
   sheetLocked: boolean,
 ): { disabled: boolean; busy: boolean } {
   const busy = verb.busy ?? sheetLocked;
-  return { busy, disabled: Boolean(verb.disabled) || (sheetLocked && !busy) };
+  return { busy, disabled: Boolean(verb.disabled) || sheetLocked };
 }
 
 /**
@@ -113,16 +121,33 @@ export function formSheetVerbState(
  * shows a spinner.
  */
 export function sendButtonLook({ canSend, sending }: { canSend: boolean; sending: boolean }): SheetActionLook {
-  return sheetActionLook({ prominent: true, disabled: !canSend && !sending, busy: sending });
+  return sheetActionLook({ prominent: true, disabled: !canSend, busy: sending });
 }
 
-/** A sheet bar side never takes more than this share of the row. */
-export const SHEET_BAR_SIDE_MAX = '40%';
+/** Horizontal padding and gap of a sheet bar (SheetBar). */
+export const SHEET_BAR_PADDING = space[4];
+export const SHEET_BAR_GAP = space[2];
+/** Share of the bar's inner width the title always keeps. */
+export const SHEET_BAR_TITLE_MIN_SHARE = 0.34;
+
+export interface SheetBarLayout {
+  /** Width both sides take at least, so the title stays centred. */
+  side: number;
+  /** Width a side may grow to; its content truncates beyond. Undefined until the bar is measured. */
+  cap: number | undefined;
+}
 
 /**
- * Width both sides of a sheet bar take: the wider side's content, so the
- * title between them stays centred. Never below one touch target.
+ * Sheet bar widths: both sides take the wider side's content (never below a
+ * touch target), so the title between them is centred; but the title keeps
+ * at least SHEET_BAR_TITLE_MIN_SHARE of the bar, so on a narrow phone the
+ * sides are capped and truncate first. `barWidth` is the whole row; 0 means
+ * not measured yet.
  */
-export function sheetBarSideWidth(leading: number, trailing: number): number {
-  return Math.max(leading, trailing, MIN_TOUCH_TARGET);
+export function sheetBarLayout(barWidth: number, leading: number, trailing: number): SheetBarLayout {
+  const wanted = Math.max(leading, trailing, MIN_TOUCH_TARGET);
+  if (barWidth <= 0) return { side: wanted, cap: undefined };
+  const inner = barWidth - 2 * SHEET_BAR_PADDING - 2 * SHEET_BAR_GAP;
+  const cap = Math.max(MIN_TOUCH_TARGET, Math.floor((inner * (1 - SHEET_BAR_TITLE_MIN_SHARE)) / 2));
+  return { side: Math.min(wanted, cap), cap };
 }

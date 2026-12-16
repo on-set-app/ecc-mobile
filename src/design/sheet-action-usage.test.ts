@@ -61,11 +61,25 @@ describe('sheet primary action usage', () => {
     /<Modal\b/.test(readFileSync(file, 'utf8')),
   );
 
+  // What this covers: every <HeaderTextButton> in a file that renders a
+  // <Modal>. Each must be either a way out — its label is one of
+  // DISMISS_LABELS (Cancel, Back, or FormSheet's leading label) — or the
+  // verb, drawn `prominent`. So a verb left as text (with `emphasized` or
+  // with neither prop) fails. It does not see bars built from other
+  // components or a Modal rendered from another file.
+  const DISMISS_LABELS = [
+    "label={t('common.cancel')}",
+    "label={t('common.back')}",
+    'label={leadingAction?.label ?? cancelText}',
+  ];
+
   test.each(sheetFiles.map((file) => [file.slice(ROOT.length + 1), file]))(
-    '%s: a verb in a drawn sheet bar is prominent',
+    '%s: every bar action in a drawn sheet is a way out or the prominent verb',
     (_name, file) => {
       for (const button of headerTextButtons(readFileSync(file, 'utf8'))) {
         expect(button).not.toMatch(/\bemphasized\b/);
+        const dismiss = DISMISS_LABELS.some((label) => button.includes(label));
+        if (!dismiss) expect(button).toMatch(/\bprominent\b/);
       }
     },
   );

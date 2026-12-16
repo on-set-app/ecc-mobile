@@ -3,7 +3,11 @@ import {
   SHEET_PILL_HEIGHT,
   formSheetVerbState,
   sendButtonLook,
-  sheetBarSideWidth,
+  SHEET_BAR_GAP,
+  SHEET_BAR_PADDING,
+  SHEET_BAR_TITLE_MIN_SHARE,
+  SHEET_PILL_PRESSED_SCALE,
+  sheetBarLayout,
   sheetActionLook,
   sheetFillColor,
   sheetInkColor,
@@ -57,6 +61,23 @@ describe('sheet primary action (decision 10)', () => {
     });
   });
 
+  it('keeps the fill while busy even when the caller also disables it', () => {
+    for (const tone of ['primary', 'danger'] as const) {
+      const look = sheetActionLook({ prominent: true, tone, disabled: true, busy: true });
+      expect(look.fill).toBe(tone === 'danger' ? 'danger' : 'accent');
+      expect(look).toMatchObject({ spinner: true, pressable: false });
+    }
+  });
+
+  it('gives every enabled pill press feedback, the destructive one included', () => {
+    for (const tone of ['primary', 'danger'] as const) {
+      const look = sheetActionLook({ prominent: true, tone });
+      expect(look.pressedScale).toBe(SHEET_PILL_PRESSED_SCALE);
+      expect(look.pressedScale).toBeLessThan(1);
+    }
+    expect(sheetActionLook({ prominent: false }).pressedScale).toBe(1);
+  });
+
   it('leaves Cancel and other bar actions as plain text', () => {
     expect(sheetActionLook({ prominent: false })).toMatchObject({ shape: 'text', fill: null, ink: 'textPrimary', weight: '400' });
     expect(sheetActionLook({ prominent: false, tone: 'danger' }).ink).toBe('danger');
@@ -76,6 +97,8 @@ describe('sheet action contrast (AA, both schemes)', () => {
     { prominent: true, tone: 'danger' },
     { prominent: true, disabled: true },
     { prominent: true, tone: 'danger', disabled: true },
+    { prominent: true, disabled: true, busy: true },
+    { prominent: true, tone: 'danger', busy: true },
   ];
   const label = (input: SheetActionInput) => JSON.stringify(input);
 
@@ -122,11 +145,12 @@ describe('sheet action contrast (AA, both schemes)', () => {
 
 describe('FormSheet verb state', () => {
   it('shows the spinner when the sheet is busy and the verb does not say otherwise', () => {
-    expect(formSheetVerbState({}, true)).toEqual({ busy: true, disabled: false });
+    expect(formSheetVerbState({}, true)).toEqual({ busy: true, disabled: true });
+    expect(sheetActionLook({ prominent: true, ...formSheetVerbState({}, true) }).fill).toBe('accent');
   });
 
   it('follows the verb when it states busy', () => {
-    expect(formSheetVerbState({ busy: true }, true)).toEqual({ busy: true, disabled: false });
+    expect(formSheetVerbState({ busy: true }, true)).toEqual({ busy: true, disabled: true });
     expect(formSheetVerbState({ busy: false }, true)).toEqual({ busy: false, disabled: true });
   });
 
@@ -150,13 +174,32 @@ describe('chat send button', () => {
   });
 });
 
-describe('sheet bar sides', () => {
-  it('takes the wider side for both, so the title stays centred', () => {
-    expect(sheetBarSideWidth(60, 96)).toBe(96);
-    expect(sheetBarSideWidth(120, 70)).toBe(120);
+describe('sheet bar layout', () => {
+  // 375 pt phone, BookingReasonSheet: "Keep booking" ~105 pt leading and a
+  // "Cancel booking" pill ~150 pt trailing around "Cancel this booking?".
+  const PHONE = 375;
+  const inner = PHONE - 2 * SHEET_BAR_PADDING - 2 * SHEET_BAR_GAP;
+  const titleWidth = (side: number) => inner - 2 * side;
+
+  it('keeps the title at least a third of the bar on a narrow phone; the sides give way', () => {
+    const { side, cap } = sheetBarLayout(PHONE, 105, 150);
+    expect(cap).toBeDefined();
+    expect(side).toBeLessThan(150);
+    expect(titleWidth(side)).toBeGreaterThanOrEqual(Math.floor(inner * SHEET_BAR_TITLE_MIN_SHARE));
+    // Neither side may grow past the cap either.
+    expect(titleWidth(cap ?? 0)).toBeGreaterThanOrEqual(Math.floor(inner * SHEET_BAR_TITLE_MIN_SHARE));
   });
 
-  it('never drops below one touch target (an empty side, the first frame)', () => {
-    expect(sheetBarSideWidth(0, 0)).toBe(MIN_TOUCH_TARGET);
+  it('takes the wider side for both when there is room, so the title stays centred', () => {
+    expect(sheetBarLayout(PHONE, 60, 96).side).toBe(96);
+    expect(sheetBarLayout(PHONE, 90, 70).side).toBe(90);
+  });
+
+  it('never drops below one touch target (an empty side)', () => {
+    expect(sheetBarLayout(PHONE, 0, 0).side).toBe(MIN_TOUCH_TARGET);
+  });
+
+  it('is uncapped until the bar has been measured', () => {
+    expect(sheetBarLayout(0, 105, 150)).toEqual({ side: 150, cap: undefined });
   });
 });

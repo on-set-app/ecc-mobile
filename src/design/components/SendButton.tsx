@@ -1,4 +1,5 @@
 import { ActivityIndicator, Pressable, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
@@ -32,6 +33,7 @@ const PLANE_STROKE = 1.8;
 
 export function SendButton({ onPress, canSend, sending, label }: Props) {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
   // Mirror the paper-plane in RTL so it points in the sending direction —
   // same scaleX-flip pattern as DrillInIcon, keyed off the layout direction.
@@ -64,6 +66,7 @@ export function SendButton({ onPress, canSend, sending, label }: Props) {
                 : undefined,
             alignItems: 'center',
             justifyContent: 'center',
+            transform: [{ scale: pressed && !reduceMotion ? look.pressedScale : 1 }],
           }}
         >
           {look.spinner ? (
