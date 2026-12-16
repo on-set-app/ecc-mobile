@@ -5,6 +5,7 @@ import type {
   UpdateSavedSearchInput,
 } from '../shared/dto/saved-search';
 import { apiRequest } from './api';
+import { savedFiltersOnly } from './saved-search';
 
 // =============================================================================
 // Saved-search client SDK (ON-SET 2, T-04 / T-05). Talent-only; the backend
@@ -20,9 +21,14 @@ export function listSavedSearches(): Promise<SavedSearchListResult> {
   return apiRequest<SavedSearchListResult>(BASE, { method: 'GET' });
 }
 
-/** 409 SAVED_SEARCH_LIMIT at the cap. Frequency defaults to DAILY server-side. */
+/**
+ * 409 SAVED_SEARCH_LIMIT at the cap. Frequency defaults to DAILY server-side.
+ * Filters are cut to the saved-search facets: a feed-only key such as
+ * `projectId` is never sent (the server would answer 400).
+ */
 export function createSavedSearch(input: CreateSavedSearchInput): Promise<SavedSearchView> {
-  return apiRequest<SavedSearchView>(BASE, { method: 'POST', body: input });
+  const filters = savedFiltersOnly(input.filters) as CreateSavedSearchInput['filters'];
+  return apiRequest<SavedSearchView>(BASE, { method: 'POST', body: { ...input, filters } });
 }
 
 /** Name and frequency only: a different query is a new search. */

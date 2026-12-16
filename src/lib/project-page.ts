@@ -13,17 +13,21 @@ import { collectPages } from './collect-pages';
 // =============================================================================
 // Talent project page, round 4 (design canvas "Project page B, picked").
 // -----------------------------------------------------------------------------
-// There is no talent-side "project with its roles" endpoint. The page opens
-// from a role (`GET /discover/roles/:id` carries the project), and finds the
-// project's other open roles through the existing feed: a free-text search on
-// the project's title (the feed's `q` covers project titles), narrowed to the
-// project's type, newest first, then kept only where `project.id` matches.
-// Up to three pages are read, stopping once a page past the project's block
-// of roles has none of them. The role the talent came from is always listed.
+// The page opens from a role (`GET /discover/roles/:id` carries the project)
+// and lists the project's other open roles from the feed's project filter,
+// `GET /discover/roles?projectId=<id>`: same rows and rules as the feed, and
+// `items: []` for a project that is unknown, closed or hidden. Rows are still
+// kept only where `project.id` matches, and the role the talent came from is
+// always listed.
 //
-// The backend has been asked for a real project-roles endpoint; when it
-// lands, only `loadProjectRoles` changes. Until then the count is shown only
-// when the lookup ran to an answer (`exhaustive`), never on a guess.
+// Compatibility: a server from before the filter ignores `projectId` and
+// answers with the general feed. Rows from another project give that away;
+// the page then falls back to the older lookup, a free-text search on the
+// project's title (the feed's `q` covers project titles) narrowed to the
+// project's type, newest first, stopping once a page past the project's block
+// of roles has none of them. Either way at most three pages are read, and
+// the count is shown only when the lookup ran to an answer (`exhaustive`),
+// never on a guess.
 // =============================================================================
 
 /** Largest feed page the API serves. */
@@ -83,13 +87,38 @@ export interface ProjectRoles {
   exhaustive: boolean;
 }
 
+type FetchFeed = (query: Partial<DiscoverRolesQuery>) => Promise<DiscoverRolesResult>;
+
 /**
  * Every open role on the seed's project. Rejects when the feed read fails;
  * the page then lists the seed alone, without a count.
  */
 export async function loadProjectRoles(
   seed: DiscoverRoleView,
-  fetchFeed: (query: Partial<DiscoverRolesQuery>) => Promise<DiscoverRolesResult>,
+  fetchFeed: FetchFeed,
+): Promise<ProjectRoles> {
+  const foreign = (role: DiscoverRoleView) => role.project.id !== seed.project.id;
+  const read = await collectPages(
+    (cursor) =>
+      fetchFeed({ projectId: seed.project.id, limit: PROJECT_ROLES_FETCH_LIMIT, cursor }),
+    PROJECT_ROLES_MAX_PAGES,
+    // Another project's row means the server ignored the filter: stop reading.
+    (page) => page.some(foreign),
+  );
+  if (read.items.some(foreign)) return loadProjectRolesByTitle(seed, fetchFeed);
+  // `items: []`: the project is closed or hidden (or unknown). List the
+  // seed alone and claim no count.
+  if (read.items.length === 0) return { roles: [seed], exhaustive: false };
+  return { roles: projectRolesOf(seed, read.items), exhaustive: read.complete };
+}
+
+/**
+ * The lookup for a server without the project filter: search the feed by
+ * the project's title and keep the rows on the project.
+ */
+export async function loadProjectRolesByTitle(
+  seed: DiscoverRoleView,
+  fetchFeed: FetchFeed,
 ): Promise<ProjectRoles> {
   const q = projectRolesQuery(seed.project.title);
   if (!q) return { roles: [seed], exhaustive: false };
