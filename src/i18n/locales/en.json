@@ -3040,6 +3040,14 @@
       "cta": "Review offer",
       "openHint": "Opens the offer so you can accept or decline it",
       "fallbackTitle": "Booking offer"
+    },
+    "tapeDue": {
+      "label": "Tape due"
+    },
+    "roles": {
+      "title": "Roles for you",
+      "seeAll": "See all",
+      "seeAllA11y": "See all roles"
     }
   },
   "schedule": {

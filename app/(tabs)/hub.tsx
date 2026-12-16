@@ -5,7 +5,6 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  BookingOfferCard,
   Button,
   NotificationBell,
   Stack,
@@ -25,13 +24,20 @@ import { listMyBookings } from '@/src/lib/booking-client';
 import { getHub } from '@/src/lib/hub-client';
 import { pendingOffersOf } from '@/src/lib/pending-offers';
 import { declineInvitation } from '@/src/lib/invitation-client';
+import { listOpenRoles } from '@/src/lib/discovery-client';
 import {
-  DeadlineCard,
-  HubShortcuts,
-  InvitationList,
-  NextShootCard,
-} from '@/src/screens/hub/HubCards';
+  HOME_ROLE_FETCH_LIMIT,
+  homeRoleSuggestions,
+  isTalentHomeEmpty,
+  nextTapeDue,
+} from '@/src/lib/talent-home';
+import { listMyTapeRequests } from '@/src/lib/tape-client';
+import { DeadlineCard, HubShortcuts, InvitationList } from '@/src/screens/hub/HubCards';
+import { HubSmallCards, OfferBanner, RolesForYouHeader } from '@/src/screens/hub/HubDashboard';
+import { RoleCard } from '@/src/screens/search/RoleCard';
 import type { BookingView } from '@/src/shared/dto/booking';
+import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
+import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
 import { isolate } from '@/src/lib/bidi';
 import { markProfileMissing, useSession } from '@/src/store/session';
@@ -45,6 +51,13 @@ import { withTalentRoute } from '@/src/lib/route-guard';
 // shoot, the next saved deadline, pending invitations and four counters
 // together, because a home screen that paints in five stages reads as a
 // broken app rather than a fast one.
+//
+// Round 4 (design canvas "Talent Home B, picked, no media"): a dashboard.
+// The offer banner when an offer awaits the talent's answer, the "Next shoot"
+// and "Tape due" small cards when there is data for them, then text-first
+// role cards for matching roles (the Roles feed's best-match first page).
+// Offers, tapes and roles are read beside the hub, each best-effort: a
+// failure hides that section, never the screen.
 //
 // Nothing here paginates. Every card is a summary that deep-links to the
 // surface that owns the full list — this screen answers "what needs me
@@ -76,10 +89,18 @@ function HubScreen() {
   // Offers waiting for an answer. Not part of the hub aggregate, so read
   // alongside it; best-effort — a failure hides the card, never the screen.
   const [offers, setOffers] = useState<BookingView[]>([]);
+  const [tapeDue, setTapeDue] = useState<TapeRequestView | null>(null);
+  const [roles, setRoles] = useState<DiscoverRoleView[]>([]);
 
   const fetchHub = useCallback(async () => {
     void listMyBookings({ folder: 'active', limit: 20 })
       .then((result) => setOffers(pendingOffersOf(result.items)))
+      .catch(() => undefined);
+    void listMyTapeRequests()
+      .then((result) => setTapeDue(nextTapeDue(result.items)))
+      .catch(() => undefined);
+    void listOpenRoles({ sort: 'MATCH', limit: HOME_ROLE_FETCH_LIMIT })
+      .then((result) => setRoles(homeRoleSuggestions(result.items)))
       .catch(() => undefined);
     try {
       const hub = await getHub();
@@ -206,7 +227,7 @@ function HubScreen() {
             paddingHorizontal: space[4],
             paddingTop: space[2],
             paddingBottom: space[16] + tabBar.overlap,
-            gap: space[6],
+            gap: space[4],
           }}
           refreshControl={
             <RefreshControl
@@ -225,12 +246,6 @@ function HubScreen() {
               </Text>
               <NotificationBell />
             </View>
-            {/* The greeting slot: what needs the talent, in one sentence. */}
-            {offers.length > 0 ? (
-              <Text variant="callout" tone="secondary">
-                {t('home.offers.title', { count: offers.length })}
-              </Text>
-            ) : null}
           </Stack>
 
           {load.status === 'loading' ? (
@@ -255,27 +270,23 @@ function HubScreen() {
           ) : load.status === 'ready' ? (
             <>
               {/* Only sections with something in them (HIG audit #1). */}
-              {offers.map((offer, i) => (
-                <PendingOffer
-                  key={offer.id}
-                  offer={offer}
-                  // One primary per screen: only the first offer gets the
-                  // amber button; any others are tinted.
-                  primary={i === 0}
-                  onPress={() =>
-                    router.push({ pathname: '/bookings/[id]', params: { id: offer.id } })
-                  }
-                />
-              ))}
+              <OfferBanner
+                offers={offers}
+                onPress={(bookingId) =>
+                  router.push({ pathname: '/bookings/[id]', params: { id: bookingId } })
+                }
+              />
 
-              {load.hub.nextShoot ? (
-                <NextShootCard
-                  shoot={load.hub.nextShoot}
-                  onPress={(bookingId) =>
-                    router.push({ pathname: '/bookings/[id]', params: { id: bookingId } })
-                  }
-                />
-              ) : null}
+              <HubSmallCards
+                shoot={load.hub.nextShoot}
+                tape={tapeDue}
+                onOpenShoot={(bookingId) =>
+                  router.push({ pathname: '/bookings/[id]', params: { id: bookingId } })
+                }
+                onOpenTape={(tape) =>
+                  router.push({ pathname: '/tape-requests/[id]', params: { id: tape.id } })
+                }
+              />
 
               {load.hub.invitations.length > 0 ? (
                 <InvitationList invitations={load.hub.invitations} onPress={openInvitation} />
@@ -290,12 +301,39 @@ function HubScreen() {
                 />
               ) : null}
 
+              {/* Requested tapes with no deadline have no "Tape due" card;
+                  the count row still leads to them. */}
+              {tapeDue ? null : (
+                <HubShortcuts
+                  tapesRequested={load.hub.counters.tapesRequested}
+                  onOpenTapes={() => router.push('/(tabs)/tapes')}
+                />
+              )}
+
+              {roles.length > 0 ? (
+                <Stack gap={3}>
+                  <RolesForYouHeader onSeeAll={() => router.push('/(tabs)/explore')} />
+                  {roles.map((role) => (
+                    <RoleCard
+                      key={role.id}
+                      role={role}
+                      lang={lang}
+                      onPress={() => viewRole(role.id)}
+                    />
+                  ))}
+                </Stack>
+              ) : null}
+
               {/* Nothing needs the talent: say so once, quietly, with the one
                   place to go next. */}
-              {offers.length === 0 &&
-              !load.hub.nextShoot &&
-              load.hub.invitations.length === 0 &&
-              !load.hub.nextDeadline ? (
+              {isTalentHomeEmpty({
+                offers: offers.length,
+                nextShoot: load.hub.nextShoot !== null,
+                tapeDue: tapeDue !== null,
+                invitations: load.hub.invitations.length,
+                nextDeadline: load.hub.nextDeadline !== null,
+                roles: roles.length,
+              }) ? (
                 <Stack gap={3} style={{ alignItems: 'center' }}>
                   <StateIllustration kind="next-scene" />
                   <Text align="center" variant="callout" tone="secondary">
@@ -312,52 +350,11 @@ function HubScreen() {
                   </Pressable>
                 </Stack>
               ) : null}
-
-              <HubShortcuts
-                tapesRequested={load.hub.counters.tapesRequested}
-                onOpenTapes={() => router.push('/(tabs)/tapes')}
-              />
             </>
           ) : null}
         </ScrollView>
       </SafeAreaView>
     </View>
-  );
-}
-
-/**
- * One offer awaiting the talent's answer (T-01): the offer ticket, read-only,
- * with one button under it that opens the booking to decide. Decline lives on
- * the offer screen, never on Today.
- */
-function PendingOffer({
-  offer,
-  primary,
-  onPress,
-}: {
-  offer: BookingView;
-  primary: boolean;
-  onPress: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <Stack gap={3}>
-      <BookingOfferCard
-        booking={offer}
-        viewerRole="TALENT"
-        actionable={false}
-        showStatus={false}
-        showDecline={false}
-      />
-      <Button
-        label={t('home.offers.cta')}
-        variant={primary ? 'primary' : 'tinted'}
-        size="lg"
-        fullWidth
-        accessibilityHint={t('home.offers.openHint')}
-        onPress={onPress}
-      />
-    </Stack>
   );
 }
 
