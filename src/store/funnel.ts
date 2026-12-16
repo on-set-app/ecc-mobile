@@ -39,6 +39,11 @@ export interface FunnelState {
   fullName: string;
   /** Optional working name — sent as TalentProfile.stageName at create. */
   stageName?: string;
+  /**
+   * The talent's Referral code field, as typed (referral contract §4). Sent
+   * normalised with POST /auth/role, which may run on the code screen too.
+   */
+  referralCode?: string;
 }
 
 const EMPTY: FunnelState = {

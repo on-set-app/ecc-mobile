@@ -1,0 +1,121 @@
+import type { OwnReferrals } from '../shared/dto/referral';
+
+import {
+  INVITE_SHARE_CHANNELS,
+  inviteFriendsRowFrom,
+  inviteLinkAction,
+  inviteShareMessageKey,
+  inviteeStatusKey,
+  seatCelebration,
+  whatsappShareUrl,
+} from './referral-invite';
+import { INVITE_FRIENDS_ROUTE } from './referral-routes';
+
+const OWN: OwnReferrals = {
+  code: '7KQ4M2XA',
+  displayCode: 'ONSET-7KQ4M2XA',
+  link: 'https://on-set.app/i/7KQ4M2XA',
+  status: 'ACTIVE',
+  seatsTotal: 5,
+  seatsUsed: 2,
+  seatsLeft: 3,
+  seatsCap: 20,
+  qualifiedCount: 1,
+  foundingTalent: false,
+  invitees: [],
+};
+
+describe('invite links (onset://i/<code>, https://on-set.app/i/<code>)', () => {
+  it('waits for the session', () => {
+    expect(inviteLinkAction({ rawCode: '7KQ4M2XA', sessionStatus: 'loading' })).toEqual({ kind: 'wait' });
+  });
+
+  it('keeps the normalised code for a signed-out visitor and opens the app', () => {
+    expect(inviteLinkAction({ rawCode: 'onset-7kq4m2xa', sessionStatus: 'signed-out' })).toEqual({
+      kind: 'open',
+      storeCode: '7KQ4M2XA',
+      href: '/',
+    });
+  });
+
+  it('just opens the app for someone already signed in', () => {
+    expect(inviteLinkAction({ rawCode: '7KQ4M2XA', sessionStatus: 'signed-in' })).toEqual({
+      kind: 'open',
+      storeCode: null,
+      href: '/',
+    });
+  });
+
+  it.each([undefined, '', 'x', ['7KQ4M2XA', 'B']])('keeps nothing for %j', (rawCode) => {
+    expect(inviteLinkAction({ rawCode, sessionStatus: 'signed-out' })).toEqual({
+      kind: 'open',
+      storeCode: null,
+      href: '/',
+    });
+  });
+});
+
+describe('the Invite friends row on the profile', () => {
+  it('shows once GET /me/referrals answered', () => {
+    expect(inviteFriendsRowFrom({ ok: true, value: OWN })).toEqual({ visible: true, seatsLeft: 3 });
+  });
+
+  it.each([
+    { status: 404, code: 'NOT_FOUND' },
+    { status: 403, code: 'FORBIDDEN_ROLE' },
+    new Error('offline'),
+  ])('stays hidden when the server does not have it (%j)', (error) => {
+    expect(inviteFriendsRowFrom({ ok: false, error })).toEqual({ visible: false, seatsLeft: 0 });
+  });
+});
+
+describe('seat earned celebration', () => {
+  it('celebrates when seatsTotal grew since the last visit', () => {
+    expect(seatCelebration({ userId: 'u1', seatsTotal: 5 }, 'u1', 6)).toEqual({ celebrate: true, earned: 1 });
+  });
+
+  it('stays quiet on the first visit', () => {
+    expect(seatCelebration(null, 'u1', 6)).toEqual({ celebrate: false, earned: 0 });
+  });
+
+  it('stays quiet for another account on this device', () => {
+    expect(seatCelebration({ userId: 'u0', seatsTotal: 1 }, 'u1', 6)).toEqual({ celebrate: false, earned: 0 });
+  });
+
+  it('stays quiet when nothing changed or seats went down', () => {
+    expect(seatCelebration({ userId: 'u1', seatsTotal: 6 }, 'u1', 6).celebrate).toBe(false);
+    expect(seatCelebration({ userId: 'u1', seatsTotal: 7 }, 'u1', 6).celebrate).toBe(false);
+  });
+});
+
+describe('sharing', () => {
+  it('opens WhatsApp with the message encoded', () => {
+    expect(whatsappShareUrl('Join me: https://on-set.app/i/7KQ4M2XA')).toBe(
+      'whatsapp://send?text=Join%20me%3A%20https%3A%2F%2Fon-set.app%2Fi%2F7KQ4M2XA',
+    );
+  });
+
+  it('uses one fixed share text key', () => {
+    expect(inviteShareMessageKey()).toBe('referral.invite.shareMessage');
+  });
+
+  it('names the channels the plan tracks', () => {
+    expect(INVITE_SHARE_CHANNELS).toEqual({ WhatsApp: 'whatsapp', System: 'system', Copy: 'copy' });
+  });
+});
+
+describe('invitee status words', () => {
+  it.each([
+    ['JOINED', 'referral.invite.status.joined'],
+    ['PROFILE_DONE', 'referral.invite.status.profileDone'],
+    ['VERIFIED', 'referral.invite.status.verified'],
+  ] as const)('%s → %s', (status, key) => {
+    expect(inviteeStatusKey(status)).toBe(key);
+  });
+});
+
+describe('routes', () => {
+  it('keeps the Invite friends route stable (notifications point at it)', () => {
+    expect(INVITE_FRIENDS_ROUTE).toBe('/invite-friends');
+  });
+});
