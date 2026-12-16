@@ -16,6 +16,7 @@ export const SOCIAL_PLATFORM_BASE_URL: Readonly<Record<SocialPlatform, string | 
   FACEBOOK: 'https://facebook.com/',
   X: 'https://x.com/',
   IMDB: null, // IMDb ids aren't handle-shaped — paste the page URL
+  LINKEDIN: null, // /in/… for people, /company/… for companies — paste the page URL
   WEBSITE: null,
 };
 

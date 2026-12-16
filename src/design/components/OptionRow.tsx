@@ -26,9 +26,11 @@ interface Props {
   selected?: boolean;
   onPress?: () => void;
   trailing?: React.ReactNode;
+  /** Shown but not changeable (e.g. a locked choice); said to VoiceOver/TalkBack. */
+  disabled?: boolean;
 }
 
-export function OptionRow({ title, subtitle, selected = false, onPress, trailing }: Props) {
+export function OptionRow({ title, subtitle, selected = false, onPress, trailing, disabled = false }: Props) {
   const theme = useTheme();
   const pressed = useSharedValue(0);
   const selectMotion = useSelectIconTrigger(selected);
@@ -50,9 +52,10 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
       >
         <Pressable
           accessibilityRole="radio"
-          accessibilityState={{ checked: selected, selected }}
+          accessibilityState={{ checked: selected, selected, disabled }}
+          disabled={disabled}
           onPress={
-            onPress
+            onPress && !disabled
               ? () => {
                   selectMotion.arm();
                   onPress();

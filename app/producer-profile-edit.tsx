@@ -15,7 +15,6 @@ import {
   FormMessage,
   Input,
   SheetHeader,
-  OptionRow,
   Stack,
   Text,
   useToast,
@@ -29,27 +28,53 @@ import {
   issuesToFieldErrors,
   orphanMessage,
   serverErrorToFormErrors,
+  type CodeCopy,
   type FieldErrorMap,
 } from '@/src/lib/form-errors';
 import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
-import { editableProducerGroups } from '@/src/lib/producer-onboarding-flow';
+import { PRODUCER_ERROR_CODES } from '@/src/lib/producer-error-codes';
+import type { ProducerWizardMode } from '@/src/lib/producer-onboarding-flow';
+import { invalidProducerSocialPlatforms, lengthOutside } from '@/src/lib/producer-profile-form';
+import {
+  buildProducerUpdate,
+  editAccountTypeMissing,
+  editAsksContactPerson,
+  editRequiresContactPerson,
+  producerEditDraftOf,
+  withEditGroup,
+  type ProducerEditDraft,
+} from '@/src/lib/producer-profile-update';
 import { sentProducerEntityType } from '@/src/lib/producer-verification';
 import { safeBack } from '@/src/lib/safe-back';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { withProducerRoute } from '@/src/lib/route-guard';
-import type { ProducerOwnView } from '@/src/shared/dto/producer';
-import { UpdateProducerProfileInput } from '@/src/shared/dto/producer';
 import {
+  PRODUCER_CONTACT_NAME_MAX,
+  PRODUCER_CONTACT_NAME_MIN,
+  PRODUCER_JOB_TITLE_MAX,
+  PRODUCER_JOB_TITLE_MIN,
+  UpdateProducerProfileInput,
+} from '@/src/shared/dto/producer';
+import {
+  ProducerAccountGroups,
   ProducerCompanyTypes,
-  type ProducerCompanyType,
+  producerAccountGroupForCompanyType,
+  type ProducerAccountGroup,
   type ProducerEntityType,
 } from '@/src/shared/enums';
-import { type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
+import { refreshProducerAccountTypes, useProducerAccountTypes } from '@/src/store/producer-account-types';
 import { LocationField } from '@/src/screens/location/LocationField';
+import {
+  AboutAndSocialInputs,
+  AccountGroupAndType,
+  ContactPersonInputs,
+  LegacyGroupPicker,
+  PRODUCER_EDIT_FIELDS,
+  type ProducerEditField,
+} from '@/src/screens/producer/ProducerAccountFields';
 import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
-import { FieldLabel } from '@/src/screens/profile-edit/EditSection';
 
 // =============================================================================
 // Edit company profile (R-26) — a form sheet: Cancel leading, Save trailing
@@ -57,44 +82,34 @@ import { FieldLabel } from '@/src/screens/profile-edit/EditSection';
 // one column. The logo changes here too; it saves on its own as soon as it
 // uploads, like the talent gallery.
 //
-// Round 4 set 2: the group can change only within the account's entity type
-// (company ↔ company). A company can't become an independent professional
-// here, or the reverse: the verification documents differ and the server
-// answers that change with 400 VALIDATION_FAILED. The other groups are not
-// offered, and a line under the list says why.
+// Round 4 set 3 (contract §5.1/§5.2): the contact person (organisations),
+// about, social links, and the account group and type. The group is locked
+// once the producer is verified (src/screens/producer/ProducerAccountFields).
+// The body is src/lib/producer-profile-update.
+//
+// A server from before set 3 (its profile has no `accountGroup`) gets the
+// set-2 form: the group can change only within the account's entity type
+// (company ↔ company), because that server refuses the change with 400
+// VALIDATION_FAILED; a line under the list says why.
 // =============================================================================
 
-interface FormState {
-  companyName: string;
-  companyType: ProducerCompanyType;
-  governorate: EgyptGovernorate;
-  city: string;
-  website: string;
-  /** Empty string = "did not say", which is not the same as a year. */
-  foundedYear: string;
-}
-
-function fromProfile(p: ProducerOwnView): FormState {
-  return {
-    companyName: p.companyName,
-    companyType: p.companyType,
-    governorate: p.governorate as EgyptGovernorate,
-    city: p.city,
-    website: p.website ?? '',
-    foundedYear: p.foundedYear !== null ? String(p.foundedYear) : '',
-  };
-}
-
-/** The fields this form can flag, in screen order (round 4, F). */
-const PRODUCER_EDIT_FIELDS = ['companyName', 'foundedYear', 'website', 'location'] as const;
-
-type ProducerEditField = (typeof PRODUCER_EDIT_FIELDS)[number];
+type FormState = ProducerEditDraft;
 
 /** Where the update schema's paths sit on this form. */
 const PRODUCER_EDIT_ALIASES: Readonly<Record<string, ProducerEditField>> = {
   city: 'location',
   governorate: 'location',
+  accountGroup: 'accountType',
+  accountTypeKey: 'accountType',
 };
+
+/** Refusals this form says in its own words. */
+const PRODUCER_EDIT_CODES = {
+  [PRODUCER_ERROR_CODES.AccountTypeInvalid]: {
+    field: 'accountType',
+    copyKey: 'producerWizard.errors.accountTypeInvalid',
+  },
+} as const satisfies Readonly<Record<string, CodeCopy<ProducerEditField>>>;
 
 const COMPANY_NAME_MIN = 2;
 
@@ -108,7 +123,13 @@ function ProducerProfileEditScreen() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
+  // The profile as loaded: what "changed" is measured against.
+  const [original, setOriginal] = useState<FormState | null>(null);
+  // Set 3 server (its profile carries accountGroup) or set 2.
+  const [mode, setMode] = useState<ProducerWizardMode>('current');
+  const [verified, setVerified] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const { taxonomy } = useProducerAccountTypes({ refreshIfStale: true });
   // Company or individual: fixed for the account, it limits the groups below.
   // Null when the server sent none (an old server): no group is held back.
   const [entityType, setEntityType] = useState<ProducerEntityType | null>(null);
@@ -123,7 +144,11 @@ function ProducerProfileEditScreen() {
     getOwnProducerProfile()
       .then((profile) => {
         if (!active) return;
-        setForm(fromProfile(profile));
+        const draft = producerEditDraftOf(profile);
+        setForm(draft);
+        setOriginal(draft);
+        setMode(profile.accountGroup !== undefined ? 'current' : 'legacy');
+        setVerified(profile.verified);
         setEntityType(sentProducerEntityType(profile));
         setLogoUrl(profile.logoUrl);
         setLoadError(null);
@@ -143,28 +168,19 @@ function ProducerProfileEditScreen() {
     };
   }, [router, t]);
 
+  const contactPerson = form ? editAsksContactPerson(mode, taxonomy, form.group) : false;
+  const contactRequired =
+    form && original ? editRequiresContactPerson(form, original, { mode, taxonomy }) : false;
+
   const patch = useMemo(() => {
-    if (!form) return null;
-    const website = form.website.trim();
-    const founded = form.foundedYear.trim();
-    const raw = {
-      companyName: form.companyName.trim(),
-      companyType: form.companyType,
-      governorate: form.governorate,
-      city: form.city.trim(),
-      website: website.length > 0 ? website : undefined,
-      // Cleared explicitly rather than omitted: a producer who deletes the
-      // year means "I no longer want this shown", and omitting would leave
-      // the old value in place.
-      foundedYear: founded.length > 0 ? Number.parseInt(founded, 10) : null,
-    };
-    return UpdateProducerProfileInput.safeParse(raw);
-  }, [form]);
+    if (!form || !original) return null;
+    return UpdateProducerProfileInput.safeParse(buildProducerUpdate(form, original, { mode, taxonomy }));
+  }, [form, original, mode, taxonomy]);
 
   // Round 4 (F): each problem under its field — checked when the field is
   // left, all at once on Save (which stays tappable) — instead of toasts.
   const fieldErrors = ((): FieldErrorMap<ProducerEditField> => {
-    if (!form) return {};
+    if (!form || !original) return {};
     const out: FieldErrorMap<ProducerEditField> = {};
     if (patch && !patch.success) {
       Object.assign(
@@ -178,7 +194,23 @@ function ProducerProfileEditScreen() {
     if (form.companyName.trim().length < COMPANY_NAME_MIN) {
       out.companyName = t('profile.errors.companyNameRequired');
     }
+    if (contactRequired) {
+      if (lengthOutside(form.contactName, PRODUCER_CONTACT_NAME_MIN, PRODUCER_CONTACT_NAME_MAX)) {
+        out.contactName = t('producerWizard.errors.contactName');
+      }
+      if (lengthOutside(form.jobTitle, PRODUCER_JOB_TITLE_MIN, PRODUCER_JOB_TITLE_MAX)) {
+        out.jobTitle = t('producerWizard.errors.jobTitle');
+      }
+    }
     if (form.city.trim().length < 1) out.location = t('profile.errors.cityRequired');
+    if (mode === 'current') {
+      if (invalidProducerSocialPlatforms(form.socialRaw).length > 0) {
+        out.socialLinks = t('producerWizard.errors.socialLinks');
+      }
+      if (editAccountTypeMissing(form, original, taxonomy)) {
+        out.accountType = t('producerWizard.errors.accountType');
+      }
+    }
     return out;
   })();
   const formErrors = useFormErrors({
@@ -187,13 +219,24 @@ function ProducerProfileEditScreen() {
     values: form
       ? {
           companyName: form.companyName,
+          contactName: form.contactName,
+          jobTitle: form.jobTitle,
           foundedYear: form.foundedYear,
           website: form.website,
           location: form.city,
+          about: form.about,
+          socialLinks: form.socialRaw,
+          accountType: `${form.group}:${form.accountTypeKey ?? ''}`,
         }
       : undefined,
     scrollRef,
   });
+
+  const update = (next: Partial<FormState>) => setForm((p) => (p ? { ...p, ...next } : p));
+
+  /** A group change drops a type that isn't in the new group; the original group gets its type back. */
+  const pickGroup = (group: ProducerAccountGroup) =>
+    setForm((p) => (p && original ? withEditGroup(p, original, group, taxonomy) : p));
 
   const onSave = async () => {
     if (saving) return;
@@ -220,11 +263,16 @@ function ProducerProfileEditScreen() {
         await signOutToWelcome(router);
         return;
       }
+      if (err instanceof ApiError && err.code === PRODUCER_ERROR_CODES.AccountTypeInvalid) {
+        // The list moved on: read it again so the choices are current.
+        void refreshProducerAccountTypes();
+      }
       const mapped =
         err instanceof ApiError
           ? serverErrorToFormErrors(err, t, {
               fields: PRODUCER_EDIT_FIELDS,
               aliases: PRODUCER_EDIT_ALIASES,
+              codes: PRODUCER_EDIT_CODES,
             })
           : null;
       if (mapped) {
@@ -271,7 +319,10 @@ function ProducerProfileEditScreen() {
     );
   }
 
-  const isFreelance = form.companyType === ProducerCompanyTypes.FREELANCE;
+  const isFreelance =
+    mode === 'current'
+      ? form.group === ProducerAccountGroups.INDEPENDENT
+      : form.companyType === ProducerCompanyTypes.FREELANCE;
   const nameLabel = isFreelance
     ? t('producerWizard.identity.freelanceName')
     : t('producerWizard.identity.companyName');
@@ -318,6 +369,14 @@ function ProducerProfileEditScreen() {
                 maxLength={120}
                 autoCapitalize="words"
               />
+              {contactPerson ? (
+                <ContactPersonInputs
+                  contactName={form.contactName}
+                  jobTitle={form.jobTitle}
+                  onChange={update}
+                  formErrors={formErrors}
+                />
+              ) : null}
               <Input
                 label={t('profile.producer.foundedYearLabel')}
                 value={form.foundedYear}
@@ -361,26 +420,36 @@ function ProducerProfileEditScreen() {
               />
             </View>
 
-            {/* The group — single choice, within the account's entity type. */}
-            <Stack gap={2}>
-              <FieldLabel>{t('profile.editSections.role')}</FieldLabel>
-              {editableProducerGroups(entityType).map((ct) => (
-                <OptionRow
-                  key={ct}
-                  title={t(`producerWizard.role.options.${ct}.title`)}
-                  subtitle={t(`producerWizard.role.options.${ct}.subtitle`)}
-                  selected={form.companyType === ct}
-                  onPress={() => setForm((p) => (p ? { ...p, companyType: ct } : p))}
+            {mode === 'current' ? (
+              <>
+                <AboutAndSocialInputs
+                  about={form.about}
+                  socialRaw={form.socialRaw}
+                  onAbout={(about) => update({ about })}
+                  onSocial={(socialRaw) => update({ socialRaw })}
+                  formErrors={formErrors}
                 />
-              ))}
-              {/* Round 4 set 2: a group of the other entity type is not
-                  offered (the server refuses the change); say why. */}
-              {entityType ? (
-                <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-                  {t(`profile.producer.groupLocked.${entityType}`)}
-                </Text>
-              ) : null}
-            </Stack>
+                <AccountGroupAndType
+                  taxonomy={taxonomy}
+                  lang={lang}
+                  group={form.group}
+                  originalGroup={original?.group ?? form.group}
+                  accountTypeKey={form.accountTypeKey}
+                  verified={verified}
+                  onGroup={pickGroup}
+                  onType={(accountTypeKey) => update({ accountTypeKey })}
+                  formErrors={formErrors}
+                />
+              </>
+            ) : (
+              <LegacyGroupPicker
+                entityType={entityType}
+                companyType={form.companyType}
+                onPick={(ct) =>
+                  update({ companyType: ct, group: producerAccountGroupForCompanyType(ct) })
+                }
+              />
+            )}
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>
