@@ -1,13 +1,24 @@
 import type { OwnReferrals, ReferralCheckResult, SignupConfig } from '../shared/dto/referral';
 import { ReferralCheckResult as ReferralCheckResultSchema, normalizeReferralCode } from '../shared/dto/referral';
 
+import { getDeviceId } from '../store/device-id';
+
 import { apiRequest } from './api';
 import { signupConfigFrom } from './referral-signup';
 
 // =============================================================================
 // Talent referral program client (docs/referral/CONTRACT.md §2, §3, §5).
 // POST /auth/role carries the code itself (auth-client.ts setRole).
+// The referral reads send this install's id as X-Device-Id (§3: the server
+// rate-limits invalid checks per device as well as per IP).
 // =============================================================================
+
+export const DEVICE_ID_HEADER = 'X-Device-Id';
+
+async function deviceIdHeaders(): Promise<{ headers: Record<string, string> } | Record<string, never>> {
+  const deviceId = await getDeviceId();
+  return deviceId ? { headers: { [DEVICE_ID_HEADER]: deviceId } } : {};
+}
 
 /** The server caches the switch for 60 s; so does the app. */
 const SIGNUP_CONFIG_TTL_MS = 60_000;
@@ -50,11 +61,12 @@ export async function checkReferralCode(code: string): Promise<ReferralCheckResu
   const payload = await apiRequest<unknown>(`/referrals/${encodeURIComponent(normalised)}`, {
     method: 'GET',
     anonymous: true,
+    ...(await deviceIdHeaders()),
   });
   return ReferralCheckResultSchema.parse(payload);
 }
 
 /** GET /v1/me/referrals — talent only; creates the personal code. */
-export function getOwnReferrals(): Promise<OwnReferrals> {
-  return apiRequest<OwnReferrals>('/me/referrals', { method: 'GET' });
+export async function getOwnReferrals(): Promise<OwnReferrals> {
+  return apiRequest<OwnReferrals>('/me/referrals', { method: 'GET', ...(await deviceIdHeaders()) });
 }

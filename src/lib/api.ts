@@ -71,6 +71,8 @@ type RequestOptions = {
   accessToken?: string;
   /** Set true for endpoints that must not send auth (otp/request, otp/verify, refresh). */
   anonymous?: boolean;
+  /** Extra request headers (e.g. the referral reads' X-Device-Id). */
+  headers?: Record<string, string>;
   /** Internal: prevents infinite refresh loops. */
   _retried?: boolean;
 };
@@ -115,6 +117,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { method = 'GET', body, accessToken, anonymous = false, _retried = false } = options;
   const headers: Record<string, string> = {
+    ...options.headers,
     'Content-Type': 'application/json',
     Accept: 'application/json',
   };
