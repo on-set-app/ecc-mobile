@@ -5,7 +5,7 @@ import { Avatar, Button, ListGroup, ListRow, Stack, Text } from '@/src/design/co
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { isolate } from '@/src/lib/bidi';
-import { inviteeStatusKey } from '@/src/lib/referral-invite';
+import { INVITEE_NAME_FALLBACK_KEY, inviteeDisplayName, inviteeStatusKey } from '@/src/lib/referral-invite';
 import type { OwnReferrals } from '@/src/shared/dto/referral';
 
 import { SeatEarnedNote } from './SeatEarnedNote';
@@ -102,13 +102,14 @@ export function InviteFriendsContent({ referrals, celebration, refreshing, onRef
         <ListGroup header={t('referral.invite.joinedHeader')}>
           {referrals.invitees.map((invitee) => {
             const status = t(inviteeStatusKey(invitee.status));
+            const name = inviteeDisplayName(invitee.firstName, t(INVITEE_NAME_FALLBACK_KEY));
             return (
               <ListRow
                 key={invitee.id}
-                title={invitee.firstName}
-                leading={<Avatar name={invitee.firstName} photoUrl={invitee.photoUrl} size={AVATAR_SIZE} />}
+                title={name}
+                leading={<Avatar name={name} photoUrl={invitee.photoUrl} size={AVATAR_SIZE} />}
                 value={status}
-                accessibilityLabel={t('referral.invite.inviteeA11y', { name: invitee.firstName, status })}
+                accessibilityLabel={t('referral.invite.inviteeA11y', { name, status })}
               />
             );
           })}

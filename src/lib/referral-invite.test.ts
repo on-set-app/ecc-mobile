@@ -5,6 +5,8 @@ import {
   inviteFriendsRowFrom,
   inviteLinkAction,
   inviteShareMessageKey,
+  INVITEE_NAME_FALLBACK_KEY,
+  inviteeDisplayName,
   inviteeStatusKey,
   seatCelebration,
   whatsappShareUrl,
@@ -126,6 +128,22 @@ describe('invitee status words', () => {
     ['VERIFIED', 'referral.invite.status.verified'],
   ] as const)('%s → %s', (status, key) => {
     expect(inviteeStatusKey(status)).toBe(key);
+  });
+});
+
+describe('an invitee\'s name', () => {
+  const fallback = 'New talent';
+
+  it('is their first name', () => {
+    expect(inviteeDisplayName('Omar', fallback)).toBe('Omar');
+  });
+
+  it.each([null, '', '   '])('falls back to the generic label for %p', (firstName) => {
+    expect(inviteeDisplayName(firstName, fallback)).toBe(fallback);
+  });
+
+  it('reads the fallback from its own copy key', () => {
+    expect(INVITEE_NAME_FALLBACK_KEY).toBe('referral.invite.inviteeFallbackName');
   });
 });
 

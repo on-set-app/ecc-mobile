@@ -3496,6 +3496,7 @@
       "joinedHeader": "اللي سجّلوا بالكود بتاعك",
       "empty": "لسه محدش سجّل بالكود بتاعك.",
       "inviteeA11y": "{{name}}، {{status}}",
+      "inviteeFallbackName": "موهبة جديدة",
       "status": {
         "joined": "سجّل",
         "profileDone": "الملف كامل",

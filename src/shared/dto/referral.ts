@@ -124,7 +124,8 @@ export const OWN_REFERRAL_INVITEES_MAX = 100;
 
 export const ReferralInvitee = z.object({
   id: z.string(),
-  firstName: z.string(),
+  /** Null when the invitee has not given a name yet; the app shows a generic label. */
+  firstName: z.string().nullable(),
   photoUrl: z.string().nullable(),
   joinedAt: z.string(),
   status: z.enum(ReferralInviteeStatusValues),

@@ -3,6 +3,7 @@ import {
   DEFAULT_SIGNUP_CONFIG,
   OwnReferrals,
   ReferralCheckResult,
+  ReferralInvitee,
   SignupConfig,
   normalizeReferralCode,
 } from './referral';
@@ -106,6 +107,17 @@ describe('own referrals and rewards (contract §5, §6)', () => {
       ],
     });
     expect(parsed.invitees[0]?.status).toBe('JOINED');
+  });
+
+  it('reads an invitee with no first name (firstName is nullable)', () => {
+    const invitee = {
+      id: 'u2',
+      firstName: null,
+      photoUrl: null,
+      joinedAt: '2026-12-16T10:00:00.000Z',
+      status: 'JOINED',
+    };
+    expect(ReferralInvitee.parse(invitee).firstName).toBeNull();
   });
 
   it('knows the seat-earned notification type', () => {

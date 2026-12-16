@@ -46,6 +46,7 @@ const KEYS = [
   'referral.invite.joinedHeader',
   'referral.invite.empty',
   'referral.invite.inviteeA11y',
+  'referral.invite.inviteeFallbackName',
   'referral.invite.status.joined',
   'referral.invite.status.profileDone',
   'referral.invite.status.verified',

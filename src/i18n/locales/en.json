@@ -3252,6 +3252,7 @@
       "joinedHeader": "Joined with your code",
       "empty": "No one has joined with your code yet.",
       "inviteeA11y": "{{name}}, {{status}}",
+      "inviteeFallbackName": "New talent",
       "status": {
         "joined": "Joined",
         "profileDone": "Profile done",

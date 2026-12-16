@@ -104,3 +104,16 @@ const INVITEE_STATUS_KEYS: Record<ReferralInviteeStatus, string> = {
 export function inviteeStatusKey(status: ReferralInviteeStatus): string {
   return INVITEE_STATUS_KEYS[status];
 }
+
+/** The generic label for an invitee with no first name ("New talent"). */
+export const INVITEE_NAME_FALLBACK_KEY = 'referral.invite.inviteeFallbackName';
+
+/**
+ * The name a row and its avatar show: the invitee's first name, or the
+ * generic label (`firstName` is null until they give one), so the avatar's
+ * initials never read a null.
+ */
+export function inviteeDisplayName(firstName: string | null, fallback: string): string {
+  const name = firstName?.trim();
+  return name ? name : fallback;
+}
