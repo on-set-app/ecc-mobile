@@ -138,7 +138,7 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
                 <HeaderTextButton
                   label={t('search.filters.show')}
-                  emphasized
+                  prominent
                   onPress={() => onApply(filters)}
                 />
               </View>

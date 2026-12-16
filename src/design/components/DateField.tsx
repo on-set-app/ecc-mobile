@@ -324,7 +324,7 @@ export function Sheet({ visible, onClose, title, canConfirm, onConfirm, children
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
                 <HeaderTextButton
                   label={t('common.done')}
-                  emphasized
+                  prominent
                   disabled={!canConfirm}
                   onPress={onConfirm}
                 />

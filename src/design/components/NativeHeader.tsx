@@ -26,6 +26,8 @@ export interface HeaderAction {
   /** The confirming verb (Save, Send, Done). */
   emphasized?: boolean;
   disabled?: boolean;
+  /** Request in flight (SheetHeader draws a spinner in the verb's pill). */
+  busy?: boolean;
   tone?: 'primary' | 'danger';
 }
 
