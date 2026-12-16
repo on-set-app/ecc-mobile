@@ -47,6 +47,48 @@ export function producerWizardMode(support: 'unknown' | 'supported' | 'unsupport
   return support === 'unsupported' ? 'legacy' : 'current';
 }
 
+/**
+ * The mode the group step settles, or null while the list's support is
+ * still unknown (no answer yet, or a failed request): then nothing is locked
+ * in and the create checks again.
+ */
+export function settledProducerWizardMode(
+  support: 'unknown' | 'supported' | 'unsupported',
+): ProducerWizardMode | null {
+  return support === 'unknown' ? null : producerWizardMode(support);
+}
+
+/**
+ * The body the create sends. Set 2 once it was settled, or when the server
+ * has since answered 404 (even if set 3 was settled from the copy on disk:
+ * nothing irreversible has happened before the create). A settled set 2 is
+ * never upgraded mid-wizard: the set-2 body works on every server.
+ */
+export function producerCreateMode(
+  settled: ProducerWizardMode | null,
+  support: 'unknown' | 'supported' | 'unsupported',
+): ProducerWizardMode {
+  return settled === 'legacy' || support === 'unsupported' ? 'legacy' : 'current';
+}
+
+/**
+ * A set-2 server refusing a set-3 body: 400 VALIDATION_FAILED with an issue
+ * on `companyType` (it requires it and strips `accountGroup`). The create is
+ * retried once with the set-2 body.
+ */
+export function isCompanyTypeRequiredError(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const { code, params } = err as { code?: unknown; params?: { issues?: unknown } };
+  if (code !== 'VALIDATION_FAILED' || !Array.isArray(params?.issues)) return false;
+  return params.issues.some(
+    (issue: unknown) =>
+      typeof issue === 'object' &&
+      issue !== null &&
+      Array.isArray((issue as { path?: unknown }).path) &&
+      (issue as { path: unknown[] }).path[0] === 'companyType',
+  );
+}
+
 /** The steps this producer walks, in order. */
 export function producerWizardSteps(input: {
   mode: ProducerWizardMode;
@@ -67,12 +109,16 @@ export function nextProducerStep(
   return steps[Math.min(index + 1, steps.length - 1)] ?? step;
 }
 
-/** The step before `step`, or null on the first. */
+/**
+ * The step before `step`, or null on the first. A step no longer in the
+ * list (the type step after the list changed) goes back to the group.
+ */
 export function previousProducerStep(
   steps: readonly ProducerOnboardingStep[],
   step: ProducerOnboardingStep,
 ): ProducerOnboardingStep | null {
   const index = steps.indexOf(step);
+  if (index < 0) return 'group';
   return index > 0 ? steps[index - 1] : null;
 }
 

@@ -35,12 +35,15 @@ import {
 import { createProducerProfile, getOwnProducerProfile } from '@/src/lib/producer-client';
 import { PRODUCER_ERROR_CODES } from '@/src/lib/producer-error-codes';
 import {
+  isCompanyTypeRequiredError,
   isProducerProfileExistsError,
   nextProducerStep,
   previousProducerStep,
   producerOnboardingEntryStep,
+  producerCreateMode,
   producerOnboardingLanding,
   producerWizardMode,
+  settledProducerWizardMode,
   producerWizardSteps,
   type ProducerOnboardingChoice,
   type ProducerOnboardingStep,
@@ -70,8 +73,10 @@ import {
 import { ResumeState, WizardActions } from '@/src/screens/producer-onboarding/WizardActions';
 import { CreateProducerProfileInput, PRODUCER_ABOUT_MAX } from '@/src/shared/dto/producer';
 import type { ProducerAccountGroup, ProducerEntityType } from '@/src/shared/enums';
+import type { ProducerAccountTypeTaxonomyView } from '@/src/shared/taxonomy/producer-account-types';
 import {
   ensureProducerAccountTypesChecked,
+  ensureProducerAccountTypesFresh,
   getProducerAccountTypes,
   refreshProducerAccountTypes,
   useProducerAccountTypes,
@@ -148,6 +153,10 @@ export default function ProducerOnboardingScreen() {
   const [form, setForm] = useState<ProducerOnboardingForm>(INITIAL_PRODUCER_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [checking, setChecking] = useState(false);
+  // Read synchronously: a group tap while Continue checks the list is held.
+  const checkingRef = useRef(false);
+  // A type the server refused; never resent (see onTypeRefused).
+  const [refusedTypeKey, setRefusedTypeKey] = useState<string | null>(null);
   // The type picked was refused (archived meanwhile): said on the type step.
   const [typeError, setTypeError] = useState<string | undefined>(undefined);
   // Set once the profile exists: what the verification step lists.
@@ -215,6 +224,9 @@ export default function ProducerOnboardingScreen() {
   };
 
   const selectGroup = (group: ProducerAccountGroup) => {
+    // Continue is reading the list for the group already picked: hold it.
+    if (checkingRef.current) return;
+    setRefusedTypeKey(null);
     // A type belongs to its group: a pick from another group is dropped.
     setForm((prev) => ({
       ...prev,
@@ -227,23 +239,28 @@ export default function ProducerOnboardingScreen() {
 
   const selectType = (key: string) => {
     setTypeError(undefined);
+    setRefusedTypeKey(null);
     patch('accountTypeKey', key);
   };
 
   /** Leave the group step: settle set 3 or set 2 first (contract §5.4). */
   const leaveGroupStep = async () => {
-    if (!form.group || checking) return;
+    if (!form.group || checkingRef.current) return;
+    checkingRef.current = true;
     setChecking(true);
     try {
       const snapshot = await ensureProducerAccountTypesChecked();
       const nextMode = producerWizardMode(snapshot.support);
-      setDecidedMode(nextMode);
+      // Not locked in while the list's support is unknown (a failed check):
+      // the create looks again.
+      setDecidedMode(settledProducerWizardMode(snapshot.support));
       const nextSteps = producerWizardSteps({
         mode: nextMode,
         typeChoice: accountTypeChoiceNeeded(snapshot.taxonomy, form.group),
       });
       setStep(nextProducerStep(nextSteps, 'group'));
     } finally {
+      checkingRef.current = false;
       setChecking(false);
     }
   };
@@ -272,8 +289,13 @@ export default function ProducerOnboardingScreen() {
     for (const route of landing.push) router.push(route as never);
   };
 
-  /** The type was refused: re-read the list and ask again where there is a choice. */
-  const onTypeRefused = async () => {
+  /**
+   * The type was refused: re-read the list and ask again where there is a
+   * choice. With none, the refused key is never resent: the next create
+   * leaves the type out and the server applies the group's default.
+   */
+  const onTypeRefused = async (refusedKey: string | null) => {
+    setRefusedTypeKey(refusedKey);
     patch('accountTypeKey', null);
     await refreshProducerAccountTypes();
     const fresh = getProducerAccountTypes().taxonomy;
@@ -286,29 +308,57 @@ export default function ProducerOnboardingScreen() {
     }
   };
 
+  /** The create body for `bodyMode`, checked by the schema. */
+  const parseCreate = (bodyMode: ProducerWizardMode, list: ProducerAccountTypeTaxonomyView) =>
+    CreateProducerProfileInput.safeParse(
+      buildCreateProducerProfile(form, { mode: bodyMode, taxonomy: list, refusedTypeKey }),
+    );
+
+  /** POST, treating "already exists" as the profile (a retried create). */
+  const createOrRead = async (body: CreateProducerProfileInput) => {
+    try {
+      return await createProducerProfile(body);
+    } catch (err) {
+      // A create retried after its answer was lost: the profile is there.
+      // Read it and carry on to the verification step, as on a success.
+      if (!isProducerProfileExistsError(err)) throw err;
+      return getOwnProducerProfile();
+    }
+  };
+
   const createProfile = async () => {
     if (submitting) return;
     if (!formErrors.validate()) return;
-    if (mode === 'current' && form.group && accountTypeMissing(taxonomy, form.group, form.accountTypeKey)) {
-      setStep('type');
-      return;
-    }
-
-    const parsed = CreateProducerProfileInput.safeParse(
-      buildCreateProducerProfile(form, { mode, taxonomy }),
-    );
-    if (!parsed.success) {
-      // The step's own checks cover the schema; anything left over is placed
-      // under its field, or said once above the button.
-      const { fields, orphans } = issuesToFieldErrors(parsed.error.issues, t, {
-        fields: PRODUCER_PROFILE_FIELDS,
-        aliases: PROFILE_ISSUE_ALIASES,
-      });
-      formErrors.showServerErrors({ fields, message: orphanMessage(orphans) });
-      return;
-    }
     setSubmitting(true);
+    // The type in the body that went out: the one a refusal is about.
+    let sentTypeKey: string | null = null;
     try {
+      // Look at the list again: a 404 that came after the group step (or a
+      // check that failed there) decides the body now, before anything is
+      // saved.
+      const fresh = await ensureProducerAccountTypesFresh();
+      const createMode = producerCreateMode(decidedMode, fresh.support);
+      if (createMode === 'legacy' && decidedMode !== 'legacy') setDecidedMode('legacy');
+      if (
+        createMode === 'current' &&
+        form.group &&
+        accountTypeMissing(fresh.taxonomy, form.group, form.accountTypeKey)
+      ) {
+        setStep('type');
+        return;
+      }
+      const parsed = parseCreate(createMode, fresh.taxonomy);
+      if (!parsed.success) {
+        // The step's own checks cover the schema; anything left over is placed
+        // under its field, or said once above the button.
+        const { fields, orphans } = issuesToFieldErrors(parsed.error.issues, t, {
+          fields: PRODUCER_PROFILE_FIELDS,
+          aliases: PROFILE_ISSUE_ALIASES,
+        });
+        formErrors.showServerErrors({ fields, message: orphanMessage(orphans) });
+        return;
+      }
+      sentTypeKey = parsed.data.accountTypeKey ?? null;
       // Before the profile: a taken number must be fixable on this step.
       try {
         await setPhone({ phone: phoneInputToE164(form.phone)! });
@@ -325,12 +375,16 @@ export default function ProducerOnboardingScreen() {
       }
       let profile;
       try {
-        profile = await createProducerProfile(parsed.data);
+        profile = await createOrRead(parsed.data);
       } catch (err) {
-        // A create retried after its answer was lost: the profile is there.
-        // Read it and carry on to the verification step, as on a success.
-        if (!isProducerProfileExistsError(err)) throw err;
-        profile = await getOwnProducerProfile();
+        // A set-2 server took the set-3 body for one without companyType:
+        // send the set-2 body once (contract §5.4).
+        const legacy = isCompanyTypeRequiredError(err) && createMode === 'current'
+          ? parseCreate('legacy', fresh.taxonomy)
+          : null;
+        if (!legacy?.success) throw err;
+        setDecidedMode('legacy');
+        profile = await createOrRead(legacy.data);
       }
       // Remembered before the gate can see a profile: closing the app on
       // the next step must open on it again.
@@ -346,7 +400,8 @@ export default function ProducerOnboardingScreen() {
       }
     } catch (err) {
       if (err instanceof ApiError && err.code === PRODUCER_ERROR_CODES.AccountTypeInvalid) {
-        await onTypeRefused();
+        const sent = err.params?.accountTypeKey;
+        await onTypeRefused(typeof sent === 'string' ? sent : sentTypeKey);
         return;
       }
       // A refusal about the answers goes under them; anything else (no

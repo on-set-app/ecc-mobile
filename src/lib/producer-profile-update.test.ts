@@ -7,7 +7,9 @@ import {
   buildProducerUpdate,
   editAccountTypeMissing,
   editAsksContactPerson,
+  editRequiresContactPerson,
   producerEditDraftOf,
+  withEditGroup,
 } from './producer-profile-update';
 
 const SEED = PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED;
@@ -115,6 +117,41 @@ describe('buildProducerUpdate', () => {
       city: 'Zamalek',
       foundedYear: null,
     });
+  });
+});
+
+describe('contact person in Edit (older organisations)', () => {
+  const opts = { mode: 'current' as const, taxonomy: SEED };
+  const older = producerEditDraftOf({ ...PROFILE, contactName: null, jobTitle: null });
+
+  it('does not force an organisation that never had one, and leaves both out', () => {
+    expect(editRequiresContactPerson(older, older, opts)).toBe(false);
+    const body = buildProducerUpdate(older, older, opts);
+    expect(body).not.toHaveProperty('contactName');
+    expect(body).not.toHaveProperty('jobTitle');
+  });
+
+  it('requires it once one was saved, once one is typed, or on becoming an organisation', () => {
+    const had = producerEditDraftOf(PROFILE);
+    expect(editRequiresContactPerson(had, had, opts)).toBe(true);
+    expect(editRequiresContactPerson({ ...older, jobTitle: 'Head' }, older, opts)).toBe(true);
+    const independent = producerEditDraftOf({ ...PROFILE, accountGroup: 'INDEPENDENT', companyType: 'freelance', contactName: null, jobTitle: null });
+    expect(editRequiresContactPerson({ ...independent, group: 'BRAND' }, independent, opts)).toBe(true);
+  });
+});
+
+describe('withEditGroup', () => {
+  const original = producerEditDraftOf(PROFILE);
+
+  it('back to the original group restores its type, so nothing reads as changed', () => {
+    const away = withEditGroup(original, original, 'BRAND', SEED);
+    expect(away.accountTypeKey).toBeNull();
+    expect(away.companyType).toBe('brand');
+    const back = withEditGroup(away, original, 'AGENCY', SEED);
+    expect(back).toEqual(original);
+    expect(buildProducerUpdate(back, original, { mode: 'current', taxonomy: SEED })).not.toHaveProperty(
+      'accountTypeKey',
+    );
   });
 });
 

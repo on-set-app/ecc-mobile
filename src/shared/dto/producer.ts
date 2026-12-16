@@ -6,7 +6,7 @@ import {
   SocialPlatformValues,
 } from '../enums';
 import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
-import { SocialLink, SocialLinksInput } from './talent';
+import { SOCIAL_EDITABLE_PLATFORMS, SocialLink, SocialLinksInput } from './talent';
 import { EgyptGovernorates } from '../taxonomy/egypt';
 import { PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH } from '../taxonomy/producer-account-types';
 
@@ -50,8 +50,14 @@ export const PRODUCER_JOB_TITLE_MIN = 2;
 export const PRODUCER_JOB_TITLE_MAX = 80;
 export const PRODUCER_ABOUT_MAX = 1000;
 
-/** The platforms a producer links; their site goes in `website`, not here. */
+/**
+ * The platforms a producer's links can carry on the wire; their site goes in
+ * `website`, not here. Saving keeps every one of these the server returned.
+ */
 export const PRODUCER_SOCIAL_PLATFORMS = SocialPlatformValues.filter((p) => p !== 'WEBSITE');
+
+/** The rows the producer editors offer (LINKEDIN only once LINKEDIN_EDITABLE). */
+export const PRODUCER_EDITABLE_SOCIAL_PLATFORMS = SOCIAL_EDITABLE_PLATFORMS.filter((p) => p !== 'WEBSITE');
 
 /** Talent's SocialLink rules, WEBSITE not allowed (contract §5.1). */
 export const ProducerSocialLinksInput = SocialLinksInput.superRefine((links, ctx) => {

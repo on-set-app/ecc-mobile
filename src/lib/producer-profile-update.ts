@@ -1,9 +1,15 @@
 import type { ProducerOwnView } from '../shared/dto/producer';
-import { ProducerEntityTypes, type ProducerAccountGroup, type ProducerCompanyType } from '../shared/enums';
+import {
+  PRODUCER_GROUP_COMPANY_TYPE,
+  ProducerEntityTypes,
+  type ProducerAccountGroup,
+  type ProducerCompanyType,
+} from '../shared/enums';
 import type { ProducerAccountTypeTaxonomyView } from '../shared/taxonomy/producer-account-types';
 import {
   accountGroupEntityType,
   accountTypeMissing,
+  activeAccountTypes,
   producerAccountGroupOf,
   resolveAccountTypeKey,
 } from './producer-account-types';
@@ -19,10 +25,13 @@ import { toProducerSocialLinks, type ProducerSocialRaw } from './producer-profil
 //           `companyType` and nothing new.
 //   current — `accountGroup`, never `companyType`. The type is sent only
 //           when the group or the type changed, so a type the admin archived
-//           later doesn't block an unrelated save. The contact person goes
-//           for organisations; an independent professional's is cleared
-//           (null) when there was one. `about` and `socialLinks` are always
-//           sent: empty clears them (socialLinks is a full-array replace).
+//           later doesn't block an unrelated save. The contact person is
+//           required (and sent) for an organisation that had one, that has
+//           just become an organisation, or that is filling one in; an older
+//           organisation without one can still save without adding it (both
+//           left out). An independent professional's is cleared (null) when
+//           there was one. `about` and `socialLinks` are always sent: empty
+//           clears them (socialLinks is a full-array replace).
 // =============================================================================
 
 export interface ProducerEditDraft {
@@ -70,6 +79,49 @@ export function editAsksContactPerson(
   return mode === 'current' && accountGroupEntityType(taxonomy, group) === ProducerEntityTypes.COMPANY;
 }
 
+const filled = (value: string) => value.trim().length > 0;
+
+/**
+ * Whether Save must have a contact person: an organisation that had one,
+ * that becomes one with this save, or that has started typing one. An older
+ * organisation that never had one is not forced to add it.
+ */
+export function editRequiresContactPerson(
+  draft: ProducerEditDraft,
+  original: ProducerEditDraft,
+  options: { readonly mode: ProducerWizardMode; readonly taxonomy: ProducerAccountTypeTaxonomyView },
+): boolean {
+  if (!editAsksContactPerson(options.mode, options.taxonomy, draft.group)) return false;
+  const becameOrganisation = !editAsksContactPerson(options.mode, options.taxonomy, original.group);
+  return (
+    becameOrganisation ||
+    filled(original.contactName) ||
+    filled(original.jobTitle) ||
+    filled(draft.contactName) ||
+    filled(draft.jobTitle)
+  );
+}
+
+/**
+ * A group pick in Edit: back to the original group restores its type (so
+ * nothing reads as changed); another group keeps the type only if it is one
+ * of that group's.
+ */
+export function withEditGroup(
+  draft: ProducerEditDraft,
+  original: ProducerEditDraft,
+  group: ProducerAccountGroup,
+  taxonomy: ProducerAccountTypeTaxonomyView,
+): ProducerEditDraft {
+  const accountTypeKey =
+    group === original.group
+      ? original.accountTypeKey
+      : activeAccountTypes(taxonomy, group).some((t) => t.key === draft.accountTypeKey)
+        ? draft.accountTypeKey
+        : null;
+  return { ...draft, group, companyType: PRODUCER_GROUP_COMPANY_TYPE[group], accountTypeKey };
+}
+
 /** The picked group has several types and none of them is picked. */
 export function editAccountTypeMissing(
   draft: ProducerEditDraft,
@@ -105,8 +157,10 @@ export function buildProducerUpdate(
     body.accountTypeKey = resolveAccountTypeKey(options.taxonomy, draft.group, draft.accountTypeKey);
   }
   if (editAsksContactPerson(options.mode, options.taxonomy, draft.group)) {
-    body.contactName = draft.contactName.trim();
-    body.jobTitle = draft.jobTitle.trim();
+    if (editRequiresContactPerson(draft, original, options)) {
+      body.contactName = draft.contactName.trim();
+      body.jobTitle = draft.jobTitle.trim();
+    }
   } else {
     if (original.contactName.trim().length > 0) body.contactName = null;
     if (original.jobTitle.trim().length > 0) body.jobTitle = null;

@@ -122,6 +122,17 @@ describe('buildCreateProducerProfile', () => {
     expect(body.accountTypeKey).toBe('PRODUCER');
   });
 
+  it('never resends a refused type: with no other choice the server applies its default', () => {
+    const body = buildCreateProducerProfile(VALID, {
+      mode: 'current',
+      taxonomy: SEED,
+      refusedTypeKey: 'MEDIA_PRODUCTION_HOUSE',
+    });
+    expect(body).not.toHaveProperty('accountTypeKey');
+    expect(body.accountGroup).toBe('PRODUCTION_COMPANY');
+    expect(CreateProducerProfileInput.safeParse(body).success).toBe(true);
+  });
+
   it('set 2 server: companyType and none of the new fields (§5.4)', () => {
     const body = buildCreateProducerProfile(
       { ...VALID, group: 'BRAND', about: 'x', socialRaw: { INSTAGRAM: '@a' } },

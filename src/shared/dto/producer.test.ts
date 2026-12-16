@@ -1,4 +1,9 @@
-import { CreateProducerProfileInput, UpdateProducerProfileInput } from './producer';
+import {
+  CreateProducerProfileInput,
+  PRODUCER_EDITABLE_SOCIAL_PLATFORMS,
+  UpdateProducerProfileInput,
+} from './producer';
+import { LINKEDIN_EDITABLE, SOCIAL_EDITABLE_PLATFORMS, SOCIAL_LINKS_MAX } from './talent';
 
 const BASE = { companyName: 'Nile Pictures', governorate: 'Cairo', city: 'Zamalek' };
 
@@ -40,5 +45,15 @@ describe('CreateProducerProfileInput (round 4 set 3, contract §5.1)', () => {
 describe('UpdateProducerProfileInput', () => {
   it('lets null clear the contact person and about', () => {
     expect(UpdateProducerProfileInput.safeParse({ contactName: null, jobTitle: null, about: null }).success).toBe(true);
+  });
+});
+
+describe('social platforms offered by the editors', () => {
+  it('LinkedIn is editable (backend PR #21); the producer list has no WEBSITE row', () => {
+    expect(LINKEDIN_EDITABLE).toBe(true);
+    expect(SOCIAL_EDITABLE_PLATFORMS).toContain('LINKEDIN');
+    expect(SOCIAL_LINKS_MAX).toBe(8);
+    expect(PRODUCER_EDITABLE_SOCIAL_PLATFORMS).toContain('LINKEDIN');
+    expect(PRODUCER_EDITABLE_SOCIAL_PLATFORMS).not.toContain('WEBSITE');
   });
 });

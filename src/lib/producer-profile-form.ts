@@ -158,7 +158,16 @@ export function producerProfileIssues(
  */
 export function buildCreateProducerProfile(
   draft: ProducerProfileDraft,
-  options: { readonly mode: ProducerWizardMode; readonly taxonomy: ProducerAccountTypeTaxonomyView },
+  options: {
+    readonly mode: ProducerWizardMode;
+    readonly taxonomy: ProducerAccountTypeTaxonomyView;
+    /**
+     * A type the server just refused (PRODUCER_ACCOUNT_TYPE_INVALID). Never
+     * sent again: with no other choice the key is left out and the server
+     * applies the group's default.
+     */
+    readonly refusedTypeKey?: string | null;
+  },
 ): Record<string, unknown> {
   const website = draft.website.trim();
   const body: Record<string, unknown> = {
@@ -171,7 +180,8 @@ export function buildCreateProducerProfile(
     body.companyType = PRODUCER_GROUP_COMPANY_TYPE[draft.group];
   } else if (draft.group) {
     body.accountGroup = draft.group;
-    body.accountTypeKey = resolveAccountTypeKey(options.taxonomy, draft.group, draft.accountTypeKey);
+    const typeKey = resolveAccountTypeKey(options.taxonomy, draft.group, draft.accountTypeKey);
+    body.accountTypeKey = typeKey !== undefined && typeKey === options.refusedTypeKey ? undefined : typeKey;
     if (asksContactPerson(options.mode, options.taxonomy, draft.group)) {
       body.contactName = draft.contactName.trim();
       body.jobTitle = draft.jobTitle.trim();

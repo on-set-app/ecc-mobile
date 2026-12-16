@@ -399,7 +399,10 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
               <ListRow
                 kind="fact"
                 title={t('profile.producer.contactPerson')}
-                value={[profile.contactName, profile.jobTitle].filter(Boolean).join(' · ')}
+                value={[profile.contactName, profile.jobTitle]
+                  .filter((part): part is string => Boolean(part))
+                  .map(isolate)
+                  .join(' · ')}
               />
             ) : null}
           </ListGroup>

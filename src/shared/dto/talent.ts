@@ -74,7 +74,18 @@ export type SkillsDetailedInput = z.infer<typeof SkillsDetailedInput>;
 // semantics are full-array replace (same as skills/languages).
 // =============================================================================
 
-export const SOCIAL_LINKS_MAX = SocialPlatformValues.length;
+/**
+ * Round 4 set 3: LINKEDIN (contract §5.1; confirmed by the backend, PR #21)
+ * is offered by the talent and producer editors. The switch stays one line.
+ */
+export const LINKEDIN_EDITABLE = true;
+
+/** The platforms an editor offers (talent and producer), in display order. */
+export const SOCIAL_EDITABLE_PLATFORMS: readonly SocialPlatform[] = SocialPlatformValues.filter(
+  (platform) => platform !== 'LINKEDIN' || LINKEDIN_EDITABLE,
+);
+
+export const SOCIAL_LINKS_MAX = SOCIAL_EDITABLE_PLATFORMS.length;
 export const SOCIAL_URL_MAX_LENGTH = 300;
 
 // Host allowlist per platform (leading "www." is stripped before matching;

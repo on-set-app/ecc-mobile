@@ -4,11 +4,14 @@ import {
   PRODUCER_ONBOARDING_STEPS,
   PRODUCER_PROJECTS_ROUTE,
   editableProducerGroups,
+  isCompanyTypeRequiredError,
   isProducerProfileExistsError,
   nextProducerStep,
   previousProducerStep,
+  producerCreateMode,
   producerOnboardingEntryStep,
   producerWizardMode,
+  settledProducerWizardMode,
   producerWizardSteps,
   producerOnboardingLanding,
   resumesProducerOnboarding,
@@ -51,6 +54,36 @@ describe('producer onboarding steps', () => {
     const withType = producerWizardSteps({ mode: 'current', typeChoice: true });
     expect(nextProducerStep(withType, 'group')).toBe('type');
     expect(previousProducerStep(withType, 'profile')).toBe('type');
+  });
+
+  it('goes back to the group from a step no longer shown', () => {
+    const steps = producerWizardSteps({ mode: 'current', typeChoice: false });
+    expect(previousProducerStep(steps, 'type')).toBe('group');
+  });
+
+  it('settles nothing on the group step while support is unknown', () => {
+    expect(settledProducerWizardMode('unknown')).toBeNull();
+    expect(settledProducerWizardMode('unsupported')).toBe('legacy');
+    expect(settledProducerWizardMode('supported')).toBe('current');
+  });
+
+  it('the create switches to set 2 on a later 404, and never upgrades a settled set 2', () => {
+    expect(producerCreateMode('current', 'unsupported')).toBe('legacy');
+    expect(producerCreateMode(null, 'unsupported')).toBe('legacy');
+    expect(producerCreateMode(null, 'unknown')).toBe('current');
+    expect(producerCreateMode('current', 'supported')).toBe('current');
+    expect(producerCreateMode('legacy', 'supported')).toBe('legacy');
+  });
+
+  it('recognises a set-2 server asking for companyType', () => {
+    const refusal = (path: unknown[]) => ({
+      code: 'VALIDATION_FAILED',
+      params: { issues: [{ path, message: 'Required' }] },
+    });
+    expect(isCompanyTypeRequiredError(refusal(['companyType']))).toBe(true);
+    expect(isCompanyTypeRequiredError(refusal(['companyName']))).toBe(false);
+    expect(isCompanyTypeRequiredError({ code: 'PRODUCER_ACCOUNT_TYPE_INVALID' })).toBe(false);
+    expect(isCompanyTypeRequiredError(null)).toBe(false);
   });
 
   it('falls back to set 2 only on a 404 for the list, never on "not heard yet"', () => {

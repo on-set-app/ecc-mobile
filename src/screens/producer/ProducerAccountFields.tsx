@@ -17,7 +17,7 @@ import {
   PRODUCER_ABOUT_MAX,
   PRODUCER_CONTACT_NAME_MAX,
   PRODUCER_JOB_TITLE_MAX,
-  PRODUCER_SOCIAL_PLATFORMS,
+  PRODUCER_EDITABLE_SOCIAL_PLATFORMS,
 } from '@/src/shared/dto/producer';
 import type {
   ProducerAccountGroup,
@@ -92,7 +92,8 @@ export function AccountGroupAndType({
             title={t(`${producerGroupCopyKey(g)}.title`)}
             subtitle={t(`${producerGroupCopyKey(g)}.subtitle`)}
             selected={group === g}
-            onPress={verified ? undefined : () => onGroup(g)}
+            onPress={() => onGroup(g)}
+            disabled={verified}
           />
         ))}
         {footnote ? (
@@ -207,7 +208,7 @@ export function AboutAndSocialInputs({
         <SocialLinksEditor
           value={socialRaw as SocialRawMap}
           onChange={onSocial}
-          platforms={PRODUCER_SOCIAL_PLATFORMS}
+          platforms={PRODUCER_EDITABLE_SOCIAL_PLATFORMS}
           note={t('producerWizard.social.note')}
         />
         {formErrors.errorFor('socialLinks') ? (

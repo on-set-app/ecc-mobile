@@ -32,7 +32,7 @@ import {
   PRODUCER_ABOUT_MAX,
   PRODUCER_CONTACT_NAME_MAX,
   PRODUCER_JOB_TITLE_MAX,
-  PRODUCER_SOCIAL_PLATFORMS,
+  PRODUCER_EDITABLE_SOCIAL_PLATFORMS,
 } from '@/src/shared/dto/producer';
 import {
   ProducerAccountGroups,
@@ -252,7 +252,7 @@ export function ProfileStep({
             <SocialLinksEditor
               value={form.socialRaw as SocialRawMap}
               onChange={(next) => patch('socialRaw', next)}
-              platforms={PRODUCER_SOCIAL_PLATFORMS}
+              platforms={PRODUCER_EDITABLE_SOCIAL_PLATFORMS}
               note={t('producerWizard.social.note')}
             />
             {formErrors.errorFor('socialLinks') ? (

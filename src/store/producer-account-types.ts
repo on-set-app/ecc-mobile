@@ -18,6 +18,7 @@ import {
 //   sign-up / Edit      useProducerAccountTypes({ refreshIfStale: true })
 //   labels elsewhere    useProducerAccountTypes()
 //   before a decision   ensureProducerAccountTypesChecked()
+//   before the create   ensureProducerAccountTypesFresh()
 // =============================================================================
 
 const PRODUCER_ACCOUNT_TYPES_PATH = '/taxonomy/producer-account-types';
@@ -53,6 +54,16 @@ export function getProducerAccountTypes(): ProducerAccountTypeSnapshot {
  */
 export async function ensureProducerAccountTypesChecked(): Promise<ProducerAccountTypeSnapshot> {
   if (store.getSnapshot().support === 'unknown') await store.refresh();
+  return store.getSnapshot();
+}
+
+/**
+ * The snapshot once the list was checked recently (waiting for a check in
+ * flight): what the create reads, so a 404 that came after the group step
+ * still switches it to the set-2 body.
+ */
+export async function ensureProducerAccountTypesFresh(): Promise<ProducerAccountTypeSnapshot> {
+  await store.refreshIfStale();
   return store.getSnapshot();
 }
 

@@ -33,7 +33,6 @@ import {
 } from '@/src/lib/form-errors';
 import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
-import { activeAccountTypes } from '@/src/lib/producer-account-types';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { PRODUCER_ERROR_CODES } from '@/src/lib/producer-error-codes';
 import type { ProducerWizardMode } from '@/src/lib/producer-onboarding-flow';
@@ -42,7 +41,9 @@ import {
   buildProducerUpdate,
   editAccountTypeMissing,
   editAsksContactPerson,
+  editRequiresContactPerson,
   producerEditDraftOf,
+  withEditGroup,
   type ProducerEditDraft,
 } from '@/src/lib/producer-profile-update';
 import { sentProducerEntityType } from '@/src/lib/producer-verification';
@@ -57,7 +58,6 @@ import {
   UpdateProducerProfileInput,
 } from '@/src/shared/dto/producer';
 import {
-  PRODUCER_GROUP_COMPANY_TYPE,
   ProducerAccountGroups,
   ProducerCompanyTypes,
   producerAccountGroupForCompanyType,
@@ -169,6 +169,8 @@ function ProducerProfileEditScreen() {
   }, [router, t]);
 
   const contactPerson = form ? editAsksContactPerson(mode, taxonomy, form.group) : false;
+  const contactRequired =
+    form && original ? editRequiresContactPerson(form, original, { mode, taxonomy }) : false;
 
   const patch = useMemo(() => {
     if (!form || !original) return null;
@@ -192,7 +194,7 @@ function ProducerProfileEditScreen() {
     if (form.companyName.trim().length < COMPANY_NAME_MIN) {
       out.companyName = t('profile.errors.companyNameRequired');
     }
-    if (contactPerson) {
+    if (contactRequired) {
       if (lengthOutside(form.contactName, PRODUCER_CONTACT_NAME_MIN, PRODUCER_CONTACT_NAME_MAX)) {
         out.contactName = t('producerWizard.errors.contactName');
       }
@@ -232,20 +234,9 @@ function ProducerProfileEditScreen() {
 
   const update = (next: Partial<FormState>) => setForm((p) => (p ? { ...p, ...next } : p));
 
-  /** A group change drops a type that isn't in the new group. */
+  /** A group change drops a type that isn't in the new group; the original group gets its type back. */
   const pickGroup = (group: ProducerAccountGroup) =>
-    setForm((p) =>
-      p
-        ? {
-            ...p,
-            group,
-            companyType: PRODUCER_GROUP_COMPANY_TYPE[group],
-            accountTypeKey: activeAccountTypes(taxonomy, group).some((x) => x.key === p.accountTypeKey)
-              ? p.accountTypeKey
-              : null,
-          }
-        : p,
-    );
+    setForm((p) => (p && original ? withEditGroup(p, original, group, taxonomy) : p));
 
   const onSave = async () => {
     if (saving) return;
