@@ -141,7 +141,8 @@ export type SkillGroupView = z.infer<typeof SkillGroupView>;
 
 /** One level of a scale. `value` is what a pick stores (permanent). */
 export const SkillLevelView = z.object({
-  value: z.string(),
+  /** Non-blank: a blank value drops the entry (mobile then uses its bundled ladder). */
+  value: z.string().trim().min(1),
   label: LocalizedLabelView,
 });
 // Type names differ from the schema names (unlike the rest of this file) to

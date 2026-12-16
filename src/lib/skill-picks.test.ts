@@ -170,7 +170,7 @@ describe('skillPicksForSave', () => {
       skillPicksForSave(
         [
           { skill: 'سيارة مانيوال', level: 'محترف' },
-          { skill: 'نجارة', level: 'غلط' },
+          { skill: 'سباحة', level: 'غلط' },
           { skill: 'لهجة بريطانية', level: 'متقدم' },
         ],
         set3Index,
@@ -178,8 +178,24 @@ describe('skillPicksForSave', () => {
       ),
     ).toEqual([
       { skill: 'سيارة مانيوال', level: 'محترف' },
-      { skill: 'نجارة', level: 'على دراية' },
+      { skill: 'سباحة', level: 'هوبي' },
       { skill: 'لهجة بريطانية' },
+    ]);
+  });
+
+  it('leaves out a BACKGROUND/LICENCE level this ladder does not hold, so the server keeps it', () => {
+    const picks = [
+      { skill: 'نجارة', level: 'غلط' },
+      { skill: 'سيارة مانيوال', level: 'مستوى أحدث' },
+    ];
+    expect(skillPicksForSave(picks, set3Index, L)).toEqual([
+      { skill: 'نجارة' },
+      { skill: 'سيارة مانيوال' },
+    ]);
+    // The display still normalizes it to the lowest level.
+    expect(normalizeSkillPicks(picks, set3Index, L)).toEqual([
+      { skill: 'نجارة', level: 'على دراية' },
+      { skill: 'سيارة مانيوال', level: 'بتعلم' },
     ]);
   });
 

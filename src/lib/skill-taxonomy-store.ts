@@ -51,7 +51,17 @@ import { skillLevelLadders, type SkillLevelLadders } from './skill-levels';
 // src/store/skill-taxonomy.ts.
 // =============================================================================
 
-export const SKILL_TAXONOMY_STORAGE_KEY = 'ecc.skillTaxonomy.v1';
+/**
+ * v2 since round 4 set 3 (B2). A build before it saved its copy under v1
+ * already degraded: BACKGROUND/LICENCE section scales read as null and
+ * `levelScales` stripped. Revalidating that copy's ETag gets a 304, which
+ * would keep the reduced copy for good. So a v2 copy is trusted with its
+ * ETag; a v1 copy is only a stand-in (applied for offline use, ETag
+ * dropped) until the first refresh brings a full 200 and writes v2.
+ */
+export const SKILL_TAXONOMY_STORAGE_KEY = 'ecc.skillTaxonomy.v2';
+/** Written by builds before round 4 set 3; read once as a stand-in, never written. */
+export const LEGACY_SKILL_TAXONOMY_STORAGE_KEY = 'ecc.skillTaxonomy.v1';
 
 /** A skills screen re-checks the server when its copy is older than this. */
 export const SKILL_TAXONOMY_MAX_AGE_MS = 5 * 60 * 1000;
@@ -192,16 +202,25 @@ export function createSkillTaxonomyStore(deps: SkillTaxonomyStoreDeps): SkillTax
     for (const listener of listeners) listener();
   };
 
+  const read = async (key: string): Promise<PersistedSkillTaxonomy | null> => {
+    try {
+      return parsePersisted(await deps.storage.getItem(key));
+    } catch (error) {
+      reportError(error);
+      return null;
+    }
+  };
+
   const hydrate = (): Promise<void> => {
     hydration ??= (async () => {
-      let raw: string | null = null;
-      try {
-        raw = await deps.storage.getItem(SKILL_TAXONOMY_STORAGE_KEY);
-      } catch (error) {
-        reportError(error);
+      const current = await read(SKILL_TAXONOMY_STORAGE_KEY);
+      if (current) {
+        apply(current.taxonomy, current.etag);
+        return;
       }
-      const persisted = parsePersisted(raw);
-      if (persisted) apply(persisted.taxonomy, persisted.etag);
+      // An older build's copy: show it, but never revalidate its ETag.
+      const legacy = await read(LEGACY_SKILL_TAXONOMY_STORAGE_KEY);
+      if (legacy) apply(legacy.taxonomy, null);
     })();
     return hydration;
   };

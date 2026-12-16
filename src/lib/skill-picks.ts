@@ -89,18 +89,26 @@ export function normalizeSkillPicks(
  * BACKGROUND/LICENCE sections, so it never gets one. A skill this copy of
  * the taxonomy does not know (or knows on no scale) also leaves it out, so
  * a level the server holds on a scale this copy has not seen yet survives.
+ * Likewise a BACKGROUND/LICENCE level that is not on this device's ladder
+ * is left out (the display still shows it normalized).
  */
 export function skillPicksForSave(
   picks: readonly SkillPick[],
   index: SkillIndex,
   ladders: SkillLevelLadders,
 ): SkillPick[] {
-  return normalizeSkillPicks(picks, index, ladders).map((pick) => {
-    if (typeof pick.level === 'string') return pick;
+  const normalized = normalizeSkillPicks(picks, index, ladders);
+  return normalized.map((pick, position) => {
     const scale = index.get(pick.skill)?.levels ?? null;
-    return scale !== null && SKILL_SCALES_KEEPING_ABSENT_LEVEL.includes(scale)
-      ? { skill: pick.skill, level: null }
-      : { skill: pick.skill };
+    const keepsAbsent = scale !== null && SKILL_SCALES_KEEPING_ABSENT_LEVEL.includes(scale);
+    const stored = picks[position]?.level;
+    // BACKGROUND/LICENCE: a level this device's ladder does not hold is left
+    // out, not coerced to the lowest, so the server keeps what it stored.
+    if (keepsAbsent && typeof stored === 'string' && !skillLevelValues(ladders, scale).includes(stored)) {
+      return { skill: pick.skill };
+    }
+    if (typeof pick.level === 'string') return pick;
+    return keepsAbsent ? { skill: pick.skill, level: null } : { skill: pick.skill };
   });
 }
 
