@@ -34,7 +34,7 @@ describe('TALENT_CATEGORIES_MAX', () => {
     expect(parsed.success).toBe(true);
   });
 
-  it('leaves the raw cap at six, so an old build sending VOICE_OVER still saves', () => {
+  it('raises the raw cap to twelve (round 4 set 3) and keeps VOICE_OVER as sent', () => {
     const parsed = CreateTalentProfileInput.safeParse({
       ...base,
       categories: ['ACTOR', 'MODEL', 'EXTRA', 'CONTENT_CREATOR', 'VOICE_OVER', 'COMMERCIAL_TALENT'],
@@ -44,9 +44,12 @@ describe('TALENT_CATEGORIES_MAX', () => {
       'MODEL',
       'EXTRA',
       'CONTENT_CREATOR',
+      'VOICE_OVER',
       'COMMERCIAL_TALENT',
     ]);
-    expect(withCategories(7).success).toBe(false);
+    // Twelve raw values (legacy ones included) still save; thirteen do not.
+    expect(withCategories(12).success).toBe(true);
+    expect(withCategories(13).success).toBe(false);
   });
 
   it('matches the DTO floor too — a profile with none cannot be searched for', () => {

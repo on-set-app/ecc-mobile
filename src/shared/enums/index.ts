@@ -16,28 +16,63 @@ export type RoleGender = (typeof RoleGenderValues)[number];
 
 // --- ON-SET Phase 2: canonical talent categories. Mirror backend --------
 // The ON-SET taxonomy collapsed the original eight categories to six, and
-// production round 3 retired VOICE_OVER, leaving five. These are the ONLY
-// values the API emits and the only values new writes may persist. The
-// legacy values below survive on old DB rows, so input boundaries coerce
+// production round 3 retired VOICE_OVER, leaving five. Round 4 set 3 (B1,
+// docs/round-4/SET3-CONTRACT.md §1.1) grows them to nine types: four
+// modeling types are new and VOICE_OVER ("Voice acting") is back. MODEL
+// stays as a transitional value meaning "any modeling type": rows and
+// set-2 builds still carry it, but new pickers don't offer it. These are
+// the ONLY values the API emits and the only values new writes may persist.
+// The legacy values below survive on old DB rows, so input boundaries coerce
 // via coerceTalentCategory/normalizeTalentCategories.
 export const TalentCategoryValues = [
   'ACTOR',
-  'MODEL',
-  'EXTRA',
-  'CONTENT_CREATOR',
   'COMMERCIAL_TALENT',
+  'FASHION_MODEL',
+  'BEAUTY_MODEL',
+  'FITNESS_MODEL',
+  'PARTS_MODEL',
+  'CONTENT_CREATOR',
+  'VOICE_OVER',
+  'EXTRA',
+  'MODEL',
 ] as const;
 export type TalentCategory = (typeof TalentCategoryValues)[number];
 
+/** The transitional "modeling, kind not chosen yet" value (§1.1, §1.2). */
+export const ANY_MODELING_CATEGORY = 'MODEL' as const satisfies TalentCategory;
+
+/** The nine types, in picker order: everything except MODEL. */
+export const PICKABLE_TALENT_CATEGORIES = [
+  'ACTOR',
+  'COMMERCIAL_TALENT',
+  'FASHION_MODEL',
+  'BEAUTY_MODEL',
+  'FITNESS_MODEL',
+  'PARTS_MODEL',
+  'CONTENT_CREATOR',
+  'VOICE_OVER',
+  'EXTRA',
+] as const satisfies readonly TalentCategory[];
+export type PickableTalentCategory = (typeof PICKABLE_TALENT_CATEGORIES)[number];
+
+/** The specific modeling types MODEL stands for when matching (§1.2). */
+export const MODELING_TALENT_CATEGORIES = [
+  'FASHION_MODEL',
+  'BEAUTY_MODEL',
+  'FITNESS_MODEL',
+  'PARTS_MODEL',
+] as const satisfies readonly TalentCategory[];
+export type ModelingTalentCategory = (typeof MODELING_TALENT_CATEGORIES)[number];
+
 // Retired categories. Locked mapping (2026-08-02): DANCER/SINGER →
 // COMMERCIAL_TALENT, PRESENTER/PROMOTER → CONTENT_CREATOR. Production round
-// 3: VOICE_OVER → ACTOR (dubbing is acting).
+// 3 mapped VOICE_OVER → ACTOR; round 4 set 3 un-retired it, so it is no
+// longer legacy and is kept as sent.
 export const LegacyTalentCategoryValues = [
   'DANCER',
   'SINGER',
   'PRESENTER',
   'PROMOTER',
-  'VOICE_OVER',
 ] as const;
 export type LegacyTalentCategory = (typeof LegacyTalentCategoryValues)[number];
 
@@ -46,8 +81,12 @@ export const LEGACY_TALENT_CATEGORY_MAP = {
   SINGER: 'COMMERCIAL_TALENT',
   PRESENTER: 'CONTENT_CREATOR',
   PROMOTER: 'CONTENT_CREATOR',
-  VOICE_OVER: 'ACTOR',
 } as const satisfies Record<LegacyTalentCategory, TalentCategory>;
+
+// Round 4 set 3 (§1.3): one-time, in-app prompts the server lists on the
+// owner's GET/PATCH /talents/me as `pendingPrompts`.
+export const TalentPromptValues = ['MODELING_KIND', 'VOICE_ACTING_BACK'] as const;
+export type TalentPrompt = (typeof TalentPromptValues)[number];
 
 // Union accepted at input boundaries (z.enum(TalentCategoryInputValues)).
 export const TalentCategoryInputValues = [

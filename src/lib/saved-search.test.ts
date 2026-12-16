@@ -112,6 +112,12 @@ describe('feed ⇄ saved search', () => {
     expect(decodeFiltersParam([encodeFiltersParam(filters)])).toEqual(filters);
   });
 
+  it('keeps a stored MODEL ("any modeling type") and takes the new types as sent', () => {
+    expect(decodeFiltersParam('{"category":"MODEL"}')).toEqual({ category: 'MODEL' });
+    expect(decodeFiltersParam('{"category":"PARTS_MODEL"}')).toEqual({ category: 'PARTS_MODEL' });
+    expect(decodeFiltersParam('{"category":"VOICE_OVER"}')).toEqual({ category: 'VOICE_OVER' });
+  });
+
   it('refuses a param that is missing, malformed or not a feed query', () => {
     expect(decodeFiltersParam(undefined)).toBeNull();
     expect(decodeFiltersParam('{not json')).toBeNull();

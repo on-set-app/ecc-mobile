@@ -11,15 +11,16 @@ import { TalentCategoryValues } from '../enums';
 // a number.
 //
 // The DTO (`src/shared/dto/talent.ts`) is a byte-for-byte mirror of the
-// backend's and keeps its literal `.max(6)` on the RAW list, which may still
-// carry legacy values. `talent-limits.test.ts` asserts the DTO accepts every
-// canonical category and stays open to an old build's six.
+// backend's and keeps its literal `.max(12)` on the RAW list (round 4 set 3;
+// it was 6), which may still carry legacy values. `talent-limits.test.ts`
+// asserts the DTO accepts every canonical category and refuses past 12.
 // =============================================================================
 
 /**
- * Categories a talent may claim: every canonical one (five since production
- * round 3 retired VOICE_OVER). The DTO's raw-input cap stays at six so an
- * old build sending the pre-round-3 set still saves.
+ * Categories a talent may claim: every canonical one (the nine types plus
+ * the transitional MODEL since round 4 set 3), so a talent still holding
+ * MODEL can pick all nine. Pickers never offer more than this, and the
+ * DTO's raw-input cap (12) sits above it.
  */
 export const TALENT_CATEGORIES_MAX = TalentCategoryValues.length;
 
