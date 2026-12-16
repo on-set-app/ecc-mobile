@@ -112,6 +112,8 @@ describe('isTalentHomeEmpty', () => {
     expect(isTalentHomeEmpty({ ...none, roles: 1 })).toBe(false);
     expect(isTalentHomeEmpty({ ...none, tapeDue: true })).toBe(false);
     expect(isTalentHomeEmpty({ ...none, offers: 2 })).toBe(false);
+    expect(isTalentHomeEmpty({ ...none, prompts: 1 })).toBe(false);
+    expect(isTalentHomeEmpty({ ...none, prompts: 0 })).toBe(true);
   });
 });
 

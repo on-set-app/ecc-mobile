@@ -36,13 +36,17 @@ import {
   showTapesRequestedRow,
 } from '@/src/lib/talent-home';
 import { listMyTapeRequests } from '@/src/lib/tape-client';
+import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { visibleTalentPrompts } from '@/src/lib/talent-types';
 import { DeadlineCard, HubShortcuts, InvitationList } from '@/src/screens/hub/HubCards';
 import { HubSmallCards, OfferBanner, RolesForYouHeader } from '@/src/screens/hub/HubDashboard';
+import { TalentPromptCards } from '@/src/screens/hub/TalentPromptCards';
 import { RoleCard } from '@/src/screens/search/RoleCard';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
+import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { isolate } from '@/src/lib/bidi';
 import { markProfileMissing, useSession } from '@/src/store/session';
 import { withTalentRoute } from '@/src/lib/route-guard';
@@ -95,13 +99,17 @@ function HubScreen() {
   const [offers, setOffers] = useState<BookingView[]>([]);
   const [tapeDue, setTapeDue] = useState<TapeRequestView | null>(null);
   const [roles, setRoles] = useState<DiscoverRoleView[]>([]);
+  // Round 4 set 3 (§1.3): the own profile, for its one-time prompts. Read
+  // beside the hub, best-effort like the rest; a pre-set-3 server sends no
+  // prompts, so no card shows.
+  const [profile, setProfile] = useState<TalentPublicView | null>(null);
 
   const fetchHub = useCallback(async () => {
     // Everything the screen shows is read together and painted together: the
     // empty state and the tape row must not flash before the side reads land
     // ("don't paint in stages"). Offers, tapes and roles are best-effort: a
     // failed read keeps what was shown (nothing, on first load).
-    const [hubRead, offersRead, tapesRead, rolesRead] = await Promise.allSettled([
+    const [hubRead, offersRead, tapesRead, rolesRead, profileRead] = await Promise.allSettled([
       getHub(),
       collectPages(
         (cursor) => listMyBookings({ folder: 'active', limit: HOME_LIST_PAGE_LIMIT, cursor }),
@@ -112,6 +120,7 @@ function HubScreen() {
         HOME_LIST_MAX_PAGES,
       ),
       listOpenRoles({ sort: 'MATCH', limit: HOME_ROLE_FETCH_LIMIT }),
+      getOwnTalentProfile(),
     ]);
 
     if (hubRead.status === 'rejected') {
@@ -133,6 +142,7 @@ function HubScreen() {
     if (offersRead.status === 'fulfilled') setOffers(pendingOffersOf(offersRead.value.items));
     if (tapesRead.status === 'fulfilled') setTapeDue(nextTapeDue(tapesRead.value.items));
     if (rolesRead.status === 'fulfilled') setRoles(homeRoleSuggestions(rolesRead.value.items));
+    if (profileRead.status === 'fulfilled') setProfile(profileRead.value);
     setLoad({ status: 'ready', hub: hubRead.value });
   }, [router, t, userId]);
 
@@ -326,6 +336,23 @@ function HubScreen() {
                 />
               ) : null}
 
+              {profile ? (
+                <TalentPromptCards
+                  profile={profile}
+                  onProfile={setProfile}
+                  onDismissed={(prompt) =>
+                    setProfile((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            pendingPrompts: (prev.pendingPrompts ?? []).filter((p) => p !== prompt),
+                          }
+                        : prev,
+                    )
+                  }
+                />
+              ) : null}
+
               {roles.length > 0 ? (
                 <Stack gap={3}>
                   <RolesForYouHeader onSeeAll={() => router.push('/(tabs)/explore')} />
@@ -349,6 +376,7 @@ function HubScreen() {
                 invitations: load.hub.invitations.length,
                 nextDeadline: load.hub.nextDeadline !== null,
                 roles: roles.length,
+                prompts: profile ? visibleTalentPrompts(profile).length : 0,
               }) ? (
                 <Stack gap={3} style={{ alignItems: 'center' }}>
                   <StateIllustration kind="next-scene" />
