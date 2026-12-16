@@ -209,7 +209,9 @@ function LogisticsScreen() {
     values: {
       [SCHEDULE_FIELDS.SHOOT_DATES]: form.schedule,
       [SCHEDULE_FIELDS.APPLY_DEADLINE]: form.applyDeadline,
-      location: form.location.place,
+      // The whole location (place, pin, address): a new pin, or removing
+      // it, is a change the server has not judged yet.
+      location: form.location,
     },
     scrollRef,
   });
@@ -547,7 +549,7 @@ function LogisticsScreen() {
       </KeyboardAvoider>
 
       <BottomBar>
-        <FormMessage message={formErrors.message} />
+        <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
         <Button
           label={
             isEditMode

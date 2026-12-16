@@ -49,7 +49,8 @@ describe('toastHostBottom', () => {
   });
 
   it('rides above the keyboard, plus the bar the keyboard pushed up', () => {
-    expect(toastHostBottom({ keyboard: 300, safeBottom: 34, bottomBar: 110 })).toBe(
+    // The bar has dropped its 34pt inset while the keyboard is up: 76 tall.
+    expect(toastHostBottom({ keyboard: 300, safeBottom: 34, bottomBar: 76 })).toBe(
       300 + 76 + TOAST_HOST_GAP,
     );
     expect(toastHostBottom({ keyboard: 300, safeBottom: 34, bottomBar: 0 })).toBe(

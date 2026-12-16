@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useIsFocused } from 'expo-router';
-import { type StyleProp, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Keyboard, type StyleProp, type ViewStyle } from 'react-native';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { space } from '../tokens';
 import { useToastBottomBar } from './ToastProvider';
@@ -16,6 +16,33 @@ import { useToastBottomBar } from './ToastProvider';
 // is tied to no field.
 // =============================================================================
 
+/**
+ * Edges for a full-screen SafeAreaView whose content ends in a BottomBar.
+ * The bar pads the bottom inset itself; a screen that pads it too doubles
+ * it, because both read the same inset from the provider.
+ */
+export const SCREEN_EDGES_ABOVE_BOTTOM_BAR: readonly Edge[] = ['top', 'left', 'right'];
+
+const BAR_EDGES: readonly Edge[] = ['bottom'];
+const NO_EDGES: readonly Edge[] = [];
+
+/** True while the software keyboard is up (iOS "will", Android "did"). */
+function useKeyboardUp(): boolean {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    const show = () => setUp(true);
+    const hide = () => setUp(false);
+    const subs = [
+      Keyboard.addListener('keyboardWillShow', show),
+      Keyboard.addListener('keyboardWillHide', hide),
+      Keyboard.addListener('keyboardDidShow', show),
+      Keyboard.addListener('keyboardDidHide', hide),
+    ];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
+  return up;
+}
+
 export function BottomBar({
   children,
   style,
@@ -26,6 +53,9 @@ export function BottomBar({
   const reportHeight = useToastBottomBar();
   const focused = useIsFocused();
   const [height, setHeight] = useState(0);
+  // With the keyboard up the bar rides on it, so the home-indicator inset
+  // under the bar is dead space: drop it until the keyboard goes.
+  const keyboardUp = useKeyboardUp();
 
   useEffect(() => {
     reportHeight(focused && height > 0 ? height : null);
@@ -34,7 +64,7 @@ export function BottomBar({
 
   return (
     <SafeAreaView
-      edges={['bottom']}
+      edges={keyboardUp ? NO_EDGES : BAR_EDGES}
       onLayout={(e) => setHeight(Math.round(e.nativeEvent.layout.height))}
       style={[
         { paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3], gap: space[3] },

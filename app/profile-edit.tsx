@@ -457,7 +457,7 @@ function ProfileEditScreen() {
           <Stack gap={4}>
             {/* Round 4 (F): a refusal tied to no field, under the Save it
                 answers (this sheet's primary action is in its bar). */}
-            <FormMessage message={formErrors.message} />
+            <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
             {/* PHOTO — primary headshot. Tap to pick + upload. The hero of
                 this screen: shown above the cards rather than inside them
                 so the upload affordance is the first thing the user sees. */}
@@ -501,7 +501,8 @@ function ProfileEditScreen() {
                 ]
                   .filter(Boolean)
                   .join(' · ')}
-                forceOpen={identityError}
+                reveals={formErrors.reveals}
+                errorInside={identityError}
               >
                 <Stack gap={4}>
                   <Input
@@ -628,7 +629,8 @@ function ProfileEditScreen() {
                   cats: form.categories.length,
                   skills: form.skillsDetailed.length,
                 })}
-                forceOpen={Boolean(formErrors.errorFor('categories'))}
+                reveals={formErrors.reveals}
+                errorInside={Boolean(formErrors.errorFor('categories'))}
               >
                 <Stack gap={5}>
                   <Stack gap={2} ref={formErrors.fieldRef('categories')} collapsable={false}>
@@ -696,7 +698,8 @@ function ProfileEditScreen() {
                           .length,
                       })
                 }
-                forceOpen={Boolean(formErrors.errorFor('socialLinks'))}
+                reveals={formErrors.reveals}
+                errorInside={Boolean(formErrors.errorFor('socialLinks'))}
               >
                 <View ref={formErrors.fieldRef('socialLinks')} collapsable={false} style={{ gap: space[2] }}>
                   <SocialLinksEditor

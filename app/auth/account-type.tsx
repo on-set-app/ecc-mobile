@@ -7,7 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AccountTypeCard } from '@/src/components/AccountTypeCard';
 import { ConsentCheckbox } from '@/src/components/ConsentCheckbox';
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { BottomBar, Button, FieldError, Stack, Text } from '@/src/design/components';
+import {
+  BottomBar,
+  Button,
+  FieldError,
+  SCREEN_EDGES_ABOVE_BOTTOM_BAR,
+  Stack,
+  Text,
+} from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -131,7 +138,7 @@ export default function AccountTypeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView edges={SCREEN_EDGES_ABOVE_BOTTOM_BAR} style={{ flex: 1 }}>
         <FunnelHeader onBack={() => safeBack(router, SIGNED_OUT_ENTRY_ROUTE as never)} showLanguage />
 
         <ScrollView
@@ -176,7 +183,10 @@ export default function AccountTypeScreen() {
               />
             </Stack>
             {formErrors.errorFor('role') ? (
-              <FieldError message={formErrors.errorFor('role') as string} />
+              <FieldError
+                ref={formErrors.errorRef('role')}
+                message={formErrors.errorFor('role') as string}
+              />
             ) : null}
           </Stack>
 
@@ -193,7 +203,10 @@ export default function AccountTypeScreen() {
               onOpenPrivacy={() => openLegal('privacy')}
             />
             {formErrors.errorFor('consent') ? (
-              <FieldError message={formErrors.errorFor('consent') as string} />
+              <FieldError
+                ref={formErrors.errorRef('consent')}
+                message={formErrors.errorFor('consent') as string}
+              />
             ) : null}
           </Stack>
         </ScrollView>

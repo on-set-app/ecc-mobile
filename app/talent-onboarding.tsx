@@ -13,6 +13,7 @@ import { SIGNED_OUT_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-rou
 import { initialTalentOnboardingStep } from '@/src/lib/onboarding-progress';
 import { talentOnboardingEntryRoute } from '@/src/lib/signup-flow';
 import FunnelHeader from '@/src/components/FunnelHeader';
+import { SCREEN_EDGES_ABOVE_BOTTOM_BAR } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { BasicsStep } from '@/src/screens/talent-wizard/BasicsStep';
 import {
@@ -144,7 +145,7 @@ function TalentWizard({ userId, profileExists }: { userId: string; profileExists
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView edges={SCREEN_EDGES_ABOVE_BOTTOM_BAR} style={{ flex: 1 }}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}

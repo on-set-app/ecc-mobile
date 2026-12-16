@@ -12,13 +12,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { BottomBar, Button, FormMessage, Text, useToast } from '@/src/design/components';
+import {
+  BottomBar,
+  Button,
+  FormMessage,
+  SCREEN_EDGES_ABOVE_BOTTOM_BAR,
+  Text,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { setPhone } from '@/src/lib/auth-client';
-import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
+import { phoneSaveErrorPlacement } from '@/src/lib/auth-error-codes';
 import {
   issuesToFieldErrors,
   orphanMessage,
@@ -206,10 +213,14 @@ export default function ProducerOnboardingScreen() {
       try {
         await setPhone({ phone: phoneInputToE164(form.phone)! });
       } catch (err) {
-        const message = isAuthError(err, AUTH_ERROR_CODES.PhoneInUse)
-          ? t('auth.phoneInUse')
-          : t('auth.phoneSaveFailed');
-        formErrors.showServerErrors({ fields: { phone: message }, message: null });
+        // A taken or refused number is the field's; a failed request is not
+        // (it would block Continue until the number changed).
+        const placed = phoneSaveErrorPlacement(err);
+        if ('field' in placed) {
+          formErrors.showServerErrors({ fields: { phone: t(placed.field) }, message: null });
+        } else {
+          toast.showError(t(placed.message));
+        }
         return;
       }
       let profile;
@@ -251,7 +262,7 @@ export default function ProducerOnboardingScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView edges={SCREEN_EDGES_ABOVE_BOTTOM_BAR} style={{ flex: 1 }}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}
@@ -311,7 +322,7 @@ export default function ProducerOnboardingScreen() {
           </ScrollView>
 
           <BottomBar style={{ gap: space[2] }}>
-            {step === 'profile' ? <FormMessage message={formErrors.message} /> : null}
+            {step === 'profile' ? <FormMessage ref={formErrors.messageRef()} message={formErrors.message} /> : null}
             {step === 'group' ? (
               <Button
                 label={t('common.continue')}

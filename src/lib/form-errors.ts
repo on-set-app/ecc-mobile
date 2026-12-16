@@ -34,10 +34,16 @@ export interface FormErrorState<F extends string> {
   readonly serverValues: Partial<Record<F, unknown>>;
   /** The one message tied to no field, shown above the primary button. */
   readonly message: string | null;
+  /**
+   * Bumped on every Submit and every server refusal: each one is a fresh
+   * "show me what is wrong", so a collapsed section with an error inside
+   * opens again even if the user closed it after the last one.
+   */
+  readonly reveals: number;
 }
 
 export function emptyFormErrors<F extends string>(): FormErrorState<F> {
-  return { revealed: [], server: {}, serverValues: {}, message: null };
+  return { revealed: [], server: {}, serverValues: {}, message: null, reveals: 0 };
 }
 
 const hasError = <F extends string>(errors: FieldErrorMap<F>, field: F): boolean =>
@@ -64,7 +70,35 @@ export function revealAll<F extends string>(
   order: readonly F[],
 ): FormErrorState<F> {
   const revealed = order.filter((field) => hasError(errors, field) || state.revealed.includes(field));
-  return { ...state, revealed, message: null };
+  return { ...state, revealed, message: null, reveals: state.reveals + 1 };
+}
+
+/**
+ * What stops Submit: the client-side errors only. A server refusal stays on
+ * screen until its field changes, but it does not block a resend: a failure
+ * that was the network's, or a rule that has since changed, gets judged again
+ * by the server, which says so again if it still applies.
+ */
+export function submitBlockers<F extends string>(
+  errors: FieldErrorMap<F>,
+  order: readonly F[],
+): FieldErrorMap<F> {
+  const blockers: FieldErrorMap<F> = {};
+  for (const field of order) if (hasError(errors, field)) blockers[field] = errors[field];
+  return blockers;
+}
+
+/**
+ * A collapsible section holding fields: should it open now? Yes when a new
+ * reveal (Submit or a server refusal, see `reveals`) found an error inside
+ * it. Pass the reveal count the section last acted on.
+ */
+export function sectionOpensOnReveal(
+  seenReveals: number,
+  reveals: number,
+  hasErrorInside: boolean,
+): boolean {
+  return reveals !== seenReveals && hasErrorInside;
 }
 
 /**
@@ -112,6 +146,7 @@ export function applyServerErrors<F extends string>(
     server: { ...result.fields },
     serverValues: { ...values },
     message: result.message,
+    reveals: state.reveals + 1,
   };
 }
 
@@ -160,6 +195,15 @@ export function changedFields<F extends string>(
 
 /** Plural copy for the screen-reader line "2 fields need attention". */
 export const FIELDS_NEED_ATTENTION_KEY = 'forms.fieldsNeedAttention';
+
+/**
+ * What the screen reader says on a blocked Submit: the count, then the first
+ * error's words when focus cannot be trusted to read them (the first bad
+ * field has no text box). One announcement: a second would cut the first off.
+ */
+export function attentionAnnouncement(countLine: string, firstError: string | null): string {
+  return firstError ? `${countLine}\n${firstError}` : countLine;
+}
 
 // ---------------------------------------------------------------------------
 // Zod / API issues → fields

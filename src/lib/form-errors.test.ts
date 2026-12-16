@@ -2,6 +2,7 @@ import {
   FIELDS_NEED_ATTENTION_KEY,
   VALIDATION_FAILED_CODE,
   applyServerErrors,
+  attentionAnnouncement,
   changedFields,
   clearServerFields,
   emptyFormErrors,
@@ -11,8 +12,10 @@ import {
   orphanMessage,
   revealAll,
   revealField,
+  sectionOpensOnReveal,
   serverErrorToFormErrors,
   settleResolved,
+  submitBlockers,
   visibleFieldErrors,
   zodIssuesOf,
   type FieldErrorMap,
@@ -72,6 +75,42 @@ describe('field error timing', () => {
   });
 });
 
+describe('attentionAnnouncement', () => {
+  it('is the count alone when focus lands on a text box that reads its error', () => {
+    expect(attentionAnnouncement('2 fields need attention', null)).toBe('2 fields need attention');
+  });
+
+  it('adds the first error when focus may not read it', () => {
+    expect(attentionAnnouncement('1 field needs attention', 'Pick a role')).toBe(
+      '1 field needs attention\nPick a role',
+    );
+  });
+});
+
+describe('reopening a section on each reveal', () => {
+  it('counts every Submit and every server refusal as a fresh reveal', () => {
+    let state = emptyFormErrors<F>();
+    expect(state.reveals).toBe(0);
+    state = revealAll(state, {}, ORDER);
+    expect(state.reveals).toBe(1);
+    state = applyServerErrors(state, { fields: {}, message: 'No' });
+    expect(state.reveals).toBe(2);
+    state = revealField(state, 'name', { name: 'Required' });
+    expect(state.reveals).toBe(2);
+  });
+
+  it('opens on a new reveal with an error inside, even if it was opened before', () => {
+    // Submit #1 opened it; the user closed it; Submit #2 must open it again.
+    expect(sectionOpensOnReveal(0, 1, true)).toBe(true);
+    expect(sectionOpensOnReveal(1, 2, true)).toBe(true);
+  });
+
+  it('stays as the user left it with no new reveal or no error inside', () => {
+    expect(sectionOpensOnReveal(2, 2, true)).toBe(false);
+    expect(sectionOpensOnReveal(1, 2, false)).toBe(false);
+  });
+});
+
 describe('server errors on a form', () => {
   it('shows server field errors over client ones and holds them until the field changes', () => {
     let state = applyServerErrors(emptyFormErrors<F>(), {
@@ -101,6 +140,27 @@ describe('server errors on a form', () => {
   it('clearServerFields returns the same object when nothing applies', () => {
     const state = emptyFormErrors<F>();
     expect(clearServerFields(state, ['city'])).toBe(state);
+  });
+
+  it('a standing server error is shown but does not block a resend', () => {
+    // A one-off failure the user cannot fix by editing (or a rule that has
+    // since changed): Submit must still reach the server.
+    const values = { city: 'Atlantis' };
+    let state = applyServerErrors(
+      emptyFormErrors<F>(),
+      { fields: { city: 'Unknown city' }, message: null },
+      values,
+    );
+    state = revealAll(state, {}, ORDER);
+    expect(visibleFieldErrors(state, {}, ORDER, values)).toEqual({ city: 'Unknown city' });
+    expect(errorCount(submitBlockers({}, ORDER))).toBe(0);
+  });
+
+  it('submitBlockers keeps the client errors, in screen order', () => {
+    expect(submitBlockers({ height: 'Out of range', name: 'Required', city: '' }, ORDER)).toEqual({
+      name: 'Required',
+      height: 'Out of range',
+    });
   });
 
   it('changedFields compares per key by identity', () => {

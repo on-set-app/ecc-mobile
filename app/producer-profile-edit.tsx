@@ -302,7 +302,7 @@ function ProducerProfileEditScreen() {
         >
           <Stack gap={6}>
             {/* A refusal tied to no field, under the Save it answers. */}
-            <FormMessage message={formErrors.message} />
+            <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
             {/* The Account tab re-reads the profile on focus, so the new
                 logo shows there as soon as this sheet closes. */}
             <ProducerLogoRow logoUrl={logoUrl} onChanged={(updated) => setLogoUrl(updated.logoUrl)} />

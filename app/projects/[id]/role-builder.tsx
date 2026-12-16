@@ -661,7 +661,7 @@ function RoleBuilderScreen() {
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <FormMessage message={formErrors.message} />
+          <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
 
           {/* Basics ---------------------------------------------------- */}
           <Stack gap={4}>

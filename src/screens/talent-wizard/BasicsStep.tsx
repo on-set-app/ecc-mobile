@@ -22,7 +22,7 @@ import { PhoneField } from '@/src/components/PhoneField';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { setPhone } from '@/src/lib/auth-client';
-import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
+import { phoneSaveErrorPlacement } from '@/src/lib/auth-error-codes';
 import {
   issuesToFieldErrors,
   orphanMessage,
@@ -212,14 +212,14 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
       try {
         await setPhone({ phone: phoneInputToE164(phone)! });
       } catch (err) {
-        formErrors.showServerErrors({
-          fields: {
-            phone: isAuthError(err, AUTH_ERROR_CODES.PhoneInUse)
-              ? t('auth.phoneInUse')
-              : t('auth.phoneSaveFailed'),
-          },
-          message: null,
-        });
+        // A taken or refused number is the field's; a failed request is not
+        // (it would block Continue until the number changed).
+        const placed = phoneSaveErrorPlacement(err);
+        if ('field' in placed) {
+          formErrors.showServerErrors({ fields: { phone: t(placed.field) }, message: null });
+        } else {
+          toast.showError(t(placed.message), { id: 'wizard-basics' });
+        }
         return;
       }
       await createTalentProfile(parsed.data);
@@ -395,7 +395,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
       </ScrollView>
 
       <BottomBar>
-        <FormMessage message={formErrors.message} />
+        <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
         <Button
           label={t('common.continue')}
           variant="primary"

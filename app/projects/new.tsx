@@ -321,7 +321,7 @@ function NewProjectScreen() {
       )}
 
       <BottomBar>
-        <FormMessage message={formErrors.message} />
+        <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
         <Button
           label={
             editingId

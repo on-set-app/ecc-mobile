@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Chip, Segment, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
+import { sectionOpensOnReveal } from '@/src/lib/form-errors';
 
 // =============================================================================
 // Hub building blocks — local to the complete-profile screen (deliberately
@@ -26,25 +27,31 @@ export function HubAccordion({
   filled,
   total,
   initiallyOpen = false,
-  forceOpen = false,
+  errorInside = false,
+  reveals = 0,
   children,
 }: {
   title: string;
   filled: number;
   total: number;
   initiallyOpen?: boolean;
-  /** Opens the group when it turns true: a field inside has an error to show (round 4, F). */
-  forceOpen?: boolean;
+  /** A field inside has an error on screen (round 4, F). */
+  errorInside?: boolean;
+  /**
+   * The form's reveal count (useFormErrors' `reveals`): each new Submit or
+   * refusal opens the group again when `errorInside`.
+   */
+  reveals?: number;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const [open, setOpen] = useState(initiallyOpen || forceOpen);
+  const [open, setOpen] = useState(initiallyOpen);
   // Adjusted while rendering (React's pattern for reacting to a prop).
-  const [wasForced, setWasForced] = useState(forceOpen);
-  if (forceOpen !== wasForced) {
-    setWasForced(forceOpen);
-    if (forceOpen) setOpen(true);
+  const [seenReveals, setSeenReveals] = useState(reveals);
+  if (seenReveals !== reveals) {
+    setSeenReveals(reveals);
+    if (sectionOpensOnReveal(seenReveals, reveals, errorInside)) setOpen(true);
   }
   const countLabel = t('hub.progressOf', {
     defaultValue: '{{filled}} of {{total}}',

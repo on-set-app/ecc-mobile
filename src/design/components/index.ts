@@ -10,7 +10,7 @@ export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
 export { AvatarPicker } from './AvatarPicker';
 export { BackLink, type BackLinkProps } from './BackLink';
 export { BookingOfferCard, type BookingOfferCardProps } from './BookingOfferCard';
-export { BottomBar } from './BottomBar';
+export { BottomBar, SCREEN_EDGES_ABOVE_BOTTOM_BAR } from './BottomBar';
 export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
 export { Button } from './Button';
 export { Chip } from './Chip';

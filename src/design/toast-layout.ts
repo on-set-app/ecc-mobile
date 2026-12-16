@@ -48,20 +48,23 @@ interface HostBottomInput {
   /** The bottom safe-area inset. */
   readonly safeBottom: number;
   /**
-   * Height of the focused screen's bottom button bar, 0 for none. Measured
-   * with its own safe-area padding, so it already clears the home bar.
+   * Height of the focused screen's bottom button bar, 0 for none, as it is
+   * laid out now: with its safe-area padding while the keyboard is down,
+   * without it while the keyboard is up (BottomBar drops the inset then).
    */
   readonly bottomBar: number;
 }
 
 /**
  * Distance from the window bottom to the toast host. With the keyboard up,
- * a bar rides on top of it (the screen's keyboard avoider lifts it), and the
- * bar's safe-area padding is not part of what shows above the keyboard.
+ * a bar rides on top of it (the screen's keyboard avoider lifts it), so the
+ * toast clears both. On a screen with no avoider the bar hides behind the
+ * keyboard and the toast floats a bar's height higher than it needs to:
+ * too high is harmless, covering the primary action is not.
  */
 export function toastHostBottom({ keyboard, safeBottom, bottomBar }: HostBottomInput): number {
   if (keyboard > 0) {
-    return keyboard + Math.max(0, bottomBar - safeBottom) + TOAST_HOST_GAP;
+    return keyboard + bottomBar + TOAST_HOST_GAP;
   }
   return Math.max(safeBottom, bottomBar) + TOAST_HOST_GAP;
 }

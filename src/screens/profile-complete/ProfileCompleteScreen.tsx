@@ -381,7 +381,7 @@ export function ProfileCompleteScreen() {
         >
           <Stack gap={6}>
             {/* A refusal tied to no field, under the Save it answers. */}
-            <FormMessage message={formErrors.message} />
+            <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
             {/* Lead with the answer: one number for "how complete" — the
                 server's score, the same one the profile card and ring show —
                 and the promise as a footnote under it (no boxed note). */}
@@ -436,7 +436,8 @@ export function ProfileCompleteScreen() {
                 filled={counts.g1}
                 total={HUB_G1_TOTAL}
                 initiallyOpen
-                forceOpen={Boolean(
+                reveals={formErrors.reveals}
+                errorInside={Boolean(
                   formErrors.errorFor('instagram') ||
                     formErrors.errorFor('tiktok') ||
                     formErrors.errorFor('other'),
@@ -490,7 +491,8 @@ export function ProfileCompleteScreen() {
                 title={t('hub.g2', { defaultValue: 'Appearance & details' })}
                 filled={counts.g2}
                 total={g2Total}
-                forceOpen={Boolean(formErrors.errorFor('shoeSizeEu'))}
+                reveals={formErrors.reveals}
+                errorInside={Boolean(formErrors.errorFor('shoeSizeEu'))}
               >
                 <EnumChipRow
                   label={t('hub.field.skinTone', { defaultValue: 'Skin tone' })}

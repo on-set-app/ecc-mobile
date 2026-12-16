@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import type { Ref } from 'react';
+import { View, type HostInstance } from 'react-native';
 
 import { AlertGlyph } from '../icons/glyphs';
 import { radius, space } from '../tokens';
@@ -23,10 +24,21 @@ const GLYPH_SIZE = 14;
 /** Puts the glyph on the first line's centre for the footnote line height. */
 const GLYPH_NUDGE = 2;
 
-export function FieldError({ message }: { message: string }) {
+export function FieldError({
+  message,
+  ref,
+}: {
+  message: string;
+  /**
+   * useFormErrors' `errorRef(field)` for a field with no text box: Submit
+   * then moves screen-reader focus to this line, which says what is wrong.
+   */
+  ref?: Ref<HostInstance>;
+}) {
   const theme = useTheme();
   return (
     <View
+      ref={ref}
       accessible
       accessibilityLiveRegion="polite"
       accessibilityLabel={message}
@@ -43,8 +55,16 @@ export function FieldError({ message }: { message: string }) {
 }
 
 /** Helper text, or the error in its place: one line under a field, never both. */
-export function FieldFootnote({ error, helper }: { error?: string; helper?: string }) {
-  if (error) return <FieldError message={error} />;
+export function FieldFootnote({
+  error,
+  helper,
+  errorRef,
+}: {
+  error?: string;
+  helper?: string;
+  errorRef?: Ref<HostInstance>;
+}) {
+  if (error) return <FieldError ref={errorRef} message={error} />;
   if (!helper) return null;
   return (
     <Text variant="footnote" tone="secondary">
@@ -53,11 +73,20 @@ export function FieldFootnote({ error, helper }: { error?: string; helper?: stri
   );
 }
 
-export function FormMessage({ message }: { message: string | null | undefined }) {
+export function FormMessage({
+  message,
+  ref,
+}: {
+  message: string | null | undefined;
+  /** useFormErrors' `messageRef()`, so a new message is scrolled into view. */
+  ref?: Ref<HostInstance>;
+}) {
   const theme = useTheme();
   if (!message) return null;
   return (
     <View
+      ref={ref}
+      collapsable={false}
       accessible
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
