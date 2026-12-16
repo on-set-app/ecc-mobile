@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
+import { FieldFootnote } from './FormErrors';
 import { Text } from './Text';
 
 // =============================================================================
@@ -120,15 +121,7 @@ export function ChecklistField<T extends string>(props: ChecklistFieldProps<T>) 
           </View>
         ))}
       </View>
-      {error ? (
-        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : helper ? (
-        <Text variant="footnote" tone="secondary">
-          {helper}
-        </Text>
-      ) : null}
+      <FieldFootnote error={error} helper={helper} />
     </View>
   );
 }

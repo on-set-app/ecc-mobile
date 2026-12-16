@@ -8,11 +8,11 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Avatar,
   BookingOfferCard,
+  BottomBar,
   Button,
   Input,
   ListGroup,
@@ -620,9 +620,12 @@ function BookingActionBar({
 function BarShell({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
   return (
-    <SafeAreaView
-      edges={['bottom']}
+    <BottomBar
       style={{
+        paddingHorizontal: 0,
+        paddingTop: 0,
+        paddingBottom: 0,
+        gap: 0,
         backgroundColor: theme.bg,
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: theme.border,
@@ -631,7 +634,7 @@ function BarShell({ children }: { children: React.ReactNode }) {
       <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[2] }}>
         {children}
       </View>
-    </SafeAreaView>
+    </BottomBar>
   );
 }
 

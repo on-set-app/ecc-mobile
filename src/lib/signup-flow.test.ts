@@ -22,6 +22,7 @@ import {
   SIGNUP_STEPS,
   VERIFY_OUTCOMES,
   accountTypeDraftPatch,
+  accountTypeIssues,
   accountTypeSelectionsForEmail,
   canContinueAccountType,
   draftAfterRoleCall,
@@ -366,6 +367,17 @@ describe('account type: Continue', () => {
     [Roles.PRODUCER, true, true],
   ] as const)('role %s, consent %s -> enabled %s', (role, consent, expected) => {
     expect(canContinueAccountType({ role, consent })).toBe(expected);
+  });
+
+  it('says what is missing under each part, and nothing once both are given', () => {
+    expect(accountTypeIssues({ role: null, consent: false })).toEqual({
+      role: 'auth.accountType.errors.role',
+      consent: 'auth.accountType.errors.consent',
+    });
+    expect(accountTypeIssues({ role: Roles.TALENT, consent: false })).toEqual({
+      consent: 'auth.accountType.errors.consent',
+    });
+    expect(accountTypeIssues({ role: Roles.PRODUCER, consent: true })).toEqual({});
   });
 
   it('writes role, consent versions and the address into the draft', () => {

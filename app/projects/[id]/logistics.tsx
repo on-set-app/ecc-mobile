@@ -1,19 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  ScrollView,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import {
+  BottomBar,
   Button,
   DateRangeField,
+  FormMessage,
   KeyboardAvoider,
   NativeHeader,
   Segment,
@@ -26,6 +20,7 @@ import { WithPageIllustration } from '@/src/design/illustrations/PageIllustratio
 import { MultiDateField } from '@/src/design/components/MultiDateField';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import {
   DEADLINE_ISSUE_COPY,
@@ -34,9 +29,8 @@ import {
   isDeadlineUnsettable,
   scheduleFieldError,
   validateScheduleForm,
-  type ScheduleField,
-  type ScheduleFieldError,
 } from '@/src/lib/apply-deadline';
+import { issuesToFieldErrors, orphanMessage, type FieldErrorMap } from '@/src/lib/form-errors';
 import { todayCalendarDay } from '@/src/lib/calendar-days';
 import { projectLocationNeedsReview } from '@/src/lib/live-edit-review';
 import { locationLabel } from '@/src/lib/location-labels';
@@ -52,7 +46,7 @@ import {
   removePin,
   type ProjectLocationForm,
 } from '@/src/lib/project-location-form';
-import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
+import { projectSaveFormErrors } from '@/src/lib/project-save-error';
 import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -64,7 +58,6 @@ import {
   switchShootMode,
   type ShootScheduleForm,
 } from '@/src/lib/shoot-days';
-import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { LOCATION_FIELD_APPEARANCES, LocationField } from '@/src/screens/location/LocationField';
 import {
   LocationPickerModal,
@@ -92,7 +85,8 @@ import { ShootModes, type ShootMode } from '@/src/shared/enums';
 //
 // Round 4 (G): shoot dates and the application deadline are both required,
 // checked when Save & continue is pressed (the button stays enabled) and said
-// under the field — never in a toast. The rules are the server's, by Cairo
+// under the field — never in a toast (F: useFormErrors brings the first bad
+// field into view and says how many there are). The rules are the server's, by Cairo
 // day (apply-deadline.ts); its three PROJECT_APPLY_DEADLINE_* refusals land
 // under the deadline field the same way. Editing a live call (`?mode=edit`)
 // requires a deadline too — a legacy call without one is asked for it here —
@@ -105,7 +99,7 @@ import { ShootModes, type ShootMode } from '@/src/shared/enums';
 // dates, not as a deadline error.
 //
 // Cross-state validation against the DB shootStart/shootEnd is enforced by
-// the backend (409 PROJECT_NOT_EDITABLE) and surfaced as a toast.
+// the backend (409 PROJECT_NOT_EDITABLE) and said above the Save button.
 // =============================================================================
 
 type Load =
@@ -127,6 +121,28 @@ interface FormState {
 }
 
 const EMPTY_LOCATION: ProjectLocationForm = { place: null, pin: null, addressLine: null };
+
+/** The form's fields in screen order — the first one in error is revealed. */
+const LOGISTICS_FIELDS = [
+  SCHEDULE_FIELDS.SHOOT_DATES,
+  SCHEDULE_FIELDS.APPLY_DEADLINE,
+  'location',
+] as const;
+
+type LogisticsField = (typeof LOGISTICS_FIELDS)[number];
+
+/** Where the project schema's paths sit on this form. */
+const LOGISTICS_ISSUE_ALIASES: Readonly<Record<string, LogisticsField>> = {
+  shootStart: SCHEDULE_FIELDS.SHOOT_DATES,
+  shootEnd: SCHEDULE_FIELDS.SHOOT_DATES,
+  shootDays: SCHEDULE_FIELDS.SHOOT_DATES,
+  shootMode: SCHEDULE_FIELDS.SHOOT_DATES,
+  city: 'location',
+  governorate: 'location',
+  locationLat: 'location',
+  locationLng: 'location',
+  addressLine: 'location',
+};
 
 const EMPTY_SCHEDULE: ShootScheduleForm = {
   mode: ShootModes.Range,
@@ -154,20 +170,7 @@ function LogisticsScreen() {
     applyDeadline: null,
     location: EMPTY_LOCATION,
   });
-  // Shown under the location row after a Save & continue without one;
-  // cleared by the next pick.
-  const [locationError, setLocationError] = useState<string | null>(null);
-  // Schedule errors appear once Save has been pressed and then follow the
-  // form, so each one goes away as it is fixed. A server refusal about a
-  // schedule field is held until the producer changes the schedule.
-  const [scheduleChecked, setScheduleChecked] = useState(false);
-  const [refusal, setRefusal] = useState<ScheduleFieldError | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const sectionY = useRef<Record<ScheduleField, number>>({
-    [SCHEDULE_FIELDS.SHOOT_DATES]: 0,
-    [SCHEDULE_FIELDS.APPLY_DEADLINE]: 0,
-  });
-  const reduceMotion = useReducedMotion();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -176,6 +179,41 @@ function LogisticsScreen() {
   // Decision 9: Back from here leaves the wizard (step 1 replaced itself
   // with this step). Delete is offered only for a never-published draft.
   const loaded = load.status === 'ready' ? load.project : null;
+
+  // Round 4 (F/G): what is wrong right now, per field. Shown once Save is
+  // pressed, each line clearing as soon as its field is fixed; a server
+  // refusal stays until its field changes. On an edit only what moved is
+  // day-checked (validateScheduleForm says why); the wizard step checks
+  // everything. Decision 6: the wizard asks for the place before roles —
+  // submit refuses a project without one.
+  const fieldErrors = ((): FieldErrorMap<LogisticsField> => {
+    if (!loaded) return {};
+    const issues = validateScheduleForm({
+      schedule: form.schedule,
+      applyDeadline: form.applyDeadline,
+      loaded: isEditMode ? loaded : null,
+    });
+    const out: FieldErrorMap<LogisticsField> = {};
+    if (issues.shootDates) out[SCHEDULE_FIELDS.SHOOT_DATES] = t(issues.shootDates);
+    if (issues.applyDeadline) {
+      out[SCHEDULE_FIELDS.APPLY_DEADLINE] = t(DEADLINE_ISSUE_COPY[issues.applyDeadline]);
+    }
+    if (!isEditMode && !isLocationComplete(form.location)) {
+      out.location = t('projects.logistics.errors.location');
+    }
+    return out;
+  })();
+  const formErrors = useFormErrors({
+    order: LOGISTICS_FIELDS,
+    errors: fieldErrors,
+    values: {
+      [SCHEDULE_FIELDS.SHOOT_DATES]: form.schedule,
+      [SCHEDULE_FIELDS.APPLY_DEADLINE]: form.applyDeadline,
+      location: form.location.place,
+    },
+    scrollRef,
+  });
+
   // Save & continue pushes Roles on top, so this step is never removed by a
   // save — nothing to lift.
   useWizardLeaveGuard({
@@ -218,34 +256,12 @@ function LogisticsScreen() {
   const onSubmit = async () => {
     if (!id || load.status !== 'ready') return;
     const { project } = load;
-    // Round 4 (G): both dates are required, and the deadline has to pass the
-    // server's day rules. Shown under the fields, which are brought into
-    // view — the button sits below them.
-    setScheduleChecked(true);
-    setRefusal(null);
-    const scheduleErrors = scheduleErrorsOf(project);
-    // Decision 6: the wizard asks for the place before roles — submit
-    // refuses a project without one. Said under the row and in a toast,
-    // because the row can be scrolled out of view.
-    const locationMessage =
-      !isEditMode && !isLocationComplete(form.location)
-        ? t('projects.logistics.errors.location')
-        : null;
-    if (locationMessage) setLocationError(locationMessage);
-    const firstScheduleError = SCHEDULE_FIELD_ORDER.find((field) => scheduleErrors[field]);
-    if (firstScheduleError) {
-      revealFieldError(firstScheduleError, t(scheduleErrors[firstScheduleError] as string));
-      return;
-    }
-    if (locationMessage) {
-      toast.showError(locationMessage);
-      return;
-    }
+    if (!formErrors.validate()) return;
     // Editing a saved call sends only the schedule fields that moved:
     // re-sending an unchanged shootStart fails "cannot be in the past" once
     // the shoot has started, which would block saving just the pin, and an
     // unchanged deadline is not re-judged (SET1-CONTRACT §G "On update").
-    // A deadline that is sent was day-checked by scheduleErrorsOf above; the
+    // A deadline that is sent was day-checked by validate() above; the
     // schema has no deadline rule of its own.
     // With no deadline left to pick, the stored one (none) is kept as it is.
     const editDeadline = isDeadlineUnsettable({ schedule: form.schedule, loaded: project })
@@ -262,7 +278,11 @@ function LogisticsScreen() {
     };
     const parsed = UpdateProjectInput.safeParse(patch);
     if (!parsed.success) {
-      toast.showErrors(formatZodIssues(parsed.error.issues, t));
+      const { fields, orphans } = issuesToFieldErrors(parsed.error.issues, t, {
+        fields: LOGISTICS_FIELDS,
+        aliases: LOGISTICS_ISSUE_ALIASES,
+      });
+      formErrors.showServerErrors({ fields, message: orphanMessage(orphans) });
       return;
     }
     const data = parsed.data;
@@ -308,47 +328,31 @@ function LogisticsScreen() {
       router.push({ pathname: '/projects/[id]/roles', params: { id } } as never);
     } catch (err) {
       // P-44: the call may have moved into moderation (or been closed)
-      // between this screen loading and Save.
+      // between this screen loading and Save — said above Save.
       // Server refusals in the producer's language — never the raw
-      // "shootStart cannot be in the past" (QA 2026-11-02).
-      // A refusal about a schedule field goes under that field, not in a
-      // toast (round 4, G): the deadline codes, and missing shoot dates.
-      const fieldError = err instanceof ApiError ? scheduleFieldError(err) : null;
-      if (fieldError) {
-        setRefusal(fieldError);
-        revealFieldError(fieldError.field, t(fieldError.copyKey));
+      // "shootStart cannot be in the past" (QA 2026-11-02) — and under the
+      // field they are about (round 4, G/F): the deadline codes, missing
+      // shoot dates, the place. Only a failure (no reply, 5xx) is a toast.
+      const scheduleRefusal = err instanceof ApiError ? scheduleFieldError(err) : null;
+      if (scheduleRefusal) {
+        formErrors.showServerErrors({
+          fields: { [scheduleRefusal.field]: t(scheduleRefusal.copyKey) },
+          message: null,
+        });
         return;
       }
-      const lines = err instanceof ApiError ? projectSaveErrorMessages(err, t) : null;
-      if (lines && lines.length > 0) {
-        toast.showErrors(lines);
-      } else {
-        toast.showError(t('projects.logistics.errors.save'));
-      }
+      const mapped =
+        err instanceof ApiError
+          ? projectSaveFormErrors(err, t, {
+              fields: LOGISTICS_FIELDS,
+              aliases: LOGISTICS_ISSUE_ALIASES,
+            })
+          : null;
+      if (mapped) formErrors.showServerErrors(mapped);
+      else toast.showError(t('projects.logistics.errors.save'));
     } finally {
       setSubmitting(false);
     }
-  };
-
-  // Copy keys per schedule field. On an edit only what moved is day-checked
-  // (validateScheduleForm says why); the wizard step checks everything.
-  const scheduleErrorsOf = (project: ProjectView): Record<ScheduleField, string | null> => {
-    const issues = validateScheduleForm({
-      schedule: form.schedule,
-      applyDeadline: form.applyDeadline,
-      loaded: isEditMode ? project : null,
-    });
-    return {
-      [SCHEDULE_FIELDS.SHOOT_DATES]: issues.shootDates,
-      [SCHEDULE_FIELDS.APPLY_DEADLINE]: issues.applyDeadline
-        ? DEADLINE_ISSUE_COPY[issues.applyDeadline]
-        : null,
-    };
-  };
-
-  const revealFieldError = (field: ScheduleField, message: string) => {
-    scrollRef.current?.scrollTo({ y: sectionY.current[field], animated: !reduceMotion });
-    AccessibilityInfo.announceForAccessibility(message);
   };
 
   const navTitle = isEditMode
@@ -384,30 +388,20 @@ function LogisticsScreen() {
   }
 
   const { place, pin, addressLine } = form.location;
-  const checkedErrors = scheduleChecked ? scheduleErrorsOf(load.project) : null;
-  const fieldErrorText = (field: ScheduleField): string | undefined => {
-    const key = (refusal?.field === field ? refusal.copyKey : null) ?? checkedErrors?.[field];
-    return key ? t(key) : undefined;
-  };
-  const shootDatesError = fieldErrorText(SCHEDULE_FIELDS.SHOOT_DATES);
+  const shootDatesError = formErrors.errorFor(SCHEDULE_FIELDS.SHOOT_DATES);
   // Cairo days, not the phone's: the same "today" the server judges by.
   const earliestPickable = calendarDayToLocalDate(todayCalendarDay());
   const showDeadline = !(
     isEditMode && isDeadlineUnsettable({ schedule: form.schedule, loaded: load.project })
   );
 
-  const setSchedule = (change: (schedule: ShootScheduleForm) => ShootScheduleForm) => {
-    setRefusal(null);
+  const setSchedule = (change: (schedule: ShootScheduleForm) => ShootScheduleForm) =>
     setForm((p) => ({ ...p, schedule: change(p.schedule) }));
-  };
 
   const onModeChange = (mode: ShootMode) =>
     setSchedule((schedule) => switchShootMode(schedule, mode));
 
-  const setLocation = (location: ProjectLocationForm) => {
-    setForm((p) => ({ ...p, location }));
-    if (isLocationComplete(location)) setLocationError(null);
-  };
+  const setLocation = (location: ProjectLocationForm) => setForm((p) => ({ ...p, location }));
 
   // A sheet pick replaces the place and leaves the pin alone.
   const onPlacePicked = (value: LocationValue) => setLocation(pickPlace(form.location, value));
@@ -458,12 +452,7 @@ function LogisticsScreen() {
           {/* Shoot days — Continuous (every day start..end) or Separate days
               (an explicit list). Flipping carries the selection over — see
               switchShootMode. The pickers enforce valid dates. */}
-          <Stack
-            gap={3}
-            onLayout={(e) => {
-              sectionY.current[SCHEDULE_FIELDS.SHOOT_DATES] = e.nativeEvent.layout.y;
-            }}
-          >
+          <Stack gap={3} ref={formErrors.fieldRef(SCHEDULE_FIELDS.SHOOT_DATES)} collapsable={false}>
             <WithPageIllustration kind="call-sheet">
               <SectionTitle label={t('projects.logistics.datesHeader')} required />
             </WithPageIllustration>
@@ -508,19 +497,15 @@ function LogisticsScreen() {
           {showDeadline ? (
             <Stack
               gap={3}
-              onLayout={(e) => {
-                sectionY.current[SCHEDULE_FIELDS.APPLY_DEADLINE] = e.nativeEvent.layout.y;
-              }}
+              ref={formErrors.fieldRef(SCHEDULE_FIELDS.APPLY_DEADLINE)}
+              collapsable={false}
             >
               <SectionTitle label={t('projects.logistics.applyDeadlineLabel')} required />
               <ApplyDeadlineField
                 value={form.applyDeadline}
-                onChange={(iso) => {
-                  setRefusal(null);
-                  setForm((p) => ({ ...p, applyDeadline: iso }));
-                }}
+                onChange={(iso) => setForm((p) => ({ ...p, applyDeadline: iso }))}
                 shootStart={earliestShootIso(form.schedule)}
-                error={fieldErrorText(SCHEDULE_FIELDS.APPLY_DEADLINE)}
+                error={formErrors.errorFor(SCHEDULE_FIELDS.APPLY_DEADLINE)}
               />
             </Stack>
           ) : null}
@@ -529,7 +514,7 @@ function LogisticsScreen() {
               right here — governorate, then city. The pin under it is the
               private half: only the owner and an accepted booking see it and
               the street line it brings (decision 7), shown as its caption. */}
-          <Stack gap={3}>
+          <Stack gap={3} ref={formErrors.fieldRef('location')} collapsable={false}>
             <SectionTitle label={t('projects.logistics.locationHeader')} required={!isEditMode} />
             <LocationField
               mode={LOCATION_PICK_MODES.CITY}
@@ -539,7 +524,7 @@ function LogisticsScreen() {
               sheetTitle={t('location.pickerTitle')}
               value={place}
               onChange={onPlacePicked}
-              error={locationError ?? undefined}
+              error={formErrors.errorFor('location')}
             />
             {pin ? (
               <LocationPreview
@@ -561,10 +546,8 @@ function LogisticsScreen() {
         </ScrollView>
       </KeyboardAvoider>
 
-      <SafeAreaView
-        edges={['bottom']}
-        style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3] }}
-      >
+      <BottomBar>
+        <FormMessage message={formErrors.message} />
         <Button
           label={
             isEditMode
@@ -577,7 +560,7 @@ function LogisticsScreen() {
           loading={submitting}
           onPress={onSubmit}
         />
-      </SafeAreaView>
+      </BottomBar>
       <LocationPickerModal
         visible={pickerOpen}
         initialPin={pin}
@@ -588,9 +571,6 @@ function LogisticsScreen() {
     </View>
   );
 }
-
-/** The schedule fields in screen order — the first one in error is revealed. */
-const SCHEDULE_FIELD_ORDER = [SCHEDULE_FIELDS.SHOOT_DATES, SCHEDULE_FIELDS.APPLY_DEADLINE] as const;
 
 /**
  * A section heading: headline, sentence case, no eyebrow (DESIGN.md). A

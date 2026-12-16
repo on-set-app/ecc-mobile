@@ -245,6 +245,26 @@ export function canContinueAccountType(input: {
   return input.role !== null && input.consent;
 }
 
+/** The account-type step's fields, in screen order (round 4, F). */
+export const ACCOUNT_TYPE_FIELDS = ['role', 'consent'] as const;
+
+export type AccountTypeField = (typeof ACCOUNT_TYPE_FIELDS)[number];
+
+/**
+ * What is missing on the account-type step, as copy keys per field. Continue
+ * stays enabled (the step is a choice plus a checkbox, not a single choice)
+ * and says this under each part when pressed.
+ */
+export function accountTypeIssues(input: {
+  role: SignupRole | null;
+  consent: boolean;
+}): Partial<Record<AccountTypeField, string>> {
+  const issues: Partial<Record<AccountTypeField, string>> = {};
+  if (input.role === null) issues.role = 'auth.accountType.errors.role';
+  if (!input.consent) issues.consent = 'auth.accountType.errors.consent';
+  return issues;
+}
+
 export function roleFromAccountChoice(acct: FunnelAccountChoice): SignupRole {
   return acct === 'agent' ? Roles.PRODUCER : Roles.TALENT;
 }

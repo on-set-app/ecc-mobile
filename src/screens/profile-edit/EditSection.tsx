@@ -21,11 +21,28 @@ interface Props {
   readonly children: ReactNode;
   /** Mount expanded (deep-links like `?section=gallery`). */
   readonly initiallyOpen?: boolean;
+  /**
+   * Opens the section when it turns true — a field inside has an error to
+   * show (round 4, F). The user can still close it afterwards.
+   */
+  readonly forceOpen?: boolean;
 }
 
-export function EditSection({ title, summary, children, initiallyOpen = false }: Props) {
+export function EditSection({
+  title,
+  summary,
+  children,
+  initiallyOpen = false,
+  forceOpen = false,
+}: Props) {
   const theme = useTheme();
-  const [open, setOpen] = useState(initiallyOpen);
+  const [open, setOpen] = useState(initiallyOpen || forceOpen);
+  // Adjusted while rendering (React's pattern for reacting to a prop).
+  const [wasForced, setWasForced] = useState(forceOpen);
+  if (forceOpen !== wasForced) {
+    setWasForced(forceOpen);
+    if (forceOpen) setOpen(true);
+  }
 
   return (
     <View>

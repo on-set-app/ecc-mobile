@@ -1,12 +1,12 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
-import { Button, Stack, Text } from '@/src/design/components';
+import { Button, FieldError, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
@@ -51,6 +51,8 @@ export default function FunnelCatsScreen() {
 
   const [selected, setSelected] = useState<TalentCategory[]>([]);
   const [saving, setSaving] = useState(false);
+  // Continue was pressed with nothing picked (round 4, F).
+  const [missingShown, setMissingShown] = useState(false);
 
   // Rehydrate from the funnel store (picks survive leaving and coming back).
   useEffect(() => {
@@ -81,7 +83,14 @@ export default function FunnelCatsScreen() {
   const canContinue = selected.length > 0;
 
   const onContinue = async () => {
-    if (!canContinue || saving) return;
+    if (saving) return;
+    // Round 4 (F): Continue stays enabled (a multi-choice step); pressed
+    // with nothing picked, the hint beside it becomes the error.
+    if (!canContinue) {
+      setMissingShown(true);
+      AccessibilityInfo.announceForAccessibility(t('funnel.cats.hintPick'));
+      return;
+    }
     setSaving(true);
     try {
       await patchFunnel({ categories: selected });
@@ -151,21 +160,26 @@ export default function FunnelCatsScreen() {
             paddingBottom: space[4],
           }}
         >
-          <Text
-            variant="footnote"
-            tone="secondary"
-            style={{ flex: 1 }}
-            accessibilityLiveRegion="polite"
-          >
-            {canContinue
-              ? t('funnel.cats.count', { n: selected.length, max: TALENT_CATEGORIES_MAX })
-              : t('funnel.cats.hintPick')}
-          </Text>
+          {!canContinue && missingShown ? (
+            <View style={{ flex: 1 }}>
+              <FieldError message={t('funnel.cats.hintPick')} />
+            </View>
+          ) : (
+            <Text
+              variant="footnote"
+              tone="secondary"
+              style={{ flex: 1 }}
+              accessibilityLiveRegion="polite"
+            >
+              {canContinue
+                ? t('funnel.cats.count', { n: selected.length, max: TALENT_CATEGORIES_MAX })
+                : t('funnel.cats.hintPick')}
+            </Text>
+          )}
           <Button
             label={t('common.continue')}
             variant="primary"
             size="lg"
-            disabled={!canContinue}
             loading={saving}
             onPress={() => void onContinue()}
           />

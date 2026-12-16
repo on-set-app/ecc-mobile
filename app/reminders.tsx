@@ -2,10 +2,17 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, ListGroup, ListRow, NativeHeader, Stack, Text } from '@/src/design/components';
+import {
+  BottomBar,
+  Button,
+  ListGroup,
+  ListRow,
+  NativeHeader,
+  Stack,
+  Text,
+} from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
@@ -211,7 +218,7 @@ function RemindersBody({
 
       {/* The one committing action docks at the bottom of a pushed screen. */}
       {needsWork ? (
-        <BottomBar>
+        <ReminderBar>
           <Button
             label={t('reminders.updateCta')}
             variant="primary"
@@ -219,16 +226,18 @@ function RemindersBody({
             fullWidth
             onPress={onUpdate}
           />
-        </BottomBar>
+        </ReminderBar>
       ) : null}
     </>
   );
 }
 
-function BottomBar({ children }: { children: React.ReactNode }) {
+function ReminderBar({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
   return (
-    <SafeAreaView edges={['bottom']} style={{ backgroundColor: theme.bg }}>
+    <BottomBar
+      style={{ backgroundColor: theme.bg, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, gap: 0 }}
+    >
       <View
         style={{
           paddingHorizontal: space[4],
@@ -239,7 +248,7 @@ function BottomBar({ children }: { children: React.ReactNode }) {
       >
         {children}
       </View>
-    </SafeAreaView>
+    </BottomBar>
   );
 }
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { DisclosureChevron, ListGroup, ListRow, Text } from '@/src/design/components';
+import { DisclosureChevron, FieldFootnote, ListGroup, ListRow } from '@/src/design/components';
 import { Trigger } from '@/src/design/components/DateField';
 import { space } from '@/src/design/tokens';
 import type { LocationLang } from '@/src/lib/location-labels';
@@ -104,14 +104,10 @@ export function LocationField({
               accessibilityHint={t('locationSheet.fieldHint')}
             />
           </ListGroup>
-          {error ? (
-            <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite" style={{ paddingHorizontal: space[4] }}>
-              {error}
-            </Text>
-          ) : helper ? (
-            <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-              {helper}
-            </Text>
+          {error || helper ? (
+            <View style={{ paddingHorizontal: space[4] }}>
+              <FieldFootnote error={error} helper={helper} />
+            </View>
           ) : null}
         </View>
       ) : (

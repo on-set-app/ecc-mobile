@@ -1,4 +1,8 @@
-import { projectSaveErrorMessages, VALIDATION_FAILED_CODE } from './project-save-error';
+import {
+  projectSaveErrorMessages,
+  projectSaveFormErrors,
+  VALIDATION_FAILED_CODE,
+} from './project-save-error';
 import { PROJECT_ERROR_CODES } from './project-error-codes';
 
 const t = ((key: string, options?: { defaultValue?: string }) =>
@@ -60,5 +64,48 @@ describe('projectSaveErrorMessages — projects slice codes', () => {
     expect(
       projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.MediaUploadMissing }, t),
     ).toEqual(['projects.cover.uploadFailed']);
+  });
+});
+
+describe('projectSaveFormErrors', () => {
+  const options = {
+    fields: ['shootDates', 'applyDeadline', 'location'] as const,
+    aliases: { shootStart: 'shootDates' as const },
+  };
+
+  it('puts validation issues under their fields, through aliases', () => {
+    expect(
+      projectSaveFormErrors(
+        {
+          code: VALIDATION_FAILED_CODE,
+          params: {
+            issues: [
+              { code: 'custom', path: ['shootStart'], message: 'shootStart cannot be in the past' },
+              { code: 'custom', path: ['title'], message: 'Odd' },
+            ],
+          },
+        },
+        t,
+        options,
+      ),
+    ).toEqual({ fields: { shootDates: 'validation.shootStart.notPast' }, message: 'Odd' });
+  });
+
+  it('puts a known code under the field the form has, else as the form message', () => {
+    expect(projectSaveFormErrors({ code: PROJECT_ERROR_CODES.CityInvalid }, t, options)).toEqual({
+      fields: { location: 'projects.logistics.errors.location' },
+      message: null,
+    });
+    expect(
+      projectSaveFormErrors({ code: PROJECT_ERROR_CODES.CityInvalid }, t, { fields: ['title'] }),
+    ).toEqual({ fields: {}, message: 'projects.logistics.errors.location' });
+    expect(projectSaveFormErrors({ code: PROJECT_ERROR_CODES.NotEditable }, t, options)).toEqual({
+      fields: {},
+      message: 'projects.logistics.errors.notEditable',
+    });
+  });
+
+  it('returns null for an unknown refusal (the caller toasts a failure)', () => {
+    expect(projectSaveFormErrors({ code: 'SOMETHING_ELSE' }, t, options)).toBeNull();
   });
 });

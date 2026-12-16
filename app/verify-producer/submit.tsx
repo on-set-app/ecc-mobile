@@ -1,9 +1,28 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+} from 'react-native';
 
-import { Button, ListGroup, ListRow, OptionRow, SheetHeader, Stack, Text, useToast } from '@/src/design/components';
+import {
+  Button,
+  FieldError,
+  FormMessage,
+  ListGroup,
+  ListRow,
+  OptionRow,
+  SheetHeader,
+  Stack,
+  Text,
+  useToast,
+} from '@/src/design/components';
+import { FIELDS_NEED_ATTENTION_KEY } from '@/src/lib/form-errors';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -228,7 +247,12 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
     const found = validateProducerSubmission({ kind, ...values });
     setErrors(found);
     setFormError(null);
-    if (!kind || Object.keys(found).length > 0) return;
+    const problems = Object.keys(found).length;
+    if (problems > 0) {
+      // Round 4 (F): the errors are under their fields; say how many.
+      AccessibilityInfo.announceForAccessibility(t(FIELDS_NEED_ATTENTION_KEY, { count: problems }));
+    }
+    if (!kind || problems > 0) return;
 
     const fields = producerSubmitFields(kind);
     setSubmitting(true);
@@ -325,14 +349,9 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
                 />
               ))}
               {errors.kind ? (
-                <Text
-                  variant="footnote"
-                  tone="danger"
-                  accessibilityLiveRegion="polite"
-                  style={{ paddingHorizontal: space[4] }}
-                >
-                  {t(errors.kind)}
-                </Text>
+                <View style={{ paddingHorizontal: space[4] }}>
+                  <FieldError message={t(errors.kind)} />
+                </View>
               ) : null}
             </Stack>
           ) : null}
@@ -348,11 +367,7 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
           ) : null}
 
           <Stack gap={3}>
-            {formError ? (
-              <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-                {formError}
-              </Text>
-            ) : null}
+            <FormMessage message={formError} />
             {/* Always tappable: a tap with something missing says what, under its field. */}
             <Button
               label={t('verifyProducer.submit')}

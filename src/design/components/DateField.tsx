@@ -55,6 +55,7 @@ import { useTheme } from '../theme';
 import { MIN_TOUCH_TARGET, radius, size, space, typography } from '../tokens';
 import { HeaderTextButton } from './HeaderTextButton';
 import { Stack } from './Stack';
+import { FieldFootnote } from './FormErrors';
 import { Text } from './Text';
 import { formatDateRange } from '@/src/lib/date-format';
 import { AR_INTL_LOCALE } from '@/src/lib/intl-locale';
@@ -225,15 +226,7 @@ export function Trigger({
         </Text>
         {glyph ?? <CalendarGlyph color={theme.text.secondary} />}
       </Pressable>
-      {error ? (
-        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : helper ? (
-        <Text variant="footnote" tone="secondary">
-          {helper}
-        </Text>
-      ) : null}
+      <FieldFootnote error={error} helper={helper} />
     </View>
   );
 }

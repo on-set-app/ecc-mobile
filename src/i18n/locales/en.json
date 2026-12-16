@@ -29,8 +29,6 @@
     "signOut": "Sign out",
     "optional": "Optional",
     "dismiss": "Dismiss",
-    "moreIssues_one": "and 1 more issue to fix",
-    "moreIssues_other": "and {{count}} more issues to fix",
     "pickDate": "Pick a date",
     "pickRange": "Pick a date range",
     "pickStart": "Pick a start date",
@@ -41,6 +39,10 @@
     "loading": "Loading…",
     "currencyEgp": "EGP",
     "undo": "Undo"
+  },
+  "forms": {
+    "fieldsNeedAttention_one": "{{count}} field needs attention",
+    "fieldsNeedAttention_other": "{{count}} fields need attention"
   },
   "validation": {
     "generic": {
@@ -215,7 +217,10 @@
     "accountType": {
       "title": "Choose your account type",
       "noAccountNote": "No account with this email yet. Let's create one.",
-      "continueHint": "Pick an account type and accept the terms to continue."
+      "errors": {
+        "role": "Choose an account type.",
+        "consent": "Accept the Terms of Service and Privacy Policy to continue."
+      }
     },
     "verify": {
       "title": "Enter the code",
@@ -226,6 +231,7 @@
       "resend": "Resend code",
       "change": "Change email",
       "continue": "Confirm",
+      "incomplete": "Enter all {{length}} digits of the code.",
       "invalid": "Incorrect code. Try again.",
       "expired": "Code expired. Request a new one.",
       "locked": "This account was deleted and is locked. Contact support to restore it.",
@@ -1358,8 +1364,6 @@
       "lookHelper": "Optional, like age. Leave a box empty for no limit.",
       "errors": {
         "frozen": "This call is with our moderators, so its roles are locked until they're done.",
-        "fixFields_one": "One field needs fixing — it's marked below.",
-        "fixFields_other": "{{count}} fields need fixing — they're marked below.",
         "title": "Role title must be 2-120 characters.",
         "headcount": "Headcount must be 1-99.",
         "ageRange": "Max age must be ≥ min age.",

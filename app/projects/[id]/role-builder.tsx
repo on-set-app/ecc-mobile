@@ -7,10 +7,12 @@ import {
   Platform,
   ScrollView,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import {
   Chip,
+  FormMessage,
   Input,
   ListGroup,
   ListRow,
@@ -24,6 +26,7 @@ import {
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { numericInput } from '@/src/lib/numeric-input';
 import { getProject } from '@/src/lib/project-client';
@@ -34,7 +37,7 @@ import {
   roleSaveErrorKind,
   type RoleRangeMaxField,
 } from '@/src/lib/role-error-codes';
-import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
+import { projectSaveFormErrors } from '@/src/lib/project-save-error';
 import { roleEditNeedsReview, type RoleReviewedFields } from '@/src/lib/live-edit-review';
 import { roleAgeBelowFloor } from '@/src/lib/role-age-rule';
 import {
@@ -195,7 +198,33 @@ function roleViewToForm(role: RoleView): FormState {
   };
 }
 
-type FieldErrors = Partial<Record<keyof FormState | 'general', string>>;
+/** The fields that can carry an error, in screen order. */
+const ROLE_FIELDS = [
+  'title',
+  'category',
+  'headcount',
+  'gender',
+  'ageMin',
+  'ageMax',
+  'heightMin',
+  'heightMax',
+  'weightMin',
+  'weightMax',
+  'payAmountEgp',
+  'description',
+] as const satisfies readonly (keyof FormState)[];
+
+type RoleField = (typeof ROLE_FIELDS)[number];
+
+type FieldErrors = Partial<Record<RoleField, string>>;
+
+/** Where the role schema's paths sit on this form. */
+const ROLE_ISSUE_ALIASES: Readonly<Record<string, RoleField>> = {
+  heightMinCm: 'heightMin',
+  heightMaxCm: 'heightMax',
+  weightMinKg: 'weightMin',
+  weightMaxKg: 'weightMax',
+};
 
 /**
  * Statuses whose roles the server still lets a producer touch. PUBLISHED is
@@ -223,8 +252,8 @@ function RoleBuilderScreen() {
   // when editing an existing role.
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const seededRef = useRef(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   // Production round 1: a PUBLISHED call's roles are editable, and a title
@@ -297,11 +326,6 @@ function RoleBuilderScreen() {
   // ---------------------------------------------------------------------------
   const setField = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
-    setFieldErrors((prev) => {
-      if (!(key in prev)) return prev;
-      const { [key]: _drop, ...rest } = prev;
-      return rest;
-    });
   }, []);
 
   const onToggleDialect = useCallback((d: Dialect) => {
@@ -433,25 +457,24 @@ function RoleBuilderScreen() {
     return { ok: true, patch };
   };
 
+  // Round 4 (F): every field checked when it is left, all on Save; each
+  // line clears as soon as its field is fixed.
+  const built = buildPatch();
+  const formErrors = useFormErrors({
+    order: ROLE_FIELDS,
+    errors: built.ok ? {} : built.errors,
+    values: form,
+    scrollRef,
+  });
+
   const onSubmit = () => {
     if (!id) return;
-    setFieldErrors({});
-
-    const built = buildPatch();
-    if (!built.ok) {
-      setFieldErrors(built.errors);
-      // Q2.11 (P-20): this used to fan every Zod issue out into its own
-      // toast as well. An empty save produced four of them, stacked over
-      // the form and covering the Save button, and they stayed there after
-      // the fields were fixed because a toast has no idea the form changed.
-      // The inline errors already say both where and what, and they clear
-      // on edit; one summary line says how many are left to look for.
-      const count = Object.values(built.errors).filter(Boolean).length;
-      toast.showError(t('projects.role.errors.fixFields', { count }), {
-        id: 'role-builder-validation',
-      });
-      return;
-    }
+    // Q2.11 (P-20): this used to fan every Zod issue out into its own
+    // toast. An empty save produced four of them, stacked over the form,
+    // and they stayed after the fields were fixed. Round 4 (F): the errors
+    // are under their fields only; validate() brings the first into view
+    // and has the screen reader say how many there are.
+    if (!formErrors.validate() || !built.ok) return;
 
     // On a live call, adding a role or changing its title, description,
     // pay, gender or age sends the whole call back to review, and talent
@@ -529,45 +552,54 @@ function RoleBuilderScreen() {
       }
       safeBack(router, '/(tabs)/projects');
     } catch (err) {
+      // Round 4 (F): a refusal about a field goes under it; one tied to no
+      // field is said at the top of the form, under the Save it answers
+      // (this sheet's primary action is in its bar). Only a failure — no
+      // reply, a server error, a role that is gone — is a toast.
+      const saveFailed = t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate');
       const kind = err instanceof ApiError ? roleSaveErrorKind(err) : null;
       if (kind === 'notEditable') {
-        toast.showError(t('projects.role.errors.roleNotEditable'), { id: 'role-not-editable' });
+        formErrors.setMessage(t('projects.role.errors.roleNotEditable'));
       } else if (err instanceof ApiError) {
         if (kind === 'crossState') {
-          // Cross-state invariant — persistent toast so the producer reads
-          // the conflict before it disappears. A range the server checked
-          // against the stored row also marks its box, in the user's words.
+          // Cross-state invariant: a range the server checked against the
+          // stored row marks its box, in the user's words; any other is
+          // said above the form so it stays until the producer acts.
           const conflictField = roleRangeConflictField(err.message);
           const localized = localizeRefineMessage(err.message, t);
-          if (conflictField) {
-            const key = CONFLICT_FORM_KEY[conflictField];
-            setFieldErrors((prev) => ({
-              ...prev,
-              [key]: localized ?? t('projects.role.errors.rangeOrder'),
-            }));
-          }
-          toast.showServerError(
-            localized ?? t('projects.role.errors.crossState', { detail: err.message }),
+          formErrors.showServerErrors(
+            conflictField
+              ? {
+                  fields: {
+                    [CONFLICT_FORM_KEY[conflictField]]: localized ?? t('projects.role.errors.rangeOrder'),
+                  },
+                  message: null,
+                }
+              : {
+                  fields: {},
+                  message: localized ?? t('projects.role.errors.crossState', { detail: err.message }),
+                },
           );
         } else if (isRoleAgeBelowAdult(err)) {
-          setFieldErrors((prev) => ({ ...prev, ageMin: t('projects.role.errors.adultAgeFloor') }));
-          toast.showError(t('projects.role.errors.adultAgeFloor'));
+          formErrors.showServerErrors({
+            fields: { ageMin: t('projects.role.errors.adultAgeFloor') },
+            message: null,
+          });
         } else if (err.status === 400) {
           // Server-side Zod echo, translated (never the raw English).
-          const lines = projectSaveErrorMessages(err, t);
-          if (lines && lines.length > 0) toast.showErrors(lines);
-          else toast.showError(t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate'));
+          const mapped = projectSaveFormErrors(err, t, {
+            fields: ROLE_FIELDS,
+            aliases: ROLE_ISSUE_ALIASES,
+          });
+          if (mapped) formErrors.showServerErrors(mapped);
+          else toast.showError(saveFailed);
         } else if (err.status === 404) {
           toast.showError(t('projects.role.errors.notFound'), { id: 'role-not-found' });
         } else {
-          toast.showError(t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate'));
+          toast.showError(saveFailed);
         }
       } else {
-        toast.showError(
-          isEdit
-            ? t('projects.role.errors.saveEdit')
-            : t('projects.role.errors.saveCreate'),
-        );
+        toast.showError(saveFailed);
       }
     } finally {
       setSubmitting(false);
@@ -619,6 +651,7 @@ function RoleBuilderScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
+          ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             paddingHorizontal: space[4],
@@ -628,6 +661,8 @@ function RoleBuilderScreen() {
           }}
           keyboardShouldPersistTaps="handled"
         >
+          <FormMessage message={formErrors.message} />
+
           {/* Basics ---------------------------------------------------- */}
           <Stack gap={4}>
             <WithPageIllustration kind="costume-tag" visible={inWizard}>
@@ -643,10 +678,16 @@ function RoleBuilderScreen() {
               placeholder={t('projects.role.titlePlaceholder')}
               value={form.title}
               onChangeText={(v) => setField('title', v)}
+              ref={formErrors.inputRef('title')}
+              onBlur={() => formErrors.blur('title')}
               maxLength={120}
-              error={fieldErrors.title}
+              error={formErrors.errorFor('title')}
             />
-            <FieldBlock label={t('projects.role.categoryLabel')} error={fieldErrors.category}>
+            <FieldBlock
+              label={t('projects.role.categoryLabel')}
+              error={formErrors.errorFor('category')}
+              fieldRef={formErrors.fieldRef('category')}
+            >
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
                 {TalentCategoryValues.map((c) => (
                   <Chip
@@ -664,7 +705,9 @@ function RoleBuilderScreen() {
               onChangeText={(v) => setField('headcount', numericInput(v, 2))}
               keyboardType="numeric"
               helper={t('projects.role.headcountHelper')}
-              error={fieldErrors.headcount}
+              ref={formErrors.inputRef('headcount')}
+              onBlur={() => formErrors.blur('headcount')}
+              error={formErrors.errorFor('headcount')}
             />
           </Stack>
 
@@ -673,7 +716,11 @@ function RoleBuilderScreen() {
             <SectionTitle label={t('projects.role.section.specs')} />
             {/* Men or women: two views of one answer, so a segmented
                 control (pilot R-07). Unset until the producer picks. */}
-            <FieldBlock label={t('projects.role.genderLabel')} error={fieldErrors.gender}>
+            <FieldBlock
+              label={t('projects.role.genderLabel')}
+              error={formErrors.errorFor('gender')}
+              fieldRef={formErrors.fieldRef('gender')}
+            >
               <Segment<RoleGender>
                 value={form.gender}
                 onChange={(g) => setField('gender', g)}
@@ -688,8 +735,12 @@ function RoleBuilderScreen() {
               helper={t('projects.role.ageHelper')}
               min={form.ageMin}
               max={form.ageMax}
-              minError={fieldErrors.ageMin}
-              maxError={fieldErrors.ageMax}
+              minError={formErrors.errorFor('ageMin')}
+              maxError={formErrors.errorFor('ageMax')}
+              minRef={formErrors.inputRef('ageMin')}
+              maxRef={formErrors.inputRef('ageMax')}
+              onBlurMin={() => formErrors.blur('ageMin')}
+              onBlurMax={() => formErrors.blur('ageMax')}
               onChangeMin={(v) => setField('ageMin', digitsOnly(v))}
               onChangeMax={(v) => setField('ageMax', digitsOnly(v))}
             />
@@ -698,8 +749,12 @@ function RoleBuilderScreen() {
               label={t('projects.role.heightLabel')}
               min={form.heightMin}
               max={form.heightMax}
-              minError={fieldErrors.heightMin}
-              maxError={fieldErrors.heightMax}
+              minError={formErrors.errorFor('heightMin')}
+              maxError={formErrors.errorFor('heightMax')}
+              minRef={formErrors.inputRef('heightMin')}
+              maxRef={formErrors.inputRef('heightMax')}
+              onBlurMin={() => formErrors.blur('heightMin')}
+              onBlurMax={() => formErrors.blur('heightMax')}
               onChangeMin={(v) => setField('heightMin', digitsOnly(v))}
               onChangeMax={(v) => setField('heightMax', digitsOnly(v))}
             />
@@ -708,8 +763,12 @@ function RoleBuilderScreen() {
               helper={t('projects.role.lookHelper')}
               min={form.weightMin}
               max={form.weightMax}
-              minError={fieldErrors.weightMin}
-              maxError={fieldErrors.weightMax}
+              minError={formErrors.errorFor('weightMin')}
+              maxError={formErrors.errorFor('weightMax')}
+              minRef={formErrors.inputRef('weightMin')}
+              maxRef={formErrors.inputRef('weightMax')}
+              onBlurMin={() => formErrors.blur('weightMin')}
+              onBlurMax={() => formErrors.blur('weightMax')}
               onChangeMin={(v) => setField('weightMin', digitsOnly(v))}
               onChangeMax={(v) => setField('weightMax', digitsOnly(v))}
             />
@@ -768,7 +827,9 @@ function RoleBuilderScreen() {
                 onChangeText={(v) => setField('payAmountEgp', numericInput(v, 8))}
                 keyboardType="numeric"
                 helper={t('projects.role.payAmountHelper')}
-                error={fieldErrors.payAmountEgp}
+                ref={formErrors.inputRef('payAmountEgp')}
+                onBlur={() => formErrors.blur('payAmountEgp')}
+                error={formErrors.errorFor('payAmountEgp')}
               />
             ) : null}
           </Stack>
@@ -783,7 +844,9 @@ function RoleBuilderScreen() {
               onChangeText={(v) => setField('description', v.slice(0, 5000))}
               multiline
               style={{ minHeight: 120 }}
-              error={fieldErrors.description}
+              ref={formErrors.inputRef('description')}
+              onBlur={() => formErrors.blur('description')}
+              error={formErrors.errorFor('description')}
             />
           </Stack>
         </ScrollView>

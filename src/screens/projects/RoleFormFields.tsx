@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { View, type HostInstance, type TextInputInstance } from 'react-native';
 
-import { Input, Stack, Text } from '@/src/design/components';
+import { FieldFootnote, Input, Stack, Text } from '@/src/design/components';
 
 // =============================================================================
 // Role builder form pieces — the section heading, the label anatomy for a
@@ -33,6 +33,10 @@ export function RangeField({
   maxError,
   onChangeMin,
   onChangeMax,
+  minRef,
+  maxRef,
+  onBlurMin,
+  onBlurMax,
 }: {
   label: string;
   helper?: string;
@@ -42,6 +46,11 @@ export function RangeField({
   maxError?: string;
   onChangeMin: (value: string) => void;
   onChangeMax: (value: string) => void;
+  /** Form-errors hooks (round 4, F): the boxes as focus targets, and leaving each. */
+  minRef?: (node: TextInputInstance | null) => void;
+  maxRef?: (node: TextInputInstance | null) => void;
+  onBlurMin?: () => void;
+  onBlurMax?: () => void;
 }) {
   const { t } = useTranslation();
   const fromLabel = t('projects.role.ageMinPlaceholder');
@@ -55,6 +64,8 @@ export function RangeField({
             accessibilityLabel={`${label}: ${fromLabel}`}
             value={min}
             onChangeText={onChangeMin}
+            ref={minRef}
+            onBlur={onBlurMin}
             keyboardType="number-pad"
             error={minError}
           />
@@ -65,6 +76,8 @@ export function RangeField({
             accessibilityLabel={`${label}: ${toLabel}`}
             value={max}
             onChangeText={onChangeMax}
+            ref={maxRef}
+            onBlur={onBlurMax}
             keyboardType="number-pad"
             error={maxError}
           />
@@ -79,28 +92,23 @@ export function FieldBlock({
   label,
   helper,
   error,
+  fieldRef,
   children,
 }: {
   label: string;
   helper?: string;
   error?: string;
+  /** The block as a form field's scroll and focus target (round 4, F). */
+  fieldRef?: (node: HostInstance | null) => void;
   children: ReactNode;
 }) {
   return (
-    <View style={{ gap: 6 }}>
+    <View ref={fieldRef} collapsable={false} style={{ gap: 6 }}>
       <Text variant="subhead" tone="secondary">
         {label}
       </Text>
       {children}
-      {error ? (
-        <Text variant="footnote" tone="danger">
-          {error}
-        </Text>
-      ) : helper ? (
-        <Text variant="footnote" tone="secondary">
-          {helper}
-        </Text>
-      ) : null}
+      <FieldFootnote error={error} helper={helper} />
     </View>
   );
 }

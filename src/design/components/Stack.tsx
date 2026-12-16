@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import { View, type ViewProps } from 'react-native';
 
 import { space } from '../tokens';
@@ -8,6 +9,8 @@ interface Props extends ViewProps {
   align?: 'stretch' | 'center' | 'flex-start' | 'flex-end';
   justify?: 'flex-start' | 'center' | 'flex-end' | 'space-between' | 'space-around';
   wrap?: boolean;
+  /** The underlying View (React 19 passes `ref` as a prop), e.g. a form field's scroll target. */
+  ref?: Ref<ComponentRef<typeof View>>;
 }
 
 export function Stack({

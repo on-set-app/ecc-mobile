@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable } from 'react-native';
 
-import { Stack, Text } from '@/src/design/components';
+import { FieldError, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius } from '@/src/design/tokens';
 
@@ -113,9 +113,7 @@ export function DocumentCapture({
       </Pressable>
 
       {error ? (
-        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
+        <FieldError message={error} />
       ) : hint ? (
         <Text variant="footnote" tone="secondary">
           {hint}

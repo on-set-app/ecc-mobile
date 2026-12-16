@@ -10,6 +10,7 @@ export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
 export { AvatarPicker } from './AvatarPicker';
 export { BackLink, type BackLinkProps } from './BackLink';
 export { BookingOfferCard, type BookingOfferCardProps } from './BookingOfferCard';
+export { BottomBar } from './BottomBar';
 export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
 export { Button } from './Button';
 export { Chip } from './Chip';
@@ -21,6 +22,7 @@ export {
   type DateRangeFieldProps,
 } from './DateField';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
+export { FieldError, FieldFootnote, FormMessage } from './FormErrors';
 export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';
 export { Input } from './Input';
@@ -61,6 +63,7 @@ export {
 export {
   ToastProvider,
   useToast,
+  useToastBottomBar,
   TOAST_ACTION_DURATION_MS,
   type ToastApi,
   type ShowOptions,

@@ -1,16 +1,30 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { Button, Stack, Text, useToast } from '@/src/design/components';
+import { BottomBar, Button, FormMessage, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
+import { useFormErrors } from '@/src/design/use-form-errors';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { setPhone } from '@/src/lib/auth-client';
 import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
+import {
+  issuesToFieldErrors,
+  orphanMessage,
+  serverErrorToFormErrors,
+  type FieldErrorMap,
+} from '@/src/lib/form-errors';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
 import { createProducerProfile, getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
@@ -21,15 +35,17 @@ import {
   type ProducerOnboardingChoice,
   type ProducerOnboardingStep,
 } from '@/src/lib/producer-onboarding-flow';
+import {
+  PRODUCER_PROFILE_FIELDS,
+  producerProfileIssues,
+  type ProducerProfileField,
+} from '@/src/lib/producer-profile-form';
 import { producerEntityType } from '@/src/lib/producer-verification';
 import { signOutToWelcome } from '@/src/lib/sign-out';
-import { formatZodIssues } from '@/src/lib/zod-i18n';
 import {
   INITIAL_PRODUCER_FORM,
-  PROFILE_ERROR_FOR_KEY,
   type PatchProducerForm,
   type ProducerOnboardingForm,
-  type ProducerProfileErrors,
 } from '@/src/screens/producer-onboarding/form';
 import {
   GroupStep,
@@ -68,6 +84,12 @@ import { markProfilePresent, useSession } from '@/src/store/session';
 
 const STEPS = PRODUCER_ONBOARDING_STEPS;
 
+/** Where the create-profile schema's paths sit on the profile step. */
+const PROFILE_ISSUE_ALIASES: Readonly<Record<string, ProducerProfileField>> = {
+  governorate: 'location',
+  city: 'location',
+};
+
 export default function ProducerOnboardingScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
@@ -83,13 +105,38 @@ export default function ProducerOnboardingScreen() {
   );
   const [form, setForm] = useState<ProducerOnboardingForm>(INITIAL_PRODUCER_FORM);
   const [submitting, setSubmitting] = useState(false);
-  const [errors, setErrors] = useState<ProducerProfileErrors>({});
   // Set once the profile exists: what the verification step lists.
   const [entityType, setEntityType] = useState<ProducerEntityType | null>(null);
   // Resuming on the verification step: the profile could not be read.
   const [resumeFailed, setResumeFailed] = useState(false);
   const finishedRef = useRef(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const toast = useToast();
+
+  // Round 4 (F): every problem on the profile step is said under its field —
+  // checked when the field is left, all of them on Submit (A-14). The group
+  // step needs no message: Continue is disabled until a group is picked (a
+  // single choice).
+  const profileErrors = useMemo(() => {
+    const keys = producerProfileIssues(form);
+    const out: FieldErrorMap<ProducerProfileField> = {};
+    for (const field of PRODUCER_PROFILE_FIELDS) {
+      const key = keys[field];
+      if (key) out[field] = t(key);
+    }
+    return out;
+  }, [form, t]);
+  const formErrors = useFormErrors({
+    order: PRODUCER_PROFILE_FIELDS,
+    errors: profileErrors,
+    values: {
+      companyName: form.companyName,
+      location: form.city,
+      website: form.website,
+      phone: form.phone,
+    },
+    scrollRef,
+  });
 
   const step: ProducerOnboardingStep = STEPS[stepIdx];
 
@@ -110,29 +157,6 @@ export default function ProducerOnboardingScreen() {
 
   const patch: PatchProducerForm = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
-    const field = PROFILE_ERROR_FOR_KEY[key];
-    if (field) setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
-  };
-
-  /**
-   * Every problem on the profile step, keyed by the field it belongs to —
-   * shown under that field, all at once (A-14: errors under the field, not
-   * toasts). The group step needs no message: Continue is disabled until a
-   * group is picked.
-   */
-  const validateProfile = (): ProducerProfileErrors => {
-    const next: ProducerProfileErrors = {};
-    if (form.companyName.trim().length < 2) next.companyName = t('producerWizard.errors.companyName');
-    if (!form.governorate || !form.city) next.location = t('producerWizard.errors.location');
-    if (phoneInputToE164(form.phone) === null) next.phone = t('validation.phone.invalidFormat');
-    if (form.website.trim().length > 0) {
-      try {
-        new URL(form.website.trim());
-      } catch {
-        next.website = t('producerWizard.errors.website');
-      }
-    }
-    return next;
   };
 
   // Round 4 set 2: the account and its role exist before this wizard opens
@@ -156,9 +180,7 @@ export default function ProducerOnboardingScreen() {
 
   const createProfile = async () => {
     if (submitting) return;
-    const found = validateProfile();
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (!formErrors.validate()) return;
 
     const website = form.website.trim();
     const parsed = CreateProducerProfileInput.safeParse({
@@ -169,7 +191,13 @@ export default function ProducerOnboardingScreen() {
       website: website.length > 0 ? website : undefined,
     });
     if (!parsed.success) {
-      toast.showErrors(formatZodIssues(parsed.error.issues, t));
+      // The step's own checks cover the schema; anything left over is placed
+      // under its field, or said once above the button.
+      const { fields, orphans } = issuesToFieldErrors(parsed.error.issues, t, {
+        fields: PRODUCER_PROFILE_FIELDS,
+        aliases: PROFILE_ISSUE_ALIASES,
+      });
+      formErrors.showServerErrors({ fields, message: orphanMessage(orphans) });
       return;
     }
     setSubmitting(true);
@@ -181,7 +209,7 @@ export default function ProducerOnboardingScreen() {
         const message = isAuthError(err, AUTH_ERROR_CODES.PhoneInUse)
           ? t('auth.phoneInUse')
           : t('auth.phoneSaveFailed');
-        setErrors({ phone: message });
+        formErrors.showServerErrors({ fields: { phone: message }, message: null });
         return;
       }
       let profile;
@@ -200,6 +228,19 @@ export default function ProducerOnboardingScreen() {
       setEntityType(producerEntityType(profile));
       setStepIdx(STEPS.indexOf('verification'));
     } catch (err) {
+      // A refusal about the answers goes under them; anything else (no
+      // reply, a server failure) is a result, so it stays a toast.
+      const mapped =
+        err instanceof ApiError
+          ? serverErrorToFormErrors(err, t, {
+              fields: PRODUCER_PROFILE_FIELDS,
+              aliases: PROFILE_ISSUE_ALIASES,
+            })
+          : null;
+      if (mapped) {
+        formErrors.showServerErrors(mapped);
+        return;
+      }
       toast.showServerError(
         err instanceof ApiError ? err.message : t('producerWizard.errors.submit'),
       );
@@ -233,6 +274,7 @@ export default function ProducerOnboardingScreen() {
           />
 
           <ScrollView
+            ref={scrollRef}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               flexGrow: 1,
@@ -242,7 +284,7 @@ export default function ProducerOnboardingScreen() {
             }}
           >
             {step === 'group' ? <GroupStep form={form} patch={patch} /> : null}
-            {step === 'profile' ? <ProfileStep form={form} patch={patch} errors={errors} /> : null}
+            {step === 'profile' ? <ProfileStep form={form} patch={patch} formErrors={formErrors} /> : null}
             {step === 'verification' && entityType ? <VerificationStep entityType={entityType} /> : null}
             {resuming ? (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[4] }}>
@@ -268,7 +310,8 @@ export default function ProducerOnboardingScreen() {
             ) : null}
           </ScrollView>
 
-          <Stack gap={2} style={{ paddingHorizontal: space[4], paddingBottom: space[4], paddingTop: space[3] }}>
+          <BottomBar style={{ gap: space[2] }}>
+            {step === 'profile' ? <FormMessage message={formErrors.message} /> : null}
             {step === 'group' ? (
               <Button
                 label={t('common.continue')}
@@ -307,7 +350,7 @@ export default function ProducerOnboardingScreen() {
                 />
               </>
             ) : null}
-          </Stack>
+          </BottomBar>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
