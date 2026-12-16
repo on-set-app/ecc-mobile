@@ -3210,5 +3210,56 @@
       "failed": "Couldn't update the block. Try again.",
       "limit": "You've blocked as many producers as you can. Unblock one in Settings, Blocked accounts, to block someone else."
     }
+  },
+  "referral": {
+    "foundingTalent": "Founding Talent",
+    "field": {
+      "label": "Referral code",
+      "helper": "Talent accounts are by invite. Ask a talent on ON-SET for their code, or open the invite link you got.",
+      "paste": "Paste code",
+      "pasteA11y": "Paste the referral code",
+      "checking": "Checking the code…",
+      "invitedBy": "Invited by {{name}}",
+      "valid": "Code accepted"
+    },
+    "errors": {
+      "required": "Enter your referral code.",
+      "notFound": "This code doesn't exist. Check it and try again.",
+      "usedUp": "This invite is used up. Ask for another code.",
+      "justUsedUp": "This invite was just used up. Ask for another code.",
+      "expired": "This invite has expired. Ask for another code.",
+      "revoked": "This invite doesn't work any more. Ask for another code.",
+      "paused": "Sign-ups are paused right now. Try again later.",
+      "emailNotAllowed": "This email can't be used for a talent account. Sign up with your personal email."
+    },
+    "invite": {
+      "title": "Invite friends",
+      "rowTitle": "Invite friends",
+      "rowValue_one": "{{count}} left",
+      "rowValue_other": "{{count}} left",
+      "lead": "Invite talent you trust. Each time someone you invited gets verified, you get one more invite, up to {{cap}}.",
+      "copy": "Copy",
+      "copyA11y": "Copy your invite link, code {{code}}",
+      "copied": "Invite link copied",
+      "shareWhatsApp": "Share on WhatsApp",
+      "shareOther": "Other apps",
+      "shareMessage": "I'm on ON-SET, the casting app for Egypt. Join with my invite: {{link}}",
+      "seatsLeft_one": "{{count}} of {{total}} invites left",
+      "seatsLeft_other": "{{count}} of {{total}} invites left",
+      "codePaused": "Your code is paused right now, so nobody can join with it.",
+      "seatEarned_one": "You earned an invite. Invites left: {{left}}.",
+      "seatEarned_other": "You earned {{count}} invites. Invites left: {{left}}.",
+      "joinedHeader": "Joined with your code",
+      "empty": "No one has joined with your code yet.",
+      "inviteeA11y": "{{name}}, {{status}}",
+      "status": {
+        "joined": "Joined",
+        "profileDone": "Profile done",
+        "verified": "Verified"
+      },
+      "errors": {
+        "load": "Couldn't load your invites. Try again."
+      }
+    }
   }
 }

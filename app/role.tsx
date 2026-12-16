@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
+  FormMessage,
   HeaderTextButton,
   OptionRow,
   Stack,
@@ -17,9 +18,13 @@ import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { setRole as setRoleApi } from '@/src/lib/auth-client';
+import { referralFailureFromError, roleCallReferralCode } from '@/src/lib/referral-signup';
 import { signOutToWelcome } from '@/src/lib/sign-out';
+import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
+import { useReferralField } from '@/src/screens/auth/useReferralField';
 import { Roles } from '@/src/shared/enums';
 import { getPrelaunchRole } from '@/src/store/prelaunchRole';
+import { clearPendingInvite } from '@/src/store/referral';
 import { markRoleConfirmed } from '@/src/store/session';
 
 // =============================================================================
@@ -30,6 +35,10 @@ import { markRoleConfirmed } from '@/src/store/session';
 // since every route sends an unconfirmed user back here), a title1 heading,
 // the two choices as radio OptionRows (ink selects, never amber), and one
 // Continue at the bottom, disabled until a choice is made.
+// Talent referral program: an account that left sign-up before its role was
+// confirmed lands here. Talent shows the same Referral code field as the
+// sign-up form (required while the server switch is on, or once the server
+// asked for it); its refusals are said under the field, not in a toast.
 // =============================================================================
 
 type SelectableRole = typeof Roles.TALENT | typeof Roles.PRODUCER;
@@ -42,6 +51,12 @@ export default function RoleScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [preSelectedFromSplash, setPreSelectedFromSplash] = useState(false);
   const toast = useToast();
+  const [formError, setFormError] = useState<string | null>(null);
+  const referral = useReferralField({
+    isTalent: selected === Roles.TALENT,
+    lang: i18n.language === 'en' ? 'en' : 'ar',
+    persistToDraft: false,
+  });
 
   useEffect(() => {
     void (async () => {
@@ -59,15 +74,25 @@ export default function RoleScreen() {
 
   const onContinue = async () => {
     if (!selected || submitting) return;
+    if (!referral.validateForSubmit()) return;
     setSubmitting(true);
+    setFormError(null);
     try {
       // Phase 3: accountType is derived from the role — this screen (like
       // the welcome cards) can only produce Adult talent or Agent/Client;
       // KID_TALENT stays unconfirmable until the Phase 10 guardian flow.
+      // A talent's referral code rides along; a producer's call is unchanged.
+      const referralCode = roleCallReferralCode({
+        role: selected,
+        fieldCode: referral.code,
+        pendingInvite: null,
+      });
       await setRoleApi({
         role: selected,
         accountType: selected === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
+        ...(referralCode ? { referralCode } : {}),
       });
+      if (selected === Roles.TALENT) await clearPendingInvite();
       // Critical: update local session so subsequent navigation through
       // app/index.tsx sees roleConfirmed=true. Without this, the user can
       // be bounced back to /role on the next route change, and probeProfile
@@ -81,6 +106,12 @@ export default function RoleScreen() {
       // onboarding form even when their profile already exists.
       router.replace('/');
     } catch (err) {
+      const failure = selected === Roles.TALENT ? referralFailureFromError(err) : null;
+      if (failure) {
+        const note = referral.applyFailure(failure);
+        if (note.tone === 'form' && 'key' in note) setFormError(t(note.key));
+        return;
+      }
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'role.errors.generic' }),
       );
@@ -138,6 +169,9 @@ export default function RoleScreen() {
               onPress={() => setSelected(Roles.PRODUCER)}
             />
           </Stack>
+
+          <ReferralCodeField field={referral} disabled={submitting} />
+          <FormMessage message={formError} />
         </ScrollView>
 
         <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
