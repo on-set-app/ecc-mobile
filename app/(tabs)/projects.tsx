@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +7,7 @@ import {
   Button,
   NotificationBell,
   ProjectStatusBadge,
+  ProjectTypeTile,
   ScreenShell,
   Segment,
   Stack,
@@ -19,6 +19,18 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
+import { listProjectApplications } from '@/src/lib/application-client';
+import { listProducerBookings } from '@/src/lib/booking-client';
+import {
+  applicantFaces,
+  pendingOfferCount,
+  producerTodayCounts,
+  TODAY_BOOKINGS_LIMIT,
+  TODAY_FACES,
+  type ApplicantFace,
+  type ProducerTodayCounts,
+} from '@/src/lib/producer-today';
+import { ProducerToday } from '@/src/screens/producer/ProducerToday';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import type { ProducerVerificationSummary } from '@/src/lib/producer-verification';
@@ -58,8 +70,14 @@ import { useSession } from '@/src/store/session';
 // Large title with the bar items trailing on the same row: the bell (this is
 // the producer's home tab) and a plain ink "+" for a new project. The old
 // floating amber "+ New" pill is gone (DESIGN.md: no floating primary on a
-// tab root). One segmented control, then one card per project: title, one
-// meta line, at most one status tag, and the counts as a sentence. Wrapping
+// tab root).
+//
+// Round 4 (design canvas "Producer Home B"): first the "Today" rows (new
+// applicants with faces, tapes to review, offers pending; counts at the row
+// end), then "Your projects": one segmented control and a row per project
+// whose thumbnail is the project-type tile (projects have no media). Each row
+// has a title, one meta line, at most one status tag, and the counts as a
+// sentence. Wrapping
 // a project up moved into the project's own "…" menu, so the cards carry no
 // per-card buttons. Talents who reach this route directly see a quiet "this
 // is for producers" view; the tab bar hides the tab from them.
@@ -80,7 +98,6 @@ const SHELF_STATUS: Partial<Record<ProjectSegment, ProjectStatus>> = {
   finished: 'CLOSED',
 };
 
-const THUMB_SIZE = 64;
 const ADD_GLYPH_SIZE = 22;
 
 function ProjectsTab() {
@@ -119,6 +136,11 @@ function ProjectsList() {
   const [refreshing, setRefreshing] = useState(false);
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
   const [stats, setStats] = useState<StatsIndex | null>(null);
+  // Today rows (round 4). Best-effort like the stats: a failed read leaves
+  // its row out, never the screen.
+  const [today, setToday] = useState<ProducerTodayCounts | null>(null);
+  const [offers, setOffers] = useState(0);
+  const [faces, setFaces] = useState<ApplicantFace[]>([]);
   // Q2.2 (P-17): whether the producer's own account is verified yet. Kept
   // separate from `load` — a failure to fetch it must not block the list,
   // and `null` (still loading / unknown) intentionally renders no banner
@@ -131,22 +153,48 @@ function ProjectsList() {
     (id: string) => router.push({ pathname: '/projects/[id]', params: { id } } as never),
     [router],
   );
+  const onOpenApplicants = useCallback(
+    (id: string | null) => {
+      if (!id) return;
+      router.push({ pathname: '/projects/[id]/applications', params: { id } } as never);
+    },
+    [router],
+  );
 
   const refresh = useCallback(async () => {
     try {
       // Counts are decoration on a list that must render without them. The
       // list is awaited; the stats settle alongside and a failure there
       // leaves the cards countless rather than taking the screen down.
-      const [projects, statRows, profile, verifications, summary] = await Promise.all([
+      const [projects, statRows, profile, verifications, summary, bookings] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
         getOwnProducerProfile().catch(() => null),
         listOwnVerifications().catch(() => null),
         // Null = a server without the summary (404): the set-1 rules below.
         loadProducerVerificationSummary().catch((): SummaryRead => SUMMARY_FAILED),
+        listProducerBookings({ folder: 'active', limit: TODAY_BOOKINGS_LIMIT }).catch(() => null),
       ]);
       setLoad({ status: 'ready', projects });
-      if (statRows) setStats(indexStats(statRows));
+      if (statRows) {
+        setStats(indexStats(statRows));
+        const counts = producerTodayCounts(statRows);
+        setToday(counts);
+        // Faces for the "New applicants" row: the newest applicants waiting
+        // in the busiest project's To review folder.
+        if (counts.newApplicantsProjectId) {
+          void listProjectApplications(counts.newApplicantsProjectId, {
+            folder: 'to_review',
+            sort: 'NEWEST',
+            limit: TODAY_FACES,
+          })
+            .then((result) => setFaces(applicantFaces(result.items)))
+            .catch(() => setFaces([]));
+        } else {
+          setFaces([]);
+        }
+      }
+      if (bookings) setOffers(pendingOfferCount(bookings.items));
       // The summary decides when the server has one (the same read as the
       // Me row and the go-live note); a failed read of it says nothing new,
       // so the banner on screen stays as it is.
@@ -267,10 +315,24 @@ function ProjectsList() {
       ) : null}
       {verification === 'pending' ? <VerifyPendingNote /> : null}
 
+      {today ? (
+        <ProducerToday
+          counts={today}
+          offers={offers}
+          faces={faces}
+          onOpenApplicants={() => onOpenApplicants(today.newApplicantsProjectId)}
+          onOpenTapes={() => onOpenApplicants(today.tapesProjectId)}
+          onOpenOffers={() => router.push('/(tabs)/bookings' as never)}
+        />
+      ) : null}
+
       {load.projects.length === 0 ? (
         <EmptyState onCreate={onCreate} />
       ) : (
-        <Stack gap={4}>
+        <Stack gap={3}>
+          <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
+            {t('projects.today.yourProjects')}
+          </Text>
           {/* Counts live on the segments so an empty shelf reads as "nothing
               here yet" rather than "the list failed to load". */}
           <Segment
@@ -307,8 +369,7 @@ function ProjectsList() {
   );
 }
 
-// One project, tapped as a whole. Cover thumbnail leading (faces and posters
-// lead), then title, one meta line, and the counts as a sentence. A status
+// One project, tapped as a whole. The project-type tile leading, then title, one meta line, and the counts as a sentence. A status
 // tag only where it tells the producer something the shelf does not.
 function ProjectCard({
   project,
@@ -362,37 +423,9 @@ function ProjectCard({
         backgroundColor: pressed ? theme.pressedFill : theme.surface,
       })}
     >
-      <View
-        style={{
-          width: THUMB_SIZE,
-          height: THUMB_SIZE,
-          borderRadius: radius.md,
-          overflow: 'hidden',
-          backgroundColor: theme.chip,
-        }}
-      >
-        {project.coverUrl ? (
-          <Image
-            source={{ uri: project.coverUrl }}
-            style={{ width: '100%', height: '100%' }}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            accessibilityIgnoresInvertColors
-          />
-        ) : (
-          // No cover: the title's monogram, so every card has a poster and
-          // none reads as a broken image.
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text variant="title3" tone="secondary" compact>
-              {monogram(project.title)}
-            </Text>
-          </View>
-        )}
-      </View>
+      {/* Projects have no photo or video: the type tile stands in for a
+          poster. The type is also written on the meta line. */}
+      <ProjectTypeTile type={project.type} size="lg" />
       <View style={{ flex: 1, gap: 2, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
           <Text variant="title3" numberOfLines={2} uiDirection style={{ flex: 1 }}>
@@ -421,16 +454,6 @@ function ProjectCard({
       </View>
     </Pressable>
   );
-}
-
-/** "Short Film" → "SF", "سوق الليل" → "سل": first letters of two words. */
-function monogram(title: string): string {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  return words
-    .slice(0, 2)
-    .map((w) => Array.from(w)[0] ?? '')
-    .join('')
-    .toLocaleUpperCase();
 }
 
 function EmptyState({ onCreate }: { onCreate: () => void }) {

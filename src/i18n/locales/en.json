@@ -1132,6 +1132,19 @@
       "home": "Back to projects",
       "viewProject": "View project"
     },
+    "today": {
+      "newApplicants": "New applicants",
+      "newApplicantsA11y_one": "{{count}} new applicant",
+      "newApplicantsA11y_other": "{{count}} new applicants",
+      "tapesToReview": "Tapes to review",
+      "tapesA11y_one": "{{count}} tape to review",
+      "tapesA11y_other": "{{count}} tapes to review",
+      "offersPending": "Offers pending",
+      "offersPendingSub": "Waiting on talent to answer",
+      "offersA11y_one": "{{count}} offer waiting on talent",
+      "offersA11y_other": "{{count}} offers waiting on talent",
+      "yourProjects": "Your projects"
+    },
     "types": {
       "FILM": "Film",
       "TV": "TV",
