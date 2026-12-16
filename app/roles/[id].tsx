@@ -71,6 +71,7 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { isolate } from '@/src/lib/bidi';
 import { noteApplicationSent } from '@/src/screens/notifications/use-notifications-off-tip';
 import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
+import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
 // Talent role detail — Sprint 4.
@@ -102,6 +103,7 @@ type Load =
 
 function RoleDetailScreen() {
   const { t, i18n } = useTranslation();
+  const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
@@ -556,13 +558,13 @@ function RoleDetailScreen() {
             opacity: pressed ? PRESSED_OPACITY : 1,
           })}
         >
-          <ProjectTypeTile type={project.type} size="md" />
+          <ProjectTypeTile type={describeType(project).tileType} size="md" />
           <View style={{ flex: 1 }}>
             <Text variant="subhead" weight="600" numberOfLines={2} uiDirection>
               {project.title}
             </Text>
             <Text variant="footnote" tone="secondary">
-              {t(`projects.types.${project.type}`, { defaultValue: project.type })}
+              {describeType(project).label}
             </Text>
           </View>
           <DisclosureChevron />

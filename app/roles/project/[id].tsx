@@ -32,6 +32,7 @@ import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { ProjectRoleList } from '@/src/screens/search/ProjectRoleList';
 import { formatShootDates } from '@/src/screens/schedule/day-date';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
+import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
 // Talent project page, round 4 (design canvas "Project page B, picked, no
@@ -69,6 +70,7 @@ type Load =
 
 function ProjectPageScreen() {
   const { t, i18n } = useTranslation();
+  const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
@@ -171,7 +173,8 @@ function ProjectPageScreen() {
 
   const { seed, roles, siblings } = load;
   const project = seed.project;
-  const typeText = t(`projects.types.${project.type}`, { defaultValue: project.type });
+  const typeDisplay = describeType(project);
+  const typeText = typeDisplay.label;
   const shootText = formatShootDates(project, lang, (count) =>
     t('roles.shootDaysCount', { count }),
   );
@@ -229,7 +232,7 @@ function ProjectPageScreen() {
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
-          <ProjectTypeTile type={project.type} size="xl" />
+          <ProjectTypeTile type={typeDisplay.tileType} size="xl" />
           <View style={{ flex: 1, gap: 2 }}>
             <Text variant="title1" accessibilityRole="header" uiDirection numberOfLines={3}>
               {project.title}

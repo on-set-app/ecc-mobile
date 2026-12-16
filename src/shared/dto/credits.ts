@@ -21,6 +21,8 @@ export const CreditView = z.object({
   projectId: z.string(),
   projectTitle: z.string(),
   projectType: z.enum(ProjectTypeValues),
+  /** Round 4 set 3 (§3.3). Absent on an older server. */
+  projectTypeKey: z.string().optional(),
   roleTitle: z.string(),
   producerId: z.string(),
   producerCompanyName: z.string(),
@@ -33,6 +35,8 @@ export const ProductionView = z.object({
   projectId: z.string(),
   projectTitle: z.string(),
   projectType: z.enum(ProjectTypeValues),
+  /** Round 4 set 3 (§3.3). Absent on an older server. */
+  projectTypeKey: z.string().optional(),
   city: z.string(),
   talentCount: z.number().int().nonnegative(),
   lastCompletedAt: z.string().datetime(),

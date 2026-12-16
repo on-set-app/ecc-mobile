@@ -58,6 +58,7 @@ import { VerifyBanner } from '@/src/screens/projects/VerifyBanner';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
+import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
 // Wizard step 4 — Review & submit (Sprint 3).
@@ -99,6 +100,7 @@ type Load =
 
 function ReviewScreen() {
   const { t, i18n } = useTranslation();
+  const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
@@ -355,9 +357,9 @@ function ReviewScreen() {
           <ListRow kind="fact" title={t('projects.new.titleLabel')} value={project.title} />
           <ListRow
             kind="fact"
-            leading={<ProjectTypeTile type={project.type} size="sm" />}
+            leading={<ProjectTypeTile type={describeType(project).tileType} size="sm" />}
             title={t('projects.new.typeLabel')}
-            value={t(`projects.types.${project.type}`)}
+            value={describeType(project).label}
           />
         </ListGroup>
         {project.description ? (

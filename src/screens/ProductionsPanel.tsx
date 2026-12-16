@@ -5,6 +5,7 @@ import { formatDayYear } from '@/src/lib/date-format';
 import { cityLabel } from '@/src/lib/location-labels';
 import { Section } from '@/src/screens/talent-profile/ProfileSections';
 import type { ProductionView } from '@/src/shared/dto/credits';
+import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
 // ProductionsPanel — producer's verified portfolio.
@@ -23,6 +24,7 @@ export interface ProductionsPanelProps {
 export function ProductionsPanel({ productions, total }: ProductionsPanelProps) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const describeType = useProjectTypeDisplay();
 
   if (productions.length === 0) {
     return (
@@ -44,9 +46,8 @@ export function ProductionsPanel({ productions, total }: ProductionsPanelProps) 
           key={production.projectId}
           title={production.projectTitle}
           subtitle={[
-            t(`projects.types.${production.projectType}`, {
-              defaultValue: production.projectType,
-            }),
+            describeType({ typeKey: production.projectTypeKey, type: production.projectType })
+              .label,
             t('profile.productions.talentCount', { count: production.talentCount }),
             cityLabel(production.city, lang),
             formatDayYear(production.lastCompletedAt, lang),

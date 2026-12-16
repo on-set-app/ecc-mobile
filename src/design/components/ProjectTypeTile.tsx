@@ -27,9 +27,15 @@ const ICON_STROKE_LARGE = 1.5;
 const LARGE_ICON_FROM = 30;
 
 export interface ProjectTypeTileProps {
-  /** The project's type (ProjectTypeValues). */
-  readonly type: string;
+  /**
+   * The old enum value whose colour and icon draw the tile
+   * (ProjectTypeValues). Round 4 set 3: for a listed type, its `legacyType`
+   * (useProjectTypeDisplay's `tileType`). Null or unknown: the neutral tile.
+   */
+  readonly type: string | null;
   readonly size?: ProjectTypeTileSize;
+  /** What a standalone tile speaks: the type's label from the list. */
+  readonly label?: string;
   /**
    * True (default) when the type is written next to the tile: the tile is
    * hidden from VoiceOver. False when the tile stands alone and must speak.
@@ -37,10 +43,15 @@ export interface ProjectTypeTileProps {
   readonly decorative?: boolean;
 }
 
-export function ProjectTypeTile({ type, size = 'md', decorative = true }: ProjectTypeTileProps) {
+export function ProjectTypeTile({
+  type,
+  size = 'md',
+  label,
+  decorative = true,
+}: ProjectTypeTileProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const group = projectTypeGroupOf(type);
+  const group = projectTypeGroupOf(type ?? '');
   const swatch = theme.projectType[group];
   const dims = PROJECT_TYPE_TILE_SIZES[size];
 
@@ -49,7 +60,12 @@ export function ProjectTypeTile({ type, size = 'md', decorative = true }: Projec
       accessible={!decorative}
       accessibilityRole={decorative ? undefined : 'image'}
       accessibilityLabel={
-        decorative ? undefined : t(`projects.types.${type}`, { defaultValue: type })
+        decorative
+          ? undefined
+          : (label ??
+            (type
+              ? t(`projects.types.${type}`, { defaultValue: type })
+              : t('projects.typePicker.unknownType')))
       }
       accessibilityElementsHidden={decorative}
       importantForAccessibility={decorative ? 'no-hide-descendants' : 'yes'}

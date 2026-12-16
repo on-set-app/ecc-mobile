@@ -104,6 +104,16 @@ describe('apiErrorCopy', () => {
     }
   });
 
+  it('maps the three project-type codes (round 4 set 3) to their own copy', () => {
+    for (const [code, key] of [
+      ['PROJECT_TYPE_INVALID', 'projects.typePicker.errors.invalid'],
+      ['PROJECT_TYPE_DUPLICATE', 'projects.typePicker.errors.duplicate'],
+      ['PROJECT_TYPE_STALE_ORDER', 'projects.typePicker.errors.staleOrder'],
+    ] as const) {
+      expect(apiErrorCopy(new ApiError(409, code, 'raw'), t, { lang: 'ar', fallbackKey: 'x' })).toBe(`t:${key}`);
+    }
+  });
+
   it('gives each producer-worded code its own key', () => {
     const keys = Object.values(PRODUCER_API_ERROR_CODE_COPY);
     expect(new Set(keys).size).toBe(keys.length);

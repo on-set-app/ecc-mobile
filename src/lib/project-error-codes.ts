@@ -47,6 +47,19 @@ export const PROJECT_ERROR_CODES = {
   DateInPast: 'PROJECT_DATE_IN_PAST',
   /** 400 — the cover key points at an upload that does not exist. */
   MediaUploadMissing: 'MEDIA_UPLOAD_MISSING',
+  /**
+   * Round 4 set 3 (§3.3), 400 — the `typeKey` sent on a create, or as a
+   * change on an update, is not in the list (`params.archived: false`) or
+   * was archived (`true`). `params: { typeKey, archived }`.
+   */
+  TypeInvalid: 'PROJECT_TYPE_INVALID',
+  /**
+   * §3.2, 409 — admin routes only (`params.existingTypeId`). The app never
+   * calls them; mapped in case one surfaces.
+   */
+  TypeDuplicate: 'PROJECT_TYPE_DUPLICATE',
+  /** §3.2, 409 — admin reorder with ids that are not the current set. Mapped likewise. */
+  TypeStaleOrder: 'PROJECT_TYPE_STALE_ORDER',
 } as const satisfies Record<string, string>;
 
 export type ProjectErrorCode =
