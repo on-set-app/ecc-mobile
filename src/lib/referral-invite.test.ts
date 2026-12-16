@@ -11,6 +11,21 @@ import {
 } from './referral-invite';
 import { INVITE_FRIENDS_ROUTE } from './referral-routes';
 
+// The app's tsconfig has no Node types; Jest runs this under Node, so the two
+// modules it reads files with are typed here, narrowly (as in notice-route.test).
+interface FsLike {
+  existsSync(path: string): boolean;
+  readFileSync(path: string, encoding: 'utf8'): string;
+}
+interface PathLike {
+  join(...parts: string[]): string;
+}
+declare const __dirname: string;
+declare function require(id: 'fs'): FsLike;
+declare function require(id: 'path'): PathLike;
+const { existsSync, readFileSync } = require('fs');
+const { join } = require('path');
+
 const OWN: OwnReferrals = {
   code: '7KQ4M2XA',
   displayCode: 'ONSET-7KQ4M2XA',
@@ -117,5 +132,25 @@ describe('invitee status words', () => {
 describe('routes', () => {
   it('keeps the Invite friends route stable (notifications point at it)', () => {
     expect(INVITE_FRIENDS_ROUTE).toBe('/invite-friends');
+  });
+});
+
+// There are no screen render tests in this app, so the source is the contract
+// (as in modal-routes.test): the link route keeps the code, and the field
+// reads it back to pre-fill itself.
+describe('invite link pre-fill wiring', () => {
+  const ROOT = join(__dirname, '..', '..');
+
+  it('answers /i/<code> with a route that keeps the code', () => {
+    const route = join(ROOT, 'app', 'i', '[code].tsx');
+    expect(existsSync(route)).toBe(true);
+    const source = readFileSync(route, 'utf8');
+    expect(source).toMatch(/\binviteLinkAction\b/);
+    expect(source).toMatch(/\bsetPendingInvite\b/);
+  });
+
+  it('pre-fills the Referral code field from the kept code', () => {
+    const source = readFileSync(join(ROOT, 'src', 'screens', 'auth', 'useReferralField.ts'), 'utf8');
+    expect(source).toMatch(/\bgetPendingInvite\b/);
   });
 });
