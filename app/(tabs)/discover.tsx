@@ -9,19 +9,17 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Image } from 'expo-image';
 import {
   ActivityIndicator,
   FlatList,
   type ListRenderItemInfo,
-  Pressable,
   RefreshControl,
   ScrollView,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
 import {
-  Avatar,
   Button,
   Chip,
   ScreenShell,
@@ -32,10 +30,10 @@ import {
 } from '@/src/design/components';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
-import { governorateLabel } from '@/src/lib/location-labels';
+import { searchRowReel, talentGridCardWidth, talentGridColumns } from '@/src/lib/talent-card';
 import { searchTalent } from '@/src/lib/talent-client';
 import { talentNameQuery } from '@/src/lib/talent-name-query';
 import { useDebouncedValue } from '@/src/lib/use-debounced-value';
@@ -45,14 +43,15 @@ import {
 } from '@/src/screens/TalentSearchFilterSheet';
 import type { TalentSearchRow } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
+import { TalentCard } from '@/src/screens/search/TalentCard';
 import { useSession } from '@/src/store/session';
-import { isolate } from '@/src/lib/bidi';
-import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 
 // =============================================================================
 // Talent — producer-side talent browse (Talent Search Sprint, Phase 3; the
 // route stays `discover`). ON-SET 2 (R-20): large title "Talent", one chip
 // row (Filters + the applied filters), then a two-column headshot grid.
+// Round 4 E2: the grid uses "Talent card — A" (src/screens/search/
+// TalentCard.tsx) and drops to one column at accessibility text sizes.
 // -----------------------------------------------------------------------------
 // Producer-only tab. Calls GET /v1/talents (PRODUCER-gated) which returns a
 // cursor-paginated list of compact TalentSearchRow shapes sorted by
@@ -79,10 +78,9 @@ const SEARCH_DEBOUNCE_MS = 300;
 const END_REACHED_THRESHOLD = 0.4;
 const INITIAL_NUM_TO_RENDER = 8;
 const WINDOW_SIZE = 7;
-/** Two headshots per row (R-20). */
-const GRID_COLUMNS = 2;
-/** Headshot frame, width : height (4:5 portrait). */
-const HEADSHOT_RATIO = 4 / 5;
+/** Side gutter and the gap between grid columns. */
+const GRID_GUTTER = space[4];
+const GRID_GAP = space[3];
 
 type Load =
   | { status: 'idle' }
@@ -96,6 +94,14 @@ export default function DiscoverScreen() {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const tabBar = useTabBarInset();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const columns = talentGridColumns(fontScale);
+  const cardWidth = talentGridCardWidth({
+    windowWidth,
+    columns,
+    gutter: GRID_GUTTER,
+    gap: GRID_GAP,
+  });
   const router = useRouter();
   const session = useSession();
   const toast = useToast();
@@ -243,7 +249,10 @@ export default function DiscoverScreen() {
     ({ item }: ListRenderItemInfo<TalentSearchRow>) => (
       <TalentCard
         row={item}
-        lang={lang}
+        reel={searchRowReel(item)}
+        filterCategory={filters.category}
+        width={cardWidth}
+        singleColumn={columns === 1}
         onPress={() =>
           router.push({
             pathname: '/profiles/talent/[id]',
@@ -252,7 +261,7 @@ export default function DiscoverScreen() {
         }
       />
     ),
-    [lang, router],
+    [router, filters.category, cardWidth, columns],
   );
 
   const filterCount = activeFilterCount(filters);
@@ -317,14 +326,22 @@ export default function DiscoverScreen() {
   return (
     <ScreenShell underTabBar>
       <FlatList
+        // numColumns cannot change on a mounted list; the key remounts it
+        // when the text size moves the grid between one and two columns.
+        // Tradeoff: the remount drops the scroll position (back to the top)
+        // and re-renders the loaded cards, but the data, cursor and filters
+        // live in this screen's state and stay. It happens only when the
+        // person crosses the accessibility text-size threshold, which is
+        // rare, so that beats keeping two lists mounted or a manual grid.
+        key={`talent-grid-${columns}`}
         data={load.items}
         keyExtractor={(item) => item.id}
         renderItem={renderTalentCard}
-        numColumns={GRID_COLUMNS}
-        columnWrapperStyle={{ gap: space[3] }}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? { gap: GRID_GAP } : undefined}
         scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
-          paddingHorizontal: space[4],
+          paddingHorizontal: GRID_GUTTER,
           paddingBottom: space[16] + tabBar.overlap,
         }}
         refreshControl={
@@ -576,102 +593,5 @@ function CenteredMessage({
         {children}
       </Stack>
     </View>
-  );
-}
-
-// =============================================================================
-// TalentCard — headshot first (4:5), name with the verified check, one meta
-// line, then activity. Faces lead; no box around the card.
-// =============================================================================
-
-function TalentCard({
-  row,
-  lang,
-  onPress,
-}: {
-  row: TalentSearchRow;
-  lang: 'en' | 'ar';
-  onPress: () => void;
-}) {
-  const { t } = useTranslation();
-  const theme = useTheme(lang);
-  const meta = [
-    row.ageBucket,
-    // The place in the UI language only (stored cities are often Arabic).
-    isolate(governorateLabel(row.governorate, lang)),
-    row.heightCm !== null ? t('profile.heightCm', { value: row.heightCm }) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  const activity = [
-    t(`discover.lastActive.${row.lastActiveBucket}`, {
-      defaultValue: row.lastActiveBucket,
-    }),
-    // Reputation, as a sentence — hidden until the first rating lands
-    // (avg is null at count 0).
-    row.ratingCount > 0 && row.ratingAvg !== null
-      ? t('discover.ratedBy', {
-          defaultValue: 'rated {{value}} by {{count}}',
-          value: row.ratingAvg.toFixed(1),
-          count: row.ratingCount,
-        })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={t('profile.openTalentProfile', {
-        defaultValue: 'View {{name}}',
-        name: isolate(row.displayName),
-      })}
-      style={({ pressed }) => ({ flex: 1 / GRID_COLUMNS, gap: space[2], opacity: pressed ? 0.85 : 1 })}
-    >
-      <View
-        style={{
-          aspectRatio: HEADSHOT_RATIO,
-          borderRadius: radius.md,
-          overflow: 'hidden',
-          backgroundColor: theme.chip,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {row.primaryPhotoUrl ? (
-          <Image
-            source={{ uri: row.primaryPhotoUrl }}
-            style={{ width: '100%', height: '100%' }}
-            contentFit="cover"
-            transition={150}
-            accessibilityLabel={t('discover.headshotA11y', {
-              defaultValue: 'Headshot of {{name}}',
-              name: row.displayName,
-            })}
-          />
-        ) : (
-          <Avatar name={row.displayName} size={72} />
-        )}
-      </View>
-      <View style={{ gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-          <Text variant="headline" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {row.displayName}
-          </Text>
-          {row.verified ? <VerifiedCheck size={15} /> : null}
-        </View>
-        {meta ? (
-          <Text variant="footnote" tone="secondary" numberOfLines={1}>
-            {meta}
-          </Text>
-        ) : null}
-        <Text variant="footnote" tone="tertiary" numberOfLines={1}>
-          {activity}
-        </Text>
-      </View>
-    </Pressable>
   );
 }

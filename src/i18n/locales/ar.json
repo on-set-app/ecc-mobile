@@ -2275,8 +2275,10 @@
   "discover": {
     "title": "المواهب",
     "orderNote": "اللي دخلوا مؤخرًا بيظهروا الأول",
-    "ratedBy": "تقييمه {{value}} من {{count}}",
-    "headshotA11y": "صورة وش {{name}}",
+    "card": {
+      "reel": "شوريل",
+      "reelWithDurationA11y": "شوريل، {{duration}}"
+    },
     "subtitle": "تصفّح المواهب على ON-SET.",
     "empty": {
       "noResults": "مفيش مواهب تناسب الفلاتر دي.",
