@@ -24,6 +24,7 @@ import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
+import { accountTypeLabel } from '@/src/lib/producer-account-types';
 import {
   getOwnProducerProfile,
   getProducerLifetimeStats,
@@ -65,6 +66,7 @@ import type {
 } from '@/src/shared/dto/producer';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
+import { useProducerAccountTypes } from '@/src/store/producer-account-types';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -391,6 +393,18 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
             {profile.website ? (
               <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
             ) : null}
+            {/* Round 4 set 3: the contact person — the producer's eyes only
+                (and ON-SET's), never on the public page. */}
+            {profile.contactName ? (
+              <ListRow
+                kind="fact"
+                title={t('profile.producer.contactPerson')}
+                value={[profile.contactName, profile.jobTitle]
+                  .filter((part): part is string => Boolean(part))
+                  .map(isolate)
+                  .join(' · ')}
+              />
+            ) : null}
           </ListGroup>
 
           <ProducerLifetimeTiles stats={stats} />
@@ -405,12 +419,15 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
 function CompanyHeader({ profile, lang }: { profile: ProducerOwnView; lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
+  const { taxonomy } = useProducerAccountTypes();
 
   const locationText = profile.city
     ? locationLabel(profile.city, profile.governorate, lang)
     : governorateLabel(profile.governorate, lang);
+  // Round 4 set 3: the account type when the list knows it, else the group.
+  const typeLabel = accountTypeLabel(taxonomy, profile.accountTypeKey, lang);
   const lead = [
-    t(`producerWizard.role.options.${profile.companyType}.title`),
+    typeLabel ?? t(`producerWizard.role.options.${profile.companyType}.title`),
     locationText,
     // Absent when the producer never said — "since —" reads worse than nothing.
     profile.foundedYear !== null ? t('profile.producer.foundedSince', { year: profile.foundedYear }) : null,

@@ -1,7 +1,14 @@
 import { z } from 'zod';
-import { ProducerCompanyTypeValues, ProducerEntityTypeValues } from '../enums';
+import {
+  ProducerAccountGroupValues,
+  ProducerCompanyTypeValues,
+  ProducerEntityTypeValues,
+  SocialPlatformValues,
+} from '../enums';
 import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
+import { SOCIAL_EDITABLE_PLATFORMS, SocialLink, SocialLinksInput } from './talent';
 import { EgyptGovernorates } from '../taxonomy/egypt';
+import { PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH } from '../taxonomy/producer-account-types';
 
 /**
  * ON-SET Phase 9 — company logo. Same key discipline as the project cover:
@@ -36,25 +43,85 @@ const FoundedYear = z
     message: 'foundedYear cannot be in the future',
   });
 
-export const CreateProducerProfileInput = z.object({
+// Round 4 set 3 (contract §5.1) limits.
+export const PRODUCER_CONTACT_NAME_MIN = 2;
+export const PRODUCER_CONTACT_NAME_MAX = 80;
+export const PRODUCER_JOB_TITLE_MIN = 2;
+export const PRODUCER_JOB_TITLE_MAX = 80;
+export const PRODUCER_ABOUT_MAX = 1000;
+
+/**
+ * The platforms a producer's links can carry on the wire; their site goes in
+ * `website`, not here. Saving keeps every one of these the server returned.
+ */
+export const PRODUCER_SOCIAL_PLATFORMS = SocialPlatformValues.filter((p) => p !== 'WEBSITE');
+
+/** The rows the producer editors offer (LINKEDIN only once LINKEDIN_EDITABLE). */
+export const PRODUCER_EDITABLE_SOCIAL_PLATFORMS = SOCIAL_EDITABLE_PLATFORMS.filter((p) => p !== 'WEBSITE');
+
+/** Talent's SocialLink rules, WEBSITE not allowed (contract §5.1). */
+export const ProducerSocialLinksInput = SocialLinksInput.superRefine((links, ctx) => {
+  links.forEach((link, index) => {
+    if (link.platform === 'WEBSITE') {
+      ctx.addIssue({
+        code: 'custom',
+        path: [index, 'platform'],
+        message: 'WEBSITE is not a producer social link; use website',
+      });
+    }
+  });
+});
+
+const ContactName = z.string().trim().min(PRODUCER_CONTACT_NAME_MIN).max(PRODUCER_CONTACT_NAME_MAX);
+const JobTitle = z.string().trim().min(PRODUCER_JOB_TITLE_MIN).max(PRODUCER_JOB_TITLE_MAX);
+const About = z.string().trim().max(PRODUCER_ABOUT_MAX);
+
+const ProducerProfileFields = z.object({
   companyName: z.string().trim().min(2).max(120),
-  companyType: z.enum(ProducerCompanyTypeValues),
-  // Round 4 set 2. Optional: the server derives it from `companyType` (the
-  // group) and answers 400 VALIDATION_FAILED when a sent value disagrees.
+  // Round 4 set 3: optional — exactly one of companyType | accountGroup is
+  // required on create. The new app sends accountGroup; companyType is what
+  // it sends to a server without the account-type list (§5.4).
+  companyType: z.enum(ProducerCompanyTypeValues).optional(),
+  // Round 4 set 2. Optional: the server derives it from the group and
+  // answers 400 VALIDATION_FAILED when a sent value disagrees.
   entityType: z.enum(ProducerEntityTypeValues).optional(),
   city: z.string().trim().min(1),
   // Q2.9: taxonomy key, localised client-side.
   governorate: z.enum(EgyptGovernorates),
   website: z.string().url().optional(),
   foundedYear: FoundedYear.optional(),
+  // --- Round 4 set 3 (contract §5.1) -----------------------------------
+  accountGroup: z.enum(ProducerAccountGroupValues).optional(),
+  /** A non-archived type in accountGroup; absent → the group's default. */
+  accountTypeKey: z.string().min(1).max(PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH).optional(),
+  /** Organisations only (400 VALIDATION_FAILED for an INDIVIDUAL). */
+  contactName: ContactName.optional(),
+  /** Organisations only. */
+  jobTitle: JobTitle.optional(),
+  about: About.optional(),
+  socialLinks: ProducerSocialLinksInput.optional(),
+});
+
+export const CreateProducerProfileInput = ProducerProfileFields.superRefine((input, ctx) => {
+  const sent = Number(input.companyType !== undefined) + Number(input.accountGroup !== undefined);
+  if (sent !== 1) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['accountGroup'],
+      message: 'exactly one of companyType or accountGroup is required',
+    });
+  }
 });
 export type CreateProducerProfileInput = z.infer<typeof CreateProducerProfileInput>;
 
-export const UpdateProducerProfileInput = CreateProducerProfileInput.partial().extend({
+export const UpdateProducerProfileInput = ProducerProfileFields.partial().extend({
   // Null clears each of these. `logoKey` is the key from the logo presign.
   website: z.string().url().nullable().optional(),
   foundedYear: FoundedYear.nullable().optional(),
   logoKey: z.string().trim().min(1).max(300).nullable().optional(),
+  contactName: ContactName.nullable().optional(),
+  jobTitle: JobTitle.nullable().optional(),
+  about: About.nullable().optional(),
 });
 export type UpdateProducerProfileInput = z.infer<typeof UpdateProducerProfileInput>;
 
@@ -82,6 +149,14 @@ export const ProducerPublicView = z.object({
   // Talent-reported, NOT platform-verified — copy must say so. Null below
   // the minimum sample; render "not enough data", never "0%".
   paidOnTimePct: z.number().int().min(0).max(100).nullable(),
+
+  // --- Round 4 set 3 (contract §5.1) -------------------------------------
+  // Optional: absent on a server from before them. Labels resolve from the
+  // cached account-type list; an unknown key hides the line.
+  accountGroup: z.enum(ProducerAccountGroupValues).optional(),
+  accountTypeKey: z.string().optional(),
+  about: z.string().nullable().optional(),
+  socialLinks: z.array(SocialLink).optional(),
 });
 export type ProducerPublicView = z.infer<typeof ProducerPublicView>;
 
@@ -99,6 +174,10 @@ export const ProducerOwnView = ProducerPublicView.extend({
   entityType: z.enum(ProducerEntityTypeValues).optional(),
   city: z.string(),
   memberSince: z.string().datetime(),
+  // Round 4 set 3: the contact person — the producer and admins only, never
+  // in the public view. Absent on an older server.
+  contactName: z.string().nullable().optional(),
+  jobTitle: z.string().nullable().optional(),
 });
 export type ProducerOwnView = z.infer<typeof ProducerOwnView>;
 

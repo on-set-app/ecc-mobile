@@ -26,17 +26,23 @@ const PICKER_QUALITY = 0.9;
 
 export interface ProducerLogoRowProps {
   logoUrl: string | null;
-  onChanged: (updated: ProducerOwnView) => void;
+  onChanged?: (updated: ProducerOwnView) => void;
+  /**
+   * Round 4 set 3 sign-up: there is no profile to upload to yet, so the
+   * picked image stays on the device (`uri`) and the wizard uploads it once
+   * the profile exists. Nothing is sent from here in this mode.
+   */
+  deferred?: { uri: string | null; onChange: (uri: string | null) => void };
 }
 
-export function ProducerLogoRow({ logoUrl, onChanged }: ProducerLogoRowProps) {
+export function ProducerLogoRow({ logoUrl, onChanged, deferred }: ProducerLogoRowProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
 
-  const shown = preview ?? logoUrl;
+  const shown = deferred ? deferred.uri : (preview ?? logoUrl);
 
   const pick = async () => {
     if (busy) return;
@@ -54,10 +60,15 @@ export function ProducerLogoRow({ logoUrl, onChanged }: ProducerLogoRowProps) {
     if (result.canceled || result.assets.length === 0) return;
 
     const uri = result.assets[0].uri;
+    if (deferred) {
+      deferred.onChange(uri);
+      return;
+    }
     setPreview(uri);
     setBusy(true);
     try {
-      onChanged(await uploadProducerLogo(uri));
+      const updated = await uploadProducerLogo(uri);
+      onChanged?.(updated);
     } catch (err) {
       // Drop the optimistic preview — leaving it up would say "saved".
       setPreview(null);
@@ -71,11 +82,15 @@ export function ProducerLogoRow({ logoUrl, onChanged }: ProducerLogoRowProps) {
 
   const remove = async () => {
     if (busy) return;
+    if (deferred) {
+      deferred.onChange(null);
+      return;
+    }
     setBusy(true);
     try {
       const updated = await updateProducerProfile({ logoKey: null });
       setPreview(null);
-      onChanged(updated);
+      onChanged?.(updated);
     } catch {
       toast.showError(t('profile.producer.logo.removeFailed'));
     } finally {

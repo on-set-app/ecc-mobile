@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
@@ -27,13 +28,15 @@ export type AccountTypeCardKind = 'talent' | 'producer';
 
 interface Props {
   kind: AccountTypeCardKind;
+  /** Replaces the kind's glyph (round 4 set 3: the producer group cards). */
+  glyph?: ReactNode;
   title: string;
   sub: string;
   selected: boolean;
   onPress: () => void;
 }
 
-export function AccountTypeCard({ kind, title, sub, selected, onPress }: Props) {
+export function AccountTypeCard({ kind, glyph, title, sub, selected, onPress }: Props) {
   const theme = useTheme();
   const selectMotion = useSelectIconTrigger(selected);
   return (
@@ -70,11 +73,11 @@ export function AccountTypeCard({ kind, title, sub, selected, onPress }: Props) 
           justifyContent: 'center',
         }}
       >
-        {kind === 'talent' ? (
+        {glyph ?? (kind === 'talent' ? (
           <PersonGlyph color={theme.text.primary} />
         ) : (
           <FilmGlyph color={theme.text.primary} />
-        )}
+        ))}
       </AnimatedIcon>
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="headline">{title}</Text>
@@ -115,7 +118,7 @@ export function CheckGlyph({ color, size = 12 }: { color: string; size?: number 
   );
 }
 
-function PersonGlyph({ color }: { color: string }) {
+export function PersonGlyph({ color }: { color: string }) {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
       <Circle cx={12} cy={8} r={4} stroke={color} strokeWidth={1.8} />
@@ -129,7 +132,7 @@ function PersonGlyph({ color }: { color: string }) {
   );
 }
 
-function FilmGlyph({ color }: { color: string }) {
+export function FilmGlyph({ color }: { color: string }) {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
       <Rect x={3.5} y={4} width={17} height={16} rx={2.5} stroke={color} strokeWidth={1.8} />

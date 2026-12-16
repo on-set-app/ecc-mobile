@@ -9,10 +9,12 @@ import {
   DiscoverSortValues,
   GenderValues,
   PayStatusValues,
+  ProducerAccountGroupValues,
   ProjectTypeValues,
   TalentCategoryValues,
   ShootModeValues,
 } from '../enums';
+import { SocialLink } from './talent';
 
 import { ConflictInfo } from './availability';
 import { TalentCategoryField } from './category';
@@ -82,6 +84,11 @@ export const DiscoverRoleProducer = z.object({
   id: z.string(),
   companyName: z.string(),
   verified: z.boolean(),
+  // Round 4 set 3 (contract §5.1): optional, absent on an older server.
+  accountGroup: z.enum(ProducerAccountGroupValues).optional(),
+  accountTypeKey: z.string().optional(),
+  about: z.string().nullable().optional(),
+  socialLinks: z.array(SocialLink).optional(),
 });
 export type DiscoverRoleProducer = z.infer<typeof DiscoverRoleProducer>;
 
