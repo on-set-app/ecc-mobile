@@ -101,3 +101,75 @@ export function quickActionKeys(ctx: QuickActionContext): readonly QuickActionKe
   if (ctx.canSendOffer) keys.push('sendOffer');
   return keys;
 }
+
+// -----------------------------------------------------------------------------
+// The reply strip (round 4, E5)
+// -----------------------------------------------------------------------------
+
+export interface QuickReplyStripInput {
+  /** What `quickReplyKeys` offers right now (empty once the viewer has spoken). */
+  readonly keys: readonly QuickReplyKey[];
+  /** The composer's current text. */
+  readonly draft: string;
+  /** The full line a chip puts in the composer, in the current language. */
+  readonly textFor: (key: QuickReplyKey) => string;
+}
+
+export interface QuickReplyStripState {
+  readonly visible: boolean;
+  /** The chip whose line is sitting untouched in the composer, if any. */
+  readonly selectedKey: QuickReplyKey | null;
+}
+
+/**
+ * The strip stays up while the keyboard is open (that is exactly when a
+ * suggestion helps) and folds away once the person starts writing their own
+ * words. A line they just picked and have not edited is not "their own
+ * words" yet, so the strip stays and shows which chip it came from — they
+ * can still swap it for another. Any edit, or their first sent message,
+ * retires it.
+ */
+export function quickReplyStripState({
+  keys,
+  draft,
+  textFor,
+}: QuickReplyStripInput): QuickReplyStripState {
+  if (keys.length === 0) return { visible: false, selectedKey: null };
+  if (draft.trim().length === 0) return { visible: true, selectedKey: null };
+  const picked = keys.find((key) => textFor(key) === draft) ?? null;
+  return { visible: picked !== null, selectedKey: picked };
+}
+
+/**
+ * Where the caret goes after a chip fills the composer: at the end, so the
+ * person can keep typing straight after the canned line. Offsets are UTF-16
+ * code units, which is what TextInput selections count.
+ */
+export function caretAtEnd(text: string): { start: number; end: number } {
+  return { start: text.length, end: text.length };
+}
+
+// -----------------------------------------------------------------------------
+// Is a tape request outstanding?
+// -----------------------------------------------------------------------------
+
+/** System-event prefix every tape-request narration carries. */
+export const TAPE_REQUEST_EVENT_PREFIX = 'tape_request.';
+/** The narration of the ask itself; submitted / declined / cancelled close it. */
+export const TAPE_REQUEST_CREATED_EVENT = 'tape_request.created';
+
+/**
+ * True when the NEWEST tape-request narration in the thread is the ask
+ * itself. `newestFirst` is the thread's messages in display order (newest
+ * first, as the inverted chat list holds them). Reading the oldest event
+ * instead would keep "Ask for a self-tape" hidden for good once a thread
+ * had ever had one request.
+ */
+export function hasOpenTapeRequest(
+  newestFirst: readonly { readonly systemEventType?: string | null }[],
+): boolean {
+  const latest = newestFirst.find((m) =>
+    m.systemEventType?.startsWith(TAPE_REQUEST_EVENT_PREFIX),
+  );
+  return latest?.systemEventType === TAPE_REQUEST_CREATED_EVENT;
+}
