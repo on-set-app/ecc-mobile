@@ -19,6 +19,7 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
@@ -140,6 +141,7 @@ function TitleRow({ title, onEdit }: { title: string; onEdit: () => void }) {
 function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
+  const tabBar = useTabBarInset();
   const router = useRouter();
   const [load, setLoad] = useState<TalentLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -213,6 +215,9 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
     <TalentProfileView
       profile={profile}
       mode="owner"
+      // Room for the floating tab bar (iOS); 0 elsewhere.
+      bottomInset={tabBar.overlap}
+      scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       titleRow={<TitleRow title={t('profile.header.title')} onEdit={onEdit} />}
       // The server-driven completeness row routes to the complete-profile hub.
       onCompleteProfile={() => router.push('/profile-complete' as never)}
@@ -250,6 +255,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
 function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
+  const tabBar = useTabBarInset();
   const router = useRouter();
   const [load, setLoad] = useState<ProducerLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -330,10 +336,11 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView
+          scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
           contentContainerStyle={{
             paddingHorizontal: space[4],
             paddingTop: space[2],
-            paddingBottom: space[16],
+            paddingBottom: space[16] + tabBar.overlap,
             gap: space[8],
           }}
           refreshControl={
@@ -457,8 +464,10 @@ function TabStateShell({
   children: React.ReactNode;
 }) {
   const theme = useTheme();
+  // Loading and error states do not scroll: keep them above the tab bar.
+  const { overlap } = useTabBarInset();
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={{ flex: 1, backgroundColor: theme.bg, paddingBottom: overlap }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
           <TitleRow title={title} onEdit={onEdit} />

@@ -24,6 +24,7 @@ import { Button, Chip, Stack, Text, useToast } from '@/src/design/components';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withTalentRoute } from '@/src/lib/route-guard';
@@ -91,6 +92,7 @@ function SearchScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  const tabBar = useTabBarInset();
   const router = useRouter();
   const toast = useToast();
 
@@ -531,16 +533,17 @@ function SearchScreen() {
     filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH;
 
   return (
-    <ScreenShell>
+    <ScreenShell underTabBar>
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
         renderItem={renderRow}
         keyboardShouldPersistTaps="handled"
+        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
-          paddingBottom: space[16],
+          paddingBottom: space[16] + tabBar.overlap,
         }}
         refreshControl={
           <RefreshControl
@@ -636,11 +639,22 @@ function SearchScreen() {
   );
 }
 
-// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area.
-function ScreenShell({ children }: { children?: ReactNode }) {
+// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area. Stays
+// above a floating tab bar (iOS) unless `underTabBar`: the results list runs
+// beneath the bar and insets its own content.
+function ScreenShell({
+  children,
+  underTabBar = false,
+}: {
+  children?: ReactNode;
+  underTabBar?: boolean;
+}) {
   const theme = useTheme();
+  const { overlap } = useTabBarInset();
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View
+      style={{ flex: 1, backgroundColor: theme.bg, paddingBottom: underTabBar ? 0 : overlap }}
+    >
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         {children}
       </SafeAreaView>

@@ -22,6 +22,7 @@ import {
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listThreads } from '@/src/lib/messaging-client';
 import type { ThreadView } from '@/src/shared/dto/messaging';
@@ -103,6 +104,7 @@ export default function MessagesTab() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  const tabBar = useTabBarInset();
   const router = useRouter();
   // The inbox is shared by both roles, so the empty state has to know who is
   // looking — the talent copy ("when a producer shortlists you…") is wrong
@@ -328,15 +330,16 @@ export default function MessagesTab() {
   const lastIndex = load.items.length - 1;
 
   return (
-    <ScreenShell>
+    <ScreenShell underTabBar>
       {header}
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
         renderItem={(info) => renderThreadRow(info, lastIndex)}
+        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingBottom: space[16],
+          paddingBottom: space[16] + tabBar.overlap,
           flexGrow: 1,
         }}
         refreshControl={
