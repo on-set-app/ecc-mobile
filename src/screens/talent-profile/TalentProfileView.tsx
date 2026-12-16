@@ -50,8 +50,10 @@ export interface TalentProfileViewProps {
   readonly onCompleteProfile?: () => void;
   /** The "3 of 4 checks done" line opens the Trust checks sheet (P-12). */
   readonly onTrustPress?: () => void;
-  /** Extra bottom padding for a bottom action bar the caller renders. */
+  /** Extra bottom padding for a bottom bar the caller renders or sits under. */
   readonly bottomInset?: number;
+  /** Keeps the scroll indicator clear of a bar that floats over the scroll. */
+  readonly scrollIndicatorInsets?: { bottom: number };
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
 }
@@ -66,6 +68,7 @@ export function TalentProfileView({
   onCompleteProfile,
   onTrustPress,
   bottomInset = 0,
+  scrollIndicatorInsets,
   refreshing,
   onRefresh,
 }: TalentProfileViewProps) {
@@ -95,6 +98,7 @@ export function TalentProfileView({
       // Pushed screens sit under the native header; the tab root wraps this
       // in a top safe area instead.
       contentInsetAdjustmentBehavior={isOwner ? undefined : 'automatic'}
+      scrollIndicatorInsets={scrollIndicatorInsets}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
       }

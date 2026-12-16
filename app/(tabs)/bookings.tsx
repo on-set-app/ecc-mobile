@@ -22,6 +22,7 @@ import {
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { bookingDates } from '@/src/screens/booking/booking-facts';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listProducerBookings } from '@/src/lib/booking-client';
@@ -74,7 +75,7 @@ export default function BookingsTab() {
   }
 
   return (
-    <ScreenShell>
+    <ScreenShell underTabBar>
       <ProducerBookingsList />
     </ScreenShell>
   );
@@ -87,6 +88,7 @@ function ProducerBookingsList() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  const tabBar = useTabBarInset();
   const router = useRouter();
 
   const [folder, setFolder] = useState<BookingFolder>('active');
@@ -128,10 +130,11 @@ function ProducerBookingsList() {
 
   return (
     <ScrollView
+      scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       contentContainerStyle={{
         paddingHorizontal: space[4],
         paddingTop: space[4],
-        paddingBottom: space[16],
+        paddingBottom: space[16] + tabBar.overlap,
         flexGrow: 1,
       }}
       refreshControl={

@@ -1,13 +1,15 @@
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text as RNText } from 'react-native';
+import { Platform, StyleSheet, Text as RNText } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import { TabBarBackground, useTabBarBackgroundKind } from '@/components/ui/tab-bar-background';
+import { TabBarIcon } from '@/components/ui/tab-bar-icon';
 import { useTheme } from '@/src/design/theme';
 import { fontFamilyFor, typography } from '@/src/design/tokens';
 import { useRouteGuard } from '@/src/lib/route-guard';
+import { tabBarFloats, tabBarHasHairline } from '@/src/lib/tab-bar-layout';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -25,8 +27,14 @@ const TAB_BAR_VERTICAL_PADDING = 4;
 //   Producer: Projects · Talent · Bookings · Messages · Account
 //
 // Ink does the selecting: the active tab is ink (label + filled symbol), the
-// rest secondary. No amber in the bar; amber is reserved for the one primary
-// action on the screen.
+// rest secondary (label + outline symbol). No amber in the bar; amber is
+// reserved for the one primary action on the screen. Selecting a tab plays
+// one short effect on its symbol (docs/design/motion-guideline.md).
+//
+// Background (src/lib/tab-bar-layout.ts): Liquid Glass on iOS 26+, system
+// blur on older iOS, the opaque canvas on Android and under Reduce
+// Transparency. On iOS the bar floats over the screens so content scrolls
+// beneath it; every tab screen leaves room with useTabBarInset().
 //
 // Every route stays REGISTERED. A tab that is not in a role's bar is hidden
 // with tabBarItemStyle.display, never unmounted, so every stored
@@ -50,6 +58,8 @@ export default function TabLayout() {
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
   const locale = i18n.language === 'en' ? 'en' : 'ar';
+  const backgroundKind = useTabBarBackgroundKind();
+  const floats = tabBarFloats(Platform.OS);
 
   if (access.kind !== 'allow') return null;
 
@@ -85,12 +95,17 @@ export default function TabLayout() {
             {children}
           </RNText>
         ),
-        // Opaque canvas bar with the system hairline. Height is explicit so
-        // a 24 pt symbol plus a 12/16 label fit; the safe-area inset is added
-        // back because an explicit height replaces the navigator's own.
+        // iOS: glass / blur / canvas behind a floating bar. Android keeps the
+        // opaque canvas bar in the layout flow (no background element).
+        tabBarBackground: floats ? () => <TabBarBackground kind={backgroundKind} /> : undefined,
+        // Height is explicit so a 24 pt symbol plus a 12/16 label fit; the
+        // safe-area inset is added back because an explicit height replaces
+        // the navigator's own.
         tabBarStyle: {
-          backgroundColor: theme.bg,
-          borderTopWidth: StyleSheet.hairlineWidth,
+          ...(floats
+            ? { position: 'absolute' as const, backgroundColor: 'transparent' }
+            : { backgroundColor: theme.bg }),
+          borderTopWidth: tabBarHasHairline(backgroundKind) ? StyleSheet.hairlineWidth : 0,
           borderTopColor: theme.border,
           height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
           paddingTop: TAB_BAR_VERTICAL_PADDING,
@@ -106,7 +121,7 @@ export default function TabLayout() {
           tabBarAccessibilityLabel: t('tabs.today'),
           tabBarItemStyle: talentOnly,
           tabBarIcon: ({ color, focused }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name={focused ? 'house.fill' : 'house'} color={color} />
+            <TabBarIcon route="hub" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />
@@ -116,7 +131,9 @@ export default function TabLayout() {
           title: t('tabs.projects'),
           tabBarAccessibilityLabel: t('tabs.projects'),
           tabBarItemStyle: producerOnly,
-          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="film.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="projects" focused={focused} color={color} size={TAB_ICON_SIZE} />
+          ),
         }}
       />
       {/* Talent "Roles". The ROUTE stays `explore`: stored notification
@@ -127,8 +144,8 @@ export default function TabLayout() {
           title: t('tabs.roles'),
           tabBarAccessibilityLabel: t('tabs.roles'),
           tabBarItemStyle: talentOnly,
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name="magnifyingglass" color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="explore" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />
@@ -139,8 +156,8 @@ export default function TabLayout() {
           title: t('tabs.talent'),
           tabBarAccessibilityLabel: t('tabs.talent'),
           tabBarItemStyle: producerOnly,
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name="magnifyingglass" color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="discover" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />
@@ -150,7 +167,9 @@ export default function TabLayout() {
           title: t('tabs.applicationsTab'),
           tabBarAccessibilityLabel: t('tabs.applicationsTab'),
           tabBarItemStyle: talentOnly,
-          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="folder.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="applications" focused={focused} color={color} size={TAB_ICON_SIZE} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -159,7 +178,9 @@ export default function TabLayout() {
           title: t('tabs.bookingsTab'),
           tabBarAccessibilityLabel: t('tabs.bookingsTab'),
           tabBarItemStyle: producerOnly,
-          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="calendar" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="bookings" focused={focused} color={color} size={TAB_ICON_SIZE} />
+          ),
         }}
       />
       {/* Tapes: a segment of Applications in ON-SET 2. Registered, never
@@ -170,7 +191,9 @@ export default function TabLayout() {
           title: t('tabs.tapes'),
           tabBarAccessibilityLabel: t('tabs.tapes'),
           tabBarItemStyle: never,
-          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="video.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="tapes" focused={focused} color={color} size={TAB_ICON_SIZE} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -178,8 +201,8 @@ export default function TabLayout() {
         options={{
           title: t('tabs.messagesTab'),
           tabBarAccessibilityLabel: t('tabs.messagesTab'),
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name="bubble.left.fill" color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="messages" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />
@@ -190,8 +213,8 @@ export default function TabLayout() {
         options={{
           title: isProducer ? t('tabs.account') : t('tabs.profileTab'),
           tabBarAccessibilityLabel: isProducer ? t('tabs.account') : t('tabs.profileTab'),
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name="person.crop.circle.fill" color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="me" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />

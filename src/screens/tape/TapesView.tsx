@@ -14,6 +14,7 @@ import {
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listMyTapeRequests } from '@/src/lib/tape-client';
 import { formatDayYear } from '@/src/lib/date-format';
@@ -60,6 +61,7 @@ export function TapesView({ header }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? ('en' as const) : ('ar' as const);
   const theme = useTheme(lang);
+  const tabBar = useTabBarInset();
   const router = useRouter();
 
   const [requests, setRequests] = useState<TapeRequestView[]>([]);
@@ -172,10 +174,11 @@ export function TapesView({ header }: Props) {
 
   return (
     <ScrollView
+      scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       contentContainerStyle={{
         paddingHorizontal: space[4],
         paddingTop: space[4],
-        paddingBottom: space[16],
+        paddingBottom: space[16] + tabBar.overlap,
         gap: space[6],
       }}
       refreshControl={

@@ -27,6 +27,7 @@ import { applicationStatusTone } from '@/src/design/status-tones';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
@@ -111,6 +112,7 @@ export default function MyApplicationsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  const tabBar = useTabBarInset();
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
@@ -322,7 +324,7 @@ export default function MyApplicationsScreen() {
 
   if (section === APPLICATIONS_SEGMENTS.TAPES) {
     return (
-      <ScreenShell>
+      <ScreenShell underTabBar>
         <TapesView header={header} />
       </ScreenShell>
     );
@@ -336,7 +338,7 @@ export default function MyApplicationsScreen() {
       : groupApplications(load.status === 'ready' ? load.items : [], t);
 
   return (
-    <ScreenShell>
+    <ScreenShell underTabBar>
       <SectionList<TalentRow, RowSection>
         sections={sections}
         extraData={section}
@@ -349,10 +351,11 @@ export default function MyApplicationsScreen() {
         ItemSeparatorComponent={
           section === APPLICATIONS_SEGMENTS.INVITATIONS ? CardGap : undefined
         }
+        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[4],
-          paddingBottom: space[16],
+          paddingBottom: space[16] + tabBar.overlap,
           flexGrow: 1,
         }}
         refreshControl={

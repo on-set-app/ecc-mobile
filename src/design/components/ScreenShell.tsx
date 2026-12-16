@@ -2,6 +2,7 @@ import { View, type ViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme';
+import { useTabBarInset } from '../use-tab-bar-inset';
 
 // =============================================================================
 // ScreenShell — the flat ON-SET screen canvas: theme.bg + safe area.
@@ -13,14 +14,41 @@ import { useTheme } from '../theme';
 // `react-native-safe-area-context`'s SafeAreaView is the cross-platform
 // canonical — RN's built-in is iOS-only (a no-op on Android), which is what
 // let the chat header overlap the Android status bar.
+//
+// Tab bar (iOS): the bar floats over the tab screens. By default the shell
+// keeps its children ABOVE the bar, exactly where they sat when the bar was
+// part of the layout — right for spinners, empty and error states. A screen
+// whose child is a scroll view passes `underTabBar` and insets the scroll
+// content itself (useTabBarInset), so rows pass beneath the glass. Where the
+// bar does not float (Android, web) both modes are the layout they always were.
 // =============================================================================
 
-export function ScreenShell({ style, children, ...rest }: ViewProps) {
+// Bottom is left out where the bar floats: the shell reaches the screen's
+// bottom edge there, and the bar's own height already includes that inset.
+const EDGES_ABOVE_FLOATING_BAR = ['top', 'left', 'right'] as const;
+
+export interface ScreenShellProps extends ViewProps {
+  /** Let the children run beneath a floating tab bar; they own the inset. */
+  underTabBar?: boolean;
+}
+
+export function ScreenShell({ style, children, underTabBar = false, ...rest }: ScreenShellProps) {
   const theme = useTheme();
+  const { overlap } = useTabBarInset();
+  const floatingBar = overlap > 0;
 
   return (
-    <View style={[{ flex: 1, backgroundColor: theme.bg }, style]} {...rest}>
-      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+    <View
+      style={[
+        { flex: 1, backgroundColor: theme.bg },
+        floatingBar && !underTabBar ? { paddingBottom: overlap } : null,
+        style,
+      ]}
+      {...rest}
+    >
+      <SafeAreaView style={{ flex: 1 }} edges={floatingBar ? EDGES_ABOVE_FLOATING_BAR : undefined}>
+        {children}
+      </SafeAreaView>
     </View>
   );
 }

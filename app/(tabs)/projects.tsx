@@ -17,6 +17,7 @@ import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
@@ -103,7 +104,7 @@ function ProjectsTab() {
   if (!isProducer) return <NotProducerView />;
 
   return (
-    <ScreenShell>
+    <ScreenShell underTabBar>
       <ProjectsList />
     </ScreenShell>
   );
@@ -112,6 +113,7 @@ function ProjectsTab() {
 function ProjectsList() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const tabBar = useTabBarInset();
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -197,16 +199,33 @@ function ProjectsList() {
     </View>
   );
 
+  // The shell lets this list run under the floating tab bar, so the two
+  // states that do not scroll keep themselves above it.
   if (load.status === 'loading') {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingBottom: tabBar.overlap,
+        }}
+      >
         <ActivityIndicator color={theme.text.secondary} />
       </View>
     );
   }
   if (load.status === 'error') {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: space[6],
+          paddingBottom: tabBar.overlap,
+        }}
+      >
         <Stack gap={3} style={{ alignItems: 'center' }}>
           <Text variant="title3" align="center">
             {t('projects.errors.title')}
@@ -222,10 +241,11 @@ function ProjectsList() {
 
   return (
     <ScrollView
+      scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       contentContainerStyle={{
         paddingHorizontal: space[4],
         paddingTop: space[2],
-        paddingBottom: space[16],
+        paddingBottom: space[16] + tabBar.overlap,
         gap: space[6],
       }}
       refreshControl={

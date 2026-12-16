@@ -16,6 +16,7 @@ import {
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { formatSpan } from '@/src/screens/schedule/day-date';
@@ -63,6 +64,7 @@ function HubScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const theme = useTheme();
+  const tabBar = useTabBarInset();
   const router = useRouter();
   const session = useSession();
   const userId = session.status === 'signed-in' ? session.pair.user.id : null;
@@ -199,10 +201,11 @@ function HubScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView
+          scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
           contentContainerStyle={{
             paddingHorizontal: space[4],
             paddingTop: space[2],
-            paddingBottom: space[16],
+            paddingBottom: space[16] + tabBar.overlap,
             gap: space[6],
           }}
           refreshControl={

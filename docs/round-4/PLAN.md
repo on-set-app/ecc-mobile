@@ -404,3 +404,11 @@ round 3 still isn't on TestFlight. Options:
   producer's only landing surface). Built on `r4s3/auth`, independently reviewed (nothing serious; four
   small fixes applied), merged into the session branch. Checks: typecheck clean; lint 0 errors / 215
   warnings; 133 suites / 1988 tests. Not run: any device or simulator, any real backend.
+- 2026-12-16 — **PR 3 built** on `claude/on-set-prod-r4-s3-glass` (owner picked the recommended option):
+  tab bar background is Liquid Glass on iOS 26, blur on older iOS, solid on Android and under Reduce
+  Transparency (`expo-glass-effect` ~58.0.6, a native dependency); on iOS the bar floats and every tab
+  screen is inset through one hook. Tab icons swap outline → filled and play one effect per selection
+  (SF Symbol bounce on iOS, a short spring on Android, nothing under Reduce Motion);
+  `docs/design/motion-guideline.md` added. Independent review: one real bug (the icon replayed on
+  return from a pushed screen) and two small ones, all fixed. Not run: any device or simulator — glass
+  appearance, legibility, insets and the bounce need the TestFlight pass.

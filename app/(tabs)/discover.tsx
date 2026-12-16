@@ -33,6 +33,7 @@ import {
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { governorateLabel } from '@/src/lib/location-labels';
 import { searchTalent } from '@/src/lib/talent-client';
@@ -94,6 +95,7 @@ export default function DiscoverScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  const tabBar = useTabBarInset();
   const router = useRouter();
   const session = useSession();
   const toast = useToast();
@@ -313,16 +315,17 @@ export default function DiscoverScreen() {
   }
 
   return (
-    <ScreenShell>
+    <ScreenShell underTabBar>
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
         renderItem={renderTalentCard}
         numColumns={GRID_COLUMNS}
         columnWrapperStyle={{ gap: space[3] }}
+        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingBottom: space[16],
+          paddingBottom: space[16] + tabBar.overlap,
         }}
         refreshControl={
           <RefreshControl
