@@ -16,6 +16,11 @@ Error envelope and conventions are as in `SET1-CONTRACT.md` (`code` + `params`).
 is 400, as today. Everything is additive: set-2 builds (TestFlight 17.1) keep working against a
 set-3 server.
 
+**Status (2026-12-16): agreed.** The backend adopted this draft (2f892c3) as the contract and
+accepted every name as written. The "Agreed changes" section at the end records what changed after
+that: the owner's seven block reasons, the backend's Arabic level values and default types, and the
+points it confirmed or corrected. Where it disagrees with a part, the "Agreed changes" section wins.
+
 Five parts, each its own PR or all together; the backend decides:
 1. **B1** talent types → 9.
 2. **B2** skills → 12 groups.
@@ -359,8 +364,8 @@ ProducerAccountTypeTaxonomyView = {
 `POST /v1/talents/me/block`, talent only. Today the body is `{ producerId }` and there is no
 response body.
 ```ts
-BlockReasonValues = ['HARASSMENT','INAPPROPRIATE_REQUEST','SCAM_OR_FAKE','OFF_PLATFORM_CONTACT',
-  'NOT_INTERESTED','OTHER'] as const;          // backend names it; mobile follows; list is the owner's call
+BlockReasonValues = ['UNPROFESSIONAL','HARASSMENT','SCAM','PAYMENT','UNSAFE',
+  'NOT_INTERESTED','OTHER'] as const;          // owner's list (2026-12-16), in display order
 
 BlockProducerInput = z.object({
   producerId: z.string(),                      // producer PROFILE id (unchanged)
@@ -391,7 +396,8 @@ It runs whether or not a reason was sent, and set-2 builds get it too. On commit
   touched (see open questions); the confirmation sheet tells the talent they stay.
 - **Invitations.** `PENDING` invitations from that producer → `DECLINED`.
 - **Threads.** Every thread between the two → `CLOSED` / `ARCHIVED`. Posting then answers the
-  existing `THREAD_BLOCKED`. Unblocking does not reopen anything.
+  existing `THREAD_BLOCKED`. Unblocking reopens the threads this block closed (backend
+  behaviour, confirmed). Nothing else is restored.
 - **Notices.** No per-item notices (`APPLICATION_WITHDRAWN`, `BOOKING_DECLINED`, tape or invite
   notices) and no thread system messages that mention a block.
 - **Repeat block.** Blocking an already-blocked producer: `200`, the cascade re-runs (counts are
@@ -408,10 +414,11 @@ It runs whether or not a reason was sent, and set-2 builds get it too. On commit
     | Block reason | Report reason |
     |---|---|
     | `HARASSMENT` | `HARASSMENT` |
-    | `INAPPROPRIATE_REQUEST` | `INAPPROPRIATE_CONTENT` |
-    | `SCAM_OR_FAKE` | `FAKE_PROFILE` |
-    | `OFF_PLATFORM_CONTACT` | `OFF_PLATFORM_CONTACT` |
-    | `NOT_INTERESTED`, `OTHER`, none | `OTHER` |
+    | `SCAM` | `FAKE_PROFILE` |
+    | `UNPROFESSIONAL`, `PAYMENT`, `UNSAFE`, `NOT_INTERESTED`, `OTHER`, none | `OTHER` |
+
+    The block reason itself stays on the block row, so moderation still sees `UNSAFE` or
+    `PAYMENT` even when the report reason is `OTHER`.
 
   - If the report deduplication finds an open report from this talent on this producer, the
     backend returns that report's id instead of failing the block.
@@ -496,9 +503,9 @@ The **group decides everything**; the type never changes `entityType`.
   `400 VALIDATION_FAILED` (the set-2 behaviour for `entityType`, extended).
 - Set-2 build sends only `companyType` → the server derives `accountGroup`. On a group change it
   resets `accountTypeKey` to the new group's default when the current type isn't in that group.
-- A group change that flips `entityType` is refused, as set 2 does today: the app locks it in Edit
-  profile. The backend states the code it already returns; if it has none, it adds
-  `409 PRODUCER_ENTITY_TYPE_LOCKED`.
+- A group change that flips `entityType` is **not** refused by the server (backend correction). The
+  verified badge stays only while `entityType` matches `verifiedEntityType`. Mobile locks the group
+  in Edit profile once the producer is verified, so the flip can't happen from the app.
 
 ### 5.3 Sign-up flow (mobile, for reference)
 1. Group (4 cards).
@@ -545,6 +552,54 @@ No other new notifications. The B1 prompts are in-app only. Taxonomy changes not
    admins, not to talent. Should talent see them on the producer profile?
 5. **Accent levels.** Should the new Accents section carry a level (e.g. the LANG scale), or just
    "can do it" (no level, as proposed)?
+
+## Agreed changes (2026-12-16, backend + owner)
+**Block reasons (owner).** Seven, in this order (§4.1, §4.3 updated):
+
+| Value | EN | Note |
+|---|---|---|
+| `UNPROFESSIONAL` | Unprofessional behaviour | |
+| `HARASSMENT` | Harassment or abuse | |
+| `SCAM` | Scam or a suspicious request | |
+| `PAYMENT` | A payment problem | |
+| `UNSAFE` | I didn't feel safe | |
+| `NOT_INTERESTED` | Not interested in their work | |
+| `OTHER` | Something else | note required |
+
+**Level values (backend, no diacritics).**
+- `BACKGROUND`: على دراية · اشتغلت فيه · مؤهل.
+- `LICENCE`: بتعلم · معايا رخصة · محترف.
+
+**Default producer types (backend):**
+- `PRODUCTION_COMPANY` → `MEDIA_PRODUCTION_HOUSE`;
+- `AGENCY` → `ADVERTISING_AGENCY`;
+- `INDEPENDENT` → `PRODUCER`;
+- `BRAND` → `BRAND`.
+
+**`MODEL` label:** "Modeling (any type)" / «موديل (أي نوع)».
+
+**Confirmed by the backend:**
+- The old `BlockProducerInput` strips unknown keys rather than being strict, so a new build on an
+  old server blocks fine (§4.5).
+- The caps are 30, 40 and 20.
+- An unknown producer on block answers `404`.
+- The round-3 `VOICE_OVER → ACTOR` remap is not reversed.
+
+**Corrections from the backend:**
+- Unblock reopens the threads the block closed (§4.2).
+- A group change that flips `entityType` is not refused. Mobile locks the group (§5.2).
+
+**Until the owner sends the lists:**
+- Project types are the 8 old values, with `LEGACY_PROJECT_TYPE_MAP` as the identity.
+- Producer types are the four defaults above.
+
+**Open questions 1 and 3–5** keep the defaults in this file until the owner answers:
+- accepted bookings stay;
+- the group decides `entityType`;
+- talent doesn't see the contact person;
+- accents have no level.
+
+Open question 2 is answered by the seven reasons above.
 
 ## Not in this contract
 - Referral codes on talent sign-up: a separate session designs them. This contract only promises not
