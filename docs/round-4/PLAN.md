@@ -418,3 +418,13 @@ round 3 still isn't on TestFlight. Options:
   "exportArchive The network connection was lost" — build 18.1 was **not** uploaded (per the log).
   **Owner rule from now on: one TestFlight build only, once every round 4 item is finished. Start no
   TestFlight run until everything is final and the owner says so.**
+- 2026-12-16 — **Next mobile-only set (owner): F, E4, E5.** No TestFlight run (one build only, once every
+  round 4 item is final). **PR #24 merged** (67fca56): E4 sheet primary action is a filled pill, built
+  once in `sheet-action.ts` / `HeaderTextButton` / `SheetBar` / `FormSheet` / `SheetHeader` plus a shared
+  `SendButton`; E5 chat suggestions as one row on the input bar, producer actions behind "+" (and the
+  open-tape-request check now reads the newest event). Each independently reviewed; fixes applied.
+  **F (field errors)** built on `r4s4/fielderr`: `useFormErrors`, `FieldError`, `FormMessage`,
+  `BottomBar`, results-only toasts; `showErrors` removed; 8 form screens, Review, sign-up steps converted.
+  Review found four real bugs (double bottom inset, server error blocking retry, closed section with an
+  error, off-screen form message), all fixed. Checks: typecheck clean; lint 0 errors / 215 warnings;
+  142 suites / 2137 tests; contrast 90/90. Not run: any device or simulator.
