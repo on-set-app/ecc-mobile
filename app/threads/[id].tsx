@@ -27,6 +27,7 @@ import {
   Input,
   KeyboardAvoider,
   NativeHeader,
+  SendButton,
   Stack,
   Tag,
   Text,
@@ -89,7 +90,7 @@ import type {
   SanitizationReport,
   ThreadDetailView,
 } from '@/src/shared/dto/messaging';
-import { inputTextAlign, mirrorForDirection } from '@/src/i18n/direction';
+import { inputTextAlign } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 
@@ -1203,7 +1204,6 @@ function LockGlyph({ color: stroke, size: px }: { color: string; size: number })
 
 const COMPOSER_MIN_HEIGHT = 44;
 const COMPOSER_MAX_HEIGHT = 120;
-const SEND_DISC = 40;
 
 function Composer({
   value,
@@ -1280,73 +1280,6 @@ function Composer({
       </View>
       <SendButton onPress={onSend} canSend={canSend} sending={sending} />
     </View>
-  );
-}
-
-function SendButton({
-  onPress,
-  canSend,
-  sending,
-}: {
-  onPress: () => void;
-  canSend: boolean;
-  sending: boolean;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  // Mirror the paper-plane in RTL so it points in the sending direction —
-  // same scaleX-flip pattern as DrillInIcon, keyed off the layout direction.
-  const mirror = mirrorForDirection(useLayoutDirection());
-  // Disabled is a state swap (chip fill + tertiary ink), never an opacity fade.
-  const iconColor = canSend ? theme.accentContrast : theme.text.tertiary;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!canSend}
-      accessibilityRole="button"
-      accessibilityLabel={t('messaging.sendCta', { defaultValue: 'Send' })}
-      accessibilityState={{ disabled: !canSend, busy: sending }}
-      // The 48 pt target is the Pressable; the 40 pt disc sits inside it.
-      style={{
-        width: MIN_TOUCH_TARGET,
-        height: MIN_TOUCH_TARGET,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {({ pressed }) => (
-        <View
-          style={{
-            width: SEND_DISC,
-            height: SEND_DISC,
-            borderRadius: SEND_DISC / 2,
-            backgroundColor: canSend ? (pressed ? theme.accentPressed : theme.accent) : theme.chip,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {sending ? (
-            <ActivityIndicator color={theme.text.secondary} size="small" />
-          ) : (
-            <Svg
-              width={size.icon}
-              height={size.icon}
-              viewBox="0 0 24 24"
-              fill="none"
-              style={mirror}
-            >
-              <Path
-                d="M3 11.5 L21 3 L14 21 L11 13 L3 11.5 Z"
-                stroke={iconColor}
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          )}
-        </View>
-      )}
-    </Pressable>
   );
 }
 
