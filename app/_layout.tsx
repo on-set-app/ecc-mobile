@@ -48,6 +48,7 @@ import {
   hydrateProducerAccountTypes,
   refreshProducerAccountTypes,
 } from '@/src/store/producer-account-types';
+import { hydrateProjectTypes, refreshProjectTypes } from '@/src/store/project-types';
 import { hydrateSkillTaxonomy, refreshSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { hydrateLocale } from '@/src/i18n';
 import { forwardAnimationFor } from '@/src/i18n/direction';
@@ -115,6 +116,7 @@ function RootLayoutInner() {
       hydrateLocale(),
       hydrateSkillTaxonomy(),
       hydrateProducerAccountTypes(),
+      hydrateProjectTypes(),
       hydrateIntroSeen(),
     ]).finally(() =>
       setSessionReady(true),
@@ -123,6 +125,7 @@ function RootLayoutInner() {
     // itself and keeps the current copy on any failure.
     void refreshSkillTaxonomy();
     void refreshProducerAccountTypes();
+    void refreshProjectTypes();
   }, []);
 
   // Sync the app language to the backend so server-rendered notifications
