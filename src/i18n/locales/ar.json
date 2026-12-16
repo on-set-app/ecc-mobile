@@ -1170,14 +1170,14 @@
       "newApplicants": "متقدمين جداد",
       "newApplicantsA11y_zero": "مفيش متقدمين جداد",
       "newApplicantsA11y_one": "متقدم جديد واحد",
-      "newApplicantsA11y_two": "2 متقدمين جداد",
+      "newApplicantsA11y_two": "متقدمين جداد اتنين",
       "newApplicantsA11y_few": "{{count}} متقدمين جداد",
       "newApplicantsA11y_many": "{{count}} متقدم جديد",
       "newApplicantsA11y_other": "{{count}} متقدم جديد",
       "tapesToReview": "سيلف تيب محتاج مراجعة",
       "tapesA11y_zero": "مفيش سيلف تيب محتاج مراجعة",
       "tapesA11y_one": "سيلف تيب واحد محتاج مراجعة",
-      "tapesA11y_two": "2 سيلف تيب محتاجين مراجعة",
+      "tapesA11y_two": "سيلف تيب اتنين محتاجين مراجعة",
       "tapesA11y_few": "{{count}} سيلف تيب محتاجين مراجعة",
       "tapesA11y_many": "{{count}} سيلف تيب محتاجين مراجعة",
       "tapesA11y_other": "{{count}} سيلف تيب محتاجين مراجعة",
@@ -1189,7 +1189,8 @@
       "offersA11y_few": "{{count}} عروض مستنية رد",
       "offersA11y_many": "{{count}} عرض مستني رد",
       "offersA11y_other": "{{count}} عرض مستني رد",
-      "yourProjects": "مشاريعك"
+      "yourProjects": "مشاريعك",
+      "latestFacesA11y": "الصور لآخر المتقدمين"
     },
     "types": {
       "FILM": "فيلم",

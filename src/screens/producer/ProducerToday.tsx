@@ -5,87 +5,114 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Avatar, ListGroup, ListRow, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import type { ApplicantFace, ProducerTodayCounts } from '@/src/lib/producer-today';
+import type { ApplicantFace } from '@/src/lib/producer-today';
 
 // =============================================================================
 // Producer home "Today" rows (round 4, design canvas "Producer Home B").
 // -----------------------------------------------------------------------------
 // One inset group, a row per thing waiting on the producer, the count at the
 // row's end (DESIGN.md: counts sit trailing on a row, never as big tiles).
-// New applicants lead with up to three faces (talent photos, or initials);
-// the other rows lead with a small icon tile. A row with nothing is omitted,
-// and with nothing at all the group is not drawn.
+// New applicants lead with up to three faces (talent photos, or initials) in
+// a box as wide as the faces need; the other rows lead with a small icon
+// tile. A row with nothing (or whose read failed) is omitted, and with
+// nothing at all the group is not drawn.
 // =============================================================================
 
 const FACE_SIZE = 28;
 const FACE_RING = 2;
 const FACE_OVERLAP = -10;
+/** One face disc with its ring. */
+const FACE_OUTER = FACE_SIZE + FACE_RING * 2;
 const ICON_TILE = 32;
 const ICON_SIZE = 20;
 const ICON_STROKE = 1.75;
-/** Leading column width, so the three rows' titles line up. */
-const LEADING_WIDTH = 46;
+
+/** The faces stack's width, from how many faces it holds (overlap included). */
+function facesWidth(count: number): number {
+  return count <= 0 ? 0 : FACE_OUTER + (count - 1) * (FACE_OUTER + FACE_OVERLAP);
+}
+
+export interface NewApplicantsInfo {
+  count: number;
+  /** The project the row opens: its title is the row's second line. */
+  projectTitle: string;
+  faces: readonly ApplicantFace[];
+  /** False when the faces are only the latest applicants (no seen signal). */
+  facesUnseen: boolean;
+}
 
 export interface ProducerTodayProps {
-  counts: ProducerTodayCounts;
-  offers: number;
-  faces: readonly ApplicantFace[];
+  /** Each row is null when its read failed or nothing waits; rows stand alone. */
+  newApplicants: NewApplicantsInfo | null;
+  /** Self-tapes in To review; `complete` false shows "N+". */
+  tapes: { count: number; complete: boolean } | null;
+  offers: number | null;
   onOpenApplicants: () => void;
   onOpenTapes: () => void;
   onOpenOffers: () => void;
 }
 
 export function ProducerToday({
-  counts,
+  newApplicants,
+  tapes,
   offers,
-  faces,
   onOpenApplicants,
   onOpenTapes,
   onOpenOffers,
 }: ProducerTodayProps) {
   const { t } = useTranslation();
-  if (counts.newApplicants === 0 && counts.tapesToReview === 0 && offers === 0) return null;
+  const showNew = newApplicants !== null && newApplicants.count > 0;
+  const showTapes = tapes !== null && tapes.count > 0;
+  const showOffers = offers !== null && offers > 0;
+  if (!showNew && !showTapes && !showOffers) return null;
 
   return (
     <ListGroup header={t('home.title')}>
-      {counts.newApplicants > 0 ? (
+      {showNew && newApplicants ? (
         <ListRow
           title={t('projects.today.newApplicants')}
+          subtitle={newApplicants.projectTitle}
+          // The stack is sized from its face count, so it never runs under
+          // the title; the title column takes what is left and wraps.
           leading={
-            <View style={{ width: LEADING_WIDTH }}>
-              {faces.length > 0 ? <Faces faces={faces} /> : <IconTile kind="person" />}
-            </View>
+            newApplicants.faces.length > 0 ? (
+              <View style={{ width: facesWidth(newApplicants.faces.length) }}>
+                <Faces faces={newApplicants.faces} />
+              </View>
+            ) : (
+              <IconTile kind="person" />
+            )
           }
-          trailing={<CountBadge count={counts.newApplicants} />}
+          trailing={<CountBadge count={newApplicants.count} />}
           chevron
-          accessibilityLabel={t('projects.today.newApplicantsA11y', { count: counts.newApplicants })}
+          accessibilityLabel={[
+            t('projects.today.newApplicantsA11y', { count: newApplicants.count }),
+            newApplicants.projectTitle,
+            newApplicants.faces.length > 0 && !newApplicants.facesUnseen
+              ? t('projects.today.latestFacesA11y')
+              : null,
+          ]
+            .filter(Boolean)
+            .join(', ')}
           onPress={onOpenApplicants}
         />
       ) : null}
-      {counts.tapesToReview > 0 ? (
+      {showTapes && tapes ? (
         <ListRow
           title={t('projects.today.tapesToReview')}
-          leading={
-            <View style={{ width: LEADING_WIDTH }}>
-              <IconTile kind="tape" />
-            </View>
-          }
-          value={String(counts.tapesToReview)}
-          accessibilityLabel={t('projects.today.tapesA11y', { count: counts.tapesToReview })}
+          leading={<IconTile kind="tape" />}
+          value={tapes.complete ? String(tapes.count) : `${tapes.count}+`}
+          accessibilityLabel={t('projects.today.tapesA11y', { count: tapes.count })}
           onPress={onOpenTapes}
         />
       ) : null}
-      {offers > 0 ? (
+      {showOffers ? (
         <ListRow
           title={t('projects.today.offersPending')}
           subtitle={t('projects.today.offersPendingSub')}
-          leading={
-            <View style={{ width: LEADING_WIDTH }}>
-              <IconTile kind="clock" />
-            </View>
-          }
+          leading={<IconTile kind="clock" />}
           value={String(offers)}
-          accessibilityLabel={t('projects.today.offersA11y', { count: offers })}
+          accessibilityLabel={t('projects.today.offersA11y', { count: offers ?? 0 })}
           onPress={onOpenOffers}
         />
       ) : null}
@@ -126,7 +153,7 @@ function Faces({ faces }: { faces: readonly ApplicantFace[] }) {
           key={face.id}
           style={{
             marginStart: i === 0 ? 0 : FACE_OVERLAP,
-            borderRadius: (FACE_SIZE + FACE_RING * 2) / 2,
+            borderRadius: FACE_OUTER / 2,
             borderWidth: FACE_RING,
             borderColor: theme.surface,
           }}

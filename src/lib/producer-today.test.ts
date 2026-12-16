@@ -3,10 +3,11 @@ import type { BookingView } from '../shared/dto/booking';
 import type { ProjectStats, RoleStats } from '../shared/dto/project';
 
 import {
-  applicantFaces,
-  isProducerTodayEmpty,
+  newApplicantsRow,
   pendingOfferCount,
-  producerTodayCounts,
+  pickApplicantFaces,
+  tapeCandidateProjects,
+  tapesToReviewRow,
 } from './producer-today';
 
 function roleStats(withTape: number): RoleStats {
@@ -34,29 +35,56 @@ function stats(projectId: string, newCount: number, tapes: number[]): ProjectSta
   };
 }
 
-describe('producerTodayCounts', () => {
-  it('sums new applicants and tapes and finds the busiest project for each', () => {
-    const counts = producerTodayCounts([
-      stats('a', 2, [1, 0]),
-      stats('b', 6, [0]),
-      stats('c', 0, [4, 3]),
-    ]);
-    expect(counts).toEqual({
-      newApplicants: 8,
-      newApplicantsProjectId: 'b',
-      tapesToReview: 8,
-      tapesProjectId: 'c',
-    });
-  });
+const LIVE = new Set(['a', 'b', 'c']);
 
-  it('is all zero with no project to open when nothing is waiting', () => {
-    expect(producerTodayCounts([stats('a', 0, [0])])).toEqual({
-      newApplicants: 0,
-      newApplicantsProjectId: null,
-      tapesToReview: 0,
-      tapesProjectId: null,
+describe('newApplicantsRow', () => {
+  it('opens on the live project with the most new applicants and shows its count', () => {
+    expect(
+      newApplicantsRow([stats('a', 2, []), stats('b', 6, []), stats('closed', 9, [])], LIVE),
+    ).toEqual({ projectId: 'b', count: 6 });
+  });
+  it('is null when no live project has new applicants', () => {
+    expect(newApplicantsRow([stats('a', 0, []), stats('closed', 4, [])], LIVE)).toBeNull();
+  });
+});
+
+describe('tapeCandidateProjects', () => {
+  it('lists live projects with any tape, most first, capped', () => {
+    expect(
+      tapeCandidateProjects(
+        [stats('a', 0, [1]), stats('b', 0, [0]), stats('c', 0, [3, 2]), stats('closed', 0, [9])],
+        LIVE,
+      ),
+    ).toEqual(['c', 'a']);
+    expect(tapeCandidateProjects([stats('a', 0, [1]), stats('c', 0, [3])], LIVE, 1)).toEqual(['c']);
+  });
+});
+
+describe('tapesToReviewRow', () => {
+  const app = (hasTape: boolean) => ({ hasTape }) as ApplicationView;
+  it('counts To-review applications with a tape and opens the busiest folder', () => {
+    expect(
+      tapesToReviewRow(
+        [
+          { projectId: 'a', items: [app(true), app(false)], complete: true },
+          { projectId: 'c', items: [app(true), app(true)], complete: true },
+        ],
+        true,
+      ),
+    ).toEqual({ count: 3, projectId: 'c', complete: true });
+  });
+  it('is incomplete when a folder or the project list was cut short', () => {
+    expect(tapesToReviewRow([{ projectId: 'a', items: [app(true)], complete: false }], true).complete)
+      .toBe(false);
+    expect(tapesToReviewRow([{ projectId: 'a', items: [app(true)], complete: true }], false).complete)
+      .toBe(false);
+  });
+  it('is zero with nowhere to open when no tape waits', () => {
+    expect(tapesToReviewRow([{ projectId: 'a', items: [app(false)], complete: true }], true)).toEqual({
+      count: 0,
+      projectId: null,
+      complete: true,
     });
-    expect(producerTodayCounts([]).newApplicants).toBe(0);
   });
 });
 
@@ -67,39 +95,30 @@ describe('pendingOfferCount', () => {
   });
 });
 
-describe('applicantFaces', () => {
-  const app = (id: string, talentId: string | null) =>
+describe('pickApplicantFaces', () => {
+  const app = (talentId: string | null, producerSeenAt?: string | null) =>
     ({
-      id,
       talent: talentId
         ? { id: talentId, displayName: `T ${talentId}`, primaryPhotoUrl: null }
         : null,
+      producerSeenAt,
     }) as unknown as ApplicationView;
 
-  it('keeps distinct talents in order, up to the cap', () => {
-    const faces = applicantFaces([
-      app('1', 'x'),
-      app('2', null),
-      app('3', 'x'),
-      app('4', 'y'),
-      app('5', 'z'),
-      app('6', 'w'),
+  it('uses unseen applicants when the server says which are unseen', () => {
+    const pick = pickApplicantFaces([
+      app('x', '2026-12-01T00:00:00.000Z'),
+      app('y', null),
+      app('y', null),
+      app('z', null),
     ]);
-    expect(faces.map((f) => f.id)).toEqual(['x', 'y', 'z']);
-    expect(faces[0]).toEqual({ id: 'x', name: 'T x', photoUrl: null });
+    expect(pick.unseen).toBe(true);
+    expect(pick.faces.map((f) => f.id)).toEqual(['y', 'z']);
   });
-});
 
-describe('isProducerTodayEmpty', () => {
-  const zero = {
-    newApplicants: 0,
-    newApplicantsProjectId: null,
-    tapesToReview: 0,
-    tapesProjectId: null,
-  };
-  it('is true only when every row is zero', () => {
-    expect(isProducerTodayEmpty(zero, 0)).toBe(true);
-    expect(isProducerTodayEmpty(zero, 1)).toBe(false);
-    expect(isProducerTodayEmpty({ ...zero, tapesToReview: 1 }, 0)).toBe(false);
+  it('falls back to the latest applicants without a seen signal, capped', () => {
+    const pick = pickApplicantFaces([app('x'), app(null), app('y'), app('z'), app('w')]);
+    expect(pick.unseen).toBe(false);
+    expect(pick.faces.map((f) => f.id)).toEqual(['x', 'y', 'z']);
+    expect(pick.faces[0]).toEqual({ id: 'x', name: 'T x', photoUrl: null });
   });
 });

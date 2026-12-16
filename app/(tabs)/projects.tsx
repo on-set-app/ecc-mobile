@@ -19,17 +19,10 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
-import { listProjectApplications } from '@/src/lib/application-client';
-import { listProducerBookings } from '@/src/lib/booking-client';
 import {
-  applicantFaces,
-  pendingOfferCount,
-  producerTodayCounts,
-  TODAY_BOOKINGS_LIMIT,
-  TODAY_FACES,
-  type ApplicantFace,
-  type ProducerTodayCounts,
-} from '@/src/lib/producer-today';
+  loadProducerToday,
+  type ProducerTodayData,
+} from '@/src/screens/producer/load-producer-today';
 import { ProducerToday } from '@/src/screens/producer/ProducerToday';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
@@ -73,8 +66,8 @@ import { useSession } from '@/src/store/session';
 // tab root).
 //
 // Round 4 (design canvas "Producer Home B"): first the "Today" rows (new
-// applicants with faces, tapes to review, offers pending; counts at the row
-// end), then "Your projects": one segmented control and a row per project
+// applicants with faces, self-tapes in To review, offers pending; counts at
+// the row end; src/lib/producer-today.ts), then "Your projects": one segmented control and a row per project
 // whose thumbnail is the project-type tile (projects have no media). Each row
 // has a title, one meta line, at most one status tag, and the counts as a
 // sentence. Wrapping
@@ -137,10 +130,8 @@ function ProjectsList() {
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
   const [stats, setStats] = useState<StatsIndex | null>(null);
   // Today rows (round 4). Best-effort like the stats: a failed read leaves
-  // its row out, never the screen.
-  const [today, setToday] = useState<ProducerTodayCounts | null>(null);
-  const [offers, setOffers] = useState(0);
-  const [faces, setFaces] = useState<ApplicantFace[]>([]);
+  // its row out, never the screen or the other rows.
+  const [today, setToday] = useState<ProducerTodayData | null>(null);
   // Q2.2 (P-17): whether the producer's own account is verified yet. Kept
   // separate from `load` — a failure to fetch it must not block the list,
   // and `null` (still loading / unknown) intentionally renders no banner
@@ -166,35 +157,21 @@ function ProjectsList() {
       // Counts are decoration on a list that must render without them. The
       // list is awaited; the stats settle alongside and a failure there
       // leaves the cards countless rather than taking the screen down.
-      const [projects, statRows, profile, verifications, summary, bookings] = await Promise.all([
+      const [projects, statRows, profile, verifications, summary] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
         getOwnProducerProfile().catch(() => null),
         listOwnVerifications().catch(() => null),
         // Null = a server without the summary (404): the set-1 rules below.
         loadProducerVerificationSummary().catch((): SummaryRead => SUMMARY_FAILED),
-        listProducerBookings({ folder: 'active', limit: TODAY_BOOKINGS_LIMIT }).catch(() => null),
       ]);
+      // The Today rows need the projects (live ones only) and the stats.
+      // Read before painting so the rows don't push the list down after it
+      // appears; each row settles on its own and never throws.
+      const todayData = await loadProducerToday(projects, statRows);
       setLoad({ status: 'ready', projects });
-      if (statRows) {
-        setStats(indexStats(statRows));
-        const counts = producerTodayCounts(statRows);
-        setToday(counts);
-        // Faces for the "New applicants" row: the newest applicants waiting
-        // in the busiest project's To review folder.
-        if (counts.newApplicantsProjectId) {
-          void listProjectApplications(counts.newApplicantsProjectId, {
-            folder: 'to_review',
-            sort: 'NEWEST',
-            limit: TODAY_FACES,
-          })
-            .then((result) => setFaces(applicantFaces(result.items)))
-            .catch(() => setFaces([]));
-        } else {
-          setFaces([]);
-        }
-      }
-      if (bookings) setOffers(pendingOfferCount(bookings.items));
+      setToday(todayData);
+      if (statRows) setStats(indexStats(statRows));
       // The summary decides when the server has one (the same read as the
       // Me row and the go-live note); a failed read of it says nothing new,
       // so the banner on screen stays as it is.
@@ -317,11 +294,13 @@ function ProjectsList() {
 
       {today ? (
         <ProducerToday
-          counts={today}
-          offers={offers}
-          faces={faces}
+          newApplicants={today.newApplicants}
+          tapes={today.tapes}
+          offers={today.offers}
+          // Both rows open a project's applicants, which lands on its To
+          // review folder: where the new applicants and the tapes wait.
           onOpenApplicants={() => onOpenApplicants(today.newApplicantsProjectId)}
-          onOpenTapes={() => onOpenApplicants(today.tapesProjectId)}
+          onOpenTapes={() => onOpenApplicants(today.tapes?.projectId ?? null)}
           onOpenOffers={() => router.push('/(tabs)/bookings' as never)}
         />
       ) : null}

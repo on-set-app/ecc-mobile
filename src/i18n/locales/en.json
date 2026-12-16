@@ -1143,7 +1143,8 @@
       "offersPendingSub": "Waiting on talent to answer",
       "offersA11y_one": "{{count}} offer waiting on talent",
       "offersA11y_other": "{{count}} offers waiting on talent",
-      "yourProjects": "Your projects"
+      "yourProjects": "Your projects",
+      "latestFacesA11y": "Photos show the latest applicants"
     },
     "types": {
       "FILM": "Film",
