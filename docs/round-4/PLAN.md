@@ -412,3 +412,9 @@ round 3 still isn't on TestFlight. Options:
   `docs/design/motion-guideline.md` added. Independent review: one real bug (the icon replayed on
   return from a pushed screen) and two small ones, all fixed. Not run: any device or simulator — glass
   appearance, legibility, insets and the bounce need the TestFlight pass.
+- 2026-12-16 — **PR #22 and PR #23 merged into `main`** (207153c, 3eae4d2) on green typecheck/lint/test,
+  no conflicts (Android does not gate, owner). TestFlight run 18 (49777767902) on 3eae4d2: CI, iOS project
+  generation and archive passed (so `expo-glass-effect` compiles natively); the upload step failed with
+  "exportArchive The network connection was lost" — build 18.1 was **not** uploaded (per the log).
+  **Owner rule from now on: one TestFlight build only, once every round 4 item is finished. Start no
+  TestFlight run until everything is final and the owner says so.**
