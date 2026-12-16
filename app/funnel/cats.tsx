@@ -10,7 +10,7 @@ import { Button, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { SIGNUP_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
+import { SIGNED_OUT_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
 import { CATEGORY_META, categoryLabel, type CategoryMeta } from '@/src/shared/taxonomy/categories';
@@ -26,7 +26,7 @@ import { useSession } from '@/src/store/session';
 // a new talent here through /talent-onboarding, which will not open without
 // a category. Nothing is behind this screen for a signed-in user, so its
 // leading action is Sign out (as on /role), not Back. A signed-out visitor
-// (an old link) has no account to attach the picks to: email entry.
+// (an old link) has no account to attach the picks to: the signed-out entry.
 //
 // ON-SET 2 (pilot A-03): labelled step bar, title1 + one-line sub, the five
 // categories as a two-column grid of checkbox tiles in CATEGORY_META's
@@ -76,7 +76,7 @@ export default function FunnelCatsScreen() {
     });
   };
 
-  if (signedOut) return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+  if (signedOut) return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
 
   const canContinue = selected.length > 0;
 

@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
-import { SIGNUP_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
+import { SIGNED_OUT_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
 import { initialTalentOnboardingStep } from '@/src/lib/onboarding-progress';
 import { talentOnboardingEntryRoute } from '@/src/lib/signup-flow';
 import FunnelHeader from '@/src/components/FunnelHeader';
@@ -58,7 +58,7 @@ type Step = (typeof STEPS)[number];
 export default function TalentOnboardingScreen() {
   const session = useSession();
   if (session.status === 'loading') return <ProfileCheckState />;
-  if (session.status === 'signed-out') return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+  if (session.status === 'signed-out') return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
   if (!session.pair.user.roleConfirmed || session.pair.user.role !== 'TALENT') return <Redirect href="/" />;
   if (session.profileStatus === 'loading') return <ProfileCheckState />;
   if (session.profileStatus === 'error') return <ProfileCheckState failed />;

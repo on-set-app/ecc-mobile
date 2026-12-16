@@ -1,11 +1,19 @@
-import { EmailStatusResult, LoginEmail, type OtpVerifyInput } from '../shared/dto/auth';
+import { LoginEmail, type OtpVerifyInput } from '../shared/dto/auth';
 import { Roles } from '../shared/enums';
 import type { FunnelAccountChoice, FunnelState, SignupConsentDraft } from '../store/funnel';
 
 import { accountExistsFromError } from './account-exists';
-import { AUTH_ERROR_CODES, isAuthError, retryAfterSeconds } from './auth-error-codes';
 import {
+  AUTH_ERROR_CODES,
+  authErrorCopyKey,
+  isAuthError,
+  retryAfterSeconds,
+} from './auth-error-codes';
+import {
+  AUTH_INTENTS,
   AUTH_ROUTES,
+  otherAuthIntent,
+  type AuthIntent,
   TALENT_FUNNEL_ROUTES,
   VERIFY_MODES,
   VERIFY_NOTICES,
@@ -14,85 +22,84 @@ import {
 import { shouldKeepFunnelAfterVerify } from './funnel-retention';
 
 // =============================================================================
-// Email-first sign-up (round 4 set 2, SET2-CONTRACT.md Part 1) — the flow's
-// decisions, free of React and the network so jest can reach every branch.
+// Signed-out flow (round 4 set 2, SET2-CONTRACT.md Part 1; the Sign in /
+// Sign up entry since 2026-12-16) — the flow's decisions, free of React and
+// the network so jest can reach every branch.
 // -----------------------------------------------------------------------------
-//   email ─ status ─┬ exists  → "You already have an account" + Sign in
-//                   └ new / unknown → send the code
-//   code  ─ verify WITHOUT signup ─┬ signed in        → in (existing account)
-//                                  └ SIGNUP_REQUIRED  → account type
+//   entry ─┬ Sign up ─┐
+//          └ Sign in ─┴→ email (worded by the intent) → send the code
+//   code  ─ verify WITHOUT signup ─┬ signed in        → in (existing account,
+//                                  │                     also from Sign up)
+//                                  └ SIGNUP_REQUIRED  → account type (unknown
+//                                                        address, also from
+//                                                        Sign in, with a note)
 //   account type (role + consent) → name → verify WITH signup, same code
 //       ├ signed in (a new row, or a half-made one the server finished —
 //       │   whatever `isNewAccount` says) → POST /auth/role → onboarding
 //       ├ ACCOUNT_EXISTS (set 1)   → the sheet
 //       └ OTP_EXPIRED / OTP_INVALID → new code, code screen again, draft kept
 //
-// The email status only decides what the email screen says. The verify
-// answers sort the user, so a failed status check costs nothing.
+// The intent (which entry button was pressed) only words the screens: both
+// send the same requests, and the verify answers sort the user. Nothing asks
+// the server whether an address has an account before the code is checked —
+// the app no longer calls POST /auth/email/status.
 // =============================================================================
 
 export type SignupRole = typeof Roles.TALENT | typeof Roles.PRODUCER;
 
 // -----------------------------------------------------------------------------
-// Email status
+// The email screen
 // -----------------------------------------------------------------------------
 
-export const EMAIL_STATUS = {
-  Exists: 'exists',
-  New: 'new',
-  /** The check failed (offline, 429, an old server): carry on as `New`. */
-  Unknown: 'unknown',
-} as const;
-
-export type EmailStatus = (typeof EMAIL_STATUS)[keyof typeof EMAIL_STATUS];
-
-export function emailStatusFromResponse(body: unknown): EmailStatus {
-  const parsed = EmailStatusResult.safeParse(body);
-  if (!parsed.success) return EMAIL_STATUS.Unknown;
-  return parsed.data.exists ? EMAIL_STATUS.Exists : EMAIL_STATUS.New;
+export interface EmailScreenCopy {
+  titleKey: string;
+  subKey: string;
+  /** The primary button. */
+  ctaKey: string;
+  /** The text link under the field that opens the other intent. */
+  switchKey: string;
+  switchTo: AuthIntent;
 }
 
-/** Longer than this and the user is better served by the code than the wait. */
-export const EMAIL_STATUS_TIMEOUT_MS = 6000;
+const EMAIL_SCREEN_COPY: Record<AuthIntent, Omit<EmailScreenCopy, 'switchTo'>> = {
+  [AUTH_INTENTS.SignUp]: {
+    titleKey: 'auth.email.signUp.title',
+    subKey: 'auth.email.signUp.sub',
+    ctaKey: 'auth.entry.signUp',
+    switchKey: 'auth.email.signUp.switch',
+  },
+  [AUTH_INTENTS.SignIn]: {
+    titleKey: 'auth.email.signIn.title',
+    subKey: 'auth.email.signIn.sub',
+    ctaKey: 'auth.entry.signIn',
+    switchKey: 'auth.email.signIn.switch',
+  },
+};
+
+/** What the email screen says in each intent. Nothing else differs. */
+export function emailScreenCopy(intent: AuthIntent): EmailScreenCopy {
+  return { ...EMAIL_SCREEN_COPY[intent], switchTo: otherAuthIntent(intent) };
+}
+
+export type EmailCodeRequestStep =
+  /** A code is on its way (or went out moments ago): the code screen. */
+  | { openCodeScreen: true }
+  /** No code: the line to show under the field. */
+  | { openCodeScreen: false; errorKey: string };
 
 /**
- * Ask the server, never throw: any failure — offline, throttled, a server
- * without the route, no answer in time — is `Unknown`.
+ * What follows POST /auth/otp/request on the email screen, in either intent.
+ * `requestError` is null when the request succeeded. The server's resend
+ * cooldown means a code sent seconds ago is still good, so it is typed;
+ * every other failure — throttling (OTP_TOO_MANY_ATTEMPTS, RATE_LIMITED, a
+ * bare 429), offline, a server error — stays on the screen with its line.
  */
-export async function lookUpEmailStatus(
-  fetchStatus: () => Promise<unknown>,
-  options: { timeoutMs?: number } = {},
-): Promise<EmailStatus> {
-  const timeoutMs = options.timeoutMs ?? EMAIL_STATUS_TIMEOUT_MS;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<EmailStatus>((resolve) => {
-    timer = setTimeout(() => resolve(EMAIL_STATUS.Unknown), timeoutMs);
-  });
-  const answered = (async () => {
-    try {
-      return emailStatusFromResponse(await fetchStatus());
-    } catch {
-      return EMAIL_STATUS.Unknown;
-    }
-  })();
-  try {
-    return await Promise.race([answered, timedOut]);
-  } finally {
-    clearTimeout(timer);
+export function emailStepAfterCodeRequest(requestError: unknown): EmailCodeRequestStep {
+  if (requestError === null || requestError === undefined) return { openCodeScreen: true };
+  if (isAuthError(requestError, AUTH_ERROR_CODES.OtpResendCooldown)) {
+    return { openCodeScreen: true };
   }
-}
-
-export const EMAIL_STEPS = {
-  /** Say "You already have an account" under the field, with Sign in. */
-  OfferSignIn: 'offerSignIn',
-  /** Request the code and open the code screen. */
-  SendCode: 'sendCode',
-} as const;
-
-export type EmailStep = (typeof EMAIL_STEPS)[keyof typeof EMAIL_STEPS];
-
-export function emailStepAfterStatus(status: EmailStatus): EmailStep {
-  return status === EMAIL_STATUS.Exists ? EMAIL_STEPS.OfferSignIn : EMAIL_STEPS.SendCode;
+  return { openCodeScreen: false, errorKey: authErrorCopyKey(requestError) };
 }
 
 // -----------------------------------------------------------------------------
@@ -171,19 +178,6 @@ export function nextStepAfterVerify(input: {
   }
 }
 
-/**
- * The contract's table: email status × the first verify (no `signup` block).
- * The status never changes the answer — that is the point: an existing
- * account signs in at the code step even when the status check failed or
- * said otherwise, and never sees the account-type screen.
- */
-export function nextStepAfterEmailAndVerify(
-  _status: EmailStatus,
-  outcome: VerifyOutcome,
-): SignupStep {
-  return nextStepAfterVerify({ outcome, signupSent: false, codeSource: CODE_SOURCES.Typed });
-}
-
 /** The code screen's resend timer after a code went out. */
 export const OTP_RESEND_SECONDS = 30;
 
@@ -230,6 +224,19 @@ export function resendWaitFromParam(value: unknown): number {
 // -----------------------------------------------------------------------------
 // Account type: role + consent
 // -----------------------------------------------------------------------------
+
+/** The line that explains why a sign-in landed on the account-type screen. */
+export const NO_ACCOUNT_NOTE_KEY = 'auth.accountType.noAccountNote';
+
+/**
+ * The account-type screen's note, from its `intent` param. Only someone who
+ * pressed Sign in is told there is no account for the address yet; on the
+ * Sign up path the screen is simply the next step. A missing or unknown
+ * param shows nothing.
+ */
+export function accountTypeNoteKey(intentParam: unknown): string | null {
+  return intentParam === AUTH_INTENTS.SignIn ? NO_ACCOUNT_NOTE_KEY : null;
+}
 
 export function canContinueAccountType(input: {
   role: SignupRole | null;

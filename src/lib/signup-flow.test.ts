@@ -2,22 +2,32 @@ import { LEGAL_DOC_VERSIONS } from '../shared/constants/legal';
 import { Roles } from '../shared/enums';
 import type { FunnelState } from '../store/funnel';
 
-import { AUTH_ROUTES, SIGNUP_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES, VERIFY_NOTICES } from './auth-routes';
+import ar from '../i18n/locales/ar.json';
+import en from '../i18n/locales/en.json';
+
+import { authErrorCopyKey, retryAfterSeconds } from './auth-error-codes';
+import {
+  AUTH_INTENTS,
+  AUTH_ROUTES,
+  SIGNED_OUT_ENTRY_ROUTE,
+  TALENT_FUNNEL_ROUTES,
+  VERIFY_NOTICES,
+  authIntentFromParam,
+  otherAuthIntent,
+} from './auth-routes';
 import {
   CODE_SOURCES,
-  EMAIL_STATUS,
-  EMAIL_STEPS,
+  NO_ACCOUNT_NOTE_KEY,
   SIGNUP_STEPS,
   VERIFY_OUTCOMES,
   accountTypeDraftPatch,
   accountTypeSelectionsForEmail,
   canContinueAccountType,
   draftAfterRoleCall,
-  emailStatusFromResponse,
-  emailStepAfterStatus,
+  accountTypeNoteKey,
+  emailScreenCopy,
+  emailStepAfterCodeRequest,
   hasSignupTicket,
-  lookUpEmailStatus,
-  nextStepAfterEmailAndVerify,
   nextStepAfterVerify,
   resendWaitFromParam,
   roleFromAccountChoice,
@@ -39,6 +49,17 @@ const err = (status: number, code?: string, params?: Record<string, unknown>) =>
   params,
 });
 
+/** The string at a dotted key of a locale file, or undefined. */
+function lookUp(locale: unknown, key: string): unknown {
+  return key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) =>
+        typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[part] : undefined,
+      locale,
+    );
+}
+
 const EMAIL = 'mona@example.com';
 const CONSENT = {
   termsVersion: LEGAL_DOC_VERSIONS.TERMS,
@@ -53,72 +74,87 @@ const funnel = (patch: Partial<FunnelState> = {}): FunnelState => ({
   ...patch,
 });
 
-describe('routes', () => {
-  it('enters sign-up on the email screen', () => {
-    expect(SIGNUP_ENTRY_ROUTE).toBe('/auth/email');
-    expect(SIGNUP_ENTRY_ROUTE).toBe(AUTH_ROUTES.Email);
-  });
-});
-
-describe('email status', () => {
-  it.each([
-    [{ exists: true }, EMAIL_STATUS.Exists],
-    [{ exists: false }, EMAIL_STATUS.New],
-    [{ exists: true, role: 'TALENT' }, EMAIL_STATUS.Exists],
-  ])('reads %j', (body, expected) => {
-    expect(emailStatusFromResponse(body)).toBe(expected);
+describe('routes and intents', () => {
+  it('hands signed-out users to the Sign up / Sign in entry, not the email screen', () => {
+    expect(SIGNED_OUT_ENTRY_ROUTE).toBe('/welcome');
+    expect(SIGNED_OUT_ENTRY_ROUTE).toBe(AUTH_ROUTES.Entry);
+    expect(SIGNED_OUT_ENTRY_ROUTE).not.toBe(AUTH_ROUTES.Email);
   });
 
-  it.each([[null], [undefined], [{}], [{ exists: 'yes' }], ['true'], [[]]])(
-    'treats the malformed answer %j as unknown',
-    (body) => {
-      expect(emailStatusFromResponse(body)).toBe(EMAIL_STATUS.Unknown);
+  it('reads the intent param', () => {
+    expect(authIntentFromParam('signin')).toBe(AUTH_INTENTS.SignIn);
+    expect(authIntentFromParam('signup')).toBe(AUTH_INTENTS.SignUp);
+  });
+
+  it.each([[undefined], [null], [''], ['SIGNIN'], ['login'], [['signin']], [1]])(
+    'reads the missing or unknown intent %j as sign-up',
+    (value) => {
+      expect(authIntentFromParam(value)).toBe(AUTH_INTENTS.SignUp);
     },
   );
 
-  it('resolves the server answer', async () => {
-    await expect(lookUpEmailStatus(async () => ({ exists: true }))).resolves.toBe(
-      EMAIL_STATUS.Exists,
-    );
-    await expect(lookUpEmailStatus(async () => ({ exists: false }))).resolves.toBe(
-      EMAIL_STATUS.New,
-    );
+  it('switches to the other intent', () => {
+    expect(otherAuthIntent(AUTH_INTENTS.SignUp)).toBe(AUTH_INTENTS.SignIn);
+    expect(otherAuthIntent(AUTH_INTENTS.SignIn)).toBe(AUTH_INTENTS.SignUp);
+  });
+});
+
+describe('the email screen', () => {
+  it('words the sign-up intent and links to sign-in', () => {
+    expect(emailScreenCopy(AUTH_INTENTS.SignUp)).toEqual({
+      titleKey: 'auth.email.signUp.title',
+      subKey: 'auth.email.signUp.sub',
+      ctaKey: 'auth.entry.signUp',
+      switchKey: 'auth.email.signUp.switch',
+      switchTo: AUTH_INTENTS.SignIn,
+    });
   });
 
-  it.each([
-    ['offline', err(0)],
-    ['throttled', err(429)],
-    ['too many checks', err(429, 'OTP_TOO_MANY_ATTEMPTS', { retryAfterSeconds: 240 })],
-    ['the backstop limit', err(429, 'RATE_LIMITED')],
-    ['an old server without the route', err(404)],
-    ['a server error', err(500)],
-    ['a thrown TypeError', new TypeError('Network request failed')],
-  ])('falls back to unknown when the check fails: %s', async (_name, failure) => {
-    await expect(
-      lookUpEmailStatus(async () => {
-        throw failure;
-      }),
-    ).resolves.toBe(EMAIL_STATUS.Unknown);
+  it('words the sign-in intent and links to sign-up', () => {
+    expect(emailScreenCopy(AUTH_INTENTS.SignIn)).toEqual({
+      titleKey: 'auth.email.signIn.title',
+      subKey: 'auth.email.signIn.sub',
+      ctaKey: 'auth.entry.signIn',
+      switchKey: 'auth.email.signIn.switch',
+      switchTo: AUTH_INTENTS.SignUp,
+    });
   });
 
-  it('falls back to unknown when the check never answers', async () => {
-    jest.useFakeTimers();
-    try {
-      const pending = lookUpEmailStatus(() => new Promise<unknown>(() => undefined), {
-        timeoutMs: 1000,
-      });
-      jest.advanceTimersByTime(1000);
-      await expect(pending).resolves.toBe(EMAIL_STATUS.Unknown);
-    } finally {
-      jest.useRealTimers();
+  it.each(Object.values(AUTH_INTENTS))('the %s link opens the other intent', (intent) => {
+    expect(emailScreenCopy(intent).switchTo).toBe(otherAuthIntent(intent));
+  });
+
+  it.each(Object.values(AUTH_INTENTS))('every %s key exists in both languages', (intent) => {
+    const copy = emailScreenCopy(intent);
+    for (const key of [copy.titleKey, copy.subKey, copy.ctaKey, copy.switchKey]) {
+      expect(typeof lookUp(en, key)).toBe('string');
+      expect(typeof lookUp(ar, key)).toBe('string');
     }
   });
 
-  it('offers sign-in only for a known account; anything else gets a code', () => {
-    expect(emailStepAfterStatus(EMAIL_STATUS.Exists)).toBe(EMAIL_STEPS.OfferSignIn);
-    expect(emailStepAfterStatus(EMAIL_STATUS.New)).toBe(EMAIL_STEPS.SendCode);
-    // The fallback: carry on as `exists: false`.
-    expect(emailStepAfterStatus(EMAIL_STATUS.Unknown)).toBe(EMAIL_STEPS.SendCode);
+  it('a sent code opens the code screen', () => {
+    expect(emailStepAfterCodeRequest(null)).toEqual({ openCodeScreen: true });
+    expect(emailStepAfterCodeRequest(undefined)).toEqual({ openCodeScreen: true });
+  });
+
+  it('the resend cooldown opens the code screen: the code sent a moment ago is still good', () => {
+    expect(
+      emailStepAfterCodeRequest(err(429, 'OTP_RESEND_COOLDOWN', { retryAfterSeconds: 20 })),
+    ).toEqual({ openCodeScreen: true });
+  });
+
+  // "Keep the rate limiting": a throttled request sends nothing and says so
+  // under the field; the user is not moved to a code screen with no code.
+  it.each([
+    ['too many codes for this address', err(429, 'OTP_TOO_MANY_ATTEMPTS', { retryAfterSeconds: 240 }), 'auth.errors.tooMany'],
+    ['the backstop limit', err(429, 'RATE_LIMITED'), 'auth.errors.tooMany'],
+    ['a bare throttler 429', err(429), 'auth.errors.tooMany'],
+    ['offline', err(0), 'auth.errors.network'],
+    ['a thrown TypeError', new TypeError('Network request failed'), 'auth.errors.network'],
+    ['a server error', err(500), 'auth.errors.generic'],
+    ['a locked account', err(403, 'ACCOUNT_LOCKED'), 'auth.verify.locked'],
+  ])('stays on the email screen when the request fails: %s', (_name, failure, errorKey) => {
+    expect(emailStepAfterCodeRequest(failure)).toEqual({ openCodeScreen: false, errorKey });
   });
 });
 
@@ -137,50 +173,67 @@ describe('verify outcome', () => {
   });
 });
 
-describe('flow decision table: email status x first verify -> next step', () => {
-  const statuses = Object.values(EMAIL_STATUS);
+describe('flow decision table: the first verify (no signup block) -> next step', () => {
+  const first = (outcome: Parameters<typeof nextStepAfterVerify>[0]['outcome']) =>
+    nextStepAfterVerify({ outcome, signupSent: false, codeSource: CODE_SOURCES.Typed });
 
-  it.each(statuses)('status %s + signed in -> in, never the account-type screen', (status) => {
-    expect(nextStepAfterEmailAndVerify(status, VERIFY_OUTCOMES.SignedIn)).toBe(
-      SIGNUP_STEPS.SignedIn,
-    );
+  // The decision takes no intent: Sign up and Sign in run the same verify, so
+  // each row below holds for both entry buttons.
+  it('signed in -> in: an existing email on Sign up just signs in', () => {
+    expect(first(VERIFY_OUTCOMES.SignedIn)).toBe(SIGNUP_STEPS.SignedIn);
   });
 
-  // `exists` + SIGNUP_REQUIRED is the stale answer (the account went away
-  // between the two calls): the verify answer wins.
-  it.each(statuses)('status %s + SIGNUP_REQUIRED -> account type', (status) => {
-    expect(nextStepAfterEmailAndVerify(status, VERIFY_OUTCOMES.SignupRequired)).toBe(
-      SIGNUP_STEPS.AccountType,
-    );
+  it('SIGNUP_REQUIRED -> account type: an unknown email on Sign in moves into sign-up', () => {
+    expect(first(VERIFY_OUTCOMES.SignupRequired)).toBe(SIGNUP_STEPS.AccountType);
   });
 
-  it.each(statuses)('status %s + a wrong or expired code -> stay on the code screen', (status) => {
-    expect(nextStepAfterEmailAndVerify(status, VERIFY_OUTCOMES.CodeInvalid)).toBe(
-      SIGNUP_STEPS.Stay,
-    );
-    expect(nextStepAfterEmailAndVerify(status, VERIFY_OUTCOMES.CodeExpired)).toBe(
-      SIGNUP_STEPS.Stay,
-    );
-    expect(nextStepAfterEmailAndVerify(status, VERIFY_OUTCOMES.Failed)).toBe(SIGNUP_STEPS.Stay);
+  it.each([VERIFY_OUTCOMES.CodeInvalid, VERIFY_OUTCOMES.CodeExpired, VERIFY_OUTCOMES.Failed])(
+    '%s -> stay on the code screen',
+    (outcome) => {
+      expect(first(outcome)).toBe(SIGNUP_STEPS.Stay);
+    },
+  );
+
+  it('a throttled verify stays on the code screen with the "too many" line', () => {
+    const throttled = [
+      err(429, 'OTP_TOO_MANY_ATTEMPTS', { retryAfterSeconds: 240 }),
+      err(429, 'RATE_LIMITED'),
+      err(429),
+    ];
+    for (const failure of throttled) {
+      expect(first(verifyOutcomeFromError(failure))).toBe(SIGNUP_STEPS.Stay);
+      expect(authErrorCopyKey(failure)).toBe('auth.errors.tooMany');
+    }
+    expect(retryAfterSeconds(throttled[0])).toBe(240);
   });
 
-  it('existing accounts never reach account type, whatever the status said', () => {
-    for (const status of statuses) {
-      for (const signupSent of [false, true]) {
-        for (const codeSource of Object.values(CODE_SOURCES)) {
-          expect(
-            nextStepAfterVerify({ outcome: VERIFY_OUTCOMES.SignedIn, signupSent, codeSource }),
-          ).toBe(SIGNUP_STEPS.SignedIn);
-          expect(
-            nextStepAfterVerify({ outcome: VERIFY_OUTCOMES.AccountExists, signupSent, codeSource }),
-          ).toBe(SIGNUP_STEPS.AccountExistsSheet);
-        }
+  it('existing accounts never reach account type', () => {
+    for (const signupSent of [false, true]) {
+      for (const codeSource of Object.values(CODE_SOURCES)) {
+        expect(
+          nextStepAfterVerify({ outcome: VERIFY_OUTCOMES.SignedIn, signupSent, codeSource }),
+        ).toBe(SIGNUP_STEPS.SignedIn);
+        expect(
+          nextStepAfterVerify({ outcome: VERIFY_OUTCOMES.AccountExists, signupSent, codeSource }),
+        ).toBe(SIGNUP_STEPS.AccountExistsSheet);
       }
-      expect(nextStepAfterEmailAndVerify(status, VERIFY_OUTCOMES.SignedIn)).not.toBe(
-        SIGNUP_STEPS.AccountType,
-      );
     }
   });
+});
+
+describe('the account-type note', () => {
+  it('tells someone who pressed Sign in that the address has no account yet', () => {
+    expect(accountTypeNoteKey(AUTH_INTENTS.SignIn)).toBe(NO_ACCOUNT_NOTE_KEY);
+    expect(typeof lookUp(en, NO_ACCOUNT_NOTE_KEY)).toBe('string');
+    expect(typeof lookUp(ar, NO_ACCOUNT_NOTE_KEY)).toBe('string');
+  });
+
+  it.each([[AUTH_INTENTS.SignUp], [undefined], [''], ['other'], [['signin']]])(
+    'says nothing for the intent %j',
+    (intent) => {
+      expect(accountTypeNoteKey(intent)).toBeNull();
+    },
+  );
 });
 
 describe('the last step: verify with the signup block', () => {

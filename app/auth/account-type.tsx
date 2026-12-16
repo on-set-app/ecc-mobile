@@ -11,10 +11,11 @@ import { Button, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { AUTH_ROUTES, SIGNUP_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import { AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   accountTypeDraftPatch,
+  accountTypeNoteKey,
   accountTypeSelectionsForEmail,
   canContinueAccountType,
   hasSignupTicket,
@@ -28,7 +29,9 @@ import { setPrelaunchRole } from '@/src/store/prelaunchRole';
 // =============================================================================
 // Choose your account type (round 4 set 2) — new users only. Reached from the
 // code screen when the server answers SIGNUP_REQUIRED; an address that
-// already has an account signs in there and never sees this screen.
+// already has an account signs in there and never sees this screen. Someone
+// who pressed Sign in and has no account gets a line under the title saying
+// so (`intent` param).
 // -----------------------------------------------------------------------------
 // Two role cards (radio: ink outline + filled check, never colour alone), the
 // consent tick with the Terms and Privacy documents one tap away, the
@@ -43,7 +46,8 @@ export default function AccountTypeScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
-  const params = useLocalSearchParams<{ email?: string; code?: string }>();
+  const params = useLocalSearchParams<{ email?: string; code?: string; intent?: string }>();
+  const noteKey = accountTypeNoteKey(params.intent);
   const ticket = hasSignupTicket(params);
   const email = params.email ?? '';
   const code = params.code ?? '';
@@ -70,7 +74,7 @@ export default function AccountTypeScreen() {
     };
   }, [ticket, email]);
 
-  if (!ticket) return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+  if (!ticket) return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
 
   const canContinue = canContinueAccountType({ role, consent });
 
@@ -87,7 +91,7 @@ export default function AccountTypeScreen() {
   const openLegal = (tab: 'terms' | 'privacy') => {
     router.push({
       pathname: AUTH_ROUTES.Legal,
-      params: { tab, from: SIGNUP_ENTRY_ROUTE },
+      params: { tab, from: SIGNED_OUT_ENTRY_ROUTE },
     } as never);
   };
 
@@ -108,7 +112,7 @@ export default function AccountTypeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-        <FunnelHeader onBack={() => safeBack(router, SIGNUP_ENTRY_ROUTE as never)} showLanguage />
+        <FunnelHeader onBack={() => safeBack(router, SIGNED_OUT_ENTRY_ROUTE as never)} showLanguage />
 
         <ScrollView
           contentContainerStyle={{
@@ -119,9 +123,18 @@ export default function AccountTypeScreen() {
           }}
         >
           <WithPageIllustration kind="two-passes">
-            <Text variant="title1" accessibilityRole="header">
-              {t('auth.accountType.title')}
-            </Text>
+            <Stack gap={1}>
+              <Text variant="title1" accessibilityRole="header">
+                {t('auth.accountType.title')}
+              </Text>
+              {/* Came in through Sign in with an address that has no account:
+                  one line saying why this is now a sign-up. */}
+              {noteKey ? (
+                <Text variant="callout" tone="secondary">
+                  {t(noteKey)}
+                </Text>
+              ) : null}
+            </Stack>
           </WithPageIllustration>
 
           <Stack gap={3} accessibilityRole="radiogroup" accessibilityLabel={t('auth.accountType.title')}>

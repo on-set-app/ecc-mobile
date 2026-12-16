@@ -36,6 +36,27 @@ set-1 builds keep working.
 
 ## Part 1 — email-first sign-up (mobile PR 1)
 
+> **Update 2026-12-16 — the app no longer calls `POST /v1/auth/email/status`.** Owner feedback on
+> TestFlight build 17.1: the entry screen should offer a clear **Sign up / Sign in** choice, as
+> most apps do, and the "You already have an account" step after the email should go.
+> - The endpoint in §1.1 **stays on the backend unchanged** (older builds still call it); the app
+>   has dropped the call, its client function and its port of `EmailStatusInput` /
+>   `EmailStatusResult`.
+> - New mobile flow, replacing §1.4 step 2: intro photos → entry (`/welcome`: **Sign up**, **Sign
+>   in**) → email → request code → verify without `signup`, the same for both buttons:
+>   - signed in → in. An existing email on Sign up just signs in.
+>   - `SIGNUP_REQUIRED` → account type → name → verify with `signup` (same code) → `auth/role` →
+>     onboarding. An unknown email on Sign in moves into sign-up, with one line on the
+>     account-type screen saying there is no account for the address yet.
+> - Nothing in §1.2 or §1.3 changes, and no backend change is needed. The app's handling of
+>   throttled calls is unchanged: on `otp/request` and `otp/verify` a 429
+>   (`OTP_TOO_MANY_ATTEMPTS` with `retryAfterSeconds`, `RATE_LIMITED`, or a bare throttler 429)
+>   shows the "too many requests" line under the field, and `OTP_RESEND_COOLDOWN` drives the
+>   resend timer.
+> - Why it is safe to drop: the status answer only ever chose what the email screen said. The
+>   verify answers already sorted the user, which is why a failed status check was allowed to cost
+>   nothing.
+
 ### 1.1 New endpoint: email status
 - `POST /v1/auth/email/status`, anonymous.
 - Body: `{ "email": string }`, validated like `OtpRequestInput.email` (`LoginEmail`: trimmed,

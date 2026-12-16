@@ -23,9 +23,10 @@ export default function Index() {
 
   if (session.status === 'loading') return holding;
   if (session.status === 'signed-out') {
-    // Round 4 set 2: signed-out users see the intro photos first (until Skip /
-    // Get Started or the first sign-in on this device), then the email-entry
-    // screen; the account type is picked after the code, by new users only.
+    // Signed-out users see the intro photos first (until Skip / Get Started
+    // or the first sign-in on this device), then the entry screen with the
+    // Sign up / Sign in choice; the account type is picked after the code, by
+    // new users only.
     // The legacy `onboarded` flag is still written elsewhere.
     const entry = signedOutEntryRoute({
       introSeen: isIntroSeen(),

@@ -12,7 +12,7 @@ import { space } from '@/src/design/tokens';
 import { accountExistsFromError } from '@/src/lib/account-exists';
 import { authErrorCopyKey } from '@/src/lib/auth-error-codes';
 import { requestOtp, verifyOtp } from '@/src/lib/auth-client';
-import { AUTH_ROUTES, SIGNUP_ENTRY_ROUTE, VERIFY_MODES } from '@/src/lib/auth-routes';
+import { AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE, VERIFY_MODES } from '@/src/lib/auth-routes';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   CODE_SOURCES,
@@ -94,7 +94,7 @@ export default function SignupNameScreen() {
     return () => clearTimeout(handle);
   }, [hydrated, fullName, stageName]);
 
-  if (!ticket) return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+  if (!ticket) return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
 
   const nameValid = fullName.trim().length >= MIN_NAME_LENGTH;
   // The role comes from the draft: until it is read nothing role-specific
@@ -184,7 +184,7 @@ export default function SignupNameScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
         <FunnelHeader
-          onBack={() => safeBack(router, SIGNUP_ENTRY_ROUTE as never)}
+          onBack={() => safeBack(router, SIGNED_OUT_ENTRY_ROUTE as never)}
           steps={isTalent ? steps : undefined}
         />
         <KeyboardAvoidingView

@@ -1,6 +1,6 @@
 import { Roles, type UserRole } from '../shared/enums';
 
-import { SIGNUP_ENTRY_ROUTE } from './auth-routes';
+import { SIGNED_OUT_ENTRY_ROUTE } from './auth-routes';
 
 // =============================================================================
 // Route access — the decision half of the deep-link guard (Q2.5, T-11, V-08).
@@ -44,11 +44,11 @@ export interface RouteAccessInput {
 }
 
 /**
- * Signed-out landing: the email-entry screen (round 4 set 2). Sign-in and
- * sign-up both start there; the intro photos, shown until the first sign-in
- * on the device, come before it.
+ * Signed-out landing: the entry screen with the Sign up / Sign in choice
+ * (2026-12-16; it was the email screen in round 4 set 2). The intro photos,
+ * shown until the first sign-in on the device, come before it.
  */
-export const SIGNED_OUT_HREF = SIGNUP_ENTRY_ROUTE;
+export const SIGNED_OUT_HREF = SIGNED_OUT_ENTRY_ROUTE;
 
 /** The root gate (app/index.tsx): it sends a session home, to onboarding or to /role. */
 export const SIGNED_IN_GATE_HREF = '/';
@@ -91,11 +91,10 @@ export function resolveRouteAccess(input: RouteAccessInput): RouteAccess {
 }
 
 // -----------------------------------------------------------------------------
-// The signed-out screens (/intro, /auth/*) — the mirror-image guard.
+// The signed-out screens (/intro, /welcome, /auth/*) — the mirror-image guard.
 // -----------------------------------------------------------------------------
-// A signed-in user reaching them by deep link goes to the root gate, as the
-// old /welcome did. The decision uses the session as it was when the screen
-// was reached, not as it is now: signing in ON these screens is how they
+// A signed-in user reaching them by deep link goes to the root gate. The
+// decision uses the session as it was when the screen was reached, not as it is now: signing in ON these screens is how they
 // end, and completion leaves by itself (enterSignedIn) — a redirect fired by
 // the session flipping would race it.
 // -----------------------------------------------------------------------------
