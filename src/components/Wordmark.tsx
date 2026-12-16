@@ -5,7 +5,7 @@ import { useTheme } from '@/src/design/theme';
 
 // -----------------------------------------------------------------------------
 // Wordmark — "ON-SET", always LTR, the hyphen drawn as an amber bar (a fill,
-// never amber text). Leads the email-entry screen (it led /welcome before).
+// never amber text). Leads the signed-out entry screen (/welcome).
 // -----------------------------------------------------------------------------
 export function Wordmark() {
   const theme = useTheme();

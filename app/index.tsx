@@ -23,9 +23,10 @@ export default function Index() {
 
   if (session.status === 'loading') return holding;
   if (session.status === 'signed-out') {
-    // Round 4 set 2: signed-out users see the intro photos first (until Skip /
-    // Get Started or the first sign-in on this device), then the email-entry
-    // screen; the account type is picked after the code, by new users only.
+    // Signed-out users see the intro photos first (until Skip / Get Started
+    // or the first sign-in on this device), then the entry screen with the
+    // Sign up / Sign in choice; the account type is picked after the code, by
+    // new users only.
     // The legacy `onboarded` flag is still written elsewhere.
     const entry = signedOutEntryRoute({
       introSeen: isIntroSeen(),
@@ -75,7 +76,8 @@ export default function Index() {
  * them to the sign-in entry, else their home. Lazy state (not a ref read during
  * render) keeps the one-shot consume stable across re-renders.
  *
- * ON-SET Phase 8: a talent's home is Home, a producer's is Me.
+ * A talent's home is Home (Today), a producer's is Projects: the first tab
+ * of each role's bar (homeHrefForRole).
  */
 function PostGateRedirect({ homeHref }: { homeHref: string }) {
   // Peek during render (pure, StrictMode-safe), consume after commit.

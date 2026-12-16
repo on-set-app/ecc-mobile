@@ -193,14 +193,28 @@
       "consentEnd": ".",
       "ctaCreate": "Create account"
     },
+    "entry": {
+      "title": "Casting in Egypt, all in one place",
+      "sub": "Create an account or sign in. Both start with your email.",
+      "signUp": "Sign up",
+      "signIn": "Sign in"
+    },
     "email": {
-      "title": "What's your email?",
-      "sub": "Sign in or create your account. Both start with your email.",
-      "helper": "We'll email you a 6-digit code. No password.",
-      "exists": "You already have an account"
+      "signUp": {
+        "title": "Sign up with your email",
+        "sub": "New to ON-SET? Start with your email.",
+        "switch": "Already have an account? Sign in"
+      },
+      "signIn": {
+        "title": "Sign in with your email",
+        "sub": "Welcome back. Enter the email on your account.",
+        "switch": "New here? Sign up"
+      },
+      "helper": "We'll email you a 6-digit code. No password."
     },
     "accountType": {
       "title": "Choose your account type",
+      "noAccountNote": "No account with this email yet. Let's create one.",
       "continueHint": "Pick an account type and accept the terms to continue."
     },
     "verify": {

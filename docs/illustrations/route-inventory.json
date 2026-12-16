@@ -109,13 +109,13 @@
       "source": "app/auth/email.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 206
+      "sourceLines": 202
     },
     {
       "source": "app/auth/login.tsx",
       "asset": null,
-      "disposition": "Redirect to /auth/email (retired route, round 4 set 2); no UI",
-      "sourceLines": 19
+      "disposition": "Redirect to /auth/email as a sign-in (retired route, round 4 set 2); no UI",
+      "sourceLines": 14
     },
     {
       "source": "app/auth/signup.tsx",
@@ -414,8 +414,8 @@
     {
       "source": "app/welcome.tsx",
       "asset": null,
-      "disposition": "Redirect to /auth/email (retired route, round 4 set 2); no UI",
-      "sourceLines": 18
+      "disposition": "Signed-out entry: wordmark, one line, Sign up / Sign in buttons (2026-12-16); no illustration",
+      "sourceLines": 110
     }
   ]
 }

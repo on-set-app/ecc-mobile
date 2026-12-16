@@ -8,8 +8,8 @@ import { useSignedOutScreenGuard } from '@/src/lib/route-guard';
 // chrome (FunnelHeader). The canvas colour behind them avoids a white flash
 // between pushes in dark mode.
 //
-// A signed-in user who lands here by deep link goes to the root gate, as the
-// old /welcome did. Signing in on these screens does not trip the guard:
+// A signed-in user who lands here by deep link goes to the root gate, as on
+// /welcome. Signing in on these screens does not trip the guard:
 // completion leaves by itself (enterSignedIn).
 export default function AuthLayout() {
   const theme = useTheme();

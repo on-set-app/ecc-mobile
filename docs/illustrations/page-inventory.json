@@ -31,14 +31,14 @@
       "route": "/auth/email",
       "file": "app/auth/email.tsx",
       "flow": "sign-up / sign-in",
-      "step": "email (the one signed-out entry after the intro photos)",
+      "step": "email (opened from the /welcome entry by Sign up or Sign in)",
       "kind": "stage-door",
       "motif": "The stage door opening, lamp lit: the way in",
-      "placement": "Above title1 t('auth.email.title'), under the wordmark + language row",
+      "placement": "Above title1 t(copy.titleKey) (auth.email.signUp.title / auth.email.signIn.title), under the Back + language row",
       "align": "start",
       "treatment": "include",
       "status": "placed",
-      "notes": "Round 4 set 2: replaces /welcome (carousel + role cards, retired to a redirect) and /auth/login (redirect). The welcome carousel's three kinds stay in use on their own pages."
+      "notes": "Round 4 set 2: replaced the /welcome carousel + role cards and /auth/login (redirect). Since 2026-12-16 /welcome is the Sign up / Sign in entry in front of this screen (wordmark, one line, two buttons; no illustration). The welcome carousel's three kinds stay in use on their own pages."
     },
     {
       "route": "/funnel/cats",

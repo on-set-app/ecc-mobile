@@ -22,23 +22,6 @@ export const OtpRequestInput = z.object({
 });
 export type OtpRequestInput = z.infer<typeof OtpRequestInput>;
 
-// =============================================================================
-// Email status (round 4 set 2, SET2-CONTRACT.md §1.1). POST
-// /v1/auth/email/status, anonymous: whether the address belongs to a finished
-// account. Nothing else comes back — no role, no name — and nothing is sent.
-// =============================================================================
-export const EmailStatusInput = z.object({
-  email: LoginEmail,
-});
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
-export type EmailStatusInput = z.infer<typeof EmailStatusInput>;
-
-export const EmailStatusResult = z.object({
-  exists: z.boolean(),
-});
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
-export type EmailStatusResult = z.infer<typeof EmailStatusResult>;
-
 const OtpCode = z.preprocess(
   (v) => (typeof v === 'string' ? toAsciiDigits(v.trim()) : v),
   z.string().regex(/^\d{6}$/),
