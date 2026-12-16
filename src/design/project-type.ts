@@ -34,7 +34,8 @@ export const PROJECT_TYPE_GROUP: Readonly<Record<ProjectType, ProjectTypeGroup>>
 
 /**
  * The group for a type. An unknown value (a server ahead of this build) falls
- * back to Drama, the neutral tile, rather than crashing a list row.
+ * back to Drama (the chip tint with the primary-text icon) rather than
+ * crashing a list row.
  */
 export function projectTypeGroupOf(type: string): ProjectTypeGroup {
   return (PROJECT_TYPE_GROUP as Record<string, ProjectTypeGroup | undefined>)[type]

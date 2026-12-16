@@ -24,6 +24,7 @@ import {
 } from '@/src/lib/discover-chips';
 import { locationLabel } from '@/src/lib/location-labels';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
+import { useProjectTypeDisplay } from '@/src/store/project-types';
 import { formatShootDates } from '@/src/screens/schedule/day-date';
 
 // =============================================================================
@@ -76,6 +77,7 @@ function deadlineLabel(
 
 export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
   const { t } = useTranslation();
+  const describeType = useProjectTypeDisplay();
   const theme = useTheme(lang);
   const pay = usePayLabel(role.payStatus, role.payAmountEgp, lang);
 
@@ -102,7 +104,8 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
         ? null
         : deadlineLabel(deadline, project.applyDeadline, lang, t);
 
-  const typeText = t(`projects.types.${project.type}`, { defaultValue: project.type });
+  const typeDisplay = describeType(project);
+  const typeText = typeDisplay.label;
   const facts = [typeText, placeText, shootText].filter(Boolean).join(' · ');
   const terms = [pay.label, deadlineText].filter(Boolean).join(' · ');
   const matchText =
@@ -135,7 +138,7 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
           {/* The type tile stands where a cover would be; the type is also
               written on line 2, so the tile stays silent for VoiceOver. */}
           <View style={{ opacity: isDead ? DIMMED_OPACITY : 1 }}>
-            <ProjectTypeTile type={project.type} size="md" />
+            <ProjectTypeTile type={typeDisplay.tileType} size="md" />
           </View>
           <View style={{ flex: 1, gap: 2, opacity: isDead ? DIMMED_OPACITY : 1 }}>
             <ProducerLine

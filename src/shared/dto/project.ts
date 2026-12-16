@@ -208,10 +208,34 @@ function refineLatLngPair(
   }
 }
 
+/**
+ * Round 4 set 3 (contract §3.3): a project's type is a key from the
+ * admin-managed list (GET /v1/taxonomy/project-types). The old enum stays
+ * for set-2 builds and old servers.
+ */
+const ProjectTypeKey = z.string().trim().min(1);
+
+/**
+ * §3.3: a create needs `typeKey` or the old `type`. The backend's #22 report:
+ * `typeKey` wins when both are sent; this build never sends both
+ * (src/lib/project-types.ts, projectTypeFields).
+ */
+function refineProjectTypeGiven(
+  d: { typeKey?: string; type?: string },
+  ctx: z.RefinementCtx,
+): void {
+  if (d.typeKey === undefined && d.type === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['type'], message: 'typeKey or type is required' });
+  }
+}
+
 export const CreateProjectInput = z
   .object({
     title: Title,
-    type: z.enum(ProjectTypeValues),
+    /** Preferred (§3.3). Must exist and not be archived, else 400 PROJECT_TYPE_INVALID. */
+    typeKey: ProjectTypeKey.optional(),
+    /** Kept for set-2 builds and old servers; maps to LEGACY_PROJECT_TYPE_MAP[type]. */
+    type: z.enum(ProjectTypeValues).optional(),
     description: Description,
     // Production round 2 (decision 6): optional until submit — the wizard
     // asks for the location on its second step. Submit refuses a project
@@ -231,6 +255,7 @@ export const CreateProjectInput = z
     lat: Latitude.optional(),
     lng: Longitude.optional(),
   })
+  .superRefine(refineProjectTypeGiven)
   .superRefine(refineShootMode)
   .superRefine(refineLatLngPair)
   .transform((d) => deriveShootWindow(d))
@@ -247,6 +272,11 @@ export type CreateProjectInput = z.infer<typeof CreateProjectInput>;
 export const UpdateProjectInput = z
   .object({
     title: Title.optional(),
+    /**
+     * §3.3: sent only when the type changes. An unchanged project whose type
+     * was archived later stays editable because this is left out.
+     */
+    typeKey: ProjectTypeKey.optional(),
     type: z.enum(ProjectTypeValues).optional(),
     description: Description.optional(),
     city: City.optional(),
@@ -474,7 +504,10 @@ export const ProjectView = z.object({
   id: z.string(),
   producerId: z.string(),
   title: z.string(),
+  /** Kept for set-2 builds: the type key's legacyType (§3.3). */
   type: z.enum(ProjectTypeValues),
+  /** Round 4 set 3 (§3.3): the type's key. Absent on an older server. */
+  typeKey: z.string().optional(),
   description: z.string(),
   // Production round 2 (decision 6): null on a draft that has not picked its
   // location yet. Talent-facing project reads stay non-null (only projects

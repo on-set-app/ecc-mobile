@@ -27,6 +27,10 @@ import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '@/sr
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import {
+  projectTypeFilterForServer,
+  projectTypeFilterSignature,
+} from '@/src/lib/project-types';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import {
   decodeFiltersParam,
@@ -44,6 +48,7 @@ import { BookmarkButton, RoleCard } from '@/src/screens/search/RoleCard';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import type { DiscoverSort } from '@/src/shared/enums';
+import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-types';
 
 // =============================================================================
 // Talent Roles tab (ON-SET Phase 7, restyled for ON-SET 2 / T-02).
@@ -139,6 +144,14 @@ function SearchScreen() {
 
   const filterCount = Object.values(filters).filter((v) => v !== undefined).length;
 
+  // Round 4 set 3 (§3.5): a project-type filter as this server takes it —
+  // the list's key or group to a new server, the old enum to an old one.
+  const projectTypes = useProjectTypes();
+  const serverFilters = useMemo(
+    () => projectTypeFilterForServer(filters, projectTypes.support, projectTypes.index),
+    [filters, projectTypes.support, projectTypes.index],
+  );
+
   const fetchPage = useCallback(
     (cursor?: string) =>
       listOpenRoles({
@@ -146,9 +159,9 @@ function SearchScreen() {
         cursor,
         sort,
         ...(appliedQuery.length >= SEARCH_MIN_LENGTH ? { q: appliedQuery } : {}),
-        ...filters,
+        ...serverFilters,
       }),
-    [sort, appliedQuery, filters],
+    [sort, appliedQuery, serverFilters],
   );
 
   const refresh = useCallback(async () => {
@@ -242,6 +255,20 @@ function SearchScreen() {
     setReloadKey((k) => k + 1);
   }, []);
 
+  // When the server's answer about the project-type list changes what is
+  // sent for the same picked filter (key → old value, say), the list on
+  // screen and its cursor belong to the old query: start over, so a later
+  // page never mixes the two.
+  const sentTypePart = projectTypeFilterSignature(serverFilters);
+  const pickedTypePart = projectTypeFilterSignature(filters);
+  const lastTypeParts = useRef({ sent: sentTypePart, picked: pickedTypePart });
+  useEffect(() => {
+    const last = lastTypeParts.current;
+    lastTypeParts.current = { sent: sentTypePart, picked: pickedTypePart };
+    // A new pick restarts on its own (the sheet's onApply).
+    if (last.sent !== sentTypePart && last.picked === pickedTypePart) restart();
+  }, [sentTypePart, pickedTypePart, restart]);
+
   // Old deep link `/(tabs)/explore?tab=drafts`: saved roles are their own
   // screen now (T-04). Cleared after use, or every return to this tab would
   // push Saved again.
@@ -274,13 +301,18 @@ function SearchScreen() {
     }, [savedFiltersParam, savedNameParam, router, restart, toast, t]),
   );
 
-  /** T-05: save what the feed is showing now. */
+  /** T-05: save what the feed is showing now, said the way this server takes it. */
   const openSaveSearch = useCallback(() => {
-    const current = filtersFromFeed({ filters, q: appliedQuery });
-    router.push({
-      pathname: '/saved-searches/edit',
-      params: { filters: encodeFiltersParam(current) },
-    } as never);
+    void (async () => {
+      // As a project save does: a recent answer about the list decides the body.
+      const types = await ensureProjectTypesFresh();
+      const forServer = projectTypeFilterForServer(filters, types.support, types.index);
+      const current = filtersFromFeed({ filters: forServer, q: appliedQuery });
+      router.push({
+        pathname: '/saved-searches/edit',
+        params: { filters: encodeFiltersParam(current) },
+      } as never);
+    })();
   }, [filters, appliedQuery, router]);
 
   const onChangeQuery = useCallback(

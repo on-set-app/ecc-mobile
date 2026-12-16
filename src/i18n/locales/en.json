@@ -1193,6 +1193,17 @@
       "WEB": "Web",
       "SHORT_FILM": "Short film"
     },
+    "typePicker": {
+      "empty": "Project types couldn't load.",
+      "unknownType": "Project",
+      "archivedNote": "This type isn't offered any more. You can keep it or pick another.",
+      "errors": {
+        "invalid": "That project type isn't available. Pick another one.",
+        "archived": "That project type was retired. Pick another one.",
+        "duplicate": "That project type already exists.",
+        "staleOrder": "The project types changed in the meantime. Refresh and try again."
+      }
+    },
     "list": {
       "noRoles": "No roles yet",
       "roleCount_one": "{{count}} role",
@@ -3044,6 +3055,7 @@
       "applyFilters_other": "Apply {{count}} filters",
       "category": "Category",
       "projectType": "Project type",
+      "anyInGroup": "All {{group}}",
       "pay": "Compensation",
       "gender": "Gender",
       "governorate": "Governorate"

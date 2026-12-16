@@ -19,7 +19,6 @@ import { radius, space } from '@/src/design/tokens';
 import {
   RoleGenderValues,
   RolePayStatusValues,
-  ProjectTypeValues,
   type Gender,
   type PayStatus,
   type ProjectType,
@@ -28,7 +27,10 @@ import {
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { governorateLabel } from '@/src/lib/location-labels';
 import { offeredCategories } from '@/src/lib/talent-types';
+import { withProjectTypeFilter } from '@/src/lib/project-types';
 import { useTalentTypesServer } from '@/src/store/talent-types';
+
+import { ProjectTypeFilterSection } from './ProjectTypeFilterSection';
 
 // =============================================================================
 // RoleFilterSheet (ON-SET Phase 7) — filters for the talent's Search tab.
@@ -51,7 +53,11 @@ export interface RoleFilters {
   gender?: Gender;
   governorate?: EgyptGovernorate;
   payStatus?: PayStatus;
+  /** An old server, or an old saved search (§3.5). */
   projectType?: ProjectType;
+  /** Round 4 set 3: one type from the list, or any type in a group. */
+  projectTypeKey?: string;
+  projectTypeGroup?: string;
 }
 
 interface Props {
@@ -195,21 +201,11 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
                   ))}
                 </FilterSection>
 
-                <FilterSection label={t('search.filters.projectType')}>
-                  {ProjectTypeValues.map((pt) => (
-                    <Chip
-                      key={pt}
-                      label={t(`projects.types.${pt}`, { defaultValue: pt })}
-                      selected={filters.projectType === pt}
-                      size="sm"
-                      onPress={() =>
-                        setFilters((p) => ({
-                          ...p,
-                          projectType: p.projectType === pt ? undefined : pt,
-                        }))
-                      }
-                    />
-                  ))}
+                <FilterSection label={t('search.filters.projectType')} stacked>
+                  <ProjectTypeFilterSection
+                    filters={filters}
+                    onPick={(pick) => setFilters((p) => withProjectTypeFilter(p, pick))}
+                  />
                 </FilterSection>
 
                 <FilterSection label={t('search.filters.governorate')}>
@@ -268,9 +264,12 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
 
 function FilterSection({
   label,
+  stacked = false,
   children,
 }: {
   label: string;
+  /** The children lay themselves out (rows of their own) instead of one wrapping row. */
+  stacked?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -278,9 +277,11 @@ function FilterSection({
       <Text variant="headline" accessibilityRole="header">
         {label}
       </Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-        {children}
-      </View>
+      {stacked ? (
+        children
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>{children}</View>
+      )}
     </Stack>
   );
 }

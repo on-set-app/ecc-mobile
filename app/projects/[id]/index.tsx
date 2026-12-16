@@ -58,6 +58,7 @@ import { funnelSentence } from '@/src/screens/projects/funnel';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import type { ClientLinkView } from '@/src/shared/dto/client-link';
 import type { ProjectStats, ProjectView, RoleStats, RoleView } from '@/src/shared/dto/project';
+import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
 // R-02 Project — read view, DRAFT re-entry hub, and the home of every project
@@ -92,6 +93,7 @@ const PENDING = '—';
 
 function ProjectDetailScreen() {
   const { t, i18n } = useTranslation();
+  const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
@@ -291,7 +293,8 @@ function ProjectDetailScreen() {
   const dateRange = formatProjectWhen(project, lang, t);
   // The deciding facts in one line under the status (DESIGN.md: lead with
   // the answer). Each fact appears here and nowhere else on the screen.
-  const facts = [t(`projects.types.${project.type}`), locationText, dateRange]
+  const typeDisplay = describeType(project);
+  const facts = [typeDisplay.label, locationText, dateRange]
     .filter(Boolean)
     .join(' · ');
 
@@ -411,7 +414,7 @@ function ProjectDetailScreen() {
             is kept on the server, just not shown or changed here. The tile
             is decorative: the facts line beside it names the type. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
-          <ProjectTypeTile type={project.type} size="xl" />
+          <ProjectTypeTile type={typeDisplay.tileType} size="xl" />
           <Stack gap={2} style={{ flex: 1 }}>
             <View style={{ alignSelf: 'flex-start' }}>
               <ProjectStatusBadge status={project.status} size="md" />

@@ -40,7 +40,23 @@ export const PROJECT_SAVE_ERROR_FIELDS = {
   SHOOT_DATES: 'shootDates',
   APPLY_DEADLINE: 'applyDeadline',
   LOCATION: 'location',
+  TYPE: 'type',
 } as const satisfies Record<string, string>;
+
+/** Round 4 set 3 (§3.3): the project-type refusals' words. */
+export const PROJECT_TYPE_ERROR_COPY = {
+  INVALID: 'projects.typePicker.errors.invalid',
+  ARCHIVED: 'projects.typePicker.errors.archived',
+  DUPLICATE: 'projects.typePicker.errors.duplicate',
+  STALE_ORDER: 'projects.typePicker.errors.staleOrder',
+} as const satisfies Record<string, string>;
+
+/** The key a PROJECT_TYPE_INVALID refusal names (`params.typeKey`), if any. */
+export function refusedProjectTypeKey(err: ServerErrorLike): string | null {
+  if (err.code !== PROJECT_ERROR_CODES.TypeInvalid) return null;
+  const key = err.params?.typeKey;
+  return typeof key === 'string' && key.length > 0 ? key : null;
+}
 
 interface CodeLine {
   readonly field: string | null;
@@ -84,6 +100,19 @@ function codeLine(err: ServerErrorLike, t: TFunction): CodeLine | null {
       };
     case PROJECT_ERROR_CODES.MediaUploadMissing:
       return { field: null, line: t('projects.cover.uploadFailed') };
+    case PROJECT_ERROR_CODES.TypeInvalid:
+      return {
+        field: PROJECT_SAVE_ERROR_FIELDS.TYPE,
+        line: t(
+          err.params?.archived === true
+            ? PROJECT_TYPE_ERROR_COPY.ARCHIVED
+            : PROJECT_TYPE_ERROR_COPY.INVALID,
+        ),
+      };
+    case PROJECT_ERROR_CODES.TypeDuplicate:
+      return { field: null, line: t(PROJECT_TYPE_ERROR_COPY.DUPLICATE) };
+    case PROJECT_ERROR_CODES.TypeStaleOrder:
+      return { field: null, line: t(PROJECT_TYPE_ERROR_COPY.STALE_ORDER) };
     default:
       return null;
   }

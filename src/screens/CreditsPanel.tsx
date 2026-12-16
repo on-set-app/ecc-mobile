@@ -6,6 +6,7 @@ import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
 import { Section } from '@/src/screens/talent-profile/ProfileSections';
 import type { CreditView } from '@/src/shared/dto/credits';
+import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
 // CreditsPanel — talent's ON-SET work history (one row per COMPLETED
@@ -70,9 +71,10 @@ export function CreditRow({ credit }: { credit: CreditView }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const describeType = useProjectTypeDisplay();
   const subtitle = [
     credit.roleTitle,
-    t(`projects.types.${credit.projectType}`, { defaultValue: credit.projectType }),
+    describeType({ typeKey: credit.projectTypeKey, type: credit.projectType }).label,
     credit.producerCompanyName,
     formatDayYear(credit.completedAt, lang),
   ]

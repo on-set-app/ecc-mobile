@@ -7,6 +7,8 @@ import {
 } from '../shared/dto/saved-search';
 
 import { governorateLabel } from './location-labels';
+import type { ProjectTypeSnapshot } from './project-type-store';
+import { projectTypeFilterLabel } from './project-types';
 
 // =============================================================================
 // Saved searches (T-04 Searches, T-05 Save this search) — pure logic.
@@ -27,12 +29,24 @@ export interface FeedQueryState {
 
 const NAME_SEPARATOR = ' · ';
 
+/** The project-type list a summary names types and groups from (round 4 set 3). */
+export type ProjectTypeNames = Pick<ProjectTypeSnapshot, 'taxonomy' | 'index'>;
+
+const NO_PROJECT_TYPES: ProjectTypeNames = { taxonomy: { revision: 0, groups: [] }, index: new Map() };
+
 /**
  * "Actor · Cairo · Paid": the facets in the order a talent reads a role
  * (what, where, pay, kind of project, who), then the search text in quotes.
  * No facets at all reads as "All roles". Never longer than a name may be.
+ * A project type is named from the list (`projectTypeKey`, `projectTypeGroup`)
+ * or, for an older search, from the old enum (`projectType`).
  */
-export function summarizeFilters(filters: SavedSearchFilters, t: Translate, lang: Lang): string {
+export function summarizeFilters(
+  filters: SavedSearchFilters,
+  t: Translate,
+  lang: Lang,
+  projectTypes: ProjectTypeNames = NO_PROJECT_TYPES,
+): string {
   const parts: string[] = [];
   if (filters.category) {
     parts.push(t(`projects.role.categoryOptions.${filters.category}`, { defaultValue: filters.category }));
@@ -41,9 +55,14 @@ export function summarizeFilters(filters: SavedSearchFilters, t: Translate, lang
   if (filters.payStatus) {
     parts.push(t(`projects.role.payStatus.${filters.payStatus}`, { defaultValue: filters.payStatus }));
   }
-  if (filters.projectType) {
-    parts.push(t(`projects.types.${filters.projectType}`, { defaultValue: filters.projectType }));
-  }
+  const projectTypeText = projectTypeFilterLabel(
+    filters,
+    projectTypes.taxonomy,
+    projectTypes.index,
+    lang,
+    t,
+  );
+  if (projectTypeText) parts.push(projectTypeText);
   if (filters.gender) {
     parts.push(t(`projects.role.genderOptions.${filters.gender}`, { defaultValue: filters.gender }));
   }
@@ -89,7 +108,9 @@ const SAVED_FILTER_KEYS = new Set<string>(Object.keys(SavedSearchFilters.shape))
  * Only the facets a saved search may store. A feed query object can carry
  * more (`projectId`, `sort`, `cursor`, `limit`); the server answers 400 for
  * `projectId` and the strict schema would reject the whole set, so anything
- * else is left out here rather than sent.
+ * else is left out here rather than sent. Round 4 set 3: `projectTypeKey`
+ * and `projectTypeGroup` are kept (they are in the schema); an old server
+ * gets them mapped first (projectTypeFilterForServer).
  */
 export function savedFiltersOnly(query: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(

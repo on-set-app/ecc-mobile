@@ -56,6 +56,7 @@ import { VerifyBanner, VerifyPendingNote } from '@/src/screens/projects/VerifyBa
 import type { ProjectView } from '@/src/shared/dto/project';
 import { Roles, type ProjectStatus } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
+import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
 // R-01 Projects — the producer's tab root (ON-SET 2).
@@ -362,15 +363,17 @@ function ProjectCard({
   onPress: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
 
+  const typeDisplay = describeType(project);
   const when = formatProjectWhen(project, lang, t);
   // Round 2 (decision 6): a draft may have neither dates nor a place yet;
   // say so rather than leave the line at the type alone.
   const place = locationLabel(project.city, project.governorate, lang);
   const meta = [
-    t(`projects.types.${project.type}`),
+    typeDisplay.label,
     when ?? (place || (project.status === 'DRAFT' ? t('projects.detail.noLocation') : null)),
   ]
     .filter(Boolean)
@@ -404,7 +407,7 @@ function ProjectCard({
     >
       {/* Projects have no photo or video: the type tile stands in for a
           poster. The type is also written on the meta line. */}
-      <ProjectTypeTile type={project.type} size="lg" />
+      <ProjectTypeTile type={typeDisplay.tileType} size="lg" />
       <View style={{ flex: 1, gap: 2, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
           <Text variant="title3" numberOfLines={2} uiDirection style={{ flex: 1 }}>

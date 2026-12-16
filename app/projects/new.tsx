@@ -1,19 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  ScrollView,
-  View,
-  type HostInstance,
-  type ScrollViewInstance,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import {
   BottomBar,
   Button,
-  Chip,
-  FieldError,
   FormMessage,
   Input,
   KeyboardAvoider,
@@ -40,15 +32,30 @@ import {
   projectIdentityErrors,
   projectIdentityInput,
 } from '@/src/lib/project-identity-form';
-import { projectSaveFormErrors } from '@/src/lib/project-save-error';
+import {
+  PROJECT_TYPE_ERROR_COPY,
+  projectSaveFormErrors,
+  refusedProjectTypeKey,
+} from '@/src/lib/project-save-error';
+import type { ProjectTypeSupport } from '@/src/lib/project-type-store';
+import {
+  choiceAfterRefusal,
+  choiceOfProject,
+  type ProjectTypeChoice,
+} from '@/src/lib/project-types';
 import { hasUnsavedIdentityInput } from '@/src/lib/project-wizard-leave';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
+import { ProjectTypePicker } from '@/src/screens/projects/ProjectTypePicker';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
-import { CreateProjectInput } from '@/src/shared/dto/project';
-import { ProjectTypeValues, type ProjectType } from '@/src/shared/enums';
+import { CreateProjectInput, UpdateProjectInput } from '@/src/shared/dto/project';
+import {
+  ensureProjectTypesFresh,
+  getProjectTypes,
+  refreshProjectTypes,
+} from '@/src/store/project-types';
 
 // =============================================================================
 // Q2.7 (P-03): this screen is step 1 of the wizard AND the edit form for a
@@ -72,13 +79,29 @@ import { ProjectTypeValues, type ProjectType } from '@/src/shared/enums';
 // ON-SET 2 (R-03): native bar with Cancel leading (step 1 of a multi-step
 // flow), the shared WizardSteps bar, one content heading, and the one primary
 // action in the bottom bar.
+//
+// Round 4 set 3 (contract §3.3): the type comes from the admin-managed
+// project-type list (ProjectTypePicker). A new server is sent `typeKey`, an
+// old one (no list) `type`; an edit sends the type only when it changed, so
+// a project whose type was archived later stays editable. A refused key
+// (PROJECT_TYPE_INVALID) is said under the field, the list is re-read, and
+// the key is no longer offered: the producer picks again.
 // =============================================================================
 
 interface FormState {
   title: string;
-  type: ProjectType | null;
+  type: ProjectTypeChoice | null;
   description: string;
 }
+
+type SaveBody =
+  | { readonly kind: 'create'; readonly data: CreateProjectInput }
+  | { readonly kind: 'update'; readonly data: UpdateProjectInput };
+
+/** saveBody: the picked type can't be said to this server (a field error). */
+const SAVE_BODY_TYPE_UNSAYABLE = 'type-unsayable';
+/** saveBody: the schema refused something else (the generic error). */
+const SAVE_BODY_UNPARSABLE = 'unparsable';
 
 const INITIAL: FormState = {
   title: '',
@@ -103,6 +126,15 @@ function NewProjectScreen() {
   // The live call's reviewed fields as approved, to warn before a save that
   // would send it back to review.
   const [approved, setApproved] = useState<ProjectReviewedFields | null>(null);
+  // The project's type when the edit opened: kept in the picker even if
+  // archived, and the baseline for "did the type change".
+  const [initialType, setInitialType] = useState<ProjectTypeChoice | null>(null);
+  // Keys the server refused (PROJECT_TYPE_INVALID); no longer offered.
+  const [refusedTypeKeys, setRefusedTypeKeys] = useState<ReadonlySet<string>>(() => new Set());
+  // How many times the producer picked a type. A server error under the
+  // type stays until they pick again — not when the screen drops the
+  // refused key from the form itself.
+  const [typePicks, setTypePicks] = useState(0);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -110,14 +142,14 @@ function NewProjectScreen() {
   // and all of them on Save — instead of a stack of toasts.
   const formErrors = useFormErrors({
     order: PROJECT_IDENTITY_FIELDS,
-    errors: projectIdentityErrors(form, t),
-    values: form,
+    errors: projectIdentityErrors(form, t, refusedTypeKeys),
+    values: { title: form.title, description: form.description, type: typePicks },
     scrollRef,
   });
   const { allowLeave } = useWizardLeaveGuard({
     step: PROJECT_WIZARD_STEPS.IDENTITY,
     isEditing: editingId !== null,
-    hasUnsavedInput: hasUnsavedIdentityInput(form),
+    hasUnsavedInput: hasUnsavedIdentityInput({ ...form, type: form.type?.key ?? null }),
   });
 
   useEffect(() => {
@@ -128,16 +160,19 @@ function NewProjectScreen() {
         const project = await getProject(editingId);
         if (cancelled) return;
         setWasPublished(project.status === 'PUBLISHED');
+        const types = getProjectTypes();
+        const type = choiceOfProject(project, types.index, types.support);
+        setInitialType(type);
         // The location is edited on Dates & location now, which warns about
         // its own review consequence; this form compares only what it sends.
         setApproved({
           title: project.title,
           description: project.description,
-          type: project.type,
+          type: type.key,
         });
         setForm({
           title: project.title,
-          type: project.type,
+          type,
           description: project.description,
         });
       } catch (err) {
@@ -159,13 +194,29 @@ function NewProjectScreen() {
   }, [editingId]);
 
   const onSubmit = async () => {
-    if (!formErrors.validate()) return;
-    const parsed = CreateProjectInput.safeParse(projectIdentityInput(form));
-    if (!parsed.success) return; // validate() above has the same schema
-    const data = parsed.data;
+    if (!formErrors.validate() || !form.type) return;
+    // The body depends on the server (§3.7): wait for a recent check.
+    setSubmitting(true);
+    const { support } = await ensureProjectTypesFresh();
+    setSubmitting(false);
+    const body = saveBody(support);
+    if (body === SAVE_BODY_TYPE_UNSAYABLE) {
+      // A type this server cannot be told (a new key, and no list there).
+      formErrors.showServerErrors({
+        fields: { type: t(PROJECT_TYPE_ERROR_COPY.INVALID) },
+        message: null,
+      });
+      return;
+    }
+    if (body === SAVE_BODY_UNPARSABLE) {
+      // validate() checked these fields; anything else is not the type's fault.
+      toast.showError(t('projects.new.errors.generic'));
+      return;
+    }
     // A live call whose title, type or description changes is hidden from
     // talent until a moderator approves it again. Say so first.
-    if (editingId && wasPublished && approved && projectEditNeedsReview(approved, data)) {
+    const reviewed = { title: form.title, description: form.description, type: form.type.key };
+    if (editingId && wasPublished && approved && projectEditNeedsReview(approved, reviewed)) {
       confirmSheet.show({
         title: t('projects.new.liveEditConfirmTitle'),
         message: t('projects.new.liveEditConfirmBody'),
@@ -173,21 +224,38 @@ function NewProjectScreen() {
           {
             label: t('projects.new.liveEditConfirmCta'),
             variant: 'primary',
-            onPress: () => void save(data),
+            onPress: () => void save(body),
           },
         ],
         cancelLabel: t('common.cancel'),
       });
       return;
     }
-    await save(data);
+    await save(body);
   };
 
-  const save = async (data: CreateProjectInput) => {
+  /** The body for this server, parsed by the shared schema. */
+  const saveBody = (
+    support: ProjectTypeSupport,
+  ): SaveBody | typeof SAVE_BODY_TYPE_UNSAYABLE | typeof SAVE_BODY_UNPARSABLE => {
+    const input = projectIdentityInput(form, {
+      support,
+      initial: editingId ? initialType : null,
+    });
+    if (!input) return SAVE_BODY_TYPE_UNSAYABLE;
+    if (editingId) {
+      const parsed = UpdateProjectInput.safeParse(input);
+      return parsed.success ? { kind: 'update', data: parsed.data } : SAVE_BODY_UNPARSABLE;
+    }
+    const parsed = CreateProjectInput.safeParse(input);
+    return parsed.success ? { kind: 'create', data: parsed.data } : SAVE_BODY_UNPARSABLE;
+  };
+
+  const save = async (body: SaveBody) => {
     setSubmitting(true);
     try {
-      if (editingId) {
-        const updated = await updateProject(editingId, data);
+      if (editingId && body.kind === 'update') {
+        const updated = await updateProject(editingId, body.data);
         // P-44 / decision G: a title or description change on a live call
         // sends it back to moderation, so the producer is told — the detail
         // screen they land on will show PENDING_REVIEW and they should know
@@ -200,7 +268,8 @@ function NewProjectScreen() {
         safeBack(router, `/projects/${editingId}`);
         return;
       }
-      const created = await createProject(data);
+      if (body.kind !== 'create') return;
+      const created = await createProject(body.data);
       // Step 1 → Step 2 (Logistics). The detail view ([id]/index.tsx) is no
       // longer the wizard exit; it's the read view + DRAFT re-entry hub.
       // Saved: the replace is not a "discard".
@@ -216,9 +285,24 @@ function NewProjectScreen() {
         formErrors.setMessage(t('projects.new.errors.notEditable'));
         return;
       }
+      if (err instanceof ApiError && err.code === PROJECT_ERROR_CODES.TypeInvalid) {
+        // Said under the type field (below); the list is re-read, the
+        // refused key is no longer offered and leaves the form, so the
+        // producer picks again (or keeps the project's own type).
+        const refusedKey = refusedProjectTypeKey(err) ?? form.type?.key ?? null;
+        if (refusedKey) {
+          const refused = new Set(refusedTypeKeys).add(refusedKey);
+          setRefusedTypeKeys(refused);
+          setForm((p) => ({ ...p, type: choiceAfterRefusal(p.type, initialType, refused) }));
+        }
+        void refreshProjectTypes();
+      }
       const mapped =
         err instanceof ApiError
-          ? projectSaveFormErrors(err, t, { fields: PROJECT_IDENTITY_FIELDS })
+          ? projectSaveFormErrors(err, t, {
+              fields: PROJECT_IDENTITY_FIELDS,
+              aliases: { typeKey: 'type' },
+            })
           : null;
       if (mapped) formErrors.showServerErrors(mapped);
       else toast.showError(t('projects.new.errors.generic'));
@@ -290,20 +374,18 @@ function NewProjectScreen() {
             maxLength={120}
           />
 
-          <ChipGroup
+          <ProjectTypePicker
             label={t('projects.new.typeLabel')}
+            value={form.type}
+            onChange={(type) => {
+              setTypePicks((n) => n + 1);
+              setForm((p) => ({ ...p, type }));
+            }}
+            keep={initialType?.key ?? null}
+            exclude={refusedTypeKeys}
             error={formErrors.errorFor('type')}
             fieldRef={formErrors.fieldRef('type')}
-          >
-            {ProjectTypeValues.map((tp) => (
-              <Chip
-                key={tp}
-                label={t(`projects.types.${tp}`)}
-                selected={form.type === tp}
-                onPress={() => setForm((p) => ({ ...p, type: tp }))}
-              />
-            ))}
-          </ChipGroup>
+          />
 
           <Input
             label={t('projects.new.descriptionLabel')}
@@ -336,29 +418,6 @@ function NewProjectScreen() {
           onPress={onSubmit}
         />
       </BottomBar>
-    </View>
-  );
-}
-
-/** A field label (same subhead as Input's) over a wrapping row of chips, and its error. */
-function ChipGroup({
-  label,
-  error,
-  fieldRef,
-  children,
-}: {
-  label: string;
-  error?: string;
-  fieldRef?: (node: HostInstance | null) => void;
-  children: ReactNode;
-}) {
-  return (
-    <View ref={fieldRef} collapsable={false} style={{ gap: space[2] }}>
-      <Text variant="subhead" tone="secondary">
-        {label}
-      </Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>{children}</View>
-      {error ? <FieldError message={error} /> : null}
     </View>
   );
 }

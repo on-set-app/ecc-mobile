@@ -48,7 +48,14 @@ export const DiscoverRolesQuery = z.object({
   // see the header of shared/matching/role-match.ts. Keeping both in one
   // file is deliberate: the distinction only stays clear if it is visible.
   payStatus: z.enum(PayStatusValues).optional(),
+  // Matches every project whose type key's legacyType is this (§3.5).
   projectType: z.enum(ProjectTypeValues).optional(),
+  // Round 4 set 3 (contract §3.5): one type, or any type in a group (by
+  // slug). An unknown key or slug matches nothing. At most one of
+  // projectType | projectTypeKey | projectTypeGroup, else 400 — checked by
+  // the server; not a refinement here, which would break `.pick()`.
+  projectTypeKey: z.string().min(1).optional(),
+  projectTypeGroup: z.string().min(1).optional(),
   sort: z.enum(DiscoverSortValues).default('MATCH'),
   // One project's open roles (the talent project page). Feed reads only: a
   // saved search cannot store it (400), and `SavedSearchFilters` leaves it
@@ -96,6 +103,8 @@ export const DiscoverRoleProject = z.object({
   id: z.string(),
   title: z.string(),
   type: z.enum(ProjectTypeValues),
+  /** Round 4 set 3 (§3.3). Absent on an older server. */
+  typeKey: z.string().optional(),
   city: z.string(),
   governorate: z.string(),
   // ON-SET Phase 9 — the producer's cover. Safe on a public feed because a

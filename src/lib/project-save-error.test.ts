@@ -1,6 +1,8 @@
 import {
+  PROJECT_TYPE_ERROR_COPY,
   projectSaveErrorMessages,
   projectSaveFormErrors,
+  refusedProjectTypeKey,
   VALIDATION_FAILED_CODE,
 } from './project-save-error';
 import { PROJECT_ERROR_CODES } from './project-error-codes';
@@ -107,5 +109,60 @@ describe('projectSaveFormErrors', () => {
 
   it('returns null for an unknown refusal (the caller toasts a failure)', () => {
     expect(projectSaveFormErrors({ code: 'SOMETHING_ELSE' }, t, options)).toBeNull();
+  });
+});
+
+describe('project-type refusals (round 4 set 3, §3.2/§3.3)', () => {
+  const identity = { fields: ['title', 'type', 'description'] as const, aliases: { typeKey: 'type' as const } };
+
+  it('puts PROJECT_TYPE_INVALID under the type field, archived or unknown', () => {
+    expect(
+      projectSaveFormErrors(
+        { code: PROJECT_ERROR_CODES.TypeInvalid, params: { typeKey: 'SITCOM', archived: true } },
+        t,
+        identity,
+      ),
+    ).toEqual({ fields: { type: PROJECT_TYPE_ERROR_COPY.ARCHIVED }, message: null });
+    expect(
+      projectSaveFormErrors(
+        { code: PROJECT_ERROR_CODES.TypeInvalid, params: { typeKey: 'NOPE', archived: false } },
+        t,
+        identity,
+      ),
+    ).toEqual({ fields: { type: PROJECT_TYPE_ERROR_COPY.INVALID }, message: null });
+  });
+
+  it('says it as the form message on a form without a type field', () => {
+    expect(
+      projectSaveFormErrors({ code: PROJECT_ERROR_CODES.TypeInvalid }, t, { fields: ['location'] as const }),
+    ).toEqual({ fields: {}, message: PROJECT_TYPE_ERROR_COPY.INVALID });
+  });
+
+  it('places a typeKey validation issue under the type field', () => {
+    expect(
+      projectSaveFormErrors(
+        {
+          code: VALIDATION_FAILED_CODE,
+          params: { issues: [{ code: 'too_small', path: ['typeKey'], message: 'Too small' }] },
+        },
+        t,
+        identity,
+      )?.fields,
+    ).toHaveProperty('type');
+  });
+
+  it('maps the admin-only codes if they ever surface', () => {
+    expect(projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.TypeDuplicate }, t)).toEqual([
+      PROJECT_TYPE_ERROR_COPY.DUPLICATE,
+    ]);
+    expect(projectSaveErrorMessages({ code: PROJECT_ERROR_CODES.TypeStaleOrder }, t)).toEqual([
+      PROJECT_TYPE_ERROR_COPY.STALE_ORDER,
+    ]);
+  });
+
+  it('reads the refused key from params', () => {
+    expect(refusedProjectTypeKey({ code: PROJECT_ERROR_CODES.TypeInvalid, params: { typeKey: 'X' } })).toBe('X');
+    expect(refusedProjectTypeKey({ code: PROJECT_ERROR_CODES.TypeInvalid })).toBeNull();
+    expect(refusedProjectTypeKey({ code: 'OTHER', params: { typeKey: 'X' } })).toBeNull();
   });
 });
