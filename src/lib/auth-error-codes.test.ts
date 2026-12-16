@@ -1,4 +1,9 @@
-import { AUTH_ERROR_CODES, authErrorCopyKey, retryAfterSeconds } from './auth-error-codes';
+import {
+  AUTH_ERROR_CODES,
+  authErrorCopyKey,
+  phoneSaveErrorPlacement,
+  retryAfterSeconds,
+} from './auth-error-codes';
 
 const err = (status: number, code?: string, params?: Record<string, unknown>) => ({
   status,
@@ -35,5 +40,24 @@ describe('retryAfterSeconds', () => {
     expect(retryAfterSeconds(err(429, AUTH_ERROR_CODES.OtpResendCooldown))).toBeNull();
     expect(retryAfterSeconds(err(429, undefined, { retryAfterSeconds: 'soon' }))).toBeNull();
     expect(retryAfterSeconds(null)).toBeNull();
+  });
+});
+
+describe('phoneSaveErrorPlacement', () => {
+  it('puts what editing the number fixes under the field', () => {
+    expect(phoneSaveErrorPlacement(err(409, AUTH_ERROR_CODES.PhoneInUse))).toEqual({
+      field: 'auth.phoneInUse',
+    });
+    expect(phoneSaveErrorPlacement(err(400, 'VALIDATION_FAILED'))).toEqual({
+      field: 'validation.phone.invalidFormat',
+    });
+  });
+
+  it('keeps one-off failures off the field, so a plain retry is allowed', () => {
+    expect(phoneSaveErrorPlacement(err(0))).toEqual({ message: 'auth.phoneSaveFailed' });
+    expect(phoneSaveErrorPlacement(err(500))).toEqual({ message: 'auth.phoneSaveFailed' });
+    expect(phoneSaveErrorPlacement(new Error('offline'))).toEqual({
+      message: 'auth.phoneSaveFailed',
+    });
   });
 });

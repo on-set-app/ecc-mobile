@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
 
 import { PhoneField } from '@/src/components/PhoneField';
 import { Input, ListGroup, ListRow, OptionRow, Stack, Text } from '@/src/design/components';
@@ -6,8 +7,10 @@ import {
   WithPageIllustration,
   type PageIllustrationKind,
 } from '@/src/design/illustrations/PageIllustration';
+import type { FormErrors } from '@/src/design/use-form-errors';
 import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
 import { PRODUCER_GROUP_ORDER } from '@/src/lib/producer-onboarding-flow';
+import type { ProducerProfileField } from '@/src/lib/producer-profile-form';
 import {
   IDENTITY_REQUIREMENT_ID,
   producerRequirements,
@@ -20,7 +23,7 @@ import {
   type ProducerEntityType,
 } from '@/src/shared/enums';
 
-import type { PatchProducerForm, ProducerOnboardingForm, ProducerProfileErrors } from './form';
+import type { PatchProducerForm, ProducerOnboardingForm } from './form';
 
 // =============================================================================
 // The three steps of producer sign-up (round 4 set 2, PLAN decision 4):
@@ -87,11 +90,11 @@ export function GroupStep({ form, patch }: { form: ProducerOnboardingForm; patch
 export function ProfileStep({
   form,
   patch,
-  errors,
+  formErrors,
 }: {
   form: ProducerOnboardingForm;
   patch: PatchProducerForm;
-  errors: ProducerProfileErrors;
+  formErrors: FormErrors<ProducerProfileField>;
 }) {
   const { t } = useTranslation();
 
@@ -116,38 +119,46 @@ export function ProfileStep({
         placeholder={namePlaceholder}
         value={form.companyName}
         onChangeText={(v) => patch('companyName', v)}
+        ref={formErrors.inputRef('companyName')}
+        onBlur={() => formErrors.blur('companyName')}
         maxLength={120}
         autoCapitalize="words"
-        error={errors.companyName}
+        error={formErrors.errorFor('companyName')}
       />
 
       {/* Round 2 (decision 5): governorate, then city, in one sheet. */}
-      <LocationField
-        mode={LOCATION_PICK_MODES.CITY}
-        label={t('producerWizard.profile.location')}
-        value={form.governorate ? { governorate: form.governorate, city: form.city } : null}
-        onChange={(picked) => {
-          patch('governorate', picked.governorate);
-          patch('city', picked.city);
-        }}
-        error={errors.location}
-      />
+      <View ref={formErrors.fieldRef('location')} collapsable={false}>
+        <LocationField
+          mode={LOCATION_PICK_MODES.CITY}
+          label={t('producerWizard.profile.location')}
+          value={form.governorate ? { governorate: form.governorate, city: form.city } : null}
+          onChange={(picked) => {
+            patch('governorate', picked.governorate);
+            patch('city', picked.city);
+          }}
+          error={formErrors.errorFor('location')}
+        />
+      </View>
 
       <Input
         label={t('producerWizard.presence.website')}
         placeholder={t('producerWizard.presence.websitePlaceholder')}
         value={form.website}
         onChangeText={(v) => patch('website', v)}
+        ref={formErrors.inputRef('website')}
+        onBlur={() => formErrors.blur('website')}
         helper={t('producerWizard.presence.websiteHelper')}
         autoCapitalize="none"
         keyboardType="url"
-        error={errors.website}
+        error={formErrors.errorFor('website')}
       />
 
       <PhoneField
+        ref={formErrors.inputRef('phone')}
         value={form.phone}
         onChange={(digits) => patch('phone', digits)}
-        error={errors.phone}
+        onBlur={() => formErrors.blur('phone')}
+        error={formErrors.errorFor('phone')}
       />
     </Stack>
   );

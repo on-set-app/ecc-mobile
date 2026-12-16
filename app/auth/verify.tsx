@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { Button, Stack, Text } from '@/src/design/components';
+import { Button, FieldError, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme, type Theme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
@@ -283,6 +283,17 @@ export default function VerifyScreen() {
     if (pasted) onCodeEdited(pasted);
   }
 
+  // Round 4 (F): Confirm stays enabled; pressed before all six digits are
+  // in, it says so under the boxes and puts the cursor back in the code.
+  function onConfirmPressed() {
+    if (code.length !== CODE_LENGTH) {
+      setError(t('auth.verify.incomplete', { length: CODE_LENGTH }));
+      inputRef.current?.focus();
+      return;
+    }
+    void onSubmit(code);
+  }
+
   // Entry mode sits on the email screen; signup mode on the name step. The
   // fallback (no history: a deep link) is the signed-out entry.
   const goBack = () => safeBack(router, SIGNED_OUT_ENTRY_ROUTE as never);
@@ -352,9 +363,7 @@ export default function VerifyScreen() {
             </Pressable>
 
             {error ? (
-              <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-                {error}
-              </Text>
+              <FieldError message={error} />
             ) : noticeKey ? (
               <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">
                 {t(noticeKey)}
@@ -439,9 +448,8 @@ export default function VerifyScreen() {
             variant="primary"
             size="lg"
             fullWidth
-            disabled={code.length !== CODE_LENGTH}
             loading={submitting}
-            onPress={() => onSubmit(code)}
+            onPress={onConfirmPressed}
           />
         </View>
         </KeyboardAvoidingView>

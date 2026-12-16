@@ -13,6 +13,7 @@ import { inputTextAlign } from '../../i18n/direction';
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { fontFamilyFor, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
+import { FieldFootnote } from './FormErrors';
 import { Text } from './Text';
 
 const FIELD_MIN_HEIGHT = 50;
@@ -145,15 +146,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
           ]}
         />
       </View>
-      {error ? (
-        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : helper ? (
-        <Text variant="footnote" tone="secondary">
-          {helper}
-        </Text>
-      ) : null}
+      <FieldFootnote error={error} helper={helper} />
     </View>
   );
 });

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 
-import { Button, Stack, Text, useToast } from '@/src/design/components';
+import { BottomBar, Button, Stack, Text, useToast } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
@@ -191,14 +191,7 @@ export function PhotosStep({ onContinue, onSkip, slots, onSlotsChange }: PhotosS
         </Text>
       </ScrollView>
 
-      <View
-        style={{
-          paddingHorizontal: space[4],
-          paddingBottom: space[4],
-          paddingTop: space[3],
-          gap: space[1],
-        }}
-      >
+      <BottomBar style={{ gap: space[1] }}>
         <Button
           label={t('common.continue')}
           variant="primary"
@@ -207,7 +200,7 @@ export function PhotosStep({ onContinue, onSkip, slots, onSlotsChange }: PhotosS
           onPress={onContinue}
         />
         <Button label={t('common.skip')} variant="ghost" size="md" fullWidth onPress={onSkip} />
-      </View>
+      </BottomBar>
 
       {/* Month picker gate — keyed by pick so each open starts fresh. */}
       {pending !== null ? (

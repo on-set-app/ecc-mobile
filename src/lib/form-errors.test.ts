@@ -1,0 +1,251 @@
+import {
+  FIELDS_NEED_ATTENTION_KEY,
+  VALIDATION_FAILED_CODE,
+  applyServerErrors,
+  attentionAnnouncement,
+  changedFields,
+  clearServerFields,
+  emptyFormErrors,
+  errorCount,
+  firstErrorField,
+  issuesToFieldErrors,
+  orphanMessage,
+  revealAll,
+  revealField,
+  sectionOpensOnReveal,
+  serverErrorToFormErrors,
+  settleResolved,
+  submitBlockers,
+  visibleFieldErrors,
+  zodIssuesOf,
+  type FieldErrorMap,
+} from './form-errors';
+
+type F = 'name' | 'city' | 'height';
+const ORDER: readonly F[] = ['name', 'city', 'height'];
+
+const t = ((key: string, options?: { defaultValue?: string; count?: number }) =>
+  key.startsWith('validation.generic.') || key.startsWith('copy.')
+    ? key
+    : (options?.defaultValue ?? key)) as never;
+
+describe('field error timing', () => {
+  const errors: FieldErrorMap<F> = { name: 'Too short', height: 'Out of range' };
+
+  it('shows nothing before a field is left or Submit is pressed', () => {
+    expect(visibleFieldErrors(emptyFormErrors<F>(), errors, ORDER)).toEqual({});
+  });
+
+  it('shows a field error once the field is left', () => {
+    const state = revealField(emptyFormErrors<F>(), 'name', errors);
+    expect(visibleFieldErrors(state, errors, ORDER)).toEqual({ name: 'Too short' });
+  });
+
+  it('does not reveal a valid field on blur, so a later mistake waits for the next blur', () => {
+    const state = revealField(emptyFormErrors<F>(), 'city', errors);
+    expect(state.revealed).toEqual([]);
+    expect(visibleFieldErrors(state, { city: 'Pick a city' }, ORDER)).toEqual({});
+  });
+
+  it('clears the error as soon as the input is valid, and it stays cleared mid-typing', () => {
+    let state = revealField(emptyFormErrors<F>(), 'name', errors);
+    state = settleResolved(state, { height: 'Out of range' });
+    expect(state.revealed).toEqual([]);
+    // Typing a new mistake does not bring it back until the next blur.
+    expect(visibleFieldErrors(state, errors, ORDER)).toEqual({});
+  });
+
+  it('updates the message of a revealed field that is still wrong', () => {
+    const state = revealField(emptyFormErrors<F>(), 'name', errors);
+    expect(visibleFieldErrors(state, { name: 'Required' }, ORDER)).toEqual({ name: 'Required' });
+  });
+
+  it('settleResolved returns the same object when nothing changed', () => {
+    const state = revealField(emptyFormErrors<F>(), 'name', errors);
+    expect(settleResolved(state, errors)).toBe(state);
+  });
+
+  it('Submit reveals every error in screen order and drops the old form message', () => {
+    const state = revealAll({ ...emptyFormErrors<F>(), message: 'old' }, errors, ORDER);
+    expect(state.revealed).toEqual(['name', 'height']);
+    expect(state.message).toBeNull();
+    const visible = visibleFieldErrors(state, errors, ORDER);
+    expect(firstErrorField(visible, ORDER)).toBe('name');
+    expect(errorCount(visible)).toBe(2);
+  });
+});
+
+describe('attentionAnnouncement', () => {
+  it('is the count alone when focus lands on a text box that reads its error', () => {
+    expect(attentionAnnouncement('2 fields need attention', null)).toBe('2 fields need attention');
+  });
+
+  it('adds the first error when focus may not read it', () => {
+    expect(attentionAnnouncement('1 field needs attention', 'Pick a role')).toBe(
+      '1 field needs attention\nPick a role',
+    );
+  });
+});
+
+describe('reopening a section on each reveal', () => {
+  it('counts every Submit and every server refusal as a fresh reveal', () => {
+    let state = emptyFormErrors<F>();
+    expect(state.reveals).toBe(0);
+    state = revealAll(state, {}, ORDER);
+    expect(state.reveals).toBe(1);
+    state = applyServerErrors(state, { fields: {}, message: 'No' });
+    expect(state.reveals).toBe(2);
+    state = revealField(state, 'name', { name: 'Required' });
+    expect(state.reveals).toBe(2);
+  });
+
+  it('opens on a new reveal with an error inside, even if it was opened before', () => {
+    // Submit #1 opened it; the user closed it; Submit #2 must open it again.
+    expect(sectionOpensOnReveal(0, 1, true)).toBe(true);
+    expect(sectionOpensOnReveal(1, 2, true)).toBe(true);
+  });
+
+  it('stays as the user left it with no new reveal or no error inside', () => {
+    expect(sectionOpensOnReveal(2, 2, true)).toBe(false);
+    expect(sectionOpensOnReveal(1, 2, false)).toBe(false);
+  });
+});
+
+describe('server errors on a form', () => {
+  it('shows server field errors over client ones and holds them until the field changes', () => {
+    let state = applyServerErrors(emptyFormErrors<F>(), {
+      fields: { city: 'Unknown city' },
+      message: 'Something else',
+    });
+    expect(visibleFieldErrors(state, {}, ORDER)).toEqual({ city: 'Unknown city' });
+    expect(state.message).toBe('Something else');
+    state = clearServerFields(state, ['name']);
+    expect(state.server).toEqual({ city: 'Unknown city' });
+    state = clearServerFields(state, ['city']);
+    expect(state.server).toEqual({});
+  });
+
+  it('stops showing a server error once its field no longer holds the refused value', () => {
+    const state = applyServerErrors(
+      emptyFormErrors<F>(),
+      { fields: { city: 'Unknown city' }, message: null },
+      { city: 'Atlantis', name: 'Sara' },
+    );
+    expect(visibleFieldErrors(state, {}, ORDER, { city: 'Atlantis', name: 'Sara' })).toEqual({
+      city: 'Unknown city',
+    });
+    expect(visibleFieldErrors(state, {}, ORDER, { city: 'Cairo', name: 'Sara' })).toEqual({});
+  });
+
+  it('clearServerFields returns the same object when nothing applies', () => {
+    const state = emptyFormErrors<F>();
+    expect(clearServerFields(state, ['city'])).toBe(state);
+  });
+
+  it('a standing server error is shown but does not block a resend', () => {
+    // A one-off failure the user cannot fix by editing (or a rule that has
+    // since changed): Submit must still reach the server.
+    const values = { city: 'Atlantis' };
+    let state = applyServerErrors(
+      emptyFormErrors<F>(),
+      { fields: { city: 'Unknown city' }, message: null },
+      values,
+    );
+    state = revealAll(state, {}, ORDER);
+    expect(visibleFieldErrors(state, {}, ORDER, values)).toEqual({ city: 'Unknown city' });
+    expect(errorCount(submitBlockers({}, ORDER))).toBe(0);
+  });
+
+  it('submitBlockers keeps the client errors, in screen order', () => {
+    expect(submitBlockers({ height: 'Out of range', name: 'Required', city: '' }, ORDER)).toEqual({
+      name: 'Required',
+      height: 'Out of range',
+    });
+  });
+
+  it('changedFields compares per key by identity', () => {
+    const arr = [1];
+    expect(changedFields({ name: 'a', city: arr }, { name: 'b', city: arr }, ORDER)).toEqual(['name']);
+  });
+});
+
+describe('issuesToFieldErrors', () => {
+  const issues = [
+    { code: 'too_small', origin: 'string', minimum: 2, path: ['name'], message: 'x' },
+    { code: 'too_small', origin: 'string', minimum: 5, path: ['name'], message: 'y' },
+    { code: 'too_big', origin: 'number', maximum: 250, path: ['heightCm'], message: 'z' },
+    { code: 'custom', path: ['socialLinks', 0, 'url'], message: 'Bad link' },
+    { code: 'custom', path: ['other'], message: 'Bad link' },
+  ] as never;
+
+  it('places each issue under its field, first message wins, aliases and orphans', () => {
+    const result = issuesToFieldErrors(issues, t, {
+      fields: ORDER,
+      aliases: { heightCm: 'height' },
+    });
+    expect(result.fields).toEqual({
+      name: 'validation.generic.tooShort',
+      height: 'validation.generic.tooHigh',
+    });
+    // De-duplicated: the same line from two paths is said once.
+    expect(result.orphans).toEqual(['Bad link']);
+  });
+
+  it('tries the full dotted path before the first segment', () => {
+    const result = issuesToFieldErrors(issues, t, {
+      fields: ORDER,
+      aliases: { 'socialLinks.0.url': 'city' },
+    });
+    expect(result.fields.city).toBe('Bad link');
+  });
+
+  it('orphanMessage joins what has no field into one message', () => {
+    expect(orphanMessage([])).toBeNull();
+    expect(orphanMessage(['a', 'b'])).toBe('a\nb');
+  });
+});
+
+describe('serverErrorToFormErrors', () => {
+  it('maps a VALIDATION_FAILED refusal back to the fields', () => {
+    const result = serverErrorToFormErrors(
+      {
+        code: VALIDATION_FAILED_CODE,
+        params: { issues: [{ code: 'custom', path: ['website'], message: 'Bad' }] },
+      },
+      t,
+      { fields: ORDER, aliases: { website: 'name' } },
+    );
+    expect(result).toEqual({ fields: { name: 'Bad' }, message: null });
+  });
+
+  it('puts a known code under its field, or as the form message', () => {
+    const codes = {
+      CITY_BAD: { field: 'city' as const, copyKey: 'copy.city' },
+      FROZEN: { copyKey: 'copy.frozen' },
+    };
+    expect(serverErrorToFormErrors({ code: 'CITY_BAD' }, t, { fields: ORDER, codes })).toEqual({
+      fields: { city: 'copy.city' },
+      message: null,
+    });
+    expect(serverErrorToFormErrors({ code: 'FROZEN' }, t, { fields: ORDER, codes })).toEqual({
+      fields: {},
+      message: 'copy.frozen',
+    });
+  });
+
+  it('returns null for what is not about the form (stays a toast)', () => {
+    expect(serverErrorToFormErrors({ code: 'OTHER' }, t, { fields: ORDER })).toBeNull();
+    expect(
+      serverErrorToFormErrors({ code: VALIDATION_FAILED_CODE, params: {} }, t, { fields: ORDER }),
+    ).toBeNull();
+  });
+
+  it('zodIssuesOf ignores entries without a path', () => {
+    expect(zodIssuesOf({ issues: [{ message: 'x' }] })).toBeNull();
+    expect(zodIssuesOf(undefined)).toBeNull();
+  });
+
+  it('names the plural key for the screen-reader count', () => {
+    expect(FIELDS_NEED_ATTENTION_KEY).toBe('forms.fieldsNeedAttention');
+  });
+});

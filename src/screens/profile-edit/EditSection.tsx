@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
+import { sectionOpensOnReveal } from '@/src/lib/form-errors';
 
 // =============================================================================
 // EditSection — one ROW of the edit-profile hub (P-02). The hub is a single
@@ -21,11 +22,32 @@ interface Props {
   readonly children: ReactNode;
   /** Mount expanded (deep-links like `?section=gallery`). */
   readonly initiallyOpen?: boolean;
+  /** A field inside has an error on screen (round 4, F). */
+  readonly errorInside?: boolean;
+  /**
+   * The form's reveal count (useFormErrors' `reveals`). Each new Submit or
+   * refusal opens the section again when `errorInside`, even if the user
+   * closed it since the last one.
+   */
+  readonly reveals?: number;
 }
 
-export function EditSection({ title, summary, children, initiallyOpen = false }: Props) {
+export function EditSection({
+  title,
+  summary,
+  children,
+  initiallyOpen = false,
+  errorInside = false,
+  reveals = 0,
+}: Props) {
   const theme = useTheme();
   const [open, setOpen] = useState(initiallyOpen);
+  // Adjusted while rendering (React's pattern for reacting to a prop).
+  const [seenReveals, setSeenReveals] = useState(reveals);
+  if (seenReveals !== reveals) {
+    setSeenReveals(reveals);
+    if (sectionOpensOnReveal(seenReveals, reveals, errorInside)) setOpen(true);
+  }
 
   return (
     <View>

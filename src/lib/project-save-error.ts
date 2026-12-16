@@ -1,6 +1,14 @@
 import type { TFunction } from 'i18next';
-import type { ZodIssue } from 'zod';
 
+import {
+  VALIDATION_FAILED_CODE,
+  issuesToFieldErrors,
+  orphanMessage,
+  zodIssuesOf,
+  type FieldErrorMap,
+  type IssueFieldOptions,
+  type ServerFormErrors,
+} from './form-errors';
 import { PROJECT_ERROR_CODES } from './project-error-codes';
 import { formatZodIssues } from './zod-i18n';
 
@@ -11,23 +19,74 @@ import { formatZodIssues } from './zod-i18n';
 // be in the past"). A validation failure carries its Zod issues in `params`,
 // which the same translator the client-side check uses can render; the known
 // domain codes get their own copy. Kept free of api.ts so it stays testable.
+//
+// Round 4 (F): a form screen places each refusal under its field instead
+// (`projectSaveFormErrors`); what has no field on that form becomes the one
+// message above its primary button.
 // =============================================================================
 
-export const VALIDATION_FAILED_CODE = 'VALIDATION_FAILED';
+export { VALIDATION_FAILED_CODE };
 
 interface ServerErrorLike {
   readonly code?: string;
   readonly params?: Record<string, unknown>;
 }
 
-function issuesOf(params: Record<string, unknown> | undefined): ZodIssue[] | null {
-  const raw = params?.issues;
-  if (!Array.isArray(raw)) return null;
-  const issues = raw.filter(
-    (i): i is ZodIssue =>
-      !!i && typeof i === 'object' && Array.isArray((i as { path?: unknown }).path),
-  );
-  return issues.length > 0 ? issues : null;
+/**
+ * The form field each known code is about, by the name project forms use
+ * for it. A form without that field shows the line as its form message.
+ */
+export const PROJECT_SAVE_ERROR_FIELDS = {
+  SHOOT_DATES: 'shootDates',
+  APPLY_DEADLINE: 'applyDeadline',
+  LOCATION: 'location',
+} as const satisfies Record<string, string>;
+
+interface CodeLine {
+  readonly field: string | null;
+  readonly line: string;
+}
+
+function codeLine(err: ServerErrorLike, t: TFunction): CodeLine | null {
+  switch (err.code) {
+    case PROJECT_ERROR_CODES.NotEditable:
+      return { field: null, line: t('projects.logistics.errors.notEditable') };
+    case PROJECT_ERROR_CODES.DeadlinePassed:
+      return {
+        field: PROJECT_SAVE_ERROR_FIELDS.APPLY_DEADLINE,
+        line: t('validation.applyDeadline.notPast'),
+      };
+    case PROJECT_ERROR_CODES.ShootDatesRequired:
+      return {
+        field: PROJECT_SAVE_ERROR_FIELDS.SHOOT_DATES,
+        line: t('projects.review.errors.missingDates'),
+      };
+    case PROJECT_ERROR_CODES.LocationRequired:
+      return {
+        field: PROJECT_SAVE_ERROR_FIELDS.LOCATION,
+        line: t('projects.review.errors.missingLocation'),
+      };
+    case PROJECT_ERROR_CODES.DateInPast: {
+      const field = typeof err.params?.field === 'string' ? err.params.field : null;
+      return {
+        field,
+        line: field
+          ? t(`validation.${field}.notPast`, {
+              defaultValue: t('validation.generic.notPast'),
+            })
+          : t('validation.generic.notPast'),
+      };
+    }
+    case PROJECT_ERROR_CODES.CityInvalid:
+      return {
+        field: PROJECT_SAVE_ERROR_FIELDS.LOCATION,
+        line: t('projects.logistics.errors.location'),
+      };
+    case PROJECT_ERROR_CODES.MediaUploadMissing:
+      return { field: null, line: t('projects.cover.uploadFailed') };
+    default:
+      return null;
+  }
 }
 
 /** Localized lines for a project save failure, or null if unrecognised. */
@@ -35,34 +94,45 @@ export function projectSaveErrorMessages(
   err: ServerErrorLike,
   t: TFunction,
 ): string[] | null {
-  switch (err.code) {
-    case VALIDATION_FAILED_CODE: {
-      const issues = issuesOf(err.params);
-      return issues ? formatZodIssues(issues, t) : null;
-    }
-    case PROJECT_ERROR_CODES.NotEditable:
-      return [t('projects.logistics.errors.notEditable')];
-    case PROJECT_ERROR_CODES.DeadlinePassed:
-      return [t('validation.applyDeadline.notPast')];
-    case PROJECT_ERROR_CODES.ShootDatesRequired:
-      return [t('projects.review.errors.missingDates')];
-    case PROJECT_ERROR_CODES.LocationRequired:
-      return [t('projects.review.errors.missingLocation')];
-    case PROJECT_ERROR_CODES.DateInPast: {
-      const field = typeof err.params?.field === 'string' ? err.params.field : null;
-      return [
-        field
-          ? t(`validation.${field}.notPast`, {
-              defaultValue: t('validation.generic.notPast'),
-            })
-          : t('validation.generic.notPast'),
-      ];
-    }
-    case PROJECT_ERROR_CODES.CityInvalid:
-      return [t('projects.logistics.errors.location')];
-    case PROJECT_ERROR_CODES.MediaUploadMissing:
-      return [t('projects.cover.uploadFailed')];
-    default:
-      return null;
+  if (err.code === VALIDATION_FAILED_CODE) {
+    const issues = zodIssuesOf(err.params);
+    return issues ? formatZodIssues(issues, t) : null;
   }
+  const known = codeLine(err, t);
+  return known ? [known.line] : null;
+}
+
+function formField<F extends string>(
+  name: string | null,
+  { fields, aliases }: IssueFieldOptions<F>,
+): F | null {
+  if (!name) return null;
+  const alias = aliases?.[name];
+  if (alias) return alias;
+  return (fields as readonly string[]).includes(name) ? (name as F) : null;
+}
+
+/**
+ * A project save refusal placed on a form: under its field when the form
+ * has that field (by name, or through `aliases`), else as the one form
+ * message. Null when it is not a refusal this module knows — a network or
+ * server failure the caller shows as a toast.
+ */
+export function projectSaveFormErrors<F extends string>(
+  err: ServerErrorLike,
+  t: TFunction,
+  options: IssueFieldOptions<F>,
+): ServerFormErrors<F> | null {
+  if (err.code === VALIDATION_FAILED_CODE) {
+    const issues = zodIssuesOf(err.params);
+    if (!issues) return null;
+    const { fields, orphans } = issuesToFieldErrors(issues, t, options);
+    return { fields, message: orphanMessage(orphans) };
+  }
+  const known = codeLine(err, t);
+  if (!known) return null;
+  const field = formField(known.field, options);
+  return field
+    ? { fields: { [field]: known.line } as FieldErrorMap<F>, message: null }
+    : { fields: {}, message: known.line };
 }

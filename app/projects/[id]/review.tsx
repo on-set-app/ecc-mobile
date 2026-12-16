@@ -9,10 +9,12 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  BottomBar,
   Button,
+  FieldError,
+  FormMessage,
   ListGroup,
   ListRow,
   NativeHeader,
@@ -26,17 +28,21 @@ import { usePayLabel } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
+import { FIELDS_NEED_ATTENTION_KEY } from '@/src/lib/form-errors';
 import { locationLabel } from '@/src/lib/location-labels';
 import { PROJECT_ERROR_CODES, getProject, submitProject } from '@/src/lib/project-client';
 import {
   PROJECT_SUBMIT_BLOCKERS,
+  REVIEW_SECTIONS,
   SUBMIT_BLOCKER_COPY,
   deadlineBlockerOf,
+  firstBlockerSection,
   hasProjectLocation,
   projectSubmitBlockers,
   scheduleBlockerOf,
   submitRefusalBlocker,
   type ProjectSubmitBlocker,
+  type ReviewSection,
 } from '@/src/lib/project-submit-check';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { lookSummaryParts } from '@/src/lib/role-look';
@@ -113,7 +119,15 @@ function ReviewScreen() {
     shootStart: string | null;
   } | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const logisticsY = useRef(0);
+  // Where each section starts in the scroll content (direct children of it).
+  const sectionY = useRef<Record<ReviewSection, number>>({
+    [REVIEW_SECTIONS.LOGISTICS]: 0,
+    [REVIEW_SECTIONS.ROLES]: 0,
+  });
+  // Round 4 (F): a submit refusal tied to no row (the call was already
+  // sent, or the server found a blocker this step had not), said once above
+  // Submit instead of in a toast. Cleared by the next Submit.
+  const [formMessage, setFormMessage] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
   const hasLoadedRef = useRef(false);
   const toast = useToast();
@@ -158,27 +172,32 @@ function ReviewScreen() {
     }, [refresh]),
   );
 
-  const revealDeadlineBlocker = useCallback(
-    (blocker: ProjectSubmitBlocker) => {
-      scrollRef.current?.scrollTo({ y: logisticsY.current, animated: !reduceMotion });
-      AccessibilityInfo.announceForAccessibility(t(SUBMIT_BLOCKER_COPY[blocker]));
+  /** Bring a section into view; say what is wrong there. */
+  const revealSection = useCallback(
+    (section: ReviewSection, announcement: string) => {
+      scrollRef.current?.scrollTo({ y: sectionY.current[section], animated: !reduceMotion });
+      AccessibilityInfo.announceForAccessibility(announcement);
     },
-    [reduceMotion, t],
+    [reduceMotion],
+  );
+
+  const revealDeadlineBlocker = useCallback(
+    (blocker: ProjectSubmitBlocker) =>
+      revealSection(REVIEW_SECTIONS.LOGISTICS, t(SUBMIT_BLOCKER_COPY[blocker])),
+    [revealSection, t],
   );
 
   const onSubmit = useCallback(async () => {
     if (!id || submitting) return;
     if (load.status !== 'ready') return;
-    // The server would refuse these; say so without the round trip.
+    setFormMessage(null);
+    // The server would refuse these; say so without the round trip. Every
+    // blocker is already said on its row (round 4, G/F): bring the first
+    // into view and say how many there are, rather than toasting them.
     const blockers = projectSubmitBlockers(load.project);
-    if (blockers.length > 0) {
-      // The deadline's line is already on screen under Dates & location;
-      // bring it into view rather than toasting it (round 4, G).
-      // So is a first shoot day that has passed.
-      const inPlace = scheduleBlockerOf(blockers);
-      const others = blockers.filter((b) => b !== inPlace);
-      if (others.length > 0) toast.showErrors(others.map((b) => t(SUBMIT_BLOCKER_COPY[b])));
-      if (inPlace) revealDeadlineBlocker(inPlace);
+    const section = firstBlockerSection(blockers);
+    if (section) {
+      revealSection(section, t(FIELDS_NEED_ATTENTION_KEY, { count: blockers.length }));
       return;
     }
     setSubmitting(true);
@@ -203,8 +222,10 @@ function ReviewScreen() {
         void refresh();
       } else if (blocker) {
         // Changed elsewhere since this step loaded: same words as the
-        // client-side check, and the rows catch up on the refetch.
-        toast.showError(t(SUBMIT_BLOCKER_COPY[blocker]), { id: `submit-${blocker}` });
+        // client-side check, above Submit, and the rows catch up on the
+        // refetch.
+        setFormMessage(t(SUBMIT_BLOCKER_COPY[blocker]));
+        AccessibilityInfo.announceForAccessibility(t(SUBMIT_BLOCKER_COPY[blocker]));
         void refresh();
       } else if (err instanceof ApiError) {
         // Map known server-side error codes to localized copy. Unknown codes
@@ -229,10 +250,9 @@ function ReviewScreen() {
               },
             ],
           });
-        } else if (err.code === 'PROJECT_INVALID_TRANSITION') {
-          toast.showError(t('projects.review.errors.alreadySubmitted'), {
-            id: 'submit-already',
-          });
+        } else if (err.code === PROJECT_ERROR_CODES.InvalidTransition) {
+          setFormMessage(t('projects.review.errors.alreadySubmitted'));
+          AccessibilityInfo.announceForAccessibility(t('projects.review.errors.alreadySubmitted'));
         } else {
           toast.showServerError(err.message);
         }
@@ -242,7 +262,19 @@ function ReviewScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [allowLeave, confirmSheet, id, load, refresh, revealDeadlineBlocker, router, submitting, t, toast]);
+  }, [
+    allowLeave,
+    confirmSheet,
+    id,
+    load,
+    refresh,
+    revealDeadlineBlocker,
+    revealSection,
+    router,
+    submitting,
+    t,
+    toast,
+  ]);
 
   if (load.status !== 'ready') {
     return (
@@ -276,6 +308,8 @@ function ReviewScreen() {
   // Decision 6: a draft may have no location yet. Shown as the one row
   // that needs attention, leading back to Dates & location.
   const hasLocation = hasProjectLocation(project);
+  // DRAFT with no shoot dates yet: said under Dates & location (round 4, F).
+  const hasDates = (project.shootStart ?? '').trim() !== '';
   const locationText = locationLabel(project.city, project.governorate, lang);
   const dateRange = formatProjectWhen(project, lang, t);
   // Round 4 (G): the deadline is required and has to pass the day rules.
@@ -292,7 +326,9 @@ function ReviewScreen() {
   const deadlineText = project.applyDeadline
     ? formatProjectDate(project.applyDeadline, lang)
     : t('projects.review.noDeadline');
-  const canSubmit = project.roles.length > 0 && !submitting;
+  // Round 4 (F): Submit stays enabled with something missing — pressing it
+  // brings the missing part into view and says what it is.
+  const canSubmit = !submitting;
   // Back to the step already in the stack (popping Roles and Review), so
   // Save & continue walks forward again instead of stacking a second copy.
   // Opened from the project page, there is none: it replaces this step.
@@ -359,7 +395,7 @@ function ReviewScreen() {
 
         <View
           onLayout={(e) => {
-            logisticsY.current = e.nativeEvent.layout.y;
+            sectionY.current[REVIEW_SECTIONS.LOGISTICS] = e.nativeEvent.layout.y;
           }}
         >
           <ListGroup
@@ -418,28 +454,37 @@ function ReviewScreen() {
             />
           </ListGroup>
         </View>
-        {hasLocation ? null : (
-          <Text variant="footnote" tone="danger" style={{ paddingHorizontal: space[4] }}>
-            {t(SUBMIT_BLOCKER_COPY[PROJECT_SUBMIT_BLOCKERS.LOCATION])}
-          </Text>
+        {/* Round 4 (F): each blocker in words with the error mark, under
+            the section it belongs to. */}
+        {hasDates && hasLocation && !deadlineBlocker ? null : (
+          <View style={{ paddingHorizontal: space[4], gap: space[2] }}>
+            {hasDates ? null : (
+              <FieldError message={t(SUBMIT_BLOCKER_COPY[PROJECT_SUBMIT_BLOCKERS.DATES])} />
+            )}
+            {hasLocation ? null : (
+              <FieldError message={t(SUBMIT_BLOCKER_COPY[PROJECT_SUBMIT_BLOCKERS.LOCATION])} />
+            )}
+            {deadlineBlocker ? <FieldError message={t(SUBMIT_BLOCKER_COPY[deadlineBlocker])} /> : null}
+          </View>
         )}
-        {deadlineBlocker ? (
-          <Text variant="footnote" tone="danger" style={{ paddingHorizontal: space[4] }}>
-            {t(SUBMIT_BLOCKER_COPY[deadlineBlocker])}
-          </Text>
-        ) : null}
 
-        {project.roles.length === 0 ? (
-          <Text variant="footnote" tone="danger" style={{ paddingHorizontal: space[4] }}>
-            {t('projects.review.errors.minOneRole')}
-          </Text>
-        ) : (
-          <ListGroup header={t('projects.review.sectionRoles', { count: project.roles.length })}>
-            {project.roles.map((role) => (
-              <RoleSummary key={role.id} role={role} />
-            ))}
-          </ListGroup>
-        )}
+        <View
+          onLayout={(e) => {
+            sectionY.current[REVIEW_SECTIONS.ROLES] = e.nativeEvent.layout.y;
+          }}
+        >
+          {project.roles.length === 0 ? (
+            <View style={{ paddingHorizontal: space[4] }}>
+              <FieldError message={t(SUBMIT_BLOCKER_COPY[PROJECT_SUBMIT_BLOCKERS.ROLES])} />
+            </View>
+          ) : (
+            <ListGroup header={t('projects.review.sectionRoles', { count: project.roles.length })}>
+              {project.roles.map((role) => (
+                <RoleSummary key={role.id} role={role} />
+              ))}
+            </ListGroup>
+          )}
+        </View>
 
         {/* Q2.2 (P-17): say up front, before the tap, that Submit will be
             refused until the account is verified. */}
@@ -453,10 +498,8 @@ function ReviewScreen() {
       </ScrollView>
 
       {/* The step's one committing action, in the bottom bar. */}
-      <SafeAreaView
-        edges={['bottom']}
-        style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3] }}
-      >
+      <BottomBar>
+        <FormMessage message={formMessage} />
         <Button
           label={submitting ? t('projects.review.submitting') : t('projects.review.submitCta')}
           variant="primary"
@@ -466,7 +509,7 @@ function ReviewScreen() {
           disabled={!canSubmit}
           onPress={onSubmit}
         />
-      </SafeAreaView>
+      </BottomBar>
     </View>
   );
 }

@@ -14,25 +14,6 @@ export interface ProducerOnboardingForm {
   phone: string;
 }
 
-/** Profile-step problems, each shown under its own field. */
-export interface ProducerProfileErrors {
-  companyName?: string;
-  location?: string;
-  website?: string;
-  phone?: string;
-}
-
-/** Which error a form edit clears. */
-export const PROFILE_ERROR_FOR_KEY: Partial<
-  Record<keyof ProducerOnboardingForm, keyof ProducerProfileErrors>
-> = {
-  companyName: 'companyName',
-  governorate: 'location',
-  city: 'location',
-  website: 'website',
-  phone: 'phone',
-};
-
 export const INITIAL_PRODUCER_FORM: ProducerOnboardingForm = {
   companyType: null,
   companyName: '',

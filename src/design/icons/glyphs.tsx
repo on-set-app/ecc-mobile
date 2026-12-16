@@ -1,4 +1,4 @@
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 // =============================================================================
 // Small drawn glyphs that replace text characters used as icons ("✓", "+",
@@ -36,6 +36,17 @@ export function PencilGlyph({ size = 14, color }: GlyphProps) {
         strokeWidth={2.2}
         strokeLinejoin="round"
       />
+    </Svg>
+  );
+}
+
+/** A circled "!" — marks an error beside its words (never colour alone). */
+export function AlertGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx={12} cy={12} r={9.5} stroke={color} strokeWidth={2.2} />
+      <Path d="M12 7.5v5.5" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+      <Circle cx={12} cy={16.6} r={1.4} fill={color} />
     </Svg>
   );
 }

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
+import { BottomBar, Button, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -110,7 +110,7 @@ export function VerifyChecklistStep({ onDone }: { onDone: () => void }) {
         </ListGroup>
       </ScrollView>
 
-      <View style={{ paddingHorizontal: space[4], paddingBottom: space[4], paddingTop: space[3] }}>
+      <BottomBar>
         <Button
           label={t('wizard.finishCta')}
           variant="primary"
@@ -119,7 +119,7 @@ export function VerifyChecklistStep({ onDone }: { onDone: () => void }) {
           loading={finishing}
           onPress={() => void finish()}
         />
-      </View>
+      </BottomBar>
     </View>
   );
 }

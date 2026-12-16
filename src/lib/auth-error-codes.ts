@@ -73,3 +73,22 @@ export function retryAfterSeconds(value: unknown): number | null {
   const raw = asStatusError(value)?.params?.retryAfterSeconds;
   return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.ceil(raw) : null;
 }
+
+/** Status of a request the server refused for its shape (Zod / ValidationPipe). */
+const BAD_REQUEST_STATUS = 400;
+
+/**
+ * Where a failed PUT /me/phone is shown. Only what the user can fix by
+ * editing the number goes under the phone field (taken, or refused as not a
+ * valid number); a held server error there would otherwise read as "change
+ * this" when the fix is "try again". Everything else (no network, a server
+ * failure) is a one-off: a message, and Continue stays a plain retry.
+ */
+export function phoneSaveErrorPlacement(
+  value: unknown,
+): { readonly field: string } | { readonly message: string } {
+  const e = asStatusError(value);
+  if (e?.code === AUTH_ERROR_CODES.PhoneInUse) return { field: 'auth.phoneInUse' };
+  if (e?.status === BAD_REQUEST_STATUS) return { field: 'validation.phone.invalidFormat' };
+  return { message: 'auth.phoneSaveFailed' };
+}

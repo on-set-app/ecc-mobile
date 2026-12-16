@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
-import { Button, Input, Stack, Text } from '@/src/design/components';
+import { Button, FormMessage, Input, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -258,11 +258,7 @@ export default function SignupNameScreen() {
               ) : null}
 
               {/* A failed "Create account": under the fields, in the flow. */}
-              {submitError ? (
-                <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-                  {submitError}
-                </Text>
-              ) : null}
+              <FormMessage message={submitError} />
             </Stack>
           </ScrollView>
 

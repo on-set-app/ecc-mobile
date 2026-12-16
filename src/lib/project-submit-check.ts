@@ -119,6 +119,28 @@ export function scheduleBlockerOf(
   return blockers.find((blocker) => SCHEDULE_BLOCKERS.includes(blocker)) ?? null;
 }
 
+/** The two Review sections a blocker is shown in (round 4, F). */
+export const REVIEW_SECTIONS = {
+  LOGISTICS: 'logistics',
+  ROLES: 'roles',
+} as const satisfies Record<string, string>;
+
+export type ReviewSection = (typeof REVIEW_SECTIONS)[keyof typeof REVIEW_SECTIONS];
+
+/**
+ * The section to bring into view when Submit is pressed with blockers: the
+ * first blocker's, in screen order (Dates & location above Roles). Null
+ * with no blockers.
+ */
+export function firstBlockerSection(
+  blockers: readonly ProjectSubmitBlocker[],
+): ReviewSection | null {
+  if (blockers.length === 0) return null;
+  return blockers.some((b) => b !== PROJECT_SUBMIT_BLOCKERS.ROLES)
+    ? REVIEW_SECTIONS.LOGISTICS
+    : REVIEW_SECTIONS.ROLES;
+}
+
 const REFUSAL_BLOCKERS: Readonly<Record<string, ProjectSubmitBlocker>> = {
   [PROJECT_ERROR_CODES.LocationRequired]: PROJECT_SUBMIT_BLOCKERS.LOCATION,
   [PROJECT_ERROR_CODES.ShootDatesRequired]: PROJECT_SUBMIT_BLOCKERS.DATES,

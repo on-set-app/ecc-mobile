@@ -2,9 +2,9 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  BottomBar,
   Button,
   ListGroup,
   ListRow,
@@ -264,10 +264,7 @@ function ClientLinksScreen() {
         ) : null}
       </ScrollView>
 
-      <SafeAreaView
-        edges={['bottom']}
-        style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3] }}
-      >
+      <BottomBar>
         <Button
           label={t('clientLinks.create')}
           variant="primary"
@@ -275,7 +272,7 @@ function ClientLinksScreen() {
           fullWidth
           onPress={onCreate}
         />
-      </SafeAreaView>
+      </BottomBar>
     </View>
   );
 }

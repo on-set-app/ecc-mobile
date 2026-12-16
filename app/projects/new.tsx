@@ -1,12 +1,20 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ActivityIndicator,
+  ScrollView,
+  View,
+  type HostInstance,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import {
+  BottomBar,
   Button,
   Chip,
+  FieldError,
+  FormMessage,
   Input,
   KeyboardAvoider,
   NativeHeader,
@@ -18,6 +26,7 @@ import {
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import {
   createProject,
@@ -26,11 +35,15 @@ import {
   updateProject,
 } from '@/src/lib/project-client';
 import { projectEditNeedsReview, type ProjectReviewedFields } from '@/src/lib/live-edit-review';
-import { projectSaveErrorMessages } from '@/src/lib/project-save-error';
+import {
+  PROJECT_IDENTITY_FIELDS,
+  projectIdentityErrors,
+  projectIdentityInput,
+} from '@/src/lib/project-identity-form';
+import { projectSaveFormErrors } from '@/src/lib/project-save-error';
 import { hasUnsavedIdentityInput } from '@/src/lib/project-wizard-leave';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
@@ -92,6 +105,15 @@ function NewProjectScreen() {
   const [approved, setApproved] = useState<ProjectReviewedFields | null>(null);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // Round 4 (F): each field says what is wrong under it — when it is left,
+  // and all of them on Save — instead of a stack of toasts.
+  const formErrors = useFormErrors({
+    order: PROJECT_IDENTITY_FIELDS,
+    errors: projectIdentityErrors(form, t),
+    values: form,
+    scrollRef,
+  });
   const { allowLeave } = useWizardLeaveGuard({
     step: PROJECT_WIZARD_STEPS.IDENTITY,
     isEditing: editingId !== null,
@@ -137,26 +159,9 @@ function NewProjectScreen() {
   }, [editingId]);
 
   const onSubmit = async () => {
-    // Collect every issue at once so the toast stack can surface all of them
-    // simultaneously — far more useful than the old "first error wins" UX.
-    const issues: string[] = [];
-    if (!form.type) issues.push(t('projects.new.errors.type'));
-    const parsed = CreateProjectInput.safeParse({
-      title: form.title.trim(),
-      type: form.type ?? undefined,
-      description: form.description.trim(),
-    });
-    if (!parsed.success) {
-      issues.push(...formatZodIssues(parsed.error.issues, t));
-    }
-    if (issues.length > 0) {
-      // The manual checks above and the schema can both object to the same
-      // field (an unpicked type fails `!form.type` and Zod's enum), so
-      // de-duplicate before the toast stack renders one reason twice.
-      toast.showErrors([...new Set(issues)]);
-      return;
-    }
-    if (!parsed.success) return; // for tsc — guarded above
+    if (!formErrors.validate()) return;
+    const parsed = CreateProjectInput.safeParse(projectIdentityInput(form));
+    if (!parsed.success) return; // validate() above has the same schema
     const data = parsed.data;
     // A live call whose title, type or description changes is hidden from
     // talent until a moderator approves it again. Say so first.
@@ -204,14 +209,19 @@ function NewProjectScreen() {
     } catch (err) {
       // The one refusal worth naming: the call moved into moderation (or was
       // closed) between this screen loading and Save. "Couldn't save the
-      // draft" would be both wrong and unhelpful.
+      // draft" would be both wrong and unhelpful. It is said above Save,
+      // like any refusal tied to no field; field refusals go under the
+      // field. Only a failure (no reply, a server error) is a toast.
       if (err instanceof ApiError && err.code === PROJECT_ERROR_CODES.NotEditable) {
-        toast.showError(t('projects.new.errors.notEditable'));
-      } else {
-        const lines = err instanceof ApiError ? projectSaveErrorMessages(err, t) : null;
-        if (lines && lines.length > 0) toast.showErrors(lines);
-        else toast.showError(t('projects.new.errors.generic'));
+        formErrors.setMessage(t('projects.new.errors.notEditable'));
+        return;
       }
+      const mapped =
+        err instanceof ApiError
+          ? projectSaveFormErrors(err, t, { fields: PROJECT_IDENTITY_FIELDS })
+          : null;
+      if (mapped) formErrors.showServerErrors(mapped);
+      else toast.showError(t('projects.new.errors.generic'));
     } finally {
       setSubmitting(false);
     }
@@ -241,6 +251,7 @@ function NewProjectScreen() {
       ) : (
       <KeyboardAvoider>
         <ScrollView
+          ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             flexGrow: 1,
@@ -273,10 +284,17 @@ function NewProjectScreen() {
             placeholder={t('projects.new.titlePlaceholder')}
             value={form.title}
             onChangeText={(v) => setForm((p) => ({ ...p, title: v }))}
+            ref={formErrors.inputRef('title')}
+            onBlur={() => formErrors.blur('title')}
+            error={formErrors.errorFor('title')}
             maxLength={120}
           />
 
-          <ChipGroup label={t('projects.new.typeLabel')}>
+          <ChipGroup
+            label={t('projects.new.typeLabel')}
+            error={formErrors.errorFor('type')}
+            fieldRef={formErrors.fieldRef('type')}
+          >
             {ProjectTypeValues.map((tp) => (
               <Chip
                 key={tp}
@@ -292,6 +310,9 @@ function NewProjectScreen() {
             placeholder={t('projects.new.descriptionPlaceholder')}
             value={form.description}
             onChangeText={(v) => setForm((p) => ({ ...p, description: v.slice(0, 5000) }))}
+            ref={formErrors.inputRef('description')}
+            onBlur={() => formErrors.blur('description')}
+            error={formErrors.errorFor('description')}
             multiline
             maxLength={5000}
           />
@@ -299,10 +320,8 @@ function NewProjectScreen() {
       </KeyboardAvoider>
       )}
 
-      <SafeAreaView
-        edges={['bottom']}
-        style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3] }}
-      >
+      <BottomBar>
+        <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
         <Button
           label={
             editingId
@@ -316,19 +335,30 @@ function NewProjectScreen() {
           disabled={prefilling}
           onPress={onSubmit}
         />
-      </SafeAreaView>
+      </BottomBar>
     </View>
   );
 }
 
-/** A field label (same subhead as Input's) over a wrapping row of chips. */
-function ChipGroup({ label, children }: { label: string; children: ReactNode }) {
+/** A field label (same subhead as Input's) over a wrapping row of chips, and its error. */
+function ChipGroup({
+  label,
+  error,
+  fieldRef,
+  children,
+}: {
+  label: string;
+  error?: string;
+  fieldRef?: (node: HostInstance | null) => void;
+  children: ReactNode;
+}) {
   return (
-    <View style={{ gap: space[2] }}>
+    <View ref={fieldRef} collapsable={false} style={{ gap: space[2] }}>
       <Text variant="subhead" tone="secondary">
         {label}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>{children}</View>
+      {error ? <FieldError message={error} /> : null}
     </View>
   );
 }

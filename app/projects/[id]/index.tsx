@@ -2,10 +2,11 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  BottomBar,
   Button,
+  type ConfirmSheetAction,
   ListGroup,
   ListRow,
   NativeHeader,
@@ -14,7 +15,6 @@ import {
   Text,
   useConfirmSheet,
   useToast,
-  type ConfirmSheetAction,
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { CheckGlyph, PlusGlyph } from '@/src/design/icons/glyphs';
@@ -585,10 +585,7 @@ function ProjectDetailScreen() {
       {/* A draft's one committing action sits in the bottom bar: the next
           missing step, or Submit once every step is done. */}
       {isDraft ? (
-        <SafeAreaView
-          edges={['bottom']}
-          style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3] }}
-        >
+        <BottomBar>
           <Button
             label={draftComplete ? t('projects.detail.submitCta') : t('projects.overview.continue')}
             variant="primary"
@@ -597,7 +594,7 @@ function ProjectDetailScreen() {
             disabled={busy}
             onPress={onDraftContinue}
           />
-        </SafeAreaView>
+        </BottomBar>
       ) : null}
     </View>
   );

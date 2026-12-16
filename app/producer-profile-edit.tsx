@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -7,10 +7,12 @@ import {
   Platform,
   ScrollView,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import {
   Button,
+  FormMessage,
   Input,
   SheetHeader,
   OptionRow,
@@ -20,15 +22,21 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import {
+  issuesToFieldErrors,
+  orphanMessage,
+  serverErrorToFormErrors,
+  type FieldErrorMap,
+} from '@/src/lib/form-errors';
 import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { editableProducerGroups } from '@/src/lib/producer-onboarding-flow';
 import { sentProducerEntityType } from '@/src/lib/producer-verification';
 import { safeBack } from '@/src/lib/safe-back';
-import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import type { ProducerOwnView } from '@/src/shared/dto/producer';
@@ -77,6 +85,19 @@ function fromProfile(p: ProducerOwnView): FormState {
   };
 }
 
+/** The fields this form can flag, in screen order (round 4, F). */
+const PRODUCER_EDIT_FIELDS = ['companyName', 'foundedYear', 'website', 'location'] as const;
+
+type ProducerEditField = (typeof PRODUCER_EDIT_FIELDS)[number];
+
+/** Where the update schema's paths sit on this form. */
+const PRODUCER_EDIT_ALIASES: Readonly<Record<string, ProducerEditField>> = {
+  city: 'location',
+  governorate: 'location',
+};
+
+const COMPANY_NAME_MIN = 2;
+
 function ProducerProfileEditScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -92,6 +113,7 @@ function ProducerProfileEditScreen() {
   // Null when the server sent none (an old server): no group is held back.
   const [entityType, setEntityType] = useState<ProducerEntityType | null>(null);
   const toast = useToast();
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   // The fetch lives in the effect and only sets state once it settles, so
   // the effect never sets state synchronously; a stale reply after unmount
@@ -139,24 +161,50 @@ function ProducerProfileEditScreen() {
     return UpdateProducerProfileInput.safeParse(raw);
   }, [form]);
 
+  // Round 4 (F): each problem under its field — checked when the field is
+  // left, all at once on Save (which stays tappable) — instead of toasts.
+  const fieldErrors = ((): FieldErrorMap<ProducerEditField> => {
+    if (!form) return {};
+    const out: FieldErrorMap<ProducerEditField> = {};
+    if (patch && !patch.success) {
+      Object.assign(
+        out,
+        issuesToFieldErrors(patch.error.issues, t, {
+          fields: PRODUCER_EDIT_FIELDS,
+          aliases: PRODUCER_EDIT_ALIASES,
+        }).fields,
+      );
+    }
+    if (form.companyName.trim().length < COMPANY_NAME_MIN) {
+      out.companyName = t('profile.errors.companyNameRequired');
+    }
+    if (form.city.trim().length < 1) out.location = t('profile.errors.cityRequired');
+    return out;
+  })();
+  const formErrors = useFormErrors({
+    order: PRODUCER_EDIT_FIELDS,
+    errors: fieldErrors,
+    values: form
+      ? {
+          companyName: form.companyName,
+          foundedYear: form.foundedYear,
+          website: form.website,
+          location: form.city,
+        }
+      : undefined,
+    scrollRef,
+  });
+
   const onSave = async () => {
     if (saving) return;
-    // Same pattern as profile-edit — gather every blocking reason and surface
-    // via toast instead of leaving the user stuck on a silently-disabled
-    // button. See profile-edit.tsx onSave for the full rationale.
     if (!form) return;
-    const reasons: string[] = [];
-    if (form.companyName.trim().length < 2) {
-      reasons.push(t('profile.errors.companyNameRequired'));
-    }
-    if (form.city.trim().length < 1) {
-      reasons.push(t('profile.errors.cityRequired'));
-    }
+    if (!formErrors.validate()) return;
     if (patch && !patch.success) {
-      reasons.push(...formatZodIssues(patch.error.issues, t));
-    }
-    if (reasons.length > 0) {
-      toast.showErrors(reasons);
+      const { orphans } = issuesToFieldErrors(patch.error.issues, t, {
+        fields: PRODUCER_EDIT_FIELDS,
+        aliases: PRODUCER_EDIT_ALIASES,
+      });
+      formErrors.setMessage(orphanMessage(orphans));
       return;
     }
     if (!patch || !patch.success) return; // tsc narrowing
@@ -170,6 +218,17 @@ function ProducerProfileEditScreen() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await signOutToWelcome(router);
+        return;
+      }
+      const mapped =
+        err instanceof ApiError
+          ? serverErrorToFormErrors(err, t, {
+              fields: PRODUCER_EDIT_FIELDS,
+              aliases: PRODUCER_EDIT_ALIASES,
+            })
+          : null;
+      if (mapped) {
+        formErrors.showServerErrors(mapped);
         return;
       }
       toast.showServerError(
@@ -219,7 +278,7 @@ function ProducerProfileEditScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Save stays tappable while not saving — onSave surfaces the reasons. */}
+      {/* Save stays tappable while not saving — onSave marks the reasons under their fields. */}
       <SheetHeader
         title={t('profile.editTitle')}
         leftAction={cancelAction}
@@ -236,11 +295,14 @@ function ProducerProfileEditScreen() {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
       >
         <ScrollView
+          ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[16] }}
           keyboardShouldPersistTaps="handled"
         >
           <Stack gap={6}>
+            {/* A refusal tied to no field, under the Save it answers. */}
+            <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
             {/* The Account tab re-reads the profile on focus, so the new
                 logo shows there as soon as this sheet closes. */}
             <ProducerLogoRow logoUrl={logoUrl} onChanged={(updated) => setLogoUrl(updated.logoUrl)} />
@@ -250,6 +312,9 @@ function ProducerProfileEditScreen() {
                 label={nameLabel}
                 value={form.companyName}
                 onChangeText={(v) => setForm((p) => (p ? { ...p, companyName: v } : p))}
+                ref={formErrors.inputRef('companyName')}
+                onBlur={() => formErrors.blur('companyName')}
+                error={formErrors.errorFor('companyName')}
                 maxLength={120}
                 autoCapitalize="words"
               />
@@ -262,6 +327,9 @@ function ProducerProfileEditScreen() {
                   )
                 }
                 keyboardType="numeric"
+                ref={formErrors.inputRef('foundedYear')}
+                onBlur={() => formErrors.blur('foundedYear')}
+                error={formErrors.errorFor('foundedYear')}
                 placeholder={t('profile.producer.foundedYearPlaceholder')}
                 helper={t('profile.producer.foundedYearHelper')}
               />
@@ -269,6 +337,9 @@ function ProducerProfileEditScreen() {
                 label={t('producerWizard.presence.website')}
                 value={form.website}
                 onChangeText={(v) => setForm((p) => (p ? { ...p, website: v } : p))}
+                ref={formErrors.inputRef('website')}
+                onBlur={() => formErrors.blur('website')}
+                error={formErrors.errorFor('website')}
                 placeholder={t('producerWizard.presence.websitePlaceholder')}
                 autoCapitalize="none"
                 keyboardType="url"
@@ -276,16 +347,19 @@ function ProducerProfileEditScreen() {
             </Stack>
 
             {/* Round 2 (decision 5): governorate, then city, in one sheet. */}
-            <LocationField
-              mode={LOCATION_PICK_MODES.CITY}
-              label={t('producerWizard.profile.location')}
-              value={toLocationValue(form.governorate, form.city)}
-              onChange={(picked) =>
-                setForm((p) =>
-                  p ? { ...p, governorate: picked.governorate, city: picked.city ?? '' } : p,
-                )
-              }
-            />
+            <View ref={formErrors.fieldRef('location')} collapsable={false}>
+              <LocationField
+                mode={LOCATION_PICK_MODES.CITY}
+                label={t('producerWizard.profile.location')}
+                value={toLocationValue(form.governorate, form.city)}
+                onChange={(picked) =>
+                  setForm((p) =>
+                    p ? { ...p, governorate: picked.governorate, city: picked.city ?? '' } : p,
+                  )
+                }
+                error={formErrors.errorFor('location')}
+              />
+            </View>
 
             {/* The group — single choice, within the account's entity type. */}
             <Stack gap={2}>

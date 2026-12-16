@@ -13,11 +13,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import {
   Avatar,
+  BottomBar,
   Button,
   HeaderTextButton,
   ListGroup,
@@ -518,7 +518,9 @@ function RoleDetailScreen() {
           1. Already applied → the status (no Apply, can't re-apply)
           2. Ended → says what happened instead of a disabled Apply
           3. Open + not applied → the one Apply button */}
-      <SafeAreaView edges={['bottom']} style={{ backgroundColor: theme.bg }}>
+      <BottomBar
+        style={{ backgroundColor: theme.bg, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, gap: 0 }}
+      >
         {role.myApplicationStatus !== null ? (
           <View style={[footerStyle, { flexDirection: 'row', alignItems: 'center', gap: space[3] }]}>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
@@ -565,7 +567,7 @@ function RoleDetailScreen() {
             </Text>
           </View>
         ) : null}
-      </SafeAreaView>
+      </BottomBar>
 
       <ApplySheet
         visible={sheetOpen}

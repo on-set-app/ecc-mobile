@@ -1,11 +1,12 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import {
+  BottomBar,
   Button,
+  FormMessage,
   ListGroup,
   ListRow,
   NativeHeader,
@@ -61,6 +62,9 @@ function RolesScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [deleting, setDeleting] = useState(false);
+  // Round 4 (F): Continue with no role says so above itself, in place of
+  // the hint, instead of a toast.
+  const [missingRoleShown, setMissingRoleShown] = useState(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   // Decision 9: Back to Dates & location or to the project page is silent;
@@ -191,18 +195,17 @@ function RolesScreen() {
     if (!id) return;
     if (load.status !== 'ready' || load.project.roles.length === 0) {
       // Guard: backend will throw ProjectRequiresRoleError on submit; we
-      // pre-empt by surfacing the same message inline so the producer can
-      // act before tapping through to the review screen.
-      toast.showError(t('projects.review.errors.minOneRole', {
-        defaultValue: 'Add at least one role before reviewing.',
-      }));
+      // pre-empt by saying the same thing above the button, in the page
+      // flow, so the producer can act before tapping through to Review.
+      setMissingRoleShown(true);
+      AccessibilityInfo.announceForAccessibility(t('projects.review.errors.minOneRole'));
       return;
     }
     // Sprint 3: navigate to the read-only review/submit step. The submit
     // button lives on /projects/[id]/review which calls submitProject()
     // and routes back to the detail screen on success.
     router.push({ pathname: '/projects/[id]/review', params: { id } } as never);
-  }, [id, load, router, t, toast]);
+  }, [id, load, router, t]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -325,24 +328,25 @@ function RolesScreen() {
           until there is a role, with the reason under it rather than a toast
           after the tap. */}
       {isDraft ? (
-        <SafeAreaView
-          edges={['bottom']}
-          style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[3], gap: space[2] }}
-        >
+        <BottomBar style={{ gap: space[2] }}>
+          {/* Round 4 (F): Continue stays enabled; pressed with no role, the
+              hint under it becomes the error above it. */}
+          {roles.length === 0 && missingRoleShown ? (
+            <FormMessage message={t('projects.review.errors.minOneRole')} />
+          ) : null}
           <Button
             label={t('projects.roles.reviewCta')}
             variant="primary"
             size="lg"
             fullWidth
-            disabled={roles.length === 0}
             onPress={onSubmitTapped}
           />
-          {roles.length === 0 ? (
+          {roles.length === 0 && !missingRoleShown ? (
             <Text variant="footnote" tone="secondary" align="center">
               {t('projects.review.errors.minOneRole')}
             </Text>
           ) : null}
-        </SafeAreaView>
+        </BottomBar>
       ) : null}
     </View>
   );

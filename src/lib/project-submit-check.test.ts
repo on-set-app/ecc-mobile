@@ -1,8 +1,10 @@
 import { PROJECT_ERROR_CODES } from './project-error-codes';
 import {
   PROJECT_SUBMIT_BLOCKERS,
+  REVIEW_SECTIONS,
   SUBMIT_BLOCKER_COPY,
   deadlineBlockerOf,
+  firstBlockerSection,
   deleteDraftErrorKey,
   hasProjectLocation,
   projectSubmitBlockers,
@@ -172,5 +174,15 @@ describe('deadlineBlockerOf', () => {
   it('is null when nothing is wrong with the deadline', () => {
     expect(deadlineBlockerOf([PROJECT_SUBMIT_BLOCKERS.LOCATION, PROJECT_SUBMIT_BLOCKERS.ROLES])).toBeNull();
     expect(deadlineBlockerOf([])).toBeNull();
+  });
+});
+
+describe('firstBlockerSection', () => {
+  it('brings Dates & location into view first, then Roles', () => {
+    expect(firstBlockerSection([])).toBeNull();
+    expect(firstBlockerSection([PROJECT_SUBMIT_BLOCKERS.ROLES])).toBe(REVIEW_SECTIONS.ROLES);
+    expect(
+      firstBlockerSection([PROJECT_SUBMIT_BLOCKERS.DATES, PROJECT_SUBMIT_BLOCKERS.ROLES]),
+    ).toBe(REVIEW_SECTIONS.LOGISTICS);
   });
 });

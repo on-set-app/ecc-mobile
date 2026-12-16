@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,12 +14,15 @@ import {
   StyleSheet,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import {
   AvatarPicker,
   Button,
   Chip,
+  FieldError,
+  FormMessage,
   Input,
   ListGroup,
   SheetHeader,
@@ -30,10 +34,17 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { fontFamilyFor, radius, space, typography } from '@/src/design/tokens';
+import { useFormErrors } from '@/src/design/use-form-errors';
 import { inputTextAlign } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import {
+  issuesToFieldErrors,
+  orphanMessage,
+  serverErrorToFormErrors,
+  type FieldErrorMap,
+} from '@/src/lib/form-errors';
 import { numericInput } from '@/src/lib/numeric-input';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -41,7 +52,6 @@ import { normalizeSkillPicks } from '@/src/lib/skill-picks';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
-import { formatZodIssues } from '@/src/lib/zod-i18n';
 import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
 import { EditSection, FieldLabel } from '@/src/screens/profile-edit/EditSection';
 import { ExternalCreditsEditor } from '@/src/screens/profile-edit/ExternalCreditsEditor';
@@ -154,6 +164,26 @@ function toSocialLinks(raw: SocialRawMap): SocialLink[] {
   return links;
 }
 
+/** The fields this form can flag, in screen order (round 4, F). */
+const PROFILE_EDIT_FIELDS = [
+  'displayName',
+  'heightCm',
+  'weightKg',
+  'categories',
+  'socialLinks',
+] as const;
+
+type ProfileEditField = (typeof PROFILE_EDIT_FIELDS)[number];
+
+const DISPLAY_NAME_MIN = 2;
+
+/** A typed height outside the range the profile takes; empty is fine. */
+function heightOutOfRange(value: string): boolean {
+  if (value.trim() === '') return false;
+  const cm = Number.parseInt(value, 10);
+  return !Number.isFinite(cm) || cm < HEIGHT_MIN || cm > HEIGHT_MAX;
+}
+
 function ProfileEditScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -179,6 +209,7 @@ function ProfileEditScreen() {
   const [externalCredits, setExternalCredits] = useState<ExternalCreditView[]>([]);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   // Loaded once on mount; state is set only in the request's callbacks.
   useEffect(() => {
@@ -256,39 +287,57 @@ function ProfileEditScreen() {
     return UpdateTalentProfileInput.safeParse(raw);
   }, [form, skillIndex]);
 
+  // Round 4 (F): what is wrong right now, under the field it is about —
+  // checked when a field is left, all at once on Save (which stays
+  // tappable): the local checks first, then the schema's issues.
+  const fieldErrors = ((): FieldErrorMap<ProfileEditField> => {
+    if (!form) return {};
+    const out: FieldErrorMap<ProfileEditField> = {};
+    if (patch && !patch.success) {
+      Object.assign(
+        out,
+        issuesToFieldErrors(patch.error.issues, t, { fields: PROFILE_EDIT_FIELDS }).fields,
+      );
+    }
+    if (form.displayName.trim().length < DISPLAY_NAME_MIN) {
+      out.displayName = t('validation.displayName.tooShort', { min: DISPLAY_NAME_MIN });
+    }
+    if (heightOutOfRange(form.heightCm)) out.heightCm = t('wizard.errors.height');
+    if (form.categories.length < 1) out.categories = t('profile.errors.categoriesRequired');
+    const badSocial = invalidSocialPlatforms(form.socialRaw);
+    if (badSocial.length > 0) {
+      out.socialLinks = t('profile.errors.socialInvalid', {
+        platform: badSocial
+          .map((platform) => t(`profile.social.platform.${platform}`, { defaultValue: platform }))
+          .join(lang === 'ar' ? '، ' : ', '),
+      });
+    }
+    return out;
+  })();
+  const formErrors = useFormErrors({
+    order: PROFILE_EDIT_FIELDS,
+    errors: fieldErrors,
+    values: form
+      ? {
+          displayName: form.displayName,
+          heightCm: form.heightCm,
+          weightKg: form.weightKg,
+          categories: form.categories,
+          socialLinks: form.socialRaw,
+        }
+      : undefined,
+    scrollRef,
+  });
+
   const onSave = async () => {
     if (saving) return;
-    // Gather every blocking reason at once: local-form checks (displayName,
-    // categories, height range) PLUS schema-level Zod issues. If the user
-    // tapped a "disabled" button intentionally, they get the full list of
-    // why instead of silence. The button is no longer pre-disabled — only
-    // disabled while submitting.
     if (!form) return;
-    const reasons: string[] = [];
-    if (form.displayName.trim().length < 2) {
-      reasons.push(t('validation.displayName.tooShort', { min: 2 }));
-    }
-    if (form.categories.length < 1) {
-      reasons.push(t('profile.errors.categoriesRequired'));
-    }
-    if (heightInvalid) {
-      reasons.push(
-        t('profile.errors.heightRange', { min: HEIGHT_MIN, max: HEIGHT_MAX }),
-      );
-    }
-    for (const platform of invalidSocialPlatforms(form.socialRaw)) {
-      reasons.push(
-        t('profile.errors.socialInvalid', {
-          defaultValue: '{{platform}}: enter a handle or a valid link.',
-          platform: t(`profile.social.platform.${platform}`, { defaultValue: platform }),
-        }),
-      );
-    }
+    if (!formErrors.validate()) return;
+    // A schema issue no field shows (rare: the checks above cover the
+    // form) is said once at the top of the form.
     if (patch && !patch.success) {
-      reasons.push(...formatZodIssues(patch.error.issues, t));
-    }
-    if (reasons.length > 0) {
-      toast.showErrors(reasons);
+      const { orphans } = issuesToFieldErrors(patch.error.issues, t, { fields: PROFILE_EDIT_FIELDS });
+      formErrors.setMessage(orphanMessage(orphans));
       return;
     }
     if (!patch || !patch.success) return; // tsc narrowing
@@ -310,6 +359,14 @@ function ProfileEditScreen() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await signOutToWelcome(router);
+        return;
+      }
+      const mapped =
+        err instanceof ApiError
+          ? serverErrorToFormErrors(err, t, { fields: PROFILE_EDIT_FIELDS })
+          : null;
+      if (mapped) {
+        formErrors.showServerErrors(mapped);
         return;
       }
       toast.showServerError(
@@ -366,16 +423,16 @@ function ProfileEditScreen() {
 
   const dialectSet: ReadonlySet<Dialect> = new Set(form.dialects);
 
-  const heightInvalid =
-    form.heightCm.trim() !== '' &&
-    (!Number.isFinite(Number.parseInt(form.heightCm, 10)) ||
-      Number.parseInt(form.heightCm, 10) < HEIGHT_MIN ||
-      Number.parseInt(form.heightCm, 10) > HEIGHT_MAX);
+  const identityError = Boolean(
+    formErrors.errorFor('displayName') ||
+      formErrors.errorFor('heightCm') ||
+      formErrors.errorFor('weightKg'),
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Save stays tappable while not saving: onSave surfaces every
-          blocking reason in a toast instead of a silently dead verb. */}
+      {/* Save stays tappable while not saving: onSave marks every blocking
+          reason under its field instead of a silently dead verb. */}
       <SheetHeader
         title={t('profile.editTitle')}
         leftAction={cancelAction}
@@ -392,11 +449,15 @@ function ProfileEditScreen() {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
       >
         <ScrollView
+          ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[16] }}
           keyboardShouldPersistTaps="handled"
         >
           <Stack gap={4}>
+            {/* Round 4 (F): a refusal tied to no field, under the Save it
+                answers (this sheet's primary action is in its bar). */}
+            <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
             {/* PHOTO — primary headshot. Tap to pick + upload. The hero of
                 this screen: shown above the cards rather than inside them
                 so the upload affordance is the first thing the user sees. */}
@@ -440,12 +501,17 @@ function ProfileEditScreen() {
                 ]
                   .filter(Boolean)
                   .join(' · ')}
+                reveals={formErrors.reveals}
+                errorInside={identityError}
               >
                 <Stack gap={4}>
                   <Input
                     label={t('wizard.basics.displayName')}
                     value={form.displayName}
                     onChangeText={(v) => setForm((p) => (p ? { ...p, displayName: v } : p))}
+                    ref={formErrors.inputRef('displayName')}
+                    onBlur={() => formErrors.blur('displayName')}
+                    error={formErrors.errorFor('displayName')}
                     placeholder={t('wizard.basics.displayNamePlaceholder')}
                     autoCapitalize="words"
                     returnKeyType="next"
@@ -459,7 +525,9 @@ function ProfileEditScreen() {
                     placeholder={t('wizard.craft.heightPlaceholder')}
                     keyboardType="number-pad"
                     maxLength={3}
-                    error={heightInvalid ? t('wizard.errors.height') : undefined}
+                    ref={formErrors.inputRef('heightCm')}
+                    onBlur={() => formErrors.blur('heightCm')}
+                    error={formErrors.errorFor('heightCm')}
                   />
                   <Input
                     label={t('wizard.basics2.weight')}
@@ -469,6 +537,9 @@ function ProfileEditScreen() {
                     }
                     keyboardType="number-pad"
                     maxLength={3}
+                    ref={formErrors.inputRef('weightKg')}
+                    onBlur={() => formErrors.blur('weightKg')}
+                    error={formErrors.errorFor('weightKg')}
                   />
                   <Stack gap={2}>
                     <FieldLabel>{t('wizard.basics.gender')}</FieldLabel>
@@ -558,9 +629,11 @@ function ProfileEditScreen() {
                   cats: form.categories.length,
                   skills: form.skillsDetailed.length,
                 })}
+                reveals={formErrors.reveals}
+                errorInside={Boolean(formErrors.errorFor('categories'))}
               >
                 <Stack gap={5}>
-                  <Stack gap={2}>
+                  <Stack gap={2} ref={formErrors.fieldRef('categories')} collapsable={false}>
                     <FieldLabel trailing={t('wizard.categories.limit', { max: TALENT_CATEGORIES_MAX })}>
                       {t('wizard.craft.categoriesLabel')}
                     </FieldLabel>
@@ -575,6 +648,9 @@ function ProfileEditScreen() {
                         />
                       ))}
                     </View>
+                    {formErrors.errorFor('categories') ? (
+                      <FieldError message={formErrors.errorFor('categories') as string} />
+                    ) : null}
                   </Stack>
                   <Stack gap={2}>
                     <FieldLabel>{t('wizard.craft.skillsLabel')}</FieldLabel>
@@ -622,11 +698,18 @@ function ProfileEditScreen() {
                           .length,
                       })
                 }
+                reveals={formErrors.reveals}
+                errorInside={Boolean(formErrors.errorFor('socialLinks'))}
               >
-                <SocialLinksEditor
-                  value={form.socialRaw}
-                  onChange={(next) => setForm((p) => (p ? { ...p, socialRaw: next } : p))}
-                />
+                <View ref={formErrors.fieldRef('socialLinks')} collapsable={false} style={{ gap: space[2] }}>
+                  <SocialLinksEditor
+                    value={form.socialRaw}
+                    onChange={(next) => setForm((p) => (p ? { ...p, socialRaw: next } : p))}
+                  />
+                  {formErrors.errorFor('socialLinks') ? (
+                    <FieldError message={formErrors.errorFor('socialLinks') as string} />
+                  ) : null}
+                </View>
               </EditSection>
 
               {/* EXTERNAL WORK — self-added credits, saved through their own

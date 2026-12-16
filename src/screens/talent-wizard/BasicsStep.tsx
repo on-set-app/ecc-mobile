@@ -1,16 +1,34 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 
-import { Button, DateField, Input, Segment, Stack, Text, useToast } from '@/src/design/components';
+import {
+  BottomBar,
+  Button,
+  DateField,
+  FieldError,
+  FormMessage,
+  Input,
+  Segment,
+  Stack,
+  Text,
+  useToast,
+} from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { space } from '@/src/design/tokens';
+import { useFormErrors } from '@/src/design/use-form-errors';
 import { PhoneField } from '@/src/components/PhoneField';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { setPhone } from '@/src/lib/auth-client';
-import { AUTH_ERROR_CODES, isAuthError } from '@/src/lib/auth-error-codes';
+import { phoneSaveErrorPlacement } from '@/src/lib/auth-error-codes';
+import {
+  issuesToFieldErrors,
+  orphanMessage,
+  serverErrorToFormErrors,
+  type FieldErrorMap,
+} from '@/src/lib/form-errors';
 import { isEgyptGovernorate } from '@/src/lib/location-labels';
 import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
@@ -18,7 +36,6 @@ import { EMPTY_BASICS_DRAFT } from '@/src/lib/onboarding-progress';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
 import { normalizeSkillPicks } from '@/src/lib/skill-picks';
 import { createTalentProfile } from '@/src/lib/talent-client';
-import { formatZodIssue } from '@/src/lib/zod-i18n';
 import { getTalentOnboarding, saveTalentOnboarding } from '@/src/store/onboarding';
 import { getSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
@@ -66,10 +83,6 @@ const BASICS_FIELDS = [
 
 type BasicsField = (typeof BASICS_FIELDS)[number];
 
-function isBasicsField(value: string): value is BasicsField {
-  return (BASICS_FIELDS as readonly string[]).includes(value);
-}
-
 export function BasicsStep({ onDone }: BasicsStepProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
@@ -93,16 +106,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   const [weightKg, setWeightKg] = useState(saved.weightKg);
   const [phone, setPhoneDigits] = useState(saved.phone);
   const [submitting, setSubmitting] = useState(false);
-  // Q2.11 (T-03): validation used to be toast-only and one error at a time
-  // — DOB, then gender, then governorate — with range messages ("Must be at
-  // most 230") that never named the field they came from, and two stacked
-  // toasts covering the Weight field and the Skip row. Errors belong under
-  // the field that caused them, all at once, where the label says which
-  // field it is.
-  const [errors, setErrors] = useState<Partial<Record<BasicsField, string>>>({});
-
-  const clearError = (field: BasicsField) =>
-    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   // One write per committed change, not per keystroke — React batches the
   // render, and the draft is a handful of short strings.
@@ -133,9 +137,14 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   const funnelFullName = funnel?.fullName.trim() ?? '';
   const needsTypedName = funnel !== null && funnelStageName === '' && funnelFullName === '';
 
-  /** Every required field that is missing or wrong — not just the first. */
-  const validate = (): Partial<Record<BasicsField, string>> => {
-    const next: Partial<Record<BasicsField, string>> = {};
+  // Q2.11 (T-03): validation used to be toast-only and one error at a time
+  // — DOB, then gender, then governorate — with range messages ("Must be at
+  // most 230") that never named the field they came from, and two stacked
+  // toasts covering the Weight field and the Skip row. Errors belong under
+  // the field that caused them, all at once, where the label says which
+  // field it is. Round 4 (F): checked when a field is left, all on Continue.
+  const errors = (() => {
+    const next: FieldErrorMap<BasicsField> = {};
     if (needsTypedName && typedName.trim().length < 2) {
       next.displayName = t('wizard.errors.displayName');
     }
@@ -145,17 +154,17 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
     if (!governorate) next.governorate = t('wizard.errors.location');
     if (phoneInputToE164(phone) === null) next.phone = t('validation.phone.invalidFormat');
     return next;
-  };
+  })();
+  const formErrors = useFormErrors({
+    order: BASICS_FIELDS,
+    errors,
+    values: { displayName: typedName, dob, gender, governorate, phone, heightCm, weightKg },
+    scrollRef,
+  });
 
   const submit = async () => {
     if (submitting || funnel === null) return;
-
-    const found = validate();
-    if (Object.keys(found).length > 0) {
-      setErrors(found);
-      return;
-    }
-    setErrors({});
+    if (!formErrors.validate()) return;
 
     // Categories come from the pre-auth funnel; an empty set means the
     // funnel was skipped/cleared — send the user back to the picker
@@ -190,19 +199,11 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
     if (!parsed.success) {
       // The optional numeric fields are the ones that reach here — the
       // required four are caught above — so every issue has a field to sit
-      // under. Anything unmapped still gets a toast rather than vanishing.
-      const next: Partial<Record<BasicsField, string>> = {};
-      const orphans: string[] = [];
-      for (const issue of parsed.error.issues) {
-        const field = String(issue.path[0] ?? '');
-        if (isBasicsField(field)) {
-          if (!next[field]) next[field] = formatZodIssue(issue, t);
-        } else {
-          orphans.push(formatZodIssue(issue, t));
-        }
-      }
-      setErrors(next);
-      if (orphans.length > 0) toast.showErrors(orphans);
+      // under. Anything unmapped is said once above Continue.
+      const { fields, orphans } = issuesToFieldErrors(parsed.error.issues, t, {
+        fields: BASICS_FIELDS,
+      });
+      formErrors.showServerErrors({ fields, message: orphanMessage(orphans) });
       return;
     }
 
@@ -211,11 +212,14 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
       try {
         await setPhone({ phone: phoneInputToE164(phone)! });
       } catch (err) {
-        setErrors({
-          phone: isAuthError(err, AUTH_ERROR_CODES.PhoneInUse)
-            ? t('auth.phoneInUse')
-            : t('auth.phoneSaveFailed'),
-        });
+        // A taken or refused number is the field's; a failed request is not
+        // (it would block Continue until the number changed).
+        const placed = phoneSaveErrorPlacement(err);
+        if ('field' in placed) {
+          formErrors.showServerErrors({ fields: { phone: t(placed.field) }, message: null });
+        } else {
+          toast.showError(t(placed.message), { id: 'wizard-basics' });
+        }
         return;
       }
       await createTalentProfile(parsed.data);
@@ -235,6 +239,13 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
         onDone();
         return;
       }
+      // A refusal about the answers goes under them; a failure is a toast.
+      const mapped =
+        err instanceof ApiError ? serverErrorToFormErrors(err, t, { fields: BASICS_FIELDS }) : null;
+      if (mapped) {
+        formErrors.showServerErrors(mapped);
+        return;
+      }
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'wizard.errors.submit' }),
       );
@@ -246,6 +257,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
+        ref={scrollRef}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -272,11 +284,10 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
             label={t('wizard.basics.displayName')}
             placeholder={t('wizard.basics.displayNamePlaceholder')}
             value={typedName}
-            onChangeText={(v) => {
-              setTypedName(v);
-              clearError('displayName');
-            }}
-            error={errors.displayName}
+            onChangeText={setTypedName}
+            ref={formErrors.inputRef('displayName')}
+            onBlur={() => formErrors.blur('displayName')}
+            error={formErrors.errorFor('displayName')}
             maxLength={80}
             autoCapitalize="words"
           />
@@ -285,39 +296,39 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
         {/* DateField emits ISO datetime — sliced to YYYY-MM-DD to match the
             DOB helpers. maxDate = today minus 18y makes the underage check
             a UI invariant: no underage date is selectable. */}
-        <DateField
-          label={t('wizard.basics.dob')}
-          placeholder={t('wizard.basics.dobPlaceholder')}
-          value={dob ? `${dob}T00:00:00.000Z` : null}
-          onChange={(iso) => {
-            setDob(iso.slice(0, 10));
-            clearError('dob');
-          }}
-          helper={t('wizard.basics.dobHelper')}
-          error={errors.dob}
-          maxDate={(() => {
-            // Derived from the same UTC calendar ageInYears() checks, so
-            // the picker cap and the validator agree on 18th birthdays
-            // across timezones (review finding).
-            const now = new Date();
-            return new Date(
-              now.getUTCFullYear() - MIN_ADULT_AGE,
-              now.getUTCMonth(),
-              now.getUTCDate(),
-            );
-          })()}
-        />
+        <View ref={formErrors.fieldRef('dob')} collapsable={false}>
+          <DateField
+            label={t('wizard.basics.dob')}
+            placeholder={t('wizard.basics.dobPlaceholder')}
+            value={dob ? `${dob}T00:00:00.000Z` : null}
+            onChange={(iso) => setDob(iso.slice(0, 10))}
+            helper={t('wizard.basics.dobHelper')}
+            error={formErrors.errorFor('dob')}
+            maxDate={(() => {
+              // Derived from the same UTC calendar ageInYears() checks, so
+              // the picker cap and the validator agree on 18th birthdays
+              // across timezones (review finding).
+              const now = new Date();
+              return new Date(
+                now.getUTCFullYear() - MIN_ADULT_AGE,
+                now.getUTCMonth(),
+                now.getUTCDate(),
+              );
+            })()}
+          />
+        </View>
 
         {/* Gender is one exclusive choice: a segmented control (pilot A-09).
             Two options only — the Gender enum keeps OTHER server-side, the
             ON-SET wizard deliberately doesn't render it. */}
-        <FieldGroup label={t('wizard.basics.gender')} error={errors.gender}>
+        <FieldGroup
+          label={t('wizard.basics.gender')}
+          error={formErrors.errorFor('gender')}
+          fieldRef={formErrors.fieldRef('gender')}
+        >
           <Segment<Gender>
             value={gender}
-            onChange={(g) => {
-              setGender(g);
-              clearError('gender');
-            }}
+            onChange={setGender}
             options={(['MALE', 'FEMALE'] as const).map((g) => ({
               value: g,
               label: t(`wizard.basics.genderOptions.${g}`),
@@ -327,24 +338,22 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
 
         {/* Round 2 (decision 5): one searchable sheet instead of the chip
             row; sign-up still asks for the governorate only. */}
-        <LocationField
-          mode={LOCATION_PICK_MODES.GOVERNORATE}
-          label={t('wizard.location.governorate')}
-          value={governorate ? { governorate, city: null } : null}
-          onChange={(picked) => {
-            setGovernorate(picked.governorate);
-            clearError('governorate');
-          }}
-          error={errors.governorate}
-        />
+        <View ref={formErrors.fieldRef('governorate')} collapsable={false}>
+          <LocationField
+            mode={LOCATION_PICK_MODES.GOVERNORATE}
+            label={t('wizard.location.governorate')}
+            value={governorate ? { governorate, city: null } : null}
+            onChange={(picked) => setGovernorate(picked.governorate)}
+            error={formErrors.errorFor('governorate')}
+          />
+        </View>
 
         <PhoneField
+          ref={formErrors.inputRef('phone')}
           value={phone}
-          onChange={(digits) => {
-            setPhoneDigits(digits);
-            clearError('phone');
-          }}
-          error={errors.phone}
+          onChange={setPhoneDigits}
+          onBlur={() => formErrors.blur('phone')}
+          error={formErrors.errorFor('phone')}
         />
 
         {/* Optional measurements: a footnote section header, then the
@@ -359,11 +368,10 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
                 label={t('wizard.craft.height')}
                 placeholder={t('wizard.craft.heightPlaceholder')}
                 value={heightCm}
-                onChangeText={(v) => {
-                  setHeightCm(numericInput(v, 3));
-                  clearError('heightCm');
-                }}
-                error={errors.heightCm}
+                onChangeText={(v) => setHeightCm(numericInput(v, 3))}
+                ref={formErrors.inputRef('heightCm')}
+                onBlur={() => formErrors.blur('heightCm')}
+                error={formErrors.errorFor('heightCm')}
                 keyboardType="number-pad"
                 maxLength={3}
               />
@@ -374,11 +382,10 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
                   defaultValue: lang === 'ar' ? 'الوزن (كجم)' : 'Weight (kg)',
                 })}
                 value={weightKg}
-                onChangeText={(v) => {
-                  setWeightKg(numericInput(v, 3));
-                  clearError('weightKg');
-                }}
-                error={errors.weightKg}
+                onChangeText={(v) => setWeightKg(numericInput(v, 3))}
+                ref={formErrors.inputRef('weightKg')}
+                onBlur={() => formErrors.blur('weightKg')}
+                error={formErrors.errorFor('weightKg')}
                 keyboardType="number-pad"
                 maxLength={3}
               />
@@ -387,7 +394,8 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
         </View>
       </ScrollView>
 
-      <View style={{ paddingHorizontal: space[4], paddingBottom: space[4], paddingTop: space[3] }}>
+      <BottomBar>
+        <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
         <Button
           label={t('common.continue')}
           variant="primary"
@@ -396,7 +404,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
           loading={submitting}
           onPress={() => void submit()}
         />
-      </View>
+      </BottomBar>
     </View>
   );
 }
@@ -441,23 +449,21 @@ function isUnderage(value: string): boolean {
 function FieldGroup({
   label,
   error,
+  fieldRef,
   children,
 }: {
   label: string;
   error?: string;
+  fieldRef?: (node: HostInstance | null) => void;
   children: React.ReactNode;
 }) {
   return (
-    <View style={{ gap: 6 }}>
+    <View ref={fieldRef} collapsable={false} style={{ gap: 6 }}>
       <Text variant="subhead" tone="secondary">
         {label}
       </Text>
       {children}
-      {error ? (
-        <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : null}
+      {error ? <FieldError message={error} /> : null}
     </View>
   );
 }

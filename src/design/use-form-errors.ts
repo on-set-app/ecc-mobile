@@ -1,0 +1,271 @@
+import { useMemo, useState, type RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  AccessibilityInfo,
+  Platform,
+  type HostInstance,
+  type TextInputInstance,
+} from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+
+import {
+  FIELDS_NEED_ATTENTION_KEY,
+  applyServerErrors,
+  attentionAnnouncement,
+  emptyFormErrors,
+  errorCount,
+  firstErrorField,
+  revealAll,
+  revealField,
+  settleResolved,
+  submitBlockers,
+  visibleFieldErrors,
+  type FieldErrorMap,
+  type FormErrorState,
+  type ServerFormErrors,
+} from '../lib/form-errors';
+
+// =============================================================================
+// useFormErrors — the one way a form shows what is wrong (round 4, F).
+// -----------------------------------------------------------------------------
+// The screen passes its current client-side errors (recomputed every render
+// from its values) and gets back what to show. The timing rules live in
+// src/lib/form-errors.ts:
+//   - `blur(field)` when the user leaves a field reveals its error;
+//   - an error clears the moment the input is valid, and does not come back
+//     while typing — only on the next blur or Submit;
+//   - `validate()` on Submit reveals every error, scrolls the first bad
+//     field into view, focuses it (the text box itself when there is one),
+//     and has VoiceOver/TalkBack say "N fields need attention". Only client
+//     errors block it: a server error stays shown, but a resend goes to the
+//     server to be judged again;
+//   - `showServerErrors(result)` places a refusal under its fields and/or in
+//     the one form message; a field's server error goes away once its value
+//     changes (pass `values`). Map only what the user can fix by editing to a
+//     field — a failed request (no network, a 500) is a toast or the message;
+//   - a new form message (`setMessage`, or a refusal with only a message) is
+//     scrolled into view (give the FormMessage `ref={form.messageRef()}`) and
+//     read out by VoiceOver;
+//   - `reveals` counts Submits and refusals: a collapsible section opens on
+//     each new one that finds an error inside (sectionOpensOnReveal).
+//
+//   const form = useFormErrors({ order: FIELDS, errors, values, scrollRef });
+//   <Input ref={form.inputRef('title')} onBlur={() => form.blur('title')}
+//          error={form.errorFor('title')} … />
+//   <View ref={form.fieldRef('type')} collapsable={false}>   // not a text box
+//     <ChipGroup … />
+//   </View>
+//   <FormMessage ref={form.messageRef()} message={form.message} />
+//   onPress={() => { if (!form.validate()) return; … }}
+// =============================================================================
+
+/** The scroll view a form lives in: enough of ScrollView to bring a field into view. */
+export interface FormScrollable {
+  scrollTo(options: { y: number; animated?: boolean }): void;
+  getInnerViewRef?(): HostInstance | null;
+}
+
+export interface FormErrorsOptions<F extends string> {
+  /** Every field, in screen order — the first bad one is the one revealed. */
+  readonly order: readonly F[];
+  /** Current client-side problems, localized; absent = fine. */
+  readonly errors: FieldErrorMap<F>;
+  /** Current values, so a server error clears once its field changes. */
+  readonly values?: Partial<Record<F, unknown>>;
+  readonly scrollRef?: RefObject<FormScrollable | null>;
+}
+
+export interface FormErrors<F extends string> {
+  /** What is on screen now, per field. */
+  readonly visible: FieldErrorMap<F>;
+  errorFor(field: F): string | undefined;
+  /** The one message tied to no field (render it in a FormMessage). */
+  readonly message: string | null;
+  /** The user left `field`. */
+  blur(field: F): void;
+  /**
+   * Callback ref for a field that is not a text box (a picker, chips): its
+   * container is the scroll and focus target. Give that View
+   * `collapsable={false}` so Android keeps it as a real view to measure.
+   */
+  fieldRef(field: F): (node: HostInstance | null) => void;
+  /** Callback ref for the field's text box, focused when it is the first bad field. */
+  inputRef(field: F): (node: TextInputInstance | null) => void;
+  /**
+   * Callback ref for the field's FieldError, for a field with no text box:
+   * screen-reader focus lands on the error line (an accessible element)
+   * rather than on the field's wrapper, which may not be one.
+   */
+  errorRef(field: F): (node: HostInstance | null) => void;
+  /** Submit: true when the form is good to send; otherwise reveals and reports. */
+  validate(): boolean;
+  /** A server refusal mapped to this form (see serverErrorToFormErrors). */
+  showServerErrors(result: ServerFormErrors<F>): void;
+  /** Set or clear the one form message directly (a new one is shown and read out). */
+  setMessage(message: string | null): void;
+  /** Callback ref for the FormMessage, so a new message is scrolled into view. */
+  messageRef(): (node: HostInstance | null) => void;
+  /** Bumped by every Submit and refusal; see sectionOpensOnReveal. */
+  readonly reveals: number;
+}
+
+const noopRef = () => undefined;
+
+/** Room left above the field when it is scrolled into view. */
+const SCROLL_MARGIN = 24;
+/** Wait for the render that shows the errors before measuring. */
+const MEASURE_DELAY_MS = 50;
+/** Let the scroll settle before focus moves, so focus lands on what is shown. */
+const FOCUS_DELAY_MS = 350;
+
+export function useFormErrors<F extends string>({
+  order,
+  errors,
+  values,
+  scrollRef,
+}: FormErrorsOptions<F>): FormErrors<F> {
+  const { t } = useTranslation();
+  const reduceMotion = useReducedMotion();
+  const [state, setState] = useState<FormErrorState<F>>(emptyFormErrors);
+
+  // A revealed field that is valid again is dropped right away (adjusting
+  // state while rendering — React's pattern for derived resets), so a later
+  // mistake waits for the next blur instead of showing mid-typing.
+  const settled = settleResolved(state, errors);
+  if (settled !== state) setState(settled);
+
+  const visible = visibleFieldErrors(settled, errors, order, values);
+
+  // Mounted field and text-box nodes, written by the callback refs below and
+  // read only by Submit. A plain registry object (not a ref): it never
+  // drives rendering.
+  const [nodes] = useState(() => ({
+    fields: new Map<F, HostInstance>(),
+    inputs: new Map<F, TextInputInstance>(),
+    errors: new Map<F, HostInstance>(),
+    // One slot, kept in a Map like the others (a registry, not state).
+    message: new Map<'node', HostInstance>(),
+  }));
+  const messageRef = useMemo(
+    () => (node: HostInstance | null) => {
+      if (node) nodes.message.set('node', node);
+      else nodes.message.delete('node');
+    },
+    [nodes],
+  );
+  // One stable callback ref per field, made once for the field list.
+  const refCallbacks = useMemo(() => {
+    const field = new Map<F, (node: HostInstance | null) => void>();
+    const input = new Map<F, (node: TextInputInstance | null) => void>();
+    const error = new Map<F, (node: HostInstance | null) => void>();
+    for (const name of order) {
+      error.set(name, (node) => {
+        if (node) nodes.errors.set(name, node);
+        else nodes.errors.delete(name);
+      });
+      field.set(name, (node) => {
+        if (node) nodes.fields.set(name, node);
+        else nodes.fields.delete(name);
+      });
+      input.set(name, (node) => {
+        if (node) nodes.inputs.set(name, node);
+        else nodes.inputs.delete(name);
+      });
+    }
+    return { field, input, error };
+  }, [order, nodes]);
+
+  /**
+   * Scroll `field` into view, then move focus to it. Measured a beat later,
+   * after the render that reveals the error — a collapsed section may only
+   * just have opened around the field.
+   */
+  const scrollToNode = (pick: () => HostInstance | null | undefined) => {
+    setTimeout(() => {
+      const node = pick();
+      const scroller = scrollRef?.current;
+      const content = scroller?.getInnerViewRef?.();
+      if (node && scroller && content) {
+        // A node outside the scroll content (a message in the bottom bar)
+        // fails to measure against it and is already on screen: no scroll.
+        node.measureLayout(
+          content,
+          (_x, y) =>
+            scroller.scrollTo({ y: Math.max(0, y - SCROLL_MARGIN), animated: !reduceMotion }),
+          () => undefined,
+        );
+      }
+    }, MEASURE_DELAY_MS);
+  };
+
+  const bringIntoView = (field: F) => {
+    // A text box is its own scroll target; other fields register a wrapper.
+    scrollToNode(() => nodes.fields.get(field) ?? nodes.inputs.get(field));
+    setTimeout(() => {
+      const input = nodes.inputs.get(field);
+      const node = nodes.errors.get(field) ?? nodes.fields.get(field);
+      if (input) input.focus();
+      else if (node) AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
+    }, FOCUS_DELAY_MS);
+  };
+
+  /**
+   * A new form message: scroll it into view and have VoiceOver read it (an
+   * "alert" role does not announce by itself on iOS; on Android the
+   * message's live region does, so it is not announced twice).
+   */
+  const showMessage = (message: string) => {
+    scrollToNode(() => nodes.message.get('node'));
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
+  };
+
+  const report = (shown: FieldErrorMap<F>) => {
+    const first = firstErrorField(shown, order);
+    if (!first) return;
+    // Focus on a text box reads its error; anywhere else the error may not
+    // be read (a wrapper that is no accessible element), so say it too.
+    const countLine = t(FIELDS_NEED_ATTENTION_KEY, { count: errorCount(shown) });
+    AccessibilityInfo.announceForAccessibility(
+      attentionAnnouncement(countLine, nodes.inputs.has(first) ? null : (shown[first] ?? null)),
+    );
+    bringIntoView(first);
+  };
+
+  const validate = () => {
+    const next = revealAll(settled, errors, order);
+    setState(next);
+    // Standing server errors stay shown but do not block: the server judges
+    // the resend. Focus and the count still cover everything on screen.
+    if (errorCount(submitBlockers(errors, order)) === 0) return true;
+    report(visibleFieldErrors(next, errors, order, values));
+    return false;
+  };
+
+  const showServerErrors = (result: ServerFormErrors<F>) => {
+    const next = applyServerErrors(settled, result, values);
+    setState(next);
+    const shown = visibleFieldErrors(next, errors, order, values);
+    if (errorCount(result.fields) > 0) report(shown);
+    else if (result.message) showMessage(result.message);
+  };
+
+  const setMessage = (message: string | null) => {
+    setState((prev) => ({ ...prev, message }));
+    if (message) showMessage(message);
+  };
+
+  return {
+    visible,
+    errorFor: (field) => visible[field],
+    message: settled.message,
+    blur: (field) => setState((prev) => revealField(prev, field, errors)),
+    fieldRef: (field) => refCallbacks.field.get(field) ?? noopRef,
+    inputRef: (field) => refCallbacks.input.get(field) ?? noopRef,
+    errorRef: (field) => refCallbacks.error.get(field) ?? noopRef,
+    validate,
+    showServerErrors,
+    setMessage,
+    messageRef: () => messageRef,
+    reveals: settled.reveals,
+  };
+}
