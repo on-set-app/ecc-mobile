@@ -428,6 +428,7 @@ function RoleDetailScreen() {
             saved={role.savedByMe}
             label={role.savedByMe ? t('search.saved.remove') : t('search.saved.add')}
             onPress={() => void onToggleSave()}
+            animated={false}
           />
         )}
       />

@@ -72,8 +72,9 @@ function SubmittedScreen() {
           }}
         >
           {/* The film reel, "in the can": sent for review, not a celebration.
-              The green check stays reserved for a confirmed booking. */}
-          <WithPageIllustration kind="film-reel" align="center">
+              The green check stays reserved for a confirmed booking. The
+              art settles in once: this screen is the success moment. */}
+          <WithPageIllustration kind="film-reel" align="center" entrance>
             <Stack gap={3} style={{ alignItems: 'center', maxWidth: CONTENT_MAX_WIDTH }}>
               <Text variant="title2" align="center" accessibilityRole="header">
                 {t('projects.submitted.title')}

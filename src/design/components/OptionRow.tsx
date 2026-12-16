@@ -7,6 +7,7 @@ import Animated, {
 
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
+import { AnimatedIcon, useSelectIconTrigger } from './AnimatedIcon';
 import { Text } from './Text';
 
 // =============================================================================
@@ -15,6 +16,8 @@ import { Text } from './Text';
 // ON-SET 2: white card on the canvas, radius 16, no outline at rest. Ink does
 // the selecting: a selected row gets a 1.5 pt ink outline and a filled ink
 // radio. State is never colour alone (outline + filled radio + a11y state).
+// Round 4 (E3): the radio springs once when a press selects the row
+// (docs/design/motion-guideline.md); a custom `trailing` does not move.
 // =============================================================================
 
 interface Props {
@@ -28,6 +31,7 @@ interface Props {
 export function OptionRow({ title, subtitle, selected = false, onPress, trailing }: Props) {
   const theme = useTheme();
   const pressed = useSharedValue(0);
+  const selectMotion = useSelectIconTrigger(selected);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - pressed.value * 0.015 }],
@@ -47,7 +51,14 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
         <Pressable
           accessibilityRole="radio"
           accessibilityState={{ checked: selected, selected }}
-          onPress={onPress}
+          onPress={
+            onPress
+              ? () => {
+                  selectMotion.arm();
+                  onPress();
+                }
+              : undefined
+          }
           onPressIn={() => (pressed.value = withTiming(1, { duration: 80 }))}
           onPressOut={() => (pressed.value = withTiming(0, { duration: 140 }))}
           style={{
@@ -70,7 +81,8 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
             ) : null}
           </View>
           {trailing ?? (
-            <View
+            <AnimatedIcon
+              trigger={selectMotion.trigger}
               style={{
                 width: 24,
                 height: 24,
@@ -92,7 +104,7 @@ export function OptionRow({ title, subtitle, selected = false, onPress, trailing
                   }}
                 />
               ) : null}
-            </View>
+            </AnimatedIcon>
           )}
         </Pressable>
       </View>

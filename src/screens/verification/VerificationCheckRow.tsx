@@ -40,7 +40,7 @@ export function VerificationCheckRow({ row, lang }: { row: CheckRowModel; lang: 
     <ListRow
       title={title}
       subtitle={lines.join('\n')}
-      leading={<VerificationStateIcon state={row.state} />}
+      leading={<VerificationStateIcon state={row.state} playOnSuccess />}
       accessibilityLabel={[title, ...facts, ...lines.slice(1)].join(', ')}
     />
   );

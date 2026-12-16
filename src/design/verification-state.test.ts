@@ -1,7 +1,12 @@
 import en from '../i18n/locales/en.json';
 import ar from '../i18n/locales/ar.json';
 
-import { VERIFICATION_STATES, verificationStateMeta } from './verification-state';
+import { IconEffects, IconGlyphs, IconMotions, iconTriggerMotion } from '../lib/icon-motion';
+import {
+  VERIFICATION_STATES,
+  verificationStateMeta,
+  verificationSuccessTrigger,
+} from './verification-state';
 
 function lookup(tree: unknown, key: string): unknown {
   return key.split('.').reduce<unknown>(
@@ -35,5 +40,36 @@ describe('verificationStateMeta', () => {
     for (const state of ['notSubmitted', 'inReview', 'expired', 'unknown'] as const) {
       expect(verificationStateMeta(state).tone).toBe('neutral');
     }
+  });
+});
+
+describe('verificationSuccessTrigger', () => {
+  it('is on only for states that confirm something the person did', () => {
+    const on = VERIFICATION_STATES.filter((state) => verificationSuccessTrigger(state) !== null);
+    expect(on.sort()).toEqual(['approved', 'inReview']);
+  });
+
+  /** What the state icon plays on Android as the state goes from → to. */
+  const motion = (from: (typeof VERIFICATION_STATES)[number], to: (typeof VERIFICATION_STATES)[number]) =>
+    iconTriggerMotion({
+      platform: 'android',
+      reduceMotion: false,
+      effect: IconEffects.Bounce,
+      glyph: IconGlyphs.Custom,
+      previous: verificationSuccessTrigger(from),
+      current: verificationSuccessTrigger(to),
+    });
+
+  it('bounces on submit (not submitted → in review) and on approval', () => {
+    expect(motion('notSubmitted', 'inReview')).toBe(IconMotions.ScaleSpring);
+    expect(motion('inReview', 'approved')).toBe(IconMotions.ScaleSpring);
+    expect(motion('rejected', 'inReview')).toBe(IconMotions.ScaleSpring);
+  });
+
+  it('stays still for a rejection, an expiry, or the same state again', () => {
+    expect(motion('inReview', 'rejected')).toBe(IconMotions.None);
+    expect(motion('approved', 'expired')).toBe(IconMotions.None);
+    expect(motion('approved', 'approved')).toBe(IconMotions.None);
+    expect(motion('notSubmitted', 'notSubmitted')).toBe(IconMotions.None);
   });
 });

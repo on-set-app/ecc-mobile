@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
+import { AnimatedIcon, useSelectIconTrigger } from './AnimatedIcon';
 import { FieldFootnote } from './FormErrors';
 import { Text } from './Text';
 
@@ -25,6 +26,9 @@ import { Text } from './Text';
 // group with a footnote header like ListGroup's; `max` counts across them.
 // `appearance="plain"` drops the surface for a host that is already one (an
 // open profile-edit section), keeping the rows and hairlines.
+//
+// Round 4 (E3): a box springs once when a press ticks it — not on mount, a
+// re-render or untick (docs/design/motion-guideline.md).
 // =============================================================================
 
 export interface ChecklistOption<T extends string> {
@@ -140,9 +144,13 @@ function ChecklistRow({
   onPress: () => void;
 }) {
   const theme = useTheme();
+  const selectMotion = useSelectIconTrigger(checked);
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        selectMotion.arm();
+        onPress();
+      }}
       disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityState={{ checked, disabled }}
@@ -157,7 +165,8 @@ function ChecklistRow({
         backgroundColor: pressed && !disabled ? theme.pressedFill : 'transparent',
       })}
     >
-      <View
+      <AnimatedIcon
+        trigger={selectMotion.trigger}
         style={{
           width: BOX_SIZE,
           height: BOX_SIZE,
@@ -180,7 +189,7 @@ function ChecklistRow({
             />
           </Svg>
         ) : null}
-      </View>
+      </AnimatedIcon>
       <Text variant="callout" tone={disabled ? 'tertiary' : 'primary'} style={{ flex: 1 }}>
         {label}
       </Text>

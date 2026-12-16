@@ -6,6 +6,7 @@
 //   SkillProficiencyChip — specialized stepper (tap cycles proficiency levels)
 // =============================================================================
 
+export { AnimatedIcon, useSelectIconTrigger } from './AnimatedIcon';
 export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
 export { AvatarPicker } from './AvatarPicker';
 export { BackLink, type BackLinkProps } from './BackLink';
