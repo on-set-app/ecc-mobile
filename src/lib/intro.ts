@@ -19,7 +19,8 @@ export const INTRO_ROUTE = '/intro';
 
 /**
  * Where Skip and Get Started go, and where the gate sends a signed-out user
- * who has already seen the intro: the signed-out entry screen.
+ * who has already seen the intro: the signed-out entry screen (the Sign up /
+ * Sign in choice).
  */
 export const INTRO_NEXT_ROUTE = SIGNED_OUT_HREF;
 

@@ -10,8 +10,8 @@ import { SIGNED_IN_GATE_HREF, SIGNED_OUT_HREF } from './route-access';
 type AppRouter = ReturnType<typeof useRouter>;
 
 /**
- * End the session and land on the signed-out entry (the email screen since
- * round 4 set 2; it was Welcome) with nothing signed-in left behind.
+ * End the session and land on the signed-out entry (/welcome: the Sign up /
+ * Sign in choice) with nothing signed-in left behind.
  *
  * `router.replace` alone swaps only the top screen: the tabs (and any pushed
  * screen) stayed mounted under the entry, still holding the old account's

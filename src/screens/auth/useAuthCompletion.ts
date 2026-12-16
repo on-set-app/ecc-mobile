@@ -10,7 +10,7 @@ import {
   type AccountExistsState,
 } from '@/src/lib/account-exists';
 import { setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
-import { SIGNUP_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import { AUTH_INTENTS, AUTH_ROUTES, type AuthIntent } from '@/src/lib/auth-routes';
 import { enterSignedIn } from '@/src/lib/sign-out';
 import {
   SIGN_IN_COMPLETION_ERROR_KEY,
@@ -36,10 +36,17 @@ import { markRoleConfirmed, setSession } from '@/src/store/session';
 
 type AppRouter = ReturnType<typeof useRouter>;
 
-/** Back to the email screen, popping to it when it is still in the stack. */
-export function goToEmailEntry(router: AppRouter): void {
-  if (router.canDismiss()) router.dismissTo(SIGNUP_ENTRY_ROUTE as never);
-  else router.replace(SIGNUP_ENTRY_ROUTE as never);
+/**
+ * Back to the email screen, popping to it when it is still in the stack. The
+ * email screen reads its intent from the `intent` param on every render, so
+ * the one passed here is what it shows either way — popped to (the params
+ * given here become the route's) or mounted fresh. The typed address is the
+ * screen's own state and survives the pop.
+ */
+export function goToEmailEntry(router: AppRouter, intent: AuthIntent): void {
+  const href = { pathname: AUTH_ROUTES.Email, params: { intent } } as never;
+  if (router.canDismiss()) router.dismissTo(href);
+  else router.replace(href);
 }
 
 export interface AccountExistsHandlers {
@@ -174,7 +181,9 @@ export function useAuthCompletion(email: string | undefined) {
         {
           label: t('auth.accountExists.useAnotherEmail'),
           variant: 'secondary',
-          onPress: () => goToEmailEntry(router),
+          // The sheet only follows a sign-up verify: another address is
+          // another sign-up.
+          onPress: () => goToEmailEntry(router, AUTH_INTENTS.SignUp),
         },
       ],
     });

@@ -257,7 +257,7 @@ function RootStack() {
     >
       <Stack.Screen name="index" />
       <Stack.Screen name="intro" options={{ animation: 'fade', gestureEnabled: false }} />
-      {/* Retired: redirects to email entry (old links). */}
+      {/* The signed-out entry: Sign up / Sign in. */}
       <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       <Stack.Screen name="funnel/cats" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="funnel/skills" options={{ animation: forwardAnimation }} />

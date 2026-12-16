@@ -54,6 +54,8 @@ describe('intro routes', () => {
   it('names the intro route and hands over to the signed-out entry', () => {
     expect(INTRO_ROUTE).toBe('/intro');
     expect(INTRO_NEXT_ROUTE).toBe(SIGNED_OUT_HREF);
+    // The Sign up / Sign in choice, not the email screen.
+    expect(INTRO_NEXT_ROUTE).toBe('/welcome');
   });
 });
 

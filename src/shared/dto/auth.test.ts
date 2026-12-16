@@ -1,7 +1,4 @@
 import {
-  EmailStatusInput,
-  EmailStatusResult,
-  LOGIN_EMAIL_MAX_LENGTH,
   LoginEmail,
   OtpRequestInput,
   OtpVerifyInput,
@@ -31,40 +28,6 @@ describe('OtpRequestInput', () => {
 
   it('refuses the retired phone field', () => {
     expect(OtpRequestInput.safeParse({ phone: '01012345678' }).success).toBe(false);
-  });
-});
-
-// SET2-CONTRACT.md §1.1 — POST /v1/auth/email/status.
-describe('EmailStatusInput', () => {
-  it('validates the address like OtpRequestInput: trimmed, lower-cased', () => {
-    expect(EmailStatusInput.parse({ email: '  Mona@Example.COM ' })).toEqual({
-      email: 'mona@example.com',
-    });
-  });
-
-  it.each(['', 'not-an-email', `${'a'.repeat(LOGIN_EMAIL_MAX_LENGTH)}@b.co`])(
-    'refuses %j',
-    (email) => {
-      expect(EmailStatusInput.safeParse({ email }).success).toBe(false);
-    },
-  );
-
-  it('carries nothing but the address', () => {
-    expect(EmailStatusInput.parse({ email: 'a@b.co', locale: 'ar' })).toEqual({ email: 'a@b.co' });
-  });
-});
-
-describe('EmailStatusResult', () => {
-  it.each([true, false])('reads exists: %s', (exists) => {
-    expect(EmailStatusResult.parse({ exists })).toEqual({ exists });
-  });
-
-  it('drops anything else the server might send', () => {
-    expect(EmailStatusResult.parse({ exists: true, role: 'TALENT' })).toEqual({ exists: true });
-  });
-
-  it.each([[{}], [{ exists: 'true' }], [{ exists: 1 }], [null]])('refuses %j', (body) => {
-    expect(EmailStatusResult.safeParse(body).success).toBe(false);
   });
 });
 

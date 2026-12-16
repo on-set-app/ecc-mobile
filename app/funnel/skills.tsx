@@ -10,7 +10,7 @@ import { WithPageIllustration } from '@/src/design/illustrations/PageIllustratio
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import {
-  SIGNUP_ENTRY_ROUTE,
+  SIGNED_OUT_ENTRY_ROUTE,
   TALENT_FUNNEL_ROUTES,
   TALENT_ONBOARDING_ROUTE,
 } from '@/src/lib/auth-routes';
@@ -33,7 +33,7 @@ import { useSession } from '@/src/store/session';
 // Round 4 set 2: the account exists by now (email → code → account type →
 // name → categories → here), so Continue/Skip opens the profile wizard. A
 // signed-out visitor (an old link) has no account to attach the picks to:
-// email entry.
+// the signed-out entry.
 // =============================================================================
 
 export default function FunnelSkillsScreen() {
@@ -70,7 +70,7 @@ export default function FunnelSkillsScreen() {
     }
   };
 
-  if (session.status === 'signed-out') return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+  if (session.status === 'signed-out') return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>

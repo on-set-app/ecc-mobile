@@ -23,9 +23,11 @@ import { authErrorCopyKey, retryAfterSeconds } from '@/src/lib/auth-error-codes'
 import { requestOtp, verifyOtp } from '@/src/lib/auth-client';
 import {
   AUTH_ROUTES,
-  SIGNUP_ENTRY_ROUTE,
+  SIGNED_OUT_ENTRY_ROUTE,
   VERIFY_MODES,
   VERIFY_NOTICES,
+  authIntentFromParam,
+  intentParams,
   verifyModeFromParam,
   type VerifyNotice,
 } from '@/src/lib/auth-routes';
@@ -64,9 +66,11 @@ import { getFunnel } from '@/src/store/funnel';
 //
 // Round 4 set 2 (email-first sign-up) — two modes (`mode` param):
 //   * entry (default) — the first check, never with a `signup` block. The
-//     server sorts the user: an existing account signs in (and never sees
-//     the account-type screen); SIGNUP_REQUIRED — a correct code, no account,
-//     the code stays usable — opens account type with the code in hand.
+//     server sorts the user, whichever entry button they pressed (`intent`,
+//     passed through untouched): an existing account signs in (and never
+//     sees the account-type screen); SIGNUP_REQUIRED — a correct code, no
+//     account, the code stays usable — opens account type with the code in
+//     hand.
 //   * signup — the first code died at the last step (name), so a new one was
 //     sent. This screen then finishes the sign-up itself: the typed code goes
 //     out WITH the `signup` block built from the draft (role, consent, name
@@ -111,6 +115,7 @@ export default function VerifyScreen() {
   const params = useLocalSearchParams<{
     email?: string;
     mode?: string;
+    intent?: string;
     notice?: string;
     wait?: string;
   }>();
@@ -147,7 +152,7 @@ export default function VerifyScreen() {
 
   const boxes = useMemo(() => Array.from({ length: CODE_LENGTH }), []);
 
-  if (!email) return <Redirect href={SIGNUP_ENTRY_ROUTE as never} />;
+  if (!email) return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
 
   function clearCode() {
     setCode('');
@@ -164,7 +169,10 @@ export default function VerifyScreen() {
     if (!signupMode) return base;
     const block = signupBlockFromDraft(await getFunnel(), email!, lang, LEGAL_DOC_VERSIONS);
     if (!block.ok) {
-      router.replace({ pathname: block.route, params: { email: email!, code: value } });
+      router.replace({
+        pathname: block.route,
+        params: { email: email!, code: value, ...intentParams(params.intent) },
+      });
       return null;
     }
     return { ...base, signup: block.signup };
@@ -218,7 +226,12 @@ export default function VerifyScreen() {
       if (step === SIGNUP_STEPS.AccountType) {
         // Right code, no account: account type next, the code kept for the
         // last step. Existing accounts never get here — they signed in above.
-        router.replace({ pathname: AUTH_ROUTES.AccountType, params: { email, code: value } });
+        router.replace({
+          pathname: AUTH_ROUTES.AccountType,
+          // The entry button that was pressed: Sign in gets a line there
+          // saying why it is now a sign-up (accountTypeNoteKey).
+          params: { email, code: value, ...intentParams(params.intent) },
+        });
       } else if (step === SIGNUP_STEPS.AccountExistsSheet && existing) {
         showAccountExists(existing, value, {
           onBusy: setSubmitting,
@@ -270,8 +283,9 @@ export default function VerifyScreen() {
     if (pasted) onCodeEdited(pasted);
   }
 
-  // Entry mode sits on the email screen; signup mode on the name step.
-  const goBack = () => safeBack(router, SIGNUP_ENTRY_ROUTE as never);
+  // Entry mode sits on the email screen; signup mode on the name step. The
+  // fallback (no history: a deep link) is the signed-out entry.
+  const goBack = () => safeBack(router, SIGNED_OUT_ENTRY_ROUTE as never);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -301,7 +315,7 @@ export default function VerifyScreen() {
               {/* "Change email" pops back to email entry — a11y label matches
                   the visible label. */}
               <Pressable
-                onPress={() => goToEmailEntry(router)}
+                onPress={() => goToEmailEntry(router, authIntentFromParam(params.intent))}
                 accessibilityRole="button"
                 accessibilityLabel={t('auth.verify.change')}
                 style={{ alignSelf: 'flex-start', minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}

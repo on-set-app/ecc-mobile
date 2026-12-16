@@ -7,7 +7,7 @@
 Submit a verification request: pick a verification type, paste a reviewable public URL, optionally add a note.
 
 ## Entry points
-- `router.push('/verify-producer')` from the producer home tab (`app/(tabs)/me.tsx`, `onVerify` — the verification status card).
+- `router.push('/verify-producer')` from the producer Account tab (`app/(tabs)/me.tsx`, `onVerify` — the verification status card).
 
 ## UI structure
 - Top bar: "Cancel" left, centered title "Verify".
