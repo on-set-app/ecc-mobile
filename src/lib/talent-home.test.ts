@@ -1,7 +1,13 @@
 import type { DiscoverRoleView } from '../shared/dto/discovery';
 import type { TapeRequestView } from '../shared/dto/tape-request';
 
-import { homeRoleSuggestions, isTalentHomeEmpty, nextTapeDue } from './talent-home';
+import {
+  homeRoleSuggestions,
+  isTalentHomeEmpty,
+  nextTapeDue,
+  showTapesRequestedRow,
+  tapeIsOverdue,
+} from './talent-home';
 
 const NOW = new Date('2026-12-16T10:00:00.000Z');
 
@@ -106,5 +112,24 @@ describe('isTalentHomeEmpty', () => {
     expect(isTalentHomeEmpty({ ...none, roles: 1 })).toBe(false);
     expect(isTalentHomeEmpty({ ...none, tapeDue: true })).toBe(false);
     expect(isTalentHomeEmpty({ ...none, offers: 2 })).toBe(false);
+  });
+});
+
+describe('tapeIsOverdue', () => {
+  it('is true once the deadline has passed', () => {
+    expect(tapeIsOverdue(tape({ dueAt: '2026-12-15T10:00:00.000Z' }), NOW)).toBe(true);
+    expect(tapeIsOverdue(tape({ dueAt: '2026-12-17T10:00:00.000Z' }), NOW)).toBe(false);
+    expect(tapeIsOverdue(tape({}), NOW)).toBe(false);
+  });
+});
+
+describe('showTapesRequestedRow', () => {
+  it('shows the row alone for any requested tape', () => {
+    expect(showTapesRequestedRow(0, false)).toBe(false);
+    expect(showTapesRequestedRow(1, false)).toBe(true);
+  });
+  it('keeps it beside the Tape due card only when more than one is waiting', () => {
+    expect(showTapesRequestedRow(1, true)).toBe(false);
+    expect(showTapesRequestedRow(2, true)).toBe(true);
   });
 });

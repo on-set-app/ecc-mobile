@@ -16,6 +16,13 @@ import { hasShootEnded } from './discover-chips';
 export const HOME_ROLE_SUGGESTIONS = 3;
 /** One feed page is enough to fill the suggestions after filtering. */
 export const HOME_ROLE_FETCH_LIMIT = 10;
+/**
+ * Offers and tape requests are read whole, page by page (collectPages), so
+ * the oldest offer and the nearest deadline are never on an unread page.
+ * 50 a page is the API maximum for both; 3 pages bound the screen's cost.
+ */
+export const HOME_LIST_PAGE_LIMIT = 50;
+export const HOME_LIST_MAX_PAGES = 3;
 
 /**
  * The open tape request with the nearest deadline, or null.
@@ -37,6 +44,19 @@ export function nextTapeDue(
   );
   if (open.length === 0) return null;
   return [...open].sort((a, b) => (a.dueAt as string).localeCompare(b.dueAt as string))[0];
+}
+
+/** A requested tape whose deadline has passed (it is still open to send). */
+export function tapeIsOverdue(request: TapeRequestView, now: Date = new Date()): boolean {
+  return request.dueAt !== null && new Date(request.dueAt).getTime() < now.getTime();
+}
+
+/**
+ * The "Tapes requested N" row: alone when no Tape due card shows, and next
+ * to the card when more than the one tape on it is waiting.
+ */
+export function showTapesRequestedRow(tapesRequested: number, tapeDueShown: boolean): boolean {
+  return tapeDueShown ? tapesRequested > 1 : tapesRequested > 0;
 }
 
 /**

@@ -2,11 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { Button, Text } from '@/src/design/components';
+import { Button, ListGroup, ListRow, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { isolate } from '@/src/lib/bidi';
 import { formatDateRange, formatDay } from '@/src/lib/date-format';
+import { tapeIsOverdue } from '@/src/lib/talent-home';
+import { bookingDates, bookingFee, bookingPlace } from '@/src/screens/booking/booking-facts';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { HubNextShoot } from '@/src/shared/dto/hub';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
@@ -25,13 +27,31 @@ const SMALL_ICON = 16;
 const SMALL_ICON_STROKE = 1.75;
 
 // ---------------------------------------------------------------------------
-// Offer banner
+// Offer banner, and the other offers under it
 // ---------------------------------------------------------------------------
 
+/** "Role", "Project · Producer", "dates · fee · place": what the old ticket said. */
+function useOfferFacts() {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
+  return (offer: BookingView) => ({
+    title: offer.role?.title ?? t('home.offers.fallbackTitle'),
+    context: [offer.role?.projectTitle, offer.producer?.companyName]
+      .filter((part): part is string => Boolean(part))
+      .map(isolate)
+      .join(' · '),
+    terms: [bookingDates(offer, lang, t), bookingFee(offer, lang, t), bookingPlace(offer, lang)]
+      .filter((part): part is string => Boolean(part))
+      .map(isolate)
+      .join(' · '),
+  });
+}
+
 /**
- * Offers waiting for the talent's answer: one amber-tinted banner with the
- * one primary button. With several offers the title says how many and the
- * button opens the one that has waited longest (the first).
+ * Offers waiting for the talent's answer. The one that has waited longest
+ * gets the amber-tinted banner with its role, project, producer, dates, fee
+ * and place, and the screen's one primary button. Talent have no Bookings
+ * tab, so every other offer is listed under it, each opening its own offer.
  */
 export function OfferBanner({
   offers,
@@ -43,42 +63,65 @@ export function OfferBanner({
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const theme = useTheme(lang);
-  const first = offers[0];
+  const factsOf = useOfferFacts();
+  const [first, ...others] = offers;
   if (!first) return null;
-
-  const role = first.role;
-  const when = role?.shootStart ? formatDateRange(role.shootStart, role.shootEnd, lang) : null;
-  const detail = [role ? isolate(role.projectTitle) : null, when].filter(Boolean).join(' · ');
+  const facts = factsOf(first);
 
   return (
-    <View
-      accessibilityRole="summary"
-      style={{
-        backgroundColor: theme.accentSoft,
-        borderRadius: radius.lg,
-        padding: space[4],
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[3],
-      }}
-    >
-      <View style={{ flex: 1, gap: space[1] }}>
-        <Text variant="headline" accessibilityRole="header">
-          {t('home.offers.title', { count: offers.length })}
-        </Text>
-        {detail ? (
-          <Text variant="footnote" tone="accent" numberOfLines={2}>
-            {detail}
+    <View style={{ gap: space[3] }}>
+      <View
+        accessibilityRole="summary"
+        style={{
+          backgroundColor: theme.accentSoft,
+          borderRadius: radius.lg,
+          padding: space[4],
+          gap: space[3],
+        }}
+      >
+        <View style={{ gap: space[1] }}>
+          <Text variant="footnote" weight="600" tone="accent" accessibilityRole="header">
+            {t('home.offers.title', { count: offers.length })}
           </Text>
-        ) : null}
+          <Text variant="headline" uiDirection numberOfLines={2}>
+            {facts.title}
+          </Text>
+          {facts.context ? (
+            <Text variant="subhead" tone="secondary" numberOfLines={2}>
+              {facts.context}
+            </Text>
+          ) : null}
+          {facts.terms ? (
+            <Text variant="subhead" weight="600" tabular numberOfLines={3}>
+              {facts.terms}
+            </Text>
+          ) : null}
+        </View>
+        <Button
+          label={t('home.offers.cta')}
+          variant="primary"
+          size="md"
+          fullWidth
+          accessibilityHint={t('home.offers.openHint')}
+          onPress={() => onPress(first.id)}
+        />
       </View>
-      <Button
-        label={t('home.offers.cta')}
-        variant="primary"
-        size="sm"
-        accessibilityHint={t('home.offers.openHint')}
-        onPress={() => onPress(first.id)}
-      />
+      {others.length > 0 ? (
+        <ListGroup header={t('home.offers.othersTitle')}>
+          {others.map((offer) => {
+            const f = factsOf(offer);
+            return (
+              <ListRow
+                key={offer.id}
+                title={f.title}
+                subtitle={[f.context, f.terms].filter(Boolean).join('\n')}
+                accessibilityHint={t('home.offers.openHint')}
+                onPress={() => onPress(offer.id)}
+              />
+            );
+          })}
+        </ListGroup>
+      ) : null}
     </View>
   );
 }
@@ -179,7 +222,12 @@ export function HubSmallCards({
         <SmallCard
           label={t('home.shoot.label')}
           icon="calendar"
-          value={nearWhen(shoot.shootStart) ?? formatDay(shoot.shootStart, lang)}
+          // As the old Next shoot card: "Today"/"Tomorrow" when it starts
+          // within 48 hours, else the shoot's whole range, so a multi-day
+          // shoot already under way still shows its dates.
+          value={
+            nearWhen(shoot.shootStart) ?? formatDateRange(shoot.shootStart, shoot.shootEnd, lang)
+          }
           // The address shows only when the server sends it (an accepted
           // booking with the address filled in); otherwise the city.
           detail={[isolate(shoot.roleTitle), shoot.addressLine ?? shoot.city].join(' · ')}
@@ -192,7 +240,12 @@ export function HubSmallCards({
         <SmallCard
           label={t('home.tapeDue.label')}
           icon="tape"
-          value={nearWhen(tape.dueAt) ?? formatDay(tape.dueAt, lang)}
+          // Overdue says so (the Tapes list's own word), with the date.
+          value={
+            tapeIsOverdue(tape)
+              ? `${t('tape.overdue')} · ${formatDay(tape.dueAt, lang)}`
+              : (nearWhen(tape.dueAt) ?? formatDay(tape.dueAt, lang))
+          }
           detail={
             tape.role
               ? `${isolate(tape.role.title)} · ${isolate(tape.role.projectTitle)}`

@@ -3286,7 +3286,8 @@
       "title_other": "في {{count}} عرض مستني ردّك",
       "cta": "راجع العرض",
       "openHint": "بيفتح العرض عشان توافق أو تعتذر",
-      "fallbackTitle": "عرض حجز"
+      "fallbackTitle": "عرض حجز",
+      "othersTitle": "عروض تانية"
     },
     "tapeDue": {
       "label": "ميعاد السيلف تيب"

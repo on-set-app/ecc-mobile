@@ -3058,7 +3058,8 @@
       "title_other": "{{count}} offers are waiting for your answer",
       "cta": "Review offer",
       "openHint": "Opens the offer so you can accept or decline it",
-      "fallbackTitle": "Booking offer"
+      "fallbackTitle": "Booking offer",
+      "othersTitle": "Other offers"
     },
     "tapeDue": {
       "label": "Tape due"

@@ -25,11 +25,15 @@ import { getHub } from '@/src/lib/hub-client';
 import { pendingOffersOf } from '@/src/lib/pending-offers';
 import { declineInvitation } from '@/src/lib/invitation-client';
 import { listOpenRoles } from '@/src/lib/discovery-client';
+import { collectPages } from '@/src/lib/collect-pages';
 import {
+  HOME_LIST_MAX_PAGES,
+  HOME_LIST_PAGE_LIMIT,
   HOME_ROLE_FETCH_LIMIT,
   homeRoleSuggestions,
   isTalentHomeEmpty,
   nextTapeDue,
+  showTapesRequestedRow,
 } from '@/src/lib/talent-home';
 import { listMyTapeRequests } from '@/src/lib/tape-client';
 import { DeadlineCard, HubShortcuts, InvitationList } from '@/src/screens/hub/HubCards';
@@ -56,8 +60,8 @@ import { withTalentRoute } from '@/src/lib/route-guard';
 // The offer banner when an offer awaits the talent's answer, the "Next shoot"
 // and "Tape due" small cards when there is data for them, then text-first
 // role cards for matching roles (the Roles feed's best-match first page).
-// Offers, tapes and roles are read beside the hub, each best-effort: a
-// failure hides that section, never the screen.
+// Offers, tapes and roles are read beside the hub and painted with it, each
+// best-effort: a failure hides that section, never the screen.
 //
 // Nothing here paginates. Every card is a summary that deep-links to the
 // surface that owns the full list — this screen answers "what needs me
@@ -93,19 +97,25 @@ function HubScreen() {
   const [roles, setRoles] = useState<DiscoverRoleView[]>([]);
 
   const fetchHub = useCallback(async () => {
-    void listMyBookings({ folder: 'active', limit: 20 })
-      .then((result) => setOffers(pendingOffersOf(result.items)))
-      .catch(() => undefined);
-    void listMyTapeRequests()
-      .then((result) => setTapeDue(nextTapeDue(result.items)))
-      .catch(() => undefined);
-    void listOpenRoles({ sort: 'MATCH', limit: HOME_ROLE_FETCH_LIMIT })
-      .then((result) => setRoles(homeRoleSuggestions(result.items)))
-      .catch(() => undefined);
-    try {
-      const hub = await getHub();
-      setLoad({ status: 'ready', hub });
-    } catch (err) {
+    // Everything the screen shows is read together and painted together: the
+    // empty state and the tape row must not flash before the side reads land
+    // ("don't paint in stages"). Offers, tapes and roles are best-effort: a
+    // failed read keeps what was shown (nothing, on first load).
+    const [hubRead, offersRead, tapesRead, rolesRead] = await Promise.allSettled([
+      getHub(),
+      collectPages(
+        (cursor) => listMyBookings({ folder: 'active', limit: HOME_LIST_PAGE_LIMIT, cursor }),
+        HOME_LIST_MAX_PAGES,
+      ),
+      collectPages(
+        (cursor) => listMyTapeRequests({ limit: HOME_LIST_PAGE_LIMIT, cursor }),
+        HOME_LIST_MAX_PAGES,
+      ),
+      listOpenRoles({ sort: 'MATCH', limit: HOME_ROLE_FETCH_LIMIT }),
+    ]);
+
+    if (hubRead.status === 'rejected') {
+      const err: unknown = hubRead.reason;
       // A talent with no profile yet gets a 404 here. That is a first-run
       // state, not a failure: send them to the wizard rather than showing
       // an error they cannot act on.
@@ -118,7 +128,12 @@ function HubScreen() {
         status: 'error',
         message: apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }),
       });
+      return;
     }
+    if (offersRead.status === 'fulfilled') setOffers(pendingOffersOf(offersRead.value.items));
+    if (tapesRead.status === 'fulfilled') setTapeDue(nextTapeDue(tapesRead.value.items));
+    if (rolesRead.status === 'fulfilled') setRoles(homeRoleSuggestions(rolesRead.value.items));
+    setLoad({ status: 'ready', hub: hubRead.value });
   }, [router, t, userId]);
 
   // Refetch on every focus. The counters move whenever the user acts on any
@@ -301,14 +316,15 @@ function HubScreen() {
                 />
               ) : null}
 
-              {/* Requested tapes with no deadline have no "Tape due" card;
-                  the count row still leads to them. */}
-              {tapeDue ? null : (
+              {/* The count row leads to every requested tape: alone when no
+                  tape has a deadline, beside the Tape due card when more
+                  than that one tape is waiting. */}
+              {showTapesRequestedRow(load.hub.counters.tapesRequested, tapeDue !== null) ? (
                 <HubShortcuts
                   tapesRequested={load.hub.counters.tapesRequested}
                   onOpenTapes={() => router.push('/(tabs)/tapes')}
                 />
-              )}
+              ) : null}
 
               {roles.length > 0 ? (
                 <Stack gap={3}>
