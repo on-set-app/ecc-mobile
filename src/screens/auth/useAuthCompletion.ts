@@ -11,6 +11,11 @@ import {
 } from '@/src/lib/account-exists';
 import { setRole as setRoleApi, verifyOtp } from '@/src/lib/auth-client';
 import { AUTH_INTENTS, AUTH_ROUTES, type AuthIntent } from '@/src/lib/auth-routes';
+import {
+  referralFailureFromError,
+  roleCallReferralCode,
+  type ReferralFailure,
+} from '@/src/lib/referral-signup';
 import { enterSignedIn } from '@/src/lib/sign-out';
 import {
   SIGN_IN_COMPLETION_ERROR_KEY,
@@ -25,6 +30,7 @@ import type { TokenPair } from '@/src/shared/dto/auth';
 import { Roles } from '@/src/shared/enums';
 import { clearFunnel, getFunnel, patchFunnel } from '@/src/store/funnel';
 import { clearPrelaunchRole } from '@/src/store/prelaunchRole';
+import { getPendingInvite } from '@/src/store/referral';
 import { markRoleConfirmed, setSession } from '@/src/store/session';
 
 // =============================================================================
@@ -49,6 +55,34 @@ export function goToEmailEntry(router: AppRouter, intent: AuthIntent): void {
   else router.replace(href);
 }
 
+/**
+ * POST /auth/role refused the talent's referral code (referral contract §4).
+ * The account and session already exist: the name step shows the failure
+ * under its Referral code field, and its button retries the role call alone
+ * (`retryFinish`).
+ */
+export class ReferralRoleError extends Error {
+  constructor(public readonly failure: ReferralFailure) {
+    super(`Referral refused: ${failure.kind}`);
+    this.name = 'ReferralRoleError';
+  }
+}
+
+export function isReferralRoleError(value: unknown): value is ReferralRoleError {
+  return value instanceof ReferralRoleError;
+}
+
+export interface FinishOptions {
+  signupSent: boolean;
+  /**
+   * The caller shows the Referral code field (the name step): a referral
+   * refusal stops here as a ReferralRoleError instead of handing over to the
+   * root gate. Without it (the code screen) the gate takes over as for any
+   * failed role call, and /role asks for the code.
+   */
+  stayOnReferralError?: boolean;
+}
+
 export interface AccountExistsHandlers {
   /** "Sign in" started or ended. */
   onBusy: (busy: boolean) => void;
@@ -66,10 +100,14 @@ export function useAuthCompletion(email: string | undefined) {
   // consumed the code, so the pair is all there is: it is kept here and
   // completion is run again instead of another verify. The plan is kept
   // once made, because the draft it was read from may be gone by the retry.
+  // `roleOnly`: everything up to POST /auth/role is done and only that call
+  // is left (it was refused for the referral code).
   const pending = useRef<{
     pair: TokenPair;
     signupSent: boolean;
+    stayOnReferralError: boolean;
     plan: SignInCompletionPlan | null;
+    roleOnly: boolean;
   } | null>(null);
 
   /**
@@ -81,8 +119,14 @@ export function useAuthCompletion(email: string | undefined) {
    * Throws SignInCompletionError when a step fails (storage); the caller
    * shows a line and its primary action calls `retryFinish`.
    */
-  async function finish(pair: TokenPair, options: { signupSent: boolean }): Promise<void> {
-    pending.current = { pair, signupSent: options.signupSent, plan: null };
+  async function finish(pair: TokenPair, options: FinishOptions): Promise<void> {
+    pending.current = {
+      pair,
+      signupSent: options.signupSent,
+      stayOnReferralError: options.stayOnReferralError ?? false,
+      plan: null,
+      roleOnly: false,
+    };
     await retryFinish();
   }
 
@@ -94,19 +138,76 @@ export function useAuthCompletion(email: string | undefined) {
     try {
       await complete(attempt);
     } catch (cause) {
+      // Kept pending: the next press redoes the role call alone.
+      if (isReferralRoleError(cause)) throw cause;
       throw new SignInCompletionError(cause);
     }
     pending.current = null;
   }
 
   async function complete(attempt: NonNullable<typeof pending.current>): Promise<void> {
-    const { pair, signupSent } = attempt;
-    await setSession(pair);
+    const { pair } = attempt;
+    // Read before the draft may be cleared, and again on a role-only retry:
+    // the name step stores the field's latest value there first.
+    const draft = await getFunnel();
+    if (!attempt.roleOnly) await prepareSession(attempt, draft);
+    const plan = attempt.plan as SignInCompletionPlan;
+
+    // Every sign-up verify is followed by POST /auth/role, whatever the
+    // answer says about the row (`isNewAccount`, `roleConfirmed`): the
+    // server may have finished a half-made one. setRole stores the pair the
+    // call returns; markRoleConfirmed re-runs the profile probe with it.
+    // A failed or refused call is not fatal — the root gate takes over:
+    // an unconfirmed role lands on /role (the picked card pre-selected), a
+    // confirmed one on that role's onboarding.
+    if (plan.roleToConfirm) {
+      let confirmed = false;
+      // Talents only (referral contract §4): the field, else an invite
+      // link's code. A producer's call is unchanged.
+      const referralCode = roleCallReferralCode({
+        role: plan.roleToConfirm,
+        fieldCode: draft.referralCode,
+        pendingInvite: await getPendingInvite(),
+      });
+      try {
+        await setRoleApi({
+          role: plan.roleToConfirm,
+          accountType: plan.roleToConfirm === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
+          ...(referralCode ? { referralCode } : {}),
+        });
+        // setRole has cleared the invite link's code (any confirmed role).
+        markRoleConfirmed(plan.roleToConfirm);
+        confirmed = true;
+      } catch (err) {
+        const failure = referralFailureFromError(err);
+        if (failure && attempt.stayOnReferralError) {
+          attempt.roleOnly = true;
+          throw new ReferralRoleError(failure);
+        }
+        /* otherwise swallow — the gate decides where the user goes */
+      }
+      const draftFate = draftAfterRoleCall({
+        confirmed,
+        pickedRole: plan.roleToConfirm,
+        accountRole: pair.user.role,
+        accountRoleConfirmed: pair.user.roleConfirmed,
+      });
+      if (draftFate === 'clear') await clearFunnel();
+    }
+
+    enterSignedIn(navigation, router);
+  }
+
+  /** Session, plan and draft: everything before POST /auth/role. */
+  async function prepareSession(
+    attempt: NonNullable<typeof pending.current>,
+    draft: Awaited<ReturnType<typeof getFunnel>>,
+  ): Promise<void> {
+    await setSession(attempt.pair);
     if (!attempt.plan) {
-      const draft = await getFunnel();
       attempt.plan = signInCompletionPlan({
-        signupSent,
-        draftRole: signupSent ? roleFromAccountChoice(draft.acct) : null,
+        signupSent: attempt.signupSent,
+        draftRole: attempt.signupSent ? roleFromAccountChoice(draft.acct) : null,
       });
     }
     const { plan } = attempt;
@@ -122,36 +223,6 @@ export function useAuthCompletion(email: string | undefined) {
         /* best-effort — it is never applied to this account either */
       }
     }
-
-    // Every sign-up verify is followed by POST /auth/role, whatever the
-    // answer says about the row (`isNewAccount`, `roleConfirmed`): the
-    // server may have finished a half-made one. setRole stores the pair the
-    // call returns; markRoleConfirmed re-runs the profile probe with it.
-    // A failed or refused call is not fatal — the root gate takes over:
-    // an unconfirmed role lands on /role (the picked card pre-selected), a
-    // confirmed one on that role's onboarding.
-    if (plan.roleToConfirm) {
-      let confirmed = false;
-      try {
-        await setRoleApi({
-          role: plan.roleToConfirm,
-          accountType: plan.roleToConfirm === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
-        });
-        markRoleConfirmed(plan.roleToConfirm);
-        confirmed = true;
-      } catch {
-        /* swallow — the gate decides where the user goes */
-      }
-      const draftFate = draftAfterRoleCall({
-        confirmed,
-        pickedRole: plan.roleToConfirm,
-        accountRole: pair.user.role,
-        accountRoleConfirmed: pair.user.roleConfirmed,
-      });
-      if (draftFate === 'clear') await clearFunnel();
-    }
-
-    enterSignedIn(navigation, router);
   }
 
   /**

@@ -7,7 +7,10 @@ import type {
   SetRoleInput,
   TokenPair,
 } from '../shared/dto/auth';
+import { Roles } from '../shared/enums';
+import { getDeviceId } from '../store/device-id';
 import { setPrelaunchRole } from '../store/prelaunchRole';
+import { clearPendingInvite } from '../store/referral';
 import { setSession } from '../store/session';
 import { apiRequest } from './api';
 
@@ -39,13 +42,19 @@ export function refreshSession(input: RefreshInput): Promise<TokenPair> {
 // SetRoleInput.accountType (TALENT ⇔ ADULT_TALENT, PRODUCER ⇔ AGENT_CLIENT)
 // passes through in the body; the server's superRefine rejects mismatches
 // and KID_TALENT is deliberately not confirmable until Phase 10.
+// A talent's call also carries this install's id as `deviceId` (referral
+// contract §4, self-referral flag); a producer's call is unchanged.
 export async function setRole(input: SetRoleInput): Promise<TokenPair> {
+  const deviceId = input.role === Roles.TALENT ? await getDeviceId() : null;
   const pair = await apiRequest<TokenPair>('/auth/role', {
     method: 'POST',
-    body: input,
+    body: deviceId ? { ...input, deviceId } : input,
   });
   await setSession(pair);
   await setPrelaunchRole(pair.user.role);
+  // A confirmed role, talent (with or without a code) or producer, ends the
+  // invite link's job (referral contract §1): the field never reads it again.
+  await clearPendingInvite();
   return pair;
 }
 

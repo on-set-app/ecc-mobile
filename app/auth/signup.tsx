@@ -19,6 +19,7 @@ import {
   intentParams,
 } from '@/src/lib/auth-routes';
 import { safeBack } from '@/src/lib/safe-back';
+import { signOutToWelcome } from '@/src/lib/sign-out';
 import {
   CODE_SOURCES,
   SIGN_IN_COMPLETION_ERROR_KEY,
@@ -30,7 +31,9 @@ import {
   signupBlockFromDraft,
   verifyOutcomeFromError,
 } from '@/src/lib/signup-flow';
-import { useAuthCompletion } from '@/src/screens/auth/useAuthCompletion';
+import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
+import { isReferralRoleError, useAuthCompletion } from '@/src/screens/auth/useAuthCompletion';
+import { useReferralField } from '@/src/screens/auth/useReferralField';
 import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import { getFunnel, patchFunnel, type FunnelAccountChoice } from '@/src/store/funnel';
 
@@ -50,6 +53,11 @@ import { getFunnel, patchFunnel, type FunnelAccountChoice } from '@/src/store/fu
 //     a new one is sent and the code screen asks for it. Role, consent and
 //     name stay in the draft, so that screen finishes the sign-up itself.
 //   * anything else — a line under the fields; the code is still good.
+// Talent referral program (docs/referral/CONTRACT.md): a talent's form has one
+// more field, Referral code — required while the server switch is on, hidden
+// otherwise, and revealed if POST /auth/role answers REFERRAL_CODE_REQUIRED.
+// A refused code (or a disposable address) is said under the field / form;
+// the account already exists then, so the button redoes the role call only.
 // =============================================================================
 
 const MIN_NAME_LENGTH = 2;
@@ -77,6 +85,8 @@ export default function SignupNameScreen() {
   const [stageName, setStageName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // EMAIL_NOT_ALLOWED: this address can't join as talent; offer another one.
+  const [emailBlocked, setEmailBlocked] = useState(false);
 
   // The draft says which role was picked, and restores a name typed before
   // (Back and forward, or the app closed in between).
@@ -101,6 +111,13 @@ export default function SignupNameScreen() {
     }, PERSIST_DEBOUNCE_MS);
     return () => clearTimeout(handle);
   }, [hydrated, fullName, stageName]);
+
+  // Producers sign up exactly as before: the field is for talents only.
+  const referral = useReferralField({
+    isTalent: hydrated && acct !== 'agent',
+    lang,
+    persistToDraft: true,
+  });
 
   if (!ticket) return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
 
@@ -136,9 +153,13 @@ export default function SignupNameScreen() {
 
   async function onSubmit() {
     if (!nameValid || submitting) return;
+    if (!referral.validateForSubmit()) return;
     setSubmitting(true);
     setSubmitError(null);
+    setEmailBlocked(false);
     try {
+      // The code screen may finish the sign-up too: it reads the field here.
+      await patchFunnel({ referralCode: referral.code || undefined });
       // The account was made and only storing the session failed: finish
       // that instead of verifying a consumed code again.
       if (hasPendingFinish()) {
@@ -162,9 +183,9 @@ export default function SignupNameScreen() {
       }
       try {
         const pair = await verifyOtp({ email, code, signup: block.signup });
-        await finish(pair, { signupSent: true });
+        await finish(pair, { signupSent: true, stayOnReferralError: true });
       } catch (err) {
-        if (isSignInCompletionError(err)) throw err;
+        if (isSignInCompletionError(err) || isReferralRoleError(err)) throw err;
         const step = nextStepAfterVerify({
           outcome: verifyOutcomeFromError(err),
           signupSent: true,
@@ -182,7 +203,17 @@ export default function SignupNameScreen() {
           setSubmitError(t(authErrorCopyKey(err)));
         }
       }
-    } catch {
+    } catch (err) {
+      if (isReferralRoleError(err)) {
+        // The account exists; the field (or the form) says why the role was
+        // refused, and the button redoes that call alone.
+        const note = referral.applyFailure(err.failure);
+        if (note.tone === 'form' && 'key' in note) {
+          setSubmitError(t(note.key));
+          setEmailBlocked(true);
+        }
+        return;
+      }
       // Not a verify failure (those are handled above): the session or the
       // draft could not be stored. The code is not blamed; the button retries
       // (completion alone, when the account was already made).
@@ -257,8 +288,19 @@ export default function SignupNameScreen() {
                 />
               ) : null}
 
+              {/* Talents only, while required (or revealed by the server). */}
+              <ReferralCodeField field={referral} disabled={submitting} />
+
               {/* A failed "Create account": under the fields, in the flow. */}
               <FormMessage message={submitError} />
+              {emailBlocked ? (
+                <Button
+                  label={t('auth.accountExists.useAnotherEmail')}
+                  variant="secondary"
+                  size="md"
+                  onPress={() => void signOutToWelcome(router)}
+                />
+              ) : null}
             </Stack>
           </ScrollView>
 

@@ -477,5 +477,9 @@ export const TalentPublicView = z.object({
   hideAge: z.boolean().nullish(),
   ageAlwaysHidden: z.boolean().nullish(),
   locationPrecision: z.enum(LocationPrecisionValues).nullish(),
+  // Talent referral program (docs/referral/CONTRACT.md §6): three verified
+  // invitees earn the Founding Talent badge. Own and public views; optional
+  // so a server that does not send it yet reads as "no badge".
+  foundingTalent: z.boolean().optional(),
 });
 export type TalentPublicView = z.infer<typeof TalentPublicView>;

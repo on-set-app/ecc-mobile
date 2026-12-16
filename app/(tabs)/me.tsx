@@ -39,6 +39,7 @@ import {
   shareTalentProfile,
 } from '@/src/lib/share-profile';
 import { visibilityTitleKey } from '@/src/lib/profile-visibility';
+import { INVITE_FRIENDS_ROUTE } from '@/src/lib/referral-routes';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import {
   parseVerificationChecks,
@@ -54,6 +55,7 @@ import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
 import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
+import { useInviteFriendsRow } from '@/src/screens/referral/useInviteFriendsRow';
 import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVerificationRow';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
 import type {
@@ -145,6 +147,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const router = useRouter();
   const [load, setLoad] = useState<TalentLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
+  const inviteRow = useInviteFriendsRow();
   // Stale-while-revalidate: once fresh data rendered, a failed refetch keeps
   // it on screen instead of flipping to an error state.
   const hasLoadedRef = useRef(false);
@@ -232,6 +235,14 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
             value={profile.visibility ? t(visibilityTitleKey(profile.visibility)) : undefined}
             onPress={() => router.push('/share-visibility' as never)}
           />
+          {/* Talent referral program: only when the server has it. */}
+          {inviteRow.visible ? (
+            <ListRow
+              title={t('referral.invite.rowTitle')}
+              value={t('referral.invite.rowValue', { count: inviteRow.seatsLeft })}
+              onPress={() => router.push(INVITE_FRIENDS_ROUTE as never)}
+            />
+          ) : null}
           {IS_PUBLIC_PROFILE_WEB_LIVE ? (
             <ListRow
               title={t('share.ownProfileCta')}

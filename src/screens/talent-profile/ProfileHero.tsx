@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { Text, VerifiedMark } from '@/src/design/components';
+import { Tag, Text, VerifiedMark } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -98,6 +98,8 @@ export function ProfileHero({ profile, onTrustPress, onOpenPhoto }: Props) {
               a weaker claim and does not. */}
           {profile.idVerifiedAt ? <VerifiedMark /> : null}
         </View>
+        {/* Talent referral program (contract §6): three verified invitees. */}
+        {profile.foundingTalent ? <Tag label={t('referral.foundingTalent')} alignSelf="flex-start" /> : null}
         {lead.length > 0 ? (
           <Text variant="callout" tone="secondary">
             {lead}

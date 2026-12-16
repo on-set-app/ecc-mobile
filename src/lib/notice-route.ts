@@ -1,4 +1,5 @@
-import { Roles } from '../shared/enums';
+import { NotificationTypes, Roles } from '../shared/enums';
+import { INVITE_FRIENDS_ROUTE } from './referral-routes';
 import { homeHrefForRole } from './route-access';
 import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 
@@ -48,8 +49,21 @@ function statusRouteFor(route: string): string | null {
   return null;
 }
 
+/**
+ * Notices whose screen this build knows by their type, whatever route the
+ * server named: REFERRAL_SEAT_EARNED (referral contract §6) opens Invite
+ * friends, from a bell row (which has the type) and from a push that carries
+ * it. The backend also sends `actionRoute: '/invite-friends'`
+ * (INVITE_FRIENDS_ROUTE) on the stored row and in the push data, which a
+ * push without the type follows like any other route.
+ */
+const TYPE_ROUTES: Readonly<Record<string, string>> = {
+  [NotificationTypes.ReferralSeatEarned]: INVITE_FRIENDS_ROUTE,
+};
+
 /** The in-app route for a notice's `actionRoute`, or null when it has none. */
-export function noticeRoute(actionRoute: unknown): string | null {
+export function noticeRoute(actionRoute: unknown, type?: unknown): string | null {
+  if (typeof type === 'string' && Object.prototype.hasOwnProperty.call(TYPE_ROUTES, type)) return TYPE_ROUTES[type];
   if (typeof actionRoute !== 'string' || actionRoute.length === 0) return null;
   return statusRouteFor(actionRoute) ?? retiredRouteLanding(actionRoute) ?? actionRoute;
 }
@@ -57,10 +71,11 @@ export function noticeRoute(actionRoute: unknown): string | null {
 /** Push tap: `data` is the notification's untyped data payload. */
 export function pushTapRoute(data: unknown): string | null {
   if (typeof data !== 'object' || data === null) return null;
-  return noticeRoute((data as { actionRoute?: unknown }).actionRoute);
+  const payload = data as { actionRoute?: unknown; type?: unknown };
+  return noticeRoute(payload.actionRoute, payload.type);
 }
 
-/** Bell row: a NotificationView (only its `actionRoute` is read). */
-export function bellRowRoute(notification: { actionRoute: string | null }): string | null {
-  return noticeRoute(notification.actionRoute);
+/** Bell row: a NotificationView (only its `actionRoute` and `type` are read). */
+export function bellRowRoute(notification: { actionRoute: string | null; type?: string }): string | null {
+  return noticeRoute(notification.actionRoute, notification.type);
 }

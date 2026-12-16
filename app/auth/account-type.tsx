@@ -20,6 +20,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE, intentParams } from '@/src/lib/auth-routes';
+import { loadSignupConfig } from '@/src/lib/referral-client';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   accountTypeDraftPatch,
@@ -83,6 +84,12 @@ export default function AccountTypeScreen() {
     values: { role, consent },
     scrollRef,
   });
+
+  // Talent referral program: read the server switch early, so the talent's
+  // name step knows whether to show the Referral code field (cached 60 s).
+  useEffect(() => {
+    void loadSignupConfig();
+  }, []);
 
   // Coming back to this address's own draft (Back from the name step after
   // the app was reopened, a second code): restore what was picked.
