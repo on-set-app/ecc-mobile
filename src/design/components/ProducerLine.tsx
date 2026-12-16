@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
+import { isolate } from '../../lib/bidi';
 import { MIN_TOUCH_TARGET, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
@@ -22,6 +23,8 @@ const VERIFIED_SIZES = { sm: 14, md: 16 } as const;
 
 export interface ProducerLineProps {
   readonly name: string;
+  /** Written before the name ("Beit El Ezz · Nile Frame"), e.g. the project title. */
+  readonly context?: string;
   readonly verified: boolean;
   readonly logoUrl?: string | null;
   readonly size?: keyof typeof LOGO_SIZES;
@@ -32,6 +35,7 @@ export interface ProducerLineProps {
 
 export function ProducerLine({
   name,
+  context,
   verified,
   logoUrl,
   size = 'sm',
@@ -60,7 +64,7 @@ export function ProducerLine({
         numberOfLines={1}
         style={{ flexShrink: 1 }}
       >
-        {name}
+        {context ? `${isolate(context)} · ${isolate(name)}` : name}
       </Text>
       {verified ? (
         <VerifiedMark size={VERIFIED_SIZES[size]} label={t('explore.verified')} />
