@@ -1,4 +1,7 @@
 import type { SavedSearchView } from '../shared/dto/saved-search';
+import { PROJECT_TYPE_TAXONOMY_SEED } from '../shared/taxonomy/project-types';
+
+import { buildProjectTypeIndex } from './project-type-store';
 import {
   decodeFiltersParam,
   encodeFiltersParam,
@@ -163,5 +166,52 @@ describe('segmentFromParam', () => {
     expect(segmentFromParam(['searches'])).toBe('searches');
     expect(segmentFromParam('roles')).toBe('roles');
     expect(segmentFromParam(undefined)).toBe('roles');
+  });
+});
+
+describe('project-type filters in saved searches (round 4 set 3, §3.5)', () => {
+  const list = {
+    revision: 2,
+    groups: [
+      ...PROJECT_TYPE_TAXONOMY_SEED.groups,
+      {
+        id: 'g2',
+        slug: 'drama',
+        name: { en: 'Drama', ar: 'دراما' },
+        archived: false,
+        types: [
+          { id: 't', key: 'FEATURE_FILM', label: { en: 'Feature film', ar: 'فيلم روائي' }, archived: false, legacyType: 'FILM' as const },
+        ],
+      },
+    ],
+  };
+  const names = { taxonomy: list, index: buildProjectTypeIndex(list) };
+
+  it('keeps projectTypeKey and projectTypeGroup, still dropping what a search may not store', () => {
+    expect(
+      savedFiltersOnly({ projectTypeKey: 'FEATURE_FILM', projectId: 'p1', sort: 'NEWEST', cursor: 'c' }),
+    ).toEqual({ projectTypeKey: 'FEATURE_FILM' });
+    expect(savedFiltersOnly({ projectTypeGroup: 'drama', limit: 20 })).toEqual({ projectTypeGroup: 'drama' });
+    expect(filtersFromFeed({ filters: { projectTypeKey: 'FEATURE_FILM' }, q: '' })).toEqual({
+      projectTypeKey: 'FEATURE_FILM',
+    });
+  });
+
+  it('round-trips the new keys through the route param and into the feed', () => {
+    const filters = { projectTypeGroup: 'drama', governorate: 'Cairo' as const };
+    expect(decodeFiltersParam(encodeFiltersParam(filters))).toEqual(filters);
+    expect(feedFromFilters(filters)).toEqual({ filters, q: '' });
+  });
+
+  it('still opens an old saved search with the legacy projectType', () => {
+    expect(decodeFiltersParam('{"projectType":"COMMERCIAL"}')).toEqual({ projectType: 'COMMERCIAL' });
+    expect(summarizeFilters({ projectType: 'COMMERCIAL' }, t, 'en', names)).toBe('Commercial');
+  });
+
+  it('names a key or a group from the list', () => {
+    expect(summarizeFilters({ projectTypeKey: 'FEATURE_FILM', category: 'ACTOR' }, t, 'en', names)).toBe(
+      'Actor · Feature film',
+    );
+    expect(summarizeFilters({ projectTypeGroup: 'drama' }, t, 'ar', names)).toBe('دراما');
   });
 });

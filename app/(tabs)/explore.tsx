@@ -27,6 +27,7 @@ import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '@/sr
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { projectTypeFilterForServer } from '@/src/lib/project-types';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import {
   decodeFiltersParam,
@@ -44,6 +45,7 @@ import { BookmarkButton, RoleCard } from '@/src/screens/search/RoleCard';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import type { DiscoverSort } from '@/src/shared/enums';
+import { useProjectTypes } from '@/src/store/project-types';
 
 // =============================================================================
 // Talent Roles tab (ON-SET Phase 7, restyled for ON-SET 2 / T-02).
@@ -139,6 +141,14 @@ function SearchScreen() {
 
   const filterCount = Object.values(filters).filter((v) => v !== undefined).length;
 
+  // Round 4 set 3 (§3.5): a project-type filter as this server takes it —
+  // the list's key or group to a new server, the old enum to an old one.
+  const projectTypes = useProjectTypes();
+  const serverFilters = useMemo(
+    () => projectTypeFilterForServer(filters, projectTypes.support, projectTypes.index),
+    [filters, projectTypes.support, projectTypes.index],
+  );
+
   const fetchPage = useCallback(
     (cursor?: string) =>
       listOpenRoles({
@@ -146,9 +156,9 @@ function SearchScreen() {
         cursor,
         sort,
         ...(appliedQuery.length >= SEARCH_MIN_LENGTH ? { q: appliedQuery } : {}),
-        ...filters,
+        ...serverFilters,
       }),
-    [sort, appliedQuery, filters],
+    [sort, appliedQuery, serverFilters],
   );
 
   const refresh = useCallback(async () => {
@@ -276,12 +286,12 @@ function SearchScreen() {
 
   /** T-05: save what the feed is showing now. */
   const openSaveSearch = useCallback(() => {
-    const current = filtersFromFeed({ filters, q: appliedQuery });
+    const current = filtersFromFeed({ filters: serverFilters, q: appliedQuery });
     router.push({
       pathname: '/saved-searches/edit',
       params: { filters: encodeFiltersParam(current) },
     } as never);
-  }, [filters, appliedQuery, router]);
+  }, [serverFilters, appliedQuery, router]);
 
   const onChangeQuery = useCallback(
     (value: string) => {

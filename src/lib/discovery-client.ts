@@ -40,6 +40,10 @@ function buildQuery(query: Partial<DiscoverRolesQuery>): string {
   if (query.q) search.set('q', query.q);
   if (query.payStatus) search.set('payStatus', query.payStatus);
   if (query.projectType) search.set('projectType', query.projectType);
+  // Round 4 set 3 (§3.5); the caller sends at most one of the three, and
+  // these only to a server with the project-type list.
+  if (query.projectTypeKey) search.set('projectTypeKey', query.projectTypeKey);
+  if (query.projectTypeGroup) search.set('projectTypeGroup', query.projectTypeGroup);
   if (query.sort) search.set('sort', query.sort);
   if (query.projectId) search.set('projectId', query.projectId);
   if (query.cursor) search.set('cursor', query.cursor);

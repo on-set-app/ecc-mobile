@@ -36,6 +36,10 @@ export const SavedSearchFilters = DiscoverRolesQuery.pick({
   q: true,
   payStatus: true,
   projectType: true,
+  // Round 4 set 3 (§3.5). A server before it refuses them (strict), so the
+  // app sends them only to a server with the project-type list.
+  projectTypeKey: true,
+  projectTypeGroup: true,
 }).strict();
 export type SavedSearchFilters = z.infer<typeof SavedSearchFilters>;
 
