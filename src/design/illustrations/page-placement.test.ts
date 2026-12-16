@@ -34,14 +34,12 @@ const inventory = JSON.parse(
 const COMPONENT_IMPORT = '@/src/design/illustrations/PageIllustration';
 /**
  * Pages that place the art themselves: legal (sticky segment) and the project
- * Review step (the cover's hero slot).
+ * Review step (the hero slot, which has no title to sit above).
  */
 const SELF_WRAPPED = new Set(['/legal', '/projects/[id]/review']);
 
 /** Pages that show the art in one state only, and the source that says so. */
 const CONDITIONAL: Record<string, RegExp> = {
-  // Review: the slate only while the project has no cover.
-  '/projects/[id]/review': /cover\.shown \? <ProjectCover\b[^?]*: <PageIllustration\b/,
   // Roles: the rail only while the roles list is a wizard step (a draft).
   '/projects/[id]/roles': /visible=\{isDraft\}/,
   // Role sheet: wizard only (a draft's role), not on a live call.

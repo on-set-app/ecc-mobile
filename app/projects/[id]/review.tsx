@@ -18,6 +18,7 @@ import {
   ListGroup,
   ListRow,
   NativeHeader,
+  ProjectTypeTile,
   Stack,
   Text,
   useConfirmSheet,
@@ -51,7 +52,6 @@ import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
-import { ProjectCover, useProjectCover } from '@/src/screens/projects/ProjectCover';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { GoLiveNote, useProjectGoLiveNote } from '@/src/screens/projects/GoLiveNote';
 import { VerifyBanner } from '@/src/screens/projects/VerifyBanner';
@@ -87,8 +87,9 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // On success: replaces this step with /projects/[id]/submitted, which says
 // what happens next and leads home or to the (now PENDING_REVIEW) project.
 //
-// Round 2 (decision 3): the cover is offered here, optional — add, replace or
-// remove it on the last step, through the same upload as the project page.
+// Round 4: projects are text-first. The cover photo upload that round 2
+// (decision 3) put on this step is gone; the Type row carries the project-type
+// tile instead. A cover saved before stays on the server untouched.
 // =============================================================================
 
 type Load =
@@ -142,10 +143,6 @@ function ReviewScreen() {
     deletableProjectId:
       loaded && loaded.status === 'DRAFT' && !firstPublishedAtOf(loaded) ? loaded.id : null,
   });
-  // Before the loading early-return (hooks run unconditionally).
-  const cover = useProjectCover(load.status === 'ready' ? load.project : null, (updated) =>
-    setLoad({ status: 'ready', project: updated }),
-  );
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -351,41 +348,17 @@ function ReviewScreen() {
       >
         <WizardSteps current={PROJECT_WIZARD_STEPS.REVIEW} />
 
-        {/* Project — the cover leads, as it will on the call. Optional, and
-            changed right here: the rows say what a tap does, the footer
-            says who sees it. Without a cover the open slate holds that hero
-            slot (decision 11); a chosen cover replaces it at once. */}
-        {cover.shown ? <ProjectCover cover={cover} /> : <PageIllustration kind="slate-open" />}
-        {cover.editable ? (
-          <ListGroup footer={t('projects.review.coverHelper')}>
-            <ListRow
-              title={cover.shown ? t('projects.cover.replace') : t('projects.cover.add')}
-              chevron={false}
-              disabled={cover.busy}
-              onPress={cover.pick}
-            />
-            {cover.shown ? (
-              <ListRow
-                title={t('projects.cover.remove')}
-                tone="danger"
-                chevron={false}
-                disabled={cover.busy}
-                onPress={cover.remove}
-                accessibilityLabel={t('projects.overview.removeCover')}
-              />
-            ) : null}
-          </ListGroup>
-        ) : null}
+        {/* The open slate holds the hero slot (decision 11): this step has
+            no title of its own, and projects carry no cover photo. */}
+        <PageIllustration kind="slate-open" />
         <ListGroup header={t('projects.review.sectionIdentity')}>
           <ListRow kind="fact" title={t('projects.new.titleLabel')} value={project.title} />
-          <ListRow kind="fact" title={t('projects.new.typeLabel')} value={t(`projects.types.${project.type}`)} />
-          {cover.shown || cover.editable ? null : (
-            <ListRow
-              kind="fact"
-              title={t('projects.cover.label')}
-              value={t('projects.cover.empty')}
-            />
-          )}
+          <ListRow
+            kind="fact"
+            leading={<ProjectTypeTile type={project.type} size="sm" />}
+            title={t('projects.new.typeLabel')}
+            value={t(`projects.types.${project.type}`)}
+          />
         </ListGroup>
         {project.description ? (
           <Text variant="body" style={{ paddingHorizontal: space[4] }}>

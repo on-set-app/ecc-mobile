@@ -1109,9 +1109,6 @@
       "editDetails": "Edit details",
       "editSchedule": "Edit dates & location",
       "editRoles": "Edit roles",
-      "addCover": "Add a cover",
-      "replaceCover": "Replace cover",
-      "removeCover": "Remove cover",
       "continue": "Continue",
       "casting": "Casting"
     },
@@ -1414,15 +1411,7 @@
       "headcountInline_other": "{{count}} people"
     },
     "cover": {
-      "label": "Cover image",
-      "empty": "No cover yet",
-      "add": "Add a cover",
-      "replace": "Replace cover",
-      "remove": "Remove",
-      "lockedHint": "The cover can't change while the call is in review or closed.",
-      "uploadFailed": "Couldn't upload that image. Try again.",
-      "removeFailed": "Couldn't remove the cover. Try again.",
-      "liveConfirmBody": "Changing or removing the cover sends the call back to review. The whole call is hidden from talent until a moderator approves it again — usually within a few hours."
+      "uploadFailed": "Couldn't upload that image. Try again."
     },
     "detail": {
       "rejectedLabel": "Action needed",
@@ -1490,8 +1479,6 @@
         "deadlineAfterShoot": "The application deadline is after the first shoot day. Change it before submitting.",
         "missingLocation": "Pick the shoot's governorate and city before submitting."
       },
-      "noCover": "No cover image.",
-      "coverHelper": "Optional. Talent see it at the top of your casting call.",
       "noDeadline": "No deadline yet",
       "deadlineFixHint": "Opens Dates & location to set the application deadline.",
       "noAddress": "Not set yet",
