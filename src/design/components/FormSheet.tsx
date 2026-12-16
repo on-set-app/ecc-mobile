@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { formSheetVerbState } from '../sheet-action';
 import { useTheme } from '../theme';
-import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
+import { radius, space } from '../tokens';
 import { HeaderTextButton } from './HeaderTextButton';
 import { KeyboardAvoider, useSheetBottomPadding } from './KeyboardAvoider';
+import { SheetBar } from './SheetBar';
 import { Stack } from './Stack';
 import { Text } from './Text';
 
@@ -16,7 +18,9 @@ import { Text } from './Text';
 // DESIGN.md modal grammar: a grabber, Cancel leading and the verb trailing in
 // the sheet's own bar, swipe/scrim to dismiss. "Make an offer" and other
 // commitments keep one big footer button instead of a bar verb — pass
-// `footer` and omit `verb`.
+// `footer` and omit `verb`. The bar verb is the sheet's primary action: a
+// filled pill (round 4, E4 — decision 10), red for `tone: 'danger'`, muted
+// when disabled, never hidden. Cancel stays plain text.
 //
 // The sheet sits on the grouped canvas (`theme.bg`) so inset list groups and
 // fields read as surfaces on it, like an iOS form sheet. Every dismiss path
@@ -30,7 +34,10 @@ export interface FormSheetVerb {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  /** Shows a spinner in place of the verb. */
+  /**
+   * Shows a spinner in the verb's pill (same size). Defaults to the sheet's
+   * `busy`: a sheet's one request is its verb's.
+   */
   busy?: boolean;
   tone?: 'primary' | 'danger';
 }
@@ -92,6 +99,7 @@ export function FormSheet({
   const theme = useTheme();
   const bottomPadding = useSheetBottomPadding();
   const insets = useSafeAreaInsets();
+  const verbState = formSheetVerbState(verb ?? {}, locked);
   const cancel = () => {
     if (!locked) onCancel();
   };
@@ -136,49 +144,32 @@ export function FormSheet({
             </View>
 
             {/* Header: Cancel leading, title centred, verb trailing. */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                minHeight: MIN_TOUCH_TARGET + space[1],
-                paddingHorizontal: space[4],
-                gap: space[2],
-              }}
-            >
-              <View style={{ flex: 1, alignItems: 'flex-start' }}>
+            <SheetBar
+              leading={
                 <HeaderTextButton
                   label={leadingAction?.label ?? cancelText}
                   onPress={leading}
                   disabled={locked}
                 />
-              </View>
-              <Text
-                variant="headline"
-                align="center"
-                numberOfLines={1}
-                accessibilityRole="header"
-                style={{ flexShrink: 1, maxWidth: '60%' }}
-              >
-                {title}
-              </Text>
-              <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                {verb ? (
-                  verb.busy ? (
-                    <View style={{ minHeight: MIN_TOUCH_TARGET, minWidth: MIN_TOUCH_TARGET, justifyContent: 'center', alignItems: 'center' }}>
-                      <ActivityIndicator color={theme.text.secondary} />
-                    </View>
-                  ) : (
-                    <HeaderTextButton
-                      label={verb.label}
-                      onPress={verb.onPress}
-                      disabled={locked || verb.disabled}
-                      tone={verb.tone}
-                      emphasized
-                    />
-                  )
-                ) : null}
-              </View>
-            </View>
+              }
+              title={
+                <Text variant="headline" align="center" numberOfLines={1} accessibilityRole="header">
+                  {title}
+                </Text>
+              }
+              trailing={
+                verb ? (
+                  <HeaderTextButton
+                    label={verb.label}
+                    onPress={verb.onPress}
+                    disabled={verbState.disabled}
+                    busy={verbState.busy}
+                    tone={verb.tone}
+                    prominent
+                  />
+                ) : null
+              }
+            />
 
             {header ? (
               <View style={{ paddingHorizontal: space[4], paddingTop: space[1], paddingBottom: space[2] }}>

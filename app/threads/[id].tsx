@@ -27,6 +27,7 @@ import {
   Input,
   KeyboardAvoider,
   NativeHeader,
+  SendButton,
   Stack,
   Tag,
   Text,
@@ -55,8 +56,11 @@ import {
   withDaySeparators,
   type ChatListEntry,
 } from '@/src/lib/chat-time';
+import { caretAtEnd, hasOpenTapeRequest as tapeRequestIsOpen } from '@/src/lib/chat-quick-actions';
 import { formatDayYear, formatTime } from '@/src/lib/date-format';
+import { ChatActionsButton } from '@/src/screens/messaging/ChatActionsButton';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
+import { COMPOSER_FIELD_LIFT, COMPOSER_MIN_HEIGHT } from '@/src/screens/messaging/composer-metrics';
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
 import { shootSpan } from '@/src/screens/booking/booking-facts';
@@ -89,7 +93,7 @@ import type {
   SanitizationReport,
   ThreadDetailView,
 } from '@/src/shared/dto/messaging';
-import { inputTextAlign, mirrorForDirection } from '@/src/i18n/direction';
+import { inputTextAlign } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 
@@ -213,8 +217,9 @@ function ThreadDetailScreen() {
   const errorAudience = apiErrorAudienceFor(
     session.status === 'signed-in' ? session.pair.user.role : undefined,
   );
-  // While typing, the quick bar + policy caption fold away so the message
-  // list keeps its height on small phones.
+  // While typing, the policy caption folds away so the message list keeps
+  // its height on small phones. The reply chips stay (round 4, E5): the
+  // keyboard is exactly when a suggestion helps.
   const keyboardVisible = useKeyboardVisible();
   const entries = useMemo(() => withDaySeparators(messages), [messages]);
   const composerRef = useRef<TextInputInstance>(null);
@@ -334,6 +339,19 @@ function ThreadDetailScreen() {
   // ---------------------------------------------------------------------------
   // Send
   // ---------------------------------------------------------------------------
+
+  // A quick reply fills the composer with the caret at the END, so the
+  // person can carry on typing after the canned line. The selection is set
+  // a frame later, once the new text has reached the native field (Android
+  // otherwise keeps the old caret, i.e. the start of an empty field).
+  const fillComposer = useCallback((text: string) => {
+    setBody(text);
+    composerRef.current?.focus();
+    requestAnimationFrame(() => {
+      const caret = caretAtEnd(text);
+      composerRef.current?.setSelection(caret.start, caret.end);
+    });
+  }, []);
 
   const onSend = useCallback(async () => {
     if (!id || sending) return;
@@ -458,13 +476,10 @@ function ThreadDetailScreen() {
   // "Has the viewer written anything" is what retires the canned openers —
   // the same fromId test MessageBubble uses to decide alignment.
   const viewerHasSpoken = messages.some(isMine);
-  // A tape request is outstanding when the last tape narration in the
+  // A tape request is outstanding when the NEWEST tape narration in the
   // thread is the ask itself. Submitted / declined / cancelled all close it.
-  const hasOpenTapeRequest =
-    [...messages]
-      .reverse()
-      .find((m) => m.systemEventType?.startsWith('tape_request.'))
-      ?.systemEventType === 'tape_request.created';
+  // `messages` is newest-first.
+  const hasOpenTapeRequest = tapeRequestIsOpen(messages);
   // ON-SET Phase 2: archived threads are read-only — the composer gives
   // way to a single lock bar. `conversationStatus` is the canonical
   // signal; state/closedAt keep pre-Phase-2 closed threads locked too
@@ -772,37 +787,19 @@ function ThreadDetailScreen() {
           }
         />
 
-        {/* ON-SET Phase 9 — openers for whoever is waiting, shortcuts for
-            whoever can act. A quick reply FILLS the composer; it never
-            sends, so the sender reads their own words first. */}
-        {!isArchived && !keyboardVisible ? (
+        {/* ON-SET Phase 9 / round 4 E5 — one row of openers attached to
+            the input bar. A quick reply FILLS the composer (caret at the
+            end); it never sends, so the sender reads their own words
+            first. Producer shortcuts live behind the + in the composer. */}
+        {!isArchived ? (
           <ChatQuickBar
             replyContext={{
               viewerRole,
               conversationStatus: thread.conversationStatus,
               viewerHasSpoken: viewerHasSpoken,
             }}
-            actionContext={{
-              viewerRole,
-              conversationStatus: thread.conversationStatus,
-              canSendOffer,
-              hasOpenTapeRequest: hasOpenTapeRequest,
-              castingClosed,
-            }}
-            onPickReply={(text) => {
-              setBody(text);
-              composerRef.current?.focus();
-            }}
-            onPickAction={(key) => {
-              if (key === 'sendOffer') {
-                setOfferSheetOpen(true);
-                return;
-              }
-              // Same sheet as the applicant screen, same per-application
-              // draft — so a brief started in either place is waiting in
-              // the other.
-              setTapeSheetOpen(true);
-            }}
+            draft={body}
+            onPickReply={fillComposer}
           />
         ) : null}
 
@@ -816,6 +813,27 @@ function ThreadDetailScreen() {
             sending={sending}
             disabled={false}
             inputRef={composerRef}
+            leading={
+              <ChatActionsButton
+                actionContext={{
+                  viewerRole,
+                  conversationStatus: thread.conversationStatus,
+                  canSendOffer,
+                  hasOpenTapeRequest: hasOpenTapeRequest,
+                  castingClosed,
+                }}
+                onPickAction={(key) => {
+                  if (key === 'sendOffer') {
+                    setOfferSheetOpen(true);
+                    return;
+                  }
+                  // Same sheet as the applicant screen, same per-application
+                  // draft — so a brief started in either place is waiting in
+                  // the other.
+                  setTapeSheetOpen(true);
+                }}
+              />
+            }
             placeholder={t('messaging.composerPlaceholder', {
               defaultValue: 'Type a message…',
             })}
@@ -1201,9 +1219,7 @@ function LockGlyph({ color: stroke, size: px }: { color: string; size: number })
 // glyph when there is something to send, the chip neutral when there is not.
 // =============================================================================
 
-const COMPOSER_MIN_HEIGHT = 44;
 const COMPOSER_MAX_HEIGHT = 120;
-const SEND_DISC = 40;
 
 function Composer({
   value,
@@ -1213,6 +1229,7 @@ function Composer({
   disabled,
   placeholder,
   inputRef,
+  leading,
 }: {
   value: string;
   onChange: (s: string) => void;
@@ -1221,6 +1238,8 @@ function Composer({
   disabled: boolean;
   placeholder: string;
   inputRef?: React.RefObject<TextInputInstance | null>;
+  /** Sits at the row's start, before the field (the producer + menu). */
+  leading?: React.ReactNode;
 }) {
   const { i18n } = useTranslation();
   const locale = i18n.language === 'en' ? 'en' : 'ar';
@@ -1239,8 +1258,12 @@ function Composer({
         paddingHorizontal: space[4],
         paddingTop: space[2],
         paddingBottom: space[2],
+        // The reply chips above tuck their lower hit area into this row's
+        // top padding; let those taps through to them (E5).
+        pointerEvents: 'box-none',
       }}
     >
+      {leading}
       <View
         style={{
           flex: 1,
@@ -1251,7 +1274,7 @@ function Composer({
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: theme.borderControl,
           paddingHorizontal: space[4],
-          marginBottom: (MIN_TOUCH_TARGET - COMPOSER_MIN_HEIGHT) / 2,
+          marginBottom: COMPOSER_FIELD_LIFT,
         }}
       >
         <TextInput
@@ -1280,73 +1303,6 @@ function Composer({
       </View>
       <SendButton onPress={onSend} canSend={canSend} sending={sending} />
     </View>
-  );
-}
-
-function SendButton({
-  onPress,
-  canSend,
-  sending,
-}: {
-  onPress: () => void;
-  canSend: boolean;
-  sending: boolean;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  // Mirror the paper-plane in RTL so it points in the sending direction —
-  // same scaleX-flip pattern as DrillInIcon, keyed off the layout direction.
-  const mirror = mirrorForDirection(useLayoutDirection());
-  // Disabled is a state swap (chip fill + tertiary ink), never an opacity fade.
-  const iconColor = canSend ? theme.accentContrast : theme.text.tertiary;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!canSend}
-      accessibilityRole="button"
-      accessibilityLabel={t('messaging.sendCta', { defaultValue: 'Send' })}
-      accessibilityState={{ disabled: !canSend, busy: sending }}
-      // The 48 pt target is the Pressable; the 40 pt disc sits inside it.
-      style={{
-        width: MIN_TOUCH_TARGET,
-        height: MIN_TOUCH_TARGET,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {({ pressed }) => (
-        <View
-          style={{
-            width: SEND_DISC,
-            height: SEND_DISC,
-            borderRadius: SEND_DISC / 2,
-            backgroundColor: canSend ? (pressed ? theme.accentPressed : theme.accent) : theme.chip,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {sending ? (
-            <ActivityIndicator color={theme.text.secondary} size="small" />
-          ) : (
-            <Svg
-              width={size.icon}
-              height={size.icon}
-              viewBox="0 0 24 24"
-              fill="none"
-              style={mirror}
-            >
-              <Path
-                d="M3 11.5 L21 3 L14 21 L11 13 L3 11.5 Z"
-                stroke={iconColor}
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          )}
-        </View>
-      )}
-    </Pressable>
   );
 }
 

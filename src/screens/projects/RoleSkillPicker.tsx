@@ -141,7 +141,7 @@ export function RoleSkillPicker({
                 : t('projects.role.skills.preferredLabel')}
             </Text>
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <HeaderTextButton label={t('common.done')} emphasized onPress={() => onDone(draft)} />
+              <HeaderTextButton label={t('common.done')} prominent onPress={() => onDone(draft)} />
             </View>
           </View>
 
