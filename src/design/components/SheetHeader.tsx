@@ -3,10 +3,11 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { MIN_TOUCH_TARGET, space } from '../tokens';
+import { space } from '../tokens';
 import { useTheme } from '../theme';
 import { HeaderTextButton } from './HeaderTextButton';
 import type { HeaderAction } from './NativeHeader';
+import { SheetBar } from './SheetBar';
 import { Text } from './Text';
 
 // =============================================================================
@@ -19,6 +20,10 @@ import { Text } from './Text';
 // (TestFlight 4.1 and 5.3: Edit profile spun forever, Add role froze), while
 // the in-content bar is what these screens used before ON-SET 2 and worked
 // on device. src/design/modal-routes.test.ts keeps it that way.
+//
+// The trailing verb, when `emphasized`, is the sheet's primary action: a
+// filled pill (round 4, E4 — decision 10; see src/design/sheet-action.ts).
+// The leading action (Cancel) stays plain text.
 // =============================================================================
 
 interface SheetHeaderProps {
@@ -34,43 +39,32 @@ export function SheetHeader({ title, titleIcon, leftAction, rightAction }: Sheet
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   return (
     <SafeAreaView edges={['top']} style={{ backgroundColor: theme.bg }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          minHeight: MIN_TOUCH_TARGET + space[1],
-          paddingHorizontal: space[4],
-          gap: space[2],
-        }}
-      >
-        {/* Equal flex on both sides keeps the title centred. */}
-        <View style={{ flex: 1, alignItems: 'flex-start' }}>
-          {leftAction ? <HeaderTextButton {...leftAction} /> : null}
-        </View>
-        {titleIcon ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], flexShrink: 1 }}>
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {titleIcon}
+      <SheetBar
+        leading={leftAction ? <HeaderTextButton {...leftAction} /> : null}
+        title={
+          titleIcon ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], maxWidth: '100%' }}>
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {titleIcon}
+              </View>
+              <Text
+                variant="headline"
+                align="center"
+                numberOfLines={1}
+                accessibilityRole="header"
+                style={{ flexShrink: 1 }}
+              >
+                {title}
+              </Text>
             </View>
-            <Text
-              variant="headline"
-              align="center"
-              numberOfLines={1}
-              accessibilityRole="header"
-              style={{ flexShrink: 1 }}
-            >
+          ) : (
+            <Text variant="headline" align="center" numberOfLines={1} accessibilityRole="header">
               {title}
             </Text>
-          </View>
-        ) : (
-          <Text variant="headline" align="center" numberOfLines={1} accessibilityRole="header">
-            {title}
-          </Text>
-        )}
-        <View style={{ flex: 1, alignItems: 'flex-end' }}>
-          {rightAction ? <HeaderTextButton {...rightAction} /> : null}
-        </View>
-      </View>
+          )
+        }
+        trailing={rightAction ? <HeaderTextButton {...rightAction} prominent={rightAction.emphasized} /> : null}
+      />
     </SafeAreaView>
   );
 }

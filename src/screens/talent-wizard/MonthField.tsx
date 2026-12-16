@@ -146,7 +146,7 @@ export function MonthField({
             <HeaderTextButton
               label={t('common.done')}
               onPress={confirm}
-              emphasized
+              prominent
               disabled={month === null}
             />
           </View>
