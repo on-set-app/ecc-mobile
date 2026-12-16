@@ -10,6 +10,7 @@ import {
   isPlausibleReferralCode,
   localCheckState,
   pausedConfigNote,
+  referralFailureFieldNote,
   referralFailureFromError,
   referralFailureNote,
   referralFieldVisible,
@@ -249,6 +250,29 @@ describe('POST /auth/role failures', () => {
     expect(referralFailureFromError(apiError('VALIDATION_FAILED'))).toBeNull();
     expect(referralFailureFromError(new Error('offline'))).toBeNull();
     expect(referralFailureFromError(null)).toBeNull();
+  });
+});
+
+describe('the line a refusal leaves under the field', () => {
+  it('says "required" under an empty field', () => {
+    expect(referralFailureFieldNote({ kind: 'required' }, 'en', '')).toEqual({
+      tone: 'error',
+      key: 'referral.errors.required',
+    });
+  });
+
+  it('says nothing over a pre-filled code that was never sent (profile safety net)', () => {
+    expect(referralFailureFieldNote({ kind: 'required' }, 'en', '7KQ4M2XA')).toBeNull();
+  });
+
+  it('says why a sent code was refused', () => {
+    expect(
+      referralFailureFieldNote({ kind: 'invalid', reason: 'EXPIRED', pausedMessage: null }, 'en', '7KQ4M2XA'),
+    ).toEqual({ tone: 'error', key: 'referral.errors.expired' });
+  });
+
+  it('leaves a form-level refusal off the field', () => {
+    expect(referralFailureFieldNote({ kind: 'emailNotAllowed' }, 'en', '7KQ4M2XA')).toBeNull();
   });
 });
 

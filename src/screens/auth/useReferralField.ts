@@ -10,6 +10,7 @@ import {
   inviteCodeFromText,
   localCheckState,
   pausedConfigNote,
+  referralFailureFieldNote,
   referralFailureNote,
   referralFieldVisible,
   referralSubmitIssue,
@@ -141,9 +142,8 @@ export function useReferralField(options: {
 
   const applyFailure = (failure: ReferralFailure): FieldNote => {
     setRevealed(true);
-    const note = referralFailureNote(failure, lang);
-    setSubmitNote(note.tone === 'form' ? null : note);
-    return note;
+    setSubmitNote(referralFailureFieldNote(failure, lang, value));
+    return referralFailureNote(failure, lang);
   };
 
   const note = visible

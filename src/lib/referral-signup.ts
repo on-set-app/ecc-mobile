@@ -258,6 +258,22 @@ export function referralFailureNote(failure: ReferralFailure, lang: AppLanguage)
 }
 
 /**
+ * The line a refusal leaves under the field, or null. A form-level refusal
+ * (the email) is said above the button instead. "Required" over a code the
+ * field already holds says nothing: that code was never sent (the profile
+ * safety net reveals the field pre-filled), and the button sends it now.
+ */
+export function referralFailureFieldNote(
+  failure: ReferralFailure,
+  lang: AppLanguage,
+  fieldCode: string,
+): FieldNote | null {
+  if (failure.kind === 'required' && normalizeReferralCode(fieldCode)) return null;
+  const note = referralFailureNote(failure, lang);
+  return note.tone === 'form' ? null : note;
+}
+
+/**
  * The code POST /auth/role carries: the field, else an invite link's code
  * kept on the device. Talents only; a producer's call is unchanged.
  */

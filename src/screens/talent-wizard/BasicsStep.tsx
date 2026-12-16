@@ -42,9 +42,12 @@ import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
 import type { Gender } from '@/src/shared/enums';
 import { type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { LocationField } from '@/src/screens/location/LocationField';
+import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
 import { TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
 import { clearFunnel, getFunnel, type FunnelState } from '@/src/store/funnel';
 import { markProfilePresent, useSession } from '@/src/store/session';
+
+import { useProfileReferral } from './useProfileReferral';
 
 // =============================================================================
 // Wizard step 1 — "Your basics".
@@ -63,6 +66,11 @@ import { markProfilePresent, useSession } from '@/src/store/session';
 // here. It is saved through PUT /me/phone BEFORE the profile is created — a
 // taken number must be fixable on this screen, not after a profile exists —
 // and it is never marked verified.
+//
+// Referral safety net (referral contract §4): when the profile create asks
+// for a referral code, the Referral code field appears at the end of the
+// form and Continue redeems it before creating the profile again
+// (useProfileReferral).
 // =============================================================================
 
 const MIN_ADULT_AGE = 18;
@@ -107,6 +115,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
   const [phone, setPhoneDigits] = useState(saved.phone);
   const [submitting, setSubmitting] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const referral = useProfileReferral(lang, scrollRef);
 
   // One write per committed change, not per keystroke — React batches the
   // render, and the draft is a handful of short strings.
@@ -164,7 +173,8 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
 
   const submit = async () => {
     if (submitting || funnel === null) return;
-    if (!formErrors.validate()) return;
+    const fieldsOk = formErrors.validate();
+    if (!referral.validate() || !fieldsOk) return;
 
     // Categories come from the pre-auth funnel; an empty set means the
     // funnel was skipped/cleared — send the user back to the picker
@@ -222,7 +232,12 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
         }
         return;
       }
-      await createTalentProfile(parsed.data);
+      const created = await referral.create(() => createTalentProfile(parsed.data));
+      if (created.kind === 'stopped') {
+        // The field says why; only a refusal about the account goes above Continue.
+        formErrors.showServerErrors({ fields: {}, message: created.formKey ? t(created.formKey) : null });
+        return;
+      }
       // The profile now holds the funnel's categories, skills and names —
       // nothing reads the funnel after this point.
       await clearFunnel();
@@ -392,6 +407,8 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
             </View>
           </View>
         </View>
+
+        <ReferralCodeField field={referral.field} disabled={submitting} />
       </ScrollView>
 
       <BottomBar>
