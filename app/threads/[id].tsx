@@ -55,10 +55,11 @@ import {
   withDaySeparators,
   type ChatListEntry,
 } from '@/src/lib/chat-time';
-import { caretAtEnd } from '@/src/lib/chat-quick-actions';
+import { caretAtEnd, hasOpenTapeRequest as tapeRequestIsOpen } from '@/src/lib/chat-quick-actions';
 import { formatDayYear, formatTime } from '@/src/lib/date-format';
 import { ChatActionsButton } from '@/src/screens/messaging/ChatActionsButton';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
+import { COMPOSER_FIELD_LIFT, COMPOSER_MIN_HEIGHT } from '@/src/screens/messaging/composer-metrics';
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
 import { shootSpan } from '@/src/screens/booking/booking-facts';
@@ -474,13 +475,10 @@ function ThreadDetailScreen() {
   // "Has the viewer written anything" is what retires the canned openers —
   // the same fromId test MessageBubble uses to decide alignment.
   const viewerHasSpoken = messages.some(isMine);
-  // A tape request is outstanding when the last tape narration in the
+  // A tape request is outstanding when the NEWEST tape narration in the
   // thread is the ask itself. Submitted / declined / cancelled all close it.
-  const hasOpenTapeRequest =
-    [...messages]
-      .reverse()
-      .find((m) => m.systemEventType?.startsWith('tape_request.'))
-      ?.systemEventType === 'tape_request.created';
+  // `messages` is newest-first.
+  const hasOpenTapeRequest = tapeRequestIsOpen(messages);
   // ON-SET Phase 2: archived threads are read-only — the composer gives
   // way to a single lock bar. `conversationStatus` is the canonical
   // signal; state/closedAt keep pre-Phase-2 closed threads locked too
@@ -1220,7 +1218,6 @@ function LockGlyph({ color: stroke, size: px }: { color: string; size: number })
 // glyph when there is something to send, the chip neutral when there is not.
 // =============================================================================
 
-const COMPOSER_MIN_HEIGHT = 44;
 const COMPOSER_MAX_HEIGHT = 120;
 const SEND_DISC = 40;
 
@@ -1277,7 +1274,7 @@ function Composer({
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: theme.borderControl,
           paddingHorizontal: space[4],
-          marginBottom: (MIN_TOUCH_TARGET - COMPOSER_MIN_HEIGHT) / 2,
+          marginBottom: COMPOSER_FIELD_LIFT,
         }}
       >
         <TextInput

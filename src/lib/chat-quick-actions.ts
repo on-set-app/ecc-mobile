@@ -148,3 +148,28 @@ export function quickReplyStripState({
 export function caretAtEnd(text: string): { start: number; end: number } {
   return { start: text.length, end: text.length };
 }
+
+// -----------------------------------------------------------------------------
+// Is a tape request outstanding?
+// -----------------------------------------------------------------------------
+
+/** System-event prefix every tape-request narration carries. */
+export const TAPE_REQUEST_EVENT_PREFIX = 'tape_request.';
+/** The narration of the ask itself; submitted / declined / cancelled close it. */
+export const TAPE_REQUEST_CREATED_EVENT = 'tape_request.created';
+
+/**
+ * True when the NEWEST tape-request narration in the thread is the ask
+ * itself. `newestFirst` is the thread's messages in display order (newest
+ * first, as the inverted chat list holds them). Reading the oldest event
+ * instead would keep "Ask for a self-tape" hidden for good once a thread
+ * had ever had one request.
+ */
+export function hasOpenTapeRequest(
+  newestFirst: readonly { readonly systemEventType?: string | null }[],
+): boolean {
+  const latest = newestFirst.find((m) =>
+    m.systemEventType?.startsWith(TAPE_REQUEST_EVENT_PREFIX),
+  );
+  return latest?.systemEventType === TAPE_REQUEST_CREATED_EVENT;
+}

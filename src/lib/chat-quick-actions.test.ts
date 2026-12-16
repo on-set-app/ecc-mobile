@@ -2,6 +2,7 @@ import {
   PRODUCER_QUICK_REPLY_KEYS,
   TALENT_QUICK_REPLY_KEYS,
   caretAtEnd,
+  hasOpenTapeRequest,
   quickActionKeys,
   quickReplyKeys,
   quickReplyStripState,
@@ -128,5 +129,41 @@ describe('caretAtEnd', () => {
 
   it('is 0 for an empty line', () => {
     expect(caretAtEnd('')).toEqual({ start: 0, end: 0 });
+  });
+});
+
+describe('hasOpenTapeRequest (messages newest-first)', () => {
+  const ev = (systemEventType: string | null) => ({ systemEventType });
+
+  it('is open when the newest tape event is the ask', () => {
+    expect(hasOpenTapeRequest([ev(null), ev('tape_request.created'), ev(null)])).toBe(true);
+  });
+
+  it.each(['submitted', 'declined', 'cancelled'])(
+    'is closed when %s comes after the ask',
+    (outcome) => {
+      expect(
+        hasOpenTapeRequest([ev(`tape_request.${outcome}`), ev(null), ev('tape_request.created')]),
+      ).toBe(false);
+    },
+  );
+
+  it('reads the NEWEST event: a second ask after a closed one is open again', () => {
+    expect(
+      hasOpenTapeRequest([
+        ev('tape_request.created'),
+        ev('tape_request.submitted'),
+        ev('tape_request.created'),
+      ]),
+    ).toBe(true);
+  });
+
+  it('ignores other system events', () => {
+    expect(hasOpenTapeRequest([ev('booking.issued'), ev('tape_request.created')])).toBe(true);
+  });
+
+  it('is closed with no tape events at all', () => {
+    expect(hasOpenTapeRequest([])).toBe(false);
+    expect(hasOpenTapeRequest([ev(null), { systemEventType: undefined }])).toBe(false);
   });
 });

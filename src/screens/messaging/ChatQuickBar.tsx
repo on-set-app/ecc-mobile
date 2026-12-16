@@ -11,6 +11,8 @@ import {
   type QuickReplyKey,
 } from '@/src/lib/chat-quick-actions';
 
+import { COMPOSER_FIELD_LIFT } from './composer-metrics';
+
 // =============================================================================
 // ChatQuickBar — one compact row of reply chips, attached to the input bar.
 // -----------------------------------------------------------------------------
@@ -42,10 +44,11 @@ const CHIP_HIT_OVERHANG = (MIN_TOUCH_TARGET - CHIP_SM_HEIGHT) / 2;
 /** Visible space between the pills and the input field. */
 const GAP_ABOVE_FIELD = space[2];
 /**
- * The composer row has `space[2]` of top padding above its field. The strip
- * tucks into that padding so pill-to-field is exactly GAP_ABOVE_FIELD; the
- * composer row is `box-none`, so the chips' lower hit area still takes taps
- * where the two overlap.
+ * The composer row has `space[2]` of top padding, and its field sits a
+ * further COMPOSER_FIELD_LIFT below that (bottom-aligned against the 48 pt
+ * buttons). The strip tucks into that space so pill-to-field is exactly
+ * GAP_ABOVE_FIELD; the composer row is `box-none`, so the chips' lower hit
+ * area still takes taps where the two overlap.
  */
 const COMPOSER_TOP_PADDING = space[2];
 
@@ -70,7 +73,10 @@ export function ChatQuickBar({ replyContext, draft, onPickReply }: ChatQuickBarP
     <Animated.View
       entering={reduceMotion ? undefined : FadeIn.duration(motion.duration.fast)}
       exiting={reduceMotion ? undefined : FadeOut.duration(motion.duration.fast)}
-      style={{ marginBottom: GAP_ABOVE_FIELD - CHIP_HIT_OVERHANG - COMPOSER_TOP_PADDING }}
+      style={{
+        marginBottom:
+          GAP_ABOVE_FIELD - CHIP_HIT_OVERHANG - COMPOSER_TOP_PADDING - COMPOSER_FIELD_LIFT,
+      }}
     >
       <ScrollView
         horizontal

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import { useConfirmSheet } from '@/src/design/components';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
@@ -43,6 +43,8 @@ export function ChatActionsButton({ actionContext, onPickAction }: ChatActionsBu
   if (actions.length === 0) return null;
 
   const openMenu = () => {
+    // The keyboard would otherwise sit over the menu and the sheet after it.
+    Keyboard.dismiss();
     confirmSheet.show({
       presentation: 'menu',
       title: t('messaging.actionsMenu.title'),
