@@ -44,7 +44,9 @@ Rules:
 With Reduce Motion on, **nothing moves**. The only feedback is the instant state swap: outline →
 filled symbol, secondary → ink. No shortened or "gentler" animation is substituted.
 
-- Read it with `useReducedMotion()` from `react-native-reanimated` (the app-wide convention).
+- Read it with `useReduceMotion()` from `hooks/use-reduce-motion.ts`. It is live: turning the
+  setting on or off takes effect at once, with no relaunch. (Reanimated's `useReducedMotion()` is
+  read once at app start; do not use it for new work.)
 - The decision goes through `iconSelectMotion()`, which returns `none` under Reduce Motion, so the
   component never has to remember.
 

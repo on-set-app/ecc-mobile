@@ -21,6 +21,21 @@ export type IconMotion = (typeof IconMotions)[keyof typeof IconMotions];
 const SYMBOL_EFFECT_PLATFORM = 'ios';
 const SCALE_SPRING_PLATFORM = 'android';
 
+/**
+ * Whether a tab is the selected tab, from the TAB NAVIGATOR's own state: the
+ * key of its focused route against this tab's route key.
+ *
+ * Deliberately not screen focus (`useIsFocused`): that also goes false while
+ * a pushed screen or a modal covers the tabs and true again on return, which
+ * would read as a fresh selection though no tab changed.
+ */
+export function isTabSelected(input: {
+  focusedRouteKey: string | undefined;
+  routeKey: string;
+}): boolean {
+  return input.focusedRouteKey !== undefined && input.focusedRouteKey === input.routeKey;
+}
+
 export function iconSelectMotion(input: {
   platform: string;
   reduceMotion: boolean;

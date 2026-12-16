@@ -1,19 +1,22 @@
-import { useIsFocused } from 'expo-router';
+import { useRoute } from 'expo-router';
+import { useNavigationState } from 'expo-router/react-navigation';
 import type { AnimationSpec } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { Platform, type ColorValue } from 'react-native';
 import Animated, {
+  ReduceMotion,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import {
   ICON_SELECT_MOTION,
   iconSelectMotion,
   IconMotions,
+  isTabSelected,
   type IconMotion,
 } from '@/src/lib/icon-motion';
 import { tabIconName, type TabIconRoute } from '@/src/lib/tab-icons';
@@ -25,7 +28,16 @@ import { tabIconName, type TabIconRoute } from '@/src/lib/tab-icons';
 // The navigator draws every tab icon TWICE, stacked: an "active" layer
 // (focused: true, ink) and an "inactive" layer (focused: false, secondary),
 // and flips their opacity. So `focused` here says which layer this is, never
-// whether the tab is selected; the real selection comes from useIsFocused().
+// whether the tab is selected.
+//
+// The real selection is read from the TAB NAVIGATOR's state (its focused
+// route key against this item's route key). Not useIsFocused(): screen focus
+// also drops and returns when a pushed screen or modal covers the tabs, which
+// would bounce the icon though no tab was selected. Inside a bar item,
+// useNavigationState is the tabs' own state (the bar renders inside the tab
+// navigator's content) and useRoute is the item's tab route (BottomTabBar
+// wraps each item in a NavigationProvider).
+//
 // Only the active layer moves, once, on the unselected → selected edge.
 // =============================================================================
 
@@ -43,8 +55,10 @@ export function TabBarIcon({
   color: ColorValue;
   size: number;
 }) {
-  const selected = useIsFocused();
-  const reduceMotion = useReducedMotion();
+  const routeKey = useRoute().key;
+  const focusedRouteKey = useNavigationState((state) => state.routes[state.index]?.key);
+  const selected = isTabSelected({ focusedRouteKey, routeKey });
+  const reduceMotion = useReduceMotion();
   const scale = useSharedValue(1);
 
   const [wasSelected, setWasSelected] = useState(selected);
@@ -77,6 +91,9 @@ export function TabBarIcon({
         withSpring(1, {
           duration: ICON_SELECT_MOTION.springDurationMs,
           dampingRatio: ICON_SELECT_MOTION.springDampingRatio,
+          // Reduce Motion is already decided, live, by iconSelectMotion;
+          // Reanimated's own check is a start-time snapshot.
+          reduceMotion: ReduceMotion.Never,
         }),
       );
       return undefined;
