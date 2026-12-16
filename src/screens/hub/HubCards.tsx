@@ -1,17 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { ListGroup, ListRow, Stack, Text } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { ListGroup, ListRow } from '@/src/design/components';
 import { daysBetween, toCalendarDay } from '@/src/lib/calendar-days';
-import { formatDateRange, formatDay } from '@/src/lib/date-format';
+import { formatDay } from '@/src/lib/date-format';
 import { hasConflict } from '@/src/lib/conflict';
-import type {
-  HubInvitation,
-  HubNextDeadline,
-  HubNextShoot,
-} from '@/src/shared/dto/hub';
+import type { HubInvitation, HubNextDeadline } from '@/src/shared/dto/hub';
 
 import { ConflictChip } from '../schedule/ConflictChip';
 
@@ -19,8 +13,8 @@ import { ConflictChip } from '../schedule/ConflictChip';
 // The Today tab's sections (ON-SET Phase 8, restyled for ON-SET 2 / T-01).
 // -----------------------------------------------------------------------------
 // One file because they are variations on the same shape: a section header
-// and the one place to go. The next shoot is a card (you tap it as a whole);
-// everything else is an inset grouped list (DESIGN.md: no card around every
+// and the one place to go. The next shoot and tape due are small cards
+// (HubDashboard.tsx, round 4); everything here is an inset grouped list (DESIGN.md: no card around every
 // section, no hero-metric blocks — counts sit trailing on a row).
 //
 // A section renders only when it has something in it (HIG audit #1): three
@@ -46,7 +40,7 @@ function daysUntil(iso: string, now: Date): number {
  * "Today" / "Tomorrow" inside 48 hours, otherwise null so the caller shows
  * the real date. Say each thing once: a countdown next to the date is noise.
  */
-function useNearWhen(): (iso: string, now?: Date) => string | null {
+export function useNearWhen(): (iso: string, now?: Date) => string | null {
   const { t } = useTranslation();
   return (iso, now = new Date()) => {
     const days = daysUntil(iso, now);
@@ -54,63 +48,6 @@ function useNearWhen(): (iso: string, now?: Date) => string | null {
     if (days === RELATIVE_DAYS) return t('home.when.tomorrow');
     return null;
   };
-}
-
-// ---------------------------------------------------------------------------
-// Next shoot
-// ---------------------------------------------------------------------------
-
-export function NextShootCard({
-  shoot,
-  onPress,
-}: {
-  shoot: HubNextShoot;
-  onPress: (bookingId: string) => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
-  const theme = useTheme();
-  const nearWhen = useNearWhen();
-
-  const when = nearWhen(shoot.shootStart) ?? formatDateRange(shoot.shootStart, shoot.shootEnd, lang);
-
-  return (
-    <Stack gap={2}>
-      <Text variant="footnote" tone="secondary" accessibilityRole="header" style={{ paddingHorizontal: space[4] }}>
-        {t('home.shoot.label')}
-      </Text>
-      <Pressable
-        onPress={() => onPress(shoot.bookingId)}
-        accessibilityRole="button"
-        style={({ pressed }) => ({
-          backgroundColor: pressed ? theme.pressedFill : theme.surface,
-          borderRadius: radius.lg,
-          padding: space[4],
-          gap: space[1],
-        })}
-      >
-        <Text variant="title3" uiDirection>
-          {shoot.roleTitle}
-        </Text>
-        <Text variant="subhead" tone="secondary">
-          {shoot.projectTitle} · {shoot.producerName}
-        </Text>
-        <Text variant="callout" weight="600" tabular>
-          {when} · {shoot.city}
-        </Text>
-
-        {/* The address appears only once this booking is the talent's own
-            accepted job — the server decides that, and a null here is
-            deliberately ambiguous between "not yours yet" and "not filled
-            in". The UI must not render the difference. */}
-        {shoot.addressLine ? (
-          <Text variant="subhead" tone="secondary">
-            {shoot.addressLine}
-          </Text>
-        ) : null}
-      </Pressable>
-    </Stack>
-  );
 }
 
 // ---------------------------------------------------------------------------

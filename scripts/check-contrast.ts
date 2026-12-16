@@ -75,6 +75,18 @@ const fixedPairs: [string, Duo, string, Duo, Pair['level']][] = [
   ['warningInk', color.warningInk, 'warningSoft', color.warningSoft, 'normal'],
   ['danger', color.danger, 'dangerSoft', color.dangerSoft, 'normal'],
   ['info', color.info, 'infoSoft', color.infoSoft, 'normal'],
+  // Project-type tiles: the icon on its own tint. Held to text contrast so
+  // the same pair can carry a type label later.
+  ...(Object.entries(color.projectType).map(
+    ([group, sw]) =>
+      [`projectType.${group}.icon`, sw.icon, `projectType.${group}.tint`, sw.tint, 'normal'] as [
+        string,
+        Duo,
+        string,
+        Duo,
+        Pair['level'],
+      ],
+  )),
 ];
 
 const schemes: Scheme[] = ['light', 'dark'];

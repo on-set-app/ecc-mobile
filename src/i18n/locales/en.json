@@ -1132,6 +1132,20 @@
       "home": "Back to projects",
       "viewProject": "View project"
     },
+    "today": {
+      "newApplicants": "New applicants",
+      "newApplicantsA11y_one": "{{count}} new applicant",
+      "newApplicantsA11y_other": "{{count}} new applicants",
+      "tapesToReview": "Tapes to review",
+      "tapesA11y_one": "{{count}} tape to review",
+      "tapesA11y_other": "{{count}} tapes to review",
+      "offersPending": "Offers pending",
+      "offersPendingSub": "Waiting on talent to answer",
+      "offersA11y_one": "{{count}} offer waiting on talent",
+      "offersA11y_other": "{{count}} offers waiting on talent",
+      "yourProjects": "Your projects",
+      "latestFacesA11y": "Photos show the latest applicants"
+    },
     "types": {
       "FILM": "Film",
       "TV": "TV",
@@ -2412,12 +2426,21 @@
       "calendarFree": "Free",
       "addressNote": "The street address is shared only after you accept a booking.",
       "withdraw": "Withdraw",
+      "closedTitle": "Applications have closed",
+      "closedBody": "The apply-by date for this role has passed.",
       "rating_one": "Rated {{rating}} by {{count}}",
       "rating_other": "Rated {{rating}} by {{count}}",
       "paidOnTime": "{{pct}}% paid on time",
       "paidOnTimeNote": "Paid on time is reported by talent who worked with them, not checked by ON-SET.",
       "verifiedProducer": "Verified by ON-SET",
       "notVerified": "Not verified yet"
+    },
+    "project": {
+      "rolesTitle": "Roles ({{count}})",
+      "rolesTitleNoCount": "Roles",
+      "applyA11y": "Apply for {{role}}",
+      "footnote": "Free to apply. The street address is shared only after you accept a booking.",
+      "openA11y": "View the project {{title}}"
     },
     "apply": {
       "noteLabel": "Note, optional",
@@ -3041,7 +3064,16 @@
       "title_other": "{{count}} offers are waiting for your answer",
       "cta": "Review offer",
       "openHint": "Opens the offer so you can accept or decline it",
-      "fallbackTitle": "Booking offer"
+      "fallbackTitle": "Booking offer",
+      "othersTitle": "Other offers"
+    },
+    "tapeDue": {
+      "label": "Tape due"
+    },
+    "roles": {
+      "title": "Roles for you",
+      "seeAll": "See all",
+      "seeAllA11y": "See all roles"
     }
   },
   "schedule": {

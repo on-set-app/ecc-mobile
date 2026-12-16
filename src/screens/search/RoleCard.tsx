@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -6,6 +5,8 @@ import Svg, { Path } from 'react-native-svg';
 
 import {
   AnimatedIcon,
+  ProducerLine,
+  ProjectTypeTile,
   Text,
   useSelectIconTrigger,
   VerifiedMark as DSVerifiedMark,
@@ -28,16 +29,17 @@ import { formatShootDates } from '@/src/screens/schedule/day-date';
 // =============================================================================
 // RoleCard — one role in the talent's Roles feed and saved list (ON-SET 2).
 // -----------------------------------------------------------------------------
-// The most-used card in the app, so it carries three text lines and nothing
-// else (DESIGN.md noise budget, HIG audit S3):
+// Round 4 (design canvas, Talent Home B "no media"): roles and projects have
+// no photo or video, so the card leads with the project-type tile where a
+// cover would have been, then text only:
 //
+//   0. the project · the producer, a check when verified (footnote)
 //   1. the role title (title3)
-//   2. the project, a check when its producer is verified · city · dates
+//   2. the project type · city · dates
 //   3. the fee · the deadline, then the match tier as plain text
 //
-// No category eyebrow, no producer chip row, no tags. The producer and the
-// full brief live one tap away on role detail. A closed or finished role is
-// dimmed and says so where the deadline would be.
+// No tags, no chips. The full brief lives one tap away on role detail. A
+// closed or finished role is dimmed and says so where the deadline would be.
 // =============================================================================
 
 const DIMMED_OPACITY = 0.55;
@@ -100,7 +102,8 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
         ? null
         : deadlineLabel(deadline, project.applyDeadline, lang, t);
 
-  const facts = [placeText, shootText].filter(Boolean).join(' · ');
+  const typeText = t(`projects.types.${project.type}`, { defaultValue: project.type });
+  const facts = [typeText, placeText, shootText].filter(Boolean).join(' · ');
   const terms = [pay.label, deadlineText].filter(Boolean).join(' · ');
   const matchText =
     isDead || tier === 'NONE'
@@ -111,32 +114,17 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
 
   // The card is a View, not one Pressable: the bookmark is its own button,
   // and a button inside a button is invalid (web) and confuses VoiceOver.
-  // The cover and the text both open the role.
   return (
     <View style={{ backgroundColor: theme.surface, borderRadius: radius.lg, overflow: 'hidden' }}>
-      {/* The project's cover, when it has one. Coverless cards stay text:
-          a placeholder frame on every row would look broken, not plain. */}
-      {project.coverUrl ? (
-        <Pressable onPress={onPress} accessible={false} importantForAccessibility="no-hide-descendants">
-          <Image
-            source={{ uri: project.coverUrl }}
-            style={{ width: '100%', aspectRatio: 16 / 9, opacity: isDead ? DIMMED_OPACITY : 1 }}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            // Decorative: the title and project below say the same thing.
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          />
-        </Pressable>
-      ) : null}
-
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
         <Pressable
           onPress={onPress}
           accessibilityRole="button"
           style={({ pressed }) => ({
             flex: 1,
-            gap: 2,
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: space[3],
             paddingStart: space[4],
             paddingEnd: onToggleSave ? 0 : space[4],
             paddingTop: space[3] + space[1],
@@ -144,24 +132,26 @@ export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
             backgroundColor: pressed ? theme.pressedFill : 'transparent',
           })}
         >
-          <View style={{ gap: 2, opacity: isDead ? DIMMED_OPACITY : 1 }}>
+          {/* The type tile stands where a cover would be; the type is also
+              written on line 2, so the tile stays silent for VoiceOver. */}
+          <View style={{ opacity: isDead ? DIMMED_OPACITY : 1 }}>
+            <ProjectTypeTile type={project.type} size="md" />
+          </View>
+          <View style={{ flex: 1, gap: 2, opacity: isDead ? DIMMED_OPACITY : 1 }}>
+            <ProducerLine
+              context={project.title}
+              name={project.producer.companyName}
+              verified={project.producer.verified}
+            />
             <Text variant="title3" numberOfLines={2} uiDirection>
               {role.title}
             </Text>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-              {/* The project name truncates first; city and dates keep
-                  their natural width. */}
-              <Text variant="subhead" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {project.title}
+            {facts ? (
+              <Text variant="subhead" tone="secondary" numberOfLines={1}>
+                {facts}
               </Text>
-              {project.producer.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
-              {facts ? (
-                <Text variant="subhead" tone="secondary" numberOfLines={1} style={{ flexShrink: 0, maxWidth: '75%' }}>
-                  {`· ${facts}`}
-                </Text>
-              ) : null}
-            </View>
+            ) : null}
 
             {/* Line 3: fee · deadline, then the match tier as plain text. The
                 tier is one unbreakable phrase in footnote size, so it stays
