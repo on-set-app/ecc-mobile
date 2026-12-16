@@ -470,3 +470,19 @@ round 3 still isn't on TestFlight. Options:
   - "Tapes to review" now counts To-review applications that have a tape;
   - producer cover upload (`coverUrl`) is still on producer screens;
   - a project-roles endpoint for talent.
+- 2026-12-16 — Mobile: **set 3 items merged into `main`**, each on green CI (typecheck, lint, test) after
+  an independent review with every finding fixed. Each item is built to SET3-CONTRACT and works with an
+  older server.
+  - #32 (9e12ad5): producer cover upload hidden; a saved `coverUrl` is kept.
+  - #35 (97b9ed7): project roles via `GET /v1/discover/roles?projectId=`, falling back on an old server.
+  - #36 (510df77): blocking with 7 reasons, a note required for OTHER, a report option, and
+    `TALENT_UNAVAILABLE`.
+  - #37 (69cb58e): talent types (10 values with the MODEL alias), one-time prompts and dismiss, cap 12.
+  - #38 (cd5d213): producer account types and sign-up extras.
+    - Sign-up: group → type → profile, with contact person and job title (never shown to talent),
+      about, social links and a deferred logo.
+    - LinkedIn is on (backend confirmed it); verified producers can't change their group.
+  - #39 (open): skills with 4 level scales; `levelScales` labels; the cache key moves to v2 so a list
+    cached by an older build is fetched again.
+  Built-in producer-type and skill lists are placeholders until Mario sends the real lists.
+  Waiting on the backend: #22 project types. Not run: device or simulator. No TestFlight build, no deploy.
