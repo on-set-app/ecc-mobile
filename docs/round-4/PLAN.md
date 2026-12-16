@@ -394,3 +394,13 @@ round 3 still isn't on TestFlight. Options:
 - 2026-12-13 — **PR #19 merged into `feat/production-round-4-set1`** at the owner's request (merge commit
   3f59f82; checks re-read green on eea224f just before; `main` untouched). PR #20 retargeted to the same
   branch; its CI is green on f3e71f8 (typecheck, lint, test).
+- 2026-12-13 — **PR #20 merged** into `feat/production-round-4-set1` (Android native build green on
+  bcbe9e6, run 49124224262), then **PR #21 merged** the round 4 branch into `main` (ce7cc4e) at the
+  owner's request; its Android build was cancelled at the job time limit and not re-run (owner: iOS
+  only). **TestFlight build 17.1** uploaded from `main` (run 49135873259). Backend PR #17 deployed first.
+- 2026-12-16 — **Owner feedback on build 17.1.** (1) Entry screen with a Sign up / Sign in choice; the
+  "You already have an account" step and the `/auth/email/status` call are gone, verify decides.
+  (2) Producers land on Projects after sign-in (was Account: a leftover from when Me was the
+  producer's only landing surface). Built on `r4s3/auth`, independently reviewed (nothing serious; four
+  small fixes applied), merged into the session branch. Checks: typecheck clean; lint 0 errors / 215
+  warnings; 133 suites / 1988 tests. Not run: any device or simulator, any real backend.
