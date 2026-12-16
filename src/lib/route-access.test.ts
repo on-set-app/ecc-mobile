@@ -1,6 +1,10 @@
 import { Roles } from '../shared/enums';
+import { PRODUCER_PROJECTS_ROUTE } from './producer-onboarding-flow';
 import {
+  ACCOUNT_TAB_HREF,
   homeHrefForRole,
+  PRODUCER_HOME_HREF,
+  TALENT_HOME_HREF,
   resolveRouteAccess,
   resolveSignedOutScreenAccess,
   sessionStatusOnArrival,
@@ -57,7 +61,7 @@ describe('resolveRouteAccess', () => {
         roleConfirmed: true,
         requiredRole: Roles.TALENT,
       }),
-    ).toEqual({ kind: 'redirect', href: '/(tabs)/me', reason: 'wrong-role' });
+    ).toEqual({ kind: 'redirect', href: '/(tabs)/projects', reason: 'wrong-role' });
 
     expect(
       resolveRouteAccess({
@@ -70,16 +74,16 @@ describe('resolveRouteAccess', () => {
   });
 
   it('prefers a screen-supplied landing for the other role', () => {
-    // A talent screen may have a closer producer equivalent than Me.
+    // A talent screen may have a closer producer equivalent than Projects.
     expect(
       resolveRouteAccess({
         status: 'signed-in',
         role: Roles.PRODUCER,
         roleConfirmed: true,
         requiredRole: Roles.TALENT,
-        wrongRoleHref: '/(tabs)/projects',
+        wrongRoleHref: '/(tabs)/bookings',
       }),
-    ).toEqual({ kind: 'redirect', href: '/(tabs)/projects', reason: 'wrong-role' });
+    ).toEqual({ kind: 'redirect', href: '/(tabs)/bookings', reason: 'wrong-role' });
   });
 
   it('sends an unconfirmed account type to the picker before anything else', () => {
@@ -104,12 +108,54 @@ describe('resolveRouteAccess', () => {
 });
 
 describe('homeHrefForRole', () => {
-  it('lands talent on Home and everyone else on Me', () => {
+  it('lands talent on Home (Today)', () => {
     expect(homeHrefForRole(Roles.TALENT)).toBe('/(tabs)/hub');
+    expect(homeHrefForRole(Roles.TALENT)).toBe(TALENT_HOME_HREF);
+  });
+
+  it('lands a producer on Projects, their first tab, not on Account', () => {
+    expect(homeHrefForRole(Roles.PRODUCER)).toBe('/(tabs)/projects');
+    expect(homeHrefForRole(Roles.PRODUCER)).toBe(PRODUCER_HOME_HREF);
+    expect(homeHrefForRole(Roles.PRODUCER)).not.toBe(ACCOUNT_TAB_HREF);
+  });
+
+  it('is the tab under Create project at the end of producer sign-up', () => {
+    expect(PRODUCER_HOME_HREF).toBe(PRODUCER_PROJECTS_ROUTE);
+  });
+
+  it('lands a session with neither role on the tab both roles have', () => {
     // Me lives at /me, not `/` — `/` is the root gate, so a reload on Me
     // used to bounce through it to Home.
-    expect(homeHrefForRole(Roles.PRODUCER)).toBe('/(tabs)/me');
     expect(homeHrefForRole(null)).toBe('/(tabs)/me');
+    expect(homeHrefForRole(undefined)).toBe(ACCOUNT_TAB_HREF);
+    expect(homeHrefForRole('ADMIN' as never)).toBe(ACCOUNT_TAB_HREF);
+  });
+
+  // The role each home tab's own guard requires, written out here rather
+  // than derived from homeHrefForRole: app/(tabs)/hub.tsx exports
+  // withTalentRoute(HubScreen), app/(tabs)/projects.tsx exports
+  // withProducerRoute(ProjectsTab), and app/(tabs)/me.tsx has no role guard.
+  const HOME_GUARDS = [
+    { href: '/(tabs)/hub', requiredRole: Roles.TALENT },
+    { href: '/(tabs)/projects', requiredRole: Roles.PRODUCER },
+    { href: '/(tabs)/me', requiredRole: null },
+  ] as const;
+
+  it.each([
+    ['talent', Roles.TALENT],
+    ['producer', Roles.PRODUCER],
+    ['neither role', null],
+  ] as const)('the %s home passes its own guard instead of bouncing again', (_name, role) => {
+    const home = HOME_GUARDS.find((entry) => entry.href === homeHrefForRole(role));
+    expect(home).toBeDefined();
+    expect(
+      resolveRouteAccess({
+        status: 'signed-in',
+        role,
+        roleConfirmed: true,
+        requiredRole: home?.requiredRole,
+      }),
+    ).toEqual({ kind: 'allow' });
   });
 });
 

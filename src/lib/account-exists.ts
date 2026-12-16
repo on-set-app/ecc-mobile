@@ -10,9 +10,10 @@ import { AUTH_ERROR_CODES, authErrorCopyKey, isAuthError } from './auth-error-co
 // -----------------------------------------------------------------------------
 // The state logic of the sheet lives here so jest can reach it; the sheet
 // itself is in src/screens/auth/useAuthCompletion.ts (shared by the code
-// screen and the name step). Round 4 set 2 made the email screen say "you
-// already have an account" up front, so this is now the safety net for a
-// race: the address got an account between the two verifies. What "Sign in"
+// screen and the name step). Since round 4 set 2 the first verify carries no
+// `signup` block, so an existing account signs in there — from Sign up as
+// well as Sign in. This is the safety net for a race: the address got an
+// account between the two verifies. What "Sign in"
 // does to the sign-up draft is `signInCompletionPlan` in signup-flow.ts (a
 // plain sign-in drops it and never confirms the picked role).
 // =============================================================================

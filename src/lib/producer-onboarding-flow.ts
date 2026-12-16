@@ -38,7 +38,10 @@ export const PRODUCER_GROUP_ORDER: readonly ProducerCompanyType[] = [
   'freelance',
 ];
 
-/** The producer's home tab: what sits under Create project after sign-up. */
+/**
+ * The producer's home tab: what sits under Create project after sign-up, and
+ * where every later sign-in lands (route-access's PRODUCER_HOME_HREF).
+ */
 export const PRODUCER_PROJECTS_ROUTE = '/(tabs)/projects';
 /** The first step of the create-project wizard. */
 export const CREATE_PROJECT_ROUTE = '/projects/new';
