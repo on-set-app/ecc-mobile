@@ -69,13 +69,11 @@ import type {
   TalentPublicView,
 } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
-import { TALENT_BIO_MAX, TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
+import { TALENT_BIO_MAX } from '@/src/shared/constants/talent';
 import { SocialPlatformValues } from '@/src/shared/enums';
-import {
-  TalentCategoryValues,
-  type Dialect,
-  type TalentCategory,
-} from '@/src/shared/enums';
+import { type Dialect, type TalentCategory } from '@/src/shared/enums';
+import { categoryPickCap, offeredCategories } from '@/src/lib/talent-types';
+import { useTalentTypesServer } from '@/src/store/talent-types';
 import { toggleDialect } from '@/src/lib/dialect-sections';
 import {
   DIALECT_LABEL_FAMILIES,
@@ -207,6 +205,13 @@ function ProfileEditScreen() {
   // External credits live outside the PATCH payload — the editor mutates
   // them through its own endpoints (like the gallery does with /media).
   const [externalCredits, setExternalCredits] = useState<ExternalCreditView[]>([]);
+  // Round 4 set 3 (B1): the nine types (the old five on a pre-set-3
+  // server), plus whatever the profile held when it loaded — MODEL, until
+  // the talent answers "which kind of modeling?" — so it can be removed.
+  const typesServer = useTalentTypesServer();
+  const [heldCategories, setHeldCategories] = useState<TalentCategory[]>([]);
+  const categoryOptions = offeredCategories(typesServer, heldCategories);
+  const categoryCap = categoryPickCap(categoryOptions);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -221,6 +226,7 @@ function ProfileEditScreen() {
         setForm(initial);
         setPristine(JSON.stringify(initial));
         setExternalCredits(profile.externalCredits);
+        setHeldCategories(profile.categories);
         setLoadError(null);
       })
       .catch(async (err: unknown) => {
@@ -382,7 +388,7 @@ function ProfileEditScreen() {
       if (!prev) return prev;
       const selected = prev.categories.includes(c);
       if (selected) return { ...prev, categories: prev.categories.filter((x) => x !== c) };
-      if (prev.categories.length >= TALENT_CATEGORIES_MAX) return prev;
+      if (prev.categories.length >= categoryCap) return prev;
       return { ...prev, categories: [...prev.categories, c] };
     });
   };
@@ -634,14 +640,14 @@ function ProfileEditScreen() {
               >
                 <Stack gap={5}>
                   <Stack gap={2} ref={formErrors.fieldRef('categories')} collapsable={false}>
-                    <FieldLabel trailing={t('wizard.categories.limit', { max: TALENT_CATEGORIES_MAX })}>
+                    <FieldLabel trailing={t('wizard.categories.limit', { max: categoryCap })}>
                       {t('wizard.craft.categoriesLabel')}
                     </FieldLabel>
                     <View style={styles.chipWrap}>
-                      {TalentCategoryValues.map((c) => (
+                      {categoryOptions.map((c) => (
                         <Chip
                           key={c}
-                          label={t(`wizard.categories.options.${c}`)}
+                          label={t(`wizard.categories.options.${c}`, { defaultValue: c })}
                           selected={form.categories.includes(c)}
                           size="sm"
                           onPress={() => toggleCategory(c)}

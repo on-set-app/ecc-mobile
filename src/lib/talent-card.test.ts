@@ -167,6 +167,12 @@ describe('cardCategory', () => {
     expect(cardCategory(['ACTOR'], 'EXTRA')).toBe('ACTOR');
   });
 
+  it('names the matching modeling type for a MODEL filter, and MODEL for a type filter', () => {
+    expect(cardCategory(['ACTOR', 'BEAUTY_MODEL'], 'MODEL')).toBe('BEAUTY_MODEL');
+    expect(cardCategory(['ACTOR', 'MODEL'], 'FASHION_MODEL')).toBe('MODEL');
+    expect(cardCategory(['ACTOR', 'PARTS_MODEL'], 'FASHION_MODEL')).toBe('ACTOR');
+  });
+
   it('is null for a talent with no category', () => {
     expect(cardCategory([], undefined)).toBeNull();
   });
@@ -196,7 +202,7 @@ describe('typeLine', () => {
 
   it('follows the category filter', () => {
     expect(plain(typeLine({ row: ROW, reel: null, filterCategory: 'MODEL' }, tEn))).toBe(
-      'Model · 25–34',
+      'Modeling (any type) · 25–34',
     );
   });
 

@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 
 import type { TalentCategory } from '../shared/enums';
 import type { TalentSearchRow } from '../shared/dto/talent';
+import { categoryMatches } from '../shared/taxonomy/category-match';
 import { isolate, ltrIsolate, numberRange } from './bidi';
 import { governorateLabel } from './location-labels';
 import { formatPlaybackTotal } from './reel-playback';
@@ -78,15 +79,20 @@ export function reelBadge(reel: TalentCardReel | null): ReelBadge | null {
 }
 
 /**
- * The one type the card names. A category filter wins when the talent has
- * it (a search for models shows "Model", not their first-listed "Actor");
- * otherwise the talent's first category. Null for a talent with none.
+ * The one type the card names. With a category filter, the talent's first
+ * category that matches it (a search for models shows their modeling type,
+ * not their first-listed "Actor"), by the shared rule where MODEL means "any
+ * modeling type" (SET3-CONTRACT §1.2); otherwise the talent's first
+ * category. Null for a talent with none.
  */
 export function cardCategory(
   categories: readonly TalentCategory[],
   filterCategory: TalentCategory | undefined,
 ): TalentCategory | null {
-  if (filterCategory && categories.includes(filterCategory)) return filterCategory;
+  if (filterCategory) {
+    const match = categories.find((category) => categoryMatches(filterCategory, category));
+    if (match) return match;
+  }
   return categories[0] ?? null;
 }
 

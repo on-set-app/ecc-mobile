@@ -5,6 +5,7 @@ import { AccessibilityInfo, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
 import { AnimatedIcon, Button, FieldError, Stack, Text, useSelectIconTrigger } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
@@ -12,11 +13,13 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { SIGNED_OUT_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
-import { TALENT_CATEGORIES_MAX } from '@/src/shared/constants/talent';
-import { CATEGORY_META, categoryLabel, type CategoryMeta } from '@/src/shared/taxonomy/categories';
+import { categoryPickCap, offeredCategories } from '@/src/lib/talent-types';
+import { categoryLabel, categoryMeta, type CategoryMeta } from '@/src/shared/taxonomy/categories';
 import type { TalentCategory } from '@/src/shared/enums';
+import type { SkillGroupIcon } from '@/src/shared/taxonomy/skill-taxonomy';
 import { getFunnel, patchFunnel } from '@/src/store/funnel';
 import { useSession } from '@/src/store/session';
+import { useTalentTypesServer } from '@/src/store/talent-types';
 
 // =============================================================================
 // What do you do? (A-03) — step 2 of the talent sign-up bar.
@@ -28,15 +31,18 @@ import { useSession } from '@/src/store/session';
 // leading action is Sign out (as on /role), not Back. A signed-out visitor
 // (an old link) has no account to attach the picks to: the signed-out entry.
 //
-// ON-SET 2 (pilot A-03): labelled step bar, title1 + one-line sub, the five
+// ON-SET 2 (pilot A-03): labelled step bar, title1 + one-line sub, the
 // categories as a two-column grid of checkbox tiles in CATEGORY_META's
-// prototype order (NOT enum order). Selection is ink: a 2 pt ink
+// order. Round 4 set 3 (B1): the nine types, never the transitional MODEL —
+// unless a draft from an older build restored it, so it can be removed (the
+// old five on a server known to be pre-set-3, §1.4). Selection is ink: a 2 pt ink
 // outline and an ink check badge. Footer: the running count leading, one
 // Continue trailing, disabled until one is picked. Every tap persists to the
 // AsyncStorage funnel store so it survives leaving the funnel or the app.
 // =============================================================================
 
 const TILE_MIN_HEIGHT = 112;
+const TILE_ICON_SIZE = 26;
 const SELECTED_BORDER_WIDTH = 2;
 const CHECK_BADGE_SIZE = 22;
 const COLUMNS = 2;
@@ -49,7 +55,10 @@ export default function FunnelCatsScreen() {
   const steps = useSignupSteps('cats');
   const signedOut = useSession().status === 'signed-out';
 
+  const server = useTalentTypesServer();
   const [selected, setSelected] = useState<TalentCategory[]>([]);
+  // Picks restored from the draft, so a value no longer offered stays listed.
+  const [restored, setRestored] = useState<TalentCategory[]>([]);
   const [saving, setSaving] = useState(false);
   // Continue was pressed with nothing picked (round 4, F).
   const [missingShown, setMissingShown] = useState(false);
@@ -58,7 +67,10 @@ export default function FunnelCatsScreen() {
   useEffect(() => {
     let cancelled = false;
     void getFunnel().then((funnel) => {
-      if (!cancelled && funnel.categories.length > 0) setSelected(funnel.categories);
+      if (!cancelled && funnel.categories.length > 0) {
+        setSelected(funnel.categories);
+        setRestored(funnel.categories);
+      }
     });
     return () => {
       cancelled = true;
@@ -100,11 +112,15 @@ export default function FunnelCatsScreen() {
     }
   };
 
+  const offered = offeredCategories(server, restored);
+  const tiles = offered
+    .map((value) => categoryMeta(value))
+    .filter((meta): meta is CategoryMeta => meta !== undefined);
   // Rows of two, so both tiles in a row share the taller one's height. With
-  // five categories the last row holds one tile, which spans the row.
+  // an odd count the last row holds one tile, which spans the row.
   const rows: CategoryMeta[][] = [];
-  for (let i = 0; i < CATEGORY_META.length; i += COLUMNS) {
-    rows.push(CATEGORY_META.slice(i, i + COLUMNS));
+  for (let i = 0; i < tiles.length; i += COLUMNS) {
+    rows.push(tiles.slice(i, i + COLUMNS));
   }
 
   return (
@@ -138,6 +154,7 @@ export default function FunnelCatsScreen() {
                   <CategoryTile
                     key={meta.value}
                     iconPath={meta.iconPath}
+                    symbol={meta.symbol}
                     label={categoryLabel(meta.value, lang)}
                     blurb={meta.blurb[lang]}
                     selected={selected.includes(meta.value)}
@@ -172,7 +189,7 @@ export default function FunnelCatsScreen() {
               accessibilityLiveRegion="polite"
             >
               {canContinue
-                ? t('funnel.cats.count', { n: selected.length, max: TALENT_CATEGORIES_MAX })
+                ? t('funnel.cats.count', { n: selected.length, max: categoryPickCap(offered) })
                 : t('funnel.cats.hintPick')}
             </Text>
           )}
@@ -196,12 +213,14 @@ export default function FunnelCatsScreen() {
 // =============================================================================
 function CategoryTile({
   iconPath,
+  symbol,
   label,
   blurb,
   selected,
   onPress,
 }: {
-  iconPath: string;
+  iconPath?: string;
+  symbol?: SkillGroupIcon;
   label: string;
   blurb: string;
   selected: boolean;
@@ -233,16 +252,20 @@ function CategoryTile({
       })}
     >
       <AnimatedIcon trigger={selectMotion.trigger} style={{ alignSelf: 'flex-start' }}>
-        <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
-          <Path
-            d={iconPath}
-            stroke={theme.text.primary}
-            strokeWidth={1.7}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </Svg>
+        {symbol ? (
+          <IconSymbol name={symbol} size={TILE_ICON_SIZE} color={theme.text.primary} />
+        ) : (
+          <Svg width={TILE_ICON_SIZE} height={TILE_ICON_SIZE} viewBox="0 0 24 24" fill="none">
+            <Path
+              d={iconPath}
+              stroke={theme.text.primary}
+              strokeWidth={1.7}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </Svg>
+        )}
       </AnimatedIcon>
       <View style={{ gap: 2 }}>
         <Text variant="label">{label}</Text>

@@ -20,7 +20,6 @@ import {
   RoleGenderValues,
   RolePayStatusValues,
   ProjectTypeValues,
-  TalentCategoryValues,
   type Gender,
   type PayStatus,
   type ProjectType,
@@ -28,6 +27,8 @@ import {
 } from '@/src/shared/enums';
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { governorateLabel } from '@/src/lib/location-labels';
+import { offeredCategories } from '@/src/lib/talent-types';
+import { useTalentTypesServer } from '@/src/store/talent-types';
 
 // =============================================================================
 // RoleFilterSheet (ON-SET Phase 7) — filters for the talent's Search tab.
@@ -66,6 +67,11 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
   const [filters, setFilters] = useState<RoleFilters>(initial);
+  // Round 4 set 3 (B1): the nine types (the old five on a pre-set-3
+  // server); a MODEL filter already applied stays listed, labelled
+  // "Modeling (any type)", but is never offered for a new pick.
+  const typesServer = useTalentTypesServer();
+  const categoryOptions = offeredCategories(typesServer, initial.category ? [initial.category] : []);
 
   // Re-seed the draft each time the sheet opens. The Modal stays mounted
   // across open/close, so without this the draft drifts from the chips the
@@ -155,7 +161,7 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
             >
               <Stack gap={6}>
                 <FilterSection label={t('search.filters.category')}>
-                  {TalentCategoryValues.map((c) => (
+                  {categoryOptions.map((c) => (
                     <Chip
                       key={c}
                       label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
