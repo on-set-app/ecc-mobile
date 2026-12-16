@@ -1,10 +1,13 @@
 import {
   PRODUCER_QUICK_REPLY_KEYS,
   TALENT_QUICK_REPLY_KEYS,
+  caretAtEnd,
   quickActionKeys,
   quickReplyKeys,
+  quickReplyStripState,
   type QuickActionContext,
   type QuickReplyContext,
+  type QuickReplyKey,
 } from './chat-quick-actions';
 
 const reply = (over: Partial<QuickReplyContext> = {}): QuickReplyContext => ({
@@ -75,5 +78,55 @@ describe('quickActionKeys', () => {
 
   it('offers nothing on an archived thread', () => {
     expect(quickActionKeys(action({ conversationStatus: 'ARCHIVED' }))).toEqual([]);
+  });
+});
+
+describe('quickReplyStripState', () => {
+  const textFor = (key: QuickReplyKey) => `line:${key}`;
+  const strip = (draft: string, keys: readonly QuickReplyKey[] = TALENT_QUICK_REPLY_KEYS) =>
+    quickReplyStripState({ keys, draft, textFor });
+
+  it('shows the strip on an empty composer, with nothing selected', () => {
+    expect(strip('')).toEqual({ visible: true, selectedKey: null });
+  });
+
+  it('treats a whitespace-only draft as empty', () => {
+    expect(strip('  \n ')).toEqual({ visible: true, selectedKey: null });
+  });
+
+  it('keeps the strip after a pick and marks the chip the line came from', () => {
+    expect(strip('line:askLocation')).toEqual({ visible: true, selectedKey: 'askLocation' });
+  });
+
+  it('hides the strip once the person types their own words', () => {
+    expect(strip('Hello')).toEqual({ visible: false, selectedKey: null });
+  });
+
+  it('hides the strip once a picked line is edited', () => {
+    expect(strip('line:askLocation and')).toEqual({ visible: false, selectedKey: null });
+  });
+
+  it('stays hidden after the first sent message (no keys left to offer)', () => {
+    expect(strip('', [])).toEqual({ visible: false, selectedKey: null });
+  });
+
+  it('keeps the offer order — the layout, not the data, mirrors for RTL', () => {
+    expect(TALENT_QUICK_REPLY_KEYS[0]).toBe('interested');
+    expect(PRODUCER_QUICK_REPLY_KEYS[0]).toBe('shareDetails');
+  });
+});
+
+describe('caretAtEnd', () => {
+  it('puts the caret after the last character', () => {
+    expect(caretAtEnd('Where is the shoot?')).toEqual({ start: 19, end: 19 });
+  });
+
+  it('counts UTF-16 units, as TextInput does (Arabic and emoji)', () => {
+    expect(caretAtEnd('التصوير فين؟')).toEqual({ start: 12, end: 12 });
+    expect(caretAtEnd('Hi 👋')).toEqual({ start: 5, end: 5 });
+  });
+
+  it('is 0 for an empty line', () => {
+    expect(caretAtEnd('')).toEqual({ start: 0, end: 0 });
   });
 });

@@ -2104,6 +2104,11 @@
       "requestTape": "Ask for a self-tape",
       "sendOffer": "Send an offer"
     },
+    "quickReplyHint": "Puts this line in the message box. Nothing is sent.",
+    "actionsMenu": {
+      "title": "Actions",
+      "a11y": "Applicant actions"
+    },
     "emptyHintProducer": "Shortlist an applicant to start a conversation.",
     "emptyThreadHintProducer": "Introduce the role, check their availability, or ask for a self-tape.",
     "emptyThreadHintTalent": "You've been shortlisted. Say hello or ask about the shoot.",

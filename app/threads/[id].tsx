@@ -55,7 +55,9 @@ import {
   withDaySeparators,
   type ChatListEntry,
 } from '@/src/lib/chat-time';
+import { caretAtEnd } from '@/src/lib/chat-quick-actions';
 import { formatDayYear, formatTime } from '@/src/lib/date-format';
+import { ChatActionsButton } from '@/src/screens/messaging/ChatActionsButton';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
@@ -213,8 +215,9 @@ function ThreadDetailScreen() {
   const errorAudience = apiErrorAudienceFor(
     session.status === 'signed-in' ? session.pair.user.role : undefined,
   );
-  // While typing, the quick bar + policy caption fold away so the message
-  // list keeps its height on small phones.
+  // While typing, the policy caption folds away so the message list keeps
+  // its height on small phones. The reply chips stay (round 4, E5): the
+  // keyboard is exactly when a suggestion helps.
   const keyboardVisible = useKeyboardVisible();
   const entries = useMemo(() => withDaySeparators(messages), [messages]);
   const composerRef = useRef<TextInputInstance>(null);
@@ -334,6 +337,19 @@ function ThreadDetailScreen() {
   // ---------------------------------------------------------------------------
   // Send
   // ---------------------------------------------------------------------------
+
+  // A quick reply fills the composer with the caret at the END, so the
+  // person can carry on typing after the canned line. The selection is set
+  // a frame later, once the new text has reached the native field (Android
+  // otherwise keeps the old caret, i.e. the start of an empty field).
+  const fillComposer = useCallback((text: string) => {
+    setBody(text);
+    composerRef.current?.focus();
+    requestAnimationFrame(() => {
+      const caret = caretAtEnd(text);
+      composerRef.current?.setSelection(caret.start, caret.end);
+    });
+  }, []);
 
   const onSend = useCallback(async () => {
     if (!id || sending) return;
@@ -772,37 +788,19 @@ function ThreadDetailScreen() {
           }
         />
 
-        {/* ON-SET Phase 9 — openers for whoever is waiting, shortcuts for
-            whoever can act. A quick reply FILLS the composer; it never
-            sends, so the sender reads their own words first. */}
-        {!isArchived && !keyboardVisible ? (
+        {/* ON-SET Phase 9 / round 4 E5 — one row of openers attached to
+            the input bar. A quick reply FILLS the composer (caret at the
+            end); it never sends, so the sender reads their own words
+            first. Producer shortcuts live behind the + in the composer. */}
+        {!isArchived ? (
           <ChatQuickBar
             replyContext={{
               viewerRole,
               conversationStatus: thread.conversationStatus,
               viewerHasSpoken: viewerHasSpoken,
             }}
-            actionContext={{
-              viewerRole,
-              conversationStatus: thread.conversationStatus,
-              canSendOffer,
-              hasOpenTapeRequest: hasOpenTapeRequest,
-              castingClosed,
-            }}
-            onPickReply={(text) => {
-              setBody(text);
-              composerRef.current?.focus();
-            }}
-            onPickAction={(key) => {
-              if (key === 'sendOffer') {
-                setOfferSheetOpen(true);
-                return;
-              }
-              // Same sheet as the applicant screen, same per-application
-              // draft — so a brief started in either place is waiting in
-              // the other.
-              setTapeSheetOpen(true);
-            }}
+            draft={body}
+            onPickReply={fillComposer}
           />
         ) : null}
 
@@ -816,6 +814,27 @@ function ThreadDetailScreen() {
             sending={sending}
             disabled={false}
             inputRef={composerRef}
+            leading={
+              <ChatActionsButton
+                actionContext={{
+                  viewerRole,
+                  conversationStatus: thread.conversationStatus,
+                  canSendOffer,
+                  hasOpenTapeRequest: hasOpenTapeRequest,
+                  castingClosed,
+                }}
+                onPickAction={(key) => {
+                  if (key === 'sendOffer') {
+                    setOfferSheetOpen(true);
+                    return;
+                  }
+                  // Same sheet as the applicant screen, same per-application
+                  // draft — so a brief started in either place is waiting in
+                  // the other.
+                  setTapeSheetOpen(true);
+                }}
+              />
+            }
             placeholder={t('messaging.composerPlaceholder', {
               defaultValue: 'Type a message…',
             })}
@@ -1213,6 +1232,7 @@ function Composer({
   disabled,
   placeholder,
   inputRef,
+  leading,
 }: {
   value: string;
   onChange: (s: string) => void;
@@ -1221,6 +1241,8 @@ function Composer({
   disabled: boolean;
   placeholder: string;
   inputRef?: React.RefObject<TextInputInstance | null>;
+  /** Sits at the row's start, before the field (the producer + menu). */
+  leading?: React.ReactNode;
 }) {
   const { i18n } = useTranslation();
   const locale = i18n.language === 'en' ? 'en' : 'ar';
@@ -1239,8 +1261,12 @@ function Composer({
         paddingHorizontal: space[4],
         paddingTop: space[2],
         paddingBottom: space[2],
+        // The reply chips above tuck their lower hit area into this row's
+        // top padding; let those taps through to them (E5).
+        pointerEvents: 'box-none',
       }}
     >
+      {leading}
       <View
         style={{
           flex: 1,
