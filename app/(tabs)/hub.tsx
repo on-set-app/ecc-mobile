@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,13 +36,22 @@ import {
   showTapesRequestedRow,
 } from '@/src/lib/talent-home';
 import { listMyTapeRequests } from '@/src/lib/tape-client';
+import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import {
+  createReadGuard,
+  promptsToShow,
+  reconcileResolved,
+} from '@/src/lib/talent-prompt-sync';
 import { DeadlineCard, HubShortcuts, InvitationList } from '@/src/screens/hub/HubCards';
 import { HubSmallCards, OfferBanner, RolesForYouHeader } from '@/src/screens/hub/HubDashboard';
+import { TalentPromptCards } from '@/src/screens/hub/TalentPromptCards';
 import { RoleCard } from '@/src/screens/search/RoleCard';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
+import type { TalentPublicView } from '@/src/shared/dto/talent';
+import type { TalentPrompt } from '@/src/shared/enums';
 import { isolate } from '@/src/lib/bidi';
 import { markProfileMissing, useSession } from '@/src/store/session';
 import { withTalentRoute } from '@/src/lib/route-guard';
@@ -95,13 +104,26 @@ function HubScreen() {
   const [offers, setOffers] = useState<BookingView[]>([]);
   const [tapeDue, setTapeDue] = useState<TapeRequestView | null>(null);
   const [roles, setRoles] = useState<DiscoverRoleView[]>([]);
+  // Round 4 set 3 (§1.3): the own profile, for its one-time prompts. Read
+  // beside the hub, best-effort like the rest; a pre-set-3 server sends no
+  // prompts, so no card shows.
+  const [profile, setProfile] = useState<TalentPublicView | null>(null);
+  // Prompts answered or dismissed this session: hidden until a later read
+  // confirms the server dropped them. The guard drops a profile read that
+  // started before the last successful answer or dismiss, so a focus
+  // refetch in flight can't bring an answered card back.
+  const [resolvedPrompts, setResolvedPrompts] = useState<ReadonlySet<TalentPrompt>>(
+    () => new Set(),
+  );
+  const readGuard = useRef(createReadGuard());
 
   const fetchHub = useCallback(async () => {
     // Everything the screen shows is read together and painted together: the
     // empty state and the tape row must not flash before the side reads land
     // ("don't paint in stages"). Offers, tapes and roles are best-effort: a
     // failed read keeps what was shown (nothing, on first load).
-    const [hubRead, offersRead, tapesRead, rolesRead] = await Promise.allSettled([
+    const profileToken = readGuard.current.beginRead();
+    const [hubRead, offersRead, tapesRead, rolesRead, profileRead] = await Promise.allSettled([
       getHub(),
       collectPages(
         (cursor) => listMyBookings({ folder: 'active', limit: HOME_LIST_PAGE_LIMIT, cursor }),
@@ -112,6 +134,7 @@ function HubScreen() {
         HOME_LIST_MAX_PAGES,
       ),
       listOpenRoles({ sort: 'MATCH', limit: HOME_ROLE_FETCH_LIMIT }),
+      getOwnTalentProfile(),
     ]);
 
     if (hubRead.status === 'rejected') {
@@ -133,6 +156,11 @@ function HubScreen() {
     if (offersRead.status === 'fulfilled') setOffers(pendingOffersOf(offersRead.value.items));
     if (tapesRead.status === 'fulfilled') setTapeDue(nextTapeDue(tapesRead.value.items));
     if (rolesRead.status === 'fulfilled') setRoles(homeRoleSuggestions(rolesRead.value.items));
+    if (profileRead.status === 'fulfilled' && readGuard.current.isFresh(profileToken)) {
+      const fresh = profileRead.value;
+      setProfile(fresh);
+      setResolvedPrompts((prev) => reconcileResolved(prev, fresh));
+    }
     setLoad({ status: 'ready', hub: hubRead.value });
   }, [router, t, userId]);
 
@@ -326,6 +354,22 @@ function HubScreen() {
                 />
               ) : null}
 
+              {profile ? (
+                <TalentPromptCards
+                  profile={profile}
+                  resolved={resolvedPrompts}
+                  onAnswered={(prompt, next) => {
+                    readGuard.current.noteWrite();
+                    setProfile(next);
+                    setResolvedPrompts((prev) => new Set(prev).add(prompt));
+                  }}
+                  onDismissed={(prompt) => {
+                    readGuard.current.noteWrite();
+                    setResolvedPrompts((prev) => new Set(prev).add(prompt));
+                  }}
+                />
+              ) : null}
+
               {roles.length > 0 ? (
                 <Stack gap={3}>
                   <RolesForYouHeader onSeeAll={() => router.push('/(tabs)/explore')} />
@@ -349,6 +393,7 @@ function HubScreen() {
                 invitations: load.hub.invitations.length,
                 nextDeadline: load.hub.nextDeadline !== null,
                 roles: roles.length,
+                prompts: profile ? promptsToShow(profile, resolvedPrompts).length : 0,
               }) ? (
                 <Stack gap={3} style={{ alignItems: 'center' }}>
                   <StateIllustration kind="next-scene" />

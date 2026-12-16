@@ -19,6 +19,7 @@ import {
   normalizeTalentCategories,
   TalentCategoryInputValues,
   TalentCategoryValues,
+  TalentPromptValues,
   TravelReadinessValues,
   type SocialPlatform,
 } from '../enums';
@@ -243,13 +244,13 @@ export const CreateTalentProfileInput = z.object({
   // Q2.9: taxonomy key, localised client-side.
   governorate: z.enum(EgyptGovernorates),
   // Accepts legacy category values; always canonical after parse
-  // (min/max bound the RAW input — normalization may dedupe). Max 6 is the
-  // pre-round-3 taxonomy, kept so an old build sending all six it knows
-  // (VOICE_OVER included) still saves; the UI cap is TALENT_CATEGORIES_MAX.
+  // (min/max bound the RAW input — normalization may dedupe). Round 4 set 3
+  // (B1, §1.1) raised the raw cap from 6 to 12 for the nine types plus
+  // MODEL; the UI cap is TALENT_CATEGORIES_MAX.
   categories: z
     .array(z.enum(TalentCategoryInputValues))
     .min(1)
-    .max(6)
+    .max(12)
     .transform((values) => normalizeTalentCategories(values)),
   heightCm: z.number().int().min(100).max(230).optional(),
   weightKg: z.number().int().min(30).max(200).optional(),
@@ -481,5 +482,9 @@ export const TalentPublicView = z.object({
   // invitees earn the Founding Talent badge. Own and public views; optional
   // so a server that does not send it yet reads as "no badge".
   foundingTalent: z.boolean().optional(),
+  // Owner-only (round 4 set 3, §1.3): one-time prompts still waiting for an
+  // answer. Optional: a pre-set-3 server does not send the key, and its
+  // absence is how the app knows it talks to one (§1.4).
+  pendingPrompts: z.array(z.enum(TalentPromptValues)).optional(),
 });
 export type TalentPublicView = z.infer<typeof TalentPublicView>;

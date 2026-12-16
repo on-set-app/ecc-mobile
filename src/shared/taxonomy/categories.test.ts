@@ -2,32 +2,75 @@ import { TalentCategoryField } from '../dto/category';
 import { RegisterMediaInput } from '../dto/media';
 import { MISSING_ITEM_KEYS } from '../constants/completeness';
 import {
+  ANY_MODELING_CATEGORY,
   coerceTalentCategory,
+  LegacyTalentCategoryValues,
   MediaKindValues,
+  MODELING_TALENT_CATEGORIES,
   normalizeTalentCategories,
+  PICKABLE_TALENT_CATEGORIES,
   TalentCategoryValues,
 } from '../enums';
-import { CATEGORY_META } from './categories';
+import { CATEGORY_META, categoryLabel } from './categories';
+import { isSkillGroupIcon } from './skill-taxonomy';
 
-// Production round 3 mirrors the backend: voice-over is gone. VOICE_OVER is a
-// legacy value coerced to ACTOR, AUDIO voice samples cannot be uploaded, and
-// completeness no longer asks for one.
+// Round 4 set 3 (B1, SET3-CONTRACT §1.1): nine types plus the transitional
+// MODEL. VOICE_OVER is a category again and is kept as sent; AUDIO stays
+// retired.
 
-describe('voice-over retirement', () => {
-  it('offers the five canonical categories, each with display metadata', () => {
-    expect(TalentCategoryValues).not.toContain('VOICE_OVER');
-    expect(CATEGORY_META.map((meta) => meta.value).sort()).toEqual(
-      [...TalentCategoryValues].sort(),
-    );
+describe('talent types → 9', () => {
+  it('emits the nine types plus MODEL, each with display metadata', () => {
+    expect(TalentCategoryValues).toEqual([
+      'ACTOR',
+      'COMMERCIAL_TALENT',
+      'FASHION_MODEL',
+      'BEAUTY_MODEL',
+      'FITNESS_MODEL',
+      'PARTS_MODEL',
+      'CONTENT_CREATOR',
+      'VOICE_OVER',
+      'EXTRA',
+      'MODEL',
+    ]);
+    expect(CATEGORY_META.map((meta) => meta.value)).toEqual([...TalentCategoryValues]);
   });
 
-  it('coerces VOICE_OVER to ACTOR at input boundaries', () => {
-    expect(coerceTalentCategory('VOICE_OVER')).toBe('ACTOR');
-    expect(TalentCategoryField.parse('VOICE_OVER')).toBe('ACTOR');
-    expect(normalizeTalentCategories(['MODEL', 'VOICE_OVER', 'ACTOR'])).toEqual([
-      'MODEL',
-      'ACTOR',
+  it('offers the nine in picker order, never MODEL', () => {
+    expect(PICKABLE_TALENT_CATEGORIES).toEqual(
+      TalentCategoryValues.filter((value) => value !== ANY_MODELING_CATEGORY),
+    );
+    expect(MODELING_TALENT_CATEGORIES).toEqual([
+      'FASHION_MODEL',
+      'BEAUTY_MODEL',
+      'FITNESS_MODEL',
+      'PARTS_MODEL',
     ]);
+  });
+
+  it('gives every tile exactly one piece of art from the existing sets', () => {
+    for (const meta of CATEGORY_META) {
+      expect(Boolean(meta.iconPath) !== Boolean(meta.symbol)).toBe(true);
+      if (meta.symbol) expect(isSkillGroupIcon(meta.symbol)).toBe(true);
+    }
+  });
+
+  it('keeps VOICE_OVER and MODEL as sent, and still maps the four legacy values', () => {
+    expect(LegacyTalentCategoryValues).not.toContain('VOICE_OVER');
+    expect(coerceTalentCategory('VOICE_OVER')).toBe('VOICE_OVER');
+    expect(TalentCategoryField.parse('VOICE_OVER')).toBe('VOICE_OVER');
+    expect(TalentCategoryField.parse('MODEL')).toBe('MODEL');
+    expect(TalentCategoryField.parse('PARTS_MODEL')).toBe('PARTS_MODEL');
+    expect(normalizeTalentCategories(['MODEL', 'VOICE_OVER', 'DANCER', 'SINGER'])).toEqual([
+      'MODEL',
+      'VOICE_OVER',
+      'COMMERCIAL_TALENT',
+    ]);
+  });
+
+  it('labels MODEL as any modeling type, and an unknown value by its wire value', () => {
+    expect(categoryLabel('MODEL', 'en')).toBe('Modeling (any type)');
+    expect(categoryLabel('MODEL', 'ar')).toBe('موديل (أي نوع)');
+    expect(categoryLabel('STUNT_DOUBLE', 'en')).toBe('STUNT_DOUBLE');
   });
 
   it('no longer uploads AUDIO or asks for a voice sample', () => {

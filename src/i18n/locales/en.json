@@ -375,10 +375,15 @@
       "limit": "Max {{max}} selected",
       "options": {
         "ACTOR": "Actor",
-        "MODEL": "Model",
+        "MODEL": "Modeling (any type)",
         "EXTRA": "Extra / Background",
         "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
+        "FASHION_MODEL": "Fashion / editorial modeling",
+        "BEAUTY_MODEL": "Beauty modeling",
+        "FITNESS_MODEL": "Fitness / sports modeling",
+        "PARTS_MODEL": "Parts modeling",
+        "VOICE_OVER": "Voice acting",
         "DANCER": "Dancer",
         "SINGER": "Singer",
         "PRESENTER": "Presenter",
@@ -1315,10 +1320,15 @@
       "categoryLabel": "Category",
       "categoryOptions": {
         "ACTOR": "Actor",
-        "MODEL": "Model",
+        "MODEL": "Modeling (any type)",
         "EXTRA": "Extra / Background",
         "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
+        "FASHION_MODEL": "Fashion / editorial modeling",
+        "BEAUTY_MODEL": "Beauty modeling",
+        "FITNESS_MODEL": "Fitness / sports modeling",
+        "PARTS_MODEL": "Parts modeling",
+        "VOICE_OVER": "Voice acting",
         "DANCER": "Dancer",
         "SINGER": "Singer",
         "PRESENTER": "Presenter",
@@ -3008,6 +3018,23 @@
     "clearSearch": "Clear search"
   },
   "home": {
+    "prompts": {
+      "notNow": "Not now",
+      "notNowHint": "Hides this card on all your devices.",
+      "saveError": "Couldn't save your answer. Try again.",
+      "modelingKind": {
+        "title": "What kind of modeling do you do?",
+        "body": "Modeling is now four types. Pick yours so producers find you for the right roles.",
+        "optionsA11y": "Modeling types",
+        "cta": "Save",
+        "pickOne": "Pick at least one type."
+      },
+      "voiceActing": {
+        "title": "Voice acting is back",
+        "body": "Add it to your types so producers casting voice roles can find you.",
+        "cta": "Add voice acting"
+      }
+    },
     "title": "Today",
     "allClear": "Nothing needs you right now.",
     "when": {

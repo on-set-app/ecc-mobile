@@ -113,6 +113,12 @@ describe('feed ⇄ saved search', () => {
     expect(decodeFiltersParam([encodeFiltersParam(filters)])).toEqual(filters);
   });
 
+  it('keeps a stored MODEL ("any modeling type") and takes the new types as sent', () => {
+    expect(decodeFiltersParam('{"category":"MODEL"}')).toEqual({ category: 'MODEL' });
+    expect(decodeFiltersParam('{"category":"PARTS_MODEL"}')).toEqual({ category: 'PARTS_MODEL' });
+    expect(decodeFiltersParam('{"category":"VOICE_OVER"}')).toEqual({ category: 'VOICE_OVER' });
+  });
+
   it('never stores a project filter, keeping the facets beside it', () => {
     const feedQuery = { category: 'ACTOR', projectId: 'p1', sort: 'NEWEST', limit: 50 };
     expect(savedFiltersOnly(feedQuery)).toEqual({ category: 'ACTOR' });

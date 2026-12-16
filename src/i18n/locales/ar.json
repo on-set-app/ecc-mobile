@@ -383,10 +383,15 @@
       "limit": "الحد الأقصى {{max}}",
       "options": {
         "ACTOR": "ممثل",
-        "MODEL": "موديل",
+        "MODEL": "موديل (أي نوع)",
         "EXTRA": "كومبارس",
         "CONTENT_CREATOR": "صانع محتوى / UGC",
         "COMMERCIAL_TALENT": "وجه إعلاني",
+        "FASHION_MODEL": "موديل فاشون / إديتوريال",
+        "BEAUTY_MODEL": "موديل بيوتي",
+        "FITNESS_MODEL": "موديل فيتنس / رياضة",
+        "PARTS_MODEL": "موديل أجزاء",
+        "VOICE_OVER": "تمثيل صوتي",
         "DANCER": "راقص",
         "SINGER": "مطرب",
         "PRESENTER": "مقدم",
@@ -1365,10 +1370,15 @@
       "categoryLabel": "التخصص",
       "categoryOptions": {
         "ACTOR": "ممثل",
-        "MODEL": "موديل",
+        "MODEL": "موديل (أي نوع)",
         "EXTRA": "كومبارس",
         "CONTENT_CREATOR": "صانع محتوى / UGC",
         "COMMERCIAL_TALENT": "وجه إعلاني",
+        "FASHION_MODEL": "موديل فاشون / إديتوريال",
+        "BEAUTY_MODEL": "موديل بيوتي",
+        "FITNESS_MODEL": "موديل فيتنس / رياضة",
+        "PARTS_MODEL": "موديل أجزاء",
+        "VOICE_OVER": "تمثيل صوتي",
         "DANCER": "راقص",
         "SINGER": "مطرب",
         "PRESENTER": "مقدم",
@@ -3228,6 +3238,23 @@
     "clearSearch": "امسح البحث"
   },
   "home": {
+    "prompts": {
+      "notNow": "مش دلوقتي",
+      "notNowHint": "الكارت ده هيختفي من على كل أجهزتك.",
+      "saveError": "ماقدرناش نحفظ إجابتك. جرّب تاني.",
+      "modelingKind": {
+        "title": "بتشتغل موديل في أنهي نوع؟",
+        "body": "الموديلينج بقى 4 أنواع. اختار نوعك علشان المنتجين يلاقوك في الأدوار المناسبة ليك.",
+        "optionsA11y": "أنواع الموديلينج",
+        "cta": "احفظ",
+        "pickOne": "اختار نوع واحد على الأقل."
+      },
+      "voiceActing": {
+        "title": "التمثيل الصوتي رجع",
+        "body": "ضيفه لتخصصاتك علشان المنتجين اللي بيدوروا على أصوات يلاقوك.",
+        "cta": "ضيف التمثيل الصوتي"
+      }
+    },
     "title": "اليوم",
     "allClear": "مفيش حاجة مستنياك دلوقتي.",
     "when": {

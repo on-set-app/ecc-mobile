@@ -84,6 +84,8 @@ export interface TalentHomeContent {
   invitations: number;
   nextDeadline: boolean;
   roles: number;
+  /** One-time prompt cards (round 4 set 3); optional for older callers. */
+  prompts?: number;
 }
 
 /** True when no section has anything: the screen shows its one empty state. */
@@ -94,6 +96,7 @@ export function isTalentHomeEmpty(content: TalentHomeContent): boolean {
     !content.tapeDue &&
     content.invitations === 0 &&
     !content.nextDeadline &&
-    content.roles === 0
+    content.roles === 0 &&
+    (content.prompts ?? 0) === 0
   );
 }

@@ -7,12 +7,12 @@ import { space } from '@/src/design/tokens';
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import {
   GenderValues,
-  TalentCategoryValues,
   type Gender,
   type TalentCategory,
 } from '@/src/shared/enums';
 import { governorateLabel } from '@/src/lib/location-labels';
 import { numericInput } from '@/src/lib/numeric-input';
+import { offeredCategories } from '@/src/lib/talent-types';
 import { FormSheet } from '@/src/screens/casting/FormSheet';
 
 // =============================================================================
@@ -53,6 +53,12 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [filters, setFilters] = useState<TalentSearchFilters>(initial);
+  // Round 4 set 3 (B1): the nine types; a MODEL filter already applied
+  // (a saved search) stays listed as "Modeling (any type)" but is never
+  // offered for a new pick. No old-server fallback here: only a talent's
+  // own profile says which server this is, so producers always get the
+  // nine and rely on the backend deploying set 3 first.
+  const categoryOptions = offeredCategories('unknown', initial.category ? [initial.category] : []);
   const [ageMinStr, setAgeMinStr] = useState(() => ageText(initial.ageMin));
   const [ageMaxStr, setAgeMaxStr] = useState(() => ageText(initial.ageMax));
 
@@ -116,7 +122,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
       }}
     >
       <FilterSection label={t('discover.filters.category', { defaultValue: 'Category' })}>
-        {TalentCategoryValues.map((c) => (
+        {categoryOptions.map((c) => (
           <Chip
             key={c}
             label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
