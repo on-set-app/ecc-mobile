@@ -1,0 +1,123 @@
+import type { ProducerOwnView } from '../shared/dto/producer';
+import { ProducerEntityTypes, type ProducerAccountGroup, type ProducerCompanyType } from '../shared/enums';
+import type { ProducerAccountTypeTaxonomyView } from '../shared/taxonomy/producer-account-types';
+import {
+  accountGroupEntityType,
+  accountTypeMissing,
+  producerAccountGroupOf,
+  resolveAccountTypeKey,
+} from './producer-account-types';
+import type { ProducerWizardMode } from './producer-onboarding-flow';
+import { socialUrlToHandle } from './social-links';
+import { toProducerSocialLinks, type ProducerSocialRaw } from './producer-profile-form';
+
+// =============================================================================
+// Edit company profile (round 4 set 3, contract §5.1/§5.2) — the PATCH
+// /producers/me body. Pure.
+//
+//   legacy  (a server without the account-type list) — the set-2 body,
+//           `companyType` and nothing new.
+//   current — `accountGroup`, never `companyType`. The type is sent only
+//           when the group or the type changed, so a type the admin archived
+//           later doesn't block an unrelated save. The contact person goes
+//           for organisations; an independent professional's is cleared
+//           (null) when there was one. `about` and `socialLinks` are always
+//           sent: empty clears them (socialLinks is a full-array replace).
+// =============================================================================
+
+export interface ProducerEditDraft {
+  readonly companyName: string;
+  readonly companyType: ProducerCompanyType;
+  readonly group: ProducerAccountGroup;
+  readonly accountTypeKey: string | null;
+  readonly governorate: string;
+  readonly city: string;
+  readonly website: string;
+  /** Empty string = "did not say", which is not the same as a year. */
+  readonly foundedYear: string;
+  readonly contactName: string;
+  readonly jobTitle: string;
+  readonly about: string;
+  readonly socialRaw: ProducerSocialRaw;
+}
+
+/** The form as the profile stands. */
+export function producerEditDraftOf(profile: ProducerOwnView): ProducerEditDraft {
+  const socialRaw: Partial<Record<string, string>> = {};
+  for (const link of profile.socialLinks ?? []) socialRaw[link.platform] = socialUrlToHandle(link);
+  return {
+    companyName: profile.companyName,
+    companyType: profile.companyType,
+    group: producerAccountGroupOf(profile),
+    accountTypeKey: profile.accountTypeKey ?? null,
+    governorate: profile.governorate,
+    city: profile.city,
+    website: profile.website ?? '',
+    foundedYear: profile.foundedYear !== null ? String(profile.foundedYear) : '',
+    contactName: profile.contactName ?? '',
+    jobTitle: profile.jobTitle ?? '',
+    about: profile.about ?? '',
+    socialRaw,
+  };
+}
+
+/** Whether this draft's group is an organisation (it has a contact person). */
+export function editAsksContactPerson(
+  mode: ProducerWizardMode,
+  taxonomy: ProducerAccountTypeTaxonomyView,
+  group: ProducerAccountGroup,
+): boolean {
+  return mode === 'current' && accountGroupEntityType(taxonomy, group) === ProducerEntityTypes.COMPANY;
+}
+
+/** The picked group has several types and none of them is picked. */
+export function editAccountTypeMissing(
+  draft: ProducerEditDraft,
+  original: ProducerEditDraft,
+  taxonomy: ProducerAccountTypeTaxonomyView,
+): boolean {
+  const unchanged = draft.group === original.group && draft.accountTypeKey === original.accountTypeKey;
+  return !unchanged && accountTypeMissing(taxonomy, draft.group, draft.accountTypeKey);
+}
+
+export function buildProducerUpdate(
+  draft: ProducerEditDraft,
+  original: ProducerEditDraft,
+  options: { readonly mode: ProducerWizardMode; readonly taxonomy: ProducerAccountTypeTaxonomyView },
+): Record<string, unknown> {
+  const website = draft.website.trim();
+  const founded = draft.foundedYear.trim();
+  const body: Record<string, unknown> = {
+    companyName: draft.companyName.trim(),
+    governorate: draft.governorate,
+    city: draft.city.trim(),
+    website: website.length > 0 ? website : undefined,
+    // Cleared explicitly rather than omitted: a producer who deletes the
+    // year means "I no longer want this shown".
+    foundedYear: founded.length > 0 ? Number.parseInt(founded, 10) : null,
+  };
+  if (options.mode === 'legacy') {
+    body.companyType = draft.companyType;
+    return withoutUndefined(body);
+  }
+  body.accountGroup = draft.group;
+  if (draft.group !== original.group || draft.accountTypeKey !== original.accountTypeKey) {
+    body.accountTypeKey = resolveAccountTypeKey(options.taxonomy, draft.group, draft.accountTypeKey);
+  }
+  if (editAsksContactPerson(options.mode, options.taxonomy, draft.group)) {
+    body.contactName = draft.contactName.trim();
+    body.jobTitle = draft.jobTitle.trim();
+  } else {
+    if (original.contactName.trim().length > 0) body.contactName = null;
+    if (original.jobTitle.trim().length > 0) body.jobTitle = null;
+  }
+  const about = draft.about.trim();
+  body.about = about.length > 0 ? about : null;
+  body.socialLinks = toProducerSocialLinks(draft.socialRaw);
+  return withoutUndefined(body);
+}
+
+function withoutUndefined(body: Record<string, unknown>): Record<string, unknown> {
+  for (const key of Object.keys(body)) if (body[key] === undefined) delete body[key];
+  return body;
+}

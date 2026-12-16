@@ -1,0 +1,137 @@
+import { UpdateProducerProfileInput, type ProducerOwnView } from '../shared/dto/producer';
+import {
+  PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED,
+  type ProducerAccountTypeTaxonomyView,
+} from '../shared/taxonomy/producer-account-types';
+import {
+  buildProducerUpdate,
+  editAccountTypeMissing,
+  editAsksContactPerson,
+  producerEditDraftOf,
+} from './producer-profile-update';
+
+const SEED = PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED;
+
+const PROFILE: ProducerOwnView = {
+  id: 'p1',
+  companyName: 'Nile Pictures',
+  companyType: 'agency',
+  governorate: 'Cairo',
+  website: null,
+  verified: false,
+  logoUrl: null,
+  foundedYear: null,
+  ratingAvg: null,
+  ratingCount: 0,
+  referenceNumber: null,
+  verifiedAt: null,
+  projectsCount: 0,
+  paidOnTimePct: null,
+  accountGroup: 'AGENCY',
+  accountTypeKey: 'ADVERTISING_AGENCY',
+  about: null,
+  socialLinks: [{ platform: 'INSTAGRAM', url: 'https://instagram.com/nile' }],
+  entityType: 'COMPANY',
+  city: 'Zamalek',
+  memberSince: '2026-01-01T00:00:00.000Z',
+  contactName: 'Mona Adel',
+  jobTitle: 'Producer',
+};
+
+const MANY: ProducerAccountTypeTaxonomyView = {
+  revision: 2,
+  groups: SEED.groups.map((g) =>
+    g.group === 'BRAND'
+      ? {
+          ...g,
+          types: [...g.types, { id: 'b2', key: 'DIRECT_CLIENT', label: { en: 'Direct client', ar: 'عميل مباشر' }, archived: false }],
+        }
+      : g,
+  ),
+};
+
+describe('producerEditDraftOf', () => {
+  it('reads the set-3 fields, social links as handles', () => {
+    const draft = producerEditDraftOf(PROFILE);
+    expect(draft.group).toBe('AGENCY');
+    expect(draft.accountTypeKey).toBe('ADVERTISING_AGENCY');
+    expect(draft.socialRaw).toEqual({ INSTAGRAM: '@nile' });
+    expect(draft.contactName).toBe('Mona Adel');
+  });
+
+  it('derives the group from companyType on an older server', () => {
+    const { accountGroup: _g, ...old } = PROFILE;
+    expect(producerEditDraftOf({ ...old, companyType: 'freelance' }).group).toBe('INDEPENDENT');
+  });
+});
+
+describe('buildProducerUpdate', () => {
+  const original = producerEditDraftOf(PROFILE);
+
+  it('set 3: sends the group (not companyType), not the unchanged type, and clears about', () => {
+    const body = buildProducerUpdate({ ...original, companyName: ' Nile ' }, original, {
+      mode: 'current',
+      taxonomy: SEED,
+    });
+    expect(body).toEqual({
+      companyName: 'Nile',
+      governorate: 'Cairo',
+      city: 'Zamalek',
+      foundedYear: null,
+      accountGroup: 'AGENCY',
+      contactName: 'Mona Adel',
+      jobTitle: 'Producer',
+      about: null,
+      socialLinks: [{ platform: 'INSTAGRAM', url: 'https://instagram.com/nile' }],
+    });
+    expect(UpdateProducerProfileInput.safeParse(body).success).toBe(true);
+  });
+
+  it('a group change sends the new group with its type', () => {
+    const body = buildProducerUpdate({ ...original, group: 'PRODUCTION_COMPANY', accountTypeKey: null }, original, {
+      mode: 'current',
+      taxonomy: SEED,
+    });
+    expect(body.accountGroup).toBe('PRODUCTION_COMPANY');
+    expect(body.accountTypeKey).toBe('MEDIA_PRODUCTION_HOUSE');
+  });
+
+  it('becoming an independent professional clears the contact person', () => {
+    const body = buildProducerUpdate({ ...original, group: 'INDEPENDENT', accountTypeKey: null }, original, {
+      mode: 'current',
+      taxonomy: SEED,
+    });
+    expect(body.contactName).toBeNull();
+    expect(body.jobTitle).toBeNull();
+    expect(UpdateProducerProfileInput.safeParse(body).success).toBe(true);
+  });
+
+  it('set 2 server: the set-2 body with companyType', () => {
+    const body = buildProducerUpdate({ ...original, about: 'x' }, original, { mode: 'legacy', taxonomy: SEED });
+    expect(body).toEqual({
+      companyName: 'Nile Pictures',
+      companyType: 'agency',
+      governorate: 'Cairo',
+      city: 'Zamalek',
+      foundedYear: null,
+    });
+  });
+});
+
+describe('Edit profile checks', () => {
+  const original = producerEditDraftOf(PROFILE);
+
+  it('asks organisations only for a contact person, on a set-3 server', () => {
+    expect(editAsksContactPerson('current', SEED, 'AGENCY')).toBe(true);
+    expect(editAsksContactPerson('current', SEED, 'INDEPENDENT')).toBe(false);
+    expect(editAsksContactPerson('legacy', SEED, 'AGENCY')).toBe(false);
+  });
+
+  it('wants a type only when the group changed into one with a choice', () => {
+    expect(editAccountTypeMissing({ ...original, group: 'BRAND', accountTypeKey: null }, original, MANY)).toBe(true);
+    expect(editAccountTypeMissing({ ...original, group: 'BRAND', accountTypeKey: 'DIRECT_CLIENT' }, original, MANY)).toBe(
+      false,
+    );
+    expect(editAccountTypeMissing(original, original, MANY)).toBe(false);
+  });
+});

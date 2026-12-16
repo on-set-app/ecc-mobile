@@ -26,15 +26,18 @@ import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { cityLabel } from '@/src/lib/location-labels';
+import { accountTypeLabel } from '@/src/lib/producer-account-types';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { ProductionsPanel } from '@/src/screens/ProductionsPanel';
 import { ReportSheet } from '@/src/screens/ReportSheet';
+import { SocialLinksRow } from '@/src/screens/talent-profile/SocialLinksRow';
 import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import { Roles } from '@/src/shared/enums';
+import { useProducerAccountTypes } from '@/src/store/producer-account-types';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -218,9 +221,13 @@ function ProfileBody({
 }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
+  const { taxonomy } = useProducerAccountTypes();
 
+  // Round 4 set 3: the account type from the cached list; an unknown key
+  // falls back to the set-2 group line.
   const lead = [
-    t(`profile.companyTypes.${profile.companyType}`, { defaultValue: profile.companyType }),
+    accountTypeLabel(taxonomy, profile.accountTypeKey, lang) ??
+      t(`profile.companyTypes.${profile.companyType}`, { defaultValue: profile.companyType }),
     cityLabel(profile.city, lang),
     t('profile.memberSince', { year: formatYear(profile.memberSince) }),
   ]
@@ -282,11 +289,22 @@ function ProfileBody({
           sentence under it. */}
       <ProducerTrustCard profile={profile} lang={lang} audience="viewer" />
 
+      {profile.about ? (
+        <Stack gap={2}>
+          <Text variant="headline" accessibilityRole="header">
+            {t('producerWizard.about.label')}
+          </Text>
+          <Text variant="body">{profile.about}</Text>
+        </Stack>
+      ) : null}
+
       {profile.website ? (
         <ListGroup>
           <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
         </ListGroup>
       ) : null}
+
+      <SocialLinksRow links={profile.socialLinks ?? []} />
 
       {/* Productions — verified work history */}
       <ProductionsPanel productions={profile.productions} total={profile.productionsTotal} />
