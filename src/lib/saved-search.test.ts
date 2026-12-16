@@ -7,6 +7,7 @@ import {
   frequencyRowKey,
   hasAnyFilter,
   newMatchCount,
+  savedFiltersOnly,
   segmentFromParam,
   summarizeFilters,
   truncateName,
@@ -110,6 +111,24 @@ describe('feed ⇄ saved search', () => {
     const filters = { category: 'ACTOR' as const, governorate: 'Giza' as const };
     expect(decodeFiltersParam(encodeFiltersParam(filters))).toEqual(filters);
     expect(decodeFiltersParam([encodeFiltersParam(filters)])).toEqual(filters);
+  });
+
+  it('keeps a stored MODEL ("any modeling type") and takes the new types as sent', () => {
+    expect(decodeFiltersParam('{"category":"MODEL"}')).toEqual({ category: 'MODEL' });
+    expect(decodeFiltersParam('{"category":"PARTS_MODEL"}')).toEqual({ category: 'PARTS_MODEL' });
+    expect(decodeFiltersParam('{"category":"VOICE_OVER"}')).toEqual({ category: 'VOICE_OVER' });
+  });
+
+  it('never stores a project filter, keeping the facets beside it', () => {
+    const feedQuery = { category: 'ACTOR', projectId: 'p1', sort: 'NEWEST', limit: 50 };
+    expect(savedFiltersOnly(feedQuery)).toEqual({ category: 'ACTOR' });
+    expect(
+      filtersFromFeed({
+        filters: { category: 'ACTOR', projectId: 'p1' } as never,
+        q: 'lead',
+      }),
+    ).toEqual({ category: 'ACTOR', q: 'lead' });
+    expect(decodeFiltersParam('{"projectId":"p1"}')).toBeNull();
   });
 
   it('refuses a param that is missing, malformed or not a feed query', () => {

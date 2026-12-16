@@ -624,7 +624,7 @@ function RoleRow({
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const { label: pay } = usePayLabel(role.payStatus, role.payAmountEgp, lang);
   const brief = [
-    t(`projects.role.categoryOptions.${role.category}`),
+    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     formatAgeRange(role.ageMin, role.ageMax),
     // Decision 14: the look, worded like the talent's role page.

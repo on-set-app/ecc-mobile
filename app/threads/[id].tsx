@@ -95,6 +95,7 @@ import type {
 } from '@/src/shared/dto/messaging';
 import { inputTextAlign } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
+import { BlockProducerSheet } from '@/src/screens/block/BlockProducerSheet';
 import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 
 // Which booking mutation is currently in flight — drives the offer card's
@@ -905,6 +906,8 @@ function ThreadDetailScreen() {
           onAlreadyExists={() => void pollNewMessages()}
         />
       ) : null}
+
+      {blockableProducerId !== undefined ? <BlockProducerSheet {...producerBlock.sheetProps} /> : null}
       </SafeAreaView>
     </View>
   );

@@ -50,6 +50,10 @@ export const DiscoverRolesQuery = z.object({
   payStatus: z.enum(PayStatusValues).optional(),
   projectType: z.enum(ProjectTypeValues).optional(),
   sort: z.enum(DiscoverSortValues).default('MATCH'),
+  // One project's open roles (the talent project page). Feed reads only: a
+  // saved search cannot store it (400), and `SavedSearchFilters` leaves it
+  // out. Unknown, closed or hidden projects answer `items: []`.
+  projectId: z.string().min(1).optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });

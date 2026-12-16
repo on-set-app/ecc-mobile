@@ -327,15 +327,16 @@ export const ALL_SKILL_VALUES: readonly string[] = SKILL_GROUPS.flatMap(
  * Skill tag appended by the Phase 2 migration to preserve a talent's
  * pre-ON-SET category identity when their category is remapped
  * (locked decision 2026-08-02). 'غناء' is a canonical taxonomy item;
- * 'رقص' and 'تقديم' live in the legacy bucket by design. VOICE_OVER (retired
- * in production round 3) has no tag: voice-over left the product.
+ * 'رقص' and 'تقديم' live in the legacy bucket by design. VOICE_OVER has no
+ * tag: it was retired in production round 3 and is a category again since
+ * round 4 set 3, so it is no longer legacy.
  */
 export const LEGACY_CATEGORY_SKILL_TAGS = {
   DANCER: 'رقص',
   SINGER: 'غناء',
   PRESENTER: 'تقديم',
   PROMOTER: 'تقديم',
-} as const satisfies Record<Exclude<LegacyTalentCategory, 'VOICE_OVER'>, string>;
+} as const satisfies Record<LegacyTalentCategory, string>;
 
 /**
  * Production round 2 (decision 12): the dialect "skills" the talk group used

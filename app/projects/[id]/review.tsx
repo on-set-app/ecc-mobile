@@ -492,7 +492,7 @@ function RoleSummary({ role }: { role: RoleView }) {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const { label: payLabel } = usePayLabel(role.payStatus, role.payAmountEgp, lang);
   const meta = [
-    t(`projects.role.categoryOptions.${role.category}`),
+    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     // Decision 14: the look, worded like the role lists.
     ...lookSummaryParts(role, t),

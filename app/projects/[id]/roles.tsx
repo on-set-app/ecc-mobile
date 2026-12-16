@@ -376,7 +376,7 @@ function RoleRow({
   // A PAID role without an amount reads "Paid", never "— EGP" (pay-display).
   const { label: pay } = usePayLabel(role.payStatus, role.payAmountEgp, lang);
   const meta = [
-    t(`projects.role.categoryOptions.${role.category}`),
+    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     formatAgeRange(role.ageMin, role.ageMax, t),
     // Decision 14: the look, worded like the talent's role page.

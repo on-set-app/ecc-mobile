@@ -72,7 +72,6 @@ import {
   ProjectStatuses,
   RoleGenderValues,
   RolePayStatusValues,
-  TalentCategoryValues,
   type Dialect,
   type ProjectStatus,
   type RoleGender,
@@ -80,6 +79,7 @@ import {
   type TalentCategory,
 } from '@/src/shared/enums';
 import { skillLabels } from '@/src/lib/skill-labels';
+import { offeredCategories } from '@/src/lib/talent-types';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
@@ -262,6 +262,12 @@ function RoleBuilderScreen() {
   const [projectStatus, setProjectStatus] = useState<ProjectStatus | null>(null);
   // The reviewed fields as the admin approved them; null for a new role.
   const [reviewedRole, setReviewedRole] = useState<RoleReviewedFields | null>(null);
+  // Round 4 set 3 (B1, §1.2): new picks come from the nine types. A role
+  // saved with MODEL keeps it, shown as "Modeling (any type)", but MODEL is
+  // never offered otherwise. No old-server fallback here: only a talent's
+  // own profile says which server this is, so producers always get the
+  // nine and rely on the backend deploying set 3 first.
+  const [heldCategory, setHeldCategory] = useState<TalentCategory | null>(null);
   const isLive = projectStatus === 'PUBLISHED';
   // The sheet is part of the composer (wizard step 3) only on a draft; the
   // costume art marks the wizard, so a live call's role sheet goes without.
@@ -290,6 +296,7 @@ function RoleBuilderScreen() {
           return;
         }
         setForm(roleViewToForm(role));
+        setHeldCategory(role.category);
         setReviewedRole({
           title: role.title,
           description: role.description,
@@ -689,10 +696,10 @@ function RoleBuilderScreen() {
               fieldRef={formErrors.fieldRef('category')}
             >
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {TalentCategoryValues.map((c) => (
+                {offeredCategories('unknown', heldCategory ? [heldCategory] : []).map((c) => (
                   <Chip
                     key={c}
-                    label={t(`projects.role.categoryOptions.${c}`)}
+                    label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
                     selected={form.category === c}
                     onPress={() => setField('category', c)}
                   />

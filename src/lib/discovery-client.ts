@@ -41,6 +41,7 @@ function buildQuery(query: Partial<DiscoverRolesQuery>): string {
   if (query.payStatus) search.set('payStatus', query.payStatus);
   if (query.projectType) search.set('projectType', query.projectType);
   if (query.sort) search.set('sort', query.sort);
+  if (query.projectId) search.set('projectId', query.projectId);
   if (query.cursor) search.set('cursor', query.cursor);
   search.set('limit', String(query.limit ?? 20));
   return search.toString();

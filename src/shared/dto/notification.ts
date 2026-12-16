@@ -37,7 +37,10 @@ export type ListNotificationsQuery = z.infer<typeof ListNotificationsQuery>;
 
 export const NotificationView = z.object({
   id: z.string(),
-  type: z.enum(NotificationTypeValues),
+  // Tolerant: a type added on the server after this build (round 4 set 3
+  // added TALENT_UNAVAILABLE) still parses. The row shows the server's
+  // title and body and opens `actionRoute`, so no per-type code is needed.
+  type: z.union([z.enum(NotificationTypeValues), z.string()]),
   title: z.string(),
   body: z.string(),
   subjectType: z.enum(NotificationSubjectTypeValues),
