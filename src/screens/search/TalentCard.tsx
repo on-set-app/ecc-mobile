@@ -1,3 +1,4 @@
+import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,14 +9,17 @@ import { Avatar, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import {
+  cardRating,
   LINE_SEPARATOR,
   placeLine,
   reelBadge,
   showsPhoto,
+  TALENT_GRID_COLUMNS,
   talentCardA11yLabel,
   typeLine,
   typeParts,
   type FailedPhoto,
+  type CardRating,
   type ReelBadge,
   type TalentCardReel,
   type TypeParts,
@@ -28,7 +32,7 @@ import type { TalentCategory } from '@/src/shared/enums';
 // TalentCard — "Talent card — A" (round 4 E2): a white card holding a tall
 // 4:5 headshot, a reel badge on the photo when the talent has a reel, then
 // the name with the verified mark, "Actor · 25–34" and "Cairo · Active
-// today". No reel: the photo alone, nothing greyed out. No photo: the
+// today · ★ 4.8 (3)" (the rating once the talent has one). No reel: the photo alone, nothing greyed out. No photo: the
 // initials avatar on the chip fill. The card is one button with one spoken
 // label (src/lib/talent-card.ts builds every line).
 // =============================================================================
@@ -47,6 +51,9 @@ const VERIFIED_SIZE = 16;
 const PLAY_GLYPH_SIZE = 12;
 const PHOTO_FADE_MS = 150;
 const PRESSED_OPACITY = 0.85;
+/** The rating star, at footnote size (RatingStars' small star). */
+const RATING_STAR_SIZE = 12;
+const RATING_STAR_GAP = 2;
 /** In the two-column grid a long name may take two lines, never more. */
 const GRID_NAME_LINES = 2;
 
@@ -70,6 +77,7 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
   const type = typeLine(input, t);
   const place = placeLine(input, t, lang);
   const badge = reelBadge(reel);
+  const rating = cardRating(row, singleColumn ? 1 : TALENT_GRID_COLUMNS);
   // A photo URL that fails (404, expired) falls back to the initials, the
   // same as no photo. Tied to row id + URL, so a recycled cell retries.
   const [failedPhoto, setFailedPhoto] = useState<FailedPhoto | null>(null);
@@ -138,11 +146,7 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
           ) : (
             <GridTypeLine parts={typeParts(input, t)} />
           )}
-          {place ? (
-            <Text variant="footnote" tone="tertiary" numberOfLines={1}>
-              {place}
-            </Text>
-          ) : null}
+          <PlaceLine place={place} rating={rating} />
         </View>
       </Surface>
     </Pressable>
@@ -174,6 +178,48 @@ function GridTypeLine({ parts }: { parts: TypeParts }) {
         <Text variant="footnote" tone="secondary" numberOfLines={1} style={{ flexShrink: 0 }}>
           {age}
         </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * "Cairo · Active today · ★ 4.8 (3)" on one line: the place takes the
+ * ellipsis, the rating never does. The star is decoration (the card's
+ * spoken label says "rated 4.8 by 3"); it is tertiary ink like the line,
+ * not amber, which is kept for actions.
+ */
+function PlaceLine({ place, rating }: { place: string | null; rating: CardRating | null }) {
+  const theme = useTheme();
+  if (!place && !rating) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+      {place ? (
+        <Text variant="footnote" tone="tertiary" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {place}
+        </Text>
+      ) : null}
+      {place && rating ? (
+        <Text variant="footnote" tone="tertiary" style={{ flexShrink: 0 }}>
+          {LINE_SEPARATOR.trim()}
+        </Text>
+      ) : null}
+      {rating ? (
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', gap: RATING_STAR_GAP, flexShrink: 0 }}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <FontAwesome6
+            name={'star' as never}
+            solid
+            size={RATING_STAR_SIZE}
+            color={theme.text.tertiary}
+          />
+          <Text variant="footnote" tone="tertiary" tabular numberOfLines={1}>
+            {rating.text}
+          </Text>
+        </View>
       ) : null}
     </View>
   );

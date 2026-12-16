@@ -6,6 +6,10 @@ import type { TalentSearchRow } from '../shared/dto/talent';
 import {
   ageBucketText,
   cardCategory,
+  cardRating,
+  GRID_RATING_COUNT_MAX_DIGITS,
+  ratingCountFits,
+  searchRowReel,
   placeLine,
   reelBadge,
   showsPhoto,
@@ -92,14 +96,61 @@ describe('reelBadge', () => {
   });
 
   it('shows the length as m:ss', () => {
-    expect(reelBadge({ durationMs: 48_000 })).toEqual({ duration: '0:48' });
-    expect(reelBadge({ durationMs: 80_400 })).toEqual({ duration: '1:20' });
+    expect(reelBadge({ durationSec: 48 })).toEqual({ duration: '0:48' });
+    expect(reelBadge({ durationSec: 80 })).toEqual({ duration: '1:20' });
+  });
+
+  it('rounds a stray fractional length', () => {
+    expect(reelBadge({ durationSec: 47.6 })).toEqual({ duration: '0:48' });
   });
 
   it('keeps the badge without a length when none was stored', () => {
-    expect(reelBadge({ durationMs: null })).toEqual({ duration: null });
-    expect(reelBadge({ durationMs: 0 })).toEqual({ duration: null });
-    expect(reelBadge({ durationMs: Number.NaN })).toEqual({ duration: null });
+    expect(reelBadge({ durationSec: null })).toEqual({ duration: null });
+    expect(reelBadge({ durationSec: 0 })).toEqual({ duration: null });
+    expect(reelBadge({ durationSec: Number.NaN })).toEqual({ duration: null });
+  });
+});
+
+describe('searchRowReel', () => {
+  it('reads a missing key or null as no reel', () => {
+    expect(searchRowReel(ROW)).toBeNull();
+    expect(searchRowReel({ ...ROW, reel: null })).toBeNull();
+  });
+
+  it('passes the reel through', () => {
+    expect(searchRowReel({ ...ROW, reel: { durationSec: 48 } })).toEqual({ durationSec: 48 });
+    expect(searchRowReel({ ...ROW, reel: { durationSec: null } })).toEqual({ durationSec: null });
+  });
+});
+
+describe('ratingCountFits', () => {
+  it('always fits in one column', () => {
+    expect(ratingCountFits(1234, 1)).toBe(true);
+  });
+
+  it(`fits in two columns up to ${GRID_RATING_COUNT_MAX_DIGITS} digits`, () => {
+    expect(ratingCountFits(3, 2)).toBe(true);
+    expect(ratingCountFits(99, 2)).toBe(true);
+    expect(ratingCountFits(100, 2)).toBe(false);
+  });
+});
+
+describe('cardRating', () => {
+  it('is hidden until the first rating', () => {
+    expect(cardRating({ ...ROW, ratingAvg: null, ratingCount: 0 }, 2)).toBeNull();
+    expect(cardRating({ ...ROW, ratingAvg: 4, ratingCount: 0 }, 2)).toBeNull();
+  });
+
+  it('shows one decimal and the count when it fits, fenced LTR', () => {
+    expect(cardRating(ROW, 2)).toEqual({ value: '4.8', count: 3, text: `${LTR}4.8 (3)${PDI}` });
+    expect(cardRating({ ...ROW, ratingAvg: 4 }, 2)?.value).toBe('4.0');
+    expect(cardRating({ ...ROW, ratingAvg: 4.76 }, 2)?.value).toBe('4.8');
+  });
+
+  it('drops a three-digit count in two columns, keeps it in one', () => {
+    const row = { ...ROW, ratingCount: 128 };
+    expect(plain(cardRating(row, 2)?.text ?? null)).toBe('4.8');
+    expect(plain(cardRating(row, 1)?.text ?? null)).toBe('4.8 (128)');
   });
 });
 
@@ -216,15 +267,25 @@ describe('placeLine', () => {
 describe('talentCardA11yLabel', () => {
   it('speaks name, verified, type and place', () => {
     expect(plain(talentCardA11yLabel({ row: ROW, reel: null }, tEn, 'en'))).toBe(
-      'Nour Hassan, Verified, Actor · 25–34, Cairo · Active today',
+      'Nour Hassan, Verified, Actor · 25–34, Cairo · Active today, rated 4.8 by 3',
     );
   });
 
   it('adds the reel and its length when there is one', () => {
-    const label = talentCardA11yLabel({ row: ROW, reel: { durationMs: 48_000 } }, tEn, 'en');
+    const label = talentCardA11yLabel({ row: ROW, reel: { durationSec: 48 } }, tEn, 'en');
     expect(plain(label)).toMatch(/, Reel, 0:48$/);
-    const noLength = talentCardA11yLabel({ row: ROW, reel: { durationMs: null } }, tEn, 'en');
+    const noLength = talentCardA11yLabel({ row: ROW, reel: { durationSec: null } }, tEn, 'en');
     expect(plain(noLength)).toMatch(/, Reel$/);
+  });
+
+  it('leaves out the rating before the first one', () => {
+    const row = { ...ROW, ratingAvg: null, ratingCount: 0 };
+    expect(talentCardA11yLabel({ row, reel: null }, tEn, 'en')).not.toContain('rated');
+  });
+
+  it('speaks the whole count even when the grid hides it', () => {
+    const row = { ...ROW, ratingCount: 128 };
+    expect(talentCardA11yLabel({ row, reel: null }, tEn, 'en')).toContain('rated 4.8 by 128');
   });
 
   it('leaves out verified for an unverified talent', () => {
@@ -233,9 +294,9 @@ describe('talentCardA11yLabel', () => {
   });
 
   it('uses the Arabic comma and Latin digits in Arabic', () => {
-    const label = talentCardA11yLabel({ row: ROW, reel: { durationMs: 48_000 } }, tAr, 'ar');
+    const label = talentCardA11yLabel({ row: ROW, reel: { durationSec: 48 } }, tAr, 'ar');
     expect(plain(label)).toBe(
-      'Nour Hassan، موثّق، ممثل · 25–34، القاهرة · آخر نشاط النهارده، شوريل، 0:48',
+      'Nour Hassan، موثّق، ممثل · 25–34، القاهرة · آخر نشاط النهارده، تقييم 4.8 من 3، شوريل، 0:48',
     );
     expect(label).not.toMatch(/[٠-٩]/);
   });

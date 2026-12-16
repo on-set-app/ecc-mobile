@@ -33,7 +33,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
-import { talentGridCardWidth, talentGridColumns } from '@/src/lib/talent-card';
+import { searchRowReel, talentGridCardWidth, talentGridColumns } from '@/src/lib/talent-card';
 import { searchTalent } from '@/src/lib/talent-client';
 import { talentNameQuery } from '@/src/lib/talent-name-query';
 import { useDebouncedValue } from '@/src/lib/use-debounced-value';
@@ -249,9 +249,7 @@ export default function DiscoverScreen() {
     ({ item }: ListRenderItemInfo<TalentSearchRow>) => (
       <TalentCard
         row={item}
-        // TalentSearchRow carries no media (search rows never do, see
-        // src/shared/dto/talent.ts), so there is no reel to badge yet.
-        reel={null}
+        reel={searchRowReel(item)}
         filterCategory={filters.category}
         width={cardWidth}
         singleColumn={columns === 1}

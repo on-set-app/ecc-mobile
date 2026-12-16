@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 
 import type { TalentCategory } from '../shared/enums';
 import type { TalentSearchRow } from '../shared/dto/talent';
-import { isolate, numberRange } from './bidi';
+import { isolate, ltrIsolate, numberRange } from './bidi';
 import { governorateLabel } from './location-labels';
 import { formatPlaybackTotal } from './reel-playback';
 
@@ -12,13 +12,13 @@ import { formatPlaybackTotal } from './reel-playback';
 // unit-tested under plain Node.
 // -----------------------------------------------------------------------------
 // The card: a 4:5 headshot, a reel badge when the talent has a reel, the name
-// with the verified mark, "Actor · 25-34", then "Cairo · Active today".
+// with the verified mark, "Actor · 25-34", then "Cairo · Active today ·
+// ★ 4.8 (3)".
 //
 // Data: only what GET /v1/talents returns (TalentSearchRow). The row has the
 // real age bucket, not a playing age, so the type line shows the bucket
-// without the mockup's "plays". The row carries no media, so the screen has
-// no reel to pass today and the badge stays hidden; `reelBadge` is ready for
-// the day the row gains one.
+// without the mockup's "plays". `reel` is optional on the row (older servers
+// don't send it); missing and null both mean no badge.
 // =============================================================================
 
 type Lang = 'en' | 'ar';
@@ -55,8 +55,13 @@ export function talentGridCardWidth(input: {
 
 /** A talent's reel, as far as the card needs it. */
 export interface TalentCardReel {
-  /** Stored length; null when the server did not record one. */
-  readonly durationMs: number | null;
+  /** Length in whole seconds; null when the server did not record one. */
+  readonly durationSec: number | null;
+}
+
+/** The row's reel; a server that doesn't send the key means none. */
+export function searchRowReel(row: TalentSearchRow): TalentCardReel | null {
+  return row.reel ?? null;
 }
 
 /** What the reel badge shows: always the word, the m:ss length when known. */
@@ -67,9 +72,9 @@ export interface ReelBadge {
 /** No reel, no badge: the photo shows on its own, nothing greyed out. */
 export function reelBadge(reel: TalentCardReel | null): ReelBadge | null {
   if (!reel) return null;
-  const ms = reel.durationMs;
-  const known = ms !== null && Number.isFinite(ms) && ms > 0;
-  return { duration: known ? formatPlaybackTotal(ms / 1000) : null };
+  const sec = reel.durationSec;
+  const known = sec !== null && Number.isFinite(sec) && sec > 0;
+  return { duration: known ? formatPlaybackTotal(sec) : null };
 }
 
 /**
@@ -168,6 +173,39 @@ export function placeLine(input: TalentCardInput, t: TFunction, lang: Lang): str
   return parts.length > 0 ? parts.join(LINE_SEPARATOR) : null;
 }
 
+/**
+ * In the two-column grid the rating count shows only while it is this many
+ * digits or fewer ("★ 4.8 (12)"); a longer one ("(128)") would push the
+ * place out of a half-width card. One column always has the room.
+ */
+export const GRID_RATING_COUNT_MAX_DIGITS = 2;
+
+export function ratingCountFits(count: number, columns: number): boolean {
+  if (columns <= 1) return true;
+  return String(Math.trunc(Math.abs(count))).length <= GRID_RATING_COUNT_MAX_DIGITS;
+}
+
+/** What the card prints after the star: "4.8" and, when it fits, "(3)". */
+export interface CardRating {
+  /** One decimal, Latin digits. */
+  readonly value: string;
+  readonly count: number;
+  /** "4.8 (3)" or "4.8", fenced LTR so RTL keeps the brackets in place. */
+  readonly text: string;
+}
+
+/** Null until the first rating lands (avg is null at count 0). */
+export function cardRating(row: TalentSearchRow, columns: number): CardRating | null {
+  if (row.ratingCount <= 0 || row.ratingAvg === null || !Number.isFinite(row.ratingAvg)) {
+    return null;
+  }
+  const value = row.ratingAvg.toFixed(1);
+  const shown = ratingCountFits(row.ratingCount, columns)
+    ? `${value} (${row.ratingCount})`
+    : value;
+  return { value, count: row.ratingCount, text: ltrIsolate(shown) };
+}
+
 /** Spoken reel part: "Reel, 0:48", or "Reel" when the length is unknown. */
 export function reelA11yText(badge: ReelBadge, t: TFunction): string {
   return badge.duration
@@ -176,16 +214,19 @@ export function reelA11yText(badge: ReelBadge, t: TFunction): string {
 }
 
 /**
- * One VoiceOver label for the whole card: name, verified, type, place and
- * reel, in reading order, with the locale's comma.
+ * One VoiceOver label for the whole card: name, verified, type, place,
+ * rating and reel, in reading order, with the locale's comma.
  */
 export function talentCardA11yLabel(input: TalentCardInput, t: TFunction, lang: Lang): string {
   const badge = reelBadge(input.reel);
+  // The spoken label always has the count; columns only matter on screen.
+  const rating = cardRating(input.row, 1);
   const parts = [
     isolate(input.row.displayName),
     input.row.verified ? t('profile.verified') : null,
     typeLine(input, t),
     placeLine(input, t, lang),
+    rating ? t('profile.ratedBy', { avg: rating.value, count: rating.count }) : null,
     badge ? reelA11yText(badge, t) : null,
   ].filter((part): part is string => Boolean(part));
   return parts.join(lang === 'ar' ? '، ' : ', ');

@@ -371,6 +371,12 @@ export const TalentSearchRow = z.object({
   // so clients can hide the stars instead of showing a fake 0.0.
   ratingAvg: z.number().nullable(),
   ratingCount: z.number().int(),
+  // Round 4 E2: the talent's active showreel when the viewer may see it,
+  // else null. durationSec is whole seconds, null when unknown; parsed as
+  // any number (the card rounds it and drops a non-positive one) so a
+  // stray value never fails the whole page. Optional: servers before this
+  // change don't send the key.
+  reel: z.object({ durationSec: z.number().nullable() }).nullable().optional(),
 });
 export type TalentSearchRow = z.infer<typeof TalentSearchRow>;
 
