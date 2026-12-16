@@ -3222,14 +3222,53 @@
     "unblockCta": "Unblock",
     "thisProducer": "this producer",
     "confirmTitle": "Block {{name}}?",
-    "confirmBody": "They won't find you in search or be able to invite you to their calls, and your chats with them close. They aren't told you blocked them. You can unblock them any time, and the chats reopen.",
     "unblockTitle": "Unblock {{name}}?",
-    "unblockBody": "They'll be able to find you in search and invite you again, and your chats with them reopen.",
+    "unblockBody": "They'll be able to find you in search and invite you again, and your chats with them reopen. Applications, offers and invites the block closed don't come back.",
     "blockedToast": "Blocked.",
     "unblockedToast": "Unblocked.",
+    "reasons": {
+      "UNPROFESSIONAL": "Unprofessional behaviour",
+      "HARASSMENT": "Harassment or abuse",
+      "SCAM": "Scam or a suspicious request",
+      "PAYMENT": "A payment problem",
+      "UNSAFE": "I didn't feel safe",
+      "NOT_INTERESTED": "Not interested in their work",
+      "OTHER": "Something else"
+    },
+    "sheet": {
+      "happensTitle": "What happens",
+      "happens": {
+        "search": "They can't find you in search or invite you.",
+        "applications": "Your open applications to their casting calls are withdrawn.",
+        "declined": "Their pending tape requests, booking offers and invites are declined.",
+        "chats": "Your chats with them close.",
+        "bookingsStay": "Confirmed bookings stay as they are.",
+        "notice": "They're only told you're no longer available for their project, never that you blocked them or why. You can unblock them any time."
+      },
+      "reasonLabel": "Why are you blocking them?",
+      "reasonHelper": "Optional. Only the ON-SET team sees your reason.",
+      "noteLabel": "Details (optional)",
+      "noteLabelRequired": "Details",
+      "notePlaceholder": "What happened?",
+      "alsoReport": "Also report to ON-SET",
+      "alsoReportHint": "Our team reviews the report. The producer isn't told."
+    },
+    "result": {
+      "withdrawnApplications_one": "1 application withdrawn.",
+      "withdrawnApplications_other": "{{count}} applications withdrawn.",
+      "declinedBookings_one": "1 booking offer declined.",
+      "declinedBookings_other": "{{count}} booking offers declined.",
+      "declinedInvitations_one": "1 invite declined.",
+      "declinedInvitations_other": "{{count}} invites declined.",
+      "closedThreads_one": "1 chat closed.",
+      "closedThreads_other": "{{count}} chats closed.",
+      "reported": "Your report was sent to ON-SET.",
+      "reportFailed": "Blocked, but your report didn't go through. You can report them from their profile."
+    },
     "errors": {
       "failed": "Couldn't update the block. Try again.",
-      "limit": "You've blocked as many producers as you can. Unblock one in Settings, Blocked accounts, to block someone else."
+      "limit": "You've blocked as many producers as you can. Unblock one in Settings, Blocked accounts, to block someone else.",
+      "noteRequired": "Tell us what happened."
     }
   },
   "referral": {
