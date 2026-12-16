@@ -13,6 +13,7 @@ import {
   TALENT_FUNNEL_ROUTES,
   VERIFY_NOTICES,
   authIntentFromParam,
+  intentParams,
   otherAuthIntent,
 } from './auth-routes';
 import {
@@ -92,6 +93,14 @@ describe('routes and intents', () => {
       expect(authIntentFromParam(value)).toBe(AUTH_INTENTS.SignUp);
     },
   );
+
+  it('carries a known intent on to the next screen, and nothing otherwise', () => {
+    expect(intentParams('signin')).toEqual({ intent: AUTH_INTENTS.SignIn });
+    expect(intentParams('signup')).toEqual({ intent: AUTH_INTENTS.SignUp });
+    for (const value of [undefined, null, '', 'login', ['signin'], 1]) {
+      expect(intentParams(value)).toEqual({});
+    }
+  });
 
   it('switches to the other intent', () => {
     expect(otherAuthIntent(AUTH_INTENTS.SignUp)).toBe(AUTH_INTENTS.SignIn);

@@ -1,4 +1,5 @@
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,11 +33,22 @@ export default function SignedOutEntryScreen() {
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
   const access = useSignedOutScreenGuard();
+  // The design-system Button does not swallow a second press, and a push
+  // takes a frame to cover this screen: without the latch a fast double tap
+  // opens two email screens. It is released when the screen has focus again.
+  const opening = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      opening.current = false;
+    }, []),
+  );
 
   if (access.kind === 'wait') return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
   if (access.kind === 'redirect') return <Redirect href={access.href as never} />;
 
   const open = (intent: AuthIntent) => {
+    if (opening.current) return;
+    opening.current = true;
     router.push({ pathname: AUTH_ROUTES.Email, params: { intent } });
   };
 

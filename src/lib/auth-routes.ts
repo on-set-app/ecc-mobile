@@ -47,6 +47,15 @@ export function authIntentFromParam(value: unknown): AuthIntent {
   return value === AUTH_INTENTS.SignIn ? AUTH_INTENTS.SignIn : AUTH_INTENTS.SignUp;
 }
 
+/**
+ * The `intent` entry for the next screen's params, from this screen's own
+ * param: carried only when it is one of the two intents, so a screen that
+ * was reached without one passes none on.
+ */
+export function intentParams(value: unknown): { intent?: AuthIntent } {
+  return value === AUTH_INTENTS.SignIn || value === AUTH_INTENTS.SignUp ? { intent: value } : {};
+}
+
 export function otherAuthIntent(intent: AuthIntent): AuthIntent {
   return intent === AUTH_INTENTS.SignIn ? AUTH_INTENTS.SignUp : AUTH_INTENTS.SignIn;
 }

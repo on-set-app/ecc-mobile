@@ -11,7 +11,7 @@ import { Button, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import { AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE, intentParams } from '@/src/lib/auth-routes';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   accountTypeDraftPatch,
@@ -103,7 +103,10 @@ export default function AccountTypeScreen() {
       await patchFunnel(accountTypeDraftPatch(draft, role, email, LEGAL_DOC_VERSIONS));
       // Also the card /role pre-selects if confirming the role fails later.
       await setPrelaunchRole(role).catch(() => undefined);
-      router.push({ pathname: AUTH_ROUTES.Name, params: { email, code } });
+      router.push({
+        pathname: AUTH_ROUTES.Name,
+        params: { email, code, ...intentParams(params.intent) },
+      });
     } finally {
       setSaving(false);
     }

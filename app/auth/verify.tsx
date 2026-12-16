@@ -27,6 +27,7 @@ import {
   VERIFY_MODES,
   VERIFY_NOTICES,
   authIntentFromParam,
+  intentParams,
   verifyModeFromParam,
   type VerifyNotice,
 } from '@/src/lib/auth-routes';
@@ -168,7 +169,10 @@ export default function VerifyScreen() {
     if (!signupMode) return base;
     const block = signupBlockFromDraft(await getFunnel(), email!, lang, LEGAL_DOC_VERSIONS);
     if (!block.ok) {
-      router.replace({ pathname: block.route, params: { email: email!, code: value } });
+      router.replace({
+        pathname: block.route,
+        params: { email: email!, code: value, ...intentParams(params.intent) },
+      });
       return null;
     }
     return { ...base, signup: block.signup };
@@ -226,7 +230,7 @@ export default function VerifyScreen() {
           pathname: AUTH_ROUTES.AccountType,
           // The entry button that was pressed: Sign in gets a line there
           // saying why it is now a sign-up (accountTypeNoteKey).
-          params: { email, code: value, ...(params.intent ? { intent: params.intent } : {}) },
+          params: { email, code: value, ...intentParams(params.intent) },
         });
       } else if (step === SIGNUP_STEPS.AccountExistsSheet && existing) {
         showAccountExists(existing, value, {

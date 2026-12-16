@@ -38,7 +38,10 @@ type AppRouter = ReturnType<typeof useRouter>;
 
 /**
  * Back to the email screen, popping to it when it is still in the stack. The
- * intent is passed again because popping to a route replaces its params.
+ * email screen reads its intent from the `intent` param on every render, so
+ * the one passed here is what it shows either way — popped to (the params
+ * given here become the route's) or mounted fresh. The typed address is the
+ * screen's own state and survives the pop.
  */
 export function goToEmailEntry(router: AppRouter, intent: AuthIntent): void {
   const href = { pathname: AUTH_ROUTES.Email, params: { intent } } as never;

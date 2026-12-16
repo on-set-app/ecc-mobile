@@ -46,9 +46,10 @@ export default function EmailEntryScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string; intent?: string }>();
 
-  // State, not the param: the link below switches it in place, and popping
-  // back to this screen ("Change email") must not reset it.
-  const [intent, setIntent] = useState(() => authIntentFromParam(params.intent));
+  // The param is the one source of the intent: the link below rewrites it in
+  // place, and "Change email" / "Use another email" pop back here with the
+  // intent they want shown.
+  const intent = authIntentFromParam(params.intent);
   const copy = emailScreenCopy(intent);
   const [rawEmail, setRawEmail] = useState(params.email ?? '');
   const [touched, setTouched] = useState(false);
@@ -95,7 +96,7 @@ export default function EmailEntryScreen() {
 
   const onSwitchIntent = () => {
     if (submitting) return;
-    setIntent(copy.switchTo);
+    router.setParams({ intent: copy.switchTo });
     setRequestError(null);
   };
 

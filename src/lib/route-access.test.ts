@@ -131,15 +131,31 @@ describe('homeHrefForRole', () => {
     expect(homeHrefForRole('ADMIN' as never)).toBe(ACCOUNT_TAB_HREF);
   });
 
-  it('never names a home whose guard would send that role away again', () => {
-    // Projects is producer-only and Home talent-only (withProducerRoute /
-    // withTalentRoute): each role's home must pass its own guard.
-    for (const role of [Roles.TALENT, Roles.PRODUCER]) {
-      const requiredRole = homeHrefForRole(role) === PRODUCER_HOME_HREF ? Roles.PRODUCER : Roles.TALENT;
-      expect(
-        resolveRouteAccess({ status: 'signed-in', role, roleConfirmed: true, requiredRole }),
-      ).toEqual({ kind: 'allow' });
-    }
+  // The role each home tab's own guard requires, written out here rather
+  // than derived from homeHrefForRole: app/(tabs)/hub.tsx exports
+  // withTalentRoute(HubScreen), app/(tabs)/projects.tsx exports
+  // withProducerRoute(ProjectsTab), and app/(tabs)/me.tsx has no role guard.
+  const HOME_GUARDS = [
+    { href: '/(tabs)/hub', requiredRole: Roles.TALENT },
+    { href: '/(tabs)/projects', requiredRole: Roles.PRODUCER },
+    { href: '/(tabs)/me', requiredRole: null },
+  ] as const;
+
+  it.each([
+    ['talent', Roles.TALENT],
+    ['producer', Roles.PRODUCER],
+    ['neither role', null],
+  ] as const)('the %s home passes its own guard instead of bouncing again', (_name, role) => {
+    const home = HOME_GUARDS.find((entry) => entry.href === homeHrefForRole(role));
+    expect(home).toBeDefined();
+    expect(
+      resolveRouteAccess({
+        status: 'signed-in',
+        role,
+        roleConfirmed: true,
+        requiredRole: home?.requiredRole,
+      }),
+    ).toEqual({ kind: 'allow' });
   });
 });
 

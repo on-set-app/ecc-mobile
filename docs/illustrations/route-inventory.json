@@ -109,7 +109,7 @@
       "source": "app/auth/email.tsx",
       "asset": null,
       "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 201
+      "sourceLines": 202
     },
     {
       "source": "app/auth/login.tsx",
@@ -415,7 +415,7 @@
       "source": "app/welcome.tsx",
       "asset": null,
       "disposition": "Signed-out entry: wordmark, one line, Sign up / Sign in buttons (2026-12-16); no illustration",
-      "sourceLines": 98
+      "sourceLines": 110
     }
   ]
 }
