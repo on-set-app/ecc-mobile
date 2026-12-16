@@ -2554,6 +2554,12 @@
       "verifiedProducer": "موثّق من ON-SET",
       "notVerified": "لسه مش موثّق"
     },
+    "project": {
+      "rolesTitle": "الأدوار ({{count}})",
+      "applyA11y": "قدّم على دور {{role}}",
+      "footnote": "التقديم مجاني. العنوان بالتفصيل بيظهر بس بعد ما تقبل الحجز.",
+      "openA11y": "شوف مشروع {{title}}"
+    },
     "apply": {
       "noteLabel": "رسالة، اختيارية",
       "noteHint": "المنتج هيشوفها مع صورة وشك.",

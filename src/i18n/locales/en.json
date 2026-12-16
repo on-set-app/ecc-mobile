@@ -2417,6 +2417,12 @@
       "verifiedProducer": "Verified by ON-SET",
       "notVerified": "Not verified yet"
     },
+    "project": {
+      "rolesTitle": "Roles ({{count}})",
+      "applyA11y": "Apply for {{role}}",
+      "footnote": "Free to apply. The street address is shared only after you accept a booking.",
+      "openA11y": "View the project {{title}}"
+    },
     "apply": {
       "noteLabel": "Note, optional",
       "noteHint": "The producer sees this with your headshot.",

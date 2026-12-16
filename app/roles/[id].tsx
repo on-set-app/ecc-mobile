@@ -1,6 +1,5 @@
-import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -19,9 +18,12 @@ import {
   Avatar,
   BottomBar,
   Button,
+  DisclosureChevron,
   HeaderTextButton,
   ListGroup,
   NativeHeader,
+  ProducerLine,
+  ProjectTypeTile,
   Stack,
   Tag,
   Text,
@@ -50,6 +52,7 @@ import { formatLookRange } from '@/src/lib/role-look';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { locationLabel } from '@/src/lib/location-labels';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
+import { ROLE_INTENT_APPLY } from '@/src/lib/project-page';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
@@ -79,6 +82,8 @@ import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
 // =============================================================================
 
 const NOTE_MAX = 500;
+/** Press feedback on the project link (a text row, not a filled card). */
+const PRESSED_OPACITY = 0.6;
 
 // Only a live application can be withdrawn — BOOKED is a commitment and
 // REJECTED/WITHDRAWN are already terminal.
@@ -101,10 +106,14 @@ function RoleDetailScreen() {
   // `applicationId` is passed by the talent's applications list so this
   // screen can double as the application detail (withdraw lives here — the
   // discovery payload carries the status but not the application's own id).
-  const { id, applicationId } = useLocalSearchParams<{
+  // `intent=apply` (round 4): the project page's Apply buttons open the role
+  // with the apply step started, once the role and the talent's profile are
+  // in (so the fit check can run first).
+  const { id, applicationId, intent } = useLocalSearchParams<{
     id: string;
     projectId?: string;
     applicationId?: string;
+    intent?: string;
   }>();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
@@ -126,6 +135,8 @@ function RoleDetailScreen() {
   // nullable — a profile that fails to load costs a warning, never the
   // Apply button.
   const [ownProfile, setOwnProfile] = useState<TalentPublicView | null>(null);
+  const [profileSettled, setProfileSettled] = useState(false);
+  const applyIntentHandledRef = useRef(false);
   const hasLoadedRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -147,7 +158,8 @@ function RoleDetailScreen() {
         .catch(() => setProducer(null));
       void getOwnTalentProfile()
         .then(setOwnProfile)
-        .catch(() => setOwnProfile(null));
+        .catch(() => setOwnProfile(null))
+        .finally(() => setProfileSettled(true));
     } catch (err) {
       if (!hasLoadedRef.current) {
         const message =
@@ -259,6 +271,21 @@ function RoleDetailScreen() {
       cancelLabel: t('common.cancel'),
     });
   };
+
+  // Started once per visit, and only for a role the talent can still apply to.
+  const applyIntentReady =
+    intent === ROLE_INTENT_APPLY &&
+    load.status === 'ready' &&
+    load.role.myApplicationStatus === null &&
+    !hasShootEnded(load.role.project.shootEnd) &&
+    profileSettled;
+  useEffect(() => {
+    if (!applyIntentReady || applyIntentHandledRef.current) return;
+    applyIntentHandledRef.current = true;
+    onApplyPressed();
+    // onApplyPressed is rebuilt every render; the ref makes this fire once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applyIntentReady]);
 
   const onSubmit = async () => {
     if (!id || submitting) return;
@@ -411,6 +438,9 @@ function RoleDetailScreen() {
     backgroundColor: theme.bg,
   } as const;
 
+  const openProject = () =>
+    router.push({ pathname: '/roles/project/[id]', params: { id: role.id } } as never);
+
   const openProducer = () =>
     router.push({
       pathname: '/profiles/producer/[id]',
@@ -442,36 +472,45 @@ function RoleDetailScreen() {
           gap: space[6],
         }}
       >
-        {project.coverUrl ? (
-          <Image
-            source={{ uri: project.coverUrl }}
-            style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md }}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          />
-        ) : null}
+        {/* Round 4: projects have no photo or video. The project leads as
+            its type tile and title, a link to the project page with every
+            role on it ("Project page B"). */}
+        <Pressable
+          onPress={openProject}
+          accessibilityRole="link"
+          accessibilityLabel={t('roles.project.openA11y', { title: project.title })}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space[3],
+            minHeight: MIN_TOUCH_TARGET,
+            opacity: pressed ? PRESSED_OPACITY : 1,
+          })}
+        >
+          <ProjectTypeTile type={project.type} size="md" />
+          <View style={{ flex: 1 }}>
+            <Text variant="subhead" weight="600" numberOfLines={2} uiDirection>
+              {project.title}
+            </Text>
+            <Text variant="footnote" tone="secondary">
+              {t(`projects.types.${project.type}`, { defaultValue: project.type })}
+            </Text>
+          </View>
+          <DisclosureChevron />
+        </Pressable>
 
-        {/* Title, then project · producer ✓, then the answer line. */}
+        {/* Title, then the producer ✓, then the answer line. */}
         <Stack gap={2}>
           <Text variant="title1" accessibilityRole="header" uiDirection>
             {role.title}
           </Text>
-          <Pressable
+          <ProducerLine
+            name={project.producer.companyName}
+            verified={project.producer.verified}
+            logoUrl={producer?.logoUrl ?? null}
+            size="md"
             onPress={openProducer}
-            accessibilityRole="link"
-            accessibilityLabel={t('profile.openProducerProfile', {
-              defaultValue: 'View {{company}}',
-              company: project.producer.companyName,
-            })}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], alignSelf: 'flex-start' }}
-          >
-            <Text variant="subhead" tone="secondary" style={{ flexShrink: 1 }}>
-              {`${isolate(project.title)} · ${isolate(project.producer.companyName)}`}
-            </Text>
-            {project.producer.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
-          </Pressable>
+          />
           <Text variant="callout" weight="600" tabular uiDirection>
             {answer}
           </Text>
