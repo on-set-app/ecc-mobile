@@ -1,4 +1,5 @@
 import { bellRowRoute, noticeRoute, pushTapRoute, RETIRED_CALENDAR_ROUTE } from './notice-route';
+import { INVITE_FRIENDS_ROUTE } from './referral-routes';
 import {
   VERIFY_IDENTITY_ROUTE,
   VERIFY_IDENTITY_START_ROUTE,
@@ -129,5 +130,33 @@ describe('bellRowRoute (notifications list row)', () => {
 
   it('a row without a route goes nowhere', () => {
     expect(bellRowRoute({ actionRoute: null })).toBeNull();
+  });
+});
+
+// Talent referral program (docs/referral/CONTRACT.md §6): the seat-earned
+// notice opens Invite friends, from a push tap and from a bell row.
+describe('REFERRAL_SEAT_EARNED', () => {
+  it('opens Invite friends, a screen that exists', () => {
+    expect(INVITE_FRIENDS_ROUTE).toBe('/invite-friends');
+    expect(existsSync(join(APP, 'invite-friends.tsx'))).toBe(true);
+  });
+
+  it('from a push tap that carries the route', () => {
+    expect(pushTapRoute({ actionRoute: INVITE_FRIENDS_ROUTE, seatsLeft: 4 })).toBe(INVITE_FRIENDS_ROUTE);
+  });
+
+  it('from a push tap or a bell row that only carries the type', () => {
+    expect(pushTapRoute({ type: 'REFERRAL_SEAT_EARNED', actionRoute: null })).toBe(INVITE_FRIENDS_ROUTE);
+    expect(bellRowRoute({ type: 'REFERRAL_SEAT_EARNED', actionRoute: null })).toBe(INVITE_FRIENDS_ROUTE);
+  });
+
+  it('whatever route the server named for it', () => {
+    expect(bellRowRoute({ type: 'REFERRAL_SEAT_EARNED', actionRoute: '/me/referrals' })).toBe(
+      INVITE_FRIENDS_ROUTE,
+    );
+  });
+
+  it('leaves other types to their route', () => {
+    expect(bellRowRoute({ type: 'BOOKING_ISSUED', actionRoute: '/bookings/b1' })).toBe('/bookings/b1');
   });
 });
