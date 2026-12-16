@@ -9,6 +9,7 @@ import type {
   UpdateTalentPrivacyInput,
   UpdateTalentProfileInput,
 } from '../shared/dto/talent';
+import type { BlockProducerInput } from '../shared/dto/block';
 import type { TalentPrompt } from '../shared/enums';
 import { noteOwnTalentProfile } from '../store/talent-types';
 import { apiRequest } from './api';
@@ -92,9 +93,13 @@ export function searchTalent(
 /**
  * Block a producer: they stop seeing this talent in search and cannot
  * invite them. `producerId` is the producer PROFILE id. Idempotent.
+ * Round 4 set 3 (SET3-CONTRACT §4.1): the body carries an optional reason,
+ * note and "also report"; a set-3 server answers with the cascade counts,
+ * an older one with no body. Read the answer with `readBlockResponse`
+ * (src/lib/producer-block.ts), so it is returned unread here.
  */
-export function blockProducer(producerId: string): Promise<void> {
-  return apiRequest<void>('/talents/me/block', { method: 'POST', body: { producerId } });
+export function blockProducer(input: BlockProducerInput): Promise<unknown> {
+  return apiRequest<unknown>('/talents/me/block', { method: 'POST', body: input });
 }
 
 /** Undo a block. Idempotent — unblocking someone not blocked is a no-op. */

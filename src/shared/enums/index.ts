@@ -505,6 +505,11 @@ export const NotificationTypeValues = [
   // Talent referral program: an invitee got verified and the inviter earned
   // a seat (data { seatsLeft }). Opens Invite friends.
   'REFERRAL_SEAT_EARNED',
+  // Round 4 set 3 (SET3-CONTRACT §4.4): to a producer, once per project where
+  // a talent's block changed something. Neutral: it never says "blocked" or
+  // why. subjectType 'project', actionRoute /projects/<id>, STANDARD; the
+  // server renders the title and body.
+  'TALENT_UNAVAILABLE',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -542,6 +547,7 @@ export const NotificationTypes = {
   ProducerVerificationExpiring: 'PRODUCER_VERIFICATION_EXPIRING',
   ProducerVerificationExpired: 'PRODUCER_VERIFICATION_EXPIRED',
   ReferralSeatEarned: 'REFERRAL_SEAT_EARNED',
+  TalentUnavailable: 'TALENT_UNAVAILABLE',
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority. Mirror backend shared/enums ----
