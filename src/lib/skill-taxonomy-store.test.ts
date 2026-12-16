@@ -259,6 +259,114 @@ describe('skill taxonomy store — a newer server', () => {
   });
 });
 
+describe('skill taxonomy store — set-3 skills (12 groups, four scales)', () => {
+  const fetchOnce = (payload: unknown) =>
+    jest.fn<Promise<SkillTaxonomyFetchResult>, [string | null]>(async () => ok(payload, '"skills-r20"'));
+
+  /** A set-3 payload: 12 groups, BACKGROUND/LICENCE sections, labels as data. */
+  function set3(): Record<string, unknown> {
+    const groups = Array.from({ length: 12 }, (_, i) => ({
+      id: `g${i}`,
+      slug: `group-${i}`,
+      icon: i === 11 ? 'figure.skateboarding' : 'star', // the last icon is unknown here
+      name: { ar: `مجموعة ${i}`, en: `Group ${i}` },
+      audience: i === 1 ? 'ADULTS' : 'ALL',
+      archived: false,
+      sections: [
+        {
+          id: `s${i}`,
+          title: null,
+          levels: i === 0 ? 'LICENCE' : i === 1 ? 'BACKGROUND' : null,
+          skills: [
+            {
+              id: `k${i}`,
+              value: i === 0 ? 'سيارة مانيوال' : i === 1 ? 'نجارة' : `مهارة ${i}`,
+              label: { ar: `مهارة ${i}`, en: `Skill ${i}` },
+              warn: false,
+              hideForKids: false,
+              archived: i === 2,
+            },
+          ],
+        },
+      ],
+    }));
+    return {
+      revision: 20,
+      groups,
+      levelScales: [
+        { key: 'LANG', levels: [{ value: 'مبتدئ', label: { ar: 'مبتدئ', en: 'Beginner' } }] },
+        { key: 'LICENCE', levels: [{ value: 'بتعلم', label: { ar: 'بتعلم', en: 'Learning' } }] },
+        { key: 'BELT', levels: [{ value: 'أسود', label: { ar: 'أسود', en: 'Black' } }] },
+        { key: 'PRO', levels: 'oops' },
+      ],
+    };
+  }
+
+  it('reads 12 groups, the new scales and the server level labels', async () => {
+    const { store, onError } = setup({ fetch: fetchOnce(set3()) });
+    await store.refresh();
+    const { taxonomy, index, levels } = store.getSnapshot();
+    expect(onError).not.toHaveBeenCalled();
+    expect(taxonomy.groups).toHaveLength(12);
+    expect(index.get('سيارة مانيوال')?.levels).toBe('LICENCE');
+    expect(index.get('نجارة')?.levels).toBe('BACKGROUND');
+    expect(index.get('مهارة 2')?.archived).toBe(true);
+    // An unknown icon is kept (the header leaves its slot empty).
+    expect(taxonomy.groups[11].icon).toBe('figure.skateboarding');
+    // Unknown scale and malformed entries are dropped from levelScales.
+    expect(taxonomy.levelScales?.map((scale) => scale.key)).toEqual(['LANG', 'LICENCE']);
+    expect(levels.LICENCE).toEqual([{ value: 'بتعلم', label: { ar: 'بتعلم', en: 'Learning' } }]);
+    // PRO and BACKGROUND were not usable: bundled ladders.
+    expect(levels.PRO.map((level) => level.value)).toEqual(['هوبي', 'متقدم', 'احترافي']);
+    expect(levels.BACKGROUND.map((level) => level.label.en)).toEqual([
+      'Familiar',
+      'Worked in it',
+      'Qualified',
+    ]);
+  });
+
+  it('ignores a malformed levelScales list instead of the whole payload', async () => {
+    const payload = { ...set3(), levelScales: 'nope' };
+    const { store, onError } = setup({ fetch: fetchOnce(payload) });
+    await store.refresh();
+    expect(onError).not.toHaveBeenCalled();
+    expect(store.getSnapshot().taxonomy.revision).toBe(20);
+    expect(store.getSnapshot().taxonomy.levelScales).toBeUndefined();
+    expect(store.getSnapshot().levels.LICENCE.map((level) => level.label.en)).toEqual([
+      'Learner',
+      'Licensed',
+      'Professional',
+    ]);
+  });
+
+  it('works with an old server that sends no levelScales (bundled labels)', async () => {
+    const old = JSON.parse(JSON.stringify(REVISION_7));
+    delete old.levelScales;
+    const { store, onError } = setup({ fetch: fetchOnce(old) });
+    await store.refresh();
+    expect(onError).not.toHaveBeenCalled();
+    expect(store.getSnapshot().taxonomy.levelScales).toBeUndefined();
+    expect(store.getSnapshot().levels.LANG.map((level) => level.label.en)).toEqual([
+      'Beginner',
+      'Intermediate',
+      'Fluent',
+    ]);
+  });
+
+  it('persists the set-3 copy and reads it back on the next start', async () => {
+    const first = setup({ fetch: fetchOnce(set3()) });
+    await first.store.refresh();
+    const persisted = first.data.get(SKILL_TAXONOMY_STORAGE_KEY)!;
+    const second = setup({
+      persisted,
+      fetch: jest.fn<Promise<SkillTaxonomyFetchResult>, [string | null]>(async () => NOT_MODIFIED),
+    });
+    await second.store.hydrate();
+    expect(second.store.getSnapshot().taxonomy.revision).toBe(20);
+    expect(second.store.getSnapshot().levels.LICENCE[0].label.en).toBe('Learning');
+  });
+});
+
 describe('skill taxonomy store — never goes backwards', () => {
   it('ignores and does not persist a copy older than the one held', async () => {
     const older = { ...REVISION_7, revision: 6 };

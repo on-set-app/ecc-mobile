@@ -174,3 +174,66 @@ describe('keepSeenInOrder', () => {
     expect(keepSeenInOrder(['a'], [])).toEqual(['a']);
   });
 });
+
+describe('set-3 taxonomy (round 4 set 3, B2)', () => {
+  /** Voice acting back (un-archived values), a merged value archived, driving on LICENCE. */
+  const set3: SkillTaxonomyView = {
+    revision: 20,
+    groups: [
+      {
+        id: 'g_voice',
+        slug: 'voice',
+        icon: 'mic',
+        name: { ar: 'التمثيل الصوتي', en: 'Voice acting' },
+        audience: 'ALL',
+        archived: false,
+        sections: [
+          {
+            id: 's_voice',
+            title: null,
+            levels: 'PRO',
+            skills: [
+              { id: 'k1', value: 'تعليق صوتي', label: { ar: 'فويس أوفر', en: 'Voice-over' }, warn: false, hideForKids: false, archived: false },
+              { id: 'k2', value: 'دبلجة', label: { ar: 'دبلجة', en: 'Dubbing' }, warn: false, hideForKids: false, archived: false },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'g_drive',
+        slug: 'drive',
+        icon: 'car',
+        name: { ar: 'السواقة', en: 'Driving' },
+        audience: 'ALL',
+        archived: false,
+        sections: [
+          {
+            id: 's_drive',
+            title: null,
+            levels: 'LICENCE',
+            skills: [
+              { id: 'k3', value: 'سيارة مانيوال', label: { ar: 'عربية مانيوال', en: 'Manual car' }, warn: false, hideForKids: false, archived: false },
+              { id: 'k4', value: 'سيارة قديمة', label: { ar: 'عربية قديمة', en: 'Old car' }, warn: false, hideForKids: false, archived: true },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const groups = pickableGroups(set3, SKILL_AUDIENCES.ADULT);
+
+  it('finds a relabelled skill by its old stored value and by its new label', () => {
+    expect(values(searchSkills('تعليق صوتي', groups))).toEqual(['تعليق صوتي']);
+    expect(values(searchSkills('فويس', groups))).toEqual(['تعليق صوتي']);
+  });
+
+  it('offers un-archived voice skills again and carries the new scale', () => {
+    expect(offeredSkillValues(groups).has('دبلجة')).toBe(true);
+    expect(searchSkills('manual', groups)[0].levels).toBe('LICENCE');
+  });
+
+  it('never offers an archived (merged away) skill, but keeps a stored pick of it listed', () => {
+    expect(values(searchSkills('old car', groups))).toEqual([]);
+    expect(unlistedSkills(['سيارة قديمة', 'دبلجة'], groups)).toEqual(['سيارة قديمة']);
+  });
+});

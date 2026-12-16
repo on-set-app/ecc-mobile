@@ -13,6 +13,19 @@ describe('SkillsDetailedInput', () => {
     expect(parsed.success).toBe(true);
   });
 
+  it('accepts a null level (clears a stored level, SET3 §2.2)', () => {
+    const parsed = SkillsDetailedInput.safeParse([
+      { skill: 'سواقة عربية', level: null },
+      { skill: 'نجارة', level: 'مؤهل' },
+    ]);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.[0]).toEqual({ skill: 'سواقة عربية', level: null });
+  });
+
+  it('still rejects a blank level string', () => {
+    expect(SkillsDetailedInput.safeParse([{ skill: 'رقص', level: ' ' }]).success).toBe(false);
+  });
+
   it('rejects duplicate skills', () => {
     const parsed = SkillsDetailedInput.safeParse([{ skill: 'سباحة' }, { skill: 'سباحة' }]);
     expect(parsed.success).toBe(false);

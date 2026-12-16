@@ -45,9 +45,20 @@ import { SafeNameField } from './name';
 
 export const TALENT_SKILLS_DETAILED_MAX = 40;
 
+/**
+ * Round 4 set 3 (B2, SET3-CONTRACT §2.2): `level` is `.nullable().optional()`.
+ *   string  — the level's stored `value` on the section's scale
+ *   null    — clears a stored level
+ *   absent  — BACKGROUND/LICENCE sections: keeps the stored level (a set-2
+ *             build drops levels on scales it does not know); LANG/PRO: no
+ *             level, as before
+ * Mobile sends null only for a BACKGROUND/LICENCE pick with no level
+ * (skillPicksForSave), so an old server — which has no such sections and
+ * rejects null — never receives one.
+ */
 export const SkillPick = z.object({
   skill: z.string().trim().min(1),
-  level: z.string().trim().min(1).optional(),
+  level: z.string().trim().min(1).nullable().optional(),
 });
 export type SkillPick = z.infer<typeof SkillPick>;
 

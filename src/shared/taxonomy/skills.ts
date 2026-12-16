@@ -31,12 +31,22 @@ import type { Dialect, LegacyTalentCategory } from '../enums/index';
 //   kidOnly — shown ONLY for kid-talent accounts (school group)
 // =============================================================================
 
-export type SkillLevelScale = 'LANG' | 'PRO';
+/**
+ * Round 4 set 3 (B2, SET3-CONTRACT §2.2): BACKGROUND (professional
+ * background) and LICENCE (driving) join LANG and PRO.
+ */
+export type SkillLevelScale = 'LANG' | 'PRO' | 'BACKGROUND' | 'LICENCE';
 
 /**
  * Level ladders. Index order is the canonical proficiency order
  * (lowest → highest); the STORED value for a chosen level is the Arabic
  * string at that index.
+ *
+ * Round 4 set 3: the live labels travel in the taxonomy's `levelScales`
+ * (src/lib/skill-levels.ts reads them). These ladders are the bundled
+ * fallback for a server that does not send them. The BACKGROUND and LICENCE
+ * Arabic values are the ones the backend's import sets ("Agreed changes",
+ * no diacritics) — permanent, like LANG/PRO.
  */
 export const SKILL_LEVELS: Record<
   SkillLevelScale,
@@ -49,6 +59,14 @@ export const SKILL_LEVELS: Record<
   PRO: {
     ar: ['هوبي', 'متقدم', 'احترافي'],
     en: ['Hobby', 'Advanced', 'Professional'],
+  },
+  BACKGROUND: {
+    ar: ['على دراية', 'اشتغلت فيه', 'مؤهل'],
+    en: ['Familiar', 'Worked in it', 'Qualified'],
+  },
+  LICENCE: {
+    ar: ['بتعلم', 'معايا رخصة', 'محترف'],
+    en: ['Learner', 'Licensed', 'Professional'],
   },
 };
 
