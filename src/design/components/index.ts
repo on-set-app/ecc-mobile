@@ -40,6 +40,7 @@ export { RatingStars } from './RatingStars';
 export { ScreenShell } from './ScreenShell';
 export { SheetHeader } from './SheetHeader';
 export { SearchField, type SearchFieldProps } from './SearchField';
+export { SendButton } from './SendButton';
 export { Segment } from './Segment';
 export {
   SkillProficiencyChip,

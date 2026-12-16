@@ -177,6 +177,7 @@ export function TapeRequestSheet({
       title={t('tape.sheetTitle')}
       onCancel={onClose}
       scrimLabel={t('tape.closeA11y')}
+      busy={busy}
       verb={{
         label: t('tape.sendVerb'),
         onPress: () => void handleSubmit(),
