@@ -5,7 +5,7 @@
 
 /**
  * The talent's Invite friends screen. The REFERRAL_SEAT_EARNED notification
- * opens it; the backend is asked to send this as its `actionRoute`.
+ * opens it; the backend sends this as its `actionRoute` (contract §6).
  */
 export const INVITE_FRIENDS_ROUTE = '/invite-friends';
 

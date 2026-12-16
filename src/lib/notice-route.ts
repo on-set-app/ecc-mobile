@@ -53,8 +53,9 @@ function statusRouteFor(route: string): string | null {
  * Notices whose screen this build knows by their type, whatever route the
  * server named: REFERRAL_SEAT_EARNED (referral contract §6) opens Invite
  * friends, from a bell row (which has the type) and from a push that carries
- * it. The backend is asked to send INVITE_FRIENDS_ROUTE as its actionRoute,
- * which a push without the type follows like any other route.
+ * it. The backend also sends `actionRoute: '/invite-friends'`
+ * (INVITE_FRIENDS_ROUTE) on the stored row and in the push data, which a
+ * push without the type follows like any other route.
  */
 const TYPE_ROUTES: Readonly<Record<string, string>> = {
   [NotificationTypes.ReferralSeatEarned]: INVITE_FRIENDS_ROUTE,
