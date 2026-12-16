@@ -76,7 +76,8 @@ export default function Index() {
  * them to the sign-in entry, else their home. Lazy state (not a ref read during
  * render) keeps the one-shot consume stable across re-renders.
  *
- * ON-SET Phase 8: a talent's home is Home, a producer's is Me.
+ * A talent's home is Home (Today), a producer's is Projects: the first tab
+ * of each role's bar (homeHrefForRole).
  */
 function PostGateRedirect({ homeHref }: { homeHref: string }) {
   // Peek during render (pure, StrictMode-safe), consume after commit.

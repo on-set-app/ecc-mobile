@@ -1,6 +1,7 @@
 import { Roles, type UserRole } from '../shared/enums';
 
 import { SIGNED_OUT_ENTRY_ROUTE } from './auth-routes';
+import { PRODUCER_PROJECTS_ROUTE } from './producer-onboarding-flow';
 
 // =============================================================================
 // Route access — the decision half of the deep-link guard (Q2.5, T-11, V-08).
@@ -38,7 +39,7 @@ export interface RouteAccessInput {
   /**
    * Where to send a signed-in user who is on the wrong role's screen. Defaults
    * to that user's own home. Screens override it when they have a closer
-   * equivalent than Me or Home.
+   * equivalent than that.
    */
   wrongRoleHref?: string | null;
 }
@@ -56,12 +57,28 @@ export const SIGNED_IN_GATE_HREF = '/';
 /** Account-type picker, for a session whose role was never confirmed. */
 export const ROLE_PICKER_HREF = '/role';
 
+/** The talent's home: Today, the first tab of the talent bar. */
+export const TALENT_HOME_HREF = '/(tabs)/hub';
+
+/** The producer's home: Projects, the first tab of the producer bar. */
+export const PRODUCER_HOME_HREF = PRODUCER_PROJECTS_ROUTE;
+
+/**
+ * The Account / Profile tab: the one tab both roles have. It is where a
+ * session with neither role lands (no such account can sign in to the app
+ * today), because the two homes above are role-guarded and would bounce it.
+ */
+export const ACCOUNT_TAB_HREF = '/(tabs)/me';
+
 /** Where `app/index.tsx` drops each role once every gate is satisfied. */
 export function homeHrefForRole(role: UserRole | null | undefined): string {
-  // Home is a talent-only route; the producer's landing tab is Me. Keeping
-  // this in one place means a guard redirect and the post-login redirect can
-  // never disagree about where a role lives.
-  return role === Roles.TALENT ? '/(tabs)/hub' : '/(tabs)/me';
+  // Each role lands on the first tab of its own bar. Keeping this in one
+  // place means a guard redirect and the post-login redirect can never
+  // disagree about where a role lives. (Producers landed on Me until
+  // 2026-12-16, a leftover from when Me was their only surface.)
+  if (role === Roles.TALENT) return TALENT_HOME_HREF;
+  if (role === Roles.PRODUCER) return PRODUCER_HOME_HREF;
+  return ACCOUNT_TAB_HREF;
 }
 
 export function resolveRouteAccess(input: RouteAccessInput): RouteAccess {

@@ -191,7 +191,7 @@ function ProducerApplicationDetailScreen() {
   const needsProfile = needsGallery || roleHasLook;
 
   // Back from a deep link (push, shared link) has no history. The talent
-  // Applications tab is not a producer's, and landed them on Me; go to the
+  // Applications tab is not a producer's (its guard sends them home); go to the
   // applicant's project list when known, else the producer's projects.
   const queueProjectIdForBack = getApplicantQueue()?.projectId ?? null;
   const backProjectId = context?.project.id ?? queueProjectIdForBack;
