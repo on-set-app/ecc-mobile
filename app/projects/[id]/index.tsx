@@ -11,6 +11,7 @@ import {
   ListRow,
   NativeHeader,
   ProjectStatusBadge,
+  ProjectTypeTile,
   Stack,
   Text,
   useConfirmSheet,
@@ -54,7 +55,6 @@ import { LinkGlyph } from '@/src/screens/client-links/glyphs';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { funnelSentence } from '@/src/screens/projects/funnel';
-import { ProjectCover, useProjectCover } from '@/src/screens/projects/ProjectCover';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import type { ClientLinkView } from '@/src/shared/dto/client-link';
 import type { ProjectStats, ProjectView, RoleStats, RoleView } from '@/src/shared/dto/project';
@@ -66,16 +66,17 @@ import type { ProjectStats, ProjectView, RoleStats, RoleView } from '@/src/share
 // The native bar carries the title and a "…" menu: edit details, edit dates
 // and address, wrap up (moved here from every card on the Projects tab), or
 // delete a never-published draft. The content leads with the answer:
-//   1. Cover            — the media only; Add / Replace / Remove are in "…"
-//   2. Status + facts   — one status tag, one facts line, one status sentence
-//   3. Needs changes    — the only box, because the producer acts on it
-//   4. Reopen           — only when the deadline sweep closed roles
-//   5. Draft steps      — an inset list with the next step as the footer action
-//   6. Roles            — ONE list: "All applicants", then each role with its
+//   1. Type + status    — the project-type tile (no cover photo: projects are
+//                         text-first), one status tag, one facts line, one
+//                         status sentence
+//   2. Needs changes    — the only box, because the producer acts on it
+//   3. Reopen           — only when the deadline sweep closed roles
+//   4. Draft steps      — an inset list with the next step as the footer action
+//   5. Roles            — ONE list: "All applicants", then each role with its
 //                         brief and its funnel sentence; "Add role" last
-//   7. Details          — deadline and the private address
-//   8. Client links     — live or closed projects: share a shortlist (R-18)
-//   9. Description      — reading text, last
+//   6. Details          — deadline and the private address
+//   7. Client links     — live or closed projects: share a shortlist (R-18)
+//   8. Description      — reading text, last
 // =============================================================================
 
 type Load =
@@ -104,10 +105,6 @@ function ProjectDetailScreen() {
   const hasLoadedRef = useRef(false);
   const confirmSheet = useConfirmSheet();
   const toast = useToast();
-  // Called before the loading early-return (hooks run unconditionally).
-  const cover = useProjectCover(load.status === 'ready' ? load.project : null, (updated) =>
-    setLoad({ status: 'ready', project: updated }),
-  );
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -342,7 +339,7 @@ function ProjectDetailScreen() {
   // on tap, not during render.
   const editable =
     project.status === 'PUBLISHED' || isDraft || project.status === 'REJECTED';
-  const hasMenu = editable || cover.editable || isClosable(project) || deletable;
+  const hasMenu = editable || isClosable(project) || deletable;
   const openMenu = () => {
     const actions: ConfirmSheetAction[] = [];
     if (editable) {
@@ -364,20 +361,6 @@ function ProjectDetailScreen() {
         variant: 'secondary',
         onPress: () => go('/projects/[id]/roles'),
       });
-    }
-    if (cover.editable) {
-      actions.push({
-        label: cover.shown ? t('projects.overview.replaceCover') : t('projects.overview.addCover'),
-        variant: 'secondary',
-        onPress: cover.pick,
-      });
-      if (cover.shown) {
-        actions.push({
-          label: t('projects.overview.removeCover'),
-          variant: 'destructive',
-          onPress: cover.remove,
-        });
-      }
     }
     if (isClosable(project)) {
       actions.push({
@@ -406,7 +389,7 @@ function ProjectDetailScreen() {
                 <BarGlyphButton
                   accessibilityLabel={t('projects.overview.moreA11y')}
                   onPress={openMenu}
-                  disabled={busy || cover.busy}
+                  disabled={busy}
                 >
                   <MoreIcon size={22} color={theme.text.primary} />
                 </BarGlyphButton>
@@ -423,20 +406,24 @@ function ProjectDetailScreen() {
           gap: space[6],
         }}
       >
-        {/* ON-SET Phase 9 — the cover, as media. Its actions are in "…". */}
-        <ProjectCover cover={cover} />
-
-        <Stack gap={2}>
-          <View style={{ alignSelf: 'flex-start' }}>
-            <ProjectStatusBadge status={project.status} size="md" />
-          </View>
-          <Text variant="callout">{facts}</Text>
-          {statusLine ? (
-            <Text variant="subhead" tone="secondary">
-              {statusLine}
-            </Text>
-          ) : null}
-        </Stack>
+        {/* Text-first (round 4): the project-type tile stands where the
+            cover photo was, as on the talent's project page. A saved cover
+            is kept on the server, just not shown or changed here. The tile
+            is decorative: the facts line beside it names the type. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
+          <ProjectTypeTile type={project.type} size="xl" />
+          <Stack gap={2} style={{ flex: 1 }}>
+            <View style={{ alignSelf: 'flex-start' }}>
+              <ProjectStatusBadge status={project.status} size="md" />
+            </View>
+            <Text variant="callout">{facts}</Text>
+            {statusLine ? (
+              <Text variant="subhead" tone="secondary">
+                {statusLine}
+              </Text>
+            ) : null}
+          </Stack>
+        </View>
 
         {/* Needs changes — the moderator's reason and the way back in. The
             only box on the screen, because the producer acts on it. */}

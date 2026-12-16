@@ -375,12 +375,12 @@
       "step": "4 of 4 (Review)",
       "kind": "slate-open",
       "motif": "An open clapperboard: ready to roll",
-      "placement": "After <WizardSteps>, in the cover's hero slot: the slate shows only while the project has no cover, and a chosen cover replaces it at once.",
+      "placement": "After <WizardSteps>, in the hero slot. Always shown: projects are text-first and carry no cover photo (round 4).",
       "align": "start",
       "treatment": "include",
       "status": "placed",
-      "notes": "Decision 3 adds the optional cover on this step; once a cover is chosen, show the cover instead.",
-      "placementNote": "No title on this step: the slate stands in for the cover hero and keeps the page's own gap, like the cover would."
+      "notes": "Decision 3 once added an optional cover on this step; round 4 removed the cover upload, so the slate always holds the hero slot.",
+      "placementNote": "No title on this step: the slate holds the hero slot and keeps the page's own gap."
     },
     {
       "route": "/projects/[id]/submitted",
