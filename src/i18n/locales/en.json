@@ -2124,8 +2124,6 @@
   "discover": {
     "title": "Talent",
     "orderNote": "Recently active first",
-    "ratedBy": "rated {{value}} by {{count}}",
-    "headshotA11y": "Headshot of {{name}}",
     "card": {
       "reel": "Reel",
       "reelWithDurationA11y": "Reel, {{duration}}"
