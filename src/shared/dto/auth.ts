@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { UserRoleValues } from '../enums';
 import { SafeNameField } from './name';
+import { REFERRAL_CODE_INPUT_MAX_LENGTH, REFERRAL_DEVICE_ID_MAX_LENGTH } from './referral';
 import { EgyptPhone, toAsciiDigits } from './phone';
 
 // =============================================================================
@@ -121,6 +122,10 @@ export const SetRoleInput = z
   .object({
     role: z.enum(SelectableRoleValues),
     accountType: z.enum(ConfirmableAccountTypeValues).optional(),
+    // Talent referral program (docs/referral/CONTRACT.md §4). Read for TALENT
+    // only; normalised server-side. Producers never send them.
+    referralCode: z.string().max(REFERRAL_CODE_INPUT_MAX_LENGTH).optional(),
+    deviceId: z.string().max(REFERRAL_DEVICE_ID_MAX_LENGTH).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.accountType === undefined) return;

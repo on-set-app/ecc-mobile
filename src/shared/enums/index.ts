@@ -463,6 +463,9 @@ export const NotificationTypeValues = [
   // granted. Sent 30 and 7 days before, and on the day. Open /verify-producer.
   'PRODUCER_VERIFICATION_EXPIRING',
   'PRODUCER_VERIFICATION_EXPIRED',
+  // Talent referral program: an invitee got verified and the inviter earned
+  // a seat (data { seatsLeft }). Opens Invite friends.
+  'REFERRAL_SEAT_EARNED',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -499,6 +502,7 @@ export const NotificationTypes = {
   ClientPicksReceived: 'CLIENT_PICKS_RECEIVED',
   ProducerVerificationExpiring: 'PRODUCER_VERIFICATION_EXPIRING',
   ProducerVerificationExpired: 'PRODUCER_VERIFICATION_EXPIRED',
+  ReferralSeatEarned: 'REFERRAL_SEAT_EARNED',
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority. Mirror backend shared/enums ----
