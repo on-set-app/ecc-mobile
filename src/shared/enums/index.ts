@@ -178,6 +178,41 @@ export function producerEntityTypeForGroup(group: ProducerCompanyType): Producer
     : ProducerEntityTypes.COMPANY;
 }
 
+// Round 4 set 3 (contract §3.6/§5.2): the producer's account group, a fixed
+// code list because it decides `entityType`; the admin-managed account types
+// sit under it (src/shared/taxonomy/producer-account-types.ts). The group
+// replaces `companyType`, which the server still emits for set-2 builds.
+export const ProducerAccountGroupValues = [
+  'AGENCY',
+  'PRODUCTION_COMPANY',
+  'INDEPENDENT',
+  'BRAND',
+] as const;
+export type ProducerAccountGroup = (typeof ProducerAccountGroupValues)[number];
+export const ProducerAccountGroups = {
+  AGENCY: 'AGENCY',
+  PRODUCTION_COMPANY: 'PRODUCTION_COMPANY',
+  INDEPENDENT: 'INDEPENDENT',
+  BRAND: 'BRAND',
+} as const satisfies Record<string, ProducerAccountGroup>;
+
+/** §5.2: the one rule — the group decides `companyType` and `entityType`. */
+export const PRODUCER_GROUP_COMPANY_TYPE: Readonly<Record<ProducerAccountGroup, ProducerCompanyType>> = {
+  PRODUCTION_COMPANY: ProducerCompanyTypes.STUDIO,
+  AGENCY: ProducerCompanyTypes.AGENCY,
+  INDEPENDENT: ProducerCompanyTypes.FREELANCE,
+  BRAND: ProducerCompanyTypes.BRAND,
+};
+
+export function producerAccountGroupForCompanyType(companyType: ProducerCompanyType): ProducerAccountGroup {
+  const found = ProducerAccountGroupValues.find((g) => PRODUCER_GROUP_COMPANY_TYPE[g] === companyType);
+  return found ?? ProducerAccountGroups.PRODUCTION_COMPANY;
+}
+
+export function producerEntityTypeForAccountGroup(group: ProducerAccountGroup): ProducerEntityType {
+  return producerEntityTypeForGroup(PRODUCER_GROUP_COMPANY_TYPE[group]);
+}
+
 // Production round 3: AUDIO (dialect voice samples) is retired — the API
 // neither accepts nor emits it.
 export const MediaKindValues = ['IMAGE', 'VIDEO'] as const;
@@ -195,6 +230,8 @@ export const SocialPlatformValues = [
   'FACEBOOK',
   'X',
   'IMDB',
+  // Round 4 set 3 (contract §5.1): added with producer social links.
+  'LINKEDIN',
   'WEBSITE',
 ] as const;
 export type SocialPlatform = (typeof SocialPlatformValues)[number];

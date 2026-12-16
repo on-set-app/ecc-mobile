@@ -44,6 +44,10 @@ import { useWatchPushPermission } from '@/src/lib/use-push-permission';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
 import { hydrateSession, useSession } from '@/src/store/session';
+import {
+  hydrateProducerAccountTypes,
+  refreshProducerAccountTypes,
+} from '@/src/store/producer-account-types';
 import { hydrateSkillTaxonomy, refreshSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { hydrateLocale } from '@/src/i18n';
 import { forwardAnimationFor } from '@/src/i18n/direction';
@@ -110,6 +114,7 @@ function RootLayoutInner() {
       hydrateSession(),
       hydrateLocale(),
       hydrateSkillTaxonomy(),
+      hydrateProducerAccountTypes(),
       hydrateIntroSeen(),
     ]).finally(() =>
       setSessionReady(true),
@@ -117,6 +122,7 @@ function RootLayoutInner() {
     // The network check never holds the splash; it waits for the local read
     // itself and keeps the current copy on any failure.
     void refreshSkillTaxonomy();
+    void refreshProducerAccountTypes();
   }, []);
 
   // Sync the app language to the backend so server-rendered notifications

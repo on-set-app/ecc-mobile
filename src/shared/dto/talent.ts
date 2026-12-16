@@ -86,6 +86,7 @@ export const SOCIAL_PLATFORM_HOSTS: Readonly<Record<SocialPlatform, readonly str
   FACEBOOK: ['facebook.com', 'fb.com'],
   X: ['x.com', 'twitter.com'],
   IMDB: ['imdb.com'],
+  LINKEDIN: ['linkedin.com'],
   WEBSITE: [],
 };
 

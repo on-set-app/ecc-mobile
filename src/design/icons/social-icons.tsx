@@ -16,6 +16,7 @@ const FA6_BRAND_ICON_BY_PLATFORM: Readonly<Record<SocialPlatform, string>> = {
   FACEBOOK: 'facebook-f',
   X: 'x-twitter',
   IMDB: 'imdb',
+  LINKEDIN: 'linkedin',
   WEBSITE: 'globe',
 };
 
