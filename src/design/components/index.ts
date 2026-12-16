@@ -36,7 +36,13 @@ export {
 } from './KeyboardAvoider';
 export { NotificationBell } from './NotificationBell';
 export { OptionRow } from './OptionRow';
+export { ProducerLine, type ProducerLineProps } from './ProducerLine';
 export { ProgressBar } from './ProgressBar';
+export {
+  ProjectTypeGlyph,
+  ProjectTypeTile,
+  type ProjectTypeTileProps,
+} from './ProjectTypeTile';
 export { ProjectStatusBadge } from './ProjectStatusBadge';
 export { RatingInput } from './RatingInput';
 export { RatingStars } from './RatingStars';
