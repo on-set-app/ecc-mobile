@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -7,12 +8,17 @@ import { Avatar, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import {
+  LINE_SEPARATOR,
   placeLine,
   reelBadge,
+  showsPhoto,
   talentCardA11yLabel,
   typeLine,
+  typeParts,
+  type FailedPhoto,
   type ReelBadge,
   type TalentCardReel,
+  type TypeParts,
 } from '@/src/lib/talent-card';
 import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 import type { TalentSearchRow } from '@/src/shared/dto/talent';
@@ -64,6 +70,10 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
   const type = typeLine(input, t);
   const place = placeLine(input, t, lang);
   const badge = reelBadge(reel);
+  // A photo URL that fails (404, expired) falls back to the initials, the
+  // same as no photo. Tied to row id + URL, so a recycled cell retries.
+  const [failedPhoto, setFailedPhoto] = useState<FailedPhoto | null>(null);
+  const photoUrl = row.primaryPhotoUrl;
 
   return (
     <Pressable
@@ -83,14 +93,17 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
             justifyContent: 'center',
           }}
         >
-          {row.primaryPhotoUrl ? (
+          {showsPhoto(row.id, photoUrl, failedPhoto) ? (
             <Image
-              source={{ uri: row.primaryPhotoUrl }}
+              source={{ uri: photoUrl }}
               style={{ width: '100%', height: '100%' }}
               contentFit="cover"
               cachePolicy="memory-disk"
               recyclingKey={row.id}
               transition={PHOTO_FADE_MS}
+              onError={() => {
+                if (photoUrl) setFailedPhoto({ rowId: row.id, url: photoUrl });
+              }}
             />
           ) : (
             <Avatar name={row.displayName} size={PLACEHOLDER_AVATAR_SIZE} />
@@ -116,11 +129,15 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
             </Text>
             {row.verified ? <VerifiedCheck size={VERIFIED_SIZE} /> : null}
           </View>
-          {type ? (
-            <Text variant="footnote" tone="secondary" numberOfLines={singleColumn ? undefined : 1}>
-              {type}
-            </Text>
-          ) : null}
+          {singleColumn ? (
+            type ? (
+              <Text variant="footnote" tone="secondary">
+                {type}
+              </Text>
+            ) : null
+          ) : (
+            <GridTypeLine parts={typeParts(input, t)} />
+          )}
           {place ? (
             <Text variant="footnote" tone="tertiary" numberOfLines={1}>
               {place}
@@ -129,6 +146,36 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
         </View>
       </Surface>
     </Pressable>
+  );
+}
+
+/**
+ * "Content Creator / UGC · 25–34" on one line in the grid: the type takes
+ * the ellipsis, the age never does. Three runs in a row rather than one
+ * string, so the row's own direction orders them (type at the start in both
+ * languages) and no bidi run can move the separator.
+ */
+function GridTypeLine({ parts }: { parts: TypeParts }) {
+  const { category, age } = parts;
+  if (!category && !age) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[1] }}>
+      {category ? (
+        <Text variant="footnote" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {category}
+        </Text>
+      ) : null}
+      {category && age ? (
+        <Text variant="footnote" tone="secondary" style={{ flexShrink: 0 }}>
+          {LINE_SEPARATOR.trim()}
+        </Text>
+      ) : null}
+      {age ? (
+        <Text variant="footnote" tone="secondary" numberOfLines={1} style={{ flexShrink: 0 }}>
+          {age}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 

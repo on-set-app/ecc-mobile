@@ -330,6 +330,11 @@ export default function DiscoverScreen() {
       <FlatList
         // numColumns cannot change on a mounted list; the key remounts it
         // when the text size moves the grid between one and two columns.
+        // Tradeoff: the remount drops the scroll position (back to the top)
+        // and re-renders the loaded cards, but the data, cursor and filters
+        // live in this screen's state and stay. It happens only when the
+        // person crosses the accessibility text-size threshold, which is
+        // rare, so that beats keeping two lists mounted or a manual grid.
         key={`talent-grid-${columns}`}
         data={load.items}
         keyExtractor={(item) => item.id}

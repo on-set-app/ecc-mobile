@@ -8,12 +8,14 @@ import {
   cardCategory,
   placeLine,
   reelBadge,
+  showsPhoto,
   talentCardA11yLabel,
   talentGridCardWidth,
   talentGridColumns,
   TALENT_GRID_COLUMNS,
   TALENT_GRID_SINGLE_COLUMN_FONT_SCALE,
   typeLine,
+  typeParts,
 } from './talent-card';
 
 const LTR = '⁦';
@@ -150,6 +152,50 @@ describe('typeLine', () => {
   it('drops a missing part, and is null with neither', () => {
     expect(plain(typeLine({ row: { ...ROW, ageBucket: null }, reel: null }, tEn))).toBe('Actor');
     expect(typeLine({ row: { ...ROW, categories: [], ageBucket: null }, reel: null }, tEn)).toBeNull();
+  });
+});
+
+describe('typeParts', () => {
+  it('keeps the category and the age apart so the age can stay whole', () => {
+    const row = { ...ROW, categories: ['CONTENT_CREATOR' as const] };
+    const en = typeParts({ row, reel: null }, tEn);
+    expect(en.category).toBe('Content Creator / UGC');
+    expect(plain(en.age)).toBe('25–34');
+    const ar = typeParts({ row, reel: null }, tAr);
+    expect(ar.category).toBe('صانع محتوى / UGC');
+    expect(plain(ar.age)).toBe('25–34');
+  });
+
+  it('is null on each side that is missing', () => {
+    expect(typeParts({ row: { ...ROW, categories: [], ageBucket: null }, reel: null }, tEn)).toEqual(
+      { category: null, age: null },
+    );
+  });
+});
+
+describe('showsPhoto', () => {
+  const URL_A = 'https://cdn.example.com/a.webp';
+  const URL_B = 'https://cdn.example.com/b.webp';
+
+  it('draws a photo that has not failed', () => {
+    expect(showsPhoto('t1', URL_A, null)).toBe(true);
+  });
+
+  it('falls back to the avatar once that photo fails', () => {
+    expect(showsPhoto('t1', URL_A, { rowId: 't1', url: URL_A })).toBe(false);
+  });
+
+  it('tries again when the recycled cell shows another talent', () => {
+    expect(showsPhoto('t2', URL_B, { rowId: 't1', url: URL_A })).toBe(true);
+    expect(showsPhoto('t2', URL_A, { rowId: 't1', url: URL_A })).toBe(true);
+  });
+
+  it('tries again when the same talent has a new photo', () => {
+    expect(showsPhoto('t1', URL_B, { rowId: 't1', url: URL_A })).toBe(true);
+  });
+
+  it('has nothing to draw without a URL', () => {
+    expect(showsPhoto('t1', null, null)).toBe(false);
   });
 });
 

@@ -105,14 +105,51 @@ export interface TalentCardInput {
   readonly filterCategory?: TalentCategory;
 }
 
+/** The type line's two halves, so the grid can cut the type, never the age. */
+export interface TypeParts {
+  readonly category: string | null;
+  readonly age: string | null;
+}
+
+/** Separator between the parts of a card line. */
+export const LINE_SEPARATOR = ' · ';
+
+export function typeParts(input: TalentCardInput, t: TFunction): TypeParts {
+  const category = cardCategory(input.row.categories, input.filterCategory);
+  return {
+    category: category
+      ? t(`projects.role.categoryOptions.${category}`, { defaultValue: category })
+      : null,
+    age: ageBucketText(input.row.ageBucket),
+  };
+}
+
 /** "Actor · 25–34" — type and age bucket; null when the row has neither. */
 export function typeLine(input: TalentCardInput, t: TFunction): string | null {
-  const category = cardCategory(input.row.categories, input.filterCategory);
-  const parts = [
-    category ? t(`projects.role.categoryOptions.${category}`, { defaultValue: category }) : null,
-    ageBucketText(input.row.ageBucket),
-  ].filter((part): part is string => Boolean(part));
-  return parts.length > 0 ? parts.join(' · ') : null;
+  const { category, age } = typeParts(input, t);
+  const parts = [category, age].filter((part): part is string => Boolean(part));
+  return parts.length > 0 ? parts.join(LINE_SEPARATOR) : null;
+}
+
+/** The photo that failed to load, and the talent it belonged to. */
+export interface FailedPhoto {
+  readonly rowId: string;
+  readonly url: string;
+}
+
+/**
+ * Whether the card draws the photo: a URL that has not failed to load for
+ * this talent. The grid recycles cells, so the failure is tied to the row id
+ * and URL: a cell reused for another talent (or a new photo) tries again
+ * without needing an effect to reset it.
+ */
+export function showsPhoto(
+  rowId: string,
+  url: string | null,
+  failed: FailedPhoto | null,
+): url is string {
+  if (!url) return false;
+  return !(failed && failed.rowId === rowId && failed.url === url);
 }
 
 /**
@@ -128,7 +165,7 @@ export function placeLine(input: TalentCardInput, t: TFunction, lang: Lang): str
       defaultValue: input.row.lastActiveBucket,
     }),
   ].filter((part): part is string => Boolean(part));
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts.length > 0 ? parts.join(LINE_SEPARATOR) : null;
 }
 
 /** Spoken reel part: "Reel, 0:48", or "Reel" when the length is unknown. */
