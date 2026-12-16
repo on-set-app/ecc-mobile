@@ -6,7 +6,7 @@ import {
   type AccessibilityActionEvent,
 } from 'react-native';
 
-import { Text } from '@/src/design/components';
+import { AnimatedIcon, Text, useSelectIconTrigger } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
@@ -59,6 +59,13 @@ export function PersonPickRow({
   const theme = useTheme();
   // Isolated so an Arabic name can't pull the number to the wrong side.
   const title = position !== null ? `${position}. ${isolate(name)}` : name;
+  // The circle springs once when a press (or VoiceOver activate) ticks the
+  // person (docs/design/motion-guideline.md).
+  const selectMotion = useSelectIconTrigger(checked);
+  const toggle = () => {
+    selectMotion.arm();
+    onToggle();
+  };
 
   const a11yActions = [
     { name: ACTION_ACTIVATE },
@@ -74,7 +81,7 @@ export function PersonPickRow({
         if (checked && canMoveDown) onMoveDown();
         break;
       case ACTION_ACTIVATE:
-        onToggle();
+        toggle();
         break;
     }
   };
@@ -82,7 +89,7 @@ export function PersonPickRow({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <Pressable
-        onPress={onToggle}
+        onPress={toggle}
         disabled={disabled}
         accessibilityRole="checkbox"
         accessibilityState={{ checked, disabled }}
@@ -101,7 +108,8 @@ export function PersonPickRow({
           backgroundColor: pressed ? theme.pressedFill : 'transparent',
         })}
       >
-        <View
+        <AnimatedIcon
+          trigger={selectMotion.trigger}
           style={{
             width: CHECK_SIZE,
             height: CHECK_SIZE,
@@ -114,7 +122,7 @@ export function PersonPickRow({
           }}
         >
           {checked ? <CheckGlyph size={12} color={theme.bg} /> : null}
-        </View>
+        </AnimatedIcon>
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="rowTitle" tone={disabled ? 'tertiary' : 'primary'} numberOfLines={2}>
             {title}

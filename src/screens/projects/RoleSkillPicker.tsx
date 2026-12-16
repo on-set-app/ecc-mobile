@@ -4,7 +4,13 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { HeaderTextButton, SearchField, Text } from '@/src/design/components';
+import {
+  AnimatedIcon,
+  HeaderTextButton,
+  SearchField,
+  Text,
+  useSelectIconTrigger,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import {
@@ -412,9 +418,14 @@ function PickerRow({
   onPress: () => void;
 }) {
   const theme = useTheme(lang);
+  // The box springs once when a press picks the skill (motion guideline).
+  const selectMotion = useSelectIconTrigger(checked);
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        selectMotion.arm();
+        onPress();
+      }}
       disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityState={{ checked, disabled }}
@@ -431,7 +442,8 @@ function PickerRow({
     >
       {/* Ink does the selecting: an ink box with a paper check. Disabled is
           a state swap (hairline box, tertiary text), never an opacity fade. */}
-      <View
+      <AnimatedIcon
+        trigger={selectMotion.trigger}
         style={{
           width: CHECKBOX_SIZE,
           height: CHECKBOX_SIZE,
@@ -454,7 +466,7 @@ function PickerRow({
             />
           </Svg>
         ) : null}
-      </View>
+      </AnimatedIcon>
       <View style={{ flex: 1 }}>
         <Text variant="callout" tone={disabled ? 'tertiary' : 'primary'}>
           {label}

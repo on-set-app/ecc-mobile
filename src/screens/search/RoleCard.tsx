@@ -4,7 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Text, VerifiedMark as DSVerifiedMark } from '@/src/design/components';
+import {
+  AnimatedIcon,
+  Text,
+  useSelectIconTrigger,
+  VerifiedMark as DSVerifiedMark,
+} from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
@@ -197,24 +202,46 @@ export function VerifiedMark({ label, size = VERIFIED_MARK_SIZE }: { label: stri
   return <DSVerifiedMark label={label} size={size} />;
 }
 
-/** Bookmark toggle. Saved = ink fill (selection is ink, never amber). */
+/**
+ * Bookmark toggle. Saved = ink fill (selection is ink, never amber). The
+ * glyph springs once when a press saves the role (outline → filled is the
+ * state swap; docs/design/motion-guideline.md). `animated={false}` keeps it
+ * still where it sits in a native header bar item, which must stay a plain
+ * view (a React view animating inside an iOS bar item is the risk the
+ * round-4 brief warns about).
+ */
 export function BookmarkButton({
   saved,
   label,
   onPress,
+  animated = true,
 }: {
   saved: boolean;
   label: string;
   onPress: () => void;
+  animated?: boolean;
 }) {
   const theme = useTheme();
   const ink = saved ? theme.text.primary : theme.text.secondary;
+  const selectMotion = useSelectIconTrigger(saved);
+  const glyph = (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Path
+        d="M6 3h12a1 1 0 0 1 1 1v16.2a.8.8 0 0 1-1.24.67L12 17.4l-5.76 3.47A.8.8 0 0 1 5 20.2V4a1 1 0 0 1 1-1Z"
+        fill={saved ? ink : 'none'}
+        stroke={ink}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
   return (
     <Pressable
       onPress={(e) => {
         // RN gives the responder to the deepest Pressable, so the card's own
         // navigation does not also fire; web needs the explicit stop.
         e.stopPropagation?.();
+        selectMotion.arm();
         onPress();
       }}
       accessibilityRole="button"
@@ -227,15 +254,7 @@ export function BookmarkButton({
         justifyContent: 'center',
       }}
     >
-      <Svg width={22} height={22} viewBox="0 0 24 24">
-        <Path
-          d="M6 3h12a1 1 0 0 1 1 1v16.2a.8.8 0 0 1-1.24.67L12 17.4l-5.76 3.47A.8.8 0 0 1 5 20.2V4a1 1 0 0 1 1-1Z"
-          fill={saved ? ink : 'none'}
-          stroke={ink}
-          strokeWidth={1.8}
-          strokeLinejoin="round"
-        />
-      </Svg>
+      {animated ? <AnimatedIcon trigger={selectMotion.trigger}>{glyph}</AnimatedIcon> : glyph}
     </Pressable>
   );
 }

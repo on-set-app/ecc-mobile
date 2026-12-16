@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
-import { Button, FieldError, Stack, Text } from '@/src/design/components';
+import { AnimatedIcon, Button, FieldError, Stack, Text, useSelectIconTrigger } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
@@ -191,6 +191,8 @@ export default function FunnelCatsScreen() {
 
 // =============================================================================
 // One checkbox tile: stroke icon, label, one-line blurb, ink check badge.
+// The icon springs once when a press selects the tile (not for picks restored
+// from the funnel store, not on deselect; docs/design/motion-guideline.md).
 // =============================================================================
 function CategoryTile({
   iconPath,
@@ -206,10 +208,14 @@ function CategoryTile({
   onPress: () => void;
 }) {
   const theme = useTheme();
+  const selectMotion = useSelectIconTrigger(selected);
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        selectMotion.arm();
+        onPress();
+      }}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
@@ -226,16 +232,18 @@ function CategoryTile({
         backgroundColor: pressed ? theme.pressedFill : theme.surface,
       })}
     >
-      <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
-        <Path
-          d={iconPath}
-          stroke={theme.text.primary}
-          strokeWidth={1.7}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </Svg>
+      <AnimatedIcon trigger={selectMotion.trigger} style={{ alignSelf: 'flex-start' }}>
+        <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+          <Path
+            d={iconPath}
+            stroke={theme.text.primary}
+            strokeWidth={1.7}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </Svg>
+      </AnimatedIcon>
       <View style={{ gap: 2 }}>
         <Text variant="label">{label}</Text>
         <Text variant="footnote" tone="secondary">

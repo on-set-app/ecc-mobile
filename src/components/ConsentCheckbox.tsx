@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import { Text } from '@/src/design/components';
+import { AnimatedIcon, Text, useSelectIconTrigger } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 
@@ -15,6 +15,7 @@ import { CheckGlyph } from './AccountTypeCard';
 // the sentence ticks it too. The two links are separate controls, so a
 // screen reader reaches box, Terms and Privacy one by one. Same box as
 // ChecklistField: ink fill with a canvas tick, control outline when empty.
+// The box springs once when a press ticks it (docs/design/motion-guideline.md).
 // =============================================================================
 
 const BOX_SIZE = 22;
@@ -48,11 +49,16 @@ export function ConsentCheckbox({
   const theme = useTheme();
   const sentence = `${lead}${termsLabel}${joiner}${privacyLabel}${tail}`;
   const linkStyle = { color: theme.text.primary } as const;
+  const selectMotion = useSelectIconTrigger(checked);
+  const toggle = () => {
+    selectMotion.arm();
+    onToggle();
+  };
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[1] }}>
       <Pressable
-        onPress={onToggle}
+        onPress={toggle}
         accessibilityRole="checkbox"
         accessibilityLabel={sentence}
         accessibilityState={{ checked }}
@@ -65,7 +71,8 @@ export function ConsentCheckbox({
           justifyContent: 'center',
         }}
       >
-        <View
+        <AnimatedIcon
+          trigger={selectMotion.trigger}
           style={{
             width: BOX_SIZE,
             height: BOX_SIZE,
@@ -78,11 +85,11 @@ export function ConsentCheckbox({
           }}
         >
           {checked ? <CheckGlyph color={theme.bg} size={14} /> : null}
-        </View>
+        </AnimatedIcon>
       </Pressable>
       <View style={{ flex: 1, minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}>
         {/* Links are ink semibold, never underlined, never amber text. */}
-        <Text variant="subhead" tone="secondary" onPress={onToggle}>
+        <Text variant="subhead" tone="secondary" onPress={toggle}>
           {lead}
           <Text
             variant="subhead"
