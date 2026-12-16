@@ -1,5 +1,6 @@
 import { ALL_SKILL_VALUES, SKILL_GROUPS } from './skills';
 import {
+  BUNDLED_SKILL_LEVEL_SCALES,
   buildSkillIndex,
   CreateSkillInput,
   isSkillGroupIcon,
@@ -11,6 +12,8 @@ import {
   SEED_SKILL_LABEL_AR,
   SKILL_TAXONOMY_SEED,
   skillLabelFromIndex,
+  SkillLevelScaleValues,
+  SkillSectionView,
   SkillTaxonomyView,
   UpdateSkillInput,
 } from './skill-taxonomy';
@@ -136,5 +139,36 @@ describe('admin inputs', () => {
 
   it('rejects duplicate reorder ids', () => {
     expect(() => ReorderSkillTaxonomyInput.parse({ ids: ['a', 'a'] })).toThrow();
+  });
+});
+
+describe('levelScales (round 4 set 3, B2)', () => {
+  it('lists the four scales, BACKGROUND and LICENCE included', () => {
+    expect(SkillLevelScaleValues).toEqual(['LANG', 'PRO', 'BACKGROUND', 'LICENCE']);
+  });
+
+  it('is optional, so an old server shape still parses', () => {
+    const { levelScales: _omitted, ...oldShape } = SKILL_TAXONOMY_SEED;
+    expect(SkillTaxonomyView.safeParse(oldShape).success).toBe(true);
+  });
+
+  it('is carried by the seed from the bundled ladders, values unchanged for LANG/PRO', () => {
+    expect(SKILL_TAXONOMY_SEED.levelScales?.map((scale) => scale.key)).toEqual([
+      'LANG',
+      'PRO',
+      'BACKGROUND',
+      'LICENCE',
+    ]);
+    expect(BUNDLED_SKILL_LEVEL_SCALES[1].levels.map((level) => level.value)).toEqual([
+      'هوبي',
+      'متقدم',
+      'احترافي',
+    ]);
+  });
+
+  it('lets a section use the new scales', () => {
+    const section = { id: 's', title: null, levels: 'LICENCE', skills: [] };
+    expect(SkillSectionView.safeParse(section).success).toBe(true);
+    expect(SkillSectionView.safeParse({ ...section, levels: 'BACKGROUND' }).success).toBe(true);
   });
 });

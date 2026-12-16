@@ -7,11 +7,14 @@ import {
   SkillGroupAudienceValues,
   SkillGroupView,
   SkillLevelScaleValues,
+  SkillLevelScaleView,
   SkillSectionView,
   skillTaxonomyEtag,
   SkillTaxonomyView,
   type SkillIndexEntry,
 } from '../shared/taxonomy/skill-taxonomy';
+
+import { skillLevelLadders, type SkillLevelLadders } from './skill-levels';
 
 // =============================================================================
 // Skill taxonomy store core (production round 3, decision 4).
@@ -37,13 +40,28 @@ import {
 //      installed build reads it tolerantly (TolerantSkillTaxonomyView), so a
 //      level scale or audience added later degrades instead of failing every
 //      payload forever.
+//   7. Old and new servers both work (round 4 set 3, B2). `levelScales` is
+//      optional: a pre-set-3 server omits it and the bundled ladders apply.
+//      A scale this build does not know, or a malformed entry, is dropped
+//      from it; a malformed `levelScales` as a whole is ignored. Neither
+//      fails the payload.
 //
 // This file is the dependency-injected core so it can be tested in node; the
 // app's instance (AsyncStorage + the API client + the React hook) lives in
 // src/store/skill-taxonomy.ts.
 // =============================================================================
 
-export const SKILL_TAXONOMY_STORAGE_KEY = 'ecc.skillTaxonomy.v1';
+/**
+ * v2 since round 4 set 3 (B2). A build before it saved its copy under v1
+ * already degraded: BACKGROUND/LICENCE section scales read as null and
+ * `levelScales` stripped. Revalidating that copy's ETag gets a 304, which
+ * would keep the reduced copy for good. So a v2 copy is trusted with its
+ * ETag; a v1 copy is only a stand-in (applied for offline use, ETag
+ * dropped) until the first refresh brings a full 200 and writes v2.
+ */
+export const SKILL_TAXONOMY_STORAGE_KEY = 'ecc.skillTaxonomy.v2';
+/** Written by builds before round 4 set 3; read once as a stand-in, never written. */
+export const LEGACY_SKILL_TAXONOMY_STORAGE_KEY = 'ecc.skillTaxonomy.v1';
 
 /** A skills screen re-checks the server when its copy is older than this. */
 export const SKILL_TAXONOMY_MAX_AGE_MS = 5 * 60 * 1000;
@@ -52,6 +70,8 @@ export interface SkillTaxonomySnapshot {
   readonly taxonomy: SkillTaxonomyView;
   /** value → entry across every node, archived ones included. */
   readonly index: ReadonlyMap<string, SkillIndexEntry>;
+  /** Every scale's levels: the server's `levelScales`, else the bundled ones. */
+  readonly levels: SkillLevelLadders;
 }
 
 export type SkillTaxonomyFetchResult =
@@ -86,14 +106,29 @@ export interface SkillTaxonomyStore {
 /**
  * The public read as this build parses it. Values a newer server may add
  * degrade instead of failing the payload:
- *   unknown level scale → null   (the section offers no level; stored
- *                                 levels are dropped on save —
- *                                 normalizeSkillPicks)
+ *   unknown level scale → null   (the section offers no level; a save
+ *                                 leaves stored levels out —
+ *                                 skillPicksForSave)
  *   unknown audience    → 'ALL'  (no kid accounts exist yet)
- *   unknown group icon  → kept   (SkillGroupIcon draws nothing)
+ *   unknown group icon  → kept   (SkillGroupIcon keeps its slot empty)
+ *   levelScales         → entries on an unknown scale or malformed are
+ *                         dropped; a malformed list reads as absent
+ *                         (bundled ladders)
  * Anything else that does not fit the contract still rejects the payload.
  */
+const TolerantLevelScales = z
+  .preprocess(
+    (raw) =>
+      Array.isArray(raw)
+        ? raw.filter((entry) => SkillLevelScaleView.safeParse(entry).success)
+        : raw,
+    z.array(SkillLevelScaleView),
+  )
+  .optional()
+  .catch(undefined);
+
 export const TolerantSkillTaxonomyView = SkillTaxonomyView.extend({
+  levelScales: TolerantLevelScales,
   groups: z.array(
     SkillGroupView.extend({
       audience: z.enum(SkillGroupAudienceValues).catch('ALL'),
@@ -130,8 +165,12 @@ export class StaleSkillTaxonomyRevisionError extends Error {
   }
 }
 
-function snapshotOf(taxonomy: SkillTaxonomyView): SkillTaxonomySnapshot {
-  return { taxonomy, index: buildSkillIndex(taxonomy) };
+export function snapshotOf(taxonomy: SkillTaxonomyView): SkillTaxonomySnapshot {
+  return {
+    taxonomy,
+    index: buildSkillIndex(taxonomy),
+    levels: skillLevelLadders(taxonomy.levelScales),
+  };
 }
 
 function parsePersisted(raw: string | null): PersistedSkillTaxonomy | null {
@@ -163,16 +202,25 @@ export function createSkillTaxonomyStore(deps: SkillTaxonomyStoreDeps): SkillTax
     for (const listener of listeners) listener();
   };
 
+  const read = async (key: string): Promise<PersistedSkillTaxonomy | null> => {
+    try {
+      return parsePersisted(await deps.storage.getItem(key));
+    } catch (error) {
+      reportError(error);
+      return null;
+    }
+  };
+
   const hydrate = (): Promise<void> => {
     hydration ??= (async () => {
-      let raw: string | null = null;
-      try {
-        raw = await deps.storage.getItem(SKILL_TAXONOMY_STORAGE_KEY);
-      } catch (error) {
-        reportError(error);
+      const current = await read(SKILL_TAXONOMY_STORAGE_KEY);
+      if (current) {
+        apply(current.taxonomy, current.etag);
+        return;
       }
-      const persisted = parsePersisted(raw);
-      if (persisted) apply(persisted.taxonomy, persisted.etag);
+      // An older build's copy: show it, but never revalidate its ETag.
+      const legacy = await read(LEGACY_SKILL_TAXONOMY_STORAGE_KEY);
+      if (legacy) apply(legacy.taxonomy, null);
     })();
     return hydration;
   };

@@ -1,6 +1,7 @@
 import {
   createSkillTaxonomyStore,
   InvalidSkillTaxonomyPayloadError,
+  LEGACY_SKILL_TAXONOMY_STORAGE_KEY,
   SKILL_TAXONOMY_MAX_AGE_MS,
   SKILL_TAXONOMY_STORAGE_KEY,
   StaleSkillTaxonomyRevisionError,
@@ -113,10 +114,19 @@ describe('skill taxonomy store — fallback order', () => {
   });
 
   it('reads storage once however often hydrate is called', async () => {
-    const { store, storage } = setup();
+    const { store, storage } = setup({ persisted: persistedRecord(REVISION_7, ETAG_7) });
     await Promise.all([store.hydrate(), store.hydrate()]);
     await store.hydrate();
     expect(storage.getItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no v2 copy, looks for an older build’s v1 copy once', async () => {
+    const { store, storage } = setup();
+    await Promise.all([store.hydrate(), store.hydrate()]);
+    await store.hydrate();
+    expect(storage.getItem).toHaveBeenCalledTimes(2);
+    expect(storage.getItem).toHaveBeenNthCalledWith(1, SKILL_TAXONOMY_STORAGE_KEY);
+    expect(storage.getItem).toHaveBeenNthCalledWith(2, LEGACY_SKILL_TAXONOMY_STORAGE_KEY);
   });
 });
 
@@ -256,6 +266,176 @@ describe('skill taxonomy store — a newer server', () => {
     await store.refresh();
     expect(store.getSnapshot().taxonomy).toBe(SKILL_TAXONOMY_SEED);
     expect(onError).toHaveBeenCalledWith(expect.any(InvalidSkillTaxonomyPayloadError));
+  });
+});
+
+describe('skill taxonomy store — set-3 skills (12 groups, four scales)', () => {
+  const fetchOnce = (payload: unknown) =>
+    jest.fn<Promise<SkillTaxonomyFetchResult>, [string | null]>(async () => ok(payload, '"skills-r20"'));
+
+  /** A set-3 payload: 12 groups, BACKGROUND/LICENCE sections, labels as data. */
+  function set3(): Record<string, unknown> {
+    const groups = Array.from({ length: 12 }, (_, i) => ({
+      id: `g${i}`,
+      slug: `group-${i}`,
+      icon: i === 11 ? 'figure.skateboarding' : 'star', // the last icon is unknown here
+      name: { ar: `مجموعة ${i}`, en: `Group ${i}` },
+      audience: i === 1 ? 'ADULTS' : 'ALL',
+      archived: false,
+      sections: [
+        {
+          id: `s${i}`,
+          title: null,
+          levels: i === 0 ? 'LICENCE' : i === 1 ? 'BACKGROUND' : null,
+          skills: [
+            {
+              id: `k${i}`,
+              value: i === 0 ? 'سيارة مانيوال' : i === 1 ? 'نجارة' : `مهارة ${i}`,
+              label: { ar: `مهارة ${i}`, en: `Skill ${i}` },
+              warn: false,
+              hideForKids: false,
+              archived: i === 2,
+            },
+          ],
+        },
+      ],
+    }));
+    return {
+      revision: 20,
+      groups,
+      levelScales: [
+        { key: 'LANG', levels: [{ value: 'مبتدئ', label: { ar: 'مبتدئ', en: 'Beginner' } }] },
+        { key: 'LICENCE', levels: [{ value: 'بتعلم', label: { ar: 'بتعلم', en: 'Learning' } }] },
+        { key: 'BELT', levels: [{ value: 'أسود', label: { ar: 'أسود', en: 'Black' } }] },
+        { key: 'PRO', levels: 'oops' },
+      ],
+    };
+  }
+
+  it('reads 12 groups, the new scales and the server level labels', async () => {
+    const { store, onError } = setup({ fetch: fetchOnce(set3()) });
+    await store.refresh();
+    const { taxonomy, index, levels } = store.getSnapshot();
+    expect(onError).not.toHaveBeenCalled();
+    expect(taxonomy.groups).toHaveLength(12);
+    expect(index.get('سيارة مانيوال')?.levels).toBe('LICENCE');
+    expect(index.get('نجارة')?.levels).toBe('BACKGROUND');
+    expect(index.get('مهارة 2')?.archived).toBe(true);
+    // An unknown icon is kept (the header leaves its slot empty).
+    expect(taxonomy.groups[11].icon).toBe('figure.skateboarding');
+    // Unknown scale and malformed entries are dropped from levelScales.
+    expect(taxonomy.levelScales?.map((scale) => scale.key)).toEqual(['LANG', 'LICENCE']);
+    expect(levels.LICENCE).toEqual([{ value: 'بتعلم', label: { ar: 'بتعلم', en: 'Learning' } }]);
+    // PRO and BACKGROUND were not usable: bundled ladders.
+    expect(levels.PRO.map((level) => level.value)).toEqual(['هوبي', 'متقدم', 'احترافي']);
+    expect(levels.BACKGROUND.map((level) => level.label.en)).toEqual([
+      'Familiar',
+      'Worked in it',
+      'Qualified',
+    ]);
+  });
+
+  it('ignores a malformed levelScales list instead of the whole payload', async () => {
+    const payload = { ...set3(), levelScales: 'nope' };
+    const { store, onError } = setup({ fetch: fetchOnce(payload) });
+    await store.refresh();
+    expect(onError).not.toHaveBeenCalled();
+    expect(store.getSnapshot().taxonomy.revision).toBe(20);
+    expect(store.getSnapshot().taxonomy.levelScales).toBeUndefined();
+    expect(store.getSnapshot().levels.LICENCE.map((level) => level.label.en)).toEqual([
+      'Learner',
+      'Licensed',
+      'Professional',
+    ]);
+  });
+
+  it('works with an old server that sends no levelScales (bundled labels)', async () => {
+    const old = JSON.parse(JSON.stringify(REVISION_7));
+    delete old.levelScales;
+    const { store, onError } = setup({ fetch: fetchOnce(old) });
+    await store.refresh();
+    expect(onError).not.toHaveBeenCalled();
+    expect(store.getSnapshot().taxonomy.levelScales).toBeUndefined();
+    expect(store.getSnapshot().levels.LANG.map((level) => level.label.en)).toEqual([
+      'Beginner',
+      'Intermediate',
+      'Fluent',
+    ]);
+  });
+
+  it('drops an empty level value, so that scale falls back to the bundled ladder', async () => {
+    const payload = {
+      ...set3(),
+      levelScales: [
+        { key: 'LICENCE', levels: [{ value: '  ', label: { ar: 'فاضي', en: 'Empty' } }] },
+      ],
+    };
+    const { store, onError } = setup({ fetch: fetchOnce(payload) });
+    await store.refresh();
+    expect(onError).not.toHaveBeenCalled();
+    expect(store.getSnapshot().taxonomy.levelScales).toEqual([]);
+    expect(store.getSnapshot().levels.LICENCE.map((level) => level.value)).toEqual([
+      'بتعلم',
+      'معايا رخصة',
+      'محترف',
+    ]);
+  });
+
+  it("refetches in full over an older build's degraded copy instead of keeping it on a 304", async () => {
+    // What a pre-set-3 build saved under v1: scales degraded, no levelScales.
+    const degraded = JSON.parse(JSON.stringify(set3()));
+    delete degraded.levelScales;
+    degraded.groups[0].sections[0].levels = null;
+    degraded.groups[1].sections[0].levels = null;
+    const OLD_ETAG = '"skills-r20"';
+    const fetch = jest.fn<Promise<SkillTaxonomyFetchResult>, [string | null]>(async (etag) =>
+      etag === OLD_ETAG ? NOT_MODIFIED : ok(set3(), OLD_ETAG),
+    );
+    const { storage, data, onError } = setup({ fetch });
+    const store = createSkillTaxonomyStore({
+      storage,
+      fetchTaxonomy: fetch,
+      onError,
+    });
+    data.set(LEGACY_SKILL_TAXONOMY_STORAGE_KEY, persistedRecord(degraded, OLD_ETAG));
+
+    await store.hydrate();
+    // Shown offline meanwhile.
+    expect(store.getSnapshot().taxonomy.revision).toBe(20);
+    expect(store.getSnapshot().index.get('سيارة مانيوال')?.levels).toBeNull();
+
+    await store.refresh();
+    expect(fetch).toHaveBeenCalledWith(null);
+    expect(store.getSnapshot().index.get('سيارة مانيوال')?.levels).toBe('LICENCE');
+    expect(store.getSnapshot().index.get('نجارة')?.levels).toBe('BACKGROUND');
+    expect(store.getSnapshot().taxonomy.levelScales).toBeDefined();
+    // The full copy goes to v2 with its ETag; v1 is never written.
+    expect(JSON.parse(data.get(SKILL_TAXONOMY_STORAGE_KEY)!).etag).toBe(OLD_ETAG);
+    expect(JSON.parse(data.get(LEGACY_SKILL_TAXONOMY_STORAGE_KEY)!).taxonomy.levelScales).toBeUndefined();
+    await store.refresh();
+    expect(fetch).toHaveBeenLastCalledWith(OLD_ETAG);
+  });
+
+  it('prefers the v2 copy over a v1 copy', async () => {
+    const { store, data } = setup({ persisted: persistedRecord(REVISION_7, ETAG_7) });
+    data.set(LEGACY_SKILL_TAXONOMY_STORAGE_KEY, persistedRecord({ ...REVISION_7, revision: 3 }, '"skills-r3"'));
+    await store.hydrate();
+    expect(store.getSnapshot().taxonomy.revision).toBe(7);
+    await store.refresh();
+    expect(store.getSnapshot().taxonomy.revision).toBe(7);
+  });
+
+  it('persists the set-3 copy and reads it back on the next start', async () => {
+    const first = setup({ fetch: fetchOnce(set3()) });
+    await first.store.refresh();
+    const persisted = first.data.get(SKILL_TAXONOMY_STORAGE_KEY)!;
+    const second = setup({
+      persisted,
+      fetch: jest.fn<Promise<SkillTaxonomyFetchResult>, [string | null]>(async () => NOT_MODIFIED),
+    });
+    await second.store.hydrate();
+    expect(second.store.getSnapshot().taxonomy.revision).toBe(20);
+    expect(second.store.getSnapshot().levels.LICENCE[0].label.en).toBe('Learning');
   });
 });
 

@@ -5,8 +5,8 @@ import {
   type SkillIndexEntry,
   type SkillTaxonomyView,
 } from '../shared/taxonomy/skill-taxonomy';
-import { SKILL_LEVELS } from '../shared/taxonomy/skills';
 
+import { skillLevelOptionLabel } from './skill-levels';
 import type { SkillTaxonomySnapshot } from './skill-taxonomy-store';
 
 // =============================================================================
@@ -29,22 +29,21 @@ export function skillLabels(index: SkillIndex, values: readonly string[], lang: 
 }
 
 /**
- * Localized proficiency level. Levels are STORED as the canonical Arabic
- * string; English maps by index on the skill's current scale. Unknown values
- * pass through as stored.
+ * Localized proficiency level. Levels are STORED as the level's permanent
+ * value (Arabic); its label in either language comes from the skill's
+ * current scale (the taxonomy's `levelScales`, else the bundled ladders —
+ * round 4 set 3). No level (absent or null) shows nothing; a level the
+ * scale does not hold, or a skill with no scale, passes through as stored.
  */
 export function skillLevelLabel(
-  index: SkillIndex,
+  snapshot: Pick<SkillTaxonomySnapshot, 'index' | 'levels'>,
   skill: string,
-  level: string | undefined,
+  level: string | null | undefined,
   lang: Lang,
 ): string | undefined {
   if (!level) return undefined;
-  if (lang === 'ar') return level;
-  const scale = index.get(skill)?.levels;
-  if (!scale) return level;
-  const position = SKILL_LEVELS[scale].ar.indexOf(level);
-  return position >= 0 ? SKILL_LEVELS[scale].en[position] : level;
+  const scale = snapshot.index.get(skill)?.levels ?? null;
+  return skillLevelOptionLabel(snapshot.levels, scale, level, lang);
 }
 
 /** Lower-cased English label → its labels, built once per taxonomy copy. */

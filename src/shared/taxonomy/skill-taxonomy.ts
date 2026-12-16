@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SKILL_GROUPS, type SkillLevelScale } from './skills';
+import { SKILL_GROUPS, SKILL_LEVELS, type SkillLevelScale } from './skills';
 
 // =============================================================================
 // Admin-managed skills taxonomy (production round 3, decision 4).
@@ -27,7 +27,13 @@ import { SKILL_GROUPS, type SkillLevelScale } from './skills';
 // the live taxonomy; use the admin.
 // =============================================================================
 
-export const SkillLevelScaleValues = ['LANG', 'PRO'] as const satisfies readonly SkillLevelScale[];
+// Round 4 set 3 (B2, SET3-CONTRACT §2.2): BACKGROUND and LICENCE added.
+export const SkillLevelScaleValues = [
+  'LANG',
+  'PRO',
+  'BACKGROUND',
+  'LICENCE',
+] as const satisfies readonly SkillLevelScale[];
 
 /**
  * Who sees a group in the pickers.
@@ -133,11 +139,34 @@ export const SkillGroupView = z.object({
 });
 export type SkillGroupView = z.infer<typeof SkillGroupView>;
 
+/** One level of a scale. `value` is what a pick stores (permanent). */
+export const SkillLevelView = z.object({
+  /** Non-blank: a blank value drops the entry (mobile then uses its bundled ladder). */
+  value: z.string().trim().min(1),
+  label: LocalizedLabelView,
+});
+// Type names differ from the schema names (unlike the rest of this file) to
+// stay inside the lint warning baseline (no-redeclare).
+export type SkillLevelEntry = z.infer<typeof SkillLevelView>;
+
+/** A level scale and its levels, lowest → highest (SET3-CONTRACT §2.2). */
+export const SkillLevelScaleView = z.object({
+  key: z.enum(SkillLevelScaleValues),
+  levels: z.array(SkillLevelView),
+});
+export type SkillLevelScaleEntry = z.infer<typeof SkillLevelScaleView>;
+
 export const SkillTaxonomyView = z.object({
   /** Bumped by every admin change. 0 = the bundled seed, never served. */
   revision: z.number().int().nonnegative(),
   /** Display order. */
   groups: z.array(SkillGroupView),
+  /**
+   * Round 4 set 3: level labels as data, all four scales. Optional in the
+   * mobile port — a pre-set-3 server does not send it, and the app falls
+   * back to the bundled SKILL_LEVELS (src/lib/skill-levels.ts).
+   */
+  levelScales: z.array(SkillLevelScaleView).optional(),
 });
 export type SkillTaxonomyView = z.infer<typeof SkillTaxonomyView>;
 
@@ -428,8 +457,29 @@ export const SEED_SECTION_TITLE_AR: Readonly<Record<string, string>> = {
   'sport/Special': 'رياضات متخصصة',
 };
 
+/**
+ * The bundled level scales (SKILL_LEVELS) in the `levelScales` shape. The
+ * Arabic value doubles as the Arabic label, as it always has for LANG/PRO.
+ */
+export const BUNDLED_SKILL_LEVEL_SCALES: readonly SkillLevelScaleEntry[] = SkillLevelScaleValues.map(
+  (key) => ({
+    key,
+    levels: SKILL_LEVELS[key].ar.map((value, position) => ({
+      value,
+      label: { ar: value, en: SKILL_LEVELS[key].en[position] ?? value },
+    })),
+  }),
+);
+
+/**
+ * Round 4 set 3: the seed's groups, sections and skills are unchanged — the
+ * 12-group list is import data that only the server holds (and is still a
+ * placeholder there), so the app learns it on its first refresh. The seed
+ * only gains `levelScales` (the bundled ladders) so it has the new shape.
+ */
 export const SKILL_TAXONOMY_SEED: SkillTaxonomyView = {
   revision: 0,
+  levelScales: [...BUNDLED_SKILL_LEVEL_SCALES],
   groups: SKILL_GROUPS.map((group) => ({
     id: `skg_${group.id}`,
     slug: group.id,

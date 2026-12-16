@@ -27,7 +27,7 @@ export function ProfileSections({ profile }: { profile: TalentPublicView }) {
   // Structured picks carry levels; legacy rows only have bare `skills`.
   const skills =
     profile.skillsDetailed.length > 0
-      ? profile.skillsDetailed.map((pick) => ({ skill: pick.skill, level: pick.level }))
+      ? profile.skillsDetailed.map((pick) => ({ skill: pick.skill, level: pick.level ?? undefined }))
       : profile.skills.map((skill) => ({ skill, level: undefined as string | undefined }));
 
   return (
@@ -51,7 +51,7 @@ export function ProfileSections({ profile }: { profile: TalentPublicView }) {
               key={skill}
               kind="fact"
               title={displaySkill(skillTaxonomy, skill, lang)}
-              value={skillLevelLabel(skillTaxonomy.index, skill, level, lang)}
+              value={skillLevelLabel(skillTaxonomy, skill, level, lang)}
             />
           ))}
         </ListGroup>
