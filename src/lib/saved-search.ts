@@ -83,12 +83,26 @@ export function hasAnyFilter(filters: SavedSearchFilters): boolean {
 
 // --- Feed ⇄ saved search ----------------------------------------------------
 
+const SAVED_FILTER_KEYS = new Set<string>(Object.keys(SavedSearchFilters.shape));
+
+/**
+ * Only the facets a saved search may store. A feed query object can carry
+ * more (`projectId`, `sort`, `cursor`, `limit`); the server answers 400 for
+ * `projectId` and the strict schema would reject the whole set, so anything
+ * else is left out here rather than sent.
+ */
+export function savedFiltersOnly(query: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(query).filter(([k, v]) => SAVED_FILTER_KEYS.has(k) && v !== undefined),
+  );
+}
+
 /** The feed's state → the filters a saved search stores. Short text is dropped, as the feed drops it. */
 export function filtersFromFeed(state: FeedQueryState): SavedSearchFilters {
   const q = state.q.trim();
   const merged: Record<string, unknown> = { ...state.filters };
   if (q.length >= DISCOVER_QUERY_MIN_LENGTH) merged.q = q;
-  const clean = Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined));
+  const clean = savedFiltersOnly(merged);
   const parsed = SavedSearchFilters.safeParse(clean);
   return parsed.success ? parsed.data : {};
 }

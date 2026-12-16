@@ -7,6 +7,7 @@ import {
   frequencyRowKey,
   hasAnyFilter,
   newMatchCount,
+  savedFiltersOnly,
   segmentFromParam,
   summarizeFilters,
   truncateName,
@@ -110,6 +111,18 @@ describe('feed ⇄ saved search', () => {
     const filters = { category: 'ACTOR' as const, governorate: 'Giza' as const };
     expect(decodeFiltersParam(encodeFiltersParam(filters))).toEqual(filters);
     expect(decodeFiltersParam([encodeFiltersParam(filters)])).toEqual(filters);
+  });
+
+  it('never stores a project filter, keeping the facets beside it', () => {
+    const feedQuery = { category: 'ACTOR', projectId: 'p1', sort: 'NEWEST', limit: 50 };
+    expect(savedFiltersOnly(feedQuery)).toEqual({ category: 'ACTOR' });
+    expect(
+      filtersFromFeed({
+        filters: { category: 'ACTOR', projectId: 'p1' } as never,
+        q: 'lead',
+      }),
+    ).toEqual({ category: 'ACTOR', q: 'lead' });
+    expect(decodeFiltersParam('{"projectId":"p1"}')).toBeNull();
   });
 
   it('refuses a param that is missing, malformed or not a feed query', () => {
