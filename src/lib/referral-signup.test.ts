@@ -8,6 +8,7 @@ import {
   currentCheckState,
   inviteCodeFromText,
   isPlausibleReferralCode,
+  localCheckState,
   pausedConfigNote,
   referralFailureFromError,
   referralFailureNote,
@@ -187,9 +188,9 @@ describe('Create account with the field', () => {
   });
 
   it.each<ReferralCheckState>([
-    { kind: 'checking', code: 'X' },
-    { kind: 'unknown', code: 'X' },
-    { kind: 'valid', code: 'X', inviterFirstName: null, partnerName: null },
+    { kind: 'checking', code: '7KQ4M2XA' },
+    { kind: 'unknown', code: '7KQ4M2XA' },
+    { kind: 'valid', code: '7KQ4M2XA', inviterFirstName: null, partnerName: null },
   ])('lets the server decide on %j', (state) => {
     expect(referralSubmitIssue({ visible, state }, 'en')).toBeNull();
   });
@@ -306,5 +307,24 @@ describe('what the check shows while typing', () => {
     expect(currentCheckState({ code: 'AB', debouncedCode: 'AB', localState: { kind: 'malformed' }, answer: null })).toEqual({
       kind: 'malformed',
     });
+  });
+});
+
+describe('a code too short to be one', () => {
+  it('stays quiet while typing and asks no server', () => {
+    expect(localCheckState('7KQ')).toEqual({ kind: 'unknown', code: '7KQ' });
+    expect(checkStateNote({ kind: 'unknown', code: '7KQ' }, 'en')).toBeNull();
+  });
+
+  it('is stopped at Create account as a code that does not exist', () => {
+    expect(referralSubmitIssue({ visible: true, state: { kind: 'unknown', code: '7KQ' } }, 'en')).toEqual({
+      tone: 'error',
+      key: 'referral.errors.notFound',
+    });
+  });
+
+  it('still flags wrong characters straight away', () => {
+    expect(localCheckState('7K/')).toEqual({ kind: 'malformed' });
+    expect(localCheckState('7KQ4M2XA')).toBeNull();
   });
 });

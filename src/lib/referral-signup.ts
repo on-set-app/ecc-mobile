@@ -97,6 +97,10 @@ export function isPlausibleReferralCode(normalised: string): boolean {
 /** The state to show before (or instead of) asking the server. */
 export function localCheckState(normalised: string): ReferralCheckState | null {
   if (normalised.length === 0) return { kind: 'empty' };
+  // Too short to be a code yet: quiet while typing (Create account says it).
+  if (normalised.length < CAMPAIGN_REFERRAL_CODE_MIN_LENGTH && /^[A-Z0-9]+$/.test(normalised)) {
+    return { kind: 'unknown', code: normalised };
+  }
   if (!isPlausibleReferralCode(normalised)) return { kind: 'malformed' };
   return null;
 }
@@ -187,6 +191,10 @@ export function referralSubmitIssue(
     case 'malformed':
     case 'invalid':
       return checkStateNote(input.state, lang);
+    case 'unknown':
+      // Pressed mid-typing or before the check: only a code that can't be one
+      // is stopped here; the server decides the rest.
+      return isPlausibleReferralCode(input.state.code) ? null : { tone: 'error', key: REASON_KEYS.NOT_FOUND };
     default:
       return null;
   }
