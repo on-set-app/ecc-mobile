@@ -1,4 +1,5 @@
-import { UnreadCountResult } from './notification';
+import { NotificationTypeValues, NotificationTypes } from '../enums';
+import { NotificationView, UnreadCountResult } from './notification';
 
 // Round 4 (C1): `badge` is additive on the server. The mobile copy keeps it
 // optional so a response from an older server still parses.
@@ -16,5 +17,33 @@ describe('UnreadCountResult', () => {
 
   it.each([-1, 1.5, '2'])('refuses badge %p', (badge) => {
     expect(UnreadCountResult.safeParse({ unreadCount: 0, badge }).success).toBe(false);
+  });
+});
+
+// Round 4 set 3 (SET3-CONTRACT §4.4): the neutral notice a producer gets when
+// a talent blocks them. A row parses, and so does a type this build has never
+// heard of (the list shows the server's title and body for any type).
+describe('NotificationView type', () => {
+  const row = (type: string) => ({
+    id: 'n1',
+    type,
+    title: 'Mona is no longer available for Summer ad.',
+    body: 'Summer ad',
+    subjectType: 'project',
+    subjectId: 'p1',
+    priority: 'STANDARD',
+    actionRoute: '/projects/p1',
+    readAt: null,
+    createdAt: '2026-12-16T10:00:00.000Z',
+  });
+
+  it('knows TALENT_UNAVAILABLE', () => {
+    expect(NotificationTypeValues).toContain('TALENT_UNAVAILABLE');
+    expect(NotificationTypes.TalentUnavailable).toBe('TALENT_UNAVAILABLE');
+    expect(NotificationView.parse(row('TALENT_UNAVAILABLE')).type).toBe('TALENT_UNAVAILABLE');
+  });
+
+  it('still parses a type added later', () => {
+    expect(NotificationView.parse(row('SOMETHING_NEW')).type).toBe('SOMETHING_NEW');
   });
 });

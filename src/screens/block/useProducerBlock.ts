@@ -3,7 +3,15 @@ import { useTranslation } from 'react-i18next';
 
 import { useConfirmSheet, useToast } from '@/src/design/components';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { blockProducer, getOwnTalentProfile, unblockProducer } from '@/src/lib/talent-client';
+import {
+  blockResultSummary,
+  blockResultText,
+  blockResultToastMs,
+  type BlockOutcome,
+} from '@/src/lib/producer-block';
+import { getOwnTalentProfile, unblockProducer } from '@/src/lib/talent-client';
+
+import type { BlockProducerSheetProps } from './BlockProducerSheet';
 
 // =============================================================================
 // Talent-side Block / Unblock of a producer (QA 2026-11-02: the API existed,
@@ -13,13 +21,20 @@ import { blockProducer, getOwnTalentProfile, unblockProducer } from '@/src/lib/t
 // /talents/me. A server that does not send it yet starts every producer as
 // "not blocked"; blocking again is idempotent server-side, so the worst
 // case is offering Block for someone already blocked.
+//
+// Round 4 set 3 (SET3-CONTRACT Part 4): Block opens BlockProducerSheet (a
+// reason, a note, "also report", and what the block does); the screen
+// renders it once with `sheetProps`. Its result is one toast that says what
+// the cascade did. Unblock keeps the confirm sheet.
 // =============================================================================
 
 export interface ProducerBlockApi {
   blocked: boolean;
   busy: boolean;
-  /** Confirms first, then blocks or unblocks. */
+  /** Block: opens the block sheet. Unblock: confirms, then unblocks. */
   requestToggle: (producerName?: string) => void;
+  /** Spread onto the screen's one `<BlockProducerSheet />`. */
+  sheetProps: BlockProducerSheetProps;
 }
 
 export interface ProducerBlockOptions {
@@ -56,45 +71,63 @@ export function useProducerBlock(
     };
   }, [enabled, producerId]);
 
-  const run = useCallback(
-    async (next: boolean) => {
-      if (!producerId) return;
-      setBusy(true);
-      try {
-        await (next ? blockProducer(producerId) : unblockProducer(producerId));
-        setBlocked(next);
-        onChangeRef.current?.(next);
-        toast.showSuccess(t(next ? 'block.blockedToast' : 'block.unblockedToast'));
-      } catch (err) {
-        toast.showError(apiErrorCopy(err, t, { fallbackKey: 'block.errors.failed' }));
-      } finally {
-        setBusy(false);
-      }
+  // The name outlives `open`, so the title holds while the sheet slides away.
+  const [sheet, setSheet] = useState({ open: false, name: '' });
+
+  const unblock = useCallback(async () => {
+    if (!producerId) return;
+    setBusy(true);
+    try {
+      await unblockProducer(producerId);
+      setBlocked(false);
+      onChangeRef.current?.(false);
+      toast.showSuccess(t('block.unblockedToast'));
+    } catch (err) {
+      toast.showError(apiErrorCopy(err, t, { fallbackKey: 'block.errors.failed' }));
+    } finally {
+      setBusy(false);
+    }
+  }, [producerId, t, toast]);
+
+  const onBlocked = useCallback(
+    (outcome: BlockOutcome) => {
+      setSheet((prev) => ({ ...prev, open: false }));
+      setBlocked(true);
+      onChangeRef.current?.(true);
+      const summary = blockResultSummary(outcome);
+      const message = blockResultText(summary, (key, options) => t(key, options));
+      const durationMs = blockResultToastMs(summary);
+      if (summary.severity === 'warning') toast.showWarning(message, { durationMs });
+      else toast.showSuccess(message, { durationMs });
     },
-    [producerId, t, toast],
+    [t, toast],
   );
 
   const requestToggle = useCallback(
     (producerName?: string) => {
       if (busy) return;
-      const next = !blocked;
+      const name = producerName ?? t('block.thisProducer');
+      if (!blocked) {
+        setSheet({ open: true, name });
+        return;
+      }
       confirmSheet.show({
-        title: t(next ? 'block.confirmTitle' : 'block.unblockTitle', {
-          name: producerName ?? t('block.thisProducer'),
-        }),
-        message: t(next ? 'block.confirmBody' : 'block.unblockBody'),
+        title: t('block.unblockTitle', { name }),
+        message: t('block.unblockBody'),
         cancelLabel: t('common.cancel'),
-        actions: [
-          {
-            label: t(next ? 'block.blockCta' : 'block.unblockCta'),
-            variant: next ? 'destructive' : 'primary',
-            onPress: () => void run(next),
-          },
-        ],
+        actions: [{ label: t('block.unblockCta'), variant: 'primary', onPress: () => void unblock() }],
       });
     },
-    [blocked, busy, confirmSheet, run, t],
+    [blocked, busy, confirmSheet, t, unblock],
   );
 
-  return { blocked, busy, requestToggle };
+  const sheetProps: BlockProducerSheetProps = {
+    visible: sheet.open,
+    producerId,
+    producerName: sheet.name,
+    onClose: () => setSheet((prev) => ({ ...prev, open: false })),
+    onBlocked,
+  };
+
+  return { blocked, busy, requestToggle, sheetProps };
 }

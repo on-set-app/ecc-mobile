@@ -160,3 +160,13 @@ describe('REFERRAL_SEAT_EARNED', () => {
     expect(bellRowRoute({ type: 'BOOKING_ISSUED', actionRoute: '/bookings/b1' })).toBe('/bookings/b1');
   });
 });
+
+// Round 4 set 3 (SET3-CONTRACT §4.4): the neutral "no longer available"
+// notice opens the producer's project from its actionRoute; no type mapping.
+describe('TALENT_UNAVAILABLE', () => {
+  it('opens the project, a screen that exists', () => {
+    expect(existsSync(join(APP, 'projects', '[id]', 'index.tsx'))).toBe(true);
+    expect(bellRowRoute({ type: 'TALENT_UNAVAILABLE', actionRoute: '/projects/p1' })).toBe('/projects/p1');
+    expect(pushTapRoute({ type: 'TALENT_UNAVAILABLE', actionRoute: '/projects/p1' })).toBe('/projects/p1');
+  });
+});

@@ -1,0 +1,63 @@
+import { z } from 'zod';
+
+// =============================================================================
+// Blocking a producer with a reason — round 4 set 3, Part 4
+// (docs/round-4/SET3-CONTRACT.md §4.1 and "Agreed changes").
+// -----------------------------------------------------------------------------
+// Hand-port of the backend's BlockProducerInput / BlockProducerResult
+// (ecc-backend src/shared/dto/talent.ts). POST /v1/talents/me/block.
+// The block list (GET /v1/talents/me/blocks) stays in ./talent.ts.
+// =============================================================================
+
+/** The owner's seven reasons (2026-12-16), in display order. */
+export const BlockReasonValues = [
+  'UNPROFESSIONAL',
+  'HARASSMENT',
+  'SCAM',
+  'PAYMENT',
+  'UNSAFE',
+  'NOT_INTERESTED',
+  'OTHER',
+] as const;
+export type BlockReason = (typeof BlockReasonValues)[number];
+
+export const BlockReasons = {
+  Unprofessional: 'UNPROFESSIONAL',
+  Harassment: 'HARASSMENT',
+  Scam: 'SCAM',
+  Payment: 'PAYMENT',
+  Unsafe: 'UNSAFE',
+  NotInterested: 'NOT_INTERESTED',
+  Other: 'OTHER',
+} as const satisfies Record<string, BlockReason>;
+
+/** Longest note the server keeps (after trimming). */
+export const BLOCK_NOTE_MAX = 500;
+
+export const BlockProducerInput = z
+  .object({
+    /** The producer PROFILE id (unchanged). */
+    producerId: z.string(),
+    /** Optional: set-2 builds don't send it. */
+    reason: z.enum(BlockReasonValues).optional(),
+    note: z.string().trim().max(BLOCK_NOTE_MAX).optional(),
+    alsoReport: z.boolean().default(false),
+  })
+  .refine((input) => input.reason !== BlockReasons.Other || (input.note ?? '').length > 0, {
+    path: ['note'],
+    message: 'A note is required when the reason is OTHER',
+  });
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
+export type BlockProducerInput = z.infer<typeof BlockProducerInput>;
+
+/** 200 from a set-3 server. An older server answers with no body. */
+export const BlockProducerResult = z.object({
+  withdrawnApplications: z.number().int().min(0),
+  declinedBookings: z.number().int().min(0),
+  declinedInvitations: z.number().int().min(0),
+  closedThreads: z.number().int().min(0),
+  /** Set when alsoReport filed (or matched) a report. */
+  reportId: z.string().nullable(),
+});
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
+export type BlockProducerResult = z.infer<typeof BlockProducerResult>;

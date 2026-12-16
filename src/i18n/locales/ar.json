@@ -3466,14 +3466,69 @@
     "unblockCta": "إلغاء الحظر",
     "thisProducer": "المنتج ده",
     "confirmTitle": "تحظر {{name}}؟",
-    "confirmBody": "مش هيلاقيك في البحث ومش هيقدر يبعتلك دعوة لإعلاناته، والمحادثات اللي بينكم هتتقفل. مش هيعرف إنك حظرته. تقدر تلغي الحظر في أي وقت والمحادثات ترجع تتفتح.",
     "unblockTitle": "تلغي حظر {{name}}؟",
-    "unblockBody": "هيقدر يلاقيك في البحث ويبعتلك دعوات تاني، والمحادثات اللي بينكم هترجع تتفتح.",
+    "unblockBody": "هيقدر يلاقيك في البحث ويبعتلك دعوات تاني، والمحادثات اللي الحظر قفلها هترجع تتفتح. التقديمات والعروض والدعوات اللي اتلغت بسببه مش هترجع.",
     "blockedToast": "اتحظر.",
     "unblockedToast": "اتلغى الحظر.",
+    "reasons": {
+      "UNPROFESSIONAL": "تصرّف مش احترافي",
+      "HARASSMENT": "تحرّش أو إساءة",
+      "SCAM": "نصب أو طلب مريب",
+      "PAYMENT": "مشكلة في الدفع",
+      "UNSAFE": "محسّتش بالأمان",
+      "NOT_INTERESTED": "شغلهم مش في اهتمامي",
+      "OTHER": "حاجة تانية"
+    },
+    "sheet": {
+      "happensTitle": "إيه اللي هيحصل",
+      "happens": {
+        "search": "مش هيلاقيك في البحث ومش هيقدر يبعتلك دعوة.",
+        "applications": "تقديماتك المفتوحة على إعلانات الكاستينج بتاعته هتتسحب.",
+        "declined": "طلبات السيلف تيب وعروض الحجز والدعوات اللي لسه مستنية منه هتترفض.",
+        "chats": "المحادثات اللي بينكم هتتقفل.",
+        "bookingsStay": "الحجوزات المؤكدة هتفضل زي ما هي.",
+        "notice": "كل اللي هيوصله إنك مش هتكمل في مشروعه، ومش هيعرف أبدًا إنك حظرته ولا السبب. تقدر تلغي الحظر في أي وقت."
+      },
+      "reasonLabel": "ليه بتحظره؟",
+      "reasonHelper": "اختياري. فريق ON-SET بس هو اللي هيشوف السبب.",
+      "noteLabel": "تفاصيل (اختياري)",
+      "noteLabelRequired": "تفاصيل",
+      "notePlaceholder": "إيه اللي حصل؟",
+      "alsoReport": "بلّغ ON-SET كمان",
+      "alsoReportHint": "فريقنا هيراجع البلاغ، والمنتج مش هيعرف."
+    },
+    "result": {
+      "withdrawnApplications_zero": "مفيش تقديمات اتسحبت.",
+      "withdrawnApplications_one": "اتسحب تقديم واحد.",
+      "withdrawnApplications_two": "اتسحب تقديمين.",
+      "withdrawnApplications_few": "اتسحبت {{count}} تقديمات.",
+      "withdrawnApplications_many": "اتسحبت {{count}} تقديم.",
+      "withdrawnApplications_other": "اتسحبت {{count}} تقديم.",
+      "declinedBookings_zero": "مفيش عروض حجز اترفضت.",
+      "declinedBookings_one": "اترفض عرض حجز واحد.",
+      "declinedBookings_two": "اترفض عرضين حجز.",
+      "declinedBookings_few": "اترفضت {{count}} عروض حجز.",
+      "declinedBookings_many": "اترفضت {{count}} عرض حجز.",
+      "declinedBookings_other": "اترفضت {{count}} عرض حجز.",
+      "declinedInvitations_zero": "مفيش دعوات اترفضت.",
+      "declinedInvitations_one": "اترفضت دعوة واحدة.",
+      "declinedInvitations_two": "اترفضت دعوتين.",
+      "declinedInvitations_few": "اترفضت {{count}} دعوات.",
+      "declinedInvitations_many": "اترفضت {{count}} دعوة.",
+      "declinedInvitations_other": "اترفضت {{count}} دعوة.",
+      "closedThreads_zero": "مفيش محادثات اتقفلت.",
+      "closedThreads_one": "اتقفلت محادثة واحدة.",
+      "closedThreads_two": "اتقفلت محادثتين.",
+      "closedThreads_few": "اتقفلت {{count}} محادثات.",
+      "closedThreads_many": "اتقفلت {{count}} محادثة.",
+      "closedThreads_other": "اتقفلت {{count}} محادثة.",
+      "reported": "بلاغك وصل لـ ON-SET.",
+      "reportFailed": "اتحظر، بس البلاغ موصلش. تقدر تبلّغ عنه من صفحته."
+    },
     "errors": {
       "failed": "معرفناش نحدّث الحظر. جرّب تاني.",
-      "limit": "وصلت لأقصى عدد منتجين تقدر تحظرهم. الغي حظر حد من الإعدادات، الحسابات المحظورة، عشان تحظر حد تاني."
+      "limit": "وصلت لأقصى عدد منتجين تقدر تحظرهم. الغي حظر حد من الإعدادات، الحسابات المحظورة، عشان تحظر حد تاني.",
+      "noteRequired": "قولنا إيه اللي حصل."
     }
   },
   "referral": {

@@ -32,6 +32,7 @@ import { safeBack } from '@/src/lib/safe-back';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { ProductionsPanel } from '@/src/screens/ProductionsPanel';
 import { ReportSheet } from '@/src/screens/ReportSheet';
+import { BlockProducerSheet } from '@/src/screens/block/BlockProducerSheet';
 import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import { Roles } from '@/src/shared/enums';
@@ -158,6 +159,8 @@ function ProducerPublicProfileScreen() {
           onClose={() => setReportOpen(false)}
         />
       ) : null}
+
+      {isTalent ? <BlockProducerSheet {...block.sheetProps} /> : null}
 
       {load.status === 'loading' ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
