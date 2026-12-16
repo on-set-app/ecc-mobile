@@ -4,7 +4,7 @@ import { StyleSheet, Text as RNText } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import { TabBarIcon } from '@/components/ui/tab-bar-icon';
 import { useTheme } from '@/src/design/theme';
 import { fontFamilyFor, typography } from '@/src/design/tokens';
 import { useRouteGuard } from '@/src/lib/route-guard';
@@ -25,8 +25,9 @@ const TAB_BAR_VERTICAL_PADDING = 4;
 //   Producer: Projects · Talent · Bookings · Messages · Account
 //
 // Ink does the selecting: the active tab is ink (label + filled symbol), the
-// rest secondary. No amber in the bar; amber is reserved for the one primary
-// action on the screen.
+// rest secondary (label + outline symbol). No amber in the bar; amber is
+// reserved for the one primary action on the screen. Selecting a tab plays
+// one short effect on its symbol (docs/design/motion-guideline.md).
 //
 // Every route stays REGISTERED. A tab that is not in a role's bar is hidden
 // with tabBarItemStyle.display, never unmounted, so every stored
@@ -106,7 +107,7 @@ export default function TabLayout() {
           tabBarAccessibilityLabel: t('tabs.today'),
           tabBarItemStyle: talentOnly,
           tabBarIcon: ({ color, focused }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name={focused ? 'house.fill' : 'house'} color={color} />
+            <TabBarIcon route="hub" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />
@@ -116,7 +117,9 @@ export default function TabLayout() {
           title: t('tabs.projects'),
           tabBarAccessibilityLabel: t('tabs.projects'),
           tabBarItemStyle: producerOnly,
-          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="film.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="projects" focused={focused} color={color} size={TAB_ICON_SIZE} />
+          ),
         }}
       />
       {/* Talent "Roles". The ROUTE stays `explore`: stored notification
@@ -127,8 +130,8 @@ export default function TabLayout() {
           title: t('tabs.roles'),
           tabBarAccessibilityLabel: t('tabs.roles'),
           tabBarItemStyle: talentOnly,
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name="magnifyingglass" color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="explore" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />
@@ -139,8 +142,8 @@ export default function TabLayout() {
           title: t('tabs.talent'),
           tabBarAccessibilityLabel: t('tabs.talent'),
           tabBarItemStyle: producerOnly,
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name="magnifyingglass" color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="discover" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />
@@ -150,7 +153,9 @@ export default function TabLayout() {
           title: t('tabs.applicationsTab'),
           tabBarAccessibilityLabel: t('tabs.applicationsTab'),
           tabBarItemStyle: talentOnly,
-          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="folder.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="applications" focused={focused} color={color} size={TAB_ICON_SIZE} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -159,7 +164,9 @@ export default function TabLayout() {
           title: t('tabs.bookingsTab'),
           tabBarAccessibilityLabel: t('tabs.bookingsTab'),
           tabBarItemStyle: producerOnly,
-          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="calendar" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="bookings" focused={focused} color={color} size={TAB_ICON_SIZE} />
+          ),
         }}
       />
       {/* Tapes: a segment of Applications in ON-SET 2. Registered, never
@@ -170,7 +177,9 @@ export default function TabLayout() {
           title: t('tabs.tapes'),
           tabBarAccessibilityLabel: t('tabs.tapes'),
           tabBarItemStyle: never,
-          tabBarIcon: ({ color }) => <IconSymbol size={TAB_ICON_SIZE} name="video.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="tapes" focused={focused} color={color} size={TAB_ICON_SIZE} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -178,8 +187,8 @@ export default function TabLayout() {
         options={{
           title: t('tabs.messagesTab'),
           tabBarAccessibilityLabel: t('tabs.messagesTab'),
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name="bubble.left.fill" color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="messages" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />
@@ -190,8 +199,8 @@ export default function TabLayout() {
         options={{
           title: isProducer ? t('tabs.account') : t('tabs.profileTab'),
           tabBarAccessibilityLabel: isProducer ? t('tabs.account') : t('tabs.profileTab'),
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={TAB_ICON_SIZE} name="person.crop.circle.fill" color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon route="me" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />

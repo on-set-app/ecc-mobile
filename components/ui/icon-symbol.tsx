@@ -1,7 +1,7 @@
 // Fallback for using MaterialIcons on Android and web.
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { SymbolWeight } from 'expo-symbols';
+import { type AnimationSpec, SymbolWeight } from 'expo-symbols';
 import { ComponentProps } from 'react';
 import { type ColorValue, type StyleProp, type TextStyle } from 'react-native';
 
@@ -39,6 +39,14 @@ const MAPPING = {
   'calendar': 'calendar-today',
   // ON-SET Phase 8: the talent Tapes tab.
   'video.fill': 'videocam',
+  // Tab bar outline halves (src/lib/tab-icons.ts). iOS swaps outline → filled
+  // on select; Material Icons has no outline twin for most of these, so both
+  // halves share one glyph here and selection reads from ink + label.
+  'film': 'movie',
+  'folder': 'folder',
+  'video': 'videocam',
+  'bubble.left': 'chat',
+  'person.crop.circle': 'account-circle',
   // Skill group icons: every SKILL_GROUP_ICON_OPTIONS value the admin can
   // pick (src/shared/taxonomy/skill-taxonomy.ts). SkillGroupIcon only
   // compiles while each option has a mapping here.
@@ -89,6 +97,8 @@ export function IconSymbol({
   color: ColorValue;
   style?: StyleProp<TextStyle>;
   weight?: SymbolWeight;
+  /** iOS only (SF Symbol effect); ignored by this Material Icons fallback. */
+  animationSpec?: AnimationSpec;
 }) {
   return <MaterialIcons color={color as string} size={size} name={MAPPING[name]} style={style} />;
 }
