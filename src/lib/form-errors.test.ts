@@ -10,6 +10,7 @@ import {
   firstErrorField,
   issuesToFieldErrors,
   orphanMessage,
+  placeFieldErrors,
   revealAll,
   revealField,
   sectionOpensOnReveal,
@@ -17,6 +18,7 @@ import {
   settleResolved,
   submitBlockers,
   visibleFieldErrors,
+  withMessageLines,
   zodIssuesOf,
   type FieldErrorMap,
 } from './form-errors';
@@ -247,5 +249,38 @@ describe('serverErrorToFormErrors', () => {
 
   it('names the plural key for the screen-reader count', () => {
     expect(FIELDS_NEED_ATTENTION_KEY).toBe('forms.fieldsNeedAttention');
+  });
+});
+
+describe('placeFieldErrors', () => {
+  it('keeps errors on fields that are on screen, in screen order', () => {
+    const { placed, unplaced } = placeFieldErrors<F>(
+      { height: 'Too tall', name: 'Too short' },
+      ORDER,
+      () => true,
+    );
+    expect(placed).toEqual({ name: 'Too short', height: 'Too tall' });
+    expect(unplaced).toEqual([]);
+  });
+
+  it('moves an error on an unmounted field into the form message', () => {
+    // A field that is not rendered (a conditional box, a closed section)
+    // cannot show its error: Submit used to scroll to nothing and stop.
+    const { placed, unplaced } = placeFieldErrors<F>(
+      { name: 'Too short', city: 'Pick a city' },
+      ORDER,
+      (field) => field !== 'city',
+    );
+    expect(placed).toEqual({ name: 'Too short' });
+    expect(unplaced).toEqual(['Pick a city']);
+  });
+});
+
+describe('withMessageLines', () => {
+  it('adds lines after the message, once each', () => {
+    expect(withMessageLines('Save failed', ['Pick a city'])).toBe('Save failed\nPick a city');
+    expect(withMessageLines(null, ['Pick a city'])).toBe('Pick a city');
+    expect(withMessageLines('Same', ['Same'])).toBe('Same');
+    expect(withMessageLines(null, [])).toBeNull();
   });
 });

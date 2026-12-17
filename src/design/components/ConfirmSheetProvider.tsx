@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentType,
   type ReactNode,
 } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -237,6 +238,28 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
       </Modal>
     </ConfirmSheetContext.Provider>
   );
+}
+
+/**
+ * A modal route's own sheet host. The app-wide provider's Modal lives in the
+ * app root, and on iOS a Modal is presented by the view controller it is
+ * mounted under: the root one, which is already presenting the route's
+ * sheet, so UIKit refuses and the confirmation never appears (QA
+ * 2026-12-17: Add role on a live call did nothing). Wrapped in this, the
+ * route's `useConfirmSheet()` gets a provider mounted inside the sheet, the
+ * way RoleSkillPicker's Modal is. src/design/modal-routes.test.ts keeps every
+ * modal route that asks with a sheet on it.
+ */
+export function withScreenConfirmSheet<P extends object>(Screen: ComponentType<P>): ComponentType<P> {
+  function WithScreenConfirmSheet(props: P) {
+    return (
+      <ConfirmSheetProvider>
+        <Screen {...props} />
+      </ConfirmSheetProvider>
+    );
+  }
+  WithScreenConfirmSheet.displayName = `withScreenConfirmSheet(${Screen.displayName ?? Screen.name})`;
+  return WithScreenConfirmSheet;
 }
 
 function CheckGlyph({ color }: { color: string }) {

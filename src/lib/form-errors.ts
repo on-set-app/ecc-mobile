@@ -184,6 +184,33 @@ export function errorCount<F extends string>(errors: FieldErrorMap<F>): number {
   return Object.values(errors).filter((m) => typeof m === 'string' && m.length > 0).length;
 }
 
+/**
+ * Field errors split by whether their field is on screen now. An error on a
+ * field that is not mounted (a conditional field, a hidden section) has no
+ * place to show, so it is said in the form message instead: Submit never
+ * scrolls to nothing and stops in silence.
+ */
+export function placeFieldErrors<F extends string>(
+  errors: FieldErrorMap<F>,
+  order: readonly F[],
+  isOnScreen: (field: F) => boolean,
+): { placed: FieldErrorMap<F>; unplaced: string[] } {
+  const placed: FieldErrorMap<F> = {};
+  const unplaced: string[] = [];
+  for (const field of order) {
+    if (!hasError(errors, field)) continue;
+    const message = errors[field] as string;
+    if (isOnScreen(field)) placed[field] = message;
+    else if (!unplaced.includes(message)) unplaced.push(message);
+  }
+  return { placed, unplaced };
+}
+
+/** The form message with more lines after it; null when there is nothing to say. */
+export function withMessageLines(message: string | null, lines: readonly string[]): string | null {
+  return orphanMessage([...(message ? [message] : []), ...lines.filter((l) => l !== message)]);
+}
+
 /** Fields whose value changed between two renders (identity per key). */
 export function changedFields<F extends string>(
   previous: Partial<Record<F, unknown>>,

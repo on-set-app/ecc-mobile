@@ -15,11 +15,13 @@ import {
   emptyFormErrors,
   errorCount,
   firstErrorField,
+  placeFieldErrors,
   revealAll,
   revealField,
   settleResolved,
   submitBlockers,
   visibleFieldErrors,
+  withMessageLines,
   type FieldErrorMap,
   type FormErrorState,
   type ServerFormErrors,
@@ -47,7 +49,10 @@ import {
 //     scrolled into view (give the FormMessage `ref={form.messageRef()}`) and
 //     read out by VoiceOver;
 //   - `reveals` counts Submits and refusals: a collapsible section opens on
-//     each new one that finds an error inside (sectionOpensOnReveal).
+//     each new one that finds an error inside (sectionOpensOnReveal);
+//   - an error on a field that is not on screen (no mounted field or text
+//     box registered for it) is said in the form message instead, so Submit
+//     never scrolls to nothing and stops in silence (placeFieldErrors).
 //
 //   const form = useFormErrors({ order: FIELDS, errors, values, scrollRef });
 //   <Input ref={form.inputRef('title')} onBlur={() => form.blur('title')}
@@ -219,34 +224,62 @@ export function useFormErrors<F extends string>({
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
   };
 
-  const report = (shown: FieldErrorMap<F>) => {
+  /** A field the screen shows now: its wrapper or its text box is mounted. */
+  const isOnScreen = (field: F) => nodes.fields.has(field) || nodes.inputs.has(field);
+
+  /**
+   * Bring the first shown field error into view and say how many there are.
+   * With no field to go to, the form message (errors on fields that are not
+   * on screen, or a refusal tied to none) is the place instead.
+   */
+  const report = (shown: FieldErrorMap<F>, message: string | null, total: number) => {
     const first = firstErrorField(shown, order);
-    if (!first) return;
-    // Focus on a text box reads its error; anywhere else the error may not
-    // be read (a wrapper that is no accessible element), so say it too.
-    const countLine = t(FIELDS_NEED_ATTENTION_KEY, { count: errorCount(shown) });
-    AccessibilityInfo.announceForAccessibility(
-      attentionAnnouncement(countLine, nodes.inputs.has(first) ? null : (shown[first] ?? null)),
-    );
-    bringIntoView(first);
+    const countLine = t(FIELDS_NEED_ATTENTION_KEY, { count: total });
+    if (first) {
+      // Focus on a text box reads its error; anywhere else the error may not
+      // be read (a wrapper that is no accessible element), so say it too.
+      AccessibilityInfo.announceForAccessibility(
+        attentionAnnouncement(countLine, nodes.inputs.has(first) ? null : (shown[first] ?? null)),
+      );
+      bringIntoView(first);
+    } else if (message) {
+      scrollToNode(() => nodes.message.get('node'));
+      // Android's live region reads the message itself; iOS needs it said.
+      AccessibilityInfo.announceForAccessibility(
+        attentionAnnouncement(countLine, Platform.OS === 'ios' ? message : null),
+      );
+    }
   };
 
   const validate = () => {
     const next = revealAll(settled, errors, order);
-    setState(next);
     // Standing server errors stay shown but do not block: the server judges
     // the resend. Focus and the count still cover everything on screen.
-    if (errorCount(submitBlockers(errors, order)) === 0) return true;
-    report(visibleFieldErrors(next, errors, order, values));
+    if (errorCount(submitBlockers(errors, order)) === 0) {
+      setState(next);
+      return true;
+    }
+    const shown = visibleFieldErrors(next, errors, order, values);
+    const { placed, unplaced } = placeFieldErrors(shown, order, isOnScreen);
+    const message = withMessageLines(null, unplaced);
+    setState({ ...next, message });
+    report(placed, message, errorCount(shown));
     return false;
   };
 
   const showServerErrors = (result: ServerFormErrors<F>) => {
-    const next = applyServerErrors(settled, result, values);
+    const { placed, unplaced } = placeFieldErrors(result.fields, order, isOnScreen);
+    const message = withMessageLines(result.message, unplaced);
+    // Every field error is kept (a screen may draw one it registered no ref
+    // for); the ones with no field on screen are said in the message too.
+    const next = applyServerErrors(settled, { fields: result.fields, message }, values);
     setState(next);
-    const shown = visibleFieldErrors(next, errors, order, values);
-    if (errorCount(result.fields) > 0) report(shown);
-    else if (result.message) showMessage(result.message);
+    if (errorCount(placed) > 0) {
+      const shown = visibleFieldErrors(next, errors, order, values);
+      report(placeFieldErrors(shown, order, isOnScreen).placed, message, errorCount(shown));
+    } else if (message) {
+      showMessage(message);
+    }
   };
 
   const setMessage = (message: string | null) => {

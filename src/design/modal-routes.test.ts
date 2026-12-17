@@ -52,4 +52,15 @@ describe('modal routes', () => {
     expect(source).not.toMatch(/\bNativeHeader\b/);
     expect(source).not.toMatch(/<Stack\.Screen\b/);
   });
+
+  // The app-wide confirm sheet is a Modal mounted in the app root. On iOS the
+  // root view controller is already presenting the modal route, so that sheet
+  // cannot appear over it: Add role on a live call asked "send back to
+  // review?" where nobody could see it, and saved nothing (QA 2026-12-17).
+  // A modal route that asks with a sheet mounts its own host.
+  test.each(routes)('%s hosts its own confirm sheet if it asks with one', (name) => {
+    const source = readFileSync(routeFile(name), 'utf8');
+    if (!/\buseConfirmSheet\(\)/.test(source)) return;
+    expect(source).toMatch(/\bwithScreenConfirmSheet\(/);
+  });
 });

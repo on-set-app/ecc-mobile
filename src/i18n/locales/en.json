@@ -1437,6 +1437,7 @@
         "category": "Pick a role category.",
         "gender": "Pick who this role is for: male or female.",
         "skills": "Each skill 1-60 chars, max 20 skills.",
+        "skillsOverlap": "A skill can't be both required and preferred. Take it out of one list.",
         "dialects": "Max 5 dialects.",
         "payAmount": "Amount must be a positive number under 10M.",
         "description": "Description must be 10-5000 characters.",
