@@ -13,6 +13,8 @@
       "appleTeamId": "LY8LHRDJ97",
       "buildNumber": "1",
       "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:on-set.app"],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "ON-SET بيستخدم موقعك عشان تحط دبوس على مكان التصوير. تقدر كمان تحرّك الخريطة بإيدك."
@@ -30,7 +32,21 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "on-set.app",
+              "pathPrefix": "/reset-password"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "output": "static",
@@ -86,6 +102,7 @@
         }
       ],
       "expo-font",
+      "expo-apple-authentication",
       "expo-web-browser",
       "expo-asset",
       [
