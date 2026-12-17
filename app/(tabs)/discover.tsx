@@ -36,6 +36,7 @@ import { ApiError } from '@/src/lib/api';
 import { searchRowReel, talentGridCardWidth, talentGridColumns } from '@/src/lib/talent-card';
 import { searchTalent } from '@/src/lib/talent-client';
 import { talentNameQuery } from '@/src/lib/talent-name-query';
+import { PROFILE_OPENED_FROM, talentProfileHref } from '@/src/lib/talent-profile-route';
 import { useDebouncedValue } from '@/src/lib/use-debounced-value';
 import {
   TalentSearchFilterSheet,
@@ -254,10 +255,7 @@ export default function DiscoverScreen() {
         width={cardWidth}
         singleColumn={columns === 1}
         onPress={() =>
-          router.push({
-            pathname: '/profiles/talent/[id]',
-            params: { id: item.id },
-          } as never)
+          router.push(talentProfileHref(item.id, PROFILE_OPENED_FROM.SEARCH) as never)
         }
       />
     ),

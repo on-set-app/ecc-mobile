@@ -12,8 +12,13 @@ import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
-import { profileLoadErrorKind, type ProfileLoadError } from '@/src/lib/profile-load-error';
+import {
+  isRetryableProfileLoad,
+  profileLoadErrorKind,
+  type ProfileLoadError,
+} from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
+import { readOpenedFrom } from '@/src/lib/talent-profile-route';
 import { safeBack } from '@/src/lib/safe-back';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
@@ -39,11 +44,15 @@ import { isolate } from '@/src/lib/bidi';
 
 type Load =
   | { status: 'loading' }
-  | { status: 'error'; kind: ProfileLoadError; message: string }
+  | { status: 'error'; kind: ProfileLoadError; message: string; retryable: boolean }
   | { status: 'ready'; data: TalentPublicProfile };
 
 function TalentPublicProfileScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `from`: PROFILE_OPENED_FROM when the entry proves the profile exists
+  // (an application), so a 404 reads as unavailable rather than missing.
+  const params = useLocalSearchParams<{ id: string; from?: string | string[] }>();
+  const id = params.id;
+  const from = readOpenedFrom(params.from);
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -73,12 +82,19 @@ function TalentPublicProfileScreen() {
         // unclassified failure comes from the shared apiErrorCopy mapping.
         setLoad({
           status: 'error',
-          kind: err instanceof ApiError ? profileLoadErrorKind(err) : 'generic',
+          kind: err instanceof ApiError ? profileLoadErrorKind(err, from) : 'generic',
           message: apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }),
+          // No reply or a 5xx: offer Try again. A 4xx answer is final.
+          retryable: isRetryableProfileLoad(err),
         });
       }
     }
-  }, [id, t]);
+  }, [id, from, t]);
+
+  const onRetry = () => {
+    setLoad({ status: 'loading' });
+    void refresh();
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -158,6 +174,14 @@ function TalentPublicProfileScreen() {
                 variant="primary"
                 size="md"
                 onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
+              />
+            ) : null}
+            {load.retryable ? (
+              <Button
+                label={t('common.retry')}
+                variant="primary"
+                size="md"
+                onPress={onRetry}
               />
             ) : null}
             <Button
