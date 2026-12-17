@@ -15,6 +15,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import {
   initialSheetState,
+  dropSheet,
   nextSheetState,
   sheetWatchdogMs,
   type SheetEvent,
@@ -105,11 +106,13 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState<SheetState>(initialSheetState);
   const sheetRef = useRef<SheetState>(initialSheetState);
 
-  // Read by the watchdog's refusal, which runs outside a render.
+  // The options as last set, for handlers that run outside a render (the
+  // watchdog's refusal, Cancel). Written with every setOptions.
   const optionsRef = useRef<ConfirmSheetOptions | null>(null);
-  useEffect(() => {
-    optionsRef.current = options;
-  }, [options]);
+  const putOptions = useCallback((next: ConfirmSheetOptions | null) => {
+    optionsRef.current = next;
+    setOptions(next);
+  }, []);
   // Set when the chosen action waits for the fresh Modal (see below).
   const pendingAfterRemountRef = useRef(false);
 
@@ -125,11 +128,11 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
       sheetRef.current = moved.state;
       setSheet(moved.state);
       if (moved.refused) {
-        if (__DEV__) console.warn('[ConfirmSheet] the sheet never showed; reset (presented over a native modal?)');
+        if (__DEV__) console.warn('[ConfirmSheet] the sheet went away without the user (refused, or dismissed by iOS)');
         pendingRef.current = null;
-        // Nobody saw it, but whoever asked hears that it went away.
-        optionsRef.current?.onDismiss?.();
-        setOptions(null);
+        // Cleared first, then whoever asked hears it went away: a sheet
+        // their onDismiss shows is kept.
+        dropSheet(optionsRef.current, () => putOptions(null));
       }
       if (moved.runPending === 'now') runPending();
       // After the fresh Modal mounts, and a frame later: the thrown-away
@@ -137,7 +140,7 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
       // at once would be refused.
       else if (moved.runPending === 'nextFrame') pendingAfterRemountRef.current = true;
     },
-    [runPending],
+    [putOptions, runPending],
   );
 
   useEffect(() => {
@@ -157,19 +160,16 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
   const show = useCallback(
     (next: ConfirmSheetOptions) => {
       pendingRef.current = null;
-      setOptions(next);
+      putOptions(next);
       step('show');
     },
-    [step],
+    [putOptions, step],
   );
 
   const dismiss = useCallback(() => {
-    setOptions((current) => {
-      current?.onDismiss?.();
-      return null;
-    });
     step('hide');
-  }, [step]);
+    dropSheet(optionsRef.current, () => putOptions(null));
+  }, [putOptions, step]);
 
   const runAction = useCallback(
     (action: ConfirmSheetAction) => {
@@ -178,15 +178,15 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
         // actually left the screen — required when the action presents
         // another modal.
         pendingRef.current = action.onPress ?? null;
-        setOptions(null);
+        putOptions(null);
         step('hide');
       } else {
-        setOptions(null);
+        putOptions(null);
         step('hide');
         action.onPress?.();
       }
     },
-    [step],
+    [putOptions, step],
   );
 
   const onModalShown = useCallback(() => step('shown'), [step]);

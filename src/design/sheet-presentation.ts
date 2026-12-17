@@ -62,7 +62,11 @@ export type PendingRun = 'now' | 'nextFrame' | 'no';
 
 export interface SheetTransition {
   readonly state: SheetState;
-  /** The sheet was refused (never shown): drop its options and pending action. */
+  /**
+   * The sheet went away without the user: refused (never shown), or
+   * dismissed by iOS itself. Drop its options and pending action, and tell
+   * whoever asked (dropSheet).
+   */
   readonly refused: boolean;
   readonly runPending: PendingRun;
 }
@@ -92,12 +96,19 @@ export function nextSheetState(
     case 'hide':
       return move(state, state.phase === 'closed' ? 'closed' : 'dismissing');
     case 'dismissed':
-      // Only a sheet that is leaving can have left. A late onDismiss — from
-      // a host thrown away, or from the sheet before a quick re-show — must
-      // not close a sheet that is presenting: that would stop its watchdog
-      // and could leave a refused host stuck again.
-      if (state.phase !== 'dismissing') return move(state, state.phase);
-      return { state: { ...state, phase: 'closed' }, refused: false, runPending: 'now' };
+      // A sheet that was leaving has left: run what the user chose.
+      if (state.phase === 'dismissing') {
+        return { state: { ...state, phase: 'closed' }, refused: false, runPending: 'now' };
+      }
+      // A shown sheet iOS took down itself (its presenter went away): closed,
+      // and dropped, or it would stay "open" with nothing on screen.
+      if (state.phase === 'shown') {
+        return { state: { ...state, phase: 'closed' }, refused: true, runPending: 'no' };
+      }
+      // A late onDismiss — from a host thrown away, or from the sheet before
+      // a quick re-show — must not close a sheet that is presenting: that
+      // would stop its watchdog and could leave a refused host stuck again.
+      return move(state, state.phase);
     case 'timeout': {
       const fresh = { phase: 'closed' as const, generation: state.generation + 1 };
       if (state.phase === 'presenting') return { state: fresh, refused: true, runPending: 'no' };
@@ -105,6 +116,20 @@ export function nextSheetState(
       return move(state, state.phase);
     }
   }
+}
+
+/**
+ * Drop a sheet that went away without the user, then tell whoever asked.
+ * In that order: an `onDismiss` that shows another sheet must not have it
+ * cleared straight after.
+ */
+export function dropSheet<O extends { readonly onDismiss?: () => void }>(
+  current: O | null,
+  clear: () => void,
+): void {
+  const onDismiss = current?.onDismiss;
+  clear();
+  onDismiss?.();
 }
 
 /** The watchdog for a phase, or null when nothing is awaited. */
