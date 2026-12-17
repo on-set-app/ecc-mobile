@@ -1,30 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { SIGNED_OUT_HREF } from './route-access';
+export { INTRO_NEXT_ROUTE, INTRO_ROUTE } from './intro-gate';
 
 // =============================================================================
-// Intro photo screens (round 4, E1) — routes and the "seen" flag.
+// Intro photo screens (round 4, E1) — the "seen" flag.
 // -----------------------------------------------------------------------------
-// The intro is shown to a signed-out user until the first sign-in on this
-// device. "Seen" is set by Skip, by Get Started, and by any successful
-// sign-in (enterSignedIn), and it is never cleared: signing out does not
-// bring the photos back.
+// The intro is shown to a signed-out user on the first launch, until Skip or
+// Get Started (app/intro.tsx). Signing in does not set it, and it is never
+// cleared: signing out does not bring the photos back once dismissed. Where
+// the gate sends a signed-out user is decided in intro-gate.ts.
 //
 // The gate (app/index.tsx) decides during render, so the flag is also held
 // in memory: hydrated behind the splash with the session, flipped at once by
 // markIntroSeen. Everything here is free of React so it is testable in node.
 // =============================================================================
 
-export const INTRO_ROUTE = '/intro';
-
 /**
- * Where Skip and Get Started go, and where the gate sends a signed-out user
- * who has already seen the intro: the signed-out entry screen (the Sign up /
- * Sign in choice).
+ * v2 (2026-12-17): v1 was also written by every sign-in, so on a phone that
+ * had signed in it was set without the photos ever showing. v1 is ignored,
+ * and the intro shows once more on such a phone the next time it launches
+ * signed out.
  */
-export const INTRO_NEXT_ROUTE = SIGNED_OUT_HREF;
-
-export const INTRO_STORAGE_KEY = 'ecc.intro.seen.v1';
+export const INTRO_STORAGE_KEY = 'ecc.intro.seen.v2';
 export const INTRO_SEEN_VALUE = '1';
 
 /** The two storage calls this needs; AsyncStorage fits. */
@@ -35,7 +32,7 @@ export interface IntroStorage {
 
 let seenInMemory = false;
 
-/** Whether the intro was skipped, finished, or made moot by a sign-in. */
+/** Whether the intro was skipped or finished on this device. */
 export async function hasSeenIntro(storage: IntroStorage = AsyncStorage): Promise<boolean> {
   try {
     return (await storage.getItem(INTRO_STORAGE_KEY)) === INTRO_SEEN_VALUE;
@@ -69,19 +66,4 @@ export function isIntroSeen(): boolean {
 
 export function resetIntroSeenForTests(): void {
   seenInMemory = false;
-}
-
-export interface SignedOutEntryInput {
-  /** `isIntroSeen()`. */
-  introSeen: boolean;
-  /**
-   * The session's `onboarded` flag: an account has signed in on this device
-   * before. It covers installs that signed in on a build without the intro.
-   */
-  everSignedIn: boolean;
-}
-
-/** Where the gate sends a signed-out user: the intro first, once. */
-export function signedOutEntryRoute({ introSeen, everSignedIn }: SignedOutEntryInput): string {
-  return introSeen || everSignedIn ? INTRO_NEXT_ROUTE : INTRO_ROUTE;
 }

@@ -4,7 +4,8 @@ import { View } from 'react-native';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
-import { isIntroSeen, signedOutEntryRoute } from '@/src/lib/intro';
+import { isIntroSeen } from '@/src/lib/intro';
+import { signedOutEntryRoute } from '@/src/lib/intro-gate';
 import { PRODUCER_ONBOARDING_ROUTE, resumesProducerOnboarding } from '@/src/lib/producer-onboarding-flow';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
 import { homeHrefForRole } from '@/src/lib/route-access';
@@ -23,15 +24,11 @@ export default function Index() {
 
   if (session.status === 'loading') return holding;
   if (session.status === 'signed-out') {
-    // Signed-out users see the intro photos first (until Skip / Get Started
-    // or the first sign-in on this device), then the entry screen with the
-    // Sign up / Sign in choice; the account type is picked after the code, by
-    // new users only.
-    // The legacy `onboarded` flag is still written elsewhere.
-    const entry = signedOutEntryRoute({
-      introSeen: isIntroSeen(),
-      everSignedIn: session.onboarded,
-    });
+    // Signed-out users see the intro photos on the first launch (until Skip
+    // or Get Started), then the entry screen with the Sign up / Sign in
+    // choice; the account type is picked after the code, by new users only.
+    // Only the intro's own flag decides (src/lib/intro-gate.ts).
+    const entry = signedOutEntryRoute({ introSeen: isIntroSeen() });
     return <Redirect href={entry as never} />;
   }
 
