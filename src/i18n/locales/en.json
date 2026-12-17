@@ -253,7 +253,8 @@
     "notices": {
       "passwordReset": "Your new password is saved. Sign in with it.",
       "resetLinkInvalid": "That link has expired or was already used. Enter your email and tap Forgot password? to get a new one.",
-      "resetLinkIncomplete": "That link was incomplete. Enter your email and tap Forgot password? to get a new one."
+      "resetLinkIncomplete": "That link was incomplete. Enter your email and tap Forgot password? to get a new one.",
+      "socialEmailUnverified": "We couldn't confirm the email on that Apple or Google account. Use your email and a password instead."
     },
     "resetSignedIn": {
       "title": "Set a new password?",
@@ -280,6 +281,7 @@
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
+      "busy": "We're busy right now. Try again in a moment.",
       "tooMany": "Too many requests. Wait a bit.",
       "network": "Check your internet connection.",
       "locked": "This account was deleted and is locked. Contact support to restore it.",

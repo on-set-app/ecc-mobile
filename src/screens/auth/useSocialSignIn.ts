@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { appleSignIn, googleSignIn, talentDeviceId } from '@/src/lib/auth-client';
-import { AUTH_NOTICES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import { AUTH_NOTICES, AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
 import { signInWithAppleSheet, signInWithGoogleSheet } from '@/src/lib/native-sign-in';
 import { socialAuthOutcome, type SocialAuthOutcome } from '@/src/lib/post-auth';
 import type { SignupRole } from '@/src/lib/signup-flow';
@@ -20,11 +20,14 @@ import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from './useAu
 // consent that continuing gave. What comes back that is not a session:
 //   * the sheet closed → nothing;
 //   * ACCOUNT_NOT_FOUND (sign-in) → Welcome, saying there is no account;
+//   * SOCIAL_EMAIL_UNVERIFIED → Sign in (email and password), saying the
+//     provider's email could not be confirmed; from the join screen and from
+//     Sign in alike (Sign in opens afresh with the notice);
 //   * a refused referral code → the caller's field;
 //   * anything else → the caller's form message.
 // =============================================================================
 
-export type SocialFailure = Exclude<SocialAuthOutcome, { kind: 'noAccount' }>;
+export type SocialFailure = Exclude<SocialAuthOutcome, { kind: 'noAccount' } | { kind: 'emailUnverified' }>;
 
 /** The native sheet itself failed (not the user closing it): no request was sent. */
 const SHEET_FAILED_KEY = 'auth.social.failed';
@@ -116,6 +119,13 @@ export function useSocialSignIn(options: { intent: SocialAuthIntentValue; role?:
           router.dismissTo({
             pathname: SIGNED_OUT_ENTRY_ROUTE,
             params: { notice: AUTH_NOTICES.NoAccount },
+          } as never);
+          return null;
+        }
+        if (outcome.kind === 'emailUnverified') {
+          router.replace({
+            pathname: AUTH_ROUTES.SignIn,
+            params: { notice: AUTH_NOTICES.SocialEmailUnverified },
           } as never);
           return null;
         }

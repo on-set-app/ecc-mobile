@@ -131,11 +131,14 @@ export const AUTH_NOTICE_COPY: Record<AuthNotice, { key: string; tone: 'notice' 
   [AUTH_NOTICES.PasswordReset]: { key: 'auth.notices.passwordReset', tone: 'notice' },
   [AUTH_NOTICES.ResetLinkInvalid]: { key: 'auth.notices.resetLinkInvalid', tone: 'danger' },
   [AUTH_NOTICES.ResetLinkIncomplete]: { key: 'auth.notices.resetLinkIncomplete', tone: 'danger' },
+  [AUTH_NOTICES.SocialEmailUnverified]: { key: 'auth.notices.socialEmailUnverified', tone: 'notice' },
 };
 
 export type SocialAuthOutcome =
   /** Sign-in with no account: Welcome, saying so. */
   | { kind: 'noAccount' }
+  /** The provider has not verified the email: Sign in (email + password), saying so. */
+  | { kind: 'emailUnverified' }
   /** The talent's referral code was refused: the join screen's field says why. */
   | { kind: 'referral'; failure: ReferralFailure }
   /** Anything else: the form message. */
@@ -147,6 +150,7 @@ export const PROVIDER_NOT_CONFIGURED_KEY = 'auth.social.notConfigured';
 /** POST /auth/apple or /auth/google refused. */
 export function socialAuthOutcome(error: unknown): SocialAuthOutcome {
   if (isAuthError(error, AUTH_ERROR_CODES.AccountNotFound)) return { kind: 'noAccount' };
+  if (isAuthError(error, AUTH_ERROR_CODES.SocialEmailUnverified)) return { kind: 'emailUnverified' };
   if (isAuthError(error, AUTH_ERROR_CODES.AuthProviderNotConfigured)) {
     return { kind: 'message', key: PROVIDER_NOT_CONFIGURED_KEY };
   }

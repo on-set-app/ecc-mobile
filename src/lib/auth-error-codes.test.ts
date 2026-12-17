@@ -20,6 +20,7 @@ describe('authErrorCopyKey', () => {
     [err(429, 'RATE_LIMITED'), 'auth.errors.tooMany'],
     [err(0), 'auth.errors.network'],
     [err(500, 'INTERNAL_ERROR'), 'auth.errors.generic'],
+    [err(503, AUTH_ERROR_CODES.AuthBusy), 'auth.errors.busy'],
   ])('maps %j', (e, key) => {
     expect(authErrorCopyKey(e)).toBe(key);
   });

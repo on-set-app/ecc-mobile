@@ -73,6 +73,11 @@ export const AUTH_NOTICES = {
   PasswordReset: 'passwordReset',
   /** Sign in: the reset link was used or too old; ask for a new one. */
   ResetLinkInvalid: 'resetLinkInvalid',
+  /**
+   * Sign in: an Apple / Google sign-up was refused because the provider has
+   * not verified the email (SOCIAL_EMAIL_UNVERIFIED): use email and password.
+   */
+  SocialEmailUnverified: 'socialEmailUnverified',
   /** Sign in: the reset link arrived without a usable token; ask for a new one. */
   ResetLinkIncomplete: 'resetLinkIncomplete',
 } as const;

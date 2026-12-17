@@ -162,6 +162,20 @@ describe('Apple / Google refusals', () => {
     expect(socialAuthOutcome(err(404, 'ACCOUNT_NOT_FOUND'))).toEqual({ kind: 'noAccount' });
   });
 
+  it('sends an email the provider has not verified to Sign in, with its notice', () => {
+    expect(socialAuthOutcome(err(409, 'SOCIAL_EMAIL_UNVERIFIED'))).toEqual({ kind: 'emailUnverified' });
+    const { key, tone } = AUTH_NOTICE_COPY[AUTH_NOTICES.SocialEmailUnverified];
+    expect(tone).toBe('notice');
+    expect(typeof lookUp(en, key)).toBe('string');
+    expect(typeof lookUp(ar, key)).toBe('string');
+  });
+
+  it('reads the notice param on Sign in', () => {
+    expect(
+      authNoticeFromParam(AUTH_NOTICES.SocialEmailUnverified, [AUTH_NOTICES.SocialEmailUnverified]),
+    ).toBe(AUTH_NOTICES.SocialEmailUnverified);
+  });
+
   it('hands a refused referral code to the field', () => {
     expect(socialAuthOutcome(err(400, 'REFERRAL_CODE_INVALID', { reason: 'EXPIRED' }))).toEqual({
       kind: 'referral',

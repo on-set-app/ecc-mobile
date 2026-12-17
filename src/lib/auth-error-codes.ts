@@ -25,6 +25,14 @@ export const AUTH_ERROR_CODES = {
   InvalidCredentials: 'INVALID_CREDENTIALS',
   /** 503 — POST /auth/apple or /auth/google while the server's Apple / Google ids are unset. */
   AuthProviderNotConfigured: 'AUTH_PROVIDER_NOT_CONFIGURED',
+  /**
+   * 409 — POST /auth/apple or /auth/google, sign-up: the provider has not
+   * verified the account's email (Google: only @gmail.com, or a Workspace
+   * account whose hd matches the domain), or the token carries none.
+   */
+  SocialEmailUnverified: 'SOCIAL_EMAIL_UNVERIFIED',
+  /** 503 — the password endpoints (signup, login, forgot, reset) are overloaded: retry soon. */
+  AuthBusy: 'AUTH_BUSY',
   /** 404 — POST /auth/apple or /auth/google, sign-in: no account for that Apple ID / Google account. */
   AccountNotFound: 'ACCOUNT_NOT_FOUND',
   /** 400/410 — POST /auth/password/reset: the link is not one we sent, or was used. */
@@ -61,7 +69,8 @@ const TOO_MANY_REQUESTS_STATUS = 429;
 
 /**
  * i18n key for a failed auth request that no field explains: offline,
- * throttled, a locked or admin account, or anything else.
+ * throttled, busy (503 AUTH_BUSY: try again), a locked or admin account, or
+ * anything else.
  */
 export function authErrorCopyKey(value: unknown): string {
   const e = asStatusError(value);
@@ -71,6 +80,8 @@ export function authErrorCopyKey(value: unknown): string {
       return 'auth.errors.locked';
     case AUTH_ERROR_CODES.AdminAuthRequired:
       return 'auth.errors.adminOnly';
+    case AUTH_ERROR_CODES.AuthBusy:
+      return 'auth.errors.busy';
     default:
       // ThrottlerGuard 429s arrive without the domain-error envelope.
       return e.status === TOO_MANY_REQUESTS_STATUS ? 'auth.errors.tooMany' : 'auth.errors.generic';

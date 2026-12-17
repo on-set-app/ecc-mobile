@@ -50,6 +50,7 @@ const SIGN_IN_NOTICES = [
   AUTH_NOTICES.PasswordReset,
   AUTH_NOTICES.ResetLinkInvalid,
   AUTH_NOTICES.ResetLinkIncomplete,
+  AUTH_NOTICES.SocialEmailUnverified,
 ] as const;
 
 type Line = { text: string; tone: 'notice' | 'danger' } | null;

@@ -152,6 +152,25 @@ describe('Forgot password?', () => {
     expect(forgotPasswordResult(err(429))).toEqual({ tone: 'error', key: 'auth.errors.tooMany' });
     expect(forgotPasswordResult(err(503))).toEqual({ tone: 'error', key: 'auth.errors.generic' });
   });
+
+  it('never takes a busy server (503 AUTH_BUSY) for a sent link', () => {
+    expect(forgotPasswordResult(err(503, 'AUTH_BUSY'))).toEqual({ tone: 'error', key: 'auth.errors.busy' });
+  });
+});
+
+describe('503 AUTH_BUSY on the password endpoints', () => {
+  const busy = err(503, 'AUTH_BUSY');
+
+  it('is a form message to retry on sign-up, sign-in and reset', () => {
+    expect(signUpErrorPlacement(busy)).toEqual({ kind: 'form', fields: {}, messageKey: 'auth.errors.busy' });
+    expect(signInErrorMessageKey(busy)).toBe('auth.errors.busy');
+    expect(resetErrorPlacement(busy)).toEqual({ kind: 'message', key: 'auth.errors.busy' });
+  });
+
+  it('has copy in both languages', () => {
+    expect(typeof lookUp(en, 'auth.errors.busy')).toBe('string');
+    expect(typeof lookUp(ar, 'auth.errors.busy')).toBe('string');
+  });
 });
 
 describe('Set a new password refusals (all 400, confirmed)', () => {
