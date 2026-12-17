@@ -391,12 +391,25 @@ const messageOnly = (message: string): ServerFormErrors<RoleFormField> => ({
  */
 export const ROLE_SAVE_CODE_COPY: Readonly<Record<string, string>> = {
   [PROJECT_ERROR_CODES.RolesFrozen]: 'projects.role.errors.rolesFrozen',
-  [PROJECT_ERROR_CODES.NotEditable]: 'projects.role.errors.roleNotEditable',
   [PROJECT_ERROR_CODES.ProducerNotVerified]: 'projects.review.errors.notVerified',
 };
 
+/**
+ * The call is in review or closed. On Add there is no role yet, so it is
+ * said about the call; on Edit, about the role.
+ */
+const NOT_EDITABLE_COPY = {
+  add: 'projects.logistics.errors.notEditable',
+  edit: 'projects.role.errors.roleNotEditable',
+} as const;
+
+const HTTP_REQUEST_TIMEOUT = 408;
+const HTTP_TOO_MANY_REQUESTS = 429;
+const HTTP_SERVER_ERROR_MIN = 500;
+
 /** Statuses where sending again can work: no answer, too many, the server's own failure. */
-const isRetryable = (status: number) => status === 408 || status === 429 || status >= 500;
+const isRetryable = (status: number) =>
+  status === HTTP_REQUEST_TIMEOUT || status === HTTP_TOO_MANY_REQUESTS || status >= HTTP_SERVER_ERROR_MIN;
 
 /**
  * A failed save, placed on the form: under a field when one is named, else
@@ -411,12 +424,14 @@ export function roleSaveFailureToFormErrors(
 ): ServerFormErrors<RoleFormField> {
   const saveFailed = t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate');
   if (!refusal) return messageOnly(saveFailed);
+  const notEditable = t(isEdit ? NOT_EDITABLE_COPY.edit : NOT_EDITABLE_COPY.add);
+  if (refusal.code === PROJECT_ERROR_CODES.NotEditable) return messageOnly(notEditable);
   const coded = refusal.code ? ROLE_SAVE_CODE_COPY[refusal.code] : undefined;
   if (coded) return messageOnly(t(coded));
   // A refusal retrying cannot fix: say so without "try again".
   const refused = t('projects.role.errors.refused');
   const kind = roleSaveErrorKind(refusal);
-  if (kind === 'notEditable') return messageOnly(t('projects.role.errors.roleNotEditable'));
+  if (kind === 'notEditable') return messageOnly(notEditable);
   if (kind === 'crossState') {
     // A range the server checked against the stored row marks its box, in
     // the user's words; any other is said above the form.

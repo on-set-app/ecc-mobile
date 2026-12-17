@@ -271,15 +271,6 @@ export function changedFields<F extends string>(
 /** Plural copy for the screen-reader line "2 fields need attention". */
 export const FIELDS_NEED_ATTENTION_KEY = 'forms.fieldsNeedAttention';
 
-/**
- * What the screen reader says on a blocked Submit: the count, then the first
- * error's words when focus cannot be trusted to read them (the first bad
- * field has no text box). One announcement: a second would cut the first off.
- */
-export function attentionAnnouncement(countLine: string, firstError: string | null): string {
-  return firstError ? `${countLine}\n${firstError}` : countLine;
-}
-
 // ---------------------------------------------------------------------------
 // Zod / API issues → fields
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { useMemo, useState, type RefObject } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -130,6 +130,9 @@ export function useFormErrors<F extends string>({
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
   const [state, setState] = useState<FormErrorState<F>>(emptyFormErrors);
+  // Bumped by every Submit, refusal and message; a delayed reveal from an
+  // older one does nothing.
+  const revealGeneration = useRef(0);
 
   // A revealed field that is valid again is dropped right away (adjusting
   // state while rendering — React's pattern for derived resets), so a later
@@ -217,7 +220,11 @@ export function useFormErrors<F extends string>({
    */
   const reveal = (shown: FieldErrorMap<F>, message: string | null) => {
     const total = errorCount(shown);
+    const generation = revealGeneration.current;
     setTimeout(() => {
+      // A later Submit, refusal or message replaced this one: its plan (and
+      // the message it would write) is stale.
+      if (generation !== revealGeneration.current) return;
       const plan = planReveal({
         shown,
         order,
@@ -246,6 +253,7 @@ export function useFormErrors<F extends string>({
   };
 
   const validate = () => {
+    revealGeneration.current += 1;
     const next = revealAll(settled, errors, order);
     setState(next);
     // Standing server errors stay shown but do not block: the server judges
@@ -256,6 +264,7 @@ export function useFormErrors<F extends string>({
   };
 
   const showServerErrors = (result: ServerFormErrors<F>) => {
+    revealGeneration.current += 1;
     const next = applyServerErrors(settled, result, values);
     setState(next);
     if (errorCount(result.fields) > 0) {
@@ -266,6 +275,7 @@ export function useFormErrors<F extends string>({
   };
 
   const setMessage = (message: string | null) => {
+    revealGeneration.current += 1;
     setState((prev) => ({ ...prev, message }));
     if (message) showMessage(message);
   };

@@ -131,7 +131,6 @@ describe('roleSaveFailureToFormErrors', () => {
 
   it.each([
     [PROJECT_ERROR_CODES.RolesFrozen, 409, 'projects.role.errors.rolesFrozen'],
-    [PROJECT_ERROR_CODES.NotEditable, 409, 'projects.role.errors.roleNotEditable'],
     [PROJECT_ERROR_CODES.ProducerNotVerified, 403, 'projects.review.errors.notVerified'],
   ])('%s has its own message', (code, status, key) => {
     expect(roleSaveFailureToFormErrors({ status, code, message: 'x' }, t, false)).toEqual({
@@ -140,11 +139,18 @@ describe('roleSaveFailureToFormErrors', () => {
     });
   });
 
+  it('says a locked call about the call on Add, about the role on Edit', () => {
+    const refusal = { status: 409, code: PROJECT_ERROR_CODES.NotEditable, message: 'x' };
+    expect(roleSaveFailureToFormErrors(refusal, t, false).message).toBe('projects.logistics.errors.notEditable');
+    expect(roleSaveFailureToFormErrors(refusal, t, true).message).toBe('projects.role.errors.roleNotEditable');
+  });
+
   it('says "try again" only where retrying can work', () => {
     const say = (refusal: RoleSaveRefusal | null) => roleSaveFailureToFormErrors(refusal, t, false).message;
     expect(say(null)).toBe('projects.role.errors.saveCreate');
     expect(say({ status: 503, message: 'x' })).toBe('projects.role.errors.saveCreate');
     expect(say({ status: 429, message: 'x' })).toBe('projects.role.errors.saveCreate');
+    expect(say({ status: 408, message: 'x' })).toBe('projects.role.errors.saveCreate');
     expect(say({ status: 400, code: 'SOMETHING_NEW', message: 'x' })).toBe('projects.role.errors.refused');
     expect(say({ status: 403, code: 'SOMETHING_NEW', message: 'x' })).toBe('projects.role.errors.refused');
   });

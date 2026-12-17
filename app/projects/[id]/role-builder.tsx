@@ -205,7 +205,8 @@ function RoleBuilderScreen() {
       seededRef.current = true;
       setLoaded(true);
     } catch {
-      // Said in the sheet, with a Retry: a toast would be drawn under it.
+      // Said on the form, next to Add, with a Retry: the form can't be
+      // saved until the role and its call have loaded.
       setLoadFailed(true);
       formErrors.setMessage(t('projects.role.errors.generic'));
     } finally {

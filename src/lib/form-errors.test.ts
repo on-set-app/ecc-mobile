@@ -2,7 +2,6 @@ import {
   FIELDS_NEED_ATTENTION_KEY,
   VALIDATION_FAILED_CODE,
   applyServerErrors,
-  attentionAnnouncement,
   changedFields,
   clearServerFields,
   emptyFormErrors,
@@ -75,18 +74,6 @@ describe('field error timing', () => {
     const visible = visibleFieldErrors(state, errors, ORDER);
     expect(firstErrorField(visible, ORDER)).toBe('name');
     expect(errorCount(visible)).toBe(2);
-  });
-});
-
-describe('attentionAnnouncement', () => {
-  it('is the count alone when focus lands on a text box that reads its error', () => {
-    expect(attentionAnnouncement('2 fields need attention', null)).toBe('2 fields need attention');
-  });
-
-  it('adds the first error when focus may not read it', () => {
-    expect(attentionAnnouncement('1 field needs attention', 'Pick a role')).toBe(
-      '1 field needs attention\nPick a role',
-    );
   });
 });
 

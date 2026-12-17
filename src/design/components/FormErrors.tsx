@@ -4,7 +4,7 @@ import { View, type HostInstance } from 'react-native';
 import { AlertGlyph } from '../icons/glyphs';
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
-import { HeaderTextButton } from './HeaderTextButton';
+import { Button } from './Button';
 import { Text } from './Text';
 
 // =============================================================================
@@ -118,7 +118,8 @@ export function FormMessage({
           {message}
         </Text>
       </View>
-      {action ? <HeaderTextButton label={action.label} onPress={action.onPress} /> : null}
+      {/* Small ghost button: 36 pt drawn, hit area padded to 44 pt. */}
+      {action ? <Button label={action.label} variant="ghost" size="sm" onPress={action.onPress} /> : null}
     </View>
   );
 }
