@@ -935,8 +935,8 @@
     },
     "verification": {
       "title": "Verify your account",
-      "subtitleCompany": "To verify a company, we need these documents.",
-      "subtitleIndividual": "To verify you, we need one ID document.",
+      "subtitleCompany": "To verify a company, we only need the national ID of the person who represents it. The other documents are optional.",
+      "subtitleIndividual": "To verify you, we only need your national ID.",
       "goLiveNote": "You can do this later, but your first project can't go live until your verification is approved.",
       "start": "Start verification",
       "later": "Later"
@@ -1014,7 +1014,7 @@
         "subtitle": "Your company's tax card and its 9-digit registration number."
       },
       "REPRESENTATIVE_ID": {
-        "title": "Representative's ID",
+        "title": "Representative's national ID",
         "subtitle": "National ID of the person who represents the company. Front and back."
       },
       "BUSINESS_LICENSE": {
@@ -1044,15 +1044,17 @@
     "documentHint": "A clear photo or scan. We delete it once the check is done.",
     "requirements": {
       "IDENTITY": {
-        "title": "National ID or passport",
-        "subtitle": "Your own ID. One of the two is enough."
+        "title": "National ID",
+        "subtitle": "Your own national ID. Front and back.",
+        "passportRenewHint": "You'll need your national ID when this renews."
       }
     },
     "taxIdLabel": "Tax registration number",
     "taxIdHelper": "9 digits, as printed on the tax card.",
     "identity": {
       "unavailable": "Camera verification isn't available for your account right now. You can upload your ID instead.",
-      "uploadInstead": "Upload your ID instead"
+      "uploadInstead": "Upload your ID instead",
+      "cameraIntro": "Use your original national ID and take a selfie. Didit checks your ID and matches it to your face, directly inside ON-SET."
     }
   },
   "verification": {
@@ -1095,7 +1097,7 @@
       "loadError": "Couldn't load your checks.",
       "approvedUntil": "Approved until {{date}}",
       "summary": {
-        "notSubmitted": "Send the documents below. Your first project can't go live until they're approved.",
+        "notSubmitted": "Send the required documents below. Your first project can't go live until your verification is approved.",
         "inReview": "We're reviewing what you sent. You'll get a notification when there's a decision.",
         "approved": "Your account is verified. Your projects can go live.",
         "rejected": "Something wasn't accepted. Check the reason below and send it again.",
@@ -1110,10 +1112,11 @@
       "sections": {
         "required": "Required",
         "optional": "Optional",
-        "alsoAccepted": "Also accepted",
         "earlier": "Earlier checks"
       },
-      "updateNeeded": "This version of the app can't show everything we need from you. Update ON-SET to see the full list."
+      "updateNeeded": "This version of the app can't show everything we need from you. Update ON-SET to see the full list.",
+      "contactSupport": "We still need a document the app can't take. Contact ON-SET support.",
+      "optionalRenewNote": "Renewing the required document is enough. The others are optional."
     },
     "row": {
       "notSubmitted": "Your first project can't go live until you're verified.",
@@ -2866,7 +2869,6 @@
   "verifyIdentity": {
     "title": "Verify your identity",
     "sub": "A person on our team checks it. Producers only ever see a badge.",
-    "kindLabel": "Document type",
     "kinds": {
       "NATIONAL_ID": {
         "title": "National ID",

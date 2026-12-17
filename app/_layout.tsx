@@ -35,7 +35,7 @@ import '@/hooks/use-reduce-transparency';
 import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
-import { hydrateIntroSeen } from '@/src/lib/intro';
+import { hydrateIntroSeen, noteSessionStatus } from '@/src/lib/intro';
 import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
@@ -43,7 +43,7 @@ import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { useWatchPushPermission } from '@/src/lib/use-push-permission';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
-import { hydrateSession, useSession } from '@/src/store/session';
+import { getSessionStatus, hydrateSession, useSession } from '@/src/store/session';
 import {
   hydrateProducerAccountTypes,
   refreshProducerAccountTypes,
@@ -110,23 +110,31 @@ function RootLayoutInner() {
     // picked English never sees a frame of the device language.
     // The skills taxonomy's persisted copy is a local read, so skill labels
     // never flash from the bundled seed to the admin's current wording.
-    // The intro-seen flag is read here too, so the gate can decide in render.
-    Promise.all([
-      hydrateSession(),
+    // The intro-seen flag is read here too, so the gate can decide in render,
+    // and the hydrated session status is noted at once: a session that
+    // expires while the splash is up is not a signed-out launch (intro-gate).
+    // allSettled: one hydrator failing must not open the gate while the
+    // others (the intro flag among them) are still reading.
+    Promise.allSettled([
+      hydrateSession().then(() => noteSessionStatus(getSessionStatus())),
       hydrateLocale(),
       hydrateSkillTaxonomy(),
       hydrateProducerAccountTypes(),
       hydrateProjectTypes(),
       hydrateIntroSeen(),
-    ]).finally(() =>
-      setSessionReady(true),
-    );
+    ]).then(() => setSessionReady(true));
     // The network check never holds the splash; it waits for the local read
     // itself and keeps the current copy on any failure.
     void refreshSkillTaxonomy();
     void refreshProducerAccountTypes();
     void refreshProjectTypes();
   }, []);
+
+  // Every later status feeds the intro gate's launch latch too: a sign-in
+  // ends the signed-out launch for the rest of the run.
+  useEffect(() => {
+    noteSessionStatus(session.status);
+  }, [session.status]);
 
   // Sync the app language to the backend so server-rendered notifications
   // and system messages match what the user reads. Only when it differs

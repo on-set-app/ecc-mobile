@@ -1,5 +1,10 @@
 import type { VerificationView } from '../shared/dto/verification';
-import { identityVerificationStatusKey, latestIdentityVerification, watchIdentityVerification } from './verification-status';
+import {
+  identityVerificationStatusKey,
+  latestIdentityVerification,
+  latestProducerIdentityVerification,
+  watchIdentityVerification,
+} from './verification-status';
 
 const row = (extra: Partial<VerificationView> = {}): VerificationView => ({
   id: 'id-check', kind: 'NATIONAL_ID', provider: 'DIDIT', providerEnvironment: 'sandbox',
@@ -16,6 +21,15 @@ it('does not show an older approval when the latest identity check is pending', 
     row({ kind: 'PORTFOLIO_URL', status: 'APPROVED', createdAt: '2026-11-15T14:00:00.000Z' }),
   ])).toBe(latest);
   expect(latestIdentityVerification([])).toBeNull();
+});
+
+it('a producer\'s identity check is the national ID only: a passport row counts as nothing', () => {
+  const id = row({ status: 'APPROVED' });
+  const passport = row({ id: 'pp', kind: 'PASSPORT', createdAt: '2026-11-15T13:00:00.000Z' });
+  expect(latestProducerIdentityVerification([id, passport])).toBe(id);
+  expect(latestProducerIdentityVerification([passport])).toBeNull();
+  // The talent helper is unchanged: the newer passport row is the latest.
+  expect(latestIdentityVerification([id, passport])).toBe(passport);
 });
 
 it('labels sandbox success separately from a real verified identity', () => {

@@ -8,6 +8,15 @@ export function latestIdentityVerification(rows: readonly VerificationView[]): V
       !latest || Date.parse(row.createdAt) > Date.parse(latest.createdAt) ? row : latest, null);
 }
 
+/**
+ * A producer's identity check: the national ID only. A passport no longer
+ * counts for a producer ("national ID only"), so a passport row is as if
+ * nothing were on record: it must not block a new capture or set the status.
+ */
+export function latestProducerIdentityVerification(rows: readonly VerificationView[]): VerificationView | null {
+  return latestIdentityVerification(rows.filter((row) => row.kind === 'NATIONAL_ID'));
+}
+
 export function identityVerificationStatusKey(row: VerificationView): string {
   if (row.status === 'APPROVED') {
     return row.providerEnvironment === 'sandbox' ? 'testApproved' : 'approved';

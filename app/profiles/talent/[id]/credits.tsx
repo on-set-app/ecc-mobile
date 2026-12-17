@@ -6,10 +6,17 @@ import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-nativ
 import { ListGroup, NativeHeader, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listTalentCredits } from '@/src/lib/profile-client';
+import {
+  isRetryableProfileLoad,
+  profileLoadErrorKind,
+  type ProfileLoadError,
+} from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { CreditRow } from '@/src/screens/CreditsPanel';
+import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
 import type { CreditView } from '@/src/shared/dto/credits';
 
 // =============================================================================
@@ -22,7 +29,7 @@ import type { CreditView } from '@/src/shared/dto/credits';
 
 type Load =
   | { status: 'loading' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; kind: ProfileLoadError; message: string; retryable: boolean }
   | { status: 'ready'; items: CreditView[]; nextCursor: string | null };
 
 const PAGE_SIZE = 20;
@@ -49,12 +56,22 @@ function TalentCreditsScreen() {
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
-        const message =
-          apiErrorCopy(err, t, { fallbackKey: 'profile.errors.loadCredits' });
-        setLoad({ status: 'error', message });
+        // /credits answers with the same codes as the profile (ecc-backend
+        // #33), so it reads the same: verify, publish, unavailable, missing.
+        setLoad({
+          status: 'error',
+          kind: err instanceof ApiError ? profileLoadErrorKind(err) : 'generic',
+          message: apiErrorCopy(err, t, { fallbackKey: 'profile.errors.loadCredits' }),
+          retryable: isRetryableProfileLoad(err),
+        });
       }
     }
   }, [id, t]);
+
+  const onRetry = () => {
+    setLoad({ status: 'loading' });
+    void refresh();
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -108,9 +125,12 @@ function TalentCreditsScreen() {
         </View>
       ) : load.status === 'error' ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
-          <Text variant="callout" tone="secondary" align="center">
-            {load.message}
-          </Text>
+          <ProfileLoadErrorState
+            kind={load.kind}
+            message={load.message}
+            retryable={load.retryable}
+            onRetry={onRetry}
+          />
         </View>
       ) : (
         <ScrollView

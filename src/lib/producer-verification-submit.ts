@@ -2,7 +2,6 @@ import { isTaxIdNumber } from '../shared/dto/verification';
 import {
   VERIFICATION_PRODUCER_KINDS,
   VERIFICATION_PRODUCER_LEGACY_KINDS,
-  VERIFICATION_TALENT_KINDS,
   isVerificationLinkKind,
   isVerificationTwoSidedKind,
   type ProducerEntityType,
@@ -24,7 +23,7 @@ import { VERIFY_SUBMIT_LEGACY_VALUE } from './verification-routes';
 // kind takes:
 //   TAX_ID                         the nine-digit number + one document
 //   REPRESENTATIVE_ID, NATIONAL_ID front and back, two different uploads
-//   PASSPORT, COMMERCIAL_REGISTRY,
+//   COMMERCIAL_REGISTRY,
 //   BUSINESS_LICENSE, AGENCY_CREDENTIALS, FILM_SYNDICATE   one document
 //   PORTFOLIO_URL, REFERENCE       a web link (rows from before set 2)
 //
@@ -32,11 +31,12 @@ import { VERIFY_SUBMIT_LEGACY_VALUE } from './verification-routes';
 // to: the form shows it under that field, never in a toast.
 // =============================================================================
 
-/** Everything a producer account may file: its own kinds, plus an individual's ID. */
-export const PRODUCER_FILEABLE_KINDS: readonly VerificationKind[] = [
-  ...VERIFICATION_PRODUCER_KINDS,
-  ...VERIFICATION_TALENT_KINDS,
-];
+/**
+ * Everything a producer account may file: its own kinds, plus an
+ * individual's national ID. Never a passport: it no longer counts for a
+ * producer ("national ID only"), so an old `?kind=PASSPORT` link is dropped.
+ */
+export const PRODUCER_FILEABLE_KINDS: readonly VerificationKind[] = [...VERIFICATION_PRODUCER_KINDS, 'NATIONAL_ID'];
 
 /** Separates the kinds in `?kind=` when the producer chooses between several. */
 export const SUBMIT_KINDS_SEPARATOR = ',';
@@ -76,6 +76,17 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 }
 
 /**
+ * An individual's old link may still ask for a passport: it opens the
+ * national ID form, which is what the account needs now.
+ */
+function individualKindParam(value: string | string[] | undefined): string | undefined {
+  return firstParam(value)
+    ?.split(SUBMIT_KINDS_SEPARATOR)
+    .map((part) => (part.trim() === 'PASSPORT' ? 'NATIONAL_ID' : part))
+    .join(SUBMIT_KINDS_SEPARATOR);
+}
+
+/**
  * The route params as the form to show.
  *  - `legacy` set (the set-1 status page), or no `kind` at all: the set-1
  *    picker; a `kind` it holds is preselected, never the only choice.
@@ -87,7 +98,7 @@ export function producerSubmitForm(
   params: { kind?: string | string[]; legacy?: string | string[] },
   entityType: ProducerEntityType | null,
 ): ProducerSubmitForm {
-  const named = producerSubmitKinds(params.kind);
+  const named = producerSubmitKinds(entityType === 'INDIVIDUAL' ? individualKindParam(params.kind) : params.kind);
   if (firstParam(params.legacy) === VERIFY_SUBMIT_LEGACY_VALUE || !firstParam(params.kind)) {
     const preselected = VERIFICATION_PRODUCER_LEGACY_KINDS.find((kind) => kind === named[0]) ?? null;
     return { mode: 'form', legacy: true, asked: [], offered: VERIFICATION_PRODUCER_LEGACY_KINDS, preselected };
@@ -270,4 +281,19 @@ export function hasPendingFor(
       row.state === 'inReview' &&
       (kinds.length === 0 || (row.kind !== null && kinds.includes(row.kind))),
   );
+}
+
+/**
+ * The kinds whose request in review keeps the form closed (hasPendingFor).
+ * The server holds one request in review per kind, so a pending document of
+ * another kind (a producer's passport, filed before "national ID only") never
+ * stands in the way.
+ *  - checklist flow: the kinds it asked for;
+ *  - set-1 picker: the kinds it offers. On a server without the summary
+ *    those are the only kinds a producer has filed, so one in review still
+ *    closes it (that server takes one at a time); reached by an old link on
+ *    a newer server, a pending national ID or passport does not.
+ */
+export function submitGateKinds(form: Extract<ProducerSubmitForm, { mode: 'form' }>): readonly VerificationKind[] {
+  return form.legacy ? form.offered : form.asked;
 }
