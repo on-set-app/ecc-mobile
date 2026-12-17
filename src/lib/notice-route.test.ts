@@ -170,3 +170,37 @@ describe('TALENT_UNAVAILABLE', () => {
     expect(pushTapRoute({ type: 'TALENT_UNAVAILABLE', actionRoute: '/projects/p1' })).toBe('/projects/p1');
   });
 });
+
+// ecc-backend #33: some notices carry a User id as subjectId. A notice is
+// routed by actionRoute (or a known type) only, so a User id can never be
+// turned into a profile route.
+describe('notices never route by subjectId', () => {
+  const userId = 'usr_123';
+
+  it('ignores subjectType "profile" (talent or producer is not said)', () => {
+    const notice = { type: 'PROFILE_VIEWED', subjectType: 'profile', subjectId: userId, actionRoute: null };
+    expect(bellRowRoute(notice)).toBeNull();
+    expect(pushTapRoute(notice)).toBeNull();
+  });
+
+  it('routes REFERRAL_SEAT_EARNED to Invite friends, never by its subjectId', () => {
+    const notice = { type: 'REFERRAL_SEAT_EARNED', subjectType: 'profile', subjectId: userId, actionRoute: null };
+    expect(bellRowRoute(notice)).toBe(INVITE_FRIENDS_ROUTE);
+    expect(pushTapRoute(notice)).toBe(INVITE_FRIENDS_ROUTE);
+  });
+
+  it('routes ROLE_MATCHED by its actionRoute, not its application subject', () => {
+    const notice = { type: 'ROLE_MATCHED', subjectType: 'application', subjectId: 'role_1', roleId: 'role_1' };
+    expect(bellRowRoute({ ...notice, actionRoute: '/roles/role_1' })).toBe('/roles/role_1');
+    expect(bellRowRoute({ ...notice, actionRoute: null })).toBeNull();
+    expect(pushTapRoute({ ...notice, actionRoute: '/roles/role_1' })).toBe('/roles/role_1');
+    expect(pushTapRoute(notice)).toBeNull();
+  });
+
+  it('never builds a profile route on its own', () => {
+    for (const type of ['ROLE_MATCHED', 'REFERRAL_SEAT_EARNED', 'TALENT_UNAVAILABLE', undefined]) {
+      const route = noticeRoute(undefined, type);
+      expect(route === null || !route.startsWith('/profiles/')).toBe(true);
+    }
+  });
+});

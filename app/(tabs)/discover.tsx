@@ -35,7 +35,9 @@ import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { searchRowReel, talentGridCardWidth, talentGridColumns } from '@/src/lib/talent-card';
 import { searchTalent } from '@/src/lib/talent-client';
+import { PROFILE_LOAD_ERROR_CODES } from '@/src/lib/profile-load-error';
 import { talentNameQuery } from '@/src/lib/talent-name-query';
+import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { useDebouncedValue } from '@/src/lib/use-debounced-value';
 import {
   TalentSearchFilterSheet,
@@ -67,8 +69,8 @@ import { useSession } from '@/src/store/session';
 // =============================================================================
 
 // Backend error code → mobile state. Named so a typo at the comparison
-// site is impossible.
-const ERR_NOT_APPROVED = 'PRODUCER_NOT_APPROVED_FOR_SEARCH';
+// site is impossible; shared with the talent profile's gate.
+const ERR_NOT_APPROVED = PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch;
 
 const PAGE_SIZE = 20;
 /** Wait this long after the last keystroke before searching. */
@@ -254,10 +256,7 @@ export default function DiscoverScreen() {
         width={cardWidth}
         singleColumn={columns === 1}
         onPress={() =>
-          router.push({
-            pathname: '/profiles/talent/[id]',
-            params: { id: item.id },
-          } as never)
+          router.push(talentProfileHref(item.id) as never)
         }
       />
     ),

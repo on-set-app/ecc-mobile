@@ -55,6 +55,7 @@ import {
 } from '@/src/lib/applicant-role-context';
 import { issueBooking } from '@/src/lib/booking-client';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
+import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { isOutsideRange, rangeFit } from '@/src/lib/role-look';
 import { getProject, listOwnProjects } from '@/src/lib/project-client';
 import type { OfferPay } from '@/src/screens/booking/OfferPayLine';
@@ -232,8 +233,13 @@ function ProducerApplicationDetailScreen() {
         setGallery(profile.media);
         setTalentLook({ talentId, heightCm: profile.heightCm, weightKg: profile.weightKg });
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         // The look marking is an enhancement; the gallery falls back to none.
+        // Dev only: TALENT_PROFILE_UNAVAILABLE or NOT_FOUND (profile-load-error).
+        if (__DEV__) {
+          const { status, code } = (err ?? {}) as { status?: number; code?: string };
+          console.warn('[applicant-profile] public profile read failed:', status, code);
+        }
         if (!cancelled) setGallery([]);
       });
     return () => {
@@ -517,10 +523,8 @@ function ProducerApplicationDetailScreen() {
       params: { id: app.id, name: firstName(talent.displayName) },
     } as never);
   const openProfile = () =>
-    router.push({
-      pathname: '/profiles/talent/[id]',
-      params: { id: talent.id },
-    } as never);
+    // ApplicationTalentPreview.id is the TalentProfile id (ecc-backend #33).
+    router.push(talentProfileHref(talent.id) as never);
 
   // "…": the corrections and the decline. Shortlist / Make an offer stay the
   // one primary in the bottom bar; Request self-tape is the grey secondary.

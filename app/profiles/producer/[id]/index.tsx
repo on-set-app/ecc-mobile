@@ -28,6 +28,7 @@ import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { cityLabel } from '@/src/lib/location-labels';
 import { accountTypeLabel } from '@/src/lib/producer-account-types';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
+import { isRetryableProfileLoad } from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
@@ -54,7 +55,7 @@ const LOGO_SIZE = 72;
 
 type Load =
   | { status: 'loading' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; message: string; retryable: boolean }
   | { status: 'ready'; data: ProducerPublicProfile };
 
 function ProducerPublicProfileScreen() {
@@ -82,10 +83,16 @@ function ProducerPublicProfileScreen() {
       if (!hasLoadedRef.current) {
         const message =
           apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' });
-        setLoad({ status: 'error', message });
+        // No reply or a 5xx: offer Try again. A 4xx answer is final.
+        setLoad({ status: 'error', message, retryable: isRetryableProfileLoad(err) });
       }
     }
   }, [id, t]);
+
+  const onRetry = () => {
+    setLoad({ status: 'loading' });
+    void refresh();
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -182,6 +189,14 @@ function ProducerPublicProfileScreen() {
             <Text variant="callout" tone="secondary" align="center">
               {load.message}
             </Text>
+            {load.retryable ? (
+              <Button
+                label={t('common.retry')}
+                variant="primary"
+                size="md"
+                onPress={onRetry}
+              />
+            ) : null}
             <Button
               label={t('common.back')}
               variant="secondary"
