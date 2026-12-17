@@ -37,6 +37,7 @@ import {
   producerSubmitFields,
   producerSubmitForm,
   producerSubmitSchemaFailure,
+  submitGateKinds,
   validateProducerSubmission,
   type ProducerSubmitErrors,
   type ProducerSubmitFailure,
@@ -159,7 +160,7 @@ function VerifyProducerScreen() {
         safeBack(router, VERIFY_PRODUCER_ROUTE);
         return;
       }
-      const waiting = list !== null && hasPendingFor(parseVerificationChecks(list), form.asked);
+      const waiting = list !== null && hasPendingFor(parseVerificationChecks(list), submitGateKinds(form));
       setGate(waiting ? { status: 'pending' } : { status: 'form', form });
     });
     return () => {

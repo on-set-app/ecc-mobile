@@ -282,3 +282,18 @@ export function hasPendingFor(
       (kinds.length === 0 || (row.kind !== null && kinds.includes(row.kind))),
   );
 }
+
+/**
+ * The kinds whose request in review keeps the form closed (hasPendingFor).
+ * The server holds one request in review per kind, so a pending document of
+ * another kind (a producer's passport, filed before "national ID only") never
+ * stands in the way.
+ *  - checklist flow: the kinds it asked for;
+ *  - set-1 picker: the kinds it offers. On a server without the summary
+ *    those are the only kinds a producer has filed, so one in review still
+ *    closes it (that server takes one at a time); reached by an old link on
+ *    a newer server, a pending national ID or passport does not.
+ */
+export function submitGateKinds(form: Extract<ProducerSubmitForm, { mode: 'form' }>): readonly VerificationKind[] {
+  return form.legacy ? form.offered : form.asked;
+}

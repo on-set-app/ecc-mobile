@@ -6,6 +6,7 @@ import {
   producerSubmitForm,
   producerSubmitKinds,
   producerSubmitSchemaFailure,
+  submitGateKinds,
   validateProducerSubmission,
   type ProducerSubmitDraft,
 } from './producer-verification-submit';
@@ -338,5 +339,44 @@ describe('hasPendingFor', () => {
   it('with no kind asked for (set-1 form), any request in review blocks', () => {
     expect(hasPendingFor(rows, [])).toBe(true);
     expect(hasPendingFor(rows.slice(1), [])).toBe(false);
+  });
+});
+
+describe('the submit gate: one request in review per kind', () => {
+  const passportPending = parseVerificationChecks([
+    { id: 'p', kind: 'PASSPORT', status: 'PENDING', createdAt: '2026-12-02T00:00:00.000Z' },
+  ]);
+  const nationalIdPending = parseVerificationChecks([
+    { id: 'n', kind: 'NATIONAL_ID', status: 'PENDING', createdAt: '2026-12-02T00:00:00.000Z' },
+  ]);
+
+  function gate(params: { kind?: string; legacy?: string }, entityType: 'COMPANY' | 'INDIVIDUAL') {
+    const form = producerSubmitForm(params, entityType);
+    if (form.mode !== 'form') throw new Error('expected a form');
+    return submitGateKinds(form);
+  }
+
+  it('a pending passport never closes the national ID form (individual)', () => {
+    expect(hasPendingFor(passportPending, gate({ kind: 'NATIONAL_ID' }, 'INDIVIDUAL'))).toBe(false);
+    // An old link that still names the passport opens the national ID form, open too.
+    expect(hasPendingFor(passportPending, gate({ kind: 'PASSPORT' }, 'INDIVIDUAL'))).toBe(false);
+  });
+
+  it("a pending passport never closes the representative's ID form (company)", () => {
+    expect(hasPendingFor(passportPending, gate({ kind: 'REPRESENTATIVE_ID' }, 'COMPANY'))).toBe(false);
+  });
+
+  it('a pending national ID closes its own form, and only that one', () => {
+    expect(hasPendingFor(nationalIdPending, gate({ kind: 'NATIONAL_ID' }, 'INDIVIDUAL'))).toBe(true);
+    expect(hasPendingFor(nationalIdPending, gate({ kind: 'TAX_ID' }, 'COMPANY'))).toBe(false);
+  });
+
+  it('the set-1 picker: a pending ID document does not close it, a pending picker kind does', () => {
+    expect(hasPendingFor(passportPending, gate({}, 'COMPANY'))).toBe(false);
+    expect(hasPendingFor(nationalIdPending, gate({ legacy: '1' }, 'INDIVIDUAL'))).toBe(false);
+    const registryPending = parseVerificationChecks([
+      { id: 'c', kind: 'COMMERCIAL_REGISTRY', status: 'PENDING', createdAt: '2026-12-02T00:00:00.000Z' },
+    ]);
+    expect(hasPendingFor(registryPending, gate({ legacy: '1' }, 'COMPANY'))).toBe(true);
   });
 });
