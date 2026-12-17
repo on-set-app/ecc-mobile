@@ -21,7 +21,8 @@ import { INTRO_SCRIM } from '@/src/design/intro-scrim';
 import { MIN_TOUCH_TARGET, color, radius, size, space } from '@/src/design/tokens';
 import { LAYOUT_DIRECTIONS } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
-import { INTRO_NEXT_ROUTE, markIntroSeen } from '@/src/lib/intro';
+import { markIntroSeen } from '@/src/lib/intro';
+import { INTRO_NEXT_ROUTE } from '@/src/lib/intro-gate';
 import {
   INTRO_SLIDES,
   introPageOffset,

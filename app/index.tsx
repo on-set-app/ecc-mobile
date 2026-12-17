@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
-import { isIntroSeen } from '@/src/lib/intro';
+import { isIntroSeen, isSignedOutSinceLaunch } from '@/src/lib/intro';
 import { signedOutEntryRoute } from '@/src/lib/intro-gate';
 import { PRODUCER_ONBOARDING_ROUTE, resumesProducerOnboarding } from '@/src/lib/producer-onboarding-flow';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
@@ -24,11 +24,15 @@ export default function Index() {
 
   if (session.status === 'loading') return holding;
   if (session.status === 'signed-out') {
-    // Signed-out users see the intro photos on the first launch (until Skip
-    // or Get Started), then the entry screen with the Sign up / Sign in
+    // A launch that is signed out from the start sees the intro photos (until
+    // Skip or Get Started), then the entry screen with the Sign up / Sign in
     // choice; the account type is picked after the code, by new users only.
-    // Only the intro's own flag decides (src/lib/intro-gate.ts).
-    const entry = signedOutEntryRoute({ introSeen: isIntroSeen() });
+    // A session lost on the way goes straight to the entry
+    // (src/lib/intro-gate.ts).
+    const entry = signedOutEntryRoute({
+      introSeen: isIntroSeen(),
+      signedOutSinceLaunch: isSignedOutSinceLaunch(),
+    });
     return <Redirect href={entry as never} />;
   }
 

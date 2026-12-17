@@ -5,7 +5,9 @@ import {
   hasSeenIntro,
   hydrateIntroSeen,
   isIntroSeen,
+  isSignedOutSinceLaunch,
   markIntroSeen,
+  noteSessionStatus,
   resetIntroSeenForTests,
   type IntroStorage,
 } from './intro';
@@ -117,5 +119,24 @@ describe('intro seen snapshot (what the gate reads during render)', () => {
     await markIntroSeen(failingStorage);
     await hydrateIntroSeen(memoryStorage().storage);
     expect(isIntroSeen()).toBe(true);
+  });
+});
+
+describe('signed out since launch (what the gate reads during render)', () => {
+  it('is false until the session settles', () => {
+    noteSessionStatus('loading');
+    expect(isSignedOutSinceLaunch()).toBe(false);
+  });
+
+  it('is true for a launch that hydrated signed out', () => {
+    noteSessionStatus('loading');
+    noteSessionStatus('signed-out');
+    expect(isSignedOutSinceLaunch()).toBe(true);
+  });
+
+  it('stays false when a signed-in launch loses its session', () => {
+    noteSessionStatus('signed-in');
+    noteSessionStatus('signed-out');
+    expect(isSignedOutSinceLaunch()).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export { INTRO_NEXT_ROUTE, INTRO_ROUTE } from './intro-gate';
+import { nextSignedOutSinceLaunch } from './intro-gate';
+import type { SessionStatus } from './route-access';
 
 // =============================================================================
 // Intro photo screens (round 4, E1) — the "seen" flag.
@@ -64,6 +65,21 @@ export function isIntroSeen(): boolean {
   return seenInMemory;
 }
 
+// Whether this run started signed out and has stayed so (intro-gate.ts):
+// fed the hydrated session status, then every change, by app/_layout.tsx.
+let signedOutLatch: boolean | null = null;
+
+/** Feed the latch one session status. */
+export function noteSessionStatus(status: SessionStatus): void {
+  signedOutLatch = nextSignedOutSinceLaunch(signedOutLatch, status);
+}
+
+/** The session hydrated signed out and has not been signed in since. */
+export function isSignedOutSinceLaunch(): boolean {
+  return signedOutLatch === true;
+}
+
 export function resetIntroSeenForTests(): void {
   seenInMemory = false;
+  signedOutLatch = null;
 }

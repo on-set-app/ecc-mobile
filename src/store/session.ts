@@ -243,6 +243,11 @@ export function useSession(): SessionState {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+/** The current status, outside React (the launch latch in src/lib/intro.ts). */
+export function getSessionStatus(): SessionState['status'] {
+  return state.status;
+}
+
 export function getAccessToken(): string | null {
   return state.status === 'signed-in' ? state.pair.accessToken : null;
 }
