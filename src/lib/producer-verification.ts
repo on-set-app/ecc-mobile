@@ -382,6 +382,22 @@ function legacyRow(fallback: VerificationSummary): ProducerVerificationRow {
 }
 
 /**
+ * The reviewer's words for a REJECTED account: those on the newest rejected
+ * row of a kind the server still names. A rejected optional document (or an
+ * earlier passport) never makes the account REJECTED, so its reason is not
+ * the account's: with no such row the row says it generically.
+ */
+function requiredRejectionReason(
+  summary: Pick<ProducerVerificationSummary, 'missingKinds'>,
+  rows: readonly VerificationCheckRow[],
+): string | null {
+  const row = rows.find(
+    (r) => r.state === 'rejected' && r.kind !== null && summary.missingKinds.includes(r.kind),
+  );
+  return row?.rejectionReason || null;
+}
+
+/**
  * The producer "Verification" row on Me. `summary` is null on a server
  * without the route; `fallback` is verificationSummary() of the check rows,
  * which also carries the reviewer's reason for a rejection; `rows` are the
@@ -421,7 +437,7 @@ export function producerVerificationRow(
       return { state, valueKey, hint, tone: 'primary' };
     }
     case 'rejected': {
-      const reason = fallback.state === 'rejected' ? fallback.rejectionReason : null;
+      const reason = requiredRejectionReason(summary, rows);
       return {
         state,
         valueKey,
