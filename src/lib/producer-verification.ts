@@ -31,11 +31,19 @@ import type {
 //     `missingKinds` (every kind that would meet a need still unmet);
 //   GET /v1/verifications/me        → the rows, one per document filed.
 //
-// What each entity type needs is src/lib/producer-requirements (only the
-// national ID is required), so the checklist can name a document before
-// anything is filed. The server stays the judge: a kind `missingKinds` names
-// is shown as required, `missingKinds` decides what can be renewed, and a
-// refusal at submit is shown as it comes.
+// What each entity type needs is src/lib/producer-requirements: only the
+// national ID is required (the representative's for a company, the
+// producer's own for an individual), so the checklist can name a document
+// before anything is filed. The server stays the judge:
+//   - every kind `missingKinds` names that this account can file is shown as
+//     Required: a listed document is promoted, an unlisted one (a retired
+//     kind) gets a Required row of its own;
+//   - a kind it names that this account can't file (an individual's
+//     passport, which no longer counts) is not offered;
+//   - it decides what can be renewed, and a refusal at submit is shown as it
+//     comes.
+// Rows of kinds that are not on the list (an earlier passport) are kept as
+// history under "Earlier checks" and never meet a need.
 //
 // The reader is loose on purpose. A state or a kind this build does not know
 // must not crash the page or invent an action: an unknown state reads as
@@ -192,8 +200,6 @@ export interface ProducerChecklist {
   renewal: RenewalState;
   required: ChecklistItem[];
   optional: ChecklistItem[];
-  /** Kinds outside this entity type's list that the server says would count. */
-  alsoAccepted: ChecklistItem[];
   /** Rows of kinds that are no longer asked for (or not readable): history. */
   earlier: VerificationCheckRow[];
   /** The server asked for a kind this build does not know. */
@@ -208,7 +214,7 @@ function actionKinds(item: ProducerRequirement, row: VerificationCheckRow | null
 /**
  * The row that speaks for a need. `rows` is newest first, so the first match
  * is the latest attempt, and it decides. One exception, for a need met by any
- * one of several kinds (an individual's national ID or passport): while the
+ * one of several kinds (none on today's list, kept for the rule): while the
  * server does not name the need as missing, an approved row stands over a
  * later attempt of another kind that was not accepted.
  */
@@ -233,8 +239,10 @@ function checklistItem(
 ): ChecklistItem {
   const named = requirement.kinds.some((kind) => summary.missingKinds.includes(kind));
   const row = requirementRow(requirement, rows, named, summary);
-  // The account's approval ran out: what it rested on has to be sent again.
-  const lapsed = summary.state === 'expired' && (named || requirement.required);
+  // The account's approval ran out: every approved document is renewed,
+  // optional ones included, so a renewal an older server still needs (a
+  // registry, a tax card) is never hidden behind "Approved".
+  const lapsed = summary.state === 'expired';
   const kinds = actionKinds(requirement, row);
   const base = { id: requirement.id, kinds: requirement.kinds, required: requirement.required, row };
 
@@ -277,17 +285,12 @@ export function producerChecklist(input: {
   now: Date;
 }): ProducerChecklist {
   const { entityType, summary, rows, now } = input;
-  // The app's rule, with whatever the server still names as missing required.
-  const requirements = effectiveProducerRequirements(entityType, summary.missingKinds);
-  const listed = new Set(requirements.flatMap((r) => r.kinds));
-  // "Don't offer a retired kind unless the summary names it."
-  const extra: ProducerRequirement[] = summary.missingKinds
-    .filter((kind) => !listed.has(kind))
-    .map((kind) => ({ id: kind, kinds: [kind], required: false }));
+  // The app's rule, with every kind the server names (and this account can
+  // file) required. A retired kind is offered only when the summary names it.
+  const requirements = effectiveProducerRequirements(entityType, summary.missingKinds, producerKindsFor(entityType));
   const renewing = inRenewalWindow(summary, now);
   const items = requirements.map((r) => checklistItem(r, rows, summary, renewing));
-  const alsoAccepted = extra.map((r) => checklistItem(r, rows, summary, renewing));
-  const shown = new Set([...items, ...alsoAccepted].flatMap((item) => item.kinds));
+  const shown = new Set(items.flatMap((item) => item.kinds));
   return {
     state: summary.state,
     approvedAt: summary.approvedAt,
@@ -295,7 +298,6 @@ export function producerChecklist(input: {
     renewal: renewalState(summary, rows, now),
     required: items.filter((item) => item.required),
     optional: items.filter((item) => !item.required),
-    alsoAccepted,
     earlier: rows.filter((row) => row.kind === null || !shown.has(row.kind)),
     updateNeeded: summary.unknownMissing,
   };

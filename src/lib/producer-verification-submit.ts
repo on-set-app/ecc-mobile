@@ -2,7 +2,6 @@ import { isTaxIdNumber } from '../shared/dto/verification';
 import {
   VERIFICATION_PRODUCER_KINDS,
   VERIFICATION_PRODUCER_LEGACY_KINDS,
-  VERIFICATION_TALENT_KINDS,
   isVerificationLinkKind,
   isVerificationTwoSidedKind,
   type ProducerEntityType,
@@ -24,7 +23,7 @@ import { VERIFY_SUBMIT_LEGACY_VALUE } from './verification-routes';
 // kind takes:
 //   TAX_ID                         the nine-digit number + one document
 //   REPRESENTATIVE_ID, NATIONAL_ID front and back, two different uploads
-//   PASSPORT, COMMERCIAL_REGISTRY,
+//   COMMERCIAL_REGISTRY,
 //   BUSINESS_LICENSE, AGENCY_CREDENTIALS, FILM_SYNDICATE   one document
 //   PORTFOLIO_URL, REFERENCE       a web link (rows from before set 2)
 //
@@ -32,11 +31,12 @@ import { VERIFY_SUBMIT_LEGACY_VALUE } from './verification-routes';
 // to: the form shows it under that field, never in a toast.
 // =============================================================================
 
-/** Everything a producer account may file: its own kinds, plus an individual's ID. */
-export const PRODUCER_FILEABLE_KINDS: readonly VerificationKind[] = [
-  ...VERIFICATION_PRODUCER_KINDS,
-  ...VERIFICATION_TALENT_KINDS,
-];
+/**
+ * Everything a producer account may file: its own kinds, plus an
+ * individual's national ID. Never a passport: it no longer counts for a
+ * producer ("national ID only"), so an old `?kind=PASSPORT` link is dropped.
+ */
+export const PRODUCER_FILEABLE_KINDS: readonly VerificationKind[] = [...VERIFICATION_PRODUCER_KINDS, 'NATIONAL_ID'];
 
 /** Separates the kinds in `?kind=` when the producer chooses between several. */
 export const SUBMIT_KINDS_SEPARATOR = ',';

@@ -21,7 +21,7 @@ export const VERIFY_IDENTITY_START_ROUTE = '/verify-identity/start';
 /**
  * Search param carrying the kind the producer submit form is opened on. One
  * kind, or several separated by a comma when the producer chooses between
- * them (an individual's national ID or passport); the first is preselected.
+ * them; the first is preselected.
  */
 export const VERIFY_SUBMIT_KIND_PARAM = 'kind';
 

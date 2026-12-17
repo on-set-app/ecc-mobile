@@ -108,7 +108,6 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
 
       {section('required', checklist.required)}
       {section('optional', checklist.optional)}
-      {section('alsoAccepted', checklist.alsoAccepted)}
 
       {checklist.updateNeeded ? (
         <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>

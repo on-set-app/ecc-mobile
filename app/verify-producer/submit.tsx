@@ -71,10 +71,10 @@ import { isVerificationTalentKind, type VerificationKind } from '@/src/shared/en
 // focus and shows the new check "In review".
 //
 // Round 4 set 2: the checklist opens it on one need, `?kind=`:
-//   - one kind (TAX_ID, REPRESENTATIVE_ID, …): no picker, the form is that
-//     document's;
-//   - two kinds (an individual's NATIONAL_ID or PASSPORT): a picker between
-//     them;
+//   - one kind (NATIONAL_ID, REPRESENTATIVE_ID, TAX_ID, …): no picker, the
+//     form is that document's. A passport is never offered to a producer
+//     ("national ID only"), so an old two-kind link becomes one kind;
+//   - several kinds: a picker between them;
 //   - none (an old link), or `?legacy=1` from the set-1 status page (a server
 //     without the verification summary): the set-1 picker over the kinds that
 //     server takes, with `?kind=` (Resubmit) only preselecting in it.
@@ -222,8 +222,8 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
   const pickKind = (next: VerificationKind) => {
     if (next === kind || submitting) return;
     setKind(next);
-    // What was captured was for the other kind (a passport page is not the
-    // front of a national ID): start that document clean. The note stays.
+    // What was captured was for the other kind (a registry page is not a tax
+    // card): start that document clean. The note stays.
     setValues((prev) => ({ ...EMPTY_VALUES, note: prev.note }));
     setErrors({});
     setFormError(null);
@@ -324,7 +324,7 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
               </Stack>
             ) : (
               <Text variant="callout" tone="secondary">
-                {t(asked.length > 1 ? 'verifyProducer.requirements.IDENTITY.subtitle' : 'verifyProducer.subtitle')}
+                {t('verifyProducer.subtitle')}
               </Text>
             )}
           </WithPageIllustration>
@@ -337,7 +337,7 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
                 accessibilityRole="header"
                 style={{ paddingHorizontal: space[4] }}
               >
-                {t(asked.length > 1 ? 'verifyIdentity.kindLabel' : 'verifyProducer.kindLabel')}
+                {t('verifyProducer.kindLabel')}
               </Text>
               {offered.map((k) => (
                 <OptionRow

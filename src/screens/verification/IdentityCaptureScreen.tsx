@@ -28,7 +28,6 @@ import {
 import { VERIFY_PRODUCER_SUBMIT_ROUTE, VERIFY_SUBMIT_KIND_PARAM } from '@/src/lib/verification-routes';
 import { identityVerificationStatusKey } from '@/src/lib/verification-status';
 import type { VerificationView } from '@/src/shared/dto/verification';
-import { VERIFICATION_TALENT_KINDS } from '@/src/shared/enums';
 
 // =============================================================================
 // Identity capture — the Didit flow (document + selfie), inside ON-SET.
@@ -143,7 +142,8 @@ export function IdentityCaptureScreen({ audience, action = null }: Props) {
   const openUpload = () =>
     router.replace({
       pathname: VERIFY_PRODUCER_SUBMIT_ROUTE,
-      params: { [VERIFY_SUBMIT_KIND_PARAM]: submitKindsParam(VERIFICATION_TALENT_KINDS) },
+      // A producer's ID is the national ID only: a passport no longer counts.
+      params: { [VERIFY_SUBMIT_KIND_PARAM]: submitKindsParam(['NATIONAL_ID']) },
     } as never);
 
   return (
@@ -160,7 +160,7 @@ export function IdentityCaptureScreen({ audience, action = null }: Props) {
       >
         <WithPageIllustration kind="crew-pass">
           <Text variant="callout" tone="secondary">
-            {t('verifyIdentity.camera.intro')}
+            {t(audience === 'producer' ? 'verifyProducer.identity.cameraIntro' : 'verifyIdentity.camera.intro')}
           </Text>
         </WithPageIllustration>
         {sandbox && (

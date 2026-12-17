@@ -74,10 +74,9 @@ describe('producerKindsFor', () => {
     ]);
   });
 
-  it('an individual: the two IDs and the retired kinds, never a company document', () => {
+  it('an individual: the national ID and the retired kinds, never a passport or a company document', () => {
     expect(producerKindsFor('INDIVIDUAL')).toEqual([
       'NATIONAL_ID',
-      'PASSPORT',
       'FILM_SYNDICATE',
       'PORTFOLIO_URL',
       'REFERENCE',
@@ -97,10 +96,8 @@ describe('producerRequirements', () => {
     ]);
   });
 
-  it('individual: one need, met by the national ID or the passport', () => {
-    expect(producerRequirements('INDIVIDUAL')).toEqual([
-      { id: 'IDENTITY', kinds: ['NATIONAL_ID', 'PASSPORT'], required: true },
-    ]);
+  it('individual: one need, the national ID', () => {
+    expect(producerRequirements('INDIVIDUAL')).toEqual([{ id: 'IDENTITY', kinds: ['NATIONAL_ID'], required: true }]);
   });
 });
 
@@ -220,7 +217,6 @@ describe('producerChecklist', () => {
       ['BUSINESS_LICENSE', 'add'],
       ['AGENCY_CREDENTIALS', 'add'],
     ]);
-    expect(list.alsoAccepted).toEqual([]);
     expect(list.earlier).toEqual([]);
   });
 
@@ -266,26 +262,53 @@ describe('producerChecklist', () => {
     expect(list.optional.find((i) => i.id === 'TAX_ID')?.state).toBe('inReview');
   });
 
-  it('individual: one row for the ID, offering both kinds', () => {
+  it('individual: one row for the national ID, never a passport', () => {
+    const list = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ missingKinds: ['NATIONAL_ID'] }),
+      rows: [],
+      now: NOW,
+    });
+    expect(list.required.map((i) => [i.id, i.action])).toEqual([
+      ['IDENTITY', { type: 'add', kinds: ['NATIONAL_ID'] }],
+    ]);
+    expect(list.optional).toEqual([]);
+  });
+
+  it('individual on an older server naming "national ID or passport": the national ID only', () => {
     const list = producerChecklist({
       entityType: 'INDIVIDUAL',
       summary: summary({ missingKinds: ['NATIONAL_ID', 'PASSPORT'] }),
       rows: [],
       now: NOW,
     });
-    expect(list.required).toHaveLength(1);
-    expect(list.required[0].action).toEqual({ type: 'add', kinds: ['NATIONAL_ID', 'PASSPORT'] });
+    expect(list.required.map((i) => [i.id, i.action])).toEqual([
+      ['IDENTITY', { type: 'add', kinds: ['NATIONAL_ID'] }],
+    ]);
     expect(list.optional).toEqual([]);
   });
 
-  it('individual resubmit opens on the kind that was rejected, the other still on offer', () => {
+  it('individual: a passport filed earlier is listed as an earlier check and does not meet the need', () => {
     const list = producerChecklist({
       entityType: 'INDIVIDUAL',
-      summary: summary({ state: 'rejected', missingKinds: ['NATIONAL_ID', 'PASSPORT'] }),
-      rows: rows({ kind: 'PASSPORT', status: 'REJECTED' }),
+      summary: summary({ state: 'inReview', missingKinds: ['NATIONAL_ID'] }),
+      rows: rows({ kind: 'PASSPORT', status: 'APPROVED' }),
       now: NOW,
     });
-    expect(list.required[0].action).toEqual({ type: 'resubmit', kinds: ['PASSPORT', 'NATIONAL_ID'] });
+    expect(list.required.map((i) => [i.id, i.state, i.row, i.action])).toEqual([
+      ['IDENTITY', 'notSubmitted', null, { type: 'add', kinds: ['NATIONAL_ID'] }],
+    ]);
+    expect(list.earlier.map((r) => [r.kind, r.state])).toEqual([['PASSPORT', 'approved']]);
+  });
+
+  it('individual resubmit opens on the national ID', () => {
+    const list = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ state: 'rejected', missingKinds: ['NATIONAL_ID'] }),
+      rows: rows({ kind: 'NATIONAL_ID', status: 'REJECTED' }),
+      now: NOW,
+    });
+    expect(list.required[0].action).toEqual({ type: 'resubmit', kinds: ['NATIONAL_ID'] });
   });
 
   it('approved outside the renewal window: nothing to do', () => {
@@ -349,7 +372,7 @@ describe('producerChecklist', () => {
     });
   });
 
-  it('individual: an approved ID stands over a later rejection of the other kind', () => {
+  it('individual: an approved national ID stands; a later passport is only an earlier check', () => {
     const list = producerChecklist({
       entityType: 'INDIVIDUAL',
       summary: summary({ state: 'approved', expiresAt: '2027-06-01T00:00:00.000Z' }),
@@ -358,13 +381,14 @@ describe('producerChecklist', () => {
     });
     expect(list.required[0]).toMatchObject({ state: 'approved', action: null });
     expect(list.required[0].row?.kind).toBe('NATIONAL_ID');
+    expect(list.earlier.map((r) => r.kind)).toEqual(['PASSPORT']);
   });
 
-  it('individual: the later rejection decides while the server still names the need', () => {
+  it('individual: the newest national ID decides while the server still names the need', () => {
     const list = producerChecklist({
       entityType: 'INDIVIDUAL',
-      summary: summary({ state: 'rejected', missingKinds: ['NATIONAL_ID', 'PASSPORT'] }),
-      rows: rows({ kind: 'NATIONAL_ID', status: 'APPROVED' }, { kind: 'PASSPORT', status: 'REJECTED' }),
+      summary: summary({ state: 'rejected', missingKinds: ['NATIONAL_ID'] }),
+      rows: rows({ kind: 'NATIONAL_ID', status: 'APPROVED' }, { kind: 'NATIONAL_ID', status: 'REJECTED' }),
       now: NOW,
     });
     expect(list.required[0]).toMatchObject({ state: 'rejected', action: { type: 'resubmit' } });
@@ -422,18 +446,43 @@ describe('producerChecklist', () => {
       ['COMMERCIAL_REGISTRY', 'expired', 'renew'],
       ['TAX_ID', 'expired', 'renew'],
     ]);
-    // An optional document is not part of what expired.
-    expect(list.optional[0]).toMatchObject({ id: 'BUSINESS_LICENSE', state: 'approved', action: null });
+    // An approved optional document lapsed with the account: it can be renewed too.
+    expect(list.optional.map((i) => [i.id, i.state, i.action?.type])).toEqual([
+      ['BUSINESS_LICENSE', 'expired', 'renew'],
+      ['AGENCY_CREDENTIALS', 'notSubmitted', 'add'],
+    ]);
   });
 
   it('expired with no missingKinds still offers renewal of what is required', () => {
     const list = producerChecklist({
       entityType: 'INDIVIDUAL',
       summary: summary({ state: 'expired' }),
-      rows: rows({ kind: 'PASSPORT', status: 'APPROVED' }),
+      rows: rows({ kind: 'NATIONAL_ID', status: 'APPROVED' }),
       now: NOW,
     });
-    expect(list.required[0]).toMatchObject({ state: 'expired', action: { type: 'renew', kinds: ['PASSPORT', 'NATIONAL_ID'] } });
+    expect(list.required[0]).toMatchObject({ state: 'expired', action: { type: 'renew', kinds: ['NATIONAL_ID'] } });
+  });
+
+  it('expired with no missingKinds: approved optional documents (registry, tax card) are renewed, never left "Approved"', () => {
+    const list = producerChecklist({
+      entityType: 'COMPANY',
+      summary: summary({ state: 'expired', expiresAt: '2026-12-01T00:00:00.000Z' }),
+      rows: rows(
+        { kind: 'REPRESENTATIVE_ID', status: 'APPROVED' },
+        { kind: 'COMMERCIAL_REGISTRY', status: 'APPROVED' },
+        { kind: 'TAX_ID', status: 'APPROVED' },
+      ),
+      now: NOW,
+    });
+    expect(list.required.map((i) => [i.id, i.state, i.action?.type])).toEqual([
+      ['REPRESENTATIVE_ID', 'expired', 'renew'],
+    ]);
+    expect(list.optional.map((i) => [i.id, i.state, i.action?.type])).toEqual([
+      ['COMMERCIAL_REGISTRY', 'expired', 'renew'],
+      ['TAX_ID', 'expired', 'renew'],
+      ['BUSINESS_LICENSE', 'notSubmitted', 'add'],
+      ['AGENCY_CREDENTIALS', 'notSubmitted', 'add'],
+    ]);
   });
 
   it('approved with no row on record (approved by an admin): shown approved, not "Add"', () => {
@@ -456,17 +505,19 @@ describe('producerChecklist', () => {
       now: NOW,
     });
     expect(list.earlier.map((r) => r.kind)).toEqual(['FILM_SYNDICATE', 'PORTFOLIO_URL']);
-    expect(list.alsoAccepted).toEqual([]);
+    expect(list.required.map((i) => i.id)).toEqual(['REPRESENTATIVE_ID', 'COMMERCIAL_REGISTRY', 'TAX_ID']);
   });
 
-  it('a retired kind is offered only when the summary names it', () => {
+  it('a kind the summary names that is not on the list is shown as required, never hidden', () => {
     const list = producerChecklist({
       entityType: 'COMPANY',
       summary: summary({ missingKinds: ['COMMERCIAL_REGISTRY', 'FILM_SYNDICATE'] }),
       rows: [],
       now: NOW,
     });
-    expect(list.alsoAccepted.map((i) => [i.id, i.action])).toEqual([
+    expect(list.required.map((i) => [i.id, i.action])).toEqual([
+      ['REPRESENTATIVE_ID', { type: 'add', kinds: ['REPRESENTATIVE_ID'] }],
+      ['COMMERCIAL_REGISTRY', { type: 'add', kinds: ['COMMERCIAL_REGISTRY'] }],
       ['FILM_SYNDICATE', { type: 'add', kinds: ['FILM_SYNDICATE'] }],
     ]);
   });

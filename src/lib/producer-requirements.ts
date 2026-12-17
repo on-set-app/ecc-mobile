@@ -4,21 +4,22 @@ import type { ProducerEntityType, VerificationKind } from '../shared/enums';
 // Producer verification requirements — which documents are required, per
 // entity type. Pure: no React, no api.ts.
 // -----------------------------------------------------------------------------
-// Owner decision (2026-12-17), replacing the SET2-CONTRACT.md §2.2 table: only
-// the national ID is required, for every kind of producer account.
+// Owner decision (2026-12-17), "national ID only", replacing the
+// SET2-CONTRACT.md §2.2 table for every kind of producer account:
 //   COMPANY     the representative's national ID (REPRESENTATIVE_ID, front
 //               and back). Commercial Registry, Tax ID, business licence and
-//               agency credentials are all optional.
-//   INDIVIDUAL  their own ID: the national ID, or a passport in its place
-//               (Didit can read either, so the one need keeps both kinds).
+//               agency credentials are optional.
+//   INDIVIDUAL  their own national ID (NATIONAL_ID, front and back). A
+//               passport no longer counts in its place; one filed earlier is
+//               still listed with the earlier checks, never as this need.
 //
-// This table is the app's fallback: it names the documents before anything
-// is filed (the sign-up wizard, an empty checklist). The server stays the
-// judge. `missingKinds` on GET /v1/verifications/me/summary is "the required
-// kinds not yet filed or rejected" (SET2-CONTRACT.md §2.3), so a kind the
-// server names there is shown as required even when this table says it is
-// optional: the account can't be approved without it, and hiding that would
-// be wrong. Once the server follows the same rule it never names them.
+// The server's list wins. `missingKinds` on GET /v1/verifications/me/summary
+// is "the required kinds not yet filed or rejected" (SET2-CONTRACT.md §2.3),
+// so every kind it names that this account can file is shown as required
+// (effectiveProducerRequirements). This table is the fallback for what that
+// list can't say: what to name before anything is filed (the sign-up wizard,
+// a summary that names nothing, a server without the summary) and which of
+// the account's documents are required once they are filed.
 // =============================================================================
 
 /** One need: a document, or (`kinds.length > 1`) any one of several. */
@@ -28,7 +29,7 @@ export interface ProducerRequirement {
   required: boolean;
 }
 
-/** The individual's one need: their own ID, as a national ID or a passport. */
+/** The individual's one need: their own national ID (Didit or an upload). */
 export const IDENTITY_REQUIREMENT_ID = 'IDENTITY';
 
 const REQUIREMENTS: Record<ProducerEntityType, readonly ProducerRequirement[]> = {
@@ -39,17 +40,12 @@ const REQUIREMENTS: Record<ProducerEntityType, readonly ProducerRequirement[]> =
     { id: 'BUSINESS_LICENSE', kinds: ['BUSINESS_LICENSE'], required: false },
     { id: 'AGENCY_CREDENTIALS', kinds: ['AGENCY_CREDENTIALS'], required: false },
   ],
-  INDIVIDUAL: [{ id: IDENTITY_REQUIREMENT_ID, kinds: ['NATIONAL_ID', 'PASSPORT'], required: true }],
+  INDIVIDUAL: [{ id: IDENTITY_REQUIREMENT_ID, kinds: ['NATIONAL_ID'], required: true }],
 };
 
 /** Every document this kind of account is verified with, the required one first. */
 export function producerRequirements(entityType: ProducerEntityType): readonly ProducerRequirement[] {
   return REQUIREMENTS[entityType];
-}
-
-/** The kinds that meet a required need, in the app's own rule. */
-export function requiredProducerKinds(entityType: ProducerEntityType): VerificationKind[] {
-  return REQUIREMENTS[entityType].filter((r) => r.required).flatMap((r) => [...r.kinds]);
 }
 
 /**
@@ -64,15 +60,28 @@ export function isRequirementRequired(
 }
 
 /**
- * The requirements as this account sees them: the app's table, with any need
- * the server still names promoted to required. Order is kept.
+ * The requirements as this account sees them: the app's table with every
+ * need the server names promoted to required, then a required need of its
+ * own for each kind the server names that the table does not list (a retired
+ * kind, say), in the server's order, so a blocker is never hidden.
+ *
+ * `fileable` is every kind this account may file. A named kind outside it is
+ * dropped: the form could not take it. That is how an older server's
+ * "national ID or passport" reads for an individual: the national ID is the
+ * need, the passport no longer counts.
  */
 export function effectiveProducerRequirements(
   entityType: ProducerEntityType,
   missingKinds: readonly VerificationKind[],
+  fileable: readonly VerificationKind[],
 ): ProducerRequirement[] {
-  return REQUIREMENTS[entityType].map((requirement) => ({
+  const listed = REQUIREMENTS[entityType].map((requirement) => ({
     ...requirement,
     required: isRequirementRequired(requirement, missingKinds),
   }));
+  const known = new Set(listed.flatMap((r) => r.kinds));
+  const named = [...new Set(missingKinds)]
+    .filter((kind) => !known.has(kind) && fileable.includes(kind))
+    .map((kind) => ({ id: kind, kinds: [kind], required: true }));
+  return [...listed, ...named];
 }

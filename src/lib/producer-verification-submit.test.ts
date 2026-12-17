@@ -20,8 +20,13 @@ describe('producerSubmitKinds (the ?kind= param)', () => {
     expect(producerSubmitKinds('TAX_ID')).toEqual(['TAX_ID']);
   });
 
-  it('reads the two identity kinds an individual chooses between, in order', () => {
-    expect(producerSubmitKinds('PASSPORT,NATIONAL_ID')).toEqual(['PASSPORT', 'NATIONAL_ID']);
+  it('reads several kinds, in order', () => {
+    expect(producerSubmitKinds('TAX_ID,COMMERCIAL_REGISTRY')).toEqual(['TAX_ID', 'COMMERCIAL_REGISTRY']);
+  });
+
+  it('never a passport: it no longer counts for a producer (an old link keeps the national ID)', () => {
+    expect(producerSubmitKinds('PASSPORT,NATIONAL_ID')).toEqual(['NATIONAL_ID']);
+    expect(producerSubmitKinds('PASSPORT')).toEqual([]);
   });
 
   it('drops what is not a kind a producer can file, and repeats', () => {
@@ -45,11 +50,13 @@ describe('producerSubmitForm (what the form opens on)', () => {
     });
   });
 
-  it('an individual chooses between the two identity kinds, the first preselected', () => {
-    expect(producerSubmitForm({ kind: 'PASSPORT,NATIONAL_ID' }, 'INDIVIDUAL')).toMatchObject({
+  it('an old "passport or national ID" link opens the national ID form, no picker', () => {
+    expect(producerSubmitForm({ kind: 'PASSPORT,NATIONAL_ID' }, 'INDIVIDUAL')).toEqual({
       mode: 'form',
-      asked: ['PASSPORT', 'NATIONAL_ID'],
-      preselected: 'PASSPORT',
+      legacy: false,
+      asked: ['NATIONAL_ID'],
+      offered: ['NATIONAL_ID'],
+      preselected: 'NATIONAL_ID',
     });
   });
 
@@ -81,10 +88,10 @@ describe('producerSubmitForm (what the form opens on)', () => {
   });
 
   it('drops a kind that is not for the account\'s entity type', () => {
-    expect(producerSubmitForm({ kind: 'TAX_ID,PASSPORT' }, 'INDIVIDUAL')).toMatchObject({
-      asked: ['PASSPORT'],
-      offered: ['PASSPORT'],
-      preselected: 'PASSPORT',
+    expect(producerSubmitForm({ kind: 'TAX_ID,NATIONAL_ID' }, 'INDIVIDUAL')).toMatchObject({
+      asked: ['NATIONAL_ID'],
+      offered: ['NATIONAL_ID'],
+      preselected: 'NATIONAL_ID',
     });
   });
 
@@ -93,6 +100,7 @@ describe('producerSubmitForm (what the form opens on)', () => {
     ['REPRESENTATIVE_ID', 'INDIVIDUAL'],
     ['COMMERCIAL_REGISTRY', 'INDIVIDUAL'],
     ['NATIONAL_ID,PASSPORT', 'COMPANY'],
+    ['PASSPORT', 'INDIVIDUAL'],
     ['nope', 'COMPANY'],
   ] as const)('%s on a %s account: back to the status page', (kind, entityType) => {
     expect(producerSubmitForm({ kind }, entityType)).toEqual({ mode: 'redirect' });
