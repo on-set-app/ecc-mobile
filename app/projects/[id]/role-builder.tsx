@@ -127,6 +127,12 @@ function RoleBuilderScreen() {
   // when editing an existing role.
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // Add stays blocked until the project is loaded (its status decides the
+  // review warning); a failed load says so with a Retry.
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // State lags a render behind: a double tap on Add would send twice.
+  const submittingRef = useRef(false);
   const seededRef = useRef(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const toast = useToast();
@@ -197,8 +203,10 @@ function RoleBuilderScreen() {
         });
       }
       seededRef.current = true;
+      setLoaded(true);
     } catch {
-      // Said in the sheet: a toast would be drawn under it.
+      // Said in the sheet, with a Retry: a toast would be drawn under it.
+      setLoadFailed(true);
       formErrors.setMessage(t('projects.role.errors.generic'));
     } finally {
       setLoading(false);
@@ -213,6 +221,13 @@ function RoleBuilderScreen() {
       void seedFromServer();
     }, [seedFromServer]),
   );
+
+  const retryLoad = () => {
+    setLoadFailed(false);
+    formErrors.setMessage(null);
+    setLoading(true);
+    void seedFromServer();
+  };
 
   // ---------------------------------------------------------------------------
   // Form helpers
@@ -247,7 +262,7 @@ function RoleBuilderScreen() {
   // Submit
   // ---------------------------------------------------------------------------
   const onSubmit = () => {
-    if (!id) return;
+    if (!id || !loaded || submittingRef.current) return;
     // Q2.11 (P-20): this used to fan every Zod issue out into its own
     // toast. Round 4 (F): the errors are under their fields only; validate()
     // brings the first into view and has the screen reader say how many.
@@ -301,7 +316,8 @@ function RoleBuilderScreen() {
     });
 
   const save = async (body: AddRoleInput | UpdateRoleInput, sendsToReview: boolean) => {
-    if (!id) return;
+    if (!id || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       if (isEdit && roleId) await updateRole(roleId, body as UpdateRoleInput);
@@ -320,6 +336,12 @@ function RoleBuilderScreen() {
       }
       safeBack(router, '/(tabs)/projects');
     } catch (err) {
+      // Released only on failure: after a save the sheet is on its way out.
+      submittingRef.current = false;
+      if (__DEV__ && err instanceof ApiError) {
+        // The code and status only — never the body (it can carry PII).
+        console.warn('[role-save] refused', err.status, err.code ?? '(no code)');
+      }
       // Round 4 (F): a refusal about a field goes under it; anything else,
       // a failed request included, is the form message under Add.
       formErrors.showServerErrors(
@@ -350,7 +372,7 @@ function RoleBuilderScreen() {
       rightAction={{
         label: isEdit ? t('projects.roleModal.save') : t('projects.roleModal.add'),
         emphasized: true,
-        disabled: loading || submitting,
+        disabled: loading || submitting || !loaded,
         onPress: onSubmit,
       }}
     />
@@ -391,7 +413,11 @@ function RoleBuilderScreen() {
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+          <FormMessage
+            ref={formErrors.messageRef()}
+            message={formErrors.message}
+            action={loadFailed ? { label: t('common.retry'), onPress: retryLoad } : undefined}
+          />
 
           {/* Basics ---------------------------------------------------- */}
           <Stack gap={4}>
@@ -547,6 +573,7 @@ function RoleBuilderScreen() {
                 label={t('projects.role.dialectsLabel')}
                 helper={t('projects.role.dialectsHelper')}
                 error={formErrors.errorFor('dialects')}
+                errorRef={formErrors.errorRef('dialects')}
                 selected={form.dialects}
                 onToggle={onToggleDialect}
                 max={ROLE_MAX_DIALECTS}

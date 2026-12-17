@@ -17,6 +17,7 @@ import {
   type FieldErrorMap,
   type ServerFormErrors,
 } from './form-errors';
+import { PROJECT_ERROR_CODES } from './project-error-codes';
 import { projectSaveFormErrors } from './project-save-error';
 import { roleAgeBelowFloor } from './role-age-rule';
 import {
@@ -385,6 +386,19 @@ const messageOnly = (message: string): ServerFormErrors<RoleFormField> => ({
 });
 
 /**
+ * Refusals with their own words. None says "try again": sending the same
+ * role again cannot change the answer.
+ */
+export const ROLE_SAVE_CODE_COPY: Readonly<Record<string, string>> = {
+  [PROJECT_ERROR_CODES.RolesFrozen]: 'projects.role.errors.rolesFrozen',
+  [PROJECT_ERROR_CODES.NotEditable]: 'projects.role.errors.roleNotEditable',
+  [PROJECT_ERROR_CODES.ProducerNotVerified]: 'projects.review.errors.notVerified',
+};
+
+/** Statuses where sending again can work: no answer, too many, the server's own failure. */
+const isRetryable = (status: number) => status === 408 || status === 429 || status >= 500;
+
+/**
  * A failed save, placed on the form: under a field when one is named, else
  * as the one form message. Never null — nothing about a failed Add is left
  * to a toast. `refusal` is null when the request got no answer (offline) or
@@ -397,6 +411,10 @@ export function roleSaveFailureToFormErrors(
 ): ServerFormErrors<RoleFormField> {
   const saveFailed = t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate');
   if (!refusal) return messageOnly(saveFailed);
+  const coded = refusal.code ? ROLE_SAVE_CODE_COPY[refusal.code] : undefined;
+  if (coded) return messageOnly(t(coded));
+  // A refusal retrying cannot fix: say so without "try again".
+  const refused = t('projects.role.errors.refused');
   const kind = roleSaveErrorKind(refusal);
   if (kind === 'notEditable') return messageOnly(t('projects.role.errors.roleNotEditable'));
   if (kind === 'crossState') {
@@ -422,8 +440,8 @@ export function roleSaveFailureToFormErrors(
       aliases: ROLE_ISSUE_ALIASES,
     });
     if (mapped && (Object.keys(mapped.fields).length > 0 || mapped.message)) return mapped;
-    return messageOnly(saveFailed);
+    return messageOnly(refused);
   }
   if (refusal.status === 404) return messageOnly(t('projects.role.errors.notFound'));
-  return messageOnly(saveFailed);
+  return messageOnly(isRetryable(refusal.status) ? saveFailed : refused);
 }

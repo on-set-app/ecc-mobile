@@ -64,3 +64,14 @@ describe('modal routes', () => {
     expect(source).toMatch(/\bwithScreenConfirmSheet\(/);
   });
 });
+
+describe('app-wide overlays and modal sheets', () => {
+  // Drawn in the app root, a toast sat under every iOS modal sheet and was
+  // never seen there. The host renders in a full-window overlay on iOS,
+  // mounted only while a toast shows, so it never lingers over the app.
+  test('the toast host is drawn above modal sheets on iOS, only while a toast shows', () => {
+    const source = readFileSync(join(ROOT, 'src', 'design', 'components', 'ToastProvider.tsx'), 'utf8');
+    expect(source).toMatch(/import \{ FullWindowOverlay \} from 'react-native-screens'/);
+    expect(source).toMatch(/visible\.length > 0 \? \(\s*<AboveModals>/);
+  });
+});

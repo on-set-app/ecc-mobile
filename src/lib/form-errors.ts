@@ -211,6 +211,54 @@ export function withMessageLines(message: string | null, lines: readonly string[
   return orphanMessage([...(message ? [message] : []), ...lines.filter((l) => l !== message)]);
 }
 
+export interface RevealPlan<F extends string> {
+  /** The field to scroll to and focus, or null when none is on screen. */
+  readonly target: F | null;
+  /** The form message after the reveal: the given one plus errors with no field on screen. */
+  readonly message: string | null;
+  /** What the screen reader says, once; null for nothing. */
+  readonly announcement: string | null;
+}
+
+export interface RevealInput<F extends string> {
+  /** The field errors now visible, in any order. */
+  readonly shown: FieldErrorMap<F>;
+  readonly order: readonly F[];
+  /** The form message the reveal starts from (a refusal's, or null). */
+  readonly message: string | null;
+  /**
+   * Whether a field is on screen. Ask it AFTER the render that reveals the
+   * errors: a collapsible section opens on that render (sectionOpensOnReveal)
+   * and only then mounts its fields. Asked at Submit, a closed section's
+   * field reads as absent and its error wrongly moves to the message.
+   */
+  readonly isOnScreen: (field: F) => boolean;
+  /** Whether the field is a text box (focus on it reads its error). */
+  readonly isTextBox: (field: F) => boolean;
+  /** "N fields need attention", or null when no field has an error. */
+  readonly countLine: string | null;
+  /** Say the form message too (iOS; Android's live region reads it). */
+  readonly sayMessage: boolean;
+}
+
+/**
+ * Where a blocked Submit or a refusal goes once it is revealed: the first
+ * field on screen; errors on fields still not on screen join the message, so
+ * nothing is silent. One announcement carries the count, the first error
+ * when focus will not read it, and the message.
+ */
+export function planReveal<F extends string>(input: RevealInput<F>): RevealPlan<F> {
+  const { placed, unplaced } = placeFieldErrors(input.shown, input.order, input.isOnScreen);
+  const message = withMessageLines(input.message, unplaced);
+  const target = firstErrorField(placed, input.order);
+  const lines = [
+    input.countLine,
+    target && !input.isTextBox(target) ? (placed[target] ?? null) : null,
+    input.sayMessage ? message : null,
+  ].filter((line): line is string => typeof line === 'string' && line.length > 0);
+  return { target, message, announcement: lines.length > 0 ? lines.join('\n') : null };
+}
+
 /** Fields whose value changed between two renders (identity per key). */
 export function changedFields<F extends string>(
   previous: Partial<Record<F, unknown>>,

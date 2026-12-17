@@ -11,17 +11,14 @@ import { useReducedMotion } from 'react-native-reanimated';
 import {
   FIELDS_NEED_ATTENTION_KEY,
   applyServerErrors,
-  attentionAnnouncement,
   emptyFormErrors,
   errorCount,
-  firstErrorField,
-  placeFieldErrors,
+  planReveal,
   revealAll,
   revealField,
   settleResolved,
   submitBlockers,
   visibleFieldErrors,
-  withMessageLines,
   type FieldErrorMap,
   type FormErrorState,
   type ServerFormErrors,
@@ -50,9 +47,10 @@ import {
 //     read out by VoiceOver;
 //   - `reveals` counts Submits and refusals: a collapsible section opens on
 //     each new one that finds an error inside (sectionOpensOnReveal);
-//   - an error on a field that is not on screen (no mounted field or text
-//     box registered for it) is said in the form message instead, so Submit
-//     never scrolls to nothing and stops in silence (placeFieldErrors).
+//   - where Submit lands is decided after the render that reveals the
+//     errors (a collapsed section has opened by then); an error on a field
+//     still not on screen is said in the form message too, so Submit never
+//     scrolls to nothing and stops in silence (planReveal).
 //
 //   const form = useFormErrors({ order: FIELDS, errors, values, scrollRef });
 //   <Input ref={form.inputRef('title')} onBlur={() => form.blur('title')}
@@ -180,38 +178,25 @@ export function useFormErrors<F extends string>({
     return { field, input, error };
   }, [order, nodes]);
 
-  /**
-   * Scroll `field` into view, then move focus to it. Measured a beat later,
-   * after the render that reveals the error — a collapsed section may only
-   * just have opened around the field.
-   */
-  const scrollToNode = (pick: () => HostInstance | null | undefined) => {
-    setTimeout(() => {
-      const node = pick();
-      const scroller = scrollRef?.current;
-      const content = scroller?.getInnerViewRef?.();
-      if (node && scroller && content) {
-        // A node outside the scroll content (a message in the bottom bar)
-        // fails to measure against it and is already on screen: no scroll.
-        node.measureLayout(
-          content,
-          (_x, y) =>
-            scroller.scrollTo({ y: Math.max(0, y - SCROLL_MARGIN), animated: !reduceMotion }),
-          () => undefined,
-        );
-      }
-    }, MEASURE_DELAY_MS);
+  /** Measure `node` against the scroll content and scroll it into view. */
+  const scrollNodeNow = (node: HostInstance | null | undefined) => {
+    const scroller = scrollRef?.current;
+    const content = scroller?.getInnerViewRef?.();
+    if (node && scroller && content) {
+      // A node outside the scroll content (a message in the bottom bar)
+      // fails to measure against it and is already on screen: no scroll.
+      node.measureLayout(
+        content,
+        (_x, y) =>
+          scroller.scrollTo({ y: Math.max(0, y - SCROLL_MARGIN), animated: !reduceMotion }),
+        () => undefined,
+      );
+    }
   };
 
-  const bringIntoView = (field: F) => {
-    // A text box is its own scroll target; other fields register a wrapper.
-    scrollToNode(() => nodes.fields.get(field) ?? nodes.inputs.get(field));
-    setTimeout(() => {
-      const input = nodes.inputs.get(field);
-      const node = nodes.errors.get(field) ?? nodes.fields.get(field);
-      if (input) input.focus();
-      else if (node) AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
-    }, FOCUS_DELAY_MS);
+  /** Scroll a node into view a beat later, after the render that shows it. */
+  const scrollToNode = (pick: () => HostInstance | null | undefined) => {
+    setTimeout(() => scrollNodeNow(pick()), MEASURE_DELAY_MS);
   };
 
   /**
@@ -224,61 +209,59 @@ export function useFormErrors<F extends string>({
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
   };
 
-  /** A field the screen shows now: its wrapper or its text box is mounted. */
-  const isOnScreen = (field: F) => nodes.fields.has(field) || nodes.inputs.has(field);
-
   /**
-   * Bring the first shown field error into view and say how many there are.
-   * With no field to go to, the form message (errors on fields that are not
-   * on screen, or a refusal tied to none) is the place instead.
+   * Bring the first bad field into view, focus it and say how many there
+   * are. Decided a beat later, after the render that reveals the errors: a
+   * collapsed section opens on that render and only then mounts its fields
+   * (planReveal). A field still not on screen then is said in the message.
    */
-  const report = (shown: FieldErrorMap<F>, message: string | null, total: number) => {
-    const first = firstErrorField(shown, order);
-    const countLine = t(FIELDS_NEED_ATTENTION_KEY, { count: total });
-    if (first) {
-      // Focus on a text box reads its error; anywhere else the error may not
-      // be read (a wrapper that is no accessible element), so say it too.
-      AccessibilityInfo.announceForAccessibility(
-        attentionAnnouncement(countLine, nodes.inputs.has(first) ? null : (shown[first] ?? null)),
-      );
-      bringIntoView(first);
-    } else if (message) {
-      scrollToNode(() => nodes.message.get('node'));
-      // Android's live region reads the message itself; iOS needs it said.
-      AccessibilityInfo.announceForAccessibility(
-        attentionAnnouncement(countLine, Platform.OS === 'ios' ? message : null),
-      );
-    }
+  const reveal = (shown: FieldErrorMap<F>, message: string | null) => {
+    const total = errorCount(shown);
+    setTimeout(() => {
+      const plan = planReveal({
+        shown,
+        order,
+        message,
+        isOnScreen: (field) => nodes.fields.has(field) || nodes.inputs.has(field),
+        isTextBox: (field) => nodes.inputs.has(field),
+        countLine: total > 0 ? t(FIELDS_NEED_ATTENTION_KEY, { count: total }) : null,
+        sayMessage: Platform.OS === 'ios',
+      });
+      if (plan.message !== message) setState((prev) => ({ ...prev, message: plan.message }));
+      if (plan.announcement) AccessibilityInfo.announceForAccessibility(plan.announcement);
+      const target = plan.target;
+      if (target) {
+        // A text box is its own scroll target; other fields register a wrapper.
+        scrollNodeNow(nodes.fields.get(target) ?? nodes.inputs.get(target));
+        setTimeout(() => {
+          const input = nodes.inputs.get(target);
+          const node = nodes.errors.get(target) ?? nodes.fields.get(target);
+          if (input) input.focus();
+          else if (node) AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
+        }, FOCUS_DELAY_MS - MEASURE_DELAY_MS);
+      } else if (plan.message) {
+        scrollToNode(() => nodes.message.get('node'));
+      }
+    }, MEASURE_DELAY_MS);
   };
 
   const validate = () => {
     const next = revealAll(settled, errors, order);
+    setState(next);
     // Standing server errors stay shown but do not block: the server judges
     // the resend. Focus and the count still cover everything on screen.
-    if (errorCount(submitBlockers(errors, order)) === 0) {
-      setState(next);
-      return true;
-    }
-    const shown = visibleFieldErrors(next, errors, order, values);
-    const { placed, unplaced } = placeFieldErrors(shown, order, isOnScreen);
-    const message = withMessageLines(null, unplaced);
-    setState({ ...next, message });
-    report(placed, message, errorCount(shown));
+    if (errorCount(submitBlockers(errors, order)) === 0) return true;
+    reveal(visibleFieldErrors(next, errors, order, values), null);
     return false;
   };
 
   const showServerErrors = (result: ServerFormErrors<F>) => {
-    const { placed, unplaced } = placeFieldErrors(result.fields, order, isOnScreen);
-    const message = withMessageLines(result.message, unplaced);
-    // Every field error is kept (a screen may draw one it registered no ref
-    // for); the ones with no field on screen are said in the message too.
-    const next = applyServerErrors(settled, { fields: result.fields, message }, values);
+    const next = applyServerErrors(settled, result, values);
     setState(next);
-    if (errorCount(placed) > 0) {
-      const shown = visibleFieldErrors(next, errors, order, values);
-      report(placeFieldErrors(shown, order, isOnScreen).placed, message, errorCount(shown));
-    } else if (message) {
-      showMessage(message);
+    if (errorCount(result.fields) > 0) {
+      reveal(visibleFieldErrors(next, errors, order, values), result.message);
+    } else if (result.message) {
+      showMessage(result.message);
     }
   };
 

@@ -1,4 +1,5 @@
 import { VALIDATION_FAILED_CODE } from './form-errors';
+import { PROJECT_ERROR_CODES } from './project-error-codes';
 import {
   ROLE_FORM_FIELDS,
   checkRoleForm,
@@ -126,6 +127,26 @@ describe('roleSaveFailureToFormErrors', () => {
     const placed = roleSaveFailureToFormErrors(refusal, t, false);
     expect(typeof placed.message).toBe('string');
     expect((placed.message ?? '').length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [PROJECT_ERROR_CODES.RolesFrozen, 409, 'projects.role.errors.rolesFrozen'],
+    [PROJECT_ERROR_CODES.NotEditable, 409, 'projects.role.errors.roleNotEditable'],
+    [PROJECT_ERROR_CODES.ProducerNotVerified, 403, 'projects.review.errors.notVerified'],
+  ])('%s has its own message', (code, status, key) => {
+    expect(roleSaveFailureToFormErrors({ status, code, message: 'x' }, t, false)).toEqual({
+      fields: {},
+      message: key,
+    });
+  });
+
+  it('says "try again" only where retrying can work', () => {
+    const say = (refusal: RoleSaveRefusal | null) => roleSaveFailureToFormErrors(refusal, t, false).message;
+    expect(say(null)).toBe('projects.role.errors.saveCreate');
+    expect(say({ status: 503, message: 'x' })).toBe('projects.role.errors.saveCreate');
+    expect(say({ status: 429, message: 'x' })).toBe('projects.role.errors.saveCreate');
+    expect(say({ status: 400, code: 'SOMETHING_NEW', message: 'x' })).toBe('projects.role.errors.refused');
+    expect(say({ status: 403, code: 'SOMETHING_NEW', message: 'x' })).toBe('projects.role.errors.refused');
   });
 
   it('marks the range box a merged-row 409 is about', () => {

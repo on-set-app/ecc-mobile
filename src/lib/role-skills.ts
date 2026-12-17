@@ -80,5 +80,7 @@ export function hasSkillOverlap(
   required: readonly string[],
   preferred: readonly string[],
 ): boolean {
-  return required.some((skill) => preferred.includes(skill));
+  // Trimmed, as the schemas compare them (each skill is `.trim()`ed).
+  const preferredSet = new Set(preferred.map((skill) => skill.trim()));
+  return required.some((skill) => preferredSet.has(skill.trim()));
 }
