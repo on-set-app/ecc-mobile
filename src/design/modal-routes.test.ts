@@ -73,5 +73,17 @@ describe('app-wide overlays and modal sheets', () => {
     const source = readFileSync(join(ROOT, 'src', 'design', 'components', 'ToastProvider.tsx'), 'utf8');
     expect(source).toMatch(/import \{ FullWindowOverlay \} from 'react-native-screens'/);
     expect(source).toMatch(/visible\.length > 0 \? \(\s*<AboveModals>/);
+    // The native default makes the overlay an accessibility-modal container:
+    // VoiceOver would ignore the app while a toast shows.
+    expect(source).toMatch(/<FullWindowOverlay unstable_accessibilityContainerViewIsModal=\{false\}>/);
+  });
+
+  // A sheet that never reported leaving is thrown away (sheet-presentation);
+  // the chosen action waits for the fresh Modal, and a frame more, so a
+  // sheet it shows at once is not refused by the controller still leaving.
+  test('the confirm sheet runs an action after a lost onDismiss a frame after the remount', () => {
+    const source = readFileSync(join(ROOT, 'src', 'design', 'components', 'ConfirmSheetProvider.tsx'), 'utf8');
+    expect(source).toMatch(/moved\.runPending === 'nextFrame'\) pendingAfterRemountRef\.current = true/);
+    expect(source).toMatch(/requestAnimationFrame\(runPending\)[\s\S]*\[sheet\.generation, runPending\]/);
   });
 });

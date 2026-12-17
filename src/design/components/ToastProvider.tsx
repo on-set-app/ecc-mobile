@@ -317,8 +317,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             pointerEvents="box-none"
             style={{
               position: 'absolute',
-              left: 0,
-              right: 0,
+              start: 0,
+              end: 0,
               bottom: hostBottom,
               paddingHorizontal: space[5],
               gap: space[2],
@@ -371,5 +371,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
  */
 function AboveModals({ children }: { children: ReactNode }) {
   if (Platform.OS !== 'ios') return <>{children}</>;
-  return <FullWindowOverlay>{children}</FullWindowOverlay>;
+  // Not an accessibility-modal container (the native default is): as one,
+  // VoiceOver would ignore the rest of the app while any toast shows, and
+  // focus would jump to the toast, away from the field useFormErrors focuses.
+  return (
+    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>{children}</FullWindowOverlay>
+  );
 }

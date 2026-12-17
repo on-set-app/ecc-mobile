@@ -105,6 +105,14 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState<SheetState>(initialSheetState);
   const sheetRef = useRef<SheetState>(initialSheetState);
 
+  // Read by the watchdog's refusal, which runs outside a render.
+  const optionsRef = useRef<ConfirmSheetOptions | null>(null);
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
+  // Set when the chosen action waits for the fresh Modal (see below).
+  const pendingAfterRemountRef = useRef(false);
+
   const runPending = useCallback(() => {
     const pending = pendingRef.current;
     pendingRef.current = null;
@@ -119,12 +127,25 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
       if (moved.refused) {
         if (__DEV__) console.warn('[ConfirmSheet] the sheet never showed; reset (presented over a native modal?)');
         pendingRef.current = null;
+        // Nobody saw it, but whoever asked hears that it went away.
+        optionsRef.current?.onDismiss?.();
         setOptions(null);
       }
-      if (moved.runPending) runPending();
+      if (moved.runPending === 'now') runPending();
+      // After the fresh Modal mounts, and a frame later: the thrown-away
+      // controller may still be animating out, and a sheet the action shows
+      // at once would be refused.
+      else if (moved.runPending === 'nextFrame') pendingAfterRemountRef.current = true;
     },
     [runPending],
   );
+
+  useEffect(() => {
+    if (!pendingAfterRemountRef.current) return undefined;
+    pendingAfterRemountRef.current = false;
+    const frame = requestAnimationFrame(runPending);
+    return () => cancelAnimationFrame(frame);
+  }, [sheet.generation, runPending]);
 
   useEffect(() => {
     const ms = sheetWatchdogMs(sheet.phase, { waitsForNative: WAITS_FOR_NATIVE });
@@ -170,10 +191,9 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
 
   const onModalShown = useCallback(() => step('shown'), [step]);
 
-  const onModalHidden = useCallback(() => {
-    step('dismissed');
-    runPending();
-  }, [runPending, step]);
+  // The machine decides whether this onDismiss is the sheet's own (and runs
+  // the pending action then), or a late one from a sheet already replaced.
+  const onModalHidden = useCallback(() => step('dismissed'), [step]);
 
   const api = useMemo<ConfirmSheetApi>(() => ({ show }), [show]);
 

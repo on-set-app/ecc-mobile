@@ -12,7 +12,7 @@ const ANDROID = { waitsForNative: false };
 
 function run(events: readonly SheetEvent[], options = IOS) {
   let state: SheetState = initialSheetState;
-  const log: { refused: boolean; runPending: boolean }[] = [];
+  const log: { refused: boolean; runPending: string }[] = [];
   for (const event of events) {
     const moved = nextSheetState(state, event, options);
     state = moved.state;
@@ -23,7 +23,22 @@ function run(events: readonly SheetEvent[], options = IOS) {
 
 describe('confirm sheet lifecycle (iOS)', () => {
   it('opens and closes normally, keeping its Modal', () => {
-    expect(run(['show', 'shown', 'hide', 'dismissed']).state).toEqual({ phase: 'closed', generation: 0 });
+    const { state, log } = run(['show', 'shown', 'hide', 'dismissed']);
+    expect(state).toEqual({ phase: 'closed', generation: 0 });
+    expect(log[3].runPending).toBe('now');
+  });
+
+  it('a late onDismiss does not close a sheet shown again before it (Cancel, then show)', () => {
+    const { state, log } = run(['show', 'shown', 'hide', 'show', 'dismissed']);
+    expect(state).toEqual({ phase: 'presenting', generation: 0 });
+    expect(sheetWatchdogMs(state.phase, IOS)).toBe(SHEET_WATCHDOG_MS);
+    expect(log[4].runPending).toBe('no');
+  });
+
+  it("a thrown-away host's onDismiss does not close the next sheet", () => {
+    const { state, log } = run(['show', 'shown', 'hide', 'timeout', 'show', 'dismissed']);
+    expect(state).toEqual({ phase: 'presenting', generation: 1 });
+    expect(log[5].runPending).toBe('no');
   });
 
   it('a sheet iOS refused to present is reset with a fresh Modal (the stuck back button)', () => {
@@ -36,14 +51,15 @@ describe('confirm sheet lifecycle (iOS)', () => {
 
     const after = run(['show', 'timeout']);
     expect(after.state).toEqual({ phase: 'closed', generation: 1 });
-    expect(after.log[1]).toEqual({ refused: true, runPending: false });
+    expect(after.log[1]).toEqual({ refused: true, runPending: 'no' });
     expect(log).toHaveLength(1);
   });
 
   it('a sheet that never reports leaving is replaced, and the chosen action still runs', () => {
     const { state, log } = run(['show', 'shown', 'hide', 'timeout']);
     expect(state).toEqual({ phase: 'closed', generation: 1 });
-    expect(log[3]).toEqual({ refused: false, runPending: true });
+    // A frame later: the thrown-away controller may still be animating out.
+    expect(log[3]).toEqual({ refused: false, runPending: 'nextFrame' });
   });
 
   it('waits for nothing while shown or closed', () => {

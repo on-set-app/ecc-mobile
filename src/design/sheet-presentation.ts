@@ -52,18 +52,25 @@ export const SHEET_WATCHDOG_MS = 2000;
 
 export const initialSheetState: SheetState = { phase: 'closed', generation: 0 };
 
+/**
+ * When to run the action the user chose: `now` once the sheet reported
+ * leaving; `nextFrame` after a sheet that never reported it was thrown
+ * away — its view controller may still be animating out, and a sheet the
+ * action shows at once would be refused; `no` otherwise.
+ */
+export type PendingRun = 'now' | 'nextFrame' | 'no';
+
 export interface SheetTransition {
   readonly state: SheetState;
   /** The sheet was refused (never shown): drop its options and pending action. */
   readonly refused: boolean;
-  /** The sheet left without saying so: run the action that was chosen. */
-  readonly runPending: boolean;
+  readonly runPending: PendingRun;
 }
 
 const move = (state: SheetState, phase: SheetPhase): SheetTransition => ({
   state: { ...state, phase },
   refused: false,
-  runPending: false,
+  runPending: 'no',
 });
 
 export function nextSheetState(
@@ -85,11 +92,16 @@ export function nextSheetState(
     case 'hide':
       return move(state, state.phase === 'closed' ? 'closed' : 'dismissing');
     case 'dismissed':
-      return move(state, 'closed');
+      // Only a sheet that is leaving can have left. A late onDismiss — from
+      // a host thrown away, or from the sheet before a quick re-show — must
+      // not close a sheet that is presenting: that would stop its watchdog
+      // and could leave a refused host stuck again.
+      if (state.phase !== 'dismissing') return move(state, state.phase);
+      return { state: { ...state, phase: 'closed' }, refused: false, runPending: 'now' };
     case 'timeout': {
       const fresh = { phase: 'closed' as const, generation: state.generation + 1 };
-      if (state.phase === 'presenting') return { state: fresh, refused: true, runPending: false };
-      if (state.phase === 'dismissing') return { state: fresh, refused: false, runPending: true };
+      if (state.phase === 'presenting') return { state: fresh, refused: true, runPending: 'no' };
+      if (state.phase === 'dismissing') return { state: fresh, refused: false, runPending: 'nextFrame' };
       return move(state, state.phase);
     }
   }
