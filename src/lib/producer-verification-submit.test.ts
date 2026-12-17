@@ -6,6 +6,7 @@ import {
   producerSubmitForm,
   producerSubmitKinds,
   producerSubmitSchemaFailure,
+  submitGateKinds,
   validateProducerSubmission,
   type ProducerSubmitDraft,
 } from './producer-verification-submit';
@@ -20,8 +21,13 @@ describe('producerSubmitKinds (the ?kind= param)', () => {
     expect(producerSubmitKinds('TAX_ID')).toEqual(['TAX_ID']);
   });
 
-  it('reads the two identity kinds an individual chooses between, in order', () => {
-    expect(producerSubmitKinds('PASSPORT,NATIONAL_ID')).toEqual(['PASSPORT', 'NATIONAL_ID']);
+  it('reads several kinds, in order', () => {
+    expect(producerSubmitKinds('TAX_ID,COMMERCIAL_REGISTRY')).toEqual(['TAX_ID', 'COMMERCIAL_REGISTRY']);
+  });
+
+  it('never a passport: it no longer counts for a producer (an old link keeps the national ID)', () => {
+    expect(producerSubmitKinds('PASSPORT,NATIONAL_ID')).toEqual(['NATIONAL_ID']);
+    expect(producerSubmitKinds('PASSPORT')).toEqual([]);
   });
 
   it('drops what is not a kind a producer can file, and repeats', () => {
@@ -45,11 +51,30 @@ describe('producerSubmitForm (what the form opens on)', () => {
     });
   });
 
-  it('an individual chooses between the two identity kinds, the first preselected', () => {
-    expect(producerSubmitForm({ kind: 'PASSPORT,NATIONAL_ID' }, 'INDIVIDUAL')).toMatchObject({
+  it.each<[string | string[]]>([['PASSPORT'], [['PASSPORT']], ['PASSPORT,PASSPORT']])(
+    'an individual\'s old passport link %j opens the national ID form',
+    (kind) => {
+      expect(producerSubmitForm({ kind }, 'INDIVIDUAL')).toEqual({
+        mode: 'form',
+        legacy: false,
+        asked: ['NATIONAL_ID'],
+        offered: ['NATIONAL_ID'],
+        preselected: 'NATIONAL_ID',
+      });
+    },
+  );
+
+  it.each([['COMPANY'], [null]] as const)('a passport link on a %s account is not mapped', (entityType) => {
+    expect(producerSubmitForm({ kind: 'PASSPORT' }, entityType)).toEqual({ mode: 'redirect' });
+  });
+
+  it('an old "passport or national ID" link opens the national ID form, no picker', () => {
+    expect(producerSubmitForm({ kind: 'PASSPORT,NATIONAL_ID' }, 'INDIVIDUAL')).toEqual({
       mode: 'form',
-      asked: ['PASSPORT', 'NATIONAL_ID'],
-      preselected: 'PASSPORT',
+      legacy: false,
+      asked: ['NATIONAL_ID'],
+      offered: ['NATIONAL_ID'],
+      preselected: 'NATIONAL_ID',
     });
   });
 
@@ -81,10 +106,10 @@ describe('producerSubmitForm (what the form opens on)', () => {
   });
 
   it('drops a kind that is not for the account\'s entity type', () => {
-    expect(producerSubmitForm({ kind: 'TAX_ID,PASSPORT' }, 'INDIVIDUAL')).toMatchObject({
-      asked: ['PASSPORT'],
-      offered: ['PASSPORT'],
-      preselected: 'PASSPORT',
+    expect(producerSubmitForm({ kind: 'TAX_ID,NATIONAL_ID' }, 'INDIVIDUAL')).toMatchObject({
+      asked: ['NATIONAL_ID'],
+      offered: ['NATIONAL_ID'],
+      preselected: 'NATIONAL_ID',
     });
   });
 
@@ -314,5 +339,44 @@ describe('hasPendingFor', () => {
   it('with no kind asked for (set-1 form), any request in review blocks', () => {
     expect(hasPendingFor(rows, [])).toBe(true);
     expect(hasPendingFor(rows.slice(1), [])).toBe(false);
+  });
+});
+
+describe('the submit gate: one request in review per kind', () => {
+  const passportPending = parseVerificationChecks([
+    { id: 'p', kind: 'PASSPORT', status: 'PENDING', createdAt: '2026-12-02T00:00:00.000Z' },
+  ]);
+  const nationalIdPending = parseVerificationChecks([
+    { id: 'n', kind: 'NATIONAL_ID', status: 'PENDING', createdAt: '2026-12-02T00:00:00.000Z' },
+  ]);
+
+  function gate(params: { kind?: string; legacy?: string }, entityType: 'COMPANY' | 'INDIVIDUAL') {
+    const form = producerSubmitForm(params, entityType);
+    if (form.mode !== 'form') throw new Error('expected a form');
+    return submitGateKinds(form);
+  }
+
+  it('a pending passport never closes the national ID form (individual)', () => {
+    expect(hasPendingFor(passportPending, gate({ kind: 'NATIONAL_ID' }, 'INDIVIDUAL'))).toBe(false);
+    // An old link that still names the passport opens the national ID form, open too.
+    expect(hasPendingFor(passportPending, gate({ kind: 'PASSPORT' }, 'INDIVIDUAL'))).toBe(false);
+  });
+
+  it("a pending passport never closes the representative's ID form (company)", () => {
+    expect(hasPendingFor(passportPending, gate({ kind: 'REPRESENTATIVE_ID' }, 'COMPANY'))).toBe(false);
+  });
+
+  it('a pending national ID closes its own form, and only that one', () => {
+    expect(hasPendingFor(nationalIdPending, gate({ kind: 'NATIONAL_ID' }, 'INDIVIDUAL'))).toBe(true);
+    expect(hasPendingFor(nationalIdPending, gate({ kind: 'TAX_ID' }, 'COMPANY'))).toBe(false);
+  });
+
+  it('the set-1 picker: a pending ID document does not close it, a pending picker kind does', () => {
+    expect(hasPendingFor(passportPending, gate({}, 'COMPANY'))).toBe(false);
+    expect(hasPendingFor(nationalIdPending, gate({ legacy: '1' }, 'INDIVIDUAL'))).toBe(false);
+    const registryPending = parseVerificationChecks([
+      { id: 'c', kind: 'COMMERCIAL_REGISTRY', status: 'PENDING', createdAt: '2026-12-02T00:00:00.000Z' },
+    ]);
+    expect(hasPendingFor(registryPending, gate({ legacy: '1' }, 'COMPANY'))).toBe(true);
   });
 });

@@ -58,9 +58,16 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
       ? t('verification.status.summary.expiredOn', { date: expiry })
       : t(`verification.status.summary.${state}`);
 
-  const section = (key: string, items: ChecklistItem[]) =>
+  // Expired: every approved document offers Renew, optional ones too. Say
+  // that the required one is enough.
+  const optionalNote =
+    state === 'expired' && checklist.optional.some((item) => item.action?.type === 'renew')
+      ? t('verification.status.optionalRenewNote')
+      : undefined;
+
+  const section = (key: string, items: ChecklistItem[], footer?: string) =>
     items.length > 0 ? (
-      <ListGroup header={t(`verification.status.sections.${key}`)}>
+      <ListGroup header={t(`verification.status.sections.${key}`)} footer={footer}>
         {items.map((item) => (
           <ItemRow
             key={item.id}
@@ -107,12 +114,17 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
       ) : null}
 
       {section('required', checklist.required)}
-      {section('optional', checklist.optional)}
-      {section('alsoAccepted', checklist.alsoAccepted)}
+      {section('optional', checklist.optional, optionalNote)}
 
       {checklist.updateNeeded ? (
         <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
           {t('verification.status.updateNeeded')}
+        </Text>
+      ) : null}
+      {/* The server still asks for something this account can't file, and nothing here can move it on. */}
+      {checklist.contactSupport ? (
+        <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+          {t('verification.status.contactSupport')}
         </Text>
       ) : null}
 
@@ -159,6 +171,7 @@ function ItemRow({
     facts.join(' · '),
     item.state === 'notSubmitted' && about ? about : null,
     item.row?.rejectionReason ? t('verification.status.reason', { reason: item.row.rejectionReason }) : null,
+    item.hint === 'nationalIdOnRenewal' ? t('verifyProducer.requirements.IDENTITY.passportRenewHint') : null,
   ].filter((line): line is string => line !== null);
   const actionLabel = item.action
     ? t(`verification.status.actions.${item.action.type}`)
