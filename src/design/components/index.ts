@@ -64,6 +64,7 @@ export { Toast, type ToastAction, type ToastSeverity } from './Toast';
 export {
   ConfirmSheetProvider,
   useConfirmSheet,
+  withScreenConfirmSheet,
   type ConfirmSheetAction,
   type ConfirmSheetApi,
   type ConfirmSheetOptions,

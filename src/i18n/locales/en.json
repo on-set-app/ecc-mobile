@@ -1432,6 +1432,7 @@
       "heightLabel": "Height (cm)",
       "weightLabel": "Weight (kg)",
       "lookHelper": "Optional, like age. Leave a box empty for no limit.",
+      "addClosed": "Adding roles closed with this call's deadline. Move the deadline to add more.",
       "errors": {
         "frozen": "This call is with our moderators, so its roles are locked until they're done.",
         "title": "Role title must be 2-120 characters.",
@@ -1440,6 +1441,9 @@
         "category": "Pick a role category.",
         "gender": "Pick who this role is for: male or female.",
         "skills": "Each skill 1-60 chars, max 20 skills.",
+        "rolesFrozen": "This call's roles are locked, so you can't add or change a role right now.",
+        "refused": "We couldn't save this role as it is. Check its details.",
+        "skillsOverlap": "A skill can't be both required and preferred. Take it out of one list.",
         "dialects": "Max 5 dialects.",
         "payAmount": "Amount must be a positive number under 10M.",
         "description": "Description must be 10-5000 characters.",
@@ -1454,7 +1458,8 @@
         "adultAgeFloor": "Ages start at 18 — every role on ON-SET is 18+.",
         "heightBounds": "Must be {{range}} cm",
         "weightBounds": "Must be {{range}} kg",
-        "rangeOrder": "Can't be below “From”"
+        "rangeOrder": "Can't be below “From”",
+        "deadlinePassed": "This call's deadline has passed. Move the deadline to add roles."
       },
       "liveEdit": {
         "note": "This call is live. Adding a role, or changing a role's title, description, pay, gender or age, sends the whole call back to review. Everything else applies straight away.",

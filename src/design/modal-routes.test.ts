@@ -52,4 +52,38 @@ describe('modal routes', () => {
     expect(source).not.toMatch(/\bNativeHeader\b/);
     expect(source).not.toMatch(/<Stack\.Screen\b/);
   });
+
+  // The app-wide confirm sheet is a Modal mounted in the app root. On iOS the
+  // root view controller is already presenting the modal route, so that sheet
+  // cannot appear over it: Add role on a live call asked "send back to
+  // review?" where nobody could see it, and saved nothing (QA 2026-12-17).
+  // A modal route that asks with a sheet mounts its own host.
+  test.each(routes)('%s hosts its own confirm sheet if it asks with one', (name) => {
+    const source = readFileSync(routeFile(name), 'utf8');
+    if (!/\buseConfirmSheet\(\)/.test(source)) return;
+    expect(source).toMatch(/\bwithScreenConfirmSheet\(/);
+  });
+});
+
+describe('app-wide overlays and modal sheets', () => {
+  // Drawn in the app root, a toast sat under every iOS modal sheet and was
+  // never seen there. The host renders in a full-window overlay on iOS,
+  // mounted only while a toast shows, so it never lingers over the app.
+  test('the toast host is drawn above modal sheets on iOS, only while a toast shows', () => {
+    const source = readFileSync(join(ROOT, 'src', 'design', 'components', 'ToastProvider.tsx'), 'utf8');
+    expect(source).toMatch(/import \{ FullWindowOverlay \} from 'react-native-screens'/);
+    expect(source).toMatch(/visible\.length > 0 \? \(\s*<AboveModals>/);
+    // The native default makes the overlay an accessibility-modal container:
+    // VoiceOver would ignore the app while a toast shows.
+    expect(source).toMatch(/<FullWindowOverlay unstable_accessibilityContainerViewIsModal=\{false\}>/);
+  });
+
+  // A sheet that never reported leaving is thrown away (sheet-presentation);
+  // the chosen action waits for the fresh Modal, and a frame more, so a
+  // sheet it shows at once is not refused by the controller still leaving.
+  test('the confirm sheet runs an action after a lost onDismiss a frame after the remount', () => {
+    const source = readFileSync(join(ROOT, 'src', 'design', 'components', 'ConfirmSheetProvider.tsx'), 'utf8');
+    expect(source).toMatch(/moved\.runPending === 'nextFrame'\) pendingAfterRemountRef\.current = true/);
+    expect(source).toMatch(/requestAnimationFrame\(runPending\)[\s\S]*\[sheet\.generation, runPending\]/);
+  });
 });

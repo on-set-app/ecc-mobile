@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type HostInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { radius, space } from '../tokens';
@@ -47,6 +47,8 @@ interface ChecklistFieldBaseProps<T extends string> {
   readonly label?: string;
   readonly helper?: string;
   readonly error?: string;
+  /** The error line, where screen-reader focus lands on Submit (useFormErrors' errorRef). */
+  readonly errorRef?: (node: HostInstance | null) => void;
   readonly selected: ReadonlySet<T>;
   readonly onToggle: (value: T) => void;
   readonly max?: number;
@@ -64,7 +66,7 @@ const BOX_SIZE = 22;
 const SINGLE_SECTION_KEY = 'all';
 
 export function ChecklistField<T extends string>(props: ChecklistFieldProps<T>) {
-  const { label, helper, error, selected, onToggle, max, appearance = 'inset' } = props;
+  const { label, helper, error, errorRef, selected, onToggle, max, appearance = 'inset' } = props;
   const theme = useTheme();
   const atMax = max !== undefined && selected.size >= max;
   const sections: readonly ChecklistSection<T>[] =
@@ -125,7 +127,7 @@ export function ChecklistField<T extends string>(props: ChecklistFieldProps<T>) 
           </View>
         ))}
       </View>
-      <FieldFootnote error={error} helper={helper} />
+      <FieldFootnote error={error} helper={helper} errorRef={errorRef} />
     </View>
   );
 }

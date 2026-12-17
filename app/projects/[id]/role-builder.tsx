@@ -22,6 +22,7 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  withScreenConfirmSheet,
 } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
@@ -31,43 +32,37 @@ import { ApiError } from '@/src/lib/api';
 import { numericInput } from '@/src/lib/numeric-input';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
-import {
-  isRoleAgeBelowAdult,
-  roleRangeConflictField,
-  roleSaveErrorKind,
-  type RoleRangeMaxField,
-} from '@/src/lib/role-error-codes';
-import { projectSaveFormErrors } from '@/src/lib/project-save-error';
 import { roleEditNeedsReview, type RoleReviewedFields } from '@/src/lib/live-edit-review';
-import { roleAgeBelowFloor } from '@/src/lib/role-age-rule';
 import {
-  LOOK_MEASURES,
-  RANGE_INPUT_ERRORS,
-  ROLE_LOOK_BOUNDS,
-  clearEmptyRangeSides,
-  parseRangeInput,
-  type LookMeasure,
-  type RangeInputError,
-} from '@/src/lib/role-look';
+  ROLE_FORM_FIELDS,
+  ROLE_MAX_DIALECTS,
+  checkRoleForm,
+  makeInitialRoleForm,
+  roleCreateBody,
+  roleSaveFailureToFormErrors,
+  roleUpdateBody,
+  roleViewToForm,
+  type RoleFormState,
+  type RoleRawPatch,
+} from '@/src/lib/role-form';
 import { toggleDialect } from '@/src/lib/dialect-sections';
-import { localizeRefineMessage } from '@/src/lib/zod-i18n';
-import { numberRange } from '@/src/lib/bidi';
 import {
   DIALECT_LABEL_FAMILIES,
   DialectChecklist,
 } from '@/src/screens/dialects/DialectChecklist';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import {
+  isRoleAddDeadlineRefusal,
+  roleBuilderMode,
+  ROLE_ADD_REFUSED_COPY,
+} from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   RoleSkillPicker,
   type RoleSkillSlot,
 } from '@/src/screens/projects/RoleSkillPicker';
 import { FieldBlock, RangeField, SectionTitle } from '@/src/screens/projects/RoleFormFields';
-import {
-  AddRoleInput,
-  UpdateRoleInput,
-  type RoleView,
-} from '@/src/shared/dto/project';
+import type { AddRoleInput, UpdateRoleInput } from '@/src/shared/dto/project';
 import {
   ProjectStatuses,
   RoleGenderValues,
@@ -94,137 +89,22 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 // for Sprint 2; the explicit-null patch on submit guarantees the merged
 // invariant is never violated).
 //
-// Error surfacing:
-//   400 (Zod, server or client) → field-level error props
-//   409 (cross-state)           → bottom error band with colloquial preamble
+// Error surfacing (src/lib/role-form.ts decides, useFormErrors shows):
+//   client checks, the schema check before sending, a 400's issues → under
+//     their field (skills, dialects and pay status included), scrolled to;
+//   anything tied to no field (409, offline, 5xx, a field not on screen)
+//     → the one form message at the top, under Add.
+// Never a toast: this is an iOS modal sheet and the toast host is drawn in
+// the app root, under it. Its confirm sheet is hosted inside the sheet too
+// (withScreenConfirmSheet), for the same reason.
 // =============================================================================
 
-interface FormState {
-  title: string;
-  headcount: string; // string in form, parsed to number on submit
-  // Production round 1 (decision 4): a role asks for men or women and must
-  // say which. Null only until the producer picks — a legacy OTHER / unset
-  // row seeds as null and has to be answered before it can be saved.
-  gender: RoleGender | null;
-  ageMin: string;
-  ageMax: string;
-  // Production round 2 (decision 14): optional look ranges, empty = open.
-  heightMin: string;
-  heightMax: string;
-  weightMin: string;
-  weightMax: string;
-  category: TalentCategory | null;
-  requiredSkills: string[];
-  preferredSkills: string[];
-  dialects: Set<Dialect>;
-  payStatus: RolePayStatus;
-  payAmountEgp: string;
-  description: string;
-}
-
-// Factory — never share mutable references (Set, []) across mounts. A const
-// at module scope would be reused as the same reference across every
-// useState(initial) call, leaking mutations between concurrent role-builder
-// screens or between mount/unmount/remount cycles.
-const MAX_DIALECTS = 5;
-const MAX_PAY_EGP = 10_000_000;
-
-const makeInitialForm = (): FormState => ({
-  title: '',
-  headcount: '1',
-  gender: null,
-  ageMin: '',
-  ageMax: '',
-  heightMin: '',
-  heightMax: '',
-  weightMin: '',
-  weightMax: '',
-  category: null,
-  requiredSkills: [],
-  preferredSkills: [],
-  dialects: new Set(),
-  payStatus: 'PAID',
-  payAmountEgp: '',
-  description: '',
-});
-
-function isRoleGender(value: string | null): value is RoleGender {
-  return value !== null && (RoleGenderValues as readonly string[]).includes(value);
-}
-
-const numberText = (value: number | null): string => (value !== null ? String(value) : '');
+type FormState = RoleFormState;
 
 /** Digits only (an Arabic keyboard's ٠–٩ read as 0–9), at most three: every bound the builder takes is < 1000. */
 const RANGE_INPUT_MAX_DIGITS = 3;
 const digitsOnly = (value: string): string =>
   numericInput(value, RANGE_INPUT_MAX_DIGITS);
-
-/** The form boxes of each look measure. */
-const LOOK_FORM_KEYS = {
-  [LOOK_MEASURES.HEIGHT]: { min: 'heightMin', max: 'heightMax' },
-  [LOOK_MEASURES.WEIGHT]: { min: 'weightMin', max: 'weightMax' },
-} as const satisfies Record<LookMeasure, { min: keyof FormState; max: keyof FormState }>;
-
-/** A 409 merged-range refusal, as the form box to mark. */
-const CONFLICT_FORM_KEY = {
-  ageMax: 'ageMax',
-  heightMaxCm: 'heightMax',
-  weightMaxKg: 'weightMax',
-} as const satisfies Record<RoleRangeMaxField, keyof FormState>;
-
-function roleViewToForm(role: RoleView): FormState {
-  return {
-    title: role.title,
-    headcount: String(role.headcount),
-    // OTHER and null are no longer answers a role can give; start unselected
-    // so the producer has to choose before saving.
-    gender: isRoleGender(role.gender) ? role.gender : null,
-    ageMin: role.ageMin !== null ? String(role.ageMin) : '',
-    ageMax: role.ageMax !== null ? String(role.ageMax) : '',
-    heightMin: numberText(role.heightMinCm),
-    heightMax: numberText(role.heightMaxCm),
-    weightMin: numberText(role.weightMinKg),
-    weightMax: numberText(role.weightMaxKg),
-    category: role.category,
-    requiredSkills: [...role.requiredSkills],
-    preferredSkills: [...role.preferredSkills],
-    dialects: new Set(role.dialects),
-    // Legacy DEFERRED / BARTER read as UNPAID — the only other answer the
-    // builder offers, and what the data migration maps them to.
-    payStatus: role.payStatus === 'PAID' ? 'PAID' : 'UNPAID',
-    payAmountEgp:
-      role.payStatus === 'PAID' && role.payAmountEgp !== null ? String(role.payAmountEgp) : '',
-    description: role.description,
-  };
-}
-
-/** The fields that can carry an error, in screen order. */
-const ROLE_FIELDS = [
-  'title',
-  'category',
-  'headcount',
-  'gender',
-  'ageMin',
-  'ageMax',
-  'heightMin',
-  'heightMax',
-  'weightMin',
-  'weightMax',
-  'payAmountEgp',
-  'description',
-] as const satisfies readonly (keyof FormState)[];
-
-type RoleField = (typeof ROLE_FIELDS)[number];
-
-type FieldErrors = Partial<Record<RoleField, string>>;
-
-/** Where the role schema's paths sit on this form. */
-const ROLE_ISSUE_ALIASES: Readonly<Record<string, RoleField>> = {
-  heightMinCm: 'heightMin',
-  heightMaxCm: 'heightMax',
-  weightMinKg: 'weightMin',
-  weightMaxKg: 'weightMax',
-};
 
 /**
  * Statuses whose roles the server still lets a producer touch. PUBLISHED is
@@ -245,17 +125,36 @@ function RoleBuilderScreen() {
   // Skill labels follow the admin-managed taxonomy.
   const { index: skillIndex } = useSkillTaxonomy();
 
-  const [form, setForm] = useState<FormState>(makeInitialForm);
+  const [form, setForm] = useState<FormState>(makeInitialRoleForm);
   // P-44: the role builder opened a blank "NEW ROLE" form for a project
   // sitting in moderation, where the server refuses every write. The check
   // needs the project, so the screen loads it in both modes now, not only
   // when editing an existing role.
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // Add stays blocked until the project is loaded (its status decides the
+  // review warning); a failed load says so with a Retry.
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Opened to add a role after the call's deadline day (a deep link, or a
+  // list loaded before midnight): say so in place of the form.
+  const [addClosed, setAddClosed] = useState(false);
+  // State lags a render behind: a double tap on Add would send twice.
+  const submittingRef = useRef(false);
   const seededRef = useRef(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  // Round 4 (F): every field checked when it is left, all on Add; each
+  // line clears as soon as its field is fixed.
+  const built = checkRoleForm(form, t);
+  const formErrors = useFormErrors({
+    order: ROLE_FORM_FIELDS,
+    errors: built.ok ? {} : built.errors,
+    values: form,
+    scrollRef,
+  });
+
   // Production round 1: a PUBLISHED call's roles are editable, and a title
   // or description change sends the call back to review (same rule as the
   // project's own text, P-44). Kept so the screen can warn before it saves.
@@ -288,10 +187,19 @@ function RoleBuilderScreen() {
         return;
       }
       setProjectStatus(project.status);
+      const mode = roleBuilderMode({ isEdit, project });
+      if (mode.kind === 'addClosed') {
+        // Settled: a refocus must not fetch and read it out again.
+        seededRef.current = true;
+        setAddClosed(true);
+        // The form message (read out on iOS), in place of the form.
+        formErrors.setMessage(t(mode.copy));
+        return;
+      }
       if (isEdit && roleId) {
         const role = project.roles.find((r) => r.id === roleId);
         if (!role) {
-          toast.showError(t('projects.role.errors.notFound'), { id: 'role-not-found' });
+          formErrors.setMessage(t('projects.role.errors.notFound'));
           setLoading(false);
           return;
         }
@@ -312,14 +220,18 @@ function RoleBuilderScreen() {
         });
       }
       seededRef.current = true;
-    } catch (err) {
-      toast.showError(
-        err instanceof ApiError ? err.message : t('projects.role.errors.generic'),
-        { id: 'role-load' },
-      );
+      setLoaded(true);
+    } catch {
+      // Said on the form, next to Add, with a Retry: the form can't be
+      // saved until the role and its call have loaded.
+      setLoadFailed(true);
+      formErrors.setMessage(t('projects.role.errors.generic'));
     } finally {
       setLoading(false);
     }
+    // formErrors is a fresh object each render; its setMessage only writes
+    // state and scrolls through stable refs, so the first one serves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, roleId, isEdit, router, t, toast]);
 
   useFocusEffect(
@@ -327,6 +239,13 @@ function RoleBuilderScreen() {
       void seedFromServer();
     }, [seedFromServer]),
   );
+
+  const retryLoad = () => {
+    setLoadFailed(false);
+    formErrors.setMessage(null);
+    setLoading(true);
+    void seedFromServer();
+  };
 
   // ---------------------------------------------------------------------------
   // Form helpers
@@ -338,7 +257,7 @@ function RoleBuilderScreen() {
   const onToggleDialect = useCallback((d: Dialect) => {
     setForm((prev) => ({
       ...prev,
-      dialects: new Set(toggleDialect([...prev.dialects], d, MAX_DIALECTS)),
+      dialects: new Set(toggleDialect([...prev.dialects], d, ROLE_MAX_DIALECTS)),
     }));
   }, []);
 
@@ -360,148 +279,25 @@ function RoleBuilderScreen() {
   // ---------------------------------------------------------------------------
   // Submit
   // ---------------------------------------------------------------------------
-  // Intermediate raw shape — superset of AddRoleInput. The edit path needs
-  // `payAmountEgp: number | null` (to clear the column when flipping away
-  // from PAID), while the create path needs `number | undefined` (PAID's
-  // amount or absent). Each consumer parses with its own Zod schema.
-  type RawPatch = Omit<AddRoleInput, 'payAmountEgp'> & {
-    payAmountEgp: number | null | undefined;
-  };
-
-  const buildPatch = (): { ok: true; patch: RawPatch } | { ok: false; errors: FieldErrors } => {
-    const errors: FieldErrors = {};
-    if (form.title.trim().length < 2 || form.title.trim().length > 120) {
-      errors.title = t('projects.role.errors.title');
-    }
-    if (!form.category) {
-      errors.category = t('projects.role.errors.category');
-    }
-    if (!form.gender) {
-      errors.gender = t('projects.role.errors.gender');
-    }
-    const headcount = Number.parseInt(form.headcount, 10);
-    if (!Number.isFinite(headcount) || headcount < 1 || headcount > 99) {
-      errors.headcount = t('projects.role.errors.headcount');
-    }
-    const ageMin = form.ageMin.trim() ? Number.parseInt(form.ageMin, 10) : undefined;
-    const ageMax = form.ageMax.trim() ? Number.parseInt(form.ageMax, 10) : undefined;
-    if (
-      (ageMin !== undefined && (Number.isNaN(ageMin) || ageMin < 0 || ageMin > 120)) ||
-      (ageMax !== undefined && (Number.isNaN(ageMax) || ageMax < 0 || ageMax > 120)) ||
-      (ageMin !== undefined && ageMax !== undefined && ageMin > ageMax)
-    ) {
-      errors.ageMin = t('projects.role.errors.ageRange');
-      errors.ageMax = t('projects.role.errors.ageRange');
-    }
-    // Every role is 18+: each bound below the floor carries the line itself.
-    if (!errors.ageMin && roleAgeBelowFloor(ageMin, undefined)) {
-      errors.ageMin = t('projects.role.errors.adultAgeFloor');
-    }
-    if (!errors.ageMax && roleAgeBelowFloor(undefined, ageMax)) {
-      errors.ageMax = t('projects.role.errors.adultAgeFloor');
-    }
-    // Decision 14: the look ranges, checked the way the server will.
-    const lookError = (measure: LookMeasure, error: RangeInputError | null) => {
-      if (error === null) return undefined;
-      if (error === RANGE_INPUT_ERRORS.ORDER) return t('projects.role.errors.rangeOrder');
-      const bounds = ROLE_LOOK_BOUNDS[measure];
-      return t(`projects.role.errors.${measure}Bounds`, {
-        range: numberRange(bounds.min, bounds.max),
-      });
-    };
-    const height = parseRangeInput(form.heightMin, form.heightMax, ROLE_LOOK_BOUNDS.height);
-    const weight = parseRangeInput(form.weightMin, form.weightMax, ROLE_LOOK_BOUNDS.weight);
-    for (const [measure, range] of [
-      [LOOK_MEASURES.HEIGHT, height],
-      [LOOK_MEASURES.WEIGHT, weight],
-    ] as const) {
-      const keys = LOOK_FORM_KEYS[measure];
-      const minError = lookError(measure, range.minError);
-      const maxError = lookError(measure, range.maxError);
-      if (minError) errors[keys.min] = minError;
-      if (maxError) errors[keys.max] = maxError;
-    }
-    if (form.description.trim().length < 10 || form.description.trim().length > 5000) {
-      errors.description = t('projects.role.errors.description');
-    }
-    // Production round 1: the amount is optional even when PAID — a paid
-    // role without a figure reads "Paid". Only a typed value is checked, and
-    // it must be positive: PAID + 0 EGP is a contradiction, not an amount.
-    let payAmountEgp: number | null = null;
-    if (form.payStatus === 'PAID' && form.payAmountEgp.trim()) {
-      const v = Number.parseInt(form.payAmountEgp, 10);
-      if (!Number.isFinite(v) || v <= 0 || v > MAX_PAY_EGP) {
-        errors.payAmountEgp = t('projects.role.errors.payAmount');
-      } else {
-        payAmountEgp = v;
-      }
-    }
-    if (Object.keys(errors).length > 0) return { ok: false, errors };
-
-    const patch: RawPatch = {
-      title: form.title.trim(),
-      headcount,
-      // safe — guarded above
-      gender: form.gender as RoleGender,
-      ageMin,
-      ageMax,
-      heightMinCm: height.min ?? undefined,
-      heightMaxCm: height.max ?? undefined,
-      weightMinKg: weight.min ?? undefined,
-      weightMaxKg: weight.max ?? undefined,
-      // safe — guarded above
-      category: form.category as TalentCategory,
-      requiredSkills: form.requiredSkills,
-      preferredSkills: form.preferredSkills,
-      // Every role is 18+ (decision 2026-11-02): there is no age group to
-      // pick, so every save says ADULT — a legacy KID row becomes ADULT.
-      ageGroup: 'ADULT',
-      dialects: Array.from(form.dialects),
-      payStatus: form.payStatus,
-      payAmountEgp: form.payStatus === 'PAID' ? (payAmountEgp ?? undefined) : undefined,
-      description: form.description.trim(),
-    };
-    return { ok: true, patch };
-  };
-
-  // Round 4 (F): every field checked when it is left, all on Save; each
-  // line clears as soon as its field is fixed.
-  const built = buildPatch();
-  const formErrors = useFormErrors({
-    order: ROLE_FIELDS,
-    errors: built.ok ? {} : built.errors,
-    values: form,
-    scrollRef,
-  });
-
   const onSubmit = () => {
-    if (!id) return;
+    if (!id || !loaded || addClosed || submittingRef.current) return;
     // Q2.11 (P-20): this used to fan every Zod issue out into its own
-    // toast. An empty save produced four of them, stacked over the form,
-    // and they stayed after the fields were fixed. Round 4 (F): the errors
-    // are under their fields only; validate() brings the first into view
-    // and has the screen reader say how many there are.
+    // toast. Round 4 (F): the errors are under their fields only; validate()
+    // brings the first into view and has the screen reader say how many.
     if (!formErrors.validate() || !built.ok) return;
+    // The body is checked against the schema the server uses before it is
+    // sent (and before the review warning), so a schema issue lands on its
+    // field instead of being thrown out of save().
+    const body = isEdit ? roleUpdateBody(built.patch, t) : roleCreateBody(built.patch, t);
+    if (!body.ok) {
+      formErrors.showServerErrors(body.errors);
+      return;
+    }
 
     // On a live call, adding a role or changing its title, description,
     // pay, gender or age sends the whole call back to review, and talent
     // cannot see it until it is approved. Warn before saving.
-    const needsReview =
-      isLive &&
-      roleEditNeedsReview(isEdit ? reviewedRole : null, {
-        title: built.patch.title,
-        description: built.patch.description,
-        gender: built.patch.gender,
-        ageMin: built.patch.ageMin ?? null,
-        ageMax: built.patch.ageMax ?? null,
-        payStatus: built.patch.payStatus,
-        payAmountEgp: built.patch.payAmountEgp ?? null,
-        heightMinCm: built.patch.heightMinCm ?? null,
-        heightMaxCm: built.patch.heightMaxCm ?? null,
-        weightMinKg: built.patch.weightMinKg ?? null,
-        weightMaxKg: built.patch.weightMaxKg ?? null,
-      });
-    if (needsReview) {
+    if (needsReview(built.patch)) {
       confirmSheet.show({
         title: t('projects.role.liveEdit.confirmTitle'),
         message: t(
@@ -511,40 +307,39 @@ function RoleBuilderScreen() {
           {
             label: t('projects.role.liveEdit.confirmCta'),
             variant: 'primary',
-            onPress: () => void save(built.patch, true),
+            onPress: () => void save(body.body, true),
           },
         ],
         cancelLabel: t('common.cancel'),
       });
       return;
     }
-    void save(built.patch, false);
+    void save(body.body, false);
   };
 
-  const save = async (patch: RawPatch, sendsToReview: boolean) => {
-    if (!id) return;
+  const needsReview = (patch: RoleRawPatch) =>
+    isLive &&
+    roleEditNeedsReview(isEdit ? reviewedRole : null, {
+      title: patch.title,
+      description: patch.description,
+      gender: patch.gender,
+      ageMin: patch.ageMin ?? null,
+      ageMax: patch.ageMax ?? null,
+      payStatus: patch.payStatus,
+      payAmountEgp: patch.payAmountEgp ?? null,
+      heightMinCm: patch.heightMinCm ?? null,
+      heightMaxCm: patch.heightMaxCm ?? null,
+      weightMinKg: patch.weightMinKg ?? null,
+      weightMaxKg: patch.weightMaxKg ?? null,
+    });
+
+  const save = async (body: AddRoleInput | UpdateRoleInput, sendsToReview: boolean) => {
+    if (!id || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     try {
-      if (isEdit && roleId) {
-        // For PATCH we explicitly send payAmountEgp: null when not PAID so the
-        // merged-state invariant on the server can never be tripped by a
-        // flip-without-clear. This matches §3.11 of the UX spec. Likewise an
-        // emptied age / height / weight box is sent as null: an absent key
-        // would leave the stored bound in place.
-        const updatePatch = UpdateRoleInput.parse(
-          clearEmptyRangeSides({
-            ...patch,
-            payAmountEgp: patch.payStatus === 'PAID' ? (patch.payAmountEgp ?? null) : null,
-          }),
-        );
-        await updateRole(roleId, updatePatch);
-      } else {
-        const createPatch = AddRoleInput.parse({
-          ...patch,
-          payAmountEgp: patch.payAmountEgp ?? undefined,
-        });
-        await addRole(id, createPatch);
-      }
+      if (isEdit && roleId) await updateRole(roleId, body as UpdateRoleInput);
+      else await addRole(id, body as AddRoleInput);
       if (isLive) {
         // A live call's roles are edited from the project screen, not the
         // wizard: land back there and say what happened.
@@ -559,55 +354,26 @@ function RoleBuilderScreen() {
       }
       safeBack(router, '/(tabs)/projects');
     } catch (err) {
-      // Round 4 (F): a refusal about a field goes under it; one tied to no
-      // field is said at the top of the form, under the Save it answers
-      // (this sheet's primary action is in its bar). Only a failure — no
-      // reply, a server error, a role that is gone — is a toast.
-      const saveFailed = t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate');
-      const kind = err instanceof ApiError ? roleSaveErrorKind(err) : null;
-      if (kind === 'notEditable') {
-        formErrors.setMessage(t('projects.role.errors.roleNotEditable'));
-      } else if (err instanceof ApiError) {
-        if (kind === 'crossState') {
-          // Cross-state invariant: a range the server checked against the
-          // stored row marks its box, in the user's words; any other is
-          // said above the form so it stays until the producer acts.
-          const conflictField = roleRangeConflictField(err.message);
-          const localized = localizeRefineMessage(err.message, t);
-          formErrors.showServerErrors(
-            conflictField
-              ? {
-                  fields: {
-                    [CONFLICT_FORM_KEY[conflictField]]: localized ?? t('projects.role.errors.rangeOrder'),
-                  },
-                  message: null,
-                }
-              : {
-                  fields: {},
-                  message: localized ?? t('projects.role.errors.crossState', { detail: err.message }),
-                },
-          );
-        } else if (isRoleAgeBelowAdult(err)) {
-          formErrors.showServerErrors({
-            fields: { ageMin: t('projects.role.errors.adultAgeFloor') },
-            message: null,
-          });
-        } else if (err.status === 400) {
-          // Server-side Zod echo, translated (never the raw English).
-          const mapped = projectSaveFormErrors(err, t, {
-            fields: ROLE_FIELDS,
-            aliases: ROLE_ISSUE_ALIASES,
-          });
-          if (mapped) formErrors.showServerErrors(mapped);
-          else toast.showError(saveFailed);
-        } else if (err.status === 404) {
-          toast.showError(t('projects.role.errors.notFound'), { id: 'role-not-found' });
-        } else {
-          toast.showError(saveFailed);
-        }
-      } else {
-        toast.showError(saveFailed);
+      // Released only on failure: after a save the sheet is on its way out.
+      submittingRef.current = false;
+      if (__DEV__ && err instanceof ApiError) {
+        // The code and status only — never the body (it can carry PII).
+        console.warn('[role-save] refused', err.status, err.code ?? '(no code)');
       }
+      const refusal =
+        err instanceof ApiError
+          ? { status: err.status, code: err.code, message: err.message, params: err.params }
+          : null;
+      if (isRoleAddDeadlineRefusal(refusal, isEdit)) {
+        // The deadline went by while the form was open: the form goes, as
+        // if it had been opened after the deadline, and Add is off.
+        setAddClosed(true);
+        formErrors.setMessage(t(ROLE_ADD_REFUSED_COPY));
+        return;
+      }
+      // Round 4 (F): a refusal about a field goes under it; anything else,
+      // a failed request included, is the form message under Add.
+      formErrors.showServerErrors(roleSaveFailureToFormErrors(refusal, t, isEdit));
     } finally {
       setSubmitting(false);
     }
@@ -627,11 +393,22 @@ function RoleBuilderScreen() {
       rightAction={{
         label: isEdit ? t('projects.roleModal.save') : t('projects.roleModal.add'),
         emphasized: true,
-        disabled: loading || submitting,
+        disabled: loading || submitting || !loaded || addClosed,
         onPress: onSubmit,
       }}
     />
   );
+
+  if (addClosed) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        {header}
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[4] }}>
+          <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+        </View>
+      </View>
+    );
+  }
 
   if (loading) {
     return (
@@ -668,7 +445,11 @@ function RoleBuilderScreen() {
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+          <FormMessage
+            ref={formErrors.messageRef()}
+            message={formErrors.message}
+            action={loadFailed ? { label: t('common.retry'), onPress: retryLoad } : undefined}
+          />
 
           {/* Basics ---------------------------------------------------- */}
           <Stack gap={4}>
@@ -694,6 +475,7 @@ function RoleBuilderScreen() {
               label={t('projects.role.categoryLabel')}
               error={formErrors.errorFor('category')}
               fieldRef={formErrors.fieldRef('category')}
+              errorRef={formErrors.errorRef('category')}
             >
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
                 {offeredCategories('unknown', heldCategory ? [heldCategory] : []).map((c) => (
@@ -727,6 +509,7 @@ function RoleBuilderScreen() {
               label={t('projects.role.genderLabel')}
               error={formErrors.errorFor('gender')}
               fieldRef={formErrors.fieldRef('gender')}
+              errorRef={formErrors.errorRef('gender')}
             >
               <Segment<RoleGender>
                 value={form.gender}
@@ -787,45 +570,69 @@ function RoleBuilderScreen() {
             {/* Skills are facts, not chips (HIG audit S14): one row per slot
                 with the chosen skills as its subtitle; the picker sheet does
                 the adding and removing. */}
-            <ListGroup footer={t('projects.role.skills.requiredHelper')}>
-              <ListRow
-                title={t('projects.role.skills.requiredLabel')}
-                subtitle={skillsSummary(form.requiredSkills)}
-                onPress={() => setOpenSlot('required')}
-                accessibilityHint={t('projects.role.skills.choose')}
-              />
-              <ListRow
-                title={t('projects.role.skills.preferredLabel')}
-                subtitle={skillsSummary(form.preferredSkills)}
-                onPress={() => setOpenSlot('preferred')}
-                accessibilityHint={t('projects.role.skills.choose')}
-              />
-            </ListGroup>
+            {/* Each list's error goes under the group (Required first); the
+                two blocks share its place as their scroll target. */}
+            <FieldBlock
+              error={formErrors.errorFor('preferredSkills')}
+              fieldRef={formErrors.fieldRef('preferredSkills')}
+              errorRef={formErrors.errorRef('preferredSkills')}
+            >
+              <FieldBlock
+                error={formErrors.errorFor('requiredSkills')}
+                fieldRef={formErrors.fieldRef('requiredSkills')}
+                errorRef={formErrors.errorRef('requiredSkills')}
+              >
+                <ListGroup footer={t('projects.role.skills.requiredHelper')}>
+                  <ListRow
+                    title={t('projects.role.skills.requiredLabel')}
+                    subtitle={skillsSummary(form.requiredSkills)}
+                    onPress={() => setOpenSlot('required')}
+                    accessibilityHint={t('projects.role.skills.choose')}
+                  />
+                  <ListRow
+                    title={t('projects.role.skills.preferredLabel')}
+                    subtitle={skillsSummary(form.preferredSkills)}
+                    onPress={() => setOpenSlot('preferred')}
+                    accessibilityHint={t('projects.role.skills.choose')}
+                  />
+                </ListGroup>
+              </FieldBlock>
+            </FieldBlock>
             {/* Decision 12: a grouped list — Egyptian, Arabic, then Other. */}
-            <DialectChecklist
-              labelFamily={DIALECT_LABEL_FAMILIES.ROLE}
-              label={t('projects.role.dialectsLabel')}
-              helper={t('projects.role.dialectsHelper')}
-              selected={form.dialects}
-              onToggle={onToggleDialect}
-              max={MAX_DIALECTS}
-            />
+            <View ref={formErrors.fieldRef('dialects')} collapsable={false}>
+              <DialectChecklist
+                labelFamily={DIALECT_LABEL_FAMILIES.ROLE}
+                label={t('projects.role.dialectsLabel')}
+                helper={t('projects.role.dialectsHelper')}
+                error={formErrors.errorFor('dialects')}
+                errorRef={formErrors.errorRef('dialects')}
+                selected={form.dialects}
+                onToggle={onToggleDialect}
+                max={ROLE_MAX_DIALECTS}
+              />
+            </View>
           </Stack>
 
           {/* Pay ------------------------------------------------------- */}
           <Stack gap={4}>
             <SectionTitle label={t('projects.role.section.pay')} />
-            <Segment<RolePayStatus>
-              value={form.payStatus}
-              onChange={(v) => {
-                setField('payStatus', v);
-                if (v !== 'PAID') setField('payAmountEgp', '');
-              }}
-              options={RolePayStatusValues.map((v) => ({
-                value: v,
-                label: t(`projects.role.payStatus.${v}`),
-              }))}
-            />
+            <FieldBlock
+              error={formErrors.errorFor('payStatus')}
+              fieldRef={formErrors.fieldRef('payStatus')}
+              errorRef={formErrors.errorRef('payStatus')}
+            >
+              <Segment<RolePayStatus>
+                value={form.payStatus}
+                onChange={(v) => {
+                  setField('payStatus', v);
+                  if (v !== 'PAID') setField('payAmountEgp', '');
+                }}
+                options={RolePayStatusValues.map((v) => ({
+                  value: v,
+                  label: t(`projects.role.payStatus.${v}`),
+                }))}
+              />
+            </FieldBlock>
             {form.payStatus === 'PAID' ? (
               <Input
                 label={t('projects.role.payAmountLabel')}
@@ -877,4 +684,5 @@ function RoleBuilderScreen() {
   );
 }
 
-export default withProducerRoute(RoleBuilderScreen);
+// Its confirm sheet is hosted inside the modal (see withScreenConfirmSheet).
+export default withProducerRoute(withScreenConfirmSheet(RoleBuilderScreen));

@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'expo-router';
-import { Keyboard, View } from 'react-native';
+import { Keyboard, Platform, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { space } from '../tokens';
@@ -311,48 +312,69 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       <ToastBottomBarContext.Provider value={setBottomBar}>{children}</ToastBottomBarContext.Provider>
       {visible.length > 0 ? (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: hostBottom,
-            paddingHorizontal: space[5],
-            gap: space[2],
-          }}
-        >
-          {/* Render bottom-of-stack first so newer toasts overlay older ones. */}
-          {visible
-            .slice()
-            .reverse()
-            .map((toast, reverseIdx) => {
-              const stackIdx = visible.length - 1 - reverseIdx;
-              return (
-                <Toast
-                  key={toast.id}
-                  message={toast.message}
-                  severity={toast.severity}
-                  stackIndex={stackIdx}
-                  action={toast.action}
-                  onDismiss={() => dismiss(toast.id)}
-                />
-              );
-            })}
-          {overflow > 0 ? (
-            <View
-              pointerEvents="none"
-              style={{
-                alignSelf: 'center',
-                paddingVertical: 4,
-                paddingHorizontal: space[3],
-              }}
-            >
-              {/* Tertiary-tone hint that more issues are queued behind. */}
-            </View>
-          ) : null}
-        </View>
+        <AboveModals>
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: 'absolute',
+              start: 0,
+              end: 0,
+              bottom: hostBottom,
+              paddingHorizontal: space[5],
+              gap: space[2],
+            }}
+          >
+            {/* Render bottom-of-stack first so newer toasts overlay older ones. */}
+            {visible
+              .slice()
+              .reverse()
+              .map((toast, reverseIdx) => {
+                const stackIdx = visible.length - 1 - reverseIdx;
+                return (
+                  <Toast
+                    key={toast.id}
+                    message={toast.message}
+                    severity={toast.severity}
+                    stackIndex={stackIdx}
+                    action={toast.action}
+                    onDismiss={() => dismiss(toast.id)}
+                  />
+                );
+              })}
+            {overflow > 0 ? (
+              <View
+                pointerEvents="none"
+                style={{
+                  alignSelf: 'center',
+                  paddingVertical: 4,
+                  paddingHorizontal: space[3],
+                }}
+              >
+                {/* Tertiary-tone hint that more issues are queued behind. */}
+              </View>
+            ) : null}
+          </View>
+        </AboveModals>
       ) : null}
     </ToastContext.Provider>
+  );
+}
+
+/**
+ * On iOS the toast host is drawn in its own full-window overlay, above
+ * native modal sheets (the role builder, profile edit…): drawn in the app
+ * root it sat under them and a toast raised from a sheet was never seen.
+ * The overlay passes touches through everywhere except on its own views
+ * (RNSFullWindowOverlay's hit test), and it is mounted only while a toast
+ * shows, so it can never be left behind catching taps. Elsewhere a plain
+ * view in the root is already on top.
+ */
+function AboveModals({ children }: { children: ReactNode }) {
+  if (Platform.OS !== 'ios') return <>{children}</>;
+  // Not an accessibility-modal container (the native default is): as one,
+  // VoiceOver would ignore the rest of the app while any toast shows, and
+  // focus would jump to the toast, away from the field useFormErrors focuses.
+  return (
+    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>{children}</FullWindowOverlay>
   );
 }

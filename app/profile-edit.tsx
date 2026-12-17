@@ -30,6 +30,7 @@ import {
   Stack,
   Text,
   useConfirmSheet,
+  withScreenConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -787,4 +788,5 @@ const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });
 
-export default withTalentRoute(ProfileEditScreen);
+// Its confirm sheet is hosted inside the modal (see withScreenConfirmSheet).
+export default withTalentRoute(withScreenConfirmSheet(ProfileEditScreen));

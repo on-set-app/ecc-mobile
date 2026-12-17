@@ -85,3 +85,10 @@ describe('hasSkillOverlap', () => {
     expect(hasSkillOverlap([DRIVES_AUTO], [MOTORCYCLE])).toBe(false);
   });
 });
+
+describe('hasSkillOverlap — trimmed like the schema', () => {
+  it('sees a skill in both lists despite surrounding spaces', () => {
+    expect(hasSkillOverlap(['تمثيل '], [' تمثيل'])).toBe(true);
+    expect(hasSkillOverlap(['تمثيل'], ['رقص'])).toBe(false);
+  });
+});

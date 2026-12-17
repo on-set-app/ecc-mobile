@@ -4,6 +4,7 @@ import { View, type HostInstance } from 'react-native';
 import { AlertGlyph } from '../icons/glyphs';
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
+import { Button } from './Button';
 import { Text } from './Text';
 
 // =============================================================================
@@ -76,10 +77,17 @@ export function FieldFootnote({
 export function FormMessage({
   message,
   ref,
+  action,
 }: {
   message: string | null | undefined;
   /** useFormErrors' `messageRef()`, so a new message is scrolled into view. */
   ref?: Ref<HostInstance>;
+  /**
+   * One way out the message offers (Retry a failed load). Drawn beside the
+   * words but outside the accessible alert, so VoiceOver reaches it as a
+   * button of its own.
+   */
+  action?: { label: string; onPress: () => void };
 }) {
   const theme = useTheme();
   if (!message) return null;
@@ -87,25 +95,31 @@ export function FormMessage({
     <View
       ref={ref}
       collapsable={false}
-      accessible
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      accessibilityLabel={message}
       style={{
         flexDirection: 'row',
-        alignItems: 'flex-start',
+        alignItems: 'center',
         gap: space[2],
         padding: space[3],
         borderRadius: radius.md,
         backgroundColor: theme.dangerSoft,
       }}
     >
-      <View style={{ paddingTop: GLYPH_NUDGE }}>
-        <AlertGlyph size={GLYPH_SIZE + 2} color={theme.danger} />
+      <View
+        accessible
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={message}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}
+      >
+        <View style={{ paddingTop: GLYPH_NUDGE }}>
+          <AlertGlyph size={GLYPH_SIZE + 2} color={theme.danger} />
+        </View>
+        <Text variant="subhead" tone="danger" style={{ flex: 1 }}>
+          {message}
+        </Text>
       </View>
-      <Text variant="subhead" tone="danger" style={{ flex: 1 }}>
-        {message}
-      </Text>
+      {/* Small ghost button: 36 pt drawn, hit area padded to 44 pt. */}
+      {action ? <Button label={action.label} variant="ghost" size="sm" onPress={action.onPress} /> : null}
     </View>
   );
 }

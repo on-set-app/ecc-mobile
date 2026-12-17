@@ -24,6 +24,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { isolate, numberRange } from '@/src/lib/bidi';
+import { roleAddBlock, ROLE_ADD_BLOCK_COPY } from '@/src/lib/role-add-window';
 import { lookSummaryParts } from '@/src/lib/role-look';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import { listClientLinks } from '@/src/lib/client-link-client';
@@ -310,6 +311,11 @@ function ProjectDetailScreen() {
   // can save it — a live call (decision G) or an unfrozen draft.
   const rolesEditable =
     project.status === 'PUBLISHED' || (project.status === 'DRAFT' && !project.rolesFrozen);
+  // Roles can be added only through the deadline's day, or while the
+  // server's canAddRoles says so; existing ones stay editable. The footer
+  // says why the Add row is gone.
+  const addBlock = roleAddBlock(project);
+  const canAddRole = rolesEditable && addBlock === null;
   const isDraft = project.status === 'DRAFT';
   const deletable =
     (project.status === 'DRAFT' || project.status === 'REJECTED') && !firstPublishedAtOf(project);
@@ -451,7 +457,12 @@ function ProjectDetailScreen() {
         {/* ON-SET Phase 7 — only when the deadline sweep closed roles. */}
         <ReopenApplicationsCard
           project={project}
-          onReopened={(updated) => setLoad({ status: 'ready', project: updated })}
+          onReopened={(updated) => {
+            setLoad({ status: 'ready', project: updated });
+            // A new deadline opens adding roles again: reload, so canAddRoles
+            // is the server's fresh answer even if this response lacks it.
+            void refresh();
+          }}
         />
 
         {/* DRAFT — what is done and what is missing, honestly (P2.3). */}
@@ -488,7 +499,13 @@ function ProjectDetailScreen() {
         {hasRoles || rolesEditable ? (
           <ListGroup
             header={t('projects.detail.rolesLabel', { count: project.roles.length })}
-            footer={hasRoles ? undefined : t('projects.detail.noRolesHint')}
+            footer={
+              rolesEditable && addBlock
+                ? t(ROLE_ADD_BLOCK_COPY[addBlock])
+                : hasRoles
+                  ? undefined
+                  : t('projects.detail.noRolesHint')
+            }
           >
             {hasFunnel && hasRoles ? (
               <ListRow
@@ -511,7 +528,7 @@ function ProjectDetailScreen() {
                 }
               />
             ))}
-            {rolesEditable ? (
+            {canAddRole ? (
               <ListRow
                 title={t('projects.roles.addCta')}
                 tone="accent"

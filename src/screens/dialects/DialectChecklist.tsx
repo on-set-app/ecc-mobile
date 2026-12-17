@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { HostInstance } from 'react-native';
 
 import { ChecklistField, type ChecklistSection } from '@/src/design/components/ChecklistField';
 import { dialectSections } from '@/src/lib/dialect-sections';
@@ -30,6 +31,7 @@ interface Props {
   readonly label?: string;
   readonly helper?: string;
   readonly error?: string;
+  readonly errorRef?: (node: HostInstance | null) => void;
   readonly max?: number;
   readonly appearance?: 'inset' | 'plain';
 }

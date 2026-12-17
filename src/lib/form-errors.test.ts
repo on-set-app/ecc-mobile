@@ -2,7 +2,6 @@ import {
   FIELDS_NEED_ATTENTION_KEY,
   VALIDATION_FAILED_CODE,
   applyServerErrors,
-  attentionAnnouncement,
   changedFields,
   clearServerFields,
   emptyFormErrors,
@@ -10,6 +9,8 @@ import {
   firstErrorField,
   issuesToFieldErrors,
   orphanMessage,
+  placeFieldErrors,
+  planReveal,
   revealAll,
   revealField,
   sectionOpensOnReveal,
@@ -17,6 +18,7 @@ import {
   settleResolved,
   submitBlockers,
   visibleFieldErrors,
+  withMessageLines,
   zodIssuesOf,
   type FieldErrorMap,
 } from './form-errors';
@@ -72,18 +74,6 @@ describe('field error timing', () => {
     const visible = visibleFieldErrors(state, errors, ORDER);
     expect(firstErrorField(visible, ORDER)).toBe('name');
     expect(errorCount(visible)).toBe(2);
-  });
-});
-
-describe('attentionAnnouncement', () => {
-  it('is the count alone when focus lands on a text box that reads its error', () => {
-    expect(attentionAnnouncement('2 fields need attention', null)).toBe('2 fields need attention');
-  });
-
-  it('adds the first error when focus may not read it', () => {
-    expect(attentionAnnouncement('1 field needs attention', 'Pick a role')).toBe(
-      '1 field needs attention\nPick a role',
-    );
   });
 });
 
@@ -247,5 +237,92 @@ describe('serverErrorToFormErrors', () => {
 
   it('names the plural key for the screen-reader count', () => {
     expect(FIELDS_NEED_ATTENTION_KEY).toBe('forms.fieldsNeedAttention');
+  });
+});
+
+describe('placeFieldErrors', () => {
+  it('keeps errors on fields that are on screen, in screen order', () => {
+    const { placed, unplaced } = placeFieldErrors<F>(
+      { height: 'Too tall', name: 'Too short' },
+      ORDER,
+      () => true,
+    );
+    expect(placed).toEqual({ name: 'Too short', height: 'Too tall' });
+    expect(unplaced).toEqual([]);
+  });
+
+  it('moves an error on an unmounted field into the form message', () => {
+    // A field that is not rendered (a conditional box, a closed section)
+    // cannot show its error: Submit used to scroll to nothing and stop.
+    const { placed, unplaced } = placeFieldErrors<F>(
+      { name: 'Too short', city: 'Pick a city' },
+      ORDER,
+      (field) => field !== 'city',
+    );
+    expect(placed).toEqual({ name: 'Too short' });
+    expect(unplaced).toEqual(['Pick a city']);
+  });
+});
+
+describe('withMessageLines', () => {
+  it('adds lines after the message, once each', () => {
+    expect(withMessageLines('Save failed', ['Pick a city'])).toBe('Save failed\nPick a city');
+    expect(withMessageLines(null, ['Pick a city'])).toBe('Pick a city');
+    expect(withMessageLines('Same', ['Same'])).toBe('Same');
+    expect(withMessageLines(null, [])).toBeNull();
+  });
+});
+
+describe('planReveal', () => {
+  const base = {
+    order: ORDER,
+    message: null,
+    isTextBox: (field: F) => field !== 'city',
+    countLine: '2 fields need attention',
+    sayMessage: true,
+  };
+
+  it('a field in a section that opens on the reveal is the target, not the message', () => {
+    // profile-edit with Identity collapsed and the name cleared: at Submit
+    // the name box is not mounted; the reveal render opens the section and
+    // mounts it. Placement is asked after that render.
+    const mountedAtSubmit = new Set<F>(['height']);
+    const mountedAfterReveal = new Set<F>(['name', 'height']);
+    const shown: FieldErrorMap<F> = { name: 'Too short', height: 'Too tall' };
+
+    const plan = planReveal({ ...base, shown, isOnScreen: (f) => mountedAfterReveal.has(f) });
+    expect(plan).toEqual({ target: 'name', message: null, announcement: '2 fields need attention' });
+
+    // What deciding at Submit did (the regression): message, no focus, duplicate text.
+    const early = planReveal({ ...base, shown, isOnScreen: (f) => mountedAtSubmit.has(f) });
+    expect(early.target).toBe('height');
+    expect(early.message).toBe('Too short');
+  });
+
+  it('says the first error when focus will not read it', () => {
+    const plan = planReveal({ ...base, shown: { city: 'Pick a city' }, isOnScreen: () => true });
+    expect(plan.announcement).toBe('2 fields need attention\nPick a city');
+  });
+
+  it('a field never on screen joins the message, and both are said', () => {
+    const plan = planReveal({
+      ...base,
+      shown: { name: 'Too short', city: 'Pick a city' },
+      message: 'Refused',
+      isOnScreen: (f) => f === 'name',
+    });
+    expect(plan.target).toBe('name');
+    expect(plan.message).toBe('Refused\nPick a city');
+    expect(plan.announcement).toBe('2 fields need attention\nRefused\nPick a city');
+  });
+
+  it('leaves the message unsaid where the live region reads it (Android)', () => {
+    const plan = planReveal({
+      ...base,
+      sayMessage: false,
+      shown: { city: 'Pick a city' },
+      isOnScreen: () => false,
+    });
+    expect(plan).toEqual({ target: null, message: 'Pick a city', announcement: '2 fields need attention' });
   });
 });

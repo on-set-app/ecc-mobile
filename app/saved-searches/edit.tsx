@@ -14,6 +14,7 @@ import {
   Surface,
   Text,
   useConfirmSheet,
+  withScreenConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
@@ -292,4 +293,5 @@ function SaveSearchSheet() {
   );
 }
 
-export default withTalentRoute(SaveSearchSheet);
+// Its confirm sheet is hosted inside the modal (see withScreenConfirmSheet).
+export default withTalentRoute(withScreenConfirmSheet(SaveSearchSheet));

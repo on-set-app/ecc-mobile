@@ -93,22 +93,28 @@ export function FieldBlock({
   helper,
   error,
   fieldRef,
+  errorRef,
   children,
 }: {
-  label: string;
+  /** Omitted when a section title above already names the field. */
+  label?: string;
   helper?: string;
   error?: string;
   /** The block as a form field's scroll and focus target (round 4, F). */
   fieldRef?: (node: HostInstance | null) => void;
+  /** The error line, where screen-reader focus lands on Submit (useFormErrors' errorRef). */
+  errorRef?: (node: HostInstance | null) => void;
   children: ReactNode;
 }) {
   return (
     <View ref={fieldRef} collapsable={false} style={{ gap: 6 }}>
-      <Text variant="subhead" tone="secondary">
-        {label}
-      </Text>
+      {label ? (
+        <Text variant="subhead" tone="secondary">
+          {label}
+        </Text>
+      ) : null}
       {children}
-      <FieldFootnote error={error} helper={helper} />
+      <FieldFootnote error={error} helper={helper} errorRef={errorRef} />
     </View>
   );
 }

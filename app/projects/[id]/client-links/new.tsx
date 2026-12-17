@@ -22,6 +22,7 @@ import {
   Stack,
   Text,
   useConfirmSheet,
+  withScreenConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
@@ -462,4 +463,5 @@ function Centered({ children }: { children: ReactNode }) {
   );
 }
 
-export default withProducerRoute(NewClientLinkSheet);
+// Its confirm sheet is hosted inside the modal (see withScreenConfirmSheet).
+export default withProducerRoute(withScreenConfirmSheet(NewClientLinkSheet));

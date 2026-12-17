@@ -184,6 +184,81 @@ export function errorCount<F extends string>(errors: FieldErrorMap<F>): number {
   return Object.values(errors).filter((m) => typeof m === 'string' && m.length > 0).length;
 }
 
+/**
+ * Field errors split by whether their field is on screen now. An error on a
+ * field that is not mounted (a conditional field, a hidden section) has no
+ * place to show, so it is said in the form message instead: Submit never
+ * scrolls to nothing and stops in silence.
+ */
+export function placeFieldErrors<F extends string>(
+  errors: FieldErrorMap<F>,
+  order: readonly F[],
+  isOnScreen: (field: F) => boolean,
+): { placed: FieldErrorMap<F>; unplaced: string[] } {
+  const placed: FieldErrorMap<F> = {};
+  const unplaced: string[] = [];
+  for (const field of order) {
+    if (!hasError(errors, field)) continue;
+    const message = errors[field] as string;
+    if (isOnScreen(field)) placed[field] = message;
+    else if (!unplaced.includes(message)) unplaced.push(message);
+  }
+  return { placed, unplaced };
+}
+
+/** The form message with more lines after it; null when there is nothing to say. */
+export function withMessageLines(message: string | null, lines: readonly string[]): string | null {
+  return orphanMessage([...(message ? [message] : []), ...lines.filter((l) => l !== message)]);
+}
+
+export interface RevealPlan<F extends string> {
+  /** The field to scroll to and focus, or null when none is on screen. */
+  readonly target: F | null;
+  /** The form message after the reveal: the given one plus errors with no field on screen. */
+  readonly message: string | null;
+  /** What the screen reader says, once; null for nothing. */
+  readonly announcement: string | null;
+}
+
+export interface RevealInput<F extends string> {
+  /** The field errors now visible, in any order. */
+  readonly shown: FieldErrorMap<F>;
+  readonly order: readonly F[];
+  /** The form message the reveal starts from (a refusal's, or null). */
+  readonly message: string | null;
+  /**
+   * Whether a field is on screen. Ask it AFTER the render that reveals the
+   * errors: a collapsible section opens on that render (sectionOpensOnReveal)
+   * and only then mounts its fields. Asked at Submit, a closed section's
+   * field reads as absent and its error wrongly moves to the message.
+   */
+  readonly isOnScreen: (field: F) => boolean;
+  /** Whether the field is a text box (focus on it reads its error). */
+  readonly isTextBox: (field: F) => boolean;
+  /** "N fields need attention", or null when no field has an error. */
+  readonly countLine: string | null;
+  /** Say the form message too (iOS; Android's live region reads it). */
+  readonly sayMessage: boolean;
+}
+
+/**
+ * Where a blocked Submit or a refusal goes once it is revealed: the first
+ * field on screen; errors on fields still not on screen join the message, so
+ * nothing is silent. One announcement carries the count, the first error
+ * when focus will not read it, and the message.
+ */
+export function planReveal<F extends string>(input: RevealInput<F>): RevealPlan<F> {
+  const { placed, unplaced } = placeFieldErrors(input.shown, input.order, input.isOnScreen);
+  const message = withMessageLines(input.message, unplaced);
+  const target = firstErrorField(placed, input.order);
+  const lines = [
+    input.countLine,
+    target && !input.isTextBox(target) ? (placed[target] ?? null) : null,
+    input.sayMessage ? message : null,
+  ].filter((line): line is string => typeof line === 'string' && line.length > 0);
+  return { target, message, announcement: lines.length > 0 ? lines.join('\n') : null };
+}
+
 /** Fields whose value changed between two renders (identity per key). */
 export function changedFields<F extends string>(
   previous: Partial<Record<F, unknown>>,
@@ -195,15 +270,6 @@ export function changedFields<F extends string>(
 
 /** Plural copy for the screen-reader line "2 fields need attention". */
 export const FIELDS_NEED_ATTENTION_KEY = 'forms.fieldsNeedAttention';
-
-/**
- * What the screen reader says on a blocked Submit: the count, then the first
- * error's words when focus cannot be trusted to read them (the first bad
- * field has no text box). One announcement: a second would cut the first off.
- */
-export function attentionAnnouncement(countLine: string, firstError: string | null): string {
-  return firstError ? `${countLine}\n${firstError}` : countLine;
-}
 
 // ---------------------------------------------------------------------------
 // Zod / API issues → fields

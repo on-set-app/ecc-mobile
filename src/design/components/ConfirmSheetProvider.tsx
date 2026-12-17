@@ -2,15 +2,25 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
+  type ComponentType,
   type ReactNode,
 } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import Svg, { Path } from 'react-native-svg';
 
+import {
+  initialSheetState,
+  dropSheet,
+  nextSheetState,
+  sheetWatchdogMs,
+  type SheetEvent,
+  type SheetState,
+} from '../sheet-presentation';
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Button } from './Button';
@@ -71,6 +81,9 @@ export interface ConfirmSheetApi {
   show(options: ConfirmSheetOptions): void;
 }
 
+/** iOS reports the Modal's show and dismissal; Android's Dialog has no onDismiss. */
+const WAITS_FOR_NATIVE = Platform.OS === 'ios';
+
 const ConfirmSheetContext = createContext<ConfirmSheetApi | null>(null);
 
 export function useConfirmSheet(): ConfirmSheetApi {
@@ -87,37 +100,100 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
   // An action's onPress must run after the sheet has left the tree —
   // Alert.alert semantics; some handlers immediately present another sheet.
   const pendingRef = useRef<(() => void) | null>(null);
+  // The Modal's lifecycle (sheet-presentation.ts): on iOS each step waits for
+  // its native event, and a sheet that never shows or never reports leaving
+  // gets a fresh Modal, so a stuck host cannot swallow the app's touches.
+  const [sheet, setSheet] = useState<SheetState>(initialSheetState);
+  const sheetRef = useRef<SheetState>(initialSheetState);
 
-  const show = useCallback((next: ConfirmSheetOptions) => {
-    pendingRef.current = null;
+  // The options as last set, for handlers that run outside a render (the
+  // watchdog's refusal, Cancel). Written with every setOptions.
+  const optionsRef = useRef<ConfirmSheetOptions | null>(null);
+  const putOptions = useCallback((next: ConfirmSheetOptions | null) => {
+    optionsRef.current = next;
     setOptions(next);
   }, []);
+  // Set when the chosen action waits for the fresh Modal (see below).
+  const pendingAfterRemountRef = useRef(false);
 
-  const dismiss = useCallback(() => {
-    setOptions((current) => {
-      current?.onDismiss?.();
-      return null;
-    });
-  }, []);
-
-  const runAction = useCallback((action: ConfirmSheetAction) => {
-    if (Platform.OS === 'ios') {
-      // Modal.onDismiss (iOS-only) fires the action once the sheet has
-      // actually left the screen — required when the action presents
-      // another modal.
-      pendingRef.current = action.onPress ?? null;
-      setOptions(null);
-    } else {
-      setOptions(null);
-      action.onPress?.();
-    }
-  }, []);
-
-  const onModalHidden = useCallback(() => {
+  const runPending = useCallback(() => {
     const pending = pendingRef.current;
     pendingRef.current = null;
     pending?.();
   }, []);
+
+  const step = useCallback(
+    (event: SheetEvent) => {
+      const moved = nextSheetState(sheetRef.current, event, { waitsForNative: WAITS_FOR_NATIVE });
+      sheetRef.current = moved.state;
+      setSheet(moved.state);
+      if (moved.refused) {
+        if (__DEV__) console.warn('[ConfirmSheet] the sheet went away without the user (refused, or dismissed by iOS)');
+        pendingRef.current = null;
+        // Cleared first, then whoever asked hears it went away: a sheet
+        // their onDismiss shows is kept.
+        dropSheet(optionsRef.current, () => putOptions(null));
+      }
+      if (moved.runPending === 'now') runPending();
+      // After the fresh Modal mounts, and a frame later: the thrown-away
+      // controller may still be animating out, and a sheet the action shows
+      // at once would be refused.
+      else if (moved.runPending === 'nextFrame') pendingAfterRemountRef.current = true;
+    },
+    [putOptions, runPending],
+  );
+
+  useEffect(() => {
+    if (!pendingAfterRemountRef.current) return undefined;
+    pendingAfterRemountRef.current = false;
+    const frame = requestAnimationFrame(runPending);
+    return () => cancelAnimationFrame(frame);
+  }, [sheet.generation, runPending]);
+
+  useEffect(() => {
+    const ms = sheetWatchdogMs(sheet.phase, { waitsForNative: WAITS_FOR_NATIVE });
+    if (ms === null) return undefined;
+    const timer = setTimeout(() => step('timeout'), ms);
+    return () => clearTimeout(timer);
+  }, [sheet, step]);
+
+  const show = useCallback(
+    (next: ConfirmSheetOptions) => {
+      pendingRef.current = null;
+      putOptions(next);
+      step('show');
+    },
+    [putOptions, step],
+  );
+
+  const dismiss = useCallback(() => {
+    step('hide');
+    dropSheet(optionsRef.current, () => putOptions(null));
+  }, [putOptions, step]);
+
+  const runAction = useCallback(
+    (action: ConfirmSheetAction) => {
+      if (WAITS_FOR_NATIVE) {
+        // Modal.onDismiss (iOS-only) fires the action once the sheet has
+        // actually left the screen — required when the action presents
+        // another modal.
+        pendingRef.current = action.onPress ?? null;
+        putOptions(null);
+        step('hide');
+      } else {
+        putOptions(null);
+        step('hide');
+        action.onPress?.();
+      }
+    },
+    [putOptions, step],
+  );
+
+  const onModalShown = useCallback(() => step('shown'), [step]);
+
+  // The machine decides whether this onDismiss is the sheet's own (and runs
+  // the pending action then), or a late one from a sheet already replaced.
+  const onModalHidden = useCallback(() => step('dismissed'), [step]);
 
   const api = useMemo<ConfirmSheetApi>(() => ({ show }), [show]);
 
@@ -125,11 +201,13 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
     <ConfirmSheetContext.Provider value={api}>
       {children}
       <Modal
+        key={sheet.generation}
         visible={options !== null}
         transparent
         animationType="slide"
         onRequestClose={dismiss}
-        onDismiss={Platform.OS === 'ios' ? onModalHidden : undefined}
+        onShow={onModalShown}
+        onDismiss={WAITS_FOR_NATIVE ? onModalHidden : undefined}
       >
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable
@@ -237,6 +315,28 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
       </Modal>
     </ConfirmSheetContext.Provider>
   );
+}
+
+/**
+ * A modal route's own sheet host. The app-wide provider's Modal lives in the
+ * app root, and on iOS a Modal is presented by the view controller it is
+ * mounted under: the root one, which is already presenting the route's
+ * sheet, so UIKit refuses and the confirmation never appears (QA
+ * 2026-12-17: Add role on a live call did nothing). Wrapped in this, the
+ * route's `useConfirmSheet()` gets a provider mounted inside the sheet, the
+ * way RoleSkillPicker's Modal is. src/design/modal-routes.test.ts keeps every
+ * modal route that asks with a sheet on it.
+ */
+export function withScreenConfirmSheet<P extends object>(Screen: ComponentType<P>): ComponentType<P> {
+  function WithScreenConfirmSheet(props: P) {
+    return (
+      <ConfirmSheetProvider>
+        <Screen {...props} />
+      </ConfirmSheetProvider>
+    );
+  }
+  WithScreenConfirmSheet.displayName = `withScreenConfirmSheet(${Screen.displayName ?? Screen.name})`;
+  return WithScreenConfirmSheet;
 }
 
 function CheckGlyph({ color }: { color: string }) {
