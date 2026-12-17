@@ -12,9 +12,7 @@ export const AUTH_ERROR_CODES = {
   /** 409 — PUT /me/phone: the number is on another account. */
   PhoneInUse: 'PHONE_IN_USE',
   // ---------------------------------------------------------------------------
-  // Password, Apple and Google sign-in (2026-12-17). Proposed, pending backend
-  // contract: the codes the app expects, matched byte for byte once the
-  // backend's contract doc confirms them.
+  // Password, Apple and Google sign-in (AUTH-CONTRACT.md, 2026-12-17).
   // ---------------------------------------------------------------------------
   /** 409 — POST /auth/password/signup: the address already has an account. */
   EmailInUse: 'EMAIL_IN_USE',
@@ -22,8 +20,10 @@ export const AUTH_ERROR_CODES = {
   WeakPassword: 'WEAK_PASSWORD',
   /** 401 — POST /auth/password/login: wrong email or password (never says which). */
   InvalidCredentials: 'INVALID_CREDENTIALS',
-  /** 409 — POST /auth/password/login: the account has no password yet. */
+  /** 409 — POST /auth/password/login: no password yet; params.providers, e.g. ["APPLE"]. */
   PasswordNotSet: 'PASSWORD_NOT_SET',
+  /** 503 — POST /auth/apple or /auth/google while the server's Apple / Google ids are unset. */
+  AuthProviderNotConfigured: 'AUTH_PROVIDER_NOT_CONFIGURED',
   /** 404 — POST /auth/apple or /auth/google, sign-in: no account for that Apple ID / Google account. */
   AccountNotFound: 'ACCOUNT_NOT_FOUND',
   /** 400/410 — POST /auth/password/reset: the link is not one we sent, or was used. */
@@ -48,6 +48,11 @@ function asStatusError(value: unknown): StatusError | null {
 
 export function isAuthError(value: unknown, code: AuthErrorCode): boolean {
   return asStatusError(value)?.code === code;
+}
+
+/** The `params` a refusal carried, if any. */
+export function authErrorParams(value: unknown): Record<string, unknown> | undefined {
+  return asStatusError(value)?.params;
 }
 
 /** HTTP status of a failed request, or null when it never reached the server. */

@@ -1,6 +1,7 @@
 import {
   AUTH_ERROR_CODES,
   authErrorCopyKey,
+  authErrorParams,
   authErrorStatus,
   isAuthError,
   phoneSaveErrorPlacement,
@@ -34,6 +35,16 @@ describe('authErrorStatus', () => {
     expect(authErrorStatus(err(404))).toBe(404);
     expect(authErrorStatus(err(0))).toBeNull();
     expect(authErrorStatus(new TypeError('Network request failed'))).toBeNull();
+  });
+});
+
+describe('authErrorParams', () => {
+  it('reads the params of a refusal, and nothing from anything else', () => {
+    expect(authErrorParams(err(409, AUTH_ERROR_CODES.PasswordNotSet, { providers: ['APPLE'] }))).toEqual({
+      providers: ['APPLE'],
+    });
+    expect(authErrorParams(err(409, AUTH_ERROR_CODES.PasswordNotSet))).toBeUndefined();
+    expect(authErrorParams(new TypeError('Network request failed'))).toBeUndefined();
   });
 });
 

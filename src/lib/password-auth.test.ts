@@ -6,6 +6,7 @@ import {
   emailIssueKey,
   forgotPasswordResult,
   forgotPasswordStep,
+  fullNameIssue,
   newPasswordIssueKey,
   parsedEmail,
   resetErrorPlacement,
@@ -47,13 +48,18 @@ describe('email', () => {
   });
 });
 
-describe('the password rule: 8 characters or more, nothing else', () => {
+describe('the password rule: 8 to 128 characters, nothing else', () => {
   it.each([
     ['', AUTH_FORM_ERROR_KEYS.passwordRequired],
     ['1234567', AUTH_FORM_ERROR_KEYS.passwordShort],
     ['12345678', null],
     ['aaaaaaaa', null],
     ['        ', null],
+    ['a'.repeat(128), null],
+    ['a'.repeat(129), AUTH_FORM_ERROR_KEYS.passwordLong],
+    ['🎬'.repeat(128), null],
+    ['🎬'.repeat(129), AUTH_FORM_ERROR_KEYS.passwordLong],
+    ['🎬'.repeat(4), AUTH_FORM_ERROR_KEYS.passwordShort],
   ])('%j → %s', (raw, key) => {
     expect(newPasswordIssueKey(raw)).toBe(key);
   });
@@ -112,6 +118,16 @@ describe('sign-in refusals', () => {
     expect(signInErrorMessageKey(err(409, 'PASSWORD_NOT_SET'))).toBe(AUTH_FORM_ERROR_KEYS.passwordNotSet);
   });
 
+  it.each([
+    [['APPLE'], AUTH_FORM_ERROR_KEYS.passwordNotSetApple],
+    [['GOOGLE'], AUTH_FORM_ERROR_KEYS.passwordNotSetGoogle],
+    [['APPLE', 'GOOGLE'], AUTH_FORM_ERROR_KEYS.passwordNotSet],
+    [[], AUTH_FORM_ERROR_KEYS.passwordNotSet],
+    ['APPLE', AUTH_FORM_ERROR_KEYS.passwordNotSet],
+  ])('names the provider when there is just one: %j → %s', (providers, key) => {
+    expect(signInErrorMessageKey(err(409, 'PASSWORD_NOT_SET', { providers }))).toBe(key);
+  });
+
   it('falls back to the general lines', () => {
     expect(signInErrorMessageKey(err(429))).toBe('auth.errors.tooMany');
     expect(signInErrorMessageKey(err(403, 'ACCOUNT_LOCKED'))).toBe('auth.errors.locked');
@@ -165,5 +181,24 @@ describe('Set a new password refusals (all 400, confirmed)', () => {
 
   it('says anything else as a message', () => {
     expect(resetErrorPlacement(err(0))).toEqual({ kind: 'message', key: 'auth.errors.network' });
+  });
+});
+
+describe('the name: 2 to 120 characters', () => {
+  it.each([
+    ['', { key: 'validation.generic.tooShort', params: { min: 2 } }],
+    [' M ', { key: 'validation.generic.tooShort', params: { min: 2 } }],
+    ['Mo', null],
+    ['a'.repeat(120), null],
+    ['a'.repeat(121), { key: 'validation.generic.tooLong', params: { max: 120 } }],
+  ])('%j → %j', (raw, issue) => {
+    expect(fullNameIssue(raw)).toEqual(issue);
+  });
+
+  it('has copy for both issues in both languages', () => {
+    for (const key of ['validation.generic.tooShort', 'validation.generic.tooLong']) {
+      expect(typeof lookUp(en, key)).toBe('string');
+      expect(typeof lookUp(ar, key)).toBe('string');
+    }
   });
 });

@@ -6,6 +6,7 @@ import { AUTH_NOTICES, AUTH_ROUTES, JOIN_ROLES, LEGACY_AUTH_ROUTES, SIGNED_OUT_E
 import {
   AUTH_NOTICE_COPY,
   POST_AUTH_DESTINATIONS,
+  PROVIDER_NOT_CONFIGURED_KEY,
   authNoticeFromParam,
   joinRoleParam,
   legacyAuthRedirect,
@@ -27,22 +28,22 @@ function lookUp(locale: unknown, key: string): unknown {
     );
 }
 
-function pair(isNewUser: boolean | undefined, fullName?: string | null) {
-  return { isNewUser, user: fullName === undefined ? {} : { fullName } };
+function pair(isNewAccount: boolean | undefined, fullName?: string | null) {
+  return { isNewAccount, user: fullName === undefined ? {} : { fullName } };
 }
 
 const { Name, App } = POST_AUTH_DESTINATIONS;
 
 describe('where a sign-up or sign-in goes', () => {
   it.each([
-    // [isNewUser, fullName, passwordSignUp, destination]
+    // [isNewAccount, fullName, passwordSignUp, destination]
     [true, undefined, false, Name],
     [true, 'Mona Zaki', false, Name],
     [false, 'Mona Zaki', false, App],
-    // Quit before the name step: back with isNewUser false and no name.
+    // Quit before the name step: back with isNewAccount false and no name.
     [false, null, false, Name],
     [false, '  ', false, Name],
-    // isNewUser absent: the name check decides.
+    // isNewAccount absent (older server): the name check decides.
     [undefined, null, false, Name],
     [undefined, 'Mona Zaki', false, App],
     [undefined, 'Mona Zaki', true, App],
@@ -51,8 +52,8 @@ describe('where a sign-up or sign-in goes', () => {
     [undefined, undefined, false, App],
     // An Apple / Google sign-up for an existing account signs in.
     [false, undefined, false, App],
-  ] as const)('isNewUser %j, name %j, password sign-up %j → %s', (isNewUser, fullName, passwordSignUp, expected) => {
-    expect(postAuthDestination({ pair: pair(isNewUser, fullName), passwordSignUp })).toBe(expected);
+  ] as const)('isNewAccount %j, name %j, password sign-up %j → %s', (isNewAccount, fullName, passwordSignUp, expected) => {
+    expect(postAuthDestination({ pair: pair(isNewAccount, fullName), passwordSignUp })).toBe(expected);
   });
 });
 
@@ -97,6 +98,15 @@ describe('Apple / Google refusals', () => {
     });
   });
 
+  it('says a provider the server has not set up yet plainly, pointing to email', () => {
+    expect(socialAuthOutcome(err(503, 'AUTH_PROVIDER_NOT_CONFIGURED'))).toEqual({
+      kind: 'message',
+      key: PROVIDER_NOT_CONFIGURED_KEY,
+    });
+    expect(typeof lookUp(en, PROVIDER_NOT_CONFIGURED_KEY)).toBe('string');
+    expect(typeof lookUp(ar, PROVIDER_NOT_CONFIGURED_KEY)).toBe('string');
+  });
+
   it('says anything else as a message', () => {
     expect(socialAuthOutcome(err(500))).toEqual({ kind: 'message', key: 'auth.errors.generic' });
     expect(socialAuthOutcome(new TypeError('Network request failed'))).toEqual({
@@ -106,8 +116,8 @@ describe('Apple / Google refusals', () => {
   });
 });
 
-describe('the name step save (PATCH /me, proposed)', () => {
-  it('lets the user on while the endpoint does not exist', () => {
+describe('the name step save (PATCH /me)', () => {
+  it('lets the user on when an older server has no such endpoint', () => {
     for (const status of [404, 405, 501]) expect(nameSaveOutcome(err(status))).toBe('continue');
   });
 

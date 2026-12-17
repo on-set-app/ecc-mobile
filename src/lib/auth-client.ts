@@ -20,11 +20,10 @@ import { setSession } from '../store/session';
 import { apiRequest } from './api';
 
 // =============================================================================
-// Every auth call the app makes. The password, Apple and Google calls are the
-// app's proposal (2026-12-17), "proposed, pending backend contract" unless
-// marked confirmed; their shapes are in src/shared/dto/auth.ts, so a change
-// the backend's contract doc makes lands in these two files only. The email
-// code (OTP) calls are gone: the endpoints stay on the server for old builds.
+// Every auth call the app makes, as AUTH-CONTRACT.md confirms them (all under
+// /v1, 2026-12-17). Their shapes are in src/shared/dto/auth.ts, so a contract
+// change lands in these two files only. The email-code (OTP) calls are gone:
+// the endpoints stay on the server for old builds.
 // =============================================================================
 
 /**
@@ -44,7 +43,6 @@ export async function talentDeviceId(role: string | undefined): Promise<string |
   return (await getDeviceId()) ?? undefined;
 }
 
-// proposed, pending backend contract
 export function passwordSignUp(input: PasswordSignupBody): Promise<TokenPair> {
   return apiRequest<TokenPair>('/auth/password/signup', {
     method: 'POST',
@@ -53,7 +51,6 @@ export function passwordSignUp(input: PasswordSignupBody): Promise<TokenPair> {
   });
 }
 
-// proposed, pending backend contract
 export function passwordSignIn(input: PasswordLoginBody): Promise<TokenPair> {
   return apiRequest<TokenPair>('/auth/password/login', {
     method: 'POST',
@@ -62,17 +59,15 @@ export function passwordSignIn(input: PasswordLoginBody): Promise<TokenPair> {
   });
 }
 
-// proposed, pending backend contract
 export function appleSignIn(input: AppleAuthBody): Promise<TokenPair> {
   return apiRequest<TokenPair>('/auth/apple', { method: 'POST', body: input, anonymous: true });
 }
 
-// proposed, pending backend contract
 export function googleSignIn(input: GoogleAuthBody): Promise<TokenPair> {
   return apiRequest<TokenPair>('/auth/google', { method: 'POST', body: input, anonymous: true });
 }
 
-// proposed, pending backend contract — 204 whether or not the address has an account.
+// 204 whether or not the address has an account.
 export function forgotPassword(input: ForgotPasswordBody): Promise<void> {
   return apiRequest<void>('/auth/password/forgot', {
     method: 'POST',
@@ -81,8 +76,8 @@ export function forgotPassword(input: ForgotPasswordBody): Promise<void> {
   });
 }
 
-// CONFIRMED by the backend (2026-12-17) — returns a TokenPair and signs in.
-// A bodyless answer (undefined) is treated as "saved, sign in with it".
+// Returns a TokenPair and signs in. A bodyless answer (undefined) is treated
+// as "saved, sign in with it".
 export function resetPassword(input: ResetPasswordBody): Promise<TokenPair | undefined> {
   return apiRequest<TokenPair | undefined>('/auth/password/reset', {
     method: 'POST',
@@ -91,8 +86,8 @@ export function resetPassword(input: ResetPasswordBody): Promise<TokenPair | und
   });
 }
 
-// proposed, pending backend contract — the name step's save (it used to ride
-// the email-code sign-up's `signup` block; nothing else sets User.fullName).
+// The name step's save, 2-120 characters. On a first Apple sign-up the server
+// already filled the name Apple gave, when it was empty.
 export function updateMyName(input: UpdateMyNameBody): Promise<void> {
   return apiRequest<void>('/me', { method: 'PATCH', body: input });
 }

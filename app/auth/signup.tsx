@@ -11,7 +11,9 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { updateMyName } from '@/src/lib/auth-client';
 import { SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import { fullNameIssue } from '@/src/lib/password-auth';
 import { nameSaveOutcome } from '@/src/lib/post-auth';
+import { FULL_NAME_MAX_LENGTH } from '@/src/shared/dto/auth';
 import { enterSignedIn, signOutToWelcome } from '@/src/lib/sign-out';
 import { clearFunnel, getFunnel, patchFunnel, type FunnelAccountChoice } from '@/src/store/funnel';
 import { useSession } from '@/src/store/session';
@@ -22,16 +24,15 @@ import { useSession } from '@/src/store/session';
 // full name, and for talent the optional stage name. The account and session
 // exist already, so the bar offers Sign out instead of Back.
 // -----------------------------------------------------------------------------
-// Continue saves the name with PATCH /me (proposed, pending backend
-// contract: the name used to ride the email-code sign-up, and nothing else
-// sets it). It also stays in the sign-up draft, which the talent's profile
-// wizard reads for the display and stage names. While the server has no such
-// endpoint (404/405/501) the step lets the user on; any other failure is
-// said above the button and Continue retries. Then the root gate opens the
-// role's onboarding.
+// Continue saves the name (2-120 characters) with PATCH /me. It also stays in
+// the sign-up draft, which the talent's profile wizard reads for the display
+// and stage names. A server deployed before PATCH /me (404/405/501) lets the
+// user on (nameSaveOutcome); any other failure is said above the button and
+// Continue retries. Then the root gate opens the role's onboarding. After a
+// first Apple sign-up the server has already filled the name Apple gave, and
+// the field starts with it.
 // =============================================================================
 
-const MIN_NAME_LENGTH = 2;
 const PERSIST_DEBOUNCE_MS = 400;
 
 export default function NameStepScreen() {
@@ -87,7 +88,8 @@ export default function NameStepScreen() {
 
   if (session.status === 'signed-out') return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
 
-  const nameValid = fullName.trim().length >= MIN_NAME_LENGTH;
+  const nameIssue = fullNameIssue(fullName);
+  const nameValid = nameIssue === null;
   // Until the draft is read nothing role-specific is drawn (step bar,
   // subtitle, stage name), so a producer never sees the talent variant.
   const isTalent = hydrated && acct !== 'agent';
@@ -168,12 +170,8 @@ export default function NameStepScreen() {
                 onBlur={() => setNameTouched(true)}
                 autoComplete="name"
                 textContentType="name"
-                maxLength={120}
-                error={
-                  nameTouched && !nameValid
-                    ? t('validation.generic.tooShort', { min: MIN_NAME_LENGTH })
-                    : undefined
-                }
+                maxLength={FULL_NAME_MAX_LENGTH}
+                error={nameTouched && nameIssue ? t(nameIssue.key, nameIssue.params) : undefined}
               />
 
               {/* A stage name is a performer's thing: the producer path

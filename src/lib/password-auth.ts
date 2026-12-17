@@ -1,6 +1,19 @@
-import { LoginEmail, PASSWORD_MIN_LENGTH } from '../shared/dto/auth';
+import {
+  FULL_NAME_MAX_LENGTH,
+  FULL_NAME_MIN_LENGTH,
+  LoginEmail,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  passwordLength,
+} from '../shared/dto/auth';
 
-import { AUTH_ERROR_CODES, authErrorCopyKey, authErrorStatus, isAuthError } from './auth-error-codes';
+import {
+  AUTH_ERROR_CODES,
+  authErrorCopyKey,
+  authErrorParams,
+  authErrorStatus,
+  isAuthError,
+} from './auth-error-codes';
 import { referralFailureFromError, type ReferralFailure } from './referral-signup';
 
 // =============================================================================
@@ -8,7 +21,8 @@ import { referralFailureFromError, type ReferralFailure } from './referral-signu
 // password. The pure half: what each field says, and where each server
 // answer is shown (under a field, or as the one form message). No React, no
 // network, so jest reaches every branch.
-//   * The password rule is the owner's: 8 characters or more, nothing else.
+//   * The password rule (AUTH-CONTRACT.md): 8 to 128 characters, counted as
+//     characters (code points), nothing else.
 //   * A wrong email or password never says which part is wrong.
 // =============================================================================
 
@@ -23,10 +37,13 @@ export const AUTH_FORM_ERROR_KEYS = {
   emailInvalid: 'auth.form.errors.emailInvalid',
   passwordRequired: 'auth.form.errors.passwordRequired',
   passwordShort: 'auth.form.errors.passwordShort',
+  passwordLong: 'auth.form.errors.passwordLong',
   emailInUse: 'auth.form.errors.emailInUse',
   weakPassword: 'auth.form.errors.weakPassword',
   invalidCredentials: 'auth.signIn.errors.invalidCredentials',
   passwordNotSet: 'auth.signIn.errors.passwordNotSet',
+  passwordNotSetApple: 'auth.signIn.errors.passwordNotSetApple',
+  passwordNotSetGoogle: 'auth.signIn.errors.passwordNotSetGoogle',
   askEmailForReset: 'auth.forgot.askEmail',
   resetLinkSent: 'auth.forgot.sent',
   resetExpired: 'auth.reset.errors.expired',
@@ -44,10 +61,31 @@ export function emailIssueKey(raw: string): string | null {
   return parsedEmail(raw) ? null : AUTH_FORM_ERROR_KEYS.emailInvalid;
 }
 
-/** A new password (sign-up, reset): 8 characters or more. */
+/**
+ * The fields' maxLength. It counts UTF-16 units, so a password of emoji or
+ * other astral characters can stop short of 128 characters; it is room
+ * enough for 128 of them, and the rule below is the one that counts.
+ */
+export const PASSWORD_INPUT_MAX_LENGTH = PASSWORD_MAX_LENGTH * 2;
+
+/** A new password (sign-up, reset): 8 to 128 characters. */
 export function newPasswordIssueKey(raw: string): string | null {
-  if (raw.length === 0) return AUTH_FORM_ERROR_KEYS.passwordRequired;
-  return raw.length >= PASSWORD_MIN_LENGTH ? null : AUTH_FORM_ERROR_KEYS.passwordShort;
+  const length = passwordLength(raw);
+  if (length === 0) return AUTH_FORM_ERROR_KEYS.passwordRequired;
+  if (length < PASSWORD_MIN_LENGTH) return AUTH_FORM_ERROR_KEYS.passwordShort;
+  return length > PASSWORD_MAX_LENGTH ? AUTH_FORM_ERROR_KEYS.passwordLong : null;
+}
+
+/** The name step's full name: 2 to 120 characters once trimmed (PATCH /me). */
+export function fullNameIssue(raw: string): { key: string; params: Record<string, number> } | null {
+  const length = passwordLength(raw.trim());
+  if (length < FULL_NAME_MIN_LENGTH) {
+    return { key: 'validation.generic.tooShort', params: { min: FULL_NAME_MIN_LENGTH } };
+  }
+  if (length > FULL_NAME_MAX_LENGTH) {
+    return { key: 'validation.generic.tooLong', params: { max: FULL_NAME_MAX_LENGTH } };
+  }
+  return null;
 }
 
 /** The password on Sign in: only "type something". An old rule is the server's call. */
@@ -119,8 +157,21 @@ export function signInErrorMessageKey(error: unknown): string {
   if (isAuthError(error, AUTH_ERROR_CODES.InvalidCredentials)) {
     return AUTH_FORM_ERROR_KEYS.invalidCredentials;
   }
-  if (isAuthError(error, AUTH_ERROR_CODES.PasswordNotSet)) return AUTH_FORM_ERROR_KEYS.passwordNotSet;
+  if (isAuthError(error, AUTH_ERROR_CODES.PasswordNotSet)) return passwordNotSetKey(error);
   return authErrorCopyKey(error);
+}
+
+/**
+ * PASSWORD_NOT_SET names the way in when the server lists exactly one
+ * provider (params.providers, e.g. ["APPLE"]); otherwise the general line.
+ */
+function passwordNotSetKey(error: unknown): string {
+  const providers = authErrorParams(error)?.providers;
+  if (Array.isArray(providers) && providers.length === 1) {
+    if (providers[0] === 'APPLE') return AUTH_FORM_ERROR_KEYS.passwordNotSetApple;
+    if (providers[0] === 'GOOGLE') return AUTH_FORM_ERROR_KEYS.passwordNotSetGoogle;
+  }
+  return AUTH_FORM_ERROR_KEYS.passwordNotSet;
 }
 
 export type ForgotPasswordStep =

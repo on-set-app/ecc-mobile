@@ -33,7 +33,7 @@ import { useLocalizedIssues } from '@/src/screens/auth/use-localized-issues';
 // =============================================================================
 // Sign up with email (2026-12-17) — after "Continue with email" on the join
 // screen (`role` param). Email, password (8 characters or more, Show / Hide)
-// and Create account: POST /auth/password/signup (proposed) with the role,
+// and Create account: POST /v1/auth/password/signup with the role,
 // the talent's referral code (the join screen's field, else the invite
 // link's), this install's id and the consent continuing gave. Then the name
 // step (useAuthFinish).

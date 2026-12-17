@@ -4,6 +4,7 @@ import { Pressable, type TextInputInstance, type TextInputProps } from 'react-na
 
 import { Input, Text } from '@/src/design/components';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { PASSWORD_INPUT_MAX_LENGTH } from '@/src/lib/password-auth';
 
 // =============================================================================
 // A password field: the design system's Input with a Show / Hide text button
@@ -33,6 +34,7 @@ export const PasswordInput = forwardRef<TextInputInstance, Props>(function Passw
       helper={helper}
       error={error}
       secureTextEntry={!visible}
+      maxLength={PASSWORD_INPUT_MAX_LENGTH}
       autoCapitalize="none"
       autoCorrect={false}
       spellCheck={false}

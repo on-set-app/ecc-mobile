@@ -15,7 +15,7 @@ import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from './useAu
 
 // =============================================================================
 // Apple / Google, sign-up or sign-in (2026-12-17): the native sheet, then
-// POST /auth/apple or /auth/google (proposed), then useAuthFinish. A sign-up
+// POST /v1/auth/apple or /v1/auth/google, then useAuthFinish. A sign-up
 // carries the role, the talent's referral code and device id, and the
 // consent that continuing gave. What comes back that is not a session:
 //   * the sheet closed → nothing;

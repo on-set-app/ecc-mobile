@@ -29,18 +29,26 @@ export type SignupConsentInput = z.infer<typeof SignupConsentInput>;
 // =============================================================================
 // Password, Apple and Google sign-in (2026-12-17, the join / sign-in redesign).
 // -----------------------------------------------------------------------------
-// PROPOSED, PENDING BACKEND CONTRACT unless marked CONFIRMED: the backend
-// confirms or changes each shape in the contract doc of its PR. They are
-// all here (and every call in src/lib/auth-client.ts) so a change is made in
-// one place. The email-code (OTP) endpoints stay on the server for old builds;
-// this app no longer calls them.
+// Confirmed by the backend (AUTH-CONTRACT.md, 2026-12-17), all under /v1.
+// Every shape is here (and every call in src/lib/auth-client.ts), so a
+// contract change lands in one place. The email-code (OTP) endpoints stay on
+// the server for old builds; this app no longer calls them.
 // =============================================================================
 
-/** The one password rule (owner, 2026-12-17): 8 characters or more, nothing else. */
+/** The password rule (AUTH-CONTRACT.md): 8 to 128 characters, nothing else. */
 export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
 
-// proposed, pending backend contract
-export const PasswordField = z.string().min(PASSWORD_MIN_LENGTH);
+/** Length in characters (code points), as the server counts it, not UTF-16 units. */
+export function passwordLength(value: string): number {
+  return Array.from(value).length;
+}
+
+export const PasswordField = z
+  .string()
+  .refine((v) => passwordLength(v) >= PASSWORD_MIN_LENGTH && passwordLength(v) <= PASSWORD_MAX_LENGTH, {
+    message: `Password must be ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} characters`,
+  });
 
 /** The two roles a person can join as. */
 export const SignupRoleValues = ['TALENT', 'PRODUCER'] as const;
@@ -57,9 +65,9 @@ export type SocialAuthIntentValue = z.infer<typeof SocialAuthIntent>;
 const ReferralCodeInput = z.string().max(REFERRAL_CODE_INPUT_MAX_LENGTH);
 const DeviceIdInput = z.string().max(REFERRAL_DEVICE_ID_MAX_LENGTH);
 
-// proposed, pending backend contract — POST /auth/password/signup → TokenPair.
+// POST /auth/password/signup → TokenPair.
 // 409 EMAIL_IN_USE (email), 400 WEAK_PASSWORD (password), and the referral
-// refusals POST /auth/role answers today for a talent.
+// refusals POST /auth/role answers (talent only, while the switch is on).
 export const PasswordSignupInput = z.object({
   email: LoginEmail,
   password: PasswordField,
@@ -70,9 +78,9 @@ export const PasswordSignupInput = z.object({
 });
 export type PasswordSignupBody = z.infer<typeof PasswordSignupInput>;
 
-// proposed, pending backend contract — POST /auth/password/login → TokenPair.
+// POST /auth/password/login → TokenPair.
 // 401 INVALID_CREDENTIALS (never says which part), 409 PASSWORD_NOT_SET (an
-// Apple / Google / old email-code account).
+// Apple / Google / old email-code account; params.providers, e.g. ["APPLE"]).
 export const PasswordLoginInput = z.object({
   email: LoginEmail,
   password: z.string().min(1),
@@ -82,6 +90,7 @@ export type PasswordLoginBody = z.infer<typeof PasswordLoginInput>;
 // What Apple and Google sign-ins share. `role`, `referralCode` and `consent`
 // travel on a sign-up only; a sign-in with no account answers 404
 // ACCOUNT_NOT_FOUND, and a sign-up for an existing account signs it in.
+// 503 AUTH_PROVIDER_NOT_CONFIGURED while the server's Apple / Google ids are unset.
 const SocialAuthCommon = {
   intent: SocialAuthIntent,
   fullName: z.string().trim().max(120).optional(),
@@ -91,7 +100,7 @@ const SocialAuthCommon = {
   consent: SignupConsentInput.optional(),
 };
 
-// proposed, pending backend contract — POST /auth/apple → TokenPair.
+// POST /auth/apple → TokenPair.
 // `rawNonce` is the value whose SHA-256 went to Apple as the request nonce.
 export const AppleAuthInput = z.object({
   identityToken: z.string().min(1),
@@ -100,14 +109,14 @@ export const AppleAuthInput = z.object({
 });
 export type AppleAuthBody = z.infer<typeof AppleAuthInput>;
 
-// proposed, pending backend contract — POST /auth/google → TokenPair.
+// POST /auth/google → TokenPair.
 export const GoogleAuthInput = z.object({
   idToken: z.string().min(1),
   ...SocialAuthCommon,
 });
 export type GoogleAuthBody = z.infer<typeof GoogleAuthInput>;
 
-// proposed, pending backend contract — POST /auth/password/forgot → 204,
+// POST /auth/password/forgot → 204,
 // whether or not the address has an account. `locale` is the email's language.
 export const ForgotPasswordInput = z.object({
   email: LoginEmail,
@@ -115,21 +124,21 @@ export const ForgotPasswordInput = z.object({
 });
 export type ForgotPasswordBody = z.infer<typeof ForgotPasswordInput>;
 
-// CONFIRMED by the backend (2026-12-17) — POST /auth/password/reset →
+// POST /auth/password/reset →
 // TokenPair (signed in). Every error is a 400: RESET_TOKEN_EXPIRED (unused
 // but over 60 minutes old), RESET_TOKEN_INVALID (unknown or already used),
-// WEAK_PASSWORD (under 8 characters).
+// WEAK_PASSWORD.
 export const ResetPasswordInput = z.object({
   token: z.string().min(1),
   password: PasswordField,
 });
 export type ResetPasswordBody = z.infer<typeof ResetPasswordInput>;
 
-// proposed, pending backend contract — PATCH /me {fullName}: the name step
-// after sign-up. Until now the name rode the email-code sign-up (the
-// `signup` block of POST /auth/otp/verify); no endpoint sets it afterwards.
+// PATCH /me {fullName}, 2-120 characters: the name step after sign-up.
+export const FULL_NAME_MIN_LENGTH = 2;
+export const FULL_NAME_MAX_LENGTH = 120;
 export const UpdateMyNameInput = z.object({
-  fullName: SafeNameField(2, 120),
+  fullName: SafeNameField(FULL_NAME_MIN_LENGTH, FULL_NAME_MAX_LENGTH),
 });
 export type UpdateMyNameBody = z.infer<typeof UpdateMyNameInput>;
 
@@ -168,20 +177,19 @@ export const TokenPair = z.object({
     role: z.enum(UserRoleValues),
     roleConfirmed: z.boolean(),
     locale: z.string(),
-    // Proposed, pending backend contract: the account's legal name, null
-    // while it is not set. With isNewUser it decides whether the name step
-    // follows a sign-in (src/lib/post-auth.ts): someone who quit before the
-    // name step comes back with isNewUser false and no name.
+    // The account's legal name, null while it is not set; on every token
+    // response (AUTH-CONTRACT.md). With isNewAccount it decides whether the
+    // name step follows (src/lib/post-auth.ts): someone who quit before it
+    // comes back with isNewAccount false and no name.
+    // Kept optional on purpose: sessions stored by earlier builds (and
+    // answers from a server older than the contract) have no such field, and
+    // an absent name must not read as "no name" — it is left to isNewAccount.
     fullName: z.string().nullable().optional(),
   }),
-  // Only on the retired POST /auth/otp/verify (old builds). Not read.
+  // True only when THIS call created the account: password/signup,
+  // password/login, apple, google and password/reset send it. An Apple or
+  // Google sign-up for an existing account signs it in and answers false.
   isNewAccount: z.boolean().optional(),
-  // Confirmed by the backend (2026-12-17): returned by password/signup,
-  // password/login, apple, google and password/reset; true only when THAT
-  // call created the account. An Apple or Google sign-up for an existing
-  // account signs it in and answers false. Absent means "don't know"
-  // (src/lib/post-auth.ts falls back to the name check).
-  isNewUser: z.boolean().optional(),
 });
 export type TokenPair = z.infer<typeof TokenPair>;
 

@@ -3,6 +3,8 @@ import {
   ForgotPasswordInput,
   GoogleAuthInput,
   LoginEmail,
+  FULL_NAME_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PasswordLoginInput,
   PasswordSignupInput,
@@ -13,8 +15,8 @@ import {
 } from './auth';
 
 // The app must send exactly what the server accepts, or the user sees a 400
-// with no copy. The password / Apple / Google shapes are proposed, pending
-// the backend's contract doc; the reset call is confirmed.
+// with no copy. Every shape here is confirmed by the backend's AUTH-CONTRACT.md
+// (under /v1).
 
 const CONSENT = { termsVersion: '2026-07-27-placeholder', privacyVersion: '2026-07-27-placeholder', locale: 'ar' };
 
@@ -51,6 +53,17 @@ describe('PasswordSignupInput', () => {
     expect(PASSWORD_MIN_LENGTH).toBe(8);
     expect(PasswordSignupInput.safeParse({ ...base, password: 'aaaaaaaa' }).success).toBe(true);
   });
+
+  it('takes up to 128 characters, counted as characters, not UTF-16 units', () => {
+    expect(PASSWORD_MAX_LENGTH).toBe(128);
+    expect(PasswordSignupInput.safeParse({ ...base, password: 'a'.repeat(128) }).success).toBe(true);
+    expect(PasswordSignupInput.safeParse({ ...base, password: 'a'.repeat(129) }).success).toBe(false);
+    // 128 emoji are 256 UTF-16 units but 128 characters.
+    expect(PasswordSignupInput.safeParse({ ...base, password: '🎬'.repeat(128) }).success).toBe(true);
+    expect(PasswordSignupInput.safeParse({ ...base, password: '🎬'.repeat(129) }).success).toBe(false);
+    // 4 emoji are 8 UTF-16 units but only 4 characters.
+    expect(PasswordSignupInput.safeParse({ ...base, password: '🎬'.repeat(4) }).success).toBe(false);
+  });
 });
 
 describe('PasswordLoginInput', () => {
@@ -81,9 +94,12 @@ describe('forgot and reset', () => {
 });
 
 describe('UpdateMyNameInput', () => {
-  it('takes a name of two characters or more', () => {
+  it('takes a name of 2 to 120 characters', () => {
     expect(UpdateMyNameInput.safeParse({ fullName: 'Mona Zaki' }).success).toBe(true);
     expect(UpdateMyNameInput.safeParse({ fullName: 'M' }).success).toBe(false);
+    expect(FULL_NAME_MAX_LENGTH).toBe(120);
+    expect(UpdateMyNameInput.safeParse({ fullName: 'a'.repeat(120) }).success).toBe(true);
+    expect(UpdateMyNameInput.safeParse({ fullName: 'a'.repeat(121) }).success).toBe(false);
   });
 });
 
@@ -95,11 +111,12 @@ describe('TokenPair', () => {
     user: { id: 'u', role: 'TALENT', roleConfirmed: true, locale: 'ar' },
   };
 
-  it('reads isNewUser and a null name when sent, and works without them', () => {
-    expect(TokenPair.parse({ ...pair, isNewUser: true }).isNewUser).toBe(true);
+  it('reads isNewAccount and a null name when sent, and works without them', () => {
+    expect(TokenPair.parse({ ...pair, isNewAccount: true }).isNewAccount).toBe(true);
     expect(TokenPair.parse({ ...pair, user: { ...pair.user, fullName: null } }).user.fullName).toBeNull();
+    // A session stored by an earlier build has neither.
     const bare = TokenPair.parse(pair);
-    expect(bare.isNewUser).toBeUndefined();
+    expect(bare.isNewAccount).toBeUndefined();
     expect(bare.user.fullName).toBeUndefined();
   });
 });

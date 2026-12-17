@@ -204,7 +204,8 @@
       "apple": "Continue with Apple",
       "google": "Continue with Google",
       "email": "Continue with email",
-      "failed": "We couldn't finish that sign-in. Try again, or use your email."
+      "failed": "We couldn't finish that sign-in. Try again, or use your email.",
+      "notConfigured": "This sign-in isn't available yet. Use your email for now."
     },
     "legal": {
       "lead": "By continuing, you agree to the ",
@@ -231,7 +232,8 @@
         "passwordRequired": "Enter your password.",
         "passwordShort": "Use at least 8 characters.",
         "emailInUse": "This email already has an account. Sign in instead.",
-        "weakPassword": "Choose a password of at least 8 characters."
+        "weakPassword": "Choose a password of at least 8 characters.",
+        "passwordLong": "Use 128 characters or fewer."
       }
     },
     "signIn": {
@@ -241,7 +243,9 @@
       "cta": "Sign in",
       "errors": {
         "invalidCredentials": "That email and password don't match. Check them and try again.",
-        "passwordNotSet": "This account has no password yet. Continue with Apple or Google, or tap Forgot password? to set one."
+        "passwordNotSet": "This account has no password yet. Continue with Apple or Google, or tap Forgot password? to set one.",
+        "passwordNotSetApple": "This account signs in with Apple. Continue with Apple, or tap Forgot password? to set a password.",
+        "passwordNotSetGoogle": "This account signs in with Google. Continue with Google, or tap Forgot password? to set a password."
       }
     },
     "forgot": {

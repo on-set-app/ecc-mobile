@@ -103,7 +103,7 @@ describe('setRole and the install id', () => {
   });
 });
 
-describe('the sign-up and sign-in calls (proposed; reset confirmed)', () => {
+describe('the sign-up and sign-in calls', () => {
   const CONSENT = { termsVersion: 't', privacyVersion: 'p', locale: 'ar' as const };
 
   it.each([

@@ -31,29 +31,29 @@ export const POST_AUTH_DESTINATIONS = {
 export type PostAuthDestination = (typeof POST_AUTH_DESTINATIONS)[keyof typeof POST_AUTH_DESTINATIONS];
 
 /**
- * The name step follows when this call created the account (`isNewUser`),
- * or when the account has no name yet — someone who quit before the name
- * step comes back with `isNewUser: false` and no name. An existing account
- * with a name goes into the app, also from a sign-up button (an Apple or
- * Google sign-up for an existing account signs it in).
+ * The name step follows when this call created the account (`isNewAccount`),
+ * or when the account has no name yet (`user.fullName` null or empty) —
+ * someone who quit before the name step comes back with `isNewAccount: false`
+ * and no name. An existing account with a name goes into the app, also from
+ * a sign-up button (an Apple or Google sign-up for an existing account signs
+ * it in).
  *
- * `user.fullName` is proposed: while the server does not send it (undefined),
- * only `isNewUser` decides, and a server that sends neither leaves the
- * password sign-up (which only succeeds by creating an account) as the one
- * case that is known to be new.
+ * A server older than the contract may send neither field: then only the
+ * password sign-up (which succeeds only by creating an account) is known to
+ * be new.
  */
 export function postAuthDestination(input: {
-  pair: Pick<TokenPair, 'isNewUser'> & { user: Pick<TokenPair['user'], 'fullName'> };
+  pair: Pick<TokenPair, 'isNewAccount'> & { user: Pick<TokenPair['user'], 'fullName'> };
   /** This call was POST /auth/password/signup. */
   passwordSignUp?: boolean;
 }): PostAuthDestination {
-  const { isNewUser } = input.pair;
+  const { isNewAccount } = input.pair;
   const { fullName } = input.pair.user;
-  if (isNewUser === true) return POST_AUTH_DESTINATIONS.Name;
+  if (isNewAccount === true) return POST_AUTH_DESTINATIONS.Name;
   if (fullName === null || (typeof fullName === 'string' && fullName.trim() === '')) {
     return POST_AUTH_DESTINATIONS.Name;
   }
-  if (isNewUser === undefined && fullName === undefined && input.passwordSignUp) {
+  if (isNewAccount === undefined && fullName === undefined && input.passwordSignUp) {
     return POST_AUTH_DESTINATIONS.Name;
   }
   return POST_AUTH_DESTINATIONS.App;
@@ -91,9 +91,15 @@ export type SocialAuthOutcome =
   /** Anything else: the form message. */
   | { kind: 'message'; key: string };
 
+/** AUTH_PROVIDER_NOT_CONFIGURED: the server cannot check Apple / Google tokens yet. */
+export const PROVIDER_NOT_CONFIGURED_KEY = 'auth.social.notConfigured';
+
 /** POST /auth/apple or /auth/google refused. */
 export function socialAuthOutcome(error: unknown): SocialAuthOutcome {
   if (isAuthError(error, AUTH_ERROR_CODES.AccountNotFound)) return { kind: 'noAccount' };
+  if (isAuthError(error, AUTH_ERROR_CODES.AuthProviderNotConfigured)) {
+    return { kind: 'message', key: PROVIDER_NOT_CONFIGURED_KEY };
+  }
   const failure = referralFailureFromError(error);
   if (failure) return { kind: 'referral', failure };
   return { kind: 'message', key: authErrorCopyKey(error) };
@@ -103,10 +109,11 @@ export function socialAuthOutcome(error: unknown): SocialAuthOutcome {
 const ENDPOINT_MISSING_STATUSES: readonly number[] = [404, 405, 501];
 
 /**
- * PATCH /me {fullName} (proposed) failed on the name step. While the server
- * has no such endpoint the step must not trap every new user, so a missing
- * endpoint lets them on (the name stays in the sign-up draft, which the
- * talent's profile wizard reads); anything else is shown and retried.
+ * PATCH /me {fullName} failed on the name step. The endpoint is in the
+ * contract, but a server deployed before it answers 404/405/501: the step
+ * must not trap every new user there, so a missing endpoint lets them on
+ * (the name stays in the sign-up draft, which the talent's profile wizard
+ * reads). Anything else is shown and retried.
  */
 export function nameSaveOutcome(error: unknown): 'continue' | 'retry' {
   const status = authErrorStatus(error);
