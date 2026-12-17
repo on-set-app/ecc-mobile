@@ -8,7 +8,7 @@ import {
   AUTH_NOTICE_COPY,
   POST_AUTH_DESTINATIONS,
   accountHasNoName,
-  nameStepFinish,
+  nameStepVariant,
   pairForStorage,
   postAuthCleanup,
   PROVIDER_NOT_CONFIGURED_KEY,
@@ -116,14 +116,15 @@ describe('what a fresh session clears', () => {
   });
 });
 
-describe('after Continue on the name step', () => {
-  it("clears a producer's draft only once the server has the name", () => {
-    expect(nameStepFinish({ saved: true, isProducer: true })).toEqual({ clearFunnel: true });
-    expect(nameStepFinish({ saved: false, isProducer: true })).toEqual({ clearFunnel: false });
+describe('which name step to draw', () => {
+  it('follows a confirmed role', () => {
+    expect(nameStepVariant({ role: Roles.TALENT, roleConfirmed: true })).toBe('talent');
+    expect(nameStepVariant({ role: Roles.PRODUCER, roleConfirmed: true })).toBe('producer');
   });
 
-  it("leaves the talent's draft to the profile wizard", () => {
-    expect(nameStepFinish({ saved: true, isProducer: false })).toEqual({ clearFunnel: false });
+  it('is neutral while the role is not confirmed', () => {
+    expect(nameStepVariant({ role: Roles.TALENT, roleConfirmed: false })).toBe('neutral');
+    expect(nameStepVariant({ role: Roles.PRODUCER, roleConfirmed: false })).toBe('neutral');
   });
 });
 
@@ -194,7 +195,10 @@ describe('the name step save (PATCH /me)', () => {
   it('retries anything else', () => {
     expect(nameSaveOutcome(err(0))).toBe('retry');
     expect(nameSaveOutcome(err(500))).toBe('retry');
-    expect(nameSaveOutcome(err(400, 'VALIDATION_FAILED'))).toBe('retry');
+  });
+
+  it('says a refused name under the field', () => {
+    expect(nameSaveOutcome(err(400, 'VALIDATION_FAILED'))).toBe('invalid');
   });
 });
 

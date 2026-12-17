@@ -6,6 +6,7 @@ import {
   PASSWORD_MIN_LENGTH,
   passwordLength,
 } from '../shared/dto/auth';
+import { stripInvisibleNameChars } from '../shared/dto/name';
 
 import {
   AUTH_ERROR_CODES,
@@ -72,9 +73,18 @@ export function newPasswordIssueKey(raw: string): string | null {
   return length > PASSWORD_MAX_LENGTH ? AUTH_FORM_ERROR_KEYS.passwordLong : null;
 }
 
+/**
+ * The name as it is checked and sent: control and invisible-format code
+ * points stripped (as SafeNameField does on the server's schema), then
+ * trimmed.
+ */
+export function cleanFullName(raw: string): string {
+  return stripInvisibleNameChars(raw).trim();
+}
+
 /** The name step's full name: 2 to 120 characters once trimmed (PATCH /me). */
 export function fullNameIssue(raw: string): { key: string; params: Record<string, number> } | null {
-  const length = passwordLength(raw.trim());
+  const length = passwordLength(cleanFullName(raw));
   if (length < FULL_NAME_MIN_LENGTH) {
     return { key: 'validation.generic.tooShort', params: { min: FULL_NAME_MIN_LENGTH } };
   }

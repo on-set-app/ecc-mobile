@@ -1,5 +1,5 @@
 import { AUTH_ROUTES } from './auth-routes';
-import { RESET_TOKEN_LENGTH, resetPasswordHref, resetTokenFromParam } from './reset-link';
+import { RESET_TOKEN_LENGTH, resetLinkState, resetPasswordHref, resetTokenFromParam } from './reset-link';
 
 // 32 bytes as base64url, no padding: 43 characters.
 const TOKEN = 'k3J9_xQ-2mZr8VtLwP0aYcN5bH7dF1gR4sT6uW8eX0z';
@@ -46,5 +46,24 @@ describe('resetPasswordHref', () => {
 
   it('opens the screen without one, which offers a new link', () => {
     expect(resetPasswordHref(undefined)).toEqual({ pathname: AUTH_ROUTES.ResetPassword });
+    expect(resetPasswordHref('  ')).toEqual({ pathname: AUTH_ROUTES.ResetPassword });
+  });
+
+  it('hands a malformed token on as it came, so the screen can say so', () => {
+    expect(resetPasswordHref('abc')).toEqual({ pathname: AUTH_ROUTES.ResetPassword, params: { token: 'abc' } });
+  });
+});
+
+describe('resetLinkState', () => {
+  it('reads a usable token', () => {
+    expect(resetLinkState(TOKEN)).toEqual({ kind: 'token', token: TOKEN });
+  });
+
+  it.each([undefined, '', '   ', [], 42])('calls %j missing (incomplete link)', (value) => {
+    expect(resetLinkState(value)).toEqual({ kind: 'missing' });
+  });
+
+  it.each(['abc', `${TOKEN}x`, `${TOKEN.slice(0, 42)}=`])('calls %j malformed (invalid link)', (value) => {
+    expect(resetLinkState(value)).toEqual({ kind: 'malformed' });
   });
 });

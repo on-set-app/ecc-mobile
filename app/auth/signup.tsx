@@ -11,11 +11,10 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { updateMyName } from '@/src/lib/auth-client';
 import { SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
-import { fullNameIssue } from '@/src/lib/password-auth';
-import { nameSaveOutcome, nameStepFinish } from '@/src/lib/post-auth';
+import { cleanFullName, fullNameIssue } from '@/src/lib/password-auth';
+import { nameSaveOutcome, nameStepVariant } from '@/src/lib/post-auth';
 import { FULL_NAME_MAX_LENGTH } from '@/src/shared/dto/auth';
 import { enterSignedIn, signOutToWelcome } from '@/src/lib/sign-out';
-import { Roles } from '@/src/shared/enums';
 import { clearFunnel, getFunnel, patchFunnel } from '@/src/store/funnel';
 import { setSessionFullName, useSession } from '@/src/store/session';
 
@@ -54,6 +53,8 @@ export default function NameStepScreen() {
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // The server refused the name itself (400): said under the field.
+  const [nameRefused, setNameRefused] = useState(false);
 
   // The draft holds a name Apple gave or one typed before (the app closed in
   // between). The role comes from the session, which outlives the draft.
@@ -92,9 +93,11 @@ export default function NameStepScreen() {
   const nameIssue = fullNameIssue(fullName);
   const nameValid = nameIssue === null;
   // Until the draft is read nothing role-specific is drawn (step bar,
-  // subtitle, stage name), so a producer never sees the talent variant.
-  const isTalent = hydrated && session.pair.user.role !== Roles.PRODUCER;
-  const isProducer = hydrated && session.pair.user.role === Roles.PRODUCER;
+  // subtitle, stage name). An account whose role is not confirmed yet gets
+  // the neutral step: /role asks next.
+  const variant = nameStepVariant(session.pair.user);
+  const isTalent = hydrated && variant === 'talent';
+  const isProducer = hydrated && variant === 'producer';
 
   async function onContinue() {
     if (!nameValid || inFlight.current) return;
@@ -102,26 +105,31 @@ export default function NameStepScreen() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const name = fullName.trim();
+      const name = cleanFullName(fullName);
       await patchFunnel({
         fullName: name,
         stageName: stageName.trim() ? stageName.trim() : undefined,
       });
-      let saved = true;
       try {
         await updateMyName({ fullName: name });
       } catch (error) {
-        if (nameSaveOutcome(error) === 'retry') {
+        const outcome = nameSaveOutcome(error);
+        if (outcome === 'invalid') {
+          setNameRefused(true);
+          return;
+        }
+        if (outcome === 'retry') {
           setSubmitError(t('auth.name.saveFailed'));
           return;
         }
-        saved = false;
       }
-      // The gate reads the stored session's name: with it, no more name step.
+      // The gate reads the stored session's name: with it, no more name
+      // step. A name an older server could not take (no PATCH /me) stays
+      // there through later token refreshes (mergeIncomingPair).
       await setSessionFullName(name);
-      // Only the talent's profile wizard reads the draft (and clears it); a
-      // producer's goes once the server has the name.
-      if (nameStepFinish({ saved, isProducer }).clearFunnel) await clearFunnel();
+      // Only the talent's profile wizard reads the draft (and clears it).
+      // Nothing reads a producer's once the session holds the name.
+      if (isProducer) await clearFunnel();
       enterSignedIn(navigation, router);
     } catch {
       setSubmitError(t('auth.name.saveFailed'));
@@ -172,12 +180,19 @@ export default function NameStepScreen() {
                 onChangeText={(next) => {
                   setFullName(next);
                   setSubmitError(null);
+                  setNameRefused(false);
                 }}
                 onBlur={() => setNameTouched(true)}
                 autoComplete="name"
                 textContentType="name"
                 maxLength={FULL_NAME_MAX_LENGTH}
-                error={nameTouched && nameIssue ? t(nameIssue.key, nameIssue.params) : undefined}
+                error={
+                  nameRefused
+                    ? t('auth.name.refused')
+                    : nameTouched && nameIssue
+                      ? t(nameIssue.key, nameIssue.params)
+                      : undefined
+                }
               />
 
               {/* A stage name is a performer's thing: the producer path

@@ -95,16 +95,17 @@ export function postAuthCleanup(user: Pick<TokenPair['user'], 'role' | 'roleConf
 }
 
 /**
- * After Continue on the name step. `saved`: PATCH /me took it; `skipped`: an
- * older server has no such endpoint (nameSaveOutcome 'continue'). Either way
- * the session records the name, so the gate lets the user on. The producer's
- * draft is cleared only once the server has the name: otherwise it is the
- * only copy.
+ * Which name step to draw: the talent's (subtitle, stage name), the
+ * producer's, or — while the role is not confirmed (/role decides it next) —
+ * a neutral one with neither.
  */
-export function nameStepFinish(input: { saved: boolean; isProducer: boolean }): {
-  clearFunnel: boolean;
-} {
-  return { clearFunnel: input.saved && input.isProducer };
+export function nameStepVariant(
+  user: Pick<TokenPair['user'], 'role' | 'roleConfirmed'>,
+): 'talent' | 'producer' | 'neutral' {
+  if (!user.roleConfirmed) return 'neutral';
+  if (user.role === Roles.PRODUCER) return 'producer';
+  if (user.role === Roles.TALENT) return 'talent';
+  return 'neutral';
 }
 
 /** The join and email sign-up screens' `role` param, or null for anything else. */
@@ -157,16 +158,22 @@ export function socialAuthOutcome(error: unknown): SocialAuthOutcome {
 /** HTTP statuses that mean "the server has no such endpoint (yet)". */
 const ENDPOINT_MISSING_STATUSES: readonly number[] = [404, 405, 501];
 
+/** The server refused the name itself (PATCH /me validation). */
+const NAME_REFUSED_STATUS = 400;
+
 /**
  * PATCH /me {fullName} failed on the name step. The endpoint is in the
  * contract, but a server deployed before it answers 404/405/501: the step
  * must not trap every new user there, so a missing endpoint lets them on
- * (the name stays in the sign-up draft, which the talent's profile wizard
- * reads). Anything else is shown and retried.
+ * (the name is kept in the stored session, which survives the server's null:
+ * mergeIncomingPair). A 400 is about the name: said under the field.
+ * Anything else is said above the button and retried.
  */
-export function nameSaveOutcome(error: unknown): 'continue' | 'retry' {
+export function nameSaveOutcome(error: unknown): 'continue' | 'invalid' | 'retry' {
   const status = authErrorStatus(error);
-  return status !== null && ENDPOINT_MISSING_STATUSES.includes(status) ? 'continue' : 'retry';
+  if (status === null) return 'retry';
+  if (ENDPOINT_MISSING_STATUSES.includes(status)) return 'continue';
+  return status === NAME_REFUSED_STATUS ? 'invalid' : 'retry';
 }
 
 /**

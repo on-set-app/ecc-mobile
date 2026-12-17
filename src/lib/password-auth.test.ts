@@ -6,6 +6,7 @@ import {
   emailIssueKey,
   forgotPasswordResult,
   forgotPasswordStep,
+  cleanFullName,
   fullNameIssue,
   newPasswordIssueKey,
   parsedEmail,
@@ -185,8 +186,15 @@ describe('the name: 2 to 120 characters', () => {
     ['Mo', null],
     ['a'.repeat(120), null],
     ['a'.repeat(121), { key: 'validation.generic.tooLong', params: { max: 120 } }],
+    // Invisible and control characters do not count.
+    ['M\u200B\u202E', { key: 'validation.generic.tooShort', params: { min: 2 } }],
+    [`${'a'.repeat(120)}\u200B`, null],
   ])('%j → %j', (raw, issue) => {
     expect(fullNameIssue(raw)).toEqual(issue);
+  });
+
+  it('sends the name without invisible characters, trimmed', () => {
+    expect(cleanFullName(' Mona\u200B Zaki\u202E ')).toBe('Mona Zaki');
   });
 
   it('has copy for both issues in both languages', () => {

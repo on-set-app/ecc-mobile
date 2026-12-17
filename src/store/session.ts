@@ -11,7 +11,7 @@ import { clearFunnel } from './funnel';
 import { clearTalentOnboarding, hydrateTalentOnboarding } from './onboarding';
 import { clearPrelaunchRole } from './prelaunchRole';
 import { clearProducerOnboarding, hydrateProducerOnboarding } from './producer-onboarding';
-import { parseStoredPair } from './stored-pair';
+import { mergeIncomingPair, parseStoredPair } from './stored-pair';
 
 const TOKEN_KEY = 'ecc.session.v1';
 const ONBOARDED_KEY = 'ecc.onboarded.v1';
@@ -75,10 +75,12 @@ export async function hydrateSession(): Promise<void> {
   emit();
 }
 
-export async function setSession(pair: TokenPair): Promise<void> {
+export async function setSession(incoming: TokenPair): Promise<void> {
+  const previous = state;
+  // A name saved only on this device outlives the server's null (stored-pair.ts).
+  const pair = mergeIncomingPair(previous.status === 'signed-in' ? previous.pair : null, incoming);
   await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
   await AsyncStorage.setItem(ONBOARDED_KEY, '1');
-  const previous = state;
   const sameUser = previous.status === 'signed-in' && previous.pair.user.id === pair.user.id;
   if (!sameUser) await hydrateOnboarding(pair.user.id);
   state = {
@@ -137,12 +139,11 @@ export function markProfilePresent(): void {
 /**
  * Mark the user's role as confirmed in the LOCAL session.
  *
- * Why this exists: the JWT in storage is issued at OTP-verify time, so
- * `pair.user.roleConfirmed` reflects DB state at that moment. When the
- * user picks an account type on /welcome and OTP verifies for the first time,
- * we then call `setRoleApi` on the backend — which updates the row but
- * does NOT issue a new JWT. Without this helper, the local pair stays at
- * `roleConfirmed=false` and `app/index.tsx` keeps redirecting to /role.
+ * Why this exists: the stored pair reflects the account as the server
+ * described it when the session began (sign-up or sign-in), so
+ * `pair.user.roleConfirmed` is that moment's value. When /role confirms the
+ * role later, the local pair must follow even if no new pair is stored.
+ * Without this helper, the local pair stays at `roleConfirmed=false` and `app/index.tsx` keeps redirecting to /role.
  * Worse, `probeProfile` short-circuits to 'missing' for unconfirmed
  * roles (line ~106), so the producer/talent onboarding form is shown
  * even when the profile already exists in DB → backend rejects the

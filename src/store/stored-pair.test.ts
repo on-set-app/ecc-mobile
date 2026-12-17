@@ -1,4 +1,6 @@
-import { parseStoredPair } from './stored-pair';
+import type { TokenPair } from '../shared/dto/auth';
+
+import { mergeIncomingPair, parseStoredPair } from './stored-pair';
 
 const GOOD = {
   accessToken: 'a.b.c',
@@ -29,5 +31,40 @@ describe('parseStoredPair', () => {
     expect(parseStoredPair(null)).toBeNull();
     expect(parseStoredPair('{not json')).toBeNull();
     expect(parseStoredPair('"text"')).toBeNull();
+  });
+});
+
+describe('mergeIncomingPair (a name saved only on this device)', () => {
+  const pair = (id: string, fullName?: string | null, token = 'a') =>
+    ({
+      ...GOOD,
+      accessToken: token,
+      user: { ...GOOD.user, id, ...(fullName === undefined ? {} : { fullName }) },
+    }) as TokenPair;
+
+  test('same account, server sends null: keeps the stored name, takes the new tokens', () => {
+    const merged = mergeIncomingPair(pair('u1', 'Mona Zaki'), pair('u1', null, 'new'));
+    expect(merged.user.fullName).toBe('Mona Zaki');
+    expect(merged.accessToken).toBe('new');
+  });
+
+  test('same account, server sends nothing or a blank: keeps the stored name too', () => {
+    expect(mergeIncomingPair(pair('u1', 'Mona Zaki'), pair('u1')).user.fullName).toBe('Mona Zaki');
+    expect(mergeIncomingPair(pair('u1', 'Mona Zaki'), pair('u1', ' ')).user.fullName).toBe('Mona Zaki');
+  });
+
+  test('the server sends a name: takes the server\'s', () => {
+    expect(mergeIncomingPair(pair('u1', 'Mona Zaki'), pair('u1', 'Mona Z.')).user.fullName).toBe('Mona Z.');
+  });
+
+  test('another account, or nothing stored: the incoming pair as it is', () => {
+    const incoming = pair('u2', null);
+    expect(mergeIncomingPair(pair('u1', 'Mona Zaki'), incoming)).toBe(incoming);
+    expect(mergeIncomingPair(null, incoming)).toBe(incoming);
+  });
+
+  test('nothing stored to keep: the incoming pair as it is', () => {
+    const incoming = pair('u1', null);
+    expect(mergeIncomingPair(pair('u1', null), incoming)).toBe(incoming);
   });
 });

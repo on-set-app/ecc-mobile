@@ -6,8 +6,9 @@ import { SIGNED_IN_GATE_HREF, type SessionStatus } from './route-access';
 // every branch.
 //   * Signed out: every screen.
 //   * Signed in on arrival (a deep link, a restart): the root gate, except
-//       - the name step, which is the signed-in account's first screen (the
-//         gate itself sends a session with no name there), and
+//       - the name step, for an account with no name yet (the gate itself
+//         sends such a session there); one with a name goes to the gate, so
+//         a deep link cannot reopen the step, and
 //       - a reset link, which asks first: "You're signed in as …. Sign out to
 //         set a new password?" — Sign out ends the session with the app's
 //         normal cleanup and opens the reset screen with the token; Cancel
@@ -38,11 +39,13 @@ export type AuthStackAccess =
 export function authStackAccess(input: {
   statusOnArrival: SessionStatus;
   screen: AuthStackScreen;
+  /** On arrival, the signed-in account had no name (accountHasNoName). */
+  noNameOnArrival: boolean;
 }): AuthStackAccess {
   const { statusOnArrival, screen } = input;
   if (statusOnArrival === 'loading') return { kind: 'wait' };
   if (statusOnArrival !== 'signed-in') return { kind: 'allow' };
-  if (screen === 'name') return { kind: 'allow' };
+  if (screen === 'name' && input.noNameOnArrival) return { kind: 'allow' };
   if (screen === 'reset') return { kind: 'confirmResetSignOut' };
   return { kind: 'redirect', href: SIGNED_IN_GATE_HREF };
 }

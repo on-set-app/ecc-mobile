@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { useTheme } from '@/src/design/theme';
 import { authStackAccess, authStackScreen } from '@/src/lib/auth-stack-access';
+import { accountHasNoName } from '@/src/lib/post-auth';
 import { resetPasswordHref } from '@/src/lib/reset-link';
 import { SIGNED_IN_GATE_HREF, sessionStatusOnArrival } from '@/src/lib/route-access';
 import { signOutThenOpen } from '@/src/lib/sign-out';
@@ -29,9 +30,17 @@ export default function AuthLayout() {
   const [latched, setLatched] = useState(session.status);
   const onArrival = sessionStatusOnArrival(latched, session.status);
   if (onArrival !== latched) setLatched(onArrival);
+  // Read once, with the status: saving the name on the step must not turn
+  // this layout into a redirect under it (the step leaves by itself).
+  const noNameNow = session.status === 'signed-in' && accountHasNoName(session.pair.user);
+  const [noNameOnArrival, setNoNameOnArrival] = useState<boolean | null>(
+    session.status === 'loading' ? null : noNameNow,
+  );
+  if (noNameOnArrival === null && session.status !== 'loading') setNoNameOnArrival(noNameNow);
   const access = authStackAccess({
     statusOnArrival: onArrival,
     screen: authStackScreen(segments[segments.length - 1]),
+    noNameOnArrival: noNameOnArrival ?? false,
   });
 
   if (access.kind === 'wait') return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
@@ -41,7 +50,10 @@ export default function AuthLayout() {
       <ResetSignOutPrompt
         email={session.status === 'signed-in' ? (session.pair.user.email ?? null) : null}
         onSignOut={() => signOutThenOpen(router, resetPasswordHref(token))}
-        onCancel={() => router.replace(SIGNED_IN_GATE_HREF as never)}
+        onCancel={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace(SIGNED_IN_GATE_HREF as never);
+        }}
       />
     );
   }

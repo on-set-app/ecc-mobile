@@ -201,15 +201,16 @@
       "titleProducer": "Join as producer"
     },
     "social": {
+      "appleBusy": "Continuing with Apple…",
       "google": "Continue with Google",
       "email": "Continue with email",
       "failed": "We couldn't finish that sign-in. Try again, or use your email.",
       "notConfigured": "This sign-in isn't available yet. Use your email for now."
     },
     "legal": {
-      "lead": "By continuing, you agree to the ",
+      "lead": "By continuing, you agree to the",
       "terms": "Terms",
-      "and": " and ",
+      "and": "and",
       "privacy": "Privacy Policy",
       "end": "."
     },
@@ -258,7 +259,8 @@
       "title": "Set a new password?",
       "bodyEmail": "You're signed in as {{email}}. Sign out to set a new password?",
       "body": "You're signed in. Sign out to set a new password?",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "signOutFailed": "We couldn't sign you out. Try again."
     },
     "reset": {
       "title": "Set a new password",
@@ -269,10 +271,12 @@
         "expired": "This link has expired. Reset links work for 60 minutes.",
         "invalid": "This link isn't valid, or it was already used.",
         "missing": "This link is incomplete. Ask for a new one from Sign in."
-      }
+      },
+      "savedKeptSession": "Your new password is saved. You're still signed in to the account you were using."
     },
     "name": {
-      "saveFailed": "We couldn't save your name. Try again."
+      "saveFailed": "We couldn't save your name. Try again.",
+      "refused": "We can't use this name. Use letters, 2 to 120 characters."
     },
     "errors": {
       "generic": "Something went wrong. Try again.",

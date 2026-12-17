@@ -185,8 +185,9 @@ export const TokenPair = z.object({
     // answers from a server older than the contract) have no such field, and
     // an absent name must not read as "no name" — it is left to isNewAccount.
     fullName: z.string().nullable().optional(),
-    // Not in AUTH-CONTRACT.md: shown when a server sends it (the "signed in
-    // as …" line before a reset link signs the session out), else left out.
+    // Client-only: not in AUTH-CONTRACT.md, optional; the reset sign-out
+    // prompt shows it when sent and falls back to a line without it when
+    // absent.
     email: z.string().nullable().optional(),
   }),
   // True only when THIS call created the account: password/signup,

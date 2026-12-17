@@ -19,7 +19,7 @@ import {
   resetErrorPlacement,
   type ResetPasswordField,
 } from '@/src/lib/password-auth';
-import { resetTokenFromParam } from '@/src/lib/reset-link';
+import { resetLinkState } from '@/src/lib/reset-link';
 import { safeBack } from '@/src/lib/safe-back';
 import { SIGNED_IN_GATE_HREF } from '@/src/lib/route-access';
 import { getSessionStatus } from '@/src/store/session';
@@ -46,7 +46,8 @@ export default function ResetPasswordScreen() {
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
   const params = useLocalSearchParams<{ token?: string | string[] }>();
-  const token = resetTokenFromParam(params.token);
+  const link = resetLinkState(params.token);
+  const token = link.kind === 'token' ? link.token : null;
   const { finish, hasPending, retryPending } = useAuthFinish();
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -55,6 +56,8 @@ export default function ResetPasswordScreen() {
   const inFlight = useRef(false);
   // The link is no good: the message offers a new one.
   const [linkDead, setLinkDead] = useState(false);
+  // Saved while another session is live: that session stays (resetSessionAction).
+  const [savedKeptSession, setSavedKeptSession] = useState(false);
 
   const issueKey = newPasswordIssueKey(password);
   const errors = useLocalizedIssues<ResetPasswordField>(issueKey ? { password: issueKey } : {});
@@ -65,17 +68,19 @@ export default function ResetPasswordScreen() {
     scrollRef,
   });
 
-  // The notice on Sign in says why: a link with no usable token is
-  // incomplete, not expired.
+  // The notice on Sign in says why: only a link with no token at all is
+  // "incomplete"; a malformed or refused one is invalid / expired.
   const askForNewLink = () => {
     router.replace({
       pathname: AUTH_ROUTES.SignIn,
-      params: { notice: token ? AUTH_NOTICES.ResetLinkInvalid : AUTH_NOTICES.ResetLinkIncomplete },
+      params: {
+        notice: link.kind === 'missing' ? AUTH_NOTICES.ResetLinkIncomplete : AUTH_NOTICES.ResetLinkInvalid,
+      },
     } as never);
   };
 
   async function onSave() {
-    if (inFlight.current || !token) return;
+    if (inFlight.current || !token || savedKeptSession) return;
     if (!hasPending() && !form.validate()) return;
     inFlight.current = true;
     setSubmitting(true);
@@ -107,8 +112,9 @@ export default function ResetPasswordScreen() {
         return;
       }
       if (resetSessionAction(getSessionStatus()) === 'keepCurrent') {
-        // Signed in meanwhile: the password is saved, the live session stays.
-        router.replace(SIGNED_IN_GATE_HREF as never);
+        // Signed in meanwhile: the password is saved, the live session
+        // stays. Said here, with Continue into the app.
+        setSavedKeptSession(true);
         return;
       }
       await finish(pair);
@@ -166,9 +172,22 @@ export default function ResetPasswordScreen() {
                   message={form.message}
                   action={linkDead ? newLinkAction : undefined}
                 />
+                {savedKeptSession ? (
+                  <FormMessage
+                    tone="notice"
+                    message={t('auth.reset.savedKeptSession')}
+                    action={{
+                      label: t('common.continue'),
+                      onPress: () => router.replace(SIGNED_IN_GATE_HREF as never),
+                    }}
+                  />
+                ) : null}
               </Stack>
             ) : (
-              <FormMessage message={t('auth.reset.errors.missing')} action={newLinkAction} />
+              <FormMessage
+                message={t(link.kind === 'missing' ? 'auth.reset.errors.missing' : 'auth.reset.errors.invalid')}
+                action={newLinkAction}
+              />
             )}
           </ScrollView>
 

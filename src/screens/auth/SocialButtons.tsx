@@ -27,6 +27,8 @@ export const SOCIAL_PROVIDERS = { Apple: 'apple', Google: 'google' } as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[keyof typeof SOCIAL_PROVIDERS];
 
 const LOGO_SIZE = 18;
+/** The native Apple button while another sign-in runs (it has no disabled look of its own). */
+const BLOCKED_OPACITY = 0.4;
 
 export function useSocialAvailability(): { apple: boolean; google: boolean } {
   const [apple, setApple] = useState(false);
@@ -60,12 +62,27 @@ export function SocialButtons({
   const blocked = Boolean(disabled) || busy !== null;
   return (
     <Stack gap={3}>
-      {available.apple ? (
-        // The native button has no busy or disabled look: while anything runs
-        // it stops taking presses and says so to assistive tech.
+      {available.apple && busy === SOCIAL_PROVIDERS.Apple ? (
+        // The native button has no busy look and takes no accessibility
+        // state. While Apple's sheet and then our server call run, a
+        // design-system button in its loading state stands in, the same
+        // size, announced as busy.
+        <Button
+          label={t('auth.social.appleBusy')}
+          accessibilityLabel={t('auth.social.appleBusy')}
+          variant="secondary"
+          size="lg"
+          fullWidth
+          loading
+        />
+      ) : available.apple ? (
+        // While Google runs: dimmed, no presses, and hidden from assistive
+        // tech (it would announce as available).
         <View
           pointerEvents={blocked ? 'none' : 'auto'}
-          accessibilityState={{ disabled: blocked, busy: busy === SOCIAL_PROVIDERS.Apple }}
+          style={{ opacity: blocked ? BLOCKED_OPACITY : 1 }}
+          accessibilityElementsHidden={blocked}
+          importantForAccessibility={blocked ? 'no-hide-descendants' : 'auto'}
         >
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}

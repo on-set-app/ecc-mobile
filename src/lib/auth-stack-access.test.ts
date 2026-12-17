@@ -15,26 +15,35 @@ describe('which /auth screen is opening', () => {
 
 describe('who may see the /auth screens', () => {
   it('waits for the session', () => {
-    expect(authStackAccess({ statusOnArrival: 'loading', screen: 'reset' })).toEqual({ kind: 'wait' });
+    expect(authStackAccess({ statusOnArrival: 'loading', screen: 'reset', noNameOnArrival: false })).toEqual({ kind: 'wait' });
   });
 
   it.each(['name', 'reset', 'other'] as const)('lets a signed-out user see %s', (screen) => {
-    expect(authStackAccess({ statusOnArrival: 'signed-out', screen })).toEqual({ kind: 'allow' });
+    expect(authStackAccess({ statusOnArrival: 'signed-out', screen, noNameOnArrival: false })).toEqual({ kind: 'allow' });
   });
 
   it('sends a signed-in arrival to the gate', () => {
-    expect(authStackAccess({ statusOnArrival: 'signed-in', screen: 'other' })).toEqual({
+    expect(authStackAccess({ statusOnArrival: 'signed-in', screen: 'other', noNameOnArrival: true })).toEqual({
       kind: 'redirect',
       href: SIGNED_IN_GATE_HREF,
     });
   });
 
-  it('lets a signed-in account onto the name step (the gate sends it there)', () => {
-    expect(authStackAccess({ statusOnArrival: 'signed-in', screen: 'name' })).toEqual({ kind: 'allow' });
+  it('lets a signed-in account with no name onto the name step (the gate sends it there)', () => {
+    expect(authStackAccess({ statusOnArrival: 'signed-in', screen: 'name', noNameOnArrival: true })).toEqual({
+      kind: 'allow',
+    });
+  });
+
+  it('sends an account that has a name to the gate, so a deep link cannot reopen the step', () => {
+    expect(authStackAccess({ statusOnArrival: 'signed-in', screen: 'name', noNameOnArrival: false })).toEqual({
+      kind: 'redirect',
+      href: SIGNED_IN_GATE_HREF,
+    });
   });
 
   it('asks before a reset link signs a live session out, never dropping the link silently', () => {
-    expect(authStackAccess({ statusOnArrival: 'signed-in', screen: 'reset' })).toEqual({
+    expect(authStackAccess({ statusOnArrival: 'signed-in', screen: 'reset', noNameOnArrival: false })).toEqual({
       kind: 'confirmResetSignOut',
     });
   });
