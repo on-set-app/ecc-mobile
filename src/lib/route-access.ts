@@ -47,7 +47,8 @@ export interface RouteAccessInput {
 /**
  * Signed-out landing: the entry screen with the Sign up / Sign in choice
  * (2026-12-16; it was the email screen in round 4 set 2). The intro photos,
- * shown until the first sign-in on the device, come before it.
+ * shown on the first signed-out launch until Skip or Get Started, come
+ * before it (intro-gate.ts).
  */
 export const SIGNED_OUT_HREF = SIGNED_OUT_ENTRY_ROUTE;
 

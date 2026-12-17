@@ -21,7 +21,8 @@ import { INTRO_SCRIM } from '@/src/design/intro-scrim';
 import { MIN_TOUCH_TARGET, color, radius, size, space } from '@/src/design/tokens';
 import { LAYOUT_DIRECTIONS } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
-import { INTRO_NEXT_ROUTE, markIntroSeen } from '@/src/lib/intro';
+import { markIntroSeen } from '@/src/lib/intro';
+import { INTRO_NEXT_ROUTE } from '@/src/lib/intro-gate';
 import {
   INTRO_SLIDES,
   introPageOffset,
@@ -39,8 +40,8 @@ import { IntroSlide, ScrimFade } from '@/src/screens/intro/IntroSlide';
 // Intro photo screens (round 4, E1) — /intro.
 // -----------------------------------------------------------------------------
 // Three full-bleed photos, each with a live amber headline, shown to a
-// signed-out user until Skip, Get Started or the first sign-in on the device
-// (src/lib/intro.ts; the gate is app/index.tsx).
+// signed-out user on the first launch, until Skip or Get Started
+// (src/lib/intro.ts; the decision is src/lib/intro-gate.ts).
 //
 // Paging: a plain paged list, no parallax and no auto-advance, so there is
 // nothing for Reduce Motion to switch off except the animated scroll of the

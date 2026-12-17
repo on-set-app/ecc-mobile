@@ -79,19 +79,20 @@ describe('enterSignedIn', () => {
     expect(router.replace).toHaveBeenCalledWith('/');
   });
 
-  // Round 4 (E1): the intro photos are shown until the first sign-in.
-  it('marks the intro seen, so signing out later never shows the photos', async () => {
+  // The intro's seen flag means the photos were shown and dismissed (Skip or
+  // Get Started). A sign-in used to set it too, which is how devices that had
+  // signed in lost the intro (owner, 2026-12-17).
+  it('does not mark the intro seen', async () => {
     resetIntroSeenForTests();
-    expect(isIntroSeen()).toBe(false);
     enterSignedIn(tree().auth, router);
-    expect(isIntroSeen()).toBe(true);
+    expect(isIntroSeen()).toBe(false);
     await Promise.resolve();
-    expect(await hasSeenIntro()).toBe(true);
+    expect(await hasSeenIntro()).toBe(false);
   });
 
-  it('marks the intro seen on the fallback path too', () => {
+  it('does not mark it on the fallback path either', () => {
     resetIntroSeenForTests();
     enterSignedIn(nav(['login']), router);
-    expect(isIntroSeen()).toBe(true);
+    expect(isIntroSeen()).toBe(false);
   });
 });

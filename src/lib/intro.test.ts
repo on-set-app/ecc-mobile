@@ -1,17 +1,16 @@
+// The routing decision itself is tested in intro-gate.test.ts.
 import {
-  INTRO_NEXT_ROUTE,
-  INTRO_ROUTE,
   INTRO_STORAGE_KEY,
   INTRO_SEEN_VALUE,
   hasSeenIntro,
   hydrateIntroSeen,
   isIntroSeen,
+  isSignedOutSinceLaunch,
   markIntroSeen,
+  noteSessionStatus,
   resetIntroSeenForTests,
-  signedOutEntryRoute,
   type IntroStorage,
 } from './intro';
-import { SIGNED_OUT_HREF } from './route-access';
 
 jest.mock('@react-native-async-storage/async-storage', () => {
   const store = new Map<string, string>();
@@ -50,15 +49,6 @@ beforeEach(() => {
   resetIntroSeenForTests();
 });
 
-describe('intro routes', () => {
-  it('names the intro route and hands over to the signed-out entry', () => {
-    expect(INTRO_ROUTE).toBe('/intro');
-    expect(INTRO_NEXT_ROUTE).toBe(SIGNED_OUT_HREF);
-    // The Sign up / Sign in choice, not the email screen.
-    expect(INTRO_NEXT_ROUTE).toBe('/welcome');
-  });
-});
-
 describe('intro seen flag', () => {
   it('is unseen on a fresh device', async () => {
     const { storage } = memoryStorage();
@@ -68,7 +58,7 @@ describe('intro seen flag', () => {
   it('is written under the named, versioned key', async () => {
     const { store, storage } = memoryStorage();
     await markIntroSeen(storage);
-    expect(INTRO_STORAGE_KEY).toBe('ecc.intro.seen.v1');
+    expect(INTRO_STORAGE_KEY).toBe('ecc.intro.seen.v2');
     expect([...store.entries()]).toEqual([[INTRO_STORAGE_KEY, INTRO_SEEN_VALUE]]);
     expect(await hasSeenIntro(storage)).toBe(true);
   });
@@ -80,6 +70,13 @@ describe('intro seen flag', () => {
 
   it('does not read some other key', async () => {
     const { storage } = memoryStorage({ 'ecc.onboarded.v1': '1' });
+    expect(await hasSeenIntro(storage)).toBe(false);
+  });
+
+  // v1 was also written by every sign-in, so on a device that signed in it
+  // says nothing about whether the photos were ever shown.
+  it('ignores the v1 flag', async () => {
+    const { storage } = memoryStorage({ 'ecc.intro.seen.v1': INTRO_SEEN_VALUE });
     expect(await hasSeenIntro(storage)).toBe(false);
   });
 
@@ -125,17 +122,21 @@ describe('intro seen snapshot (what the gate reads during render)', () => {
   });
 });
 
-describe('signedOutEntryRoute', () => {
-  it('shows the intro first on a device that has never seen it', () => {
-    expect(signedOutEntryRoute({ introSeen: false, everSignedIn: false })).toBe(INTRO_ROUTE);
+describe('signed out since launch (what the gate reads during render)', () => {
+  it('is false until the session settles', () => {
+    noteSessionStatus('loading');
+    expect(isSignedOutSinceLaunch()).toBe(false);
   });
 
-  it('goes straight on once the intro was skipped or finished', () => {
-    expect(signedOutEntryRoute({ introSeen: true, everSignedIn: false })).toBe(INTRO_NEXT_ROUTE);
+  it('is true for a launch that hydrated signed out', () => {
+    noteSessionStatus('loading');
+    noteSessionStatus('signed-out');
+    expect(isSignedOutSinceLaunch()).toBe(true);
   });
 
-  it('never shows it after a sign-in on this device, even one from an older build', () => {
-    expect(signedOutEntryRoute({ introSeen: false, everSignedIn: true })).toBe(INTRO_NEXT_ROUTE);
-    expect(signedOutEntryRoute({ introSeen: true, everSignedIn: true })).toBe(INTRO_NEXT_ROUTE);
+  it('stays false when a signed-in launch loses its session', () => {
+    noteSessionStatus('signed-in');
+    noteSessionStatus('signed-out');
+    expect(isSignedOutSinceLaunch()).toBe(false);
   });
 });
