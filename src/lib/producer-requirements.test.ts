@@ -86,3 +86,27 @@ describe('effectiveProducerRequirements', () => {
     expect(producerRequirements('COMPANY').find((r) => r.id === 'TAX_ID')?.required).toBe(false);
   });
 });
+
+describe('API list and local fallback agree on the new rule', () => {
+  it('fallback (no API list): company needs only the representative ID', () => {
+    const reqs = effectiveProducerRequirements('COMPANY', []);
+    expect(reqs.filter((r) => r.required).map((r) => r.kinds)).toEqual([['REPRESENTATIVE_ID']]);
+  });
+
+  it('fallback (no API list): individual needs one ID, national ID or passport', () => {
+    const reqs = effectiveProducerRequirements('INDIVIDUAL', []);
+    expect(reqs.filter((r) => r.required).map((r) => r.kinds)).toEqual([['NATIONAL_ID', 'PASSPORT']]);
+  });
+
+  it('API list (new server): company names only the representative ID, no company paper is required', () => {
+    const reqs = effectiveProducerRequirements('COMPANY', ['REPRESENTATIVE_ID']);
+    for (const id of ['COMMERCIAL_REGISTRY', 'TAX_ID', 'BUSINESS_LICENSE', 'AGENCY_CREDENTIALS']) {
+      expect(reqs.find((r) => r.id === id)?.required).toBe(false);
+    }
+  });
+
+  it('API list (new server): individual names both ID kinds, still one need', () => {
+    const reqs = effectiveProducerRequirements('INDIVIDUAL', ['NATIONAL_ID', 'PASSPORT']);
+    expect(reqs).toEqual([{ id: IDENTITY_REQUIREMENT_ID, kinds: ['NATIONAL_ID', 'PASSPORT'], required: true }]);
+  });
+});
