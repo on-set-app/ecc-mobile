@@ -167,6 +167,19 @@ export function markRoleConfirmed(role: UserRole): void {
   void probeProfile();
 }
 
+/**
+ * Record the account's name in the stored session, after the name step saved
+ * it: the root gate reads `pair.user.fullName` to reopen the step after a
+ * restart (accountHasNoName).
+ */
+export async function setSessionFullName(fullName: string | null): Promise<void> {
+  if (state.status !== 'signed-in') return;
+  const pair: TokenPair = { ...state.pair, user: { ...state.pair.user, fullName } };
+  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
+  state = { ...state, pair };
+  emit();
+}
+
 /** A confirmed 404 from the current account must also correct the gate. */
 export function markProfileMissing(userId: string): void {
   if (state.status !== 'signed-in' || state.pair.user.id !== userId) return;

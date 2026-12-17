@@ -103,14 +103,26 @@ export function referralFieldRequired(input: {
  * What the field starts with: the code typed earlier on this device (the
  * sign-up draft), else the invite link's code kept by app/i/[code].tsx. Null
  * leaves the field alone: once the user has typed, a late read never
- * overwrites it, and an empty field is not filled with ''.
+ * overwrites it, and an empty field is not filled with ''. A draft of ''
+ * means the talent cleared the field: the invite code does not come back.
  */
+/** The sign-up draft's referralCode once the talent emptied the field. */
+export const CLEARED_REFERRAL_DRAFT = '';
+
+/** The draft's referralCode for a field value: '' when cleared by hand, undefined when never touched. */
+export function referralDraftValue(value: string, edited: boolean): string | undefined {
+  const trimmed = value.trim();
+  if (trimmed) return trimmed;
+  return edited ? CLEARED_REFERRAL_DRAFT : undefined;
+}
+
 export function referralPrefill(input: {
   edited: boolean;
   draftCode: string | null | undefined;
   pendingInvite: string | null | undefined;
 }): string | null {
   if (input.edited) return null;
+  if (input.draftCode === CLEARED_REFERRAL_DRAFT) return null;
   const draft = input.draftCode?.trim();
   if (draft) return draft;
   const invite = input.pendingInvite?.trim();
@@ -310,6 +322,19 @@ export function referralFailureFieldNote(
   if (failure.kind === 'required' && normalizeReferralCode(fieldCode)) return null;
   const note = referralFailureNote(failure, lang);
   return note.tone === 'form' ? null : note;
+}
+
+/**
+ * The code a sign-up from the join screen carries (email, Apple, Google): the
+ * field and nothing else. The field starts with an invite link's code, so a
+ * code the talent deleted there is deliberately not sent. Talents only.
+ */
+export function joinSignupReferralCode(input: {
+  role: UserRole;
+  fieldCode: string | null | undefined;
+}): string | undefined {
+  if (input.role !== Roles.TALENT) return undefined;
+  return normalizeReferralCode(input.fieldCode ?? '') || undefined;
 }
 
 /**

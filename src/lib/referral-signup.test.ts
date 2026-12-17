@@ -15,8 +15,10 @@ import {
   referralFailureNote,
   referralFieldRequired,
   referralFieldVisible,
+  referralDraftValue,
   referralPrefill,
   referralSubmitIssue,
+  joinSignupReferralCode,
   roleCallReferralCode,
   signupConfigFrom,
   type ReferralCheckState,
@@ -246,6 +248,21 @@ describe('referralPrefill', () => {
   it('leaves the field alone when there is nothing to fill', () => {
     expect(referralPrefill({ edited: false, draftCode: ' ', pendingInvite: null })).toBeNull();
   });
+
+  it('does not bring back an invite code the talent cleared', () => {
+    expect(referralPrefill({ edited: false, draftCode: '', pendingInvite: '7KQ4M2XA' })).toBeNull();
+  });
+});
+
+describe('referralDraftValue', () => {
+  it('keeps a typed code, trimmed', () => {
+    expect(referralDraftValue(' 7KQ4M2XA ', true)).toBe('7KQ4M2XA');
+  });
+
+  it("records a field cleared by hand as '', and an untouched empty one as nothing", () => {
+    expect(referralDraftValue('  ', true)).toBe('');
+    expect(referralDraftValue('', false)).toBeUndefined();
+  });
 });
 
 describe('POST /auth/role failures', () => {
@@ -320,6 +337,23 @@ describe('the line a refusal leaves under the field', () => {
 
   it('leaves a form-level refusal off the field', () => {
     expect(referralFailureFieldNote({ kind: 'emailNotAllowed' }, 'en', '7KQ4M2XA')).toBeNull();
+  });
+});
+
+describe('the code a join-screen sign-up sends', () => {
+  it('sends the field, normalised, for a talent', () => {
+    expect(joinSignupReferralCode({ role: Roles.TALENT, fieldCode: 'onset-7kq4 m2xa' })).toBe('7KQ4M2XA');
+  });
+
+  it('sends nothing when the talent cleared the field, even with an invite link kept', () => {
+    // The invite is not an input here at all: the field is the only source.
+    expect(joinSignupReferralCode({ role: Roles.TALENT, fieldCode: '' })).toBeUndefined();
+    expect(joinSignupReferralCode({ role: Roles.TALENT, fieldCode: '  ' })).toBeUndefined();
+    expect(joinSignupReferralCode({ role: Roles.TALENT, fieldCode: undefined })).toBeUndefined();
+  });
+
+  it('sends nothing for a producer', () => {
+    expect(joinSignupReferralCode({ role: Roles.PRODUCER, fieldCode: '7KQ4M2XA' })).toBeUndefined();
   });
 });
 

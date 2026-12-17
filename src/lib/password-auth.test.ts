@@ -88,6 +88,7 @@ describe('sign-up refusals', () => {
       kind: 'form',
       fields: { email: AUTH_FORM_ERROR_KEYS.emailInUse },
       messageKey: null,
+      offerSignIn: true,
     });
     expect(signUpErrorPlacement(err(400, 'WEAK_PASSWORD'))).toEqual({
       kind: 'form',

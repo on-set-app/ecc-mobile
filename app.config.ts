@@ -18,6 +18,10 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 // from EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID (the same rule as googleIosUrlScheme in
 // src/lib/social-auth.ts; app config cannot import app code). With neither, the plugin is left out
 // and the app hides the Google button on iOS (no client id), so a build never breaks on it.
+// The iOS client id and the URL scheme must come from the SAME build env: the scheme is baked into
+// the binary at build time, while EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID is inlined into the JS bundle.
+// An OTA update that adds the client id to a binary built without the scheme shows the Google
+// button, and the native sign-in crashes on press. Add the id only with a new native build.
 const BUILD_NUMBER_ENV = 'BUILD_NUMBER';
 const APP_VARIANT_ENV = 'APP_VARIANT';
 const DEV_VARIANT = 'development';

@@ -1,11 +1,16 @@
 import ar from '../i18n/locales/ar.json';
 import en from '../i18n/locales/en.json';
+import type { TokenPair } from '../shared/dto/auth';
 import { Roles } from '../shared/enums';
 
 import { AUTH_NOTICES, AUTH_ROUTES, JOIN_ROLES, LEGACY_AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from './auth-routes';
 import {
   AUTH_NOTICE_COPY,
   POST_AUTH_DESTINATIONS,
+  accountHasNoName,
+  nameStepFinish,
+  pairForStorage,
+  postAuthCleanup,
   PROVIDER_NOT_CONFIGURED_KEY,
   authNoticeFromParam,
   joinRoleParam,
@@ -54,6 +59,71 @@ describe('where a sign-up or sign-in goes', () => {
     [false, undefined, false, App],
   ] as const)('isNewAccount %j, name %j, password sign-up %j → %s', (isNewAccount, fullName, passwordSignUp, expected) => {
     expect(postAuthDestination({ pair: pair(isNewAccount, fullName), passwordSignUp })).toBe(expected);
+  });
+});
+
+const fullPair = (user: Partial<TokenPair['user']>) =>
+  ({
+    accessToken: 'a',
+    refreshToken: 'r',
+    expiresIn: 900,
+    user: { id: 'u', role: Roles.TALENT, roleConfirmed: true, locale: 'ar', ...user },
+  }) as TokenPair;
+
+describe('a session with no name (the root gate reopens the name step)', () => {
+  it('is a null or blank name, never an absent one', () => {
+    expect(accountHasNoName({ fullName: null })).toBe(true);
+    expect(accountHasNoName({ fullName: '  ' })).toBe(true);
+    expect(accountHasNoName({ fullName: 'Mona Zaki' })).toBe(false);
+    // A session stored by an earlier build has no such field.
+    expect(accountHasNoName({})).toBe(false);
+  });
+
+  it('records an unsent name as null when the name step follows, so a restart reopens it', () => {
+    const stored = pairForStorage(fullPair({}), Name);
+    expect(stored.user.fullName).toBeNull();
+    expect(accountHasNoName(stored.user)).toBe(true);
+  });
+
+  it('stores the pair as sent otherwise', () => {
+    const named = fullPair({ fullName: 'Mona Zaki' });
+    expect(pairForStorage(named, Name)).toBe(named);
+    const bare = fullPair({});
+    expect(pairForStorage(bare, App)).toBe(bare);
+  });
+});
+
+describe('what a fresh session clears', () => {
+  it('clears the invite and the draft once a talent role is confirmed', () => {
+    expect(postAuthCleanup({ role: Roles.TALENT, roleConfirmed: true })).toEqual({
+      clearPendingInvite: true,
+      clearFunnel: true,
+    });
+  });
+
+  it('keeps both while the role is not confirmed: /role still sends the code', () => {
+    expect(postAuthCleanup({ role: Roles.TALENT, roleConfirmed: false })).toEqual({
+      clearPendingInvite: false,
+      clearFunnel: false,
+    });
+  });
+
+  it('leaves the invite alone for a producer', () => {
+    expect(postAuthCleanup({ role: Roles.PRODUCER, roleConfirmed: true })).toEqual({
+      clearPendingInvite: false,
+      clearFunnel: true,
+    });
+  });
+});
+
+describe('after Continue on the name step', () => {
+  it("clears a producer's draft only once the server has the name", () => {
+    expect(nameStepFinish({ saved: true, isProducer: true })).toEqual({ clearFunnel: true });
+    expect(nameStepFinish({ saved: false, isProducer: true })).toEqual({ clearFunnel: false });
+  });
+
+  it("leaves the talent's draft to the profile wizard", () => {
+    expect(nameStepFinish({ saved: true, isProducer: false })).toEqual({ clearFunnel: false });
   });
 });
 

@@ -201,7 +201,6 @@
       "titleProducer": "Join as producer"
     },
     "social": {
-      "apple": "Continue with Apple",
       "google": "Continue with Google",
       "email": "Continue with email",
       "failed": "We couldn't finish that sign-in. Try again, or use your email.",
@@ -215,7 +214,8 @@
       "end": "."
     },
     "emailSignup": {
-      "title": "Sign up with email"
+      "title": "Sign up with email",
+      "signInInstead": "Sign in with this email"
     },
     "form": {
       "password": "Password",
@@ -251,7 +251,14 @@
     },
     "notices": {
       "passwordReset": "Your new password is saved. Sign in with it.",
-      "resetLinkInvalid": "That link has expired or was already used. Enter your email and tap Forgot password? to get a new one."
+      "resetLinkInvalid": "That link has expired or was already used. Enter your email and tap Forgot password? to get a new one.",
+      "resetLinkIncomplete": "That link was incomplete. Enter your email and tap Forgot password? to get a new one."
+    },
+    "resetSignedIn": {
+      "title": "Set a new password?",
+      "bodyEmail": "You're signed in as {{email}}. Sign out to set a new password?",
+      "body": "You're signed in. Sign out to set a new password?",
+      "signOut": "Sign out"
     },
     "reset": {
       "title": "Set a new password",
@@ -3378,7 +3385,9 @@
     "foundingTalent": "Founding Talent",
     "field": {
       "label": "Referral code",
+      "labelOptional": "Referral code (optional)",
       "helper": "Talent accounts are by invite. Ask a talent on ON-SET for their code, or open the invite link you got.",
+      "helperOptional": "Got a code from a talent on ON-SET? Enter it here, or open the invite link you got.",
       "paste": "Paste code",
       "pasteA11y": "Paste the referral code",
       "checking": "Checking the code…",

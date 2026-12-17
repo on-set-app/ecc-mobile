@@ -138,6 +138,13 @@ describe('storeAuthSession', () => {
     expect(mockClearPendingInvite).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a talent\'s invite link while the role is not confirmed (/role still sends it)', async () => {
+    const pair = { user: { role: 'TALENT', roleConfirmed: false } } as unknown as TokenPair;
+    await storeAuthSession(pair);
+    expect(setSession).toHaveBeenCalledWith(pair);
+    expect(mockClearPendingInvite).not.toHaveBeenCalled();
+  });
+
   it('leaves the invite link alone for a producer', async () => {
     await storeAuthSession(pairFor('PRODUCER'));
     expect(setPrelaunchRole).toHaveBeenCalledWith('PRODUCER');

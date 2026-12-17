@@ -3,7 +3,7 @@ import { useRef } from 'react';
 
 import { storeAuthSession } from '@/src/lib/auth-client';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
-import { POST_AUTH_DESTINATIONS, postAuthDestination } from '@/src/lib/post-auth';
+import { POST_AUTH_DESTINATIONS, pairForStorage, postAuthCleanup, postAuthDestination } from '@/src/lib/post-auth';
 import { enterSignedIn } from '@/src/lib/sign-out';
 import { accountChoiceFromRole } from '@/src/lib/signup-flow';
 import type { TokenPair } from '@/src/shared/dto/auth';
@@ -41,7 +41,10 @@ export function isAuthFinishError(value: unknown): value is AuthFinishError {
   return value instanceof AuthFinishError;
 }
 
-/** The line for a failed completion: generic, with "try again". */
+/**
+ * The line for a failed sign-up, sign-in or completion past the server's
+ * answer: generic, with "try again".
+ */
 export const AUTH_FINISH_ERROR_KEY = 'auth.errors.generic';
 
 export function useAuthFinish() {
@@ -50,10 +53,11 @@ export function useAuthFinish() {
   const pending = useRef<{ pair: TokenPair; options: FinishOptions } | null>(null);
 
   async function complete(pair: TokenPair, options: FinishOptions): Promise<void> {
-    await storeAuthSession(pair);
     const destination = postAuthDestination({ pair, passwordSignUp: options.passwordSignUp });
-    // A draft from an earlier attempt on this device belongs to nobody now.
-    await clearFunnel();
+    await storeAuthSession(pairForStorage(pair, destination));
+    // A draft from an earlier attempt belongs to nobody once the role is
+    // confirmed; until then /role still reads its referral code.
+    if (postAuthCleanup(pair.user).clearFunnel) await clearFunnel();
     if (destination === POST_AUTH_DESTINATIONS.Name) {
       const role = pair.user.role === Roles.PRODUCER ? Roles.PRODUCER : Roles.TALENT;
       await patchFunnel({

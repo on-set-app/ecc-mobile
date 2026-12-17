@@ -1,7 +1,7 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
@@ -9,8 +9,10 @@ import { Button, FormMessage, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { useFormErrors } from '@/src/design/use-form-errors';
 import { AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
 import { joinRoleParam, signupRoleFromParam } from '@/src/lib/post-auth';
+import { joinSignupReferralCode, referralDraftValue } from '@/src/lib/referral-signup';
 import { safeBack } from '@/src/lib/safe-back';
 import { Roles } from '@/src/shared/enums';
 import { patchFunnel } from '@/src/store/funnel';
@@ -36,6 +38,8 @@ import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 // buttons. Errors are never toasts.
 // =============================================================================
 
+const NO_FIELDS: readonly never[] = [];
+
 export default function JoinScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
@@ -52,7 +56,11 @@ export default function JoinScreen() {
     persistToDraft: true,
     alwaysForTalent: true,
   });
-  const [message, setMessage] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // No fields of its own (the referral field says its own line): only the
+  // message above the buttons, scrolled into view when it appears.
+  const form = useFormErrors<never>({ order: NO_FIELDS, errors: {}, values: {}, scrollRef });
+  const setMessage = form.setMessage;
   const opening = useRef(false);
 
   if (!role) return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
@@ -62,7 +70,7 @@ export default function JoinScreen() {
   const onSocial = async (provider: SocialProvider) => {
     setMessage(null);
     if (!referral.validateForSubmit()) return;
-    const failure = await social.run(provider, { referralCode: referral.code || undefined });
+    const failure = await social.run(provider, { referralCode: joinSignupReferralCode({ role, fieldCode: referral.code }) });
     if (!failure) return;
     if (failure.kind === 'referral') {
       const note = referral.applyFailure(failure.failure);
@@ -78,8 +86,11 @@ export default function JoinScreen() {
     if (!referral.validateForSubmit()) return;
     opening.current = true;
     try {
-      // The next screen reads it from the draft; written now, not after the debounce.
-      await patchFunnel({ referralCode: isTalent && referral.code ? referral.code : undefined });
+      // The next screen reads it from the draft (and only there: a cleared
+      // field sends no code); written now, not after the debounce.
+      await patchFunnel({
+        referralCode: isTalent ? referralDraftValue(referral.value, referral.edited()) : undefined,
+      });
       router.push({
         pathname: AUTH_ROUTES.EmailSignup,
         params: { role: joinRoleParam(role) },
@@ -98,6 +109,7 @@ export default function JoinScreen() {
           style={{ flex: 1 }}
         >
           <ScrollView
+            ref={scrollRef}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               paddingHorizontal: space[4],
@@ -115,7 +127,7 @@ export default function JoinScreen() {
             {isTalent ? <ReferralCodeField field={referral} disabled={busy} /> : null}
 
             <Stack gap={3}>
-              <FormMessage message={message} />
+              <FormMessage ref={form.messageRef()} message={form.message} />
               <SocialButtons
                 available={available}
                 busy={social.busy}

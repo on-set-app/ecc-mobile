@@ -14,6 +14,7 @@ import {
   referralFailureNote,
   referralFieldRequired,
   referralFieldVisible,
+  referralDraftValue,
   referralPrefill,
   referralSubmitIssue,
   type AppLanguage,
@@ -43,6 +44,8 @@ const PERSIST_DEBOUNCE_MS = 400;
 
 export interface ReferralField {
   visible: boolean;
+  /** The server requires a code (or a refusal revealed the field): no "(optional)". */
+  required: boolean;
   value: string;
   setValue: (next: string) => void;
   /** The line under the field, or null for the default helper. */
@@ -55,6 +58,8 @@ export interface ReferralField {
   applyFailure: (failure: ReferralFailure) => FieldNote;
   /** The field as POST /auth/role will send it (normalised). */
   code: string;
+  /** Whether the user has typed in (or pasted into) the field. */
+  edited: () => boolean;
 }
 
 export function useReferralField(options: {
@@ -106,7 +111,7 @@ export function useReferralField(options: {
   useEffect(() => {
     if (!persistToDraft || !hydrated) return;
     const handle = setTimeout(() => {
-      void patchFunnel({ referralCode: value.trim() ? value.trim() : undefined });
+      void patchFunnel({ referralCode: referralDraftValue(value, edited.current) });
     }, PERSIST_DEBOUNCE_MS);
     return () => clearTimeout(handle);
   }, [persistToDraft, hydrated, value]);
@@ -161,6 +166,17 @@ export function useReferralField(options: {
     ? (submitNote ?? checkStateNote(check, lang) ?? pausedConfigNote(config, lang))
     : null;
 
-  return { visible, value, setValue, note, paste, validateForSubmit, applyFailure, code };
+  return {
+    visible,
+    required,
+    value,
+    setValue,
+    note,
+    paste,
+    validateForSubmit,
+    applyFailure,
+    code,
+    edited: () => edited.current,
+  };
 }
 

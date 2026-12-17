@@ -17,13 +17,27 @@ type AppRouter = ReturnType<typeof useRouter>;
  * state. Dismissing the stack first unmounts them.
  */
 export async function signOutToWelcome(router: AppRouter): Promise<void> {
+  await endSession();
+  if (router.canDismiss()) router.dismissAll();
+  router.replace(SIGNED_OUT_HREF as never);
+}
+
+/**
+ * The same sign-out, then a signed-out screen on top of the entry (a reset
+ * link opened while signed in: app/auth/_layout.tsx). Back returns to the
+ * entry, never to the old account.
+ */
+export async function signOutThenOpen(router: AppRouter, href: unknown): Promise<void> {
+  await signOutToWelcome(router);
+  router.push(href as never);
+}
+
+async function endSession(): Promise<void> {
   clearReturnPath();
   // Deletes still inside their Undo window were asked for: send them while
   // the session can still authorise them.
   appDeferredCommits.flush();
   await clearSession();
-  if (router.canDismiss()) router.dismissAll();
-  router.replace(SIGNED_OUT_HREF as never);
 }
 
 /** The root-stack route (app/index.tsx) that sends a fresh session home. */

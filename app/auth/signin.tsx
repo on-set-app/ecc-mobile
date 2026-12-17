@@ -26,7 +26,7 @@ import { safeBack } from '@/src/lib/safe-back';
 import { LOGIN_EMAIL_MAX_LENGTH } from '@/src/shared/dto/auth';
 import { PasswordInput } from '@/src/screens/auth/PasswordInput';
 import { SocialButtons, useSocialAvailability, type SocialProvider } from '@/src/screens/auth/SocialButtons';
-import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from '@/src/screens/auth/useAuthFinish';
+import { AUTH_FINISH_ERROR_KEY, useAuthFinish } from '@/src/screens/auth/useAuthFinish';
 import { useLocalizedIssues } from '@/src/screens/auth/use-localized-issues';
 import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 
@@ -41,11 +41,16 @@ import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 //   * Apple / Google with no account: Welcome, saying so (useSocialSignIn).
 //   * Forgot password? sends a reset link to the typed address, or asks for
 //     one under the email field; the answer is neutral either way.
-// `notice` param: "password saved" after a reset, or "link expired" from the
+// `notice` param: "password saved" after a reset, or "link expired" /
+// "link incomplete" from the
 // reset screen. `email` param: an address an old /auth/login link carried.
 // =============================================================================
 
-const SIGN_IN_NOTICES = [AUTH_NOTICES.PasswordReset, AUTH_NOTICES.ResetLinkInvalid] as const;
+const SIGN_IN_NOTICES = [
+  AUTH_NOTICES.PasswordReset,
+  AUTH_NOTICES.ResetLinkInvalid,
+  AUTH_NOTICES.ResetLinkIncomplete,
+] as const;
 
 type Line = { text: string; tone: 'notice' | 'danger' } | null;
 
@@ -66,6 +71,8 @@ export default function SignInScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [sendingLink, setSendingLink] = useState(false);
   const inFlight = useRef(false);
+  // A second tap before the re-render must not send a second link.
+  const linkInFlight = useRef(false);
   // The neutral line (a notice, the reset link) lives beside the form's own
   // message, which is for what went wrong.
   const [line, setLine] = useState<Line>(
@@ -113,8 +120,8 @@ export default function SignInScreen() {
         return;
       }
       await finish(pair);
-    } catch (error) {
-      form.setMessage(t(isAuthFinishError(error) ? AUTH_FINISH_ERROR_KEY : 'auth.errors.generic'));
+    } catch {
+      form.setMessage(t(AUTH_FINISH_ERROR_KEY));
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -122,7 +129,7 @@ export default function SignInScreen() {
   }
 
   async function onForgot() {
-    if (busy) return;
+    if (busy || linkInFlight.current || inFlight.current) return;
     form.setMessage(null);
     setLine(null);
     const step = forgotPasswordStep(email);
@@ -130,6 +137,7 @@ export default function SignInScreen() {
       form.showServerErrors({ fields: { email: t(step.fieldKey) }, message: null });
       return;
     }
+    linkInFlight.current = true;
     setSendingLink(true);
     let failure: unknown = null;
     try {
@@ -137,6 +145,7 @@ export default function SignInScreen() {
     } catch (error) {
       failure = error;
     } finally {
+      linkInFlight.current = false;
       setSendingLink(false);
     }
     const result = forgotPasswordResult(failure);

@@ -20,24 +20,24 @@ import {
   type EmailPasswordField,
 } from '@/src/lib/password-auth';
 import { joinRoleParam, signupRoleFromParam } from '@/src/lib/post-auth';
-import { referralFailureNote, roleCallReferralCode } from '@/src/lib/referral-signup';
+import { joinSignupReferralCode, referralFailureNote } from '@/src/lib/referral-signup';
 import { safeBack } from '@/src/lib/safe-back';
 import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import { LOGIN_EMAIL_MAX_LENGTH } from '@/src/shared/dto/auth';
 import { getFunnel } from '@/src/store/funnel';
-import { getPendingInvite } from '@/src/store/referral';
 import { PasswordInput } from '@/src/screens/auth/PasswordInput';
-import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from '@/src/screens/auth/useAuthFinish';
+import { AUTH_FINISH_ERROR_KEY, useAuthFinish } from '@/src/screens/auth/useAuthFinish';
 import { useLocalizedIssues } from '@/src/screens/auth/use-localized-issues';
 
 // =============================================================================
 // Sign up with email (2026-12-17) — after "Continue with email" on the join
 // screen (`role` param). Email, password (8 characters or more, Show / Hide)
 // and Create account: POST /v1/auth/password/signup with the role,
-// the talent's referral code (the join screen's field, else the invite
-// link's), this install's id and the consent continuing gave. Then the name
+// the talent's referral code (the join screen's field only: a code the talent
+// cleared there is not sent), this install's id and the consent continuing gave. Then the name
 // step (useAuthFinish).
-//   * EMAIL_IN_USE under the email, WEAK_PASSWORD under the password;
+//   * EMAIL_IN_USE under the email, with "Sign in with this email" (Sign in,
+//     the address filled in); WEAK_PASSWORD under the password;
 //   * a refused referral code above the button, with "Edit code" back to the
 //     join screen where the field is;
 //   * anything else above the button. Never a toast.
@@ -58,6 +58,8 @@ export default function EmailSignupScreen() {
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
   const [referralRefused, setReferralRefused] = useState(false);
+  // EMAIL_IN_USE: the address Sign in opens with.
+  const [signInEmail, setSignInEmail] = useState<string | null>(null);
 
   const errors = useLocalizedIssues(signUpFormIssues({ email, password }));
   const form = useFormErrors<EmailPasswordField>({
@@ -77,12 +79,8 @@ export default function EmailSignupScreen() {
   async function send(): Promise<void> {
     const address = parsedEmail(email);
     if (!address || !role) return;
-    const [draft, invite] = await Promise.all([getFunnel(), getPendingInvite()]);
-    const referralCode = roleCallReferralCode({
-      role,
-      fieldCode: draft.referralCode,
-      pendingInvite: invite,
-    });
+    const draft = await getFunnel();
+    const referralCode = joinSignupReferralCode({ role, fieldCode: draft.referralCode });
     const deviceId = await talentDeviceId(role);
     let pair;
     try {
@@ -106,6 +104,7 @@ export default function EmailSignupScreen() {
         form.setMessage('text' in note ? note.text : t(note.key, note.params));
         return;
       }
+      if (placement.offerSignIn) setSignInEmail(address);
       const fields: Partial<Record<EmailPasswordField, string>> = {};
       for (const field of EMAIL_PASSWORD_FIELDS) {
         const key = placement.fields[field];
@@ -120,6 +119,7 @@ export default function EmailSignupScreen() {
   async function onSubmit() {
     if (inFlight.current) return;
     setReferralRefused(false);
+    setSignInEmail(null);
     if (!hasPending() && !form.validate()) return;
     inFlight.current = true;
     setSubmitting(true);
@@ -129,8 +129,8 @@ export default function EmailSignupScreen() {
       // that instead of signing up again (EMAIL_IN_USE).
       if (hasPending()) await retryPending();
       else await send();
-    } catch (error) {
-      form.setMessage(t(isAuthFinishError(error) ? AUTH_FINISH_ERROR_KEY : 'auth.errors.generic'));
+    } catch {
+      form.setMessage(t(AUTH_FINISH_ERROR_KEY));
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -181,6 +181,16 @@ export default function EmailSignupScreen() {
                 maxLength={LOGIN_EMAIL_MAX_LENGTH}
                 error={form.errorFor('email')}
               />
+              {signInEmail ? (
+                <Button
+                  label={t('auth.emailSignup.signInInstead')}
+                  variant="ghost"
+                  size="sm"
+                  onPress={() =>
+                    router.replace({ pathname: AUTH_ROUTES.SignIn, params: { email: signInEmail } } as never)
+                  }
+                />
+              ) : null}
               <PasswordInput
                 ref={form.inputRef('password')}
                 purpose="new"

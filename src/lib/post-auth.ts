@@ -50,13 +50,61 @@ export function postAuthDestination(input: {
   const { isNewAccount } = input.pair;
   const { fullName } = input.pair.user;
   if (isNewAccount === true) return POST_AUTH_DESTINATIONS.Name;
-  if (fullName === null || (typeof fullName === 'string' && fullName.trim() === '')) {
-    return POST_AUTH_DESTINATIONS.Name;
-  }
+  if (accountHasNoName(input.pair.user)) return POST_AUTH_DESTINATIONS.Name;
   if (isNewAccount === undefined && fullName === undefined && input.passwordSignUp) {
     return POST_AUTH_DESTINATIONS.Name;
   }
   return POST_AUTH_DESTINATIONS.App;
+}
+
+/**
+ * The account has no name yet: `fullName` null or blank. An absent field (a
+ * session stored by an earlier build, an older server) is not "no name".
+ * The root gate (app/index.tsx) sends such a session to the name step, so
+ * closing the app there does not skip it for good.
+ */
+export function accountHasNoName(user: Pick<TokenPair['user'], 'fullName'>): boolean {
+  const { fullName } = user;
+  return fullName === null || (typeof fullName === 'string' && fullName.trim() === '');
+}
+
+/**
+ * The pair as stored when the name step follows: a name the server did not
+ * send is recorded as null, so the gate reopens the step after a restart.
+ * The step writes the name once it is saved (setSessionFullName).
+ */
+export function pairForStorage(pair: TokenPair, destination: PostAuthDestination): TokenPair {
+  if (destination !== POST_AUTH_DESTINATIONS.Name || pair.user.fullName !== undefined) return pair;
+  return { ...pair, user: { ...pair.user, fullName: null } };
+}
+
+/**
+ * What a fresh session clears on the device. The invite link's code and the
+ * sign-up draft (which holds the referral field) stay while the role is not
+ * confirmed: /role sends them (the safety net). Once confirmed they belong to
+ * nobody.
+ */
+export function postAuthCleanup(user: Pick<TokenPair['user'], 'role' | 'roleConfirmed'>): {
+  clearPendingInvite: boolean;
+  clearFunnel: boolean;
+} {
+  return {
+    clearPendingInvite: user.roleConfirmed && user.role === Roles.TALENT,
+    clearFunnel: user.roleConfirmed,
+  };
+}
+
+/**
+ * After Continue on the name step. `saved`: PATCH /me took it; `skipped`: an
+ * older server has no such endpoint (nameSaveOutcome 'continue'). Either way
+ * the session records the name, so the gate lets the user on. The producer's
+ * draft is cleared only once the server has the name: otherwise it is the
+ * only copy.
+ */
+export function nameStepFinish(input: { saved: boolean; isProducer: boolean }): {
+  clearFunnel: boolean;
+} {
+  return { clearFunnel: input.saved && input.isProducer };
 }
 
 /** The join and email sign-up screens' `role` param, or null for anything else. */
@@ -81,6 +129,7 @@ export const AUTH_NOTICE_COPY: Record<AuthNotice, { key: string; tone: 'notice' 
   [AUTH_NOTICES.NoAccount]: { key: 'auth.welcome.noAccount', tone: 'notice' },
   [AUTH_NOTICES.PasswordReset]: { key: 'auth.notices.passwordReset', tone: 'notice' },
   [AUTH_NOTICES.ResetLinkInvalid]: { key: 'auth.notices.resetLinkInvalid', tone: 'danger' },
+  [AUTH_NOTICES.ResetLinkIncomplete]: { key: 'auth.notices.resetLinkIncomplete', tone: 'danger' },
 };
 
 export type SocialAuthOutcome =

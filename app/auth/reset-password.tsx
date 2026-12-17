@@ -12,6 +12,7 @@ import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { resetPassword } from '@/src/lib/auth-client';
 import { AUTH_NOTICES, AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import { resetSessionAction } from '@/src/lib/auth-stack-access';
 import {
   RESET_PASSWORD_FIELDS,
   newPasswordIssueKey,
@@ -20,8 +21,10 @@ import {
 } from '@/src/lib/password-auth';
 import { resetTokenFromParam } from '@/src/lib/reset-link';
 import { safeBack } from '@/src/lib/safe-back';
+import { SIGNED_IN_GATE_HREF } from '@/src/lib/route-access';
+import { getSessionStatus } from '@/src/store/session';
 import { PasswordInput } from '@/src/screens/auth/PasswordInput';
-import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from '@/src/screens/auth/useAuthFinish';
+import { AUTH_FINISH_ERROR_KEY, useAuthFinish } from '@/src/screens/auth/useAuthFinish';
 import { useLocalizedIssues } from '@/src/screens/auth/use-localized-issues';
 
 // =============================================================================
@@ -34,6 +37,8 @@ import { useLocalizedIssues } from '@/src/screens/auth/use-localized-issues';
 //     link", which opens Sign in to ask for one (Forgot password?).
 //   * WEAK_PASSWORD: under the field.
 // A link with no usable token says so at once and offers the same way out.
+// Opened while signed in, app/auth/_layout.tsx asks to sign out first; a
+// session that appeared meanwhile is never replaced (resetSessionAction).
 // =============================================================================
 
 export default function ResetPasswordScreen() {
@@ -60,10 +65,12 @@ export default function ResetPasswordScreen() {
     scrollRef,
   });
 
+  // The notice on Sign in says why: a link with no usable token is
+  // incomplete, not expired.
   const askForNewLink = () => {
     router.replace({
       pathname: AUTH_ROUTES.SignIn,
-      params: { notice: AUTH_NOTICES.ResetLinkInvalid },
+      params: { notice: token ? AUTH_NOTICES.ResetLinkInvalid : AUTH_NOTICES.ResetLinkIncomplete },
     } as never);
   };
 
@@ -99,9 +106,14 @@ export default function ResetPasswordScreen() {
         } as never);
         return;
       }
+      if (resetSessionAction(getSessionStatus()) === 'keepCurrent') {
+        // Signed in meanwhile: the password is saved, the live session stays.
+        router.replace(SIGNED_IN_GATE_HREF as never);
+        return;
+      }
       await finish(pair);
-    } catch (error) {
-      form.setMessage(t(isAuthFinishError(error) ? AUTH_FINISH_ERROR_KEY : 'auth.errors.generic'));
+    } catch {
+      form.setMessage(t(AUTH_FINISH_ERROR_KEY));
     } finally {
       inFlight.current = false;
       setSubmitting(false);

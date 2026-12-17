@@ -73,6 +73,8 @@ export const AUTH_NOTICES = {
   PasswordReset: 'passwordReset',
   /** Sign in: the reset link was used or too old; ask for a new one. */
   ResetLinkInvalid: 'resetLinkInvalid',
+  /** Sign in: the reset link arrived without a usable token; ask for a new one. */
+  ResetLinkIncomplete: 'resetLinkIncomplete',
 } as const;
 
 export type AuthNotice = (typeof AUTH_NOTICES)[keyof typeof AUTH_NOTICES];

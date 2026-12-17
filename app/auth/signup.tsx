@@ -12,11 +12,12 @@ import { space } from '@/src/design/tokens';
 import { updateMyName } from '@/src/lib/auth-client';
 import { SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
 import { fullNameIssue } from '@/src/lib/password-auth';
-import { nameSaveOutcome } from '@/src/lib/post-auth';
+import { nameSaveOutcome, nameStepFinish } from '@/src/lib/post-auth';
 import { FULL_NAME_MAX_LENGTH } from '@/src/shared/dto/auth';
 import { enterSignedIn, signOutToWelcome } from '@/src/lib/sign-out';
-import { clearFunnel, getFunnel, patchFunnel, type FunnelAccountChoice } from '@/src/store/funnel';
-import { useSession } from '@/src/store/session';
+import { Roles } from '@/src/shared/enums';
+import { clearFunnel, getFunnel, patchFunnel } from '@/src/store/funnel';
+import { setSessionFullName, useSession } from '@/src/store/session';
 
 // =============================================================================
 // Your name (A-05) — the step right after a new account is made (2026-12-17:
@@ -31,6 +32,8 @@ import { useSession } from '@/src/store/session';
 // Continue retries. Then the root gate opens the role's onboarding. After a
 // first Apple sign-up the server has already filled the name Apple gave, and
 // the field starts with it.
+// The root gate also opens this step for a session whose name is still null
+// (the app was closed here), so the step cannot be skipped for good.
 // =============================================================================
 
 const PERSIST_DEBOUNCE_MS = 400;
@@ -44,7 +47,6 @@ export default function NameStepScreen() {
   const session = useSession();
   const steps = useSignupSteps('account');
 
-  const [acct, setAcct] = useState<FunnelAccountChoice>('adult');
   const [hydrated, setHydrated] = useState(false);
   const [fullName, setFullName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
@@ -53,11 +55,10 @@ export default function NameStepScreen() {
   const inFlight = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // The draft says which role the account has, and holds a name Apple gave
-  // or one typed before (the app closed in between).
+  // The draft holds a name Apple gave or one typed before (the app closed in
+  // between). The role comes from the session, which outlives the draft.
   useEffect(() => {
     void getFunnel().then((draft) => {
-      setAcct(draft.acct);
       if (draft.fullName) setFullName(draft.fullName);
       if (draft.stageName) setStageName(draft.stageName);
       setHydrated(true);
@@ -86,14 +87,14 @@ export default function NameStepScreen() {
     }, []),
   );
 
-  if (session.status === 'signed-out') return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
+  if (session.status !== 'signed-in') return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
 
   const nameIssue = fullNameIssue(fullName);
   const nameValid = nameIssue === null;
   // Until the draft is read nothing role-specific is drawn (step bar,
   // subtitle, stage name), so a producer never sees the talent variant.
-  const isTalent = hydrated && acct !== 'agent';
-  const isProducer = hydrated && acct === 'agent';
+  const isTalent = hydrated && session.pair.user.role !== Roles.PRODUCER;
+  const isProducer = hydrated && session.pair.user.role === Roles.PRODUCER;
 
   async function onContinue() {
     if (!nameValid || inFlight.current) return;
@@ -106,6 +107,7 @@ export default function NameStepScreen() {
         fullName: name,
         stageName: stageName.trim() ? stageName.trim() : undefined,
       });
+      let saved = true;
       try {
         await updateMyName({ fullName: name });
       } catch (error) {
@@ -113,9 +115,13 @@ export default function NameStepScreen() {
           setSubmitError(t('auth.name.saveFailed'));
           return;
         }
+        saved = false;
       }
-      // Only the talent's profile wizard reads the draft (and clears it).
-      if (isProducer) await clearFunnel();
+      // The gate reads the stored session's name: with it, no more name step.
+      await setSessionFullName(name);
+      // Only the talent's profile wizard reads the draft (and clears it); a
+      // producer's goes once the server has the name.
+      if (nameStepFinish({ saved, isProducer }).clearFunnel) await clearFunnel();
       enterSignedIn(navigation, router);
     } catch {
       setSubmitError(t('auth.name.saveFailed'));

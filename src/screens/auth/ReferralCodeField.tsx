@@ -25,12 +25,17 @@ export function ReferralCodeField({ field, disabled }: { field: ReferralField; d
 
   const note = field.note;
   const error = note && note.tone === 'error' ? noteText(note, t) : undefined;
-  const helper = note && note.tone === 'helper' ? noteText(note, t) : t('referral.field.helper');
+  // "By invite" is only true while the server requires a code.
+  const helper =
+    note && note.tone === 'helper'
+      ? noteText(note, t)
+      : t(field.required ? 'referral.field.helper' : 'referral.field.helperOptional');
+  const label = t(field.required ? 'referral.field.label' : 'referral.field.labelOptional');
 
   return (
     <Stack gap={1}>
       <Input
-        label={t('referral.field.label')}
+        label={label}
         value={field.value}
         onChangeText={field.setValue}
         autoCapitalize="characters"
@@ -41,7 +46,7 @@ export function ReferralCodeField({ field, disabled }: { field: ReferralField; d
         // Codes are Latin letters and digits: LTR inside the Arabic layout too.
         style={{ writingDirection: 'ltr' }}
         readOnly={disabled}
-        accessibilityLabel={t('referral.field.label')}
+        accessibilityLabel={label}
         helper={error ? undefined : helper}
         error={error}
       />

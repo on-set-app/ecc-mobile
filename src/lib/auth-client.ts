@@ -18,6 +18,7 @@ import { setPrelaunchRole } from '../store/prelaunchRole';
 import { clearPendingInvite } from '../store/referral';
 import { setSession } from '../store/session';
 import { apiRequest } from './api';
+import { postAuthCleanup } from './post-auth';
 
 // =============================================================================
 // Every auth call the app makes, as AUTH-CONTRACT.md confirms them (all under
@@ -28,13 +29,14 @@ import { apiRequest } from './api';
 
 /**
  * After any call that returns a TokenPair: the session, the role the app
- * remembers for /role, and — for a talent — the end of the invite link's job
- * (referral contract §1), as POST /auth/role has always done.
+ * remembers for /role, and — for a talent whose role is confirmed — the end
+ * of the invite link's job (referral contract §1), as POST /auth/role has
+ * always done. An unconfirmed role keeps it for /role (postAuthCleanup).
  */
 export async function storeAuthSession(pair: TokenPair): Promise<void> {
   await setSession(pair);
   await setPrelaunchRole(pair.user.role);
-  if (pair.user.role === Roles.TALENT) await clearPendingInvite();
+  if (postAuthCleanup(pair.user).clearPendingInvite) await clearPendingInvite();
 }
 
 /** This install's id, sent with a talent's sign-up (self-referral flag, referral contract §4). */

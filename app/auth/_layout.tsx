@@ -1,22 +1,50 @@
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useTheme } from '@/src/design/theme';
-import { useSignedOutScreenGuard } from '@/src/lib/route-guard';
+import { authStackAccess, authStackScreen } from '@/src/lib/auth-stack-access';
+import { resetPasswordHref } from '@/src/lib/reset-link';
+import { SIGNED_IN_GATE_HREF, sessionStatusOnArrival } from '@/src/lib/route-access';
+import { signOutThenOpen } from '@/src/lib/sign-out';
+import { ResetSignOutPrompt } from '@/src/screens/auth/ResetSignOutPrompt';
+import { useSession } from '@/src/store/session';
 
 // Auth screens (join, email sign-up, sign in, reset, name) draw their own
 // flow chrome (FunnelHeader). The canvas colour behind them avoids a white flash
 // between pushes in dark mode.
 //
-// A signed-in user who lands here by deep link goes to the root gate, as on
-// /welcome (a reset link opened while signed in too). Signing in on these
-// screens does not trip the guard: the status is latched on arrival, and
-// completion leaves by itself (enterSignedIn, or the name step).
+// Who may see them is decided in src/lib/auth-stack-access.ts: a signed-in
+// user who lands here by deep link goes to the root gate, except on the name
+// step (the gate sends a session with no name there) and on a reset link,
+// which first asks to sign out. Signing in on these screens does not trip the
+// guard: the status is latched on arrival, and completion leaves by itself
+// (enterSignedIn, or the name step).
 export default function AuthLayout() {
   const theme = useTheme();
-  const access = useSignedOutScreenGuard();
+  const router = useRouter();
+  const session = useSession();
+  const segments = useSegments();
+  const { token } = useGlobalSearchParams<{ token?: string | string[] }>();
+  const [latched, setLatched] = useState(session.status);
+  const onArrival = sessionStatusOnArrival(latched, session.status);
+  if (onArrival !== latched) setLatched(onArrival);
+  const access = authStackAccess({
+    statusOnArrival: onArrival,
+    screen: authStackScreen(segments[segments.length - 1]),
+  });
+
   if (access.kind === 'wait') return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
   if (access.kind === 'redirect') return <Redirect href={access.href as never} />;
+  if (access.kind === 'confirmResetSignOut') {
+    return (
+      <ResetSignOutPrompt
+        email={session.status === 'signed-in' ? (session.pair.user.email ?? null) : null}
+        onSignOut={() => signOutThenOpen(router, resetPasswordHref(token))}
+        onCancel={() => router.replace(SIGNED_IN_GATE_HREF as never)}
+      />
+    );
+  }
   return (
     <Stack
       screenOptions={{

@@ -124,14 +124,20 @@ export interface AuthErrorPlacement<F extends string> {
 }
 
 export type SignUpErrorPlacement =
-  | ({ kind: 'form' } & AuthErrorPlacement<EmailPasswordField>)
+  /** `offerSignIn`: the address has an account; offer Sign in with it filled in. */
+  | ({ kind: 'form'; offerSignIn?: true } & AuthErrorPlacement<EmailPasswordField>)
   /** The referral code was refused: the join screen's field says why. */
   | { kind: 'referral'; failure: ReferralFailure };
 
 /** POST /auth/password/signup refused. */
 export function signUpErrorPlacement(error: unknown): SignUpErrorPlacement {
   if (isAuthError(error, AUTH_ERROR_CODES.EmailInUse)) {
-    return { kind: 'form', fields: { email: AUTH_FORM_ERROR_KEYS.emailInUse }, messageKey: null };
+    return {
+      kind: 'form',
+      fields: { email: AUTH_FORM_ERROR_KEYS.emailInUse },
+      messageKey: null,
+      offerSignIn: true,
+    };
   }
   if (isAuthError(error, AUTH_ERROR_CODES.WeakPassword)) {
     return {
