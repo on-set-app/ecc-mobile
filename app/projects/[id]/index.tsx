@@ -457,7 +457,12 @@ function ProjectDetailScreen() {
         {/* ON-SET Phase 7 — only when the deadline sweep closed roles. */}
         <ReopenApplicationsCard
           project={project}
-          onReopened={(updated) => setLoad({ status: 'ready', project: updated })}
+          onReopened={(updated) => {
+            setLoad({ status: 'ready', project: updated });
+            // A new deadline opens adding roles again: reload, so canAddRoles
+            // is the server's fresh answer even if this response lacks it.
+            void refresh();
+          }}
         />
 
         {/* DRAFT — what is done and what is missing, honestly (P2.3). */}

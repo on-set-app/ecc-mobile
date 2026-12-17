@@ -1456,7 +1456,7 @@
         "heightBounds": "Must be {{range}} cm",
         "weightBounds": "Must be {{range}} kg",
         "rangeOrder": "Can't be below “From”",
-        "deadlinePassed": "This call's deadline has passed, so you can't add a role to it."
+        "deadlinePassed": "This call's deadline has passed. Move the deadline to add roles."
       },
       "liveEdit": {
         "note": "This call is live. Adding a role, or changing a role's title, description, pay, gender or age, sends the whole call back to review. Everything else applies straight away.",
