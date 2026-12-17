@@ -1,49 +1,15 @@
-import {
-  PROFILE_OPENED_FROM,
-  readOpenedFrom,
-  TALENT_PROFILE_PATHNAME,
-  talentProfileHref,
-} from './talent-profile-route';
+import { TALENT_PROFILE_PATHNAME, talentProfileHref } from './talent-profile-route';
 
 describe('talentProfileHref', () => {
-  it('tags the application entry with from=application', () => {
-    expect(talentProfileHref('tp-1', PROFILE_OPENED_FROM.APPLICATION)).toEqual({
+  it('routes to the talent profile screen with the TalentProfile id only', () => {
+    expect(talentProfileHref('tp-1')).toEqual({
       pathname: '/profiles/talent/[id]',
-      params: { id: 'tp-1', from: 'application' },
+      params: { id: 'tp-1' },
     });
+    expect(TALENT_PROFILE_PATHNAME).toBe('/profiles/talent/[id]');
   });
 
-  it('tags the Discover entry with from=search', () => {
-    expect(talentProfileHref('tp-2', PROFILE_OPENED_FROM.SEARCH).params).toEqual({
-      id: 'tp-2',
-      from: 'search',
-    });
-  });
-
-  it('leaves from out when no entry is named', () => {
-    const href = talentProfileHref('tp-3');
-    expect(href.pathname).toBe(TALENT_PROFILE_PATHNAME);
-    expect(href.params).toEqual({ id: 'tp-3' });
-    expect('from' in href.params).toBe(false);
-  });
-});
-
-describe('readOpenedFrom', () => {
-  it('reads a known value', () => {
-    expect(readOpenedFrom('application')).toBe(PROFILE_OPENED_FROM.APPLICATION);
-    expect(readOpenedFrom('search')).toBe(PROFILE_OPENED_FROM.SEARCH);
-  });
-
-  it('takes the first value of a repeated param', () => {
-    expect(readOpenedFrom(['search', 'application'])).toBe(PROFILE_OPENED_FROM.SEARCH);
-    expect(readOpenedFrom(['nope', 'application'])).toBeUndefined();
-    expect(readOpenedFrom([])).toBeUndefined();
-  });
-
-  it('drops a missing or unknown value', () => {
-    expect(readOpenedFrom(undefined)).toBeUndefined();
-    expect(readOpenedFrom('')).toBeUndefined();
-    expect(readOpenedFrom('notification')).toBeUndefined();
-    expect(readOpenedFrom('APPLICATION')).toBeUndefined();
+  it('carries no entry-point tag: the server code decides what a 404 says', () => {
+    expect(Object.keys(talentProfileHref('tp-2').params)).toEqual(['id']);
   });
 });

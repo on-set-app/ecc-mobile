@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { Button, NativeHeader, Stack, Text } from '@/src/design/components';
+import { Button, NativeHeader } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -18,9 +18,6 @@ import {
   type ProfileLoadError,
 } from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { readOpenedFrom } from '@/src/lib/talent-profile-route';
-import { safeBack } from '@/src/lib/safe-back';
-import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
   buildTalentProfileUrl,
   IS_PUBLIC_PROFILE_WEB_LIVE,
@@ -28,6 +25,7 @@ import {
 } from '@/src/lib/share-profile';
 import { InviteToApplySheet } from '@/src/screens/InviteToApplySheet';
 import { ReportSheet } from '@/src/screens/ReportSheet';
+import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
 import type { TalentPublicProfile } from '@/src/shared/dto/credits';
 import { Roles } from '@/src/shared/enums';
@@ -48,11 +46,7 @@ type Load =
   | { status: 'ready'; data: TalentPublicProfile };
 
 function TalentPublicProfileScreen() {
-  // `from`: PROFILE_OPENED_FROM when the entry proves the profile exists
-  // (an application), so a 404 reads as unavailable rather than missing.
-  const params = useLocalSearchParams<{ id: string; from?: string | string[] }>();
-  const id = params.id;
-  const from = readOpenedFrom(params.from);
+  const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -78,18 +72,18 @@ function TalentPublicProfileScreen() {
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
-        // The kind drives the next step (verify, Back); the copy for an
+        // The kind drives the copy and next step (verify, publish, Back); the copy for an
         // unclassified failure comes from the shared apiErrorCopy mapping.
         setLoad({
           status: 'error',
-          kind: err instanceof ApiError ? profileLoadErrorKind(err, from) : 'generic',
+          kind: err instanceof ApiError ? profileLoadErrorKind(err) : 'generic',
           message: apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }),
           // No reply or a 5xx: offer Try again. A 4xx answer is final.
           retryable: isRetryableProfileLoad(err),
         });
       }
     }
-  }, [id, from, t]);
+  }, [id, t]);
 
   const onRetry = () => {
     setLoad({ status: 'loading' });
@@ -162,35 +156,12 @@ function TalentPublicProfileScreen() {
           {/* QA 2026-11-02: this was raw English server text with no way
               out. Say what happened in the producer's language, offer the
               next step when there is one, and always a Back. */}
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.kind === 'generic'
-                ? load.message
-                : t(`profile.errors.talentLoad.${load.kind}`)}
-            </Text>
-            {load.kind === 'notVerified' ? (
-              <Button
-                label={t('projects.verifyBanner.cta')}
-                variant="primary"
-                size="md"
-                onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
-              />
-            ) : null}
-            {load.retryable ? (
-              <Button
-                label={t('common.retry')}
-                variant="primary"
-                size="md"
-                onPress={onRetry}
-              />
-            ) : null}
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="md"
-              onPress={() => safeBack(router, '/(tabs)/explore')}
-            />
-          </Stack>
+          <ProfileLoadErrorState
+            kind={load.kind}
+            message={load.message}
+            retryable={load.retryable}
+            onRetry={onRetry}
+          />
         </View>
       </View>
     );

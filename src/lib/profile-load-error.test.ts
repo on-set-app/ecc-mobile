@@ -2,78 +2,98 @@ import {
   isRetryableProfileLoad,
   PROFILE_LOAD_ERROR_CODES,
   profileLoadErrorKind,
+  profileLoadErrorView,
 } from './profile-load-error';
-import { PROFILE_OPENED_FROM } from './talent-profile-route';
+import { CREATE_PROJECT_ROUTE } from './producer-onboarding-flow';
+import { VERIFY_PRODUCER_ROUTE } from './verification-routes';
 
-describe('profileLoadErrorKind', () => {
-  it('reads an unverified producer refusal', () => {
-    expect(profileLoadErrorKind({ status: 403, code: 'PRODUCER_NOT_VERIFIED' })).toBe(
+const codes = PROFILE_LOAD_ERROR_CODES;
+
+describe('PROFILE_LOAD_ERROR_CODES', () => {
+  it('mirrors the backend codes byte for byte', () => {
+    expect(codes).toEqual({
+      ProducerNotVerified: 'PRODUCER_NOT_VERIFIED',
+      ProducerNotApprovedForSearch: 'PRODUCER_NOT_APPROVED_FOR_SEARCH',
+      TalentProfileUnavailable: 'TALENT_PROFILE_UNAVAILABLE',
+    });
+  });
+});
+
+describe('profileLoadErrorKind (ecc-backend #33)', () => {
+  it('reads 403 PRODUCER_NOT_VERIFIED as verify', () => {
+    expect(profileLoadErrorKind({ status: 403, code: codes.ProducerNotVerified })).toBe(
       'notVerified',
     );
-    expect(profileLoadErrorKind({ status: 403 })).toBe('unavailable');
   });
 
-  // ecc-backend #33: the search lock also guards talent profiles and credits.
-  it('reads the search lock as verify-to-view, never missing', () => {
-    expect(PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch).toBe(
-      'PRODUCER_NOT_APPROVED_FOR_SEARCH',
+  it('reads 403 PRODUCER_NOT_APPROVED_FOR_SEARCH as the search lock, its own kind', () => {
+    expect(profileLoadErrorKind({ status: 403, code: codes.ProducerNotApprovedForSearch })).toBe(
+      'searchLocked',
     );
-    expect(
-      profileLoadErrorKind({ status: 403, code: PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch }),
-    ).toBe('notVerified');
-    expect(
-      profileLoadErrorKind(
-        { status: 403, code: PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch },
-        PROFILE_OPENED_FROM.SEARCH,
-      ),
-    ).toBe('notVerified');
-    expect(
-      profileLoadErrorKind({ status: 403, code: PROFILE_LOAD_ERROR_CODES.ProducerNotVerified }),
-    ).toBe('notVerified');
   });
 
-  it('reads a missing profile and falls back to generic', () => {
-    expect(profileLoadErrorKind({ status: 404 })).toBe('notFound');
-    expect(profileLoadErrorKind({ status: 500 })).toBe('generic');
-  });
-
-  // Owner's phone test (2026-12-17): a producer tapped View profile on an
-  // applicant and read "This profile doesn't exist or was removed." The
-  // application proves the talent exists; the server answers 404 to hide a
-  // profile that is not PUBLIC to this viewer, so say it is unavailable.
-  it('reads a 404 reached from an application as unavailable, not missing', () => {
-    expect(profileLoadErrorKind({ status: 404 }, PROFILE_OPENED_FROM.APPLICATION)).toBe(
+  // Owner's phone test 2026-12-17: an existing talent read "doesn't exist".
+  it('reads 404 TALENT_PROFILE_UNAVAILABLE as unavailable, never not found', () => {
+    expect(profileLoadErrorKind({ status: 404, code: codes.TalentProfileUnavailable })).toBe(
       'unavailable',
     );
-    expect(
-      profileLoadErrorKind({ status: 404, code: 'NOT_FOUND' }, PROFILE_OPENED_FROM.APPLICATION),
-    ).toBe('unavailable');
   });
 
-  // A stale Discover list: the talent may have become hidden after the
-  // search loaded, so a 404 from a search row is not proof they are gone.
-  it('reads a 404 reached from search as unavailable', () => {
-    expect(profileLoadErrorKind({ status: 404 }, PROFILE_OPENED_FROM.SEARCH)).toBe('unavailable');
-  });
-
-  it('keeps not found for an unknown entry point only', () => {
-    expect(profileLoadErrorKind({ status: 404 }, undefined)).toBe('notFound');
+  it('reads a plain 404 NOT_FOUND, or a 404 with no code, as not found', () => {
+    expect(profileLoadErrorKind({ status: 404, code: 'NOT_FOUND' })).toBe('notFound');
     expect(profileLoadErrorKind({ status: 404 })).toBe('notFound');
   });
 
-  it('reads a profile hidden by moderation as unavailable whatever the status', () => {
+  it('reads a moderation hide and any other 403 as unavailable', () => {
     expect(profileLoadErrorKind({ status: 404, code: 'CONTENT_HIDDEN_BY_MODERATION' })).toBe(
       'unavailable',
     );
-    expect(profileLoadErrorKind({ status: 410, code: 'CONTENT_HIDDEN_BY_MODERATION' })).toBe(
-      'unavailable',
-    );
+    expect(profileLoadErrorKind({ status: 403 })).toBe('unavailable');
+    expect(profileLoadErrorKind({ status: 403, code: 'SOMETHING_ELSE' })).toBe('unavailable');
   });
 
   it('never reads a server or auth failure as not found', () => {
+    expect(profileLoadErrorKind({ status: 500 })).toBe('generic');
     expect(profileLoadErrorKind({ status: 502 })).toBe('generic');
     expect(profileLoadErrorKind({ status: 401 })).toBe('generic');
-    expect(profileLoadErrorKind({ status: 500 }, PROFILE_OPENED_FROM.APPLICATION)).toBe('generic');
+  });
+});
+
+describe('profileLoadErrorView', () => {
+  it('sends an unverified producer to verify', () => {
+    expect(profileLoadErrorView('notVerified')).toEqual({
+      titleKey: null,
+      messageKey: 'profile.errors.talentLoad.notVerified',
+      cta: { labelKey: 'projects.verifyBanner.cta', route: VERIFY_PRODUCER_ROUTE },
+    });
+  });
+
+  it('answers the search lock with Discover copy and Create a project, not verify', () => {
+    const view = profileLoadErrorView('searchLocked');
+    expect(view).toEqual({
+      titleKey: 'discover.locked.title',
+      messageKey: 'discover.locked.body',
+      cta: { labelKey: 'discover.locked.cta', route: CREATE_PROJECT_ROUTE },
+    });
+    expect(view.cta?.route).toBe('/projects/new');
+    expect(view.cta?.route).not.toBe(VERIFY_PRODUCER_ROUTE);
+  });
+
+  it('gives unavailable and not found their own lines and no action', () => {
+    expect(profileLoadErrorView('unavailable')).toEqual({
+      titleKey: null,
+      messageKey: 'profile.errors.talentLoad.unavailable',
+      cta: null,
+    });
+    expect(profileLoadErrorView('notFound')).toEqual({
+      titleKey: null,
+      messageKey: 'profile.errors.talentLoad.notFound',
+      cta: null,
+    });
+  });
+
+  it('leaves the generic line to apiErrorCopy', () => {
+    expect(profileLoadErrorView('generic')).toEqual({ titleKey: null, messageKey: null, cta: null });
   });
 });
 

@@ -1,5 +1,6 @@
+import { CREATE_PROJECT_ROUTE } from './producer-onboarding-flow';
 import { CONTENT_HIDDEN_BY_MODERATION_CODE } from './profile-visibility';
-import type { ProfileOpenedFrom } from './talent-profile-route';
+import { VERIFY_PRODUCER_ROUTE } from './verification-routes';
 
 // =============================================================================
 // Why a talent profile would not open, in words a producer can act on.
@@ -8,57 +9,98 @@ import type { ProfileOpenedFrom } from './talent-profile-route';
 // server's English text and no Back. Kept free of api.ts so it is testable.
 //
 // Owner's phone test 2026-12-17: "This profile doesn't exist or was removed."
-// for a talent who exists. Cause, confirmed by the backend (ecc-backend #33):
-// GET /v1/public/talents/:id answered 404 to every non-owner when the talent
-// was not PUBLIC, including the producer they had applied to. #33 lets that
-// producer through (APPLICATIONS_ONLY with a live application; HIDDEN or
-// APPLICATIONS_ONLY after an ACCEPTED booking). The server still answers 404
-// on purpose for a blocked producer, a HIDDEN talent with no accepted
-// booking, a withdrawn-only application, a moderation hide or soft delete, a
-// minor without guardian consent, and a User id in place of the profile id.
-// So a 404 from an entry that proves the talent existed (an application, a
-// search row) reads "not available to you", never "doesn't exist".
-//
-// The two producer gates are 403s with a code, and both read "verify to
-// view": PRODUCER_NOT_VERIFIED and PRODUCER_NOT_APPROVED_FOR_SEARCH.
+// for a talent who exists. Cause, confirmed and fixed in ecc-backend #33:
+// the talent profile reads (GET /v1/talents/:id, /v1/public/talents/:id and
+// /credits) answered a plain 404 to every non-owner when the talent was not
+// PUBLIC, the producer they applied to included. What the server sends now:
+//   200                              — a producer with a non-withdrawn
+//                                      application from the talent (any
+//                                      visibility) or an ACCEPTED booking.
+//   404 TALENT_PROFILE_UNAVAILABLE   — the profile exists but not for this
+//                                      reader: blocked, moderation hide, minor
+//                                      without guardian consent, only a
+//                                      withdrawn application, or visibility
+//                                      (Discover after the talent hid). A
+//                                      block is deliberately indistinguishable.
+//   404 NOT_FOUND (plain)            — the id is missing or soft-deleted.
+//   403 PRODUCER_NOT_VERIFIED        — verify your account.
+//   403 PRODUCER_NOT_APPROVED_FOR_SEARCH — verified, but the first project is
+//                                      not approved yet: the Discover lock.
 // =============================================================================
 
-export type ProfileLoadError = 'notVerified' | 'unavailable' | 'notFound' | 'generic';
+export type ProfileLoadError =
+  | 'notVerified'
+  | 'searchLocked'
+  | 'unavailable'
+  | 'notFound'
+  | 'generic';
 
 /** Server codes this module branches on (mirrored from the backend's ErrorCodes). */
 export const PROFILE_LOAD_ERROR_CODES = {
   ProducerNotVerified: 'PRODUCER_NOT_VERIFIED',
-  /** The search lock: also guards talent profiles and credits (403). */
+  /** The Discover lock (first project not approved); also guards profiles. */
   ProducerNotApprovedForSearch: 'PRODUCER_NOT_APPROVED_FOR_SEARCH',
+  /** 404: exists, but not for this reader (block included, on purpose). */
+  TalentProfileUnavailable: 'TALENT_PROFILE_UNAVAILABLE',
 } as const;
 
-/** Producer gates whose answer is "verify your account", never "missing". */
-const VERIFY_TO_VIEW_CODES: ReadonlySet<string> = new Set([
-  PROFILE_LOAD_ERROR_CODES.ProducerNotVerified,
-  PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch,
-]);
-
 /** Codes that mean "exists, but not for you", whatever the status. */
-const UNAVAILABLE_CODES: ReadonlySet<string> = new Set([CONTENT_HIDDEN_BY_MODERATION_CODE]);
+const UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
+  PROFILE_LOAD_ERROR_CODES.TalentProfileUnavailable,
+  CONTENT_HIDDEN_BY_MODERATION_CODE,
+]);
 
 const STATUS_FORBIDDEN = 403;
 const STATUS_NOT_FOUND = 404;
 
-export function profileLoadErrorKind(
-  err: { readonly status?: number; readonly code?: string },
-  from?: ProfileOpenedFrom,
-): ProfileLoadError {
-  // A producer who is not verified (or not yet approved for search) is
-  // refused talent profiles: send them to verify. Other refusals must not.
-  if (err.code !== undefined && VERIFY_TO_VIEW_CODES.has(err.code)) return 'notVerified';
+export function profileLoadErrorKind(err: {
+  readonly status?: number;
+  readonly code?: string;
+}): ProfileLoadError {
+  if (err.code === PROFILE_LOAD_ERROR_CODES.ProducerNotVerified) return 'notVerified';
+  if (err.code === PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch) return 'searchLocked';
   if (err.code !== undefined && UNAVAILABLE_CODES.has(err.code)) return 'unavailable';
+  // Any other refusal must not send the producer to verify or publish.
   if (err.status === STATUS_FORBIDDEN) return 'unavailable';
-  if (err.status === STATUS_NOT_FOUND) {
-    // Known entry points prove the talent existed; only an unknown one (a
-    // notice, a stale link) may say the profile is gone.
-    return from === undefined ? 'notFound' : 'unavailable';
-  }
+  // A plain 404 now really means the id is missing or soft-deleted.
+  if (err.status === STATUS_NOT_FOUND) return 'notFound';
   return 'generic';
+}
+
+/** What the error state shows: copy keys and the one next step, if any. */
+export interface ProfileLoadErrorView {
+  /** Heading above the message, when the state has one. */
+  titleKey: string | null;
+  /** The message; null for `generic`, whose line comes from apiErrorCopy. */
+  messageKey: string | null;
+  cta: { labelKey: string; route: string } | null;
+}
+
+/**
+ * Copy and action per kind. `searchLocked` reuses Discover's lock copy and
+ * its "Create a project" action, the same answer to the same code.
+ */
+export function profileLoadErrorView(kind: ProfileLoadError): ProfileLoadErrorView {
+  switch (kind) {
+    case 'notVerified':
+      return {
+        titleKey: null,
+        messageKey: 'profile.errors.talentLoad.notVerified',
+        cta: { labelKey: 'projects.verifyBanner.cta', route: VERIFY_PRODUCER_ROUTE },
+      };
+    case 'searchLocked':
+      return {
+        titleKey: 'discover.locked.title',
+        messageKey: 'discover.locked.body',
+        cta: { labelKey: 'discover.locked.cta', route: CREATE_PROJECT_ROUTE },
+      };
+    case 'unavailable':
+      return { titleKey: null, messageKey: 'profile.errors.talentLoad.unavailable', cta: null };
+    case 'notFound':
+      return { titleKey: null, messageKey: 'profile.errors.talentLoad.notFound', cta: null };
+    case 'generic':
+      return { titleKey: null, messageKey: null, cta: null };
+  }
 }
 
 const STATUS_REQUEST_TIMEOUT = 408;

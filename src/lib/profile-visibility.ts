@@ -8,12 +8,12 @@ import type { LocationPrecision, ProfileVisibility } from '../shared/enums';
 //   PUBLIC            — in producer search; the profile opens for producers
 //                       and share links.
 //   APPLICATIONS_ONLY — out of search; producers see the talent only through
-//                       an application to their role. The profile opens for
-//                       a producer with a live application from the talent,
-//                       or after an ACCEPTED booking (ecc-backend #33).
+//                       an application to their role.
 //   HIDDEN            — out of search, and applying to new roles is refused.
-//                       Applications already sent stay with the producers;
-//                       the profile opens only after an ACCEPTED booking.
+//                       Applications already sent stay with the producers.
+// Either way (ecc-backend #33) the profile opens for a producer holding a
+// non-withdrawn application from the talent or an ACCEPTED booking; anyone
+// else gets 404 TALENT_PROFILE_UNAVAILABLE (profile-load-error.ts).
 // =============================================================================
 
 /** The order the choices are listed in, most open first. */
@@ -57,7 +57,8 @@ export function visibilityNeedsConfirm(
 /**
  * A share link only helps when the profile opens for whoever taps it: the
  * public web page must be live and the profile PUBLIC (any other value
- * answers 404 to anyone without an application or booking with the talent).
+ * answers 404 TALENT_PROFILE_UNAVAILABLE to anyone without an application
+ * or booking with the talent).
  */
 export function canShareProfileLink(
   visibility: ProfileVisibility | null,

@@ -1,19 +1,22 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { Button, ListGroup, NativeHeader, Stack, Text } from '@/src/design/components';
+import { ListGroup, NativeHeader, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listTalentCredits } from '@/src/lib/profile-client';
-import { isRetryableProfileLoad, profileLoadErrorKind } from '@/src/lib/profile-load-error';
-import { safeBack } from '@/src/lib/safe-back';
-import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
+import {
+  isRetryableProfileLoad,
+  profileLoadErrorKind,
+  type ProfileLoadError,
+} from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { CreditRow } from '@/src/screens/CreditsPanel';
+import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
 import type { CreditView } from '@/src/shared/dto/credits';
 
 // =============================================================================
@@ -26,7 +29,7 @@ import type { CreditView } from '@/src/shared/dto/credits';
 
 type Load =
   | { status: 'loading' }
-  | { status: 'error'; message: string; notVerified: boolean; retryable: boolean }
+  | { status: 'error'; kind: ProfileLoadError; message: string; retryable: boolean }
   | { status: 'ready'; items: CreditView[]; nextCursor: string | null };
 
 const PAGE_SIZE = 20;
@@ -36,7 +39,6 @@ function TalentCreditsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
-  const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -54,14 +56,14 @@ function TalentCreditsScreen() {
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
-        // The producer gates (not verified, search lock) read "verify to
-        // view" with the way there, as on the profile itself.
-        const notVerified =
-          err instanceof ApiError && profileLoadErrorKind(err) === 'notVerified';
-        const message = notVerified
-          ? t('profile.errors.talentLoad.notVerified')
-          : apiErrorCopy(err, t, { fallbackKey: 'profile.errors.loadCredits' });
-        setLoad({ status: 'error', message, notVerified, retryable: isRetryableProfileLoad(err) });
+        // /credits answers with the same codes as the profile (ecc-backend
+        // #33), so it reads the same: verify, publish, unavailable, missing.
+        setLoad({
+          status: 'error',
+          kind: err instanceof ApiError ? profileLoadErrorKind(err) : 'generic',
+          message: apiErrorCopy(err, t, { fallbackKey: 'profile.errors.loadCredits' }),
+          retryable: isRetryableProfileLoad(err),
+        });
       }
     }
   }, [id, t]);
@@ -123,28 +125,12 @@ function TalentCreditsScreen() {
         </View>
       ) : load.status === 'error' ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            {load.notVerified ? (
-              <Button
-                label={t('projects.verifyBanner.cta')}
-                variant="primary"
-                size="md"
-                onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
-              />
-            ) : null}
-            {load.retryable ? (
-              <Button label={t('common.retry')} variant="primary" size="md" onPress={onRetry} />
-            ) : null}
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="md"
-              onPress={() => safeBack(router, '/(tabs)/explore')}
-            />
-          </Stack>
+          <ProfileLoadErrorState
+            kind={load.kind}
+            message={load.message}
+            retryable={load.retryable}
+            onRetry={onRetry}
+          />
         </View>
       ) : (
         <ScrollView

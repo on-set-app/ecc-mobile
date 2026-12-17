@@ -66,7 +66,7 @@ async function loadSource(applicationId: string): Promise<CompareSource | null> 
   // Both are enhancements: without them the column shows "—".
   const [profile, tapeRequests] = await Promise.all([
     getTalentPublicProfile(app.talentId).catch((err: unknown) => {
-      // Dev only: a 404 here is the hidden-profile case (profile-load-error).
+      // Dev only: TALENT_PROFILE_UNAVAILABLE or NOT_FOUND (profile-load-error).
       if (__DEV__) {
         const { status, code } = (err ?? {}) as { status?: number; code?: string };
         console.warn('[compare] public profile read failed:', status, code);
