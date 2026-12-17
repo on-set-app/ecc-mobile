@@ -8,19 +8,35 @@ import type { ProfileOpenedFrom } from './talent-profile-route';
 // server's English text and no Back. Kept free of api.ts so it is testable.
 //
 // Owner's phone test 2026-12-17: "This profile doesn't exist or was removed."
-// for a talent who exists. Likely cause (backend unconfirmed):
-// GET /v1/public/talents/:id answers 404 to every non-owner when the talent is
-// not PUBLIC (profile-visibility.ts), so a producer opening an
-// APPLICATIONS_ONLY or HIDDEN applicant gets a 404. An application, or a
-// search row the producer just saw, proves the talent existed, so from there
-// a 404 reads "not available to you", never "doesn't exist". This is a
-// stopgap for the copy: the profile still doesn't open until the backend
-// lets the producer through.
+// for a talent who exists. Cause, confirmed by the backend (ecc-backend #33):
+// GET /v1/public/talents/:id answered 404 to every non-owner when the talent
+// was not PUBLIC, including the producer they had applied to. #33 lets that
+// producer through (APPLICATIONS_ONLY with a live application; HIDDEN or
+// APPLICATIONS_ONLY after an ACCEPTED booking). The server still answers 404
+// on purpose for a blocked producer, a HIDDEN talent with no accepted
+// booking, a withdrawn-only application, a moderation hide or soft delete, a
+// minor without guardian consent, and a User id in place of the profile id.
+// So a 404 from an entry that proves the talent existed (an application, a
+// search row) reads "not available to you", never "doesn't exist".
+//
+// The two producer gates are 403s with a code, and both read "verify to
+// view": PRODUCER_NOT_VERIFIED and PRODUCER_NOT_APPROVED_FOR_SEARCH.
 // =============================================================================
 
 export type ProfileLoadError = 'notVerified' | 'unavailable' | 'notFound' | 'generic';
 
-const PRODUCER_NOT_VERIFIED = 'PRODUCER_NOT_VERIFIED';
+/** Server codes this module branches on (mirrored from the backend's ErrorCodes). */
+export const PROFILE_LOAD_ERROR_CODES = {
+  ProducerNotVerified: 'PRODUCER_NOT_VERIFIED',
+  /** The search lock: also guards talent profiles and credits (403). */
+  ProducerNotApprovedForSearch: 'PRODUCER_NOT_APPROVED_FOR_SEARCH',
+} as const;
+
+/** Producer gates whose answer is "verify your account", never "missing". */
+const VERIFY_TO_VIEW_CODES: ReadonlySet<string> = new Set([
+  PROFILE_LOAD_ERROR_CODES.ProducerNotVerified,
+  PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch,
+]);
 
 /** Codes that mean "exists, but not for you", whatever the status. */
 const UNAVAILABLE_CODES: ReadonlySet<string> = new Set([CONTENT_HIDDEN_BY_MODERATION_CODE]);
@@ -32,9 +48,9 @@ export function profileLoadErrorKind(
   err: { readonly status?: number; readonly code?: string },
   from?: ProfileOpenedFrom,
 ): ProfileLoadError {
-  // A producer who is not verified yet is refused talent profiles; other
-  // refusals (a block, the search lock) must not send them to verify.
-  if (err.code === PRODUCER_NOT_VERIFIED) return 'notVerified';
+  // A producer who is not verified (or not yet approved for search) is
+  // refused talent profiles: send them to verify. Other refusals must not.
+  if (err.code !== undefined && VERIFY_TO_VIEW_CODES.has(err.code)) return 'notVerified';
   if (err.code !== undefined && UNAVAILABLE_CODES.has(err.code)) return 'unavailable';
   if (err.status === STATUS_FORBIDDEN) return 'unavailable';
   if (err.status === STATUS_NOT_FOUND) {

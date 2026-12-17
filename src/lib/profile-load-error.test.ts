@@ -1,4 +1,8 @@
-import { isRetryableProfileLoad, profileLoadErrorKind } from './profile-load-error';
+import {
+  isRetryableProfileLoad,
+  PROFILE_LOAD_ERROR_CODES,
+  profileLoadErrorKind,
+} from './profile-load-error';
 import { PROFILE_OPENED_FROM } from './talent-profile-route';
 
 describe('profileLoadErrorKind', () => {
@@ -7,6 +11,25 @@ describe('profileLoadErrorKind', () => {
       'notVerified',
     );
     expect(profileLoadErrorKind({ status: 403 })).toBe('unavailable');
+  });
+
+  // ecc-backend #33: the search lock also guards talent profiles and credits.
+  it('reads the search lock as verify-to-view, never missing', () => {
+    expect(PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch).toBe(
+      'PRODUCER_NOT_APPROVED_FOR_SEARCH',
+    );
+    expect(
+      profileLoadErrorKind({ status: 403, code: PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch }),
+    ).toBe('notVerified');
+    expect(
+      profileLoadErrorKind(
+        { status: 403, code: PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch },
+        PROFILE_OPENED_FROM.SEARCH,
+      ),
+    ).toBe('notVerified');
+    expect(
+      profileLoadErrorKind({ status: 403, code: PROFILE_LOAD_ERROR_CODES.ProducerNotVerified }),
+    ).toBe('notVerified');
   });
 
   it('reads a missing profile and falls back to generic', () => {
