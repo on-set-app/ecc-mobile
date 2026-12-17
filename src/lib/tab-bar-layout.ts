@@ -1,4 +1,4 @@
-import { MIN_TOUCH_TARGET, radius, space } from '../design/tokens';
+import { radius, size, space } from '../design/tokens';
 
 // =============================================================================
 // Tab bar layout — the decisions behind the tab bar's shape, its background
@@ -44,13 +44,46 @@ export function tabBarBackgroundKind(input: {
   return input.glassAvailable ? TabBarBackgroundKinds.Glass : TabBarBackgroundKinds.Blur;
 }
 
-/**
- * A hairline outline around the capsule. Glass draws its own edge highlight,
- * and a hairline on top of it reads as a seam; blur and solid need the
- * outline to separate the capsule from content of the same tone beneath it.
- */
-export function tabBarHasOutline(kind: TabBarBackgroundKind): boolean {
-  return kind !== TabBarBackgroundKinds.Glass;
+export const TabBarOutlines = {
+  /** Glass draws its own edge highlight; a line on top reads as a seam. */
+  None: 'none',
+  /** Blur: the decorative `border` hairline. */
+  Hairline: 'hairline',
+  /**
+   * Solid: `borderControl` (3:1 on every ground, contrast-checked). A solid
+   * `surface` capsule over white cards would otherwise vanish into them.
+   */
+  Control: 'control',
+} as const;
+
+export type TabBarOutline = (typeof TabBarOutlines)[keyof typeof TabBarOutlines];
+
+export interface TabBarChrome {
+  readonly outline: TabBarOutline;
+  /** A soft `shadow.md` lift (floating chrome), for the solid capsule only. */
+  readonly shadow: boolean;
+  /**
+   * Clip the bar itself to the capsule. Never for glass: GlassView carries its
+   * own capsule shape and clipping cuts its edge highlight. Only on Android,
+   * where elevation survives clipping and an unclipped press ripple would
+   * spill past the rounded ends. On iOS a clipped bar would mask its shadow,
+   * so the blur and solid fills clip themselves (TabBarBackground).
+   */
+  readonly clipBar: boolean;
+}
+
+export function tabBarChrome(input: {
+  platform: string;
+  kind: TabBarBackgroundKind;
+}): TabBarChrome {
+  switch (input.kind) {
+    case TabBarBackgroundKinds.Glass:
+      return { outline: TabBarOutlines.None, shadow: false, clipBar: false };
+    case TabBarBackgroundKinds.Blur:
+      return { outline: TabBarOutlines.Hairline, shadow: false, clipBar: input.platform !== 'ios' };
+    default:
+      return { outline: TabBarOutlines.Control, shadow: true, clipBar: input.platform !== 'ios' };
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -61,17 +94,31 @@ export function tabBarHasOutline(kind: TabBarBackgroundKind): boolean {
 export const FLOATING_TAB_BAR_HEIGHT = 60;
 /** Top and bottom padding inside the capsule; items stay 52 pt tall. */
 const BAR_PADDING_VERTICAL = space[1];
-/** Keeps the end items clear of the capsule's rounded ends. */
-const BAR_PADDING_HORIZONTAL = space[2];
-/** Distance from each side of the screen: the screen gutter. */
-const SIDE_GUTTER = space[4];
+/**
+ * Keeps the end items off the capsule's rounded ends. Small on purpose: at
+ * 360 pt every width point goes to the labels (see tabItemSize).
+ */
+const BAR_PADDING_HORIZONTAL = space[1];
+/** Distance from each side of the screen. */
+const SIDE_GUTTER = space[3];
 /** Lift above the bottom edge on devices with no home indicator. */
 const MIN_BOTTOM_GAP = space[3];
 /**
- * Widest the capsule grows (iPad, landscape). Five 96 pt items: past this the
- * tabs drift too far apart to read as one control.
+ * Widest the capsule grows (iPad, landscape): about 94 pt per tab for five
+ * tabs. Past this the tabs drift too far apart to read as one control.
  */
 export const FLOATING_TAB_BAR_MAX_WIDTH = 480;
+/**
+ * The navigator's own padding on every side of a tab item (BottomTabItem
+ * `tabVerticalUiKit`, react-navigation bottom-tabs as vendored by expo-router).
+ */
+export const LIBRARY_TAB_ITEM_PADDING = 5;
+/** Widest outline the capsule draws (a device hairline is at most 1 pt). */
+const MAX_OUTLINE_WIDTH = size.hairline;
+
+/** The web bar: docked full width in the layout flow, as before. */
+export const DOCKED_TAB_BAR_HEIGHT = 60;
+export const DOCKED_TAB_BAR_PADDING_VERTICAL = space[1];
 
 export interface FloatingTabBarFrame {
   readonly height: number;
@@ -88,11 +135,6 @@ function finiteOrZero(value: number): number {
   return Number.isFinite(value) ? Math.max(0, value) : 0;
 }
 
-/** Where the capsule's bottom edge sits: on the safe-area line, or a gap up. */
-export function floatingTabBarBottom(safeAreaBottom: number): number {
-  return Math.max(finiteOrZero(safeAreaBottom), MIN_BOTTOM_GAP);
-}
-
 export function floatingTabBarFrame(input: {
   windowWidth: number;
   safeAreaBottom: number;
@@ -107,7 +149,8 @@ export function floatingTabBarFrame(input: {
   const centredInset = (finiteOrZero(input.windowWidth) - FLOATING_TAB_BAR_MAX_WIDTH) / 2;
   return {
     height: FLOATING_TAB_BAR_HEIGHT,
-    bottom: floatingTabBarBottom(input.safeAreaBottom),
+    // On the safe-area line above a home indicator, or a gap up without one.
+    bottom: Math.max(finiteOrZero(input.safeAreaBottom), MIN_BOTTOM_GAP),
     sideInset: Math.max(gutterInset, centredInset),
     // A capsule: the pill token, capped at half the height so the ends are
     // true semicircles rather than a clamped 999.
@@ -117,24 +160,37 @@ export function floatingTabBarFrame(input: {
   };
 }
 
-/** Height of one tab item inside the capsule (the hit area). */
-export function floatingTabItemHeight(frame: FloatingTabBarFrame): number {
-  return frame.height - 2 * frame.paddingVertical;
+export interface TabItemSize {
+  /** One item's box: the hit area. */
+  readonly width: number;
+  readonly height: number;
+  /** Room for the label inside the item, after the navigator's padding. */
+  readonly labelWidth: number;
 }
 
-/** True when every item keeps the minimum touch target in both axes. */
-export function tabItemsMeetTouchTarget(input: {
+/**
+ * The navigator lays the visible items out with flex: 1 across the capsule's
+ * content box (inside the outline and padding), then pads each item by
+ * LIBRARY_TAB_ITEM_PADDING. Outline is taken at its widest (1 pt).
+ */
+export function tabItemSize(input: {
   frame: FloatingTabBarFrame;
   windowWidth: number;
   visibleTabs: number;
-}): boolean {
-  if (input.visibleTabs <= 0) return true;
-  const inner =
-    finiteOrZero(input.windowWidth) - 2 * input.frame.sideInset - 2 * input.frame.paddingHorizontal;
-  const itemWidth = inner / input.visibleTabs;
-  return (
-    itemWidth >= MIN_TOUCH_TARGET && floatingTabItemHeight(input.frame) >= MIN_TOUCH_TARGET
-  );
+}): TabItemSize {
+  const { frame } = input;
+  const tabs = Math.max(1, Math.floor(input.visibleTabs));
+  const content =
+    finiteOrZero(input.windowWidth) -
+    2 * frame.sideInset -
+    2 * MAX_OUTLINE_WIDTH -
+    2 * frame.paddingHorizontal;
+  const width = Math.max(0, content) / tabs;
+  return {
+    width,
+    height: frame.height - 2 * MAX_OUTLINE_WIDTH - 2 * frame.paddingVertical,
+    labelWidth: Math.max(0, width - 2 * LIBRARY_TAB_ITEM_PADDING),
+  };
 }
 
 export interface TabBarInset {
@@ -142,8 +198,8 @@ export interface TabBarInset {
    * Height of the screen's bottom edge that the bar covers, from the window
    * bottom to the capsule's top edge (the gap beneath the capsule included,
    * since content showing through it would sit under the home indicator).
-   * Add it to the
-   * bottom padding of scroll content, or pad a non-scrolling screen by it.
+   * Add it to the bottom padding of scroll content, or pad a non-scrolling
+   * screen by it.
    */
   readonly overlap: number;
   /**
@@ -158,16 +214,54 @@ export const NO_TAB_BAR_INSET: TabBarInset = { overlap: 0, scrollIndicatorBottom
 
 export function tabBarInset(input: {
   platform: string;
-  /** Measured capsule height; undefined outside the tab navigator. */
+  /** The navigator's measured bar height; undefined outside the tab navigator. */
   tabBarHeight: number | undefined;
+  frame: FloatingTabBarFrame;
   safeAreaBottom: number;
 }): TabBarInset {
-  const height = input.tabBarHeight;
+  const measured = input.tabBarHeight;
   if (!tabBarFloats(input.platform)) return NO_TAB_BAR_INSET;
-  if (height === undefined || !Number.isFinite(height) || height <= 0) return NO_TAB_BAR_INSET;
-  const overlap = height + floatingTabBarBottom(input.safeAreaBottom);
+  if (measured === undefined || !Number.isFinite(measured) || measured <= 0) {
+    return NO_TAB_BAR_INSET;
+  }
+  const overlap = input.frame.bottom + input.frame.height;
   return {
     overlap,
     scrollIndicatorBottom: Math.max(0, overlap - finiteOrZero(input.safeAreaBottom)),
   };
 }
+
+// -----------------------------------------------------------------------------
+// Bar labels (locale keys). Short keys where the screen title is too long for
+// a bar item; the long title stays the item's accessibility label.
+// -----------------------------------------------------------------------------
+
+export const TabBarLabelKeys = {
+  hub: 'tabs.today',
+  explore: 'tabs.roles',
+  applications: 'tabs.applications',
+  messages: 'tabs.messagesTab',
+  meTalent: 'tabs.profileTab',
+  projects: 'tabs.projects',
+  discover: 'tabs.talent',
+  bookings: 'tabs.bookingsTab',
+  meProducer: 'tabs.account',
+} as const;
+
+/** The labels each role's bar shows, in bar order. */
+export const TabBarLabelsByRole = {
+  talent: [
+    TabBarLabelKeys.hub,
+    TabBarLabelKeys.explore,
+    TabBarLabelKeys.applications,
+    TabBarLabelKeys.messages,
+    TabBarLabelKeys.meTalent,
+  ],
+  producer: [
+    TabBarLabelKeys.projects,
+    TabBarLabelKeys.discover,
+    TabBarLabelKeys.bookings,
+    TabBarLabelKeys.messages,
+    TabBarLabelKeys.meProducer,
+  ],
+} as const;

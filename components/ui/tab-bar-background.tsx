@@ -16,8 +16,9 @@ import {
 //   older iOS      system chrome material blur (expo-blur)
 //   Reduce Transparency, Android, web: the opaque `surface`
 // The choice is src/lib/tab-bar-layout.ts (tested); this only draws it, in
-// the capsule's own shape (the bar also clips, but glass draws its edge
-// highlight from its own corner radius).
+// the capsule's own shape. Glass is never clipped (it draws its edge
+// highlight from its own corner radius); blur clips itself, so the bar need
+// not clip on iOS, where clipping would also mask the solid capsule's shadow.
 // =============================================================================
 
 const BLUR_INTENSITY = 100;
@@ -73,7 +74,7 @@ export function TabBarBackground({
   if (kind === TabBarBackgroundKinds.Blur) {
     return (
       <BlurView
-        style={[StyleSheet.absoluteFill, shape]}
+        style={[StyleSheet.absoluteFill, shape, { overflow: 'hidden' }]}
         tint={theme.scheme === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
         intensity={BLUR_INTENSITY}
       />

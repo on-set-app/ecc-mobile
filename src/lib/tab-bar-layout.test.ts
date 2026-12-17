@@ -1,18 +1,21 @@
+import ar from '../i18n/locales/ar.json';
+import en from '../i18n/locales/en.json';
+import { MIN_TOUCH_TARGET, space } from '../design/tokens';
 import {
   FLOATING_TAB_BAR_HEIGHT,
   FLOATING_TAB_BAR_MAX_WIDTH,
-  floatingTabBarBottom,
   floatingTabBarFrame,
-  floatingTabItemHeight,
+  LIBRARY_TAB_ITEM_PADDING,
   NO_TAB_BAR_INSET,
   tabBarBackgroundKind,
   TabBarBackgroundKinds,
+  tabBarChrome,
   tabBarFloats,
-  tabBarHasOutline,
   tabBarInset,
-  tabItemsMeetTouchTarget,
+  TabBarLabelsByRole,
+  TabBarOutlines,
+  tabItemSize,
 } from './tab-bar-layout';
-import { MIN_TOUCH_TARGET, space } from '../design/tokens';
 
 const PHONE = { windowWidth: 393, safeAreaBottom: 34, safeAreaLeft: 0, safeAreaRight: 0 };
 
@@ -50,11 +53,36 @@ describe('tabBarBackgroundKind', () => {
   });
 });
 
-describe('tabBarHasOutline', () => {
-  it('drops the outline on glass only', () => {
-    expect(tabBarHasOutline(TabBarBackgroundKinds.Glass)).toBe(false);
-    expect(tabBarHasOutline(TabBarBackgroundKinds.Blur)).toBe(true);
-    expect(tabBarHasOutline(TabBarBackgroundKinds.Solid)).toBe(true);
+describe('tabBarChrome', () => {
+  it('leaves glass alone: no outline, no shadow, never clipped', () => {
+    for (const platform of ['ios', 'android']) {
+      expect(tabBarChrome({ platform, kind: TabBarBackgroundKinds.Glass })).toEqual({
+        outline: TabBarOutlines.None,
+        shadow: false,
+        clipBar: false,
+      });
+    }
+  });
+
+  it('gives blur a hairline and lets the blur clip itself on iOS', () => {
+    expect(tabBarChrome({ platform: 'ios', kind: TabBarBackgroundKinds.Blur })).toEqual({
+      outline: TabBarOutlines.Hairline,
+      shadow: false,
+      clipBar: false,
+    });
+  });
+
+  it('gives solid the control outline and a shadow; clips the bar on Android only', () => {
+    expect(tabBarChrome({ platform: 'ios', kind: TabBarBackgroundKinds.Solid })).toEqual({
+      outline: TabBarOutlines.Control,
+      shadow: true,
+      clipBar: false,
+    });
+    expect(tabBarChrome({ platform: 'android', kind: TabBarBackgroundKinds.Solid })).toEqual({
+      outline: TabBarOutlines.Control,
+      shadow: true,
+      clipBar: true,
+    });
   });
 });
 
@@ -66,31 +94,22 @@ describe('tabBarFloats', () => {
   });
 });
 
-describe('floatingTabBarBottom', () => {
-  it('sits on the safe-area line above a home indicator', () => {
-    expect(floatingTabBarBottom(34)).toBe(34);
-  });
-
-  it('keeps a gap on devices without one', () => {
-    expect(floatingTabBarBottom(0)).toBe(space[3]);
-  });
-
-  it('treats a bad inset as none', () => {
-    expect(floatingTabBarBottom(Number.NaN)).toBe(space[3]);
-    expect(floatingTabBarBottom(-10)).toBe(space[3]);
-  });
-});
-
 describe('floatingTabBarFrame', () => {
-  it('is a capsule inset by the gutter on a phone', () => {
+  it('is a capsule inset by the gutter on a phone, on the safe-area line', () => {
     expect(floatingTabBarFrame(PHONE)).toEqual({
       height: FLOATING_TAB_BAR_HEIGHT,
       bottom: 34,
-      sideInset: space[4],
+      sideInset: space[3],
       cornerRadius: FLOATING_TAB_BAR_HEIGHT / 2,
       paddingVertical: space[1],
-      paddingHorizontal: space[2],
+      paddingHorizontal: space[1],
     });
+  });
+
+  it('keeps a gap on devices without a home indicator, and treats a bad inset as none', () => {
+    expect(floatingTabBarFrame({ ...PHONE, safeAreaBottom: 0 }).bottom).toBe(12);
+    expect(floatingTabBarFrame({ ...PHONE, safeAreaBottom: Number.NaN }).bottom).toBe(12);
+    expect(floatingTabBarFrame({ ...PHONE, safeAreaBottom: -10 }).bottom).toBe(12);
   });
 
   it('adds the side safe area when the screen is too narrow to centre', () => {
@@ -100,7 +119,7 @@ describe('floatingTabBarFrame', () => {
       safeAreaLeft: 59,
       safeAreaRight: 59,
     });
-    expect(frame.sideInset).toBe(space[4] + 59);
+    expect(frame.sideInset).toBe(space[3] + 59);
     expect(frame.bottom).toBe(21);
   });
 
@@ -112,70 +131,144 @@ describe('floatingTabBarFrame', () => {
 
   it('uses the same inset on both sides, so RTL needs nothing of its own', () => {
     const frame = floatingTabBarFrame({ ...PHONE, safeAreaLeft: 0, safeAreaRight: 47 });
-    expect(frame.sideInset).toBe(space[4] + 47);
+    expect(frame.sideInset).toBe(space[3] + 47);
   });
 });
 
-describe('tabItemsMeetTouchTarget', () => {
-  it('keeps five tabs at or above the touch target on the smallest phone', () => {
-    const frame = floatingTabBarFrame({ ...PHONE, windowWidth: 320, safeAreaBottom: 0 });
-    expect(floatingTabItemHeight(frame)).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
-    expect(tabItemsMeetTouchTarget({ frame, windowWidth: 320, visibleTabs: 5 })).toBe(true);
+// Advance widths of each bar label at the caption size (12 pt), shaped with
+// HarfBuzz from the bundled fonts: IBM Plex Sans Medium (en) and IBM Plex Sans
+// Arabic Medium (ar), weight 500 as the bar uses. The `text` must equal the
+// locale string: a copy change fails here until the new label is re-measured.
+const MEASURED_LABELS: Record<'en' | 'ar', Record<string, { text: string; width: number }>> = {
+  en: {
+    'tabs.today': { text: 'Today', width: 32.7 },
+    'tabs.roles': { text: 'Roles', width: 30.4 },
+    'tabs.applications': { text: 'Apps', width: 28.1 },
+    'tabs.messagesTab': { text: 'Messages', width: 53.8 },
+    'tabs.profileTab': { text: 'Profile', width: 35.9 },
+    'tabs.projects': { text: 'Projects', width: 44.9 },
+    'tabs.talent': { text: 'Talent', width: 34.1 },
+    'tabs.bookingsTab': { text: 'Bookings', width: 50.5 },
+    'tabs.account': { text: 'Account', width: 45.0 },
+  },
+  ar: {
+    'tabs.today': { text: 'النهارده', width: 33.8 },
+    'tabs.roles': { text: 'الأدوار', width: 26.6 },
+    'tabs.applications': { text: 'طلباتي', width: 28.3 },
+    'tabs.messagesTab': { text: 'الرسائل', width: 34.2 },
+    'tabs.profileTab': { text: 'ملفي', width: 23.8 },
+    'tabs.projects': { text: 'مشاريعي', width: 41.5 },
+    'tabs.talent': { text: 'المواهب', width: 40.2 },
+    'tabs.bookingsTab': { text: 'الحجوزات', width: 44.2 },
+    'tabs.account': { text: 'الحساب', width: 37.8 },
+  },
+};
+const LOCALES = { en, ar } as const;
+const PHONE_WIDTHS = [360, 375, 390];
+
+function localeString(locale: 'en' | 'ar', key: string): unknown {
+  return key.split('.').reduce<unknown>(
+    (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+    LOCALES[locale],
+  );
+}
+
+describe('tabItemSize', () => {
+  it('uses the real per-item maths: content box over the tabs, less the library padding', () => {
+    const frame = floatingTabBarFrame({ ...PHONE, windowWidth: 360 });
+    const item = tabItemSize({ frame, windowWidth: 360, visibleTabs: 5 });
+    // 360 − 2×12 gutter − 2×1 outline − 2×4 padding = 326; ÷ 5 = 65.2.
+    expect(item.width).toBeCloseTo(65.2, 5);
+    expect(item.labelWidth).toBeCloseTo(65.2 - 2 * LIBRARY_TAB_ITEM_PADDING, 5);
+    expect(item.height).toBe(50);
   });
 
-  it('flags a bar too crowded for its tabs', () => {
-    const frame = floatingTabBarFrame(PHONE);
-    expect(tabItemsMeetTouchTarget({ frame, windowWidth: PHONE.windowWidth, visibleTabs: 8 })).toBe(
-      false,
+  it('keeps five tabs at or above the touch target from 320 pt up', () => {
+    for (const windowWidth of [320, ...PHONE_WIDTHS]) {
+      const frame = floatingTabBarFrame({ ...PHONE, windowWidth, safeAreaBottom: 0 });
+      const item = tabItemSize({ frame, windowWidth, visibleTabs: 5 });
+      expect(item.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+      expect(item.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+    }
+  });
+
+  describe.each(['en', 'ar'] as const)('%s labels', (locale) => {
+    it.each(Object.keys(TabBarLabelsByRole) as (keyof typeof TabBarLabelsByRole)[])(
+      'every %s bar label fits its item at full size on 360, 375 and 390 pt phones',
+      (role) => {
+        const keys = TabBarLabelsByRole[role];
+        for (const key of keys) {
+          const measured = MEASURED_LABELS[locale][key];
+          expect(measured).toBeDefined();
+          expect(localeString(locale, key)).toBe(measured.text);
+        }
+        for (const windowWidth of PHONE_WIDTHS) {
+          const frame = floatingTabBarFrame({ ...PHONE, windowWidth });
+          const { labelWidth } = tabItemSize({ frame, windowWidth, visibleTabs: keys.length });
+          for (const key of keys) {
+            const fits = MEASURED_LABELS[locale][key].width <= labelWidth;
+            expect({ key, windowWidth, fits }).toEqual({ key, windowWidth, fits: true });
+          }
+        }
+      },
     );
   });
 });
 
+function insetInput(platform: string, tabBarHeight: number | undefined, safeAreaBottom: number) {
+  return {
+    platform,
+    tabBarHeight,
+    safeAreaBottom,
+    frame: floatingTabBarFrame({ ...PHONE, safeAreaBottom }),
+  };
+}
+
 describe('tabBarInset', () => {
   it('covers the capsule and the lift beneath it; the indicator stops at the capsule', () => {
-    expect(tabBarInset({ platform: 'ios', tabBarHeight: 60, safeAreaBottom: 34 })).toEqual({
+    expect(tabBarInset(insetInput('ios', 60, 34))).toEqual({
       overlap: 94,
       scrollIndicatorBottom: 60,
     });
   });
 
   it('handles an iPhone without a home indicator', () => {
-    expect(tabBarInset({ platform: 'ios', tabBarHeight: 60, safeAreaBottom: 0 })).toEqual({
-      overlap: 60 + space[3],
-      scrollIndicatorBottom: 60 + space[3],
+    expect(tabBarInset(insetInput('ios', 60, 0))).toEqual({
+      overlap: 72,
+      scrollIndicatorBottom: 72,
     });
   });
 
   it('insets Android the same way, since the bar floats there too', () => {
-    expect(tabBarInset({ platform: 'android', tabBarHeight: 60, safeAreaBottom: 24 })).toEqual({
+    expect(tabBarInset(insetInput('android', 60, 24))).toEqual({
       overlap: 84,
       scrollIndicatorBottom: 60,
     });
   });
 
   it('changes nothing on web', () => {
-    expect(tabBarInset({ platform: 'web', tabBarHeight: 60, safeAreaBottom: 0 })).toBe(
+    expect(tabBarInset(insetInput('web', 60, 0))).toBe(
       NO_TAB_BAR_INSET,
     );
   });
 
   it('is zero outside the tab navigator (no measured height)', () => {
-    expect(tabBarInset({ platform: 'ios', tabBarHeight: undefined, safeAreaBottom: 34 })).toBe(
+    expect(tabBarInset(insetInput('ios', undefined, 34))).toBe(
       NO_TAB_BAR_INSET,
     );
   });
 
   it('ignores a non-positive or non-finite height', () => {
-    expect(tabBarInset({ platform: 'ios', tabBarHeight: 0, safeAreaBottom: 34 })).toBe(
+    expect(tabBarInset(insetInput('ios', 0, 34))).toBe(
       NO_TAB_BAR_INSET,
     );
-    expect(tabBarInset({ platform: 'ios', tabBarHeight: Number.NaN, safeAreaBottom: 34 })).toBe(
+    expect(tabBarInset(insetInput('ios', Number.NaN, 34))).toBe(
       NO_TAB_BAR_INSET,
     );
   });
 
   it('never stops the indicator inside the capsule', () => {
-    const inset = tabBarInset({ platform: 'ios', tabBarHeight: 60, safeAreaBottom: Number.NaN });
+    const inset = tabBarInset(insetInput('ios', 60, Number.NaN));
     expect(inset.scrollIndicatorBottom).toBeGreaterThanOrEqual(60);
   });
 });

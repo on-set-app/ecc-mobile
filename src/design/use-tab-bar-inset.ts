@@ -1,9 +1,9 @@
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { useContext, useMemo } from 'react';
-import { Platform } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tabBarInset } from '@/src/lib/tab-bar-layout';
+import { floatingTabBarFrame, tabBarInset } from '@/src/lib/tab-bar-layout';
 
 // =============================================================================
 // useTabBarInset — how much of a tab screen the tab bar covers.
@@ -37,14 +37,18 @@ export function useTabBarInset(): TabBarInsetProps {
   // The context, not `useBottomTabBarHeight`: that hook throws outside the
   // tab navigator, and shared views (TapesView, ScreenShell) must not.
   const tabBarHeight = useContext(BottomTabBarHeightContext);
-  const { bottom: safeAreaBottom } = useSafeAreaInsets();
+  const { bottom: safeAreaBottom, left: safeAreaLeft, right: safeAreaRight } =
+    useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
 
   return useMemo(() => {
-    const inset = tabBarInset({ platform: Platform.OS, tabBarHeight, safeAreaBottom });
+    // The same frame the tab layout draws the capsule from.
+    const frame = floatingTabBarFrame({ windowWidth, safeAreaBottom, safeAreaLeft, safeAreaRight });
+    const inset = tabBarInset({ platform: Platform.OS, tabBarHeight, frame, safeAreaBottom });
     return {
       overlap: inset.overlap,
       scrollIndicatorInsets:
         inset.overlap > 0 ? { bottom: inset.scrollIndicatorBottom } : undefined,
     };
-  }, [tabBarHeight, safeAreaBottom]);
+  }, [tabBarHeight, windowWidth, safeAreaBottom, safeAreaLeft, safeAreaRight]);
 }
