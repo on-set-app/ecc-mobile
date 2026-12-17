@@ -194,7 +194,7 @@
       "joinTalent": "Join as talent",
       "joinProducer": "Join as producer",
       "signInLink": "Already have an account? Sign in",
-      "noAccount": "We couldn't find an ON-SET account for that sign-in. Join as talent or producer to create one."
+      "noAccount": "We couldn't find an ON-SET account for that sign-in. If you used email before, sign in with your email, or tap Forgot password? on Sign in. New here? Join as talent or producer."
     },
     "join": {
       "titleTalent": "Join as talent",
@@ -242,10 +242,7 @@
       "forgot": "Forgot password?",
       "cta": "Sign in",
       "errors": {
-        "invalidCredentials": "That email and password don't match. Check them and try again.",
-        "passwordNotSet": "This account has no password yet. Continue with Apple or Google, or tap Forgot password? to set one.",
-        "passwordNotSetApple": "This account signs in with Apple. Continue with Apple, or tap Forgot password? to set a password.",
-        "passwordNotSetGoogle": "This account signs in with Google. Continue with Google, or tap Forgot password? to set a password."
+        "invalidCredentials": "That email and password don't match. Check them and try again. If you joined with Apple or Google, continue with it, or tap Forgot password? to set a password."
       }
     },
     "forgot": {

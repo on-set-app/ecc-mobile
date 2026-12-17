@@ -10,7 +10,6 @@ import {
 import {
   AUTH_ERROR_CODES,
   authErrorCopyKey,
-  authErrorParams,
   authErrorStatus,
   isAuthError,
 } from './auth-error-codes';
@@ -41,9 +40,6 @@ export const AUTH_FORM_ERROR_KEYS = {
   emailInUse: 'auth.form.errors.emailInUse',
   weakPassword: 'auth.form.errors.weakPassword',
   invalidCredentials: 'auth.signIn.errors.invalidCredentials',
-  passwordNotSet: 'auth.signIn.errors.passwordNotSet',
-  passwordNotSetApple: 'auth.signIn.errors.passwordNotSetApple',
-  passwordNotSetGoogle: 'auth.signIn.errors.passwordNotSetGoogle',
   askEmailForReset: 'auth.forgot.askEmail',
   resetLinkSent: 'auth.forgot.sent',
   resetExpired: 'auth.reset.errors.expired',
@@ -157,21 +153,7 @@ export function signInErrorMessageKey(error: unknown): string {
   if (isAuthError(error, AUTH_ERROR_CODES.InvalidCredentials)) {
     return AUTH_FORM_ERROR_KEYS.invalidCredentials;
   }
-  if (isAuthError(error, AUTH_ERROR_CODES.PasswordNotSet)) return passwordNotSetKey(error);
   return authErrorCopyKey(error);
-}
-
-/**
- * PASSWORD_NOT_SET names the way in when the server lists exactly one
- * provider (params.providers, e.g. ["APPLE"]); otherwise the general line.
- */
-function passwordNotSetKey(error: unknown): string {
-  const providers = authErrorParams(error)?.providers;
-  if (Array.isArray(providers) && providers.length === 1) {
-    if (providers[0] === 'APPLE') return AUTH_FORM_ERROR_KEYS.passwordNotSetApple;
-    if (providers[0] === 'GOOGLE') return AUTH_FORM_ERROR_KEYS.passwordNotSetGoogle;
-  }
-  return AUTH_FORM_ERROR_KEYS.passwordNotSet;
 }
 
 export type ForgotPasswordStep =

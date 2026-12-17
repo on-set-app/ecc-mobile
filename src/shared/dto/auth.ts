@@ -79,8 +79,8 @@ export const PasswordSignupInput = z.object({
 export type PasswordSignupBody = z.infer<typeof PasswordSignupInput>;
 
 // POST /auth/password/login → TokenPair.
-// 401 INVALID_CREDENTIALS (never says which part), 409 PASSWORD_NOT_SET (an
-// Apple / Google / old email-code account; params.providers, e.g. ["APPLE"]).
+// 401 INVALID_CREDENTIALS: wrong email or password, or an account with no
+// password (Apple / Google / old email-code); it never says which.
 export const PasswordLoginInput = z.object({
   email: LoginEmail,
   password: z.string().min(1),

@@ -18,10 +18,11 @@ export const AUTH_ERROR_CODES = {
   EmailInUse: 'EMAIL_IN_USE',
   /** 400 — sign-up or reset: the password breaks the rule (8+ characters). */
   WeakPassword: 'WEAK_PASSWORD',
-  /** 401 — POST /auth/password/login: wrong email or password (never says which). */
+  /**
+   * 401 — POST /auth/password/login: wrong email or password, or an account
+   * with no password yet (never says which).
+   */
   InvalidCredentials: 'INVALID_CREDENTIALS',
-  /** 409 — POST /auth/password/login: no password yet; params.providers, e.g. ["APPLE"]. */
-  PasswordNotSet: 'PASSWORD_NOT_SET',
   /** 503 — POST /auth/apple or /auth/google while the server's Apple / Google ids are unset. */
   AuthProviderNotConfigured: 'AUTH_PROVIDER_NOT_CONFIGURED',
   /** 404 — POST /auth/apple or /auth/google, sign-in: no account for that Apple ID / Google account. */
@@ -48,11 +49,6 @@ function asStatusError(value: unknown): StatusError | null {
 
 export function isAuthError(value: unknown, code: AuthErrorCode): boolean {
   return asStatusError(value)?.code === code;
-}
-
-/** The `params` a refusal carried, if any. */
-export function authErrorParams(value: unknown): Record<string, unknown> | undefined {
-  return asStatusError(value)?.params;
 }
 
 /** HTTP status of a failed request, or null when it never reached the server. */

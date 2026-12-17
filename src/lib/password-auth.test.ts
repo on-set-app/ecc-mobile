@@ -114,18 +114,11 @@ describe('sign-in refusals', () => {
     expect(signInErrorMessageKey(err(401, 'INVALID_CREDENTIALS'))).toBe(AUTH_FORM_ERROR_KEYS.invalidCredentials);
   });
 
-  it('points an account with no password to Apple, Google or Forgot password', () => {
-    expect(signInErrorMessageKey(err(409, 'PASSWORD_NOT_SET'))).toBe(AUTH_FORM_ERROR_KEYS.passwordNotSet);
-  });
-
-  it.each([
-    [['APPLE'], AUTH_FORM_ERROR_KEYS.passwordNotSetApple],
-    [['GOOGLE'], AUTH_FORM_ERROR_KEYS.passwordNotSetGoogle],
-    [['APPLE', 'GOOGLE'], AUTH_FORM_ERROR_KEYS.passwordNotSet],
-    [[], AUTH_FORM_ERROR_KEYS.passwordNotSet],
-    ['APPLE', AUTH_FORM_ERROR_KEYS.passwordNotSet],
-  ])('names the provider when there is just one: %j → %s', (providers, key) => {
-    expect(signInErrorMessageKey(err(409, 'PASSWORD_NOT_SET', { providers }))).toBe(key);
+  it('says the same for an account with no password (the server answers 401 too)', () => {
+    expect(signInErrorMessageKey(err(401, 'INVALID_CREDENTIALS'))).toBe(AUTH_FORM_ERROR_KEYS.invalidCredentials);
+    expect(typeof lookUp(en, AUTH_FORM_ERROR_KEYS.invalidCredentials)).toBe('string');
+    expect(lookUp(en, AUTH_FORM_ERROR_KEYS.invalidCredentials)).toContain('Forgot password?');
+    expect(lookUp(ar, AUTH_FORM_ERROR_KEYS.invalidCredentials)).toContain('نسيت الباسورد؟');
   });
 
   it('falls back to the general lines', () => {

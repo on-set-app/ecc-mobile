@@ -35,8 +35,9 @@ import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 // "or" divider, then email, password (Show / Hide), "Forgot password?" and
 // Sign in.
 //   * Wrong email or password: one form message that never says which part
-//     (INVALID_CREDENTIALS). PASSWORD_NOT_SET (Apple / Google and email-code
-//     accounts): use Apple or Google, or Forgot password.
+//     (INVALID_CREDENTIALS). The server says the same for an account with
+//     no password (Apple / Google / old email-code), so the line also points
+//     to Apple, Google and Forgot password.
 //   * Apple / Google with no account: Welcome, saying so (useSocialSignIn).
 //   * Forgot password? sends a reset link to the typed address, or asks for
 //     one under the email field; the answer is neutral either way.

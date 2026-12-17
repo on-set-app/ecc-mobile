@@ -1,7 +1,6 @@
 import {
   AUTH_ERROR_CODES,
   authErrorCopyKey,
-  authErrorParams,
   authErrorStatus,
   isAuthError,
   phoneSaveErrorPlacement,
@@ -38,20 +37,10 @@ describe('authErrorStatus', () => {
   });
 });
 
-describe('authErrorParams', () => {
-  it('reads the params of a refusal, and nothing from anything else', () => {
-    expect(authErrorParams(err(409, AUTH_ERROR_CODES.PasswordNotSet, { providers: ['APPLE'] }))).toEqual({
-      providers: ['APPLE'],
-    });
-    expect(authErrorParams(err(409, AUTH_ERROR_CODES.PasswordNotSet))).toBeUndefined();
-    expect(authErrorParams(new TypeError('Network request failed'))).toBeUndefined();
-  });
-});
-
 describe('isAuthError', () => {
   it('matches on the code only', () => {
     expect(isAuthError(err(409, 'EMAIL_IN_USE'), AUTH_ERROR_CODES.EmailInUse)).toBe(true);
-    expect(isAuthError(err(409, 'PASSWORD_NOT_SET'), AUTH_ERROR_CODES.EmailInUse)).toBe(false);
+    expect(isAuthError(err(401, 'INVALID_CREDENTIALS'), AUTH_ERROR_CODES.EmailInUse)).toBe(false);
     expect(isAuthError(null, AUTH_ERROR_CODES.EmailInUse)).toBe(false);
   });
 });
