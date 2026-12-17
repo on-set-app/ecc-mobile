@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -12,6 +13,13 @@ import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import Svg, { Path } from 'react-native-svg';
 
+import {
+  initialSheetState,
+  nextSheetState,
+  sheetWatchdogMs,
+  type SheetEvent,
+  type SheetState,
+} from '../sheet-presentation';
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Button } from './Button';
@@ -72,6 +80,9 @@ export interface ConfirmSheetApi {
   show(options: ConfirmSheetOptions): void;
 }
 
+/** iOS reports the Modal's show and dismissal; Android's Dialog has no onDismiss. */
+const WAITS_FOR_NATIVE = Platform.OS === 'ios';
+
 const ConfirmSheetContext = createContext<ConfirmSheetApi | null>(null);
 
 export function useConfirmSheet(): ConfirmSheetApi {
@@ -88,37 +99,81 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
   // An action's onPress must run after the sheet has left the tree —
   // Alert.alert semantics; some handlers immediately present another sheet.
   const pendingRef = useRef<(() => void) | null>(null);
+  // The Modal's lifecycle (sheet-presentation.ts): on iOS each step waits for
+  // its native event, and a sheet that never shows or never reports leaving
+  // gets a fresh Modal, so a stuck host cannot swallow the app's touches.
+  const [sheet, setSheet] = useState<SheetState>(initialSheetState);
+  const sheetRef = useRef<SheetState>(initialSheetState);
 
-  const show = useCallback((next: ConfirmSheetOptions) => {
+  const runPending = useCallback(() => {
+    const pending = pendingRef.current;
     pendingRef.current = null;
-    setOptions(next);
+    pending?.();
   }, []);
+
+  const step = useCallback(
+    (event: SheetEvent) => {
+      const moved = nextSheetState(sheetRef.current, event, { waitsForNative: WAITS_FOR_NATIVE });
+      sheetRef.current = moved.state;
+      setSheet(moved.state);
+      if (moved.refused) {
+        if (__DEV__) console.warn('[ConfirmSheet] the sheet never showed; reset (presented over a native modal?)');
+        pendingRef.current = null;
+        setOptions(null);
+      }
+      if (moved.runPending) runPending();
+    },
+    [runPending],
+  );
+
+  useEffect(() => {
+    const ms = sheetWatchdogMs(sheet.phase, { waitsForNative: WAITS_FOR_NATIVE });
+    if (ms === null) return undefined;
+    const timer = setTimeout(() => step('timeout'), ms);
+    return () => clearTimeout(timer);
+  }, [sheet, step]);
+
+  const show = useCallback(
+    (next: ConfirmSheetOptions) => {
+      pendingRef.current = null;
+      setOptions(next);
+      step('show');
+    },
+    [step],
+  );
 
   const dismiss = useCallback(() => {
     setOptions((current) => {
       current?.onDismiss?.();
       return null;
     });
-  }, []);
+    step('hide');
+  }, [step]);
 
-  const runAction = useCallback((action: ConfirmSheetAction) => {
-    if (Platform.OS === 'ios') {
-      // Modal.onDismiss (iOS-only) fires the action once the sheet has
-      // actually left the screen — required when the action presents
-      // another modal.
-      pendingRef.current = action.onPress ?? null;
-      setOptions(null);
-    } else {
-      setOptions(null);
-      action.onPress?.();
-    }
-  }, []);
+  const runAction = useCallback(
+    (action: ConfirmSheetAction) => {
+      if (WAITS_FOR_NATIVE) {
+        // Modal.onDismiss (iOS-only) fires the action once the sheet has
+        // actually left the screen — required when the action presents
+        // another modal.
+        pendingRef.current = action.onPress ?? null;
+        setOptions(null);
+        step('hide');
+      } else {
+        setOptions(null);
+        step('hide');
+        action.onPress?.();
+      }
+    },
+    [step],
+  );
+
+  const onModalShown = useCallback(() => step('shown'), [step]);
 
   const onModalHidden = useCallback(() => {
-    const pending = pendingRef.current;
-    pendingRef.current = null;
-    pending?.();
-  }, []);
+    step('dismissed');
+    runPending();
+  }, [runPending, step]);
 
   const api = useMemo<ConfirmSheetApi>(() => ({ show }), [show]);
 
@@ -126,11 +181,13 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
     <ConfirmSheetContext.Provider value={api}>
       {children}
       <Modal
+        key={sheet.generation}
         visible={options !== null}
         transparent
         animationType="slide"
         onRequestClose={dismiss}
-        onDismiss={Platform.OS === 'ios' ? onModalHidden : undefined}
+        onShow={onModalShown}
+        onDismiss={WAITS_FOR_NATIVE ? onModalHidden : undefined}
       >
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable
