@@ -31,6 +31,17 @@ export const ROLE_ADD_DEADLINE_PASSED_CODES: readonly string[] = [
   PROJECT_ERROR_CODES.ApplyDeadlinePast,
 ];
 
+/**
+ * Is this refused save a role added after the deadline? Edits are judged as
+ * before, so a deadline code on an edit is not this.
+ */
+export function isRoleAddDeadlineRefusal(
+  refusal: { readonly code?: string } | null,
+  isEdit: boolean,
+): boolean {
+  return !isEdit && !!refusal?.code && ROLE_ADD_DEADLINE_PASSED_CODES.includes(refusal.code);
+}
+
 /** True once the deadline's Cairo day is behind today. Missing or unreadable: false. */
 export function roleAddingClosed(
   applyDeadline: string | null | undefined,
@@ -38,4 +49,23 @@ export function roleAddingClosed(
 ): boolean {
   const deadlineDay = platformDayOf(applyDeadline);
   return deadlineDay !== null && deadlineDay < todayCalendarDay(now);
+}
+
+/**
+ * What the role builder shows once its call has loaded: the form to edit a
+ * role, the form to add one, or the reason adding is closed (no form).
+ */
+export type RoleBuilderMode = 'edit' | 'add' | 'addClosed';
+
+export function roleBuilderMode({
+  isEdit,
+  applyDeadline,
+  now = new Date(),
+}: {
+  readonly isEdit: boolean;
+  readonly applyDeadline: string | null | undefined;
+  readonly now?: Date;
+}): RoleBuilderMode {
+  if (isEdit) return 'edit';
+  return roleAddingClosed(applyDeadline, now) ? 'addClosed' : 'add';
 }

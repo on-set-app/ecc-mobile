@@ -51,7 +51,12 @@ import {
   DialectChecklist,
 } from '@/src/screens/dialects/DialectChecklist';
 import { withProducerRoute } from '@/src/lib/route-guard';
-import { roleAddingClosed, ROLE_ADD_CLOSED_COPY } from '@/src/lib/role-add-window';
+import {
+  isRoleAddDeadlineRefusal,
+  roleBuilderMode,
+  ROLE_ADD_CLOSED_COPY,
+  ROLE_ADD_REFUSED_COPY,
+} from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   RoleSkillPicker,
@@ -183,7 +188,9 @@ function RoleBuilderScreen() {
         return;
       }
       setProjectStatus(project.status);
-      if (!isEdit && roleAddingClosed(project.applyDeadline)) {
+      if (roleBuilderMode({ isEdit, applyDeadline: project.applyDeadline }) === 'addClosed') {
+        // Settled: a refocus must not fetch and read it out again.
+        seededRef.current = true;
         setAddClosed(true);
         // The form message (read out on iOS), in place of the form.
         formErrors.setMessage(t(ROLE_ADD_CLOSED_COPY));
@@ -353,17 +360,20 @@ function RoleBuilderScreen() {
         // The code and status only — never the body (it can carry PII).
         console.warn('[role-save] refused', err.status, err.code ?? '(no code)');
       }
+      const refusal =
+        err instanceof ApiError
+          ? { status: err.status, code: err.code, message: err.message, params: err.params }
+          : null;
+      if (isRoleAddDeadlineRefusal(refusal, isEdit)) {
+        // The deadline went by while the form was open: the form goes, as
+        // if it had been opened after the deadline, and Add is off.
+        setAddClosed(true);
+        formErrors.setMessage(t(ROLE_ADD_REFUSED_COPY));
+        return;
+      }
       // Round 4 (F): a refusal about a field goes under it; anything else,
       // a failed request included, is the form message under Add.
-      formErrors.showServerErrors(
-        roleSaveFailureToFormErrors(
-          err instanceof ApiError
-            ? { status: err.status, code: err.code, message: err.message, params: err.params }
-            : null,
-          t,
-          isEdit,
-        ),
-      );
+      formErrors.showServerErrors(roleSaveFailureToFormErrors(refusal, t, isEdit));
     } finally {
       setSubmitting(false);
     }

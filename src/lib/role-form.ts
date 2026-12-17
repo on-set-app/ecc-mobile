@@ -19,7 +19,7 @@ import {
 } from './form-errors';
 import { PROJECT_ERROR_CODES } from './project-error-codes';
 import { projectSaveFormErrors } from './project-save-error';
-import { ROLE_ADD_DEADLINE_PASSED_CODES, ROLE_ADD_REFUSED_COPY } from './role-add-window';
+import { ROLE_ADD_REFUSED_COPY, isRoleAddDeadlineRefusal } from './role-add-window';
 import { roleAgeBelowFloor } from './role-age-rule';
 import {
   isRoleAgeBelowAdult,
@@ -427,12 +427,9 @@ export function roleSaveFailureToFormErrors(
   if (!refusal) return messageOnly(saveFailed);
   const notEditable = t(isEdit ? NOT_EDITABLE_COPY.edit : NOT_EDITABLE_COPY.add);
   if (refusal.code === PROJECT_ERROR_CODES.NotEditable) return messageOnly(notEditable);
-  if (!isEdit && refusal.code && ROLE_ADD_DEADLINE_PASSED_CODES.includes(refusal.code)) {
-    // Our words first, then the server's own, when it sent any.
-    const own = refusal.message.trim();
-    const ours = t(ROLE_ADD_REFUSED_COPY);
-    return { fields: {}, message: orphanMessage(own && own !== ours ? [ours, own] : [ours]) };
-  }
+  // Our words only: the server's text is developer English, and the same
+  // code also answers a reopen.
+  if (isRoleAddDeadlineRefusal(refusal, isEdit)) return messageOnly(t(ROLE_ADD_REFUSED_COPY));
   const coded = refusal.code ? ROLE_SAVE_CODE_COPY[refusal.code] : undefined;
   if (coded) return messageOnly(t(coded));
   // A refusal retrying cannot fix: say so without "try again".

@@ -1,5 +1,10 @@
 import { PROJECT_ERROR_CODES } from './project-error-codes';
-import { ROLE_ADD_DEADLINE_PASSED_CODES, roleAddingClosed } from './role-add-window';
+import {
+  ROLE_ADD_DEADLINE_PASSED_CODES,
+  isRoleAddDeadlineRefusal,
+  roleAddingClosed,
+  roleBuilderMode,
+} from './role-add-window';
 
 // December: Cairo is UTC+2, so Cairo midnight starting 18 Dec is 22:00Z on 17 Dec.
 const DEADLINE = '2026-12-17T10:00:00.000Z';
@@ -41,5 +46,37 @@ describe('roleAddingClosed', () => {
       PROJECT_ERROR_CODES.DeadlinePassed,
       PROJECT_ERROR_CODES.ApplyDeadlinePast,
     ]);
+  });
+});
+
+describe('roleBuilderMode', () => {
+  const after = new Date('2026-12-18T08:00:00.000Z');
+  const sameDay = new Date('2026-12-17T20:00:00.000Z');
+
+  it('adds while the deadline day lasts, and with no deadline', () => {
+    expect(roleBuilderMode({ isEdit: false, applyDeadline: DEADLINE, now: sameDay })).toBe('add');
+    expect(roleBuilderMode({ isEdit: false, applyDeadline: null, now: after })).toBe('add');
+  });
+
+  it('shows the closed reason, not the form, when adding after the deadline day', () => {
+    expect(roleBuilderMode({ isEdit: false, applyDeadline: DEADLINE, now: after })).toBe('addClosed');
+  });
+
+  it('always edits an existing role', () => {
+    expect(roleBuilderMode({ isEdit: true, applyDeadline: DEADLINE, now: after })).toBe('edit');
+  });
+});
+
+describe('isRoleAddDeadlineRefusal', () => {
+  it('is a deadline code on an add', () => {
+    expect(isRoleAddDeadlineRefusal({ code: PROJECT_ERROR_CODES.DeadlinePassed }, false)).toBe(true);
+    expect(isRoleAddDeadlineRefusal({ code: PROJECT_ERROR_CODES.ApplyDeadlinePast }, false)).toBe(true);
+  });
+
+  it('is not an edit, another code, or no answer', () => {
+    expect(isRoleAddDeadlineRefusal({ code: PROJECT_ERROR_CODES.DeadlinePassed }, true)).toBe(false);
+    expect(isRoleAddDeadlineRefusal({ code: PROJECT_ERROR_CODES.RolesFrozen }, false)).toBe(false);
+    expect(isRoleAddDeadlineRefusal({}, false)).toBe(false);
+    expect(isRoleAddDeadlineRefusal(null, false)).toBe(false);
   });
 });

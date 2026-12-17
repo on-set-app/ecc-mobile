@@ -1429,7 +1429,7 @@
       "heightLabel": "Height (cm)",
       "weightLabel": "Weight (kg)",
       "lookHelper": "Optional, like age. Leave a box empty for no limit.",
-      "addClosed": "Roles can't be added after this call's deadline.",
+      "addClosed": "Adding roles closed with this call's deadline. Move the deadline to add more.",
       "errors": {
         "frozen": "This call is with our moderators, so its roles are locked until they're done.",
         "title": "Role title must be 2-120 characters.",

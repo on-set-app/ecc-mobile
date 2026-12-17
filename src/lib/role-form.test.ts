@@ -145,16 +145,17 @@ describe('roleSaveFailureToFormErrors', () => {
     expect(roleSaveFailureToFormErrors(refusal, t, true).message).toBe('projects.role.errors.roleNotEditable');
   });
 
-  it('says a role added after the deadline was refused, with the server\'s own words', () => {
+  it('says a role added after the deadline was refused, in our words only', () => {
     const add = (message: string) =>
       roleSaveFailureToFormErrors(
         { status: 409, code: PROJECT_ERROR_CODES.DeadlinePassed, message },
         t,
         false,
       );
-    expect(add('Applications for this project closed on 2026-12-17')).toEqual({
+    // The server's English (possibly the reopen wording) never reaches the screen.
+    expect(add('New deadline must be in the future')).toEqual({
       fields: {},
-      message: 'projects.role.errors.deadlinePassed\nApplications for this project closed on 2026-12-17',
+      message: 'projects.role.errors.deadlinePassed',
     });
     expect(add('  ')).toEqual({ fields: {}, message: 'projects.role.errors.deadlinePassed' });
     expect(
