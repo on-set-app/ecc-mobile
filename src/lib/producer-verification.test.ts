@@ -63,9 +63,9 @@ describe('sentProducerEntityType', () => {
 describe('producerKindsFor', () => {
   it('a company: its own documents and the retired kinds, never a personal ID', () => {
     expect(producerKindsFor('COMPANY')).toEqual([
+      'REPRESENTATIVE_ID',
       'COMMERCIAL_REGISTRY',
       'TAX_ID',
-      'REPRESENTATIVE_ID',
       'BUSINESS_LICENSE',
       'AGENCY_CREDENTIALS',
       'FILM_SYNDICATE',
@@ -86,14 +86,12 @@ describe('producerKindsFor', () => {
 });
 
 describe('producerRequirements', () => {
-  it('company: registry, tax ID and representative ID required; licence and credentials optional', () => {
+  it('company: only the representative\'s national ID is required; every other document is optional', () => {
     const reqs = producerRequirements('COMPANY');
-    expect(reqs.filter((r) => r.required).map((r) => r.kinds)).toEqual([
+    expect(reqs.filter((r) => r.required).map((r) => r.kinds)).toEqual([['REPRESENTATIVE_ID']]);
+    expect(reqs.filter((r) => !r.required).map((r) => r.kinds)).toEqual([
       ['COMMERCIAL_REGISTRY'],
       ['TAX_ID'],
-      ['REPRESENTATIVE_ID'],
-    ]);
-    expect(reqs.filter((r) => !r.required).map((r) => r.kinds)).toEqual([
       ['BUSINESS_LICENSE'],
       ['AGENCY_CREDENTIALS'],
     ]);
@@ -205,25 +203,36 @@ describe('renewalState', () => {
 });
 
 describe('producerChecklist', () => {
-  it('company with nothing filed: three required to add, two optional to add', () => {
+  it('company with nothing filed: the national ID required to add, four optional to add', () => {
+    const list = producerChecklist({
+      entityType: 'COMPANY',
+      summary: summary({ missingKinds: ['REPRESENTATIVE_ID'] }),
+      rows: [],
+      now: NOW,
+    });
+    expect(list.state).toBe('notSubmitted');
+    expect(list.required.map((i) => [i.id, i.state, i.action?.type])).toEqual([
+      ['REPRESENTATIVE_ID', 'notSubmitted', 'add'],
+    ]);
+    expect(list.optional.map((i) => [i.id, i.action?.type])).toEqual([
+      ['COMMERCIAL_REGISTRY', 'add'],
+      ['TAX_ID', 'add'],
+      ['BUSINESS_LICENSE', 'add'],
+      ['AGENCY_CREDENTIALS', 'add'],
+    ]);
+    expect(list.alsoAccepted).toEqual([]);
+    expect(list.earlier).toEqual([]);
+  });
+
+  it('company on a server that still names registry and tax ID: those show as required too', () => {
     const list = producerChecklist({
       entityType: 'COMPANY',
       summary: summary({ missingKinds: ['COMMERCIAL_REGISTRY', 'TAX_ID', 'REPRESENTATIVE_ID'] }),
       rows: [],
       now: NOW,
     });
-    expect(list.state).toBe('notSubmitted');
-    expect(list.required.map((i) => [i.id, i.state, i.action?.type])).toEqual([
-      ['COMMERCIAL_REGISTRY', 'notSubmitted', 'add'],
-      ['TAX_ID', 'notSubmitted', 'add'],
-      ['REPRESENTATIVE_ID', 'notSubmitted', 'add'],
-    ]);
-    expect(list.optional.map((i) => [i.id, i.action?.type])).toEqual([
-      ['BUSINESS_LICENSE', 'add'],
-      ['AGENCY_CREDENTIALS', 'add'],
-    ]);
-    expect(list.alsoAccepted).toEqual([]);
-    expect(list.earlier).toEqual([]);
+    expect(list.required.map((i) => i.id)).toEqual(['REPRESENTATIVE_ID', 'COMMERCIAL_REGISTRY', 'TAX_ID']);
+    expect(list.optional.map((i) => i.id)).toEqual(['BUSINESS_LICENSE', 'AGENCY_CREDENTIALS']);
   });
 
   it('shows each document in its own state: waiting, rejected with resubmit, approved', () => {
@@ -237,7 +246,7 @@ describe('producerChecklist', () => {
       ),
       now: NOW,
     });
-    const byId = Object.fromEntries(list.required.map((i) => [i.id, i]));
+    const byId = Object.fromEntries([...list.required, ...list.optional].map((i) => [i.id, i]));
     expect(byId.COMMERCIAL_REGISTRY.state).toBe('approved');
     expect(byId.COMMERCIAL_REGISTRY.action).toBeNull();
     expect(byId.TAX_ID.state).toBe('rejected');
@@ -254,7 +263,7 @@ describe('producerChecklist', () => {
       rows: rows({ kind: 'TAX_ID', status: 'REJECTED' }, { kind: 'TAX_ID', status: 'PENDING' }),
       now: NOW,
     });
-    expect(list.required.find((i) => i.id === 'TAX_ID')?.state).toBe('inReview');
+    expect(list.optional.find((i) => i.id === 'TAX_ID')?.state).toBe('inReview');
   });
 
   it('individual: one row for the ID, offering both kinds', () => {
@@ -308,9 +317,9 @@ describe('producerChecklist', () => {
     });
     expect(list.renewal).toBe('due');
     expect(list.required.map((i) => [i.id, i.state, i.action?.type ?? null])).toEqual([
+      ['REPRESENTATIVE_ID', 'approved', null],
       ['COMMERCIAL_REGISTRY', 'approved', 'renew'],
       ['TAX_ID', 'approved', 'renew'],
-      ['REPRESENTATIVE_ID', 'approved', null],
     ]);
   });
 
@@ -369,10 +378,14 @@ describe('producerChecklist', () => {
       now: NOW,
     });
     expect(list.required.map((i) => [i.id, i.state, i.action?.type ?? null])).toEqual([
-      ['COMMERCIAL_REGISTRY', 'approved', null],
-      ['TAX_ID', 'approved', 'renew'],
       ['REPRESENTATIVE_ID', 'approved', null],
+      ['TAX_ID', 'approved', 'renew'],
     ]);
+    // Optional and not named: never needed for that approval, so it can be added.
+    expect(list.optional.find((i) => i.id === 'COMMERCIAL_REGISTRY')).toMatchObject({
+      state: 'notSubmitted',
+      action: { type: 'add' },
+    });
   });
 
   it('approved with no row, named outside the renewal window: a new need, "Add"', () => {
@@ -405,9 +418,9 @@ describe('producerChecklist', () => {
     });
     expect(list.state).toBe('expired');
     expect(list.required.map((i) => [i.id, i.state, i.action?.type])).toEqual([
+      ['REPRESENTATIVE_ID', 'notSubmitted', 'add'],
       ['COMMERCIAL_REGISTRY', 'expired', 'renew'],
       ['TAX_ID', 'expired', 'renew'],
-      ['REPRESENTATIVE_ID', 'notSubmitted', 'add'],
     ]);
     // An optional document is not part of what expired.
     expect(list.optional[0]).toMatchObject({ id: 'BUSINESS_LICENSE', state: 'approved', action: null });
@@ -466,7 +479,7 @@ describe('producerChecklist', () => {
       now: NOW,
     });
     expect(list.earlier.map((r) => r.kind)).toEqual([null]);
-    expect(list.required.find((i) => i.id === 'TAX_ID')).toMatchObject({ state: 'unknown', action: null });
+    expect(list.optional.find((i) => i.id === 'TAX_ID')).toMatchObject({ state: 'unknown', action: null });
     expect(list.updateNeeded).toBe(true);
   });
 

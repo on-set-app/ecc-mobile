@@ -10,6 +10,11 @@ import {
   type ProducerIdMethod,
   type VerificationKind,
 } from '../shared/enums';
+import {
+  effectiveProducerRequirements,
+  producerRequirements,
+  type ProducerRequirement,
+} from './producer-requirements';
 import type {
   VerificationCheckRow,
   VerificationSummary,
@@ -26,10 +31,11 @@ import type {
 //     `missingKinds` (every kind that would meet a need still unmet);
 //   GET /v1/verifications/me        → the rows, one per document filed.
 //
-// What each entity type needs is written here too (the owner's decision in
-// SET2-CONTRACT.md), so the checklist can name a document before anything is
-// filed. The server stays the judge: `missingKinds` decides what can be
-// renewed, and a refusal at submit is shown as it comes.
+// What each entity type needs is src/lib/producer-requirements (only the
+// national ID is required), so the checklist can name a document before
+// anything is filed. The server stays the judge: a kind `missingKinds` names
+// is shown as required, `missingKinds` decides what can be renewed, and a
+// refusal at submit is shown as it comes.
 //
 // The reader is loose on purpose. A state or a kind this build does not know
 // must not crash the page or invent an action: an unknown state reads as
@@ -109,33 +115,14 @@ export function sentProducerEntityType(profile: { entityType?: string | null }):
   return ProducerEntityTypeValues.find((value) => value === profile.entityType) ?? null;
 }
 
-/** One need: a document, or (`kinds.length > 1`) any one of several. */
-export interface ProducerRequirement {
-  id: string;
-  kinds: readonly VerificationKind[];
-  required: boolean;
-}
-
-/** The individual's one need: their own ID, as a national ID or a passport. */
-export const IDENTITY_REQUIREMENT_ID = 'IDENTITY';
-
-const REQUIREMENTS: Record<ProducerEntityType, readonly ProducerRequirement[]> = {
-  COMPANY: [
-    { id: 'COMMERCIAL_REGISTRY', kinds: ['COMMERCIAL_REGISTRY'], required: true },
-    { id: 'TAX_ID', kinds: ['TAX_ID'], required: true },
-    { id: 'REPRESENTATIVE_ID', kinds: ['REPRESENTATIVE_ID'], required: true },
-    { id: 'BUSINESS_LICENSE', kinds: ['BUSINESS_LICENSE'], required: false },
-    { id: 'AGENCY_CREDENTIALS', kinds: ['AGENCY_CREDENTIALS'], required: false },
-  ],
-  INDIVIDUAL: [{ id: IDENTITY_REQUIREMENT_ID, kinds: ['NATIONAL_ID', 'PASSPORT'], required: true }],
-};
-
-export function producerRequirements(entityType: ProducerEntityType): readonly ProducerRequirement[] {
-  return REQUIREMENTS[entityType];
-}
+export {
+  IDENTITY_REQUIREMENT_ID,
+  producerRequirements,
+  type ProducerRequirement,
+} from './producer-requirements';
 
 function requirementKinds(entityType: ProducerEntityType): VerificationKind[] {
-  return REQUIREMENTS[entityType].flatMap((requirement) => [...requirement.kinds]);
+  return producerRequirements(entityType).flatMap((requirement) => [...requirement.kinds]);
 }
 
 /**
@@ -290,7 +277,8 @@ export function producerChecklist(input: {
   now: Date;
 }): ProducerChecklist {
   const { entityType, summary, rows, now } = input;
-  const requirements = producerRequirements(entityType);
+  // The app's rule, with whatever the server still names as missing required.
+  const requirements = effectiveProducerRequirements(entityType, summary.missingKinds);
   const listed = new Set(requirements.flatMap((r) => r.kinds));
   // "Don't offer a retired kind unless the summary names it."
   const extra: ProducerRequirement[] = summary.missingKinds
