@@ -71,6 +71,22 @@ export const color = {
   accentText: { light: '#8A5600', dark: '#F0B23E' },
 
   // ==========================================================================
+  // Sign in with Apple (2026-12-17)
+  // ==========================================================================
+  // Apple's HIG white button, the same in both schemes: white fill, black
+  // label and logo. On the light canvas it carries a black outline (Apple's
+  // "white outline" style); on the dark canvas the edge is the fill itself.
+  // Brand colours, used by the `apple` Button variant only.
+  /** Fill of the Continue with Apple button. */
+  appleFill: { light: '#FFFFFF', dark: '#FFFFFF' },
+  /** Pressed fill of the Continue with Apple button. */
+  appleFillPressed: { light: '#E6E6E6', dark: '#E6E6E6' },
+  /** Label and logo on the Apple fill. */
+  appleInk: { light: '#000000', dark: '#000000' },
+  /** The button's edge against the canvas (an outline in light mode). */
+  appleEdge: { light: '#000000', dark: '#FFFFFF' },
+
+  // ==========================================================================
   // Semantic
   // ==========================================================================
   /** Green marks for verified and booked only. For text use `successInk`. */

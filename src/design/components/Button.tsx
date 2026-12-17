@@ -26,6 +26,10 @@ import { Text } from './Text';
 //   ghost       — text button: ink label, no fill, never underlined.
 //   destructive — danger fill + dangerContrast label.
 //   success     — success morph ("Saved"): successSoft fill + successInk.
+//   apple       — Continue with Apple only (2026-12-17): Apple's HIG white
+//                 button, appleFill + appleInk, with the appleEdge outline
+//                 that marks it on the light canvas. Pass the Apple logo as
+//                 `leadingIcon`.
 //
 // Heights: sm 36 (hit area padded to 48), md 50, lg 52 (the one bottom
 // action). Label 17 semibold, 15 for sm. Radius 14 (concentric with 16 cards).
@@ -40,6 +44,7 @@ type Variant =
   | 'ghost'
   | 'destructive'
   | 'success'
+  | 'apple'
   /** @deprecated v1 name of `tinted`. */
   | 'accentOutline';
 type Size = 'sm' | 'md' | 'lg';
@@ -64,7 +69,12 @@ interface ButtonPalette {
   bg: string;
   pressedBg: string;
   ink: string;
+  /** An outline, for a fill that could vanish into the canvas. */
+  edge?: string;
 }
+
+/** The Apple button's outline width (HIG "white outline" style). */
+const APPLE_EDGE_WIDTH = 1;
 
 export function Button({
   label,
@@ -100,6 +110,13 @@ export function Button({
         return { bg: theme.danger, pressedBg: theme.danger, ink: theme.dangerContrast };
       case 'success':
         return { bg: theme.successSoft, pressedBg: theme.successSoft, ink: theme.successInk };
+      case 'apple':
+        return {
+          bg: theme.appleFill,
+          pressedBg: theme.appleFillPressed,
+          ink: theme.appleInk,
+          edge: theme.appleEdge,
+        };
       case 'secondary':
         return { bg: theme.chip, pressedBg: theme.pressedFill, ink: theme.text.primary };
       case 'tinted':
@@ -133,6 +150,7 @@ export function Button({
           paddingVertical: space[2],
           borderRadius: radius.button,
           backgroundColor: isPressed ? palette.pressedBg : palette.bg,
+          ...(palette.edge ? { borderWidth: APPLE_EDGE_WIDTH, borderColor: palette.edge } : null),
           alignItems: 'center',
           justifyContent: 'center',
           flexDirection: 'row',

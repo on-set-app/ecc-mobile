@@ -18,14 +18,14 @@ const FUNNEL_KEY = 'ecc.funnel.v1';
 
 export type FunnelAccountChoice = 'adult' | 'agent';
 
-/** The document versions ticked on the account-type screen. */
+/** Consent versions; written by the retired account-type step, kept for old drafts. */
 export interface SignupConsentDraft {
   termsVersion: string;
   privacyVersion: string;
 }
 
 export interface FunnelState {
-  /** The role card picked on the account-type screen. */
+  /** The account's role, written when a new account reaches the name step. */
   acct: FunnelAccountChoice;
   /** The address this draft was written for; another address starts clean. */
   email?: string;
@@ -35,13 +35,14 @@ export interface FunnelState {
   categories: TalentCategory[];
   /** Canonical Arabic skill values + optional level (skills accordion). */
   skills: SkillPick[];
-  /** Legal name entered on signup — sent as OtpVerifyInput.signup.fullName. */
+  /** Legal name from the name step (or Apple) — saved with PATCH /me; read by the profile wizard. */
   fullName: string;
   /** Optional working name — sent as TalentProfile.stageName at create. */
   stageName?: string;
   /**
-   * The talent's Referral code field, as typed (referral contract §4). Sent
-   * normalised with POST /auth/role, which may run on the code screen too.
+   * The talent's Referral code field on the join screen, as typed (referral
+   * contract §4). Sent normalised with the sign-up (Sign up with email reads
+   * it here).
    */
   referralCode?: string;
 }

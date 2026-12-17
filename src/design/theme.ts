@@ -77,6 +77,12 @@ export interface Theme {
   /** Amber as text or icon colour on bg, surface, chip and accentSoft. */
   accentText: string;
 
+  /** Continue with Apple (HIG white button): fill, pressed fill, ink, edge. */
+  appleFill: string;
+  appleFillPressed: string;
+  appleInk: string;
+  appleEdge: string;
+
   // Status (strong color + Soft fill + Ink-on-Soft triplets)
   success: string;
   successSoft: string;
@@ -213,6 +219,10 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       accentContrast: color.accentContrast[scheme],
       accentSoft: color.accentSoft[scheme],
       accentText: color.accentText[scheme],
+      appleFill: color.appleFill[scheme],
+      appleFillPressed: color.appleFillPressed[scheme],
+      appleInk: color.appleInk[scheme],
+      appleEdge: color.appleEdge[scheme],
 
       success: color.success[scheme],
       successSoft: color.successSoft[scheme],

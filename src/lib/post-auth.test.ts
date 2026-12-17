@@ -1,0 +1,146 @@
+import ar from '../i18n/locales/ar.json';
+import en from '../i18n/locales/en.json';
+import { Roles } from '../shared/enums';
+
+import { AUTH_NOTICES, AUTH_ROUTES, JOIN_ROLES, LEGACY_AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from './auth-routes';
+import {
+  AUTH_NOTICE_COPY,
+  POST_AUTH_DESTINATIONS,
+  authNoticeFromParam,
+  joinRoleParam,
+  legacyAuthRedirect,
+  nameSaveOutcome,
+  postAuthDestination,
+  signupRoleFromParam,
+  socialAuthOutcome,
+} from './post-auth';
+
+const err = (status: number, code?: string, params?: Record<string, unknown>) => ({ status, code, params });
+
+function lookUp(locale: unknown, key: string): unknown {
+  return key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) =>
+        typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[part] : undefined,
+      locale,
+    );
+}
+
+function pair(isNewUser: boolean | undefined, fullName?: string | null) {
+  return { isNewUser, user: fullName === undefined ? {} : { fullName } };
+}
+
+const { Name, App } = POST_AUTH_DESTINATIONS;
+
+describe('where a sign-up or sign-in goes', () => {
+  it.each([
+    // [isNewUser, fullName, passwordSignUp, destination]
+    [true, undefined, false, Name],
+    [true, 'Mona Zaki', false, Name],
+    [false, 'Mona Zaki', false, App],
+    // Quit before the name step: back with isNewUser false and no name.
+    [false, null, false, Name],
+    [false, '  ', false, Name],
+    // isNewUser absent: the name check decides.
+    [undefined, null, false, Name],
+    [undefined, 'Mona Zaki', false, App],
+    [undefined, 'Mona Zaki', true, App],
+    // Neither sent: only a password sign-up is known to be new.
+    [undefined, undefined, true, Name],
+    [undefined, undefined, false, App],
+    // An Apple / Google sign-up for an existing account signs in.
+    [false, undefined, false, App],
+  ] as const)('isNewUser %j, name %j, password sign-up %j → %s', (isNewUser, fullName, passwordSignUp, expected) => {
+    expect(postAuthDestination({ pair: pair(isNewUser, fullName), passwordSignUp })).toBe(expected);
+  });
+});
+
+describe('the role param', () => {
+  it('reads talent and producer, and nothing else', () => {
+    expect(signupRoleFromParam(JOIN_ROLES.Talent)).toBe(Roles.TALENT);
+    expect(signupRoleFromParam(JOIN_ROLES.Producer)).toBe(Roles.PRODUCER);
+    for (const value of [undefined, '', 'TALENT', 'admin', ['talent']]) {
+      expect(signupRoleFromParam(value)).toBeNull();
+    }
+  });
+
+  it('round-trips', () => {
+    expect(signupRoleFromParam(joinRoleParam(Roles.TALENT))).toBe(Roles.TALENT);
+    expect(signupRoleFromParam(joinRoleParam(Roles.PRODUCER))).toBe(Roles.PRODUCER);
+  });
+});
+
+describe('notices', () => {
+  it('only reads the ones the screen shows', () => {
+    expect(authNoticeFromParam('noAccount', [AUTH_NOTICES.NoAccount])).toBe(AUTH_NOTICES.NoAccount);
+    expect(authNoticeFromParam('passwordReset', [AUTH_NOTICES.NoAccount])).toBeNull();
+    expect(authNoticeFromParam(undefined, [AUTH_NOTICES.NoAccount])).toBeNull();
+  });
+
+  it.each(Object.values(AUTH_NOTICES))('%s has copy in both languages', (notice) => {
+    const { key } = AUTH_NOTICE_COPY[notice];
+    expect(typeof lookUp(en, key)).toBe('string');
+    expect(typeof lookUp(ar, key)).toBe('string');
+  });
+});
+
+describe('Apple / Google refusals', () => {
+  it('sends a sign-in with no account to Welcome', () => {
+    expect(socialAuthOutcome(err(404, 'ACCOUNT_NOT_FOUND'))).toEqual({ kind: 'noAccount' });
+  });
+
+  it('hands a refused referral code to the field', () => {
+    expect(socialAuthOutcome(err(400, 'REFERRAL_CODE_INVALID', { reason: 'EXPIRED' }))).toEqual({
+      kind: 'referral',
+      failure: { kind: 'invalid', reason: 'EXPIRED', pausedMessage: null },
+    });
+  });
+
+  it('says anything else as a message', () => {
+    expect(socialAuthOutcome(err(500))).toEqual({ kind: 'message', key: 'auth.errors.generic' });
+    expect(socialAuthOutcome(new TypeError('Network request failed'))).toEqual({
+      kind: 'message',
+      key: 'auth.errors.network',
+    });
+  });
+});
+
+describe('the name step save (PATCH /me, proposed)', () => {
+  it('lets the user on while the endpoint does not exist', () => {
+    for (const status of [404, 405, 501]) expect(nameSaveOutcome(err(status))).toBe('continue');
+  });
+
+  it('retries anything else', () => {
+    expect(nameSaveOutcome(err(0))).toBe('retry');
+    expect(nameSaveOutcome(err(500))).toBe('retry');
+    expect(nameSaveOutcome(err(400, 'VALIDATION_FAILED'))).toBe('retry');
+  });
+});
+
+describe('retired routes', () => {
+  it('sends a sign-in to Sign in, keeping the address', () => {
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Login })).toEqual({ pathname: AUTH_ROUTES.SignIn });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Login, email: ' a@b.co ' })).toEqual({
+      pathname: AUTH_ROUTES.SignIn,
+      params: { email: 'a@b.co' },
+    });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Email, intent: 'signin' })).toEqual({
+      pathname: AUTH_ROUTES.SignIn,
+    });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Verify, intent: 'signin', email: 'a@b.co' })).toEqual({
+      pathname: AUTH_ROUTES.SignIn,
+      params: { email: 'a@b.co' },
+    });
+  });
+
+  it('sends everything else to Welcome', () => {
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Email })).toEqual({ pathname: SIGNED_OUT_ENTRY_ROUTE });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Verify, intent: 'signup' })).toEqual({
+      pathname: SIGNED_OUT_ENTRY_ROUTE,
+    });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.AccountType, intent: 'signin' })).toEqual({
+      pathname: SIGNED_OUT_ENTRY_ROUTE,
+    });
+  });
+});

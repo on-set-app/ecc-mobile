@@ -1,41 +1,45 @@
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LanguageButton } from '@/src/components/FunnelHeader';
 import { Wordmark } from '@/src/components/Wordmark';
-import { Button, Stack, Text } from '@/src/design/components';
+import { Button, FormMessage, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
-import { AUTH_INTENTS, AUTH_ROUTES, type AuthIntent } from '@/src/lib/auth-routes';
+import { AUTH_NOTICES, AUTH_ROUTES } from '@/src/lib/auth-routes';
+import { AUTH_NOTICE_COPY, authNoticeFromParam, joinRoleParam } from '@/src/lib/post-auth';
 import { useSignedOutScreenGuard } from '@/src/lib/route-guard';
+import type { SignupRole } from '@/src/lib/signup-flow';
+import { Roles } from '@/src/shared/enums';
 
 // =============================================================================
-// Signed-out entry (2026-12-16, owner feedback on build 17.1) — the screen
-// after the intro photos, and where every signed-out bounce lands: the
-// wordmark, one line, and a clear choice. Sign up is the primary action,
-// Sign in the secondary one.
+// Welcome — the signed-out entry (the join / sign-in redesign, 2026-12-17):
+// after the intro photos, and where every signed-out bounce lands. The ON-SET
+// logo and "Casting in Egypt, in one app.", then Join as talent (amber, the
+// one primary), Join as producer (grey) and "Already have an account? Sign
+// in". The language toggle (العربية / English) is in the top corner; it is
+// the app's own switch (setAppLocale), the same one Settings uses.
 // -----------------------------------------------------------------------------
-// Each button opens the email screen in that intent. The intent only words
-// the screens that follow: both paths are email → code, and the verify
-// answer decides (signup-flow.ts) — an existing address on Sign up signs in,
-// an unknown one on Sign in moves into sign-up.
-//
-// /welcome was this app's first entry screen (a carousel and two role
-// cards), then a redirect to the email screen; the route is the entry again.
+// An Apple or Google sign-in that found no account comes back here with
+// `notice=noAccount`, said in one line above the buttons.
 // A signed-in user who lands here by deep link goes to the root gate.
 // =============================================================================
 
-export default function SignedOutEntryScreen() {
+const WELCOME_NOTICES = [AUTH_NOTICES.NoAccount] as const;
+
+export default function WelcomeScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
+  const params = useLocalSearchParams<{ notice?: string }>();
+  const notice = authNoticeFromParam(params.notice, WELCOME_NOTICES);
   const access = useSignedOutScreenGuard();
   // The design-system Button does not swallow a second press, and a push
   // takes a frame to cover this screen: without the latch a fast double tap
-  // opens two email screens. It is released when the screen has focus again.
+  // opens two screens. It is released when the screen has focus again.
   const opening = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -46,11 +50,15 @@ export default function SignedOutEntryScreen() {
   if (access.kind === 'wait') return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
   if (access.kind === 'redirect') return <Redirect href={access.href as never} />;
 
-  const open = (intent: AuthIntent) => {
+  const go = (href: Parameters<typeof router.push>[0]) => {
     if (opening.current) return;
     opening.current = true;
-    router.push({ pathname: AUTH_ROUTES.Email, params: { intent } });
+    // The notice was about the last attempt; the next screen starts clean.
+    if (notice) router.setParams({ notice: undefined });
+    router.push(href);
   };
+  const join = (role: SignupRole) =>
+    go({ pathname: AUTH_ROUTES.Join, params: { role: joinRoleParam(role) } } as never);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -58,13 +66,11 @@ export default function SignedOutEntryScreen() {
         <View
           style={{
             flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-end',
             paddingHorizontal: space[4],
             minHeight: MIN_TOUCH_TARGET,
           }}
         >
-          <Wordmark />
           <LanguageButton />
         </View>
 
@@ -72,36 +78,50 @@ export default function SignedOutEntryScreen() {
           contentContainerStyle={{
             flexGrow: 1,
             justifyContent: 'center',
+            alignItems: 'center',
             paddingHorizontal: space[4],
             paddingVertical: space[6],
           }}
         >
-          <Stack gap={2}>
-            <Text variant="title1" accessibilityRole="header">
-              {t('auth.entry.title')}
-            </Text>
-            <Text variant="callout" tone="secondary">
-              {t('auth.entry.sub')}
+          <Stack gap={3} style={{ alignItems: 'center' }}>
+            <Wordmark />
+            <Text variant="title2" align="center">
+              {t('auth.welcome.tagline')}
             </Text>
           </Stack>
         </ScrollView>
 
         <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
           <Stack gap={3}>
+            {notice ? (
+              <FormMessage message={t(AUTH_NOTICE_COPY[notice].key)} tone={AUTH_NOTICE_COPY[notice].tone} />
+            ) : null}
             <Button
-              label={t('auth.entry.signUp')}
+              label={t('auth.welcome.joinTalent')}
               variant="primary"
               size="lg"
               fullWidth
-              onPress={() => open(AUTH_INTENTS.SignUp)}
+              onPress={() => join(Roles.TALENT)}
             />
             <Button
-              label={t('auth.entry.signIn')}
+              label={t('auth.welcome.joinProducer')}
               variant="secondary"
               size="lg"
               fullWidth
-              onPress={() => open(AUTH_INTENTS.SignIn)}
+              onPress={() => join(Roles.PRODUCER)}
             />
+            <Pressable
+              onPress={() => go(AUTH_ROUTES.SignIn as never)}
+              accessibilityRole="button"
+              accessibilityLabel={t('auth.welcome.signInLink')}
+              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignSelf: 'center' }}
+            >
+              {({ pressed }) => (
+                <Text variant="label" tone={pressed ? 'secondary' : 'primary'} align="center">
+                  {t('auth.welcome.signInLink')}
+                </Text>
+              )}
+            </Pressable>
           </Stack>
         </View>
       </SafeAreaView>

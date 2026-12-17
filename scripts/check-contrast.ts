@@ -70,6 +70,11 @@ const fixedPairs: [string, Duo, string, Duo, Pair['level']][] = [
   ['accentText', color.accentText, 'accentSoft', color.accentSoft, 'normal'],
   ['accentContrast', color.accentContrast, 'accent', color.accent, 'normal'],
   ['accentContrast', color.accentContrast, 'accentPressed', color.accentPressed, 'normal'],
+  ['appleInk', color.appleInk, 'appleFill', color.appleFill, 'normal'],
+  ['appleInk', color.appleInk, 'appleFillPressed', color.appleFillPressed, 'normal'],
+  // The Apple button's edge must mark it against the canvas (3:1, like a control outline).
+  ['appleEdge', color.appleEdge, 'bg', color.bg, 'ui'],
+  ['appleEdge', color.appleEdge, 'surface', color.surface, 'ui'],
   ['dangerContrast', color.dangerContrast, 'danger', color.danger, 'normal'],
   ['successInk', color.successInk, 'successSoft', color.successSoft, 'normal'],
   ['warningInk', color.warningInk, 'warningSoft', color.warningSoft, 'normal'],

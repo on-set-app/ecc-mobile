@@ -1,22 +1,27 @@
 // =============================================================================
-// Signed-out routes (round 4 set 2, email-first sign-up; the Sign in / Sign up
-// entry since 2026-12-16).
+// Signed-out routes (the join / sign-in redesign, 2026-12-17).
 // -----------------------------------------------------------------------------
-// intro photos → entry (Sign up · Sign in) → email → code → account type (new
-// users only) → name → onboarding. One module owns the paths so screens,
-// guards and the intro screen never spell them out.
+// intro photos → welcome ─┬ Join as talent   ─┐
+//                         ├ Join as producer ─┴→ join (role) ─┬ Apple / Google
+//                         │                                   └ email → Sign up with email
+//                         └ Sign in → Apple / Google / email + password
+// A new account then gets the name step and its role's onboarding; an
+// existing one goes into the app (post-auth.ts). One module owns the paths
+// so screens, guards and the intro screen never spell them out.
 // =============================================================================
 
 export const AUTH_ROUTES = {
-  /** The signed-out entry: the wordmark and the Sign up / Sign in choice. */
+  /** The signed-out entry: logo, tagline, Join as talent / producer, Sign in. */
   Entry: '/welcome',
-  /** Email entry, opened in one of the two intents (`intent` param). */
-  Email: '/auth/email',
-  /** Six-digit code. */
-  Verify: '/auth/verify',
-  /** Role cards + consent. New users only. */
-  AccountType: '/auth/account-type',
-  /** Name step: what is left of the old sign-up form. */
+  /** One sign-up screen per role (`role` param): Apple, Google, email. */
+  Join: '/auth/join',
+  /** Email + password sign-up, after "Continue with email" (`role` param). */
+  EmailSignup: '/auth/email-signup',
+  /** Apple, Google, or email + password, and "Forgot password?". */
+  SignIn: '/auth/signin',
+  /** "Set a new password", opened by the reset email's link (`token` param). */
+  ResetPassword: '/auth/reset-password',
+  /** Name step, right after a new account is made. */
   Name: '/auth/signup',
   /** Terms / Privacy sheet. */
   Legal: '/legal',
@@ -25,40 +30,52 @@ export const AUTH_ROUTES = {
 /** Where the intro photos (and every signed-out bounce) hand over to. */
 export const SIGNED_OUT_ENTRY_ROUTE = AUTH_ROUTES.Entry;
 
-// Retired but still resolving, for old links: /auth/login redirects to the
-// email screen as a sign-in.
-
 /**
- * `intent` param of the email screen, carried on to the code and
- * account-type screens: which of the entry's two buttons the user pressed.
- * It only words the screens. The requests are the same for both, and the
- * verify answer — not the intent — decides whether this is a sign-in or a
- * sign-up (signup-flow.ts).
+ * Retired routes that still resolve, so an old link or a flow left half-way
+ * in the previous build lands somewhere sensible (legacyAuthRedirect in
+ * post-auth.ts): the email and code screens, the account-type step and the
+ * old returning-user screen.
  */
-export const AUTH_INTENTS = {
-  SignUp: 'signup',
-  SignIn: 'signin',
+export const LEGACY_AUTH_ROUTES = {
+  Email: '/auth/email',
+  Verify: '/auth/verify',
+  AccountType: '/auth/account-type',
+  Login: '/auth/login',
 } as const;
 
-export type AuthIntent = (typeof AUTH_INTENTS)[keyof typeof AUTH_INTENTS];
-
-/** A missing or unknown param (an old link) reads as the entry's primary action. */
-export function authIntentFromParam(value: unknown): AuthIntent {
-  return value === AUTH_INTENTS.SignIn ? AUTH_INTENTS.SignIn : AUTH_INTENTS.SignUp;
-}
+/** The `intent` param value the old email and code screens carried for Sign in. */
+export const LEGACY_SIGN_IN_INTENT = 'signin';
 
 /**
- * The `intent` entry for the next screen's params, from this screen's own
- * param: carried only when it is one of the two intents, so a screen that
- * was reached without one passes none on.
+ * The reset email's universal link, `https://on-set.app/reset-password?token=…`.
+ * expo-router maps it to app/reset-password.tsx, which hands the token on to
+ * AUTH_ROUTES.ResetPassword (the `onset://auth/reset-password` form lands
+ * there directly).
  */
-export function intentParams(value: unknown): { intent?: AuthIntent } {
-  return value === AUTH_INTENTS.SignIn || value === AUTH_INTENTS.SignUp ? { intent: value } : {};
-}
+export const RESET_PASSWORD_LINK_PATH = '/reset-password';
 
-export function otherAuthIntent(intent: AuthIntent): AuthIntent {
-  return intent === AUTH_INTENTS.SignIn ? AUTH_INTENTS.SignUp : AUTH_INTENTS.SignIn;
-}
+/** `role` param of the join and email sign-up screens. */
+export const JOIN_ROLES = {
+  Talent: 'talent',
+  Producer: 'producer',
+} as const;
+
+export type JoinRole = (typeof JOIN_ROLES)[keyof typeof JOIN_ROLES];
+
+/**
+ * `notice` param of Welcome and Sign in: a one-line message the screen opens
+ * with, after something sent the user there.
+ */
+export const AUTH_NOTICES = {
+  /** Welcome: an Apple or Google sign-in found no account. */
+  NoAccount: 'noAccount',
+  /** Sign in: the new password is saved; sign in with it. */
+  PasswordReset: 'passwordReset',
+  /** Sign in: the reset link was used or too old; ask for a new one. */
+  ResetLinkInvalid: 'resetLinkInvalid',
+} as const;
+
+export type AuthNotice = (typeof AUTH_NOTICES)[keyof typeof AUTH_NOTICES];
 
 /** The talent's categories and skills steps, now run after the account exists. */
 export const TALENT_FUNNEL_ROUTES = {
@@ -67,29 +84,3 @@ export const TALENT_FUNNEL_ROUTES = {
 } as const;
 
 export const TALENT_ONBOARDING_ROUTE = '/talent-onboarding';
-
-/** `mode` param of the code screen. */
-export const VERIFY_MODES = {
-  /** First check of the code: no `signup` block, the server sorts the user. */
-  Entry: 'entry',
-  /** A fresh code for the last sign-up step, after the first one died. */
-  Signup: 'signup',
-} as const;
-
-export type VerifyMode = (typeof VERIFY_MODES)[keyof typeof VERIFY_MODES];
-
-export function verifyModeFromParam(value: unknown): VerifyMode {
-  return value === VERIFY_MODES.Signup ? VERIFY_MODES.Signup : VERIFY_MODES.Entry;
-}
-
-/** `notice` param of the code screen. */
-export const VERIFY_NOTICES = {
-  /** The first code died at the last step; a new one was sent. */
-  NewCodeSent: 'newCodeSent',
-  /** The first code died and the new one could not be sent. */
-  CodeExpired: 'codeExpired',
-  /** The server's cooldown: a code went out moments ago, no new one was sent. */
-  CodeJustSent: 'codeJustSent',
-} as const;
-
-export type VerifyNotice = (typeof VERIFY_NOTICES)[keyof typeof VERIFY_NOTICES];

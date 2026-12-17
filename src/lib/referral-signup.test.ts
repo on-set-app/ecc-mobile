@@ -13,7 +13,9 @@ import {
   referralFailureFieldNote,
   referralFailureFromError,
   referralFailureNote,
+  referralFieldRequired,
   referralFieldVisible,
+  referralPrefill,
   referralSubmitIssue,
   roleCallReferralCode,
   signupConfigFrom,
@@ -198,6 +200,51 @@ describe('Create account with the field', () => {
 
   it('asks nothing when the field is hidden', () => {
     expect(referralSubmitIssue({ visible: false, state: { kind: 'empty' } }, 'en')).toBeNull();
+  });
+
+  it('lets an optional field go empty (the talent join screen, switch off)', () => {
+    expect(referralSubmitIssue({ visible, required: false, state: { kind: 'empty' } }, 'en')).toBeNull();
+  });
+
+  it('still blocks a refused code in an optional field', () => {
+    const state: ReferralCheckState = { kind: 'malformed' };
+    expect(referralSubmitIssue({ visible, required: false, state }, 'en')).toEqual({
+      tone: 'error',
+      key: 'referral.errors.notFound',
+    });
+  });
+});
+
+describe('the talent join screen (2026-12-17)', () => {
+  it('always shows the field to a talent, never to a producer', () => {
+    const base = { config: DEFAULT_SIGNUP_CONFIG, revealed: false, alwaysForTalent: true };
+    expect(referralFieldVisible({ ...base, isTalent: true })).toBe(true);
+    expect(referralFieldVisible({ ...base, isTalent: false })).toBe(false);
+  });
+
+  it('requires a code only while the switch is on, or the server asked', () => {
+    expect(referralFieldRequired({ isTalent: true, config: DEFAULT_SIGNUP_CONFIG, revealed: false })).toBe(false);
+    expect(referralFieldRequired({ isTalent: true, config: REQUIRED, revealed: false })).toBe(true);
+    expect(referralFieldRequired({ isTalent: true, config: DEFAULT_SIGNUP_CONFIG, revealed: true })).toBe(true);
+    expect(referralFieldRequired({ isTalent: false, config: REQUIRED, revealed: true })).toBe(false);
+  });
+});
+
+describe('referralPrefill', () => {
+  it('fills from the invite link when nothing was typed', () => {
+    expect(referralPrefill({ edited: false, draftCode: undefined, pendingInvite: '7KQ4M2XA' })).toBe('7KQ4M2XA');
+  });
+
+  it('prefers what was typed earlier on this device', () => {
+    expect(referralPrefill({ edited: false, draftCode: 'ABCD2345', pendingInvite: '7KQ4M2XA' })).toBe('ABCD2345');
+  });
+
+  it('never overwrites a field the user has typed in', () => {
+    expect(referralPrefill({ edited: true, draftCode: 'ABCD2345', pendingInvite: '7KQ4M2XA' })).toBeNull();
+  });
+
+  it('leaves the field alone when there is nothing to fill', () => {
+    expect(referralPrefill({ edited: false, draftCode: ' ', pendingInvite: null })).toBeNull();
   });
 });
 

@@ -28,17 +28,54 @@
       "placementNote": "Skipped on review: no illustration on this page."
     },
     {
-      "route": "/auth/email",
-      "file": "app/auth/email.tsx",
-      "flow": "sign-up / sign-in",
-      "step": "email (opened from the /welcome entry by Sign up or Sign in)",
+      "route": "/auth/join",
+      "file": "app/auth/join.tsx",
+      "flow": "sign-up",
+      "step": "join as talent / producer (role param), opened from /welcome",
       "kind": "stage-door",
       "motif": "The stage door opening, lamp lit: the way in",
-      "placement": "Above title1 t(copy.titleKey) (auth.email.signUp.title / auth.email.signIn.title), under the Back + language row",
+      "placement": "Above title1 auth.join.titleTalent / auth.join.titleProducer, under the Back row",
       "align": "start",
       "treatment": "include",
       "status": "placed",
-      "notes": "Round 4 set 2: replaced the /welcome carousel + role cards and /auth/login (redirect). Since 2026-12-16 /welcome is the Sign up / Sign in entry in front of this screen (wordmark, one line, two buttons; no illustration). The welcome carousel's three kinds stay in use on their own pages."
+      "notes": "2026-12-17 join / sign-in redesign: replaced /auth/email (now a redirect). /welcome stays without an illustration (logo, tagline, three actions)."
+    },
+    {
+      "route": "/auth/email-signup",
+      "file": "app/auth/email-signup.tsx",
+      "flow": "sign-up",
+      "step": "email + password, after Continue with email",
+      "kind": "envelope",
+      "motif": "An opened envelope with a code card and an amber seal",
+      "placement": "Above title1 t('auth.emailSignup.title')",
+      "align": "start",
+      "treatment": "include",
+      "status": "placed",
+      "notes": "Takes envelope over from the retired code screen (/auth/verify)."
+    },
+    {
+      "route": "/auth/signin",
+      "file": "app/auth/signin.tsx",
+      "flow": "sign-in",
+      "step": "Apple / Google / email + password",
+      "kind": "stage-door",
+      "motif": "The stage door opening, lamp lit: the way in",
+      "placement": "Above title1 t('auth.signIn.title')",
+      "align": "start",
+      "treatment": "include",
+      "status": "placed"
+    },
+    {
+      "route": "/auth/reset-password",
+      "file": "app/auth/reset-password.tsx",
+      "flow": "sign-in",
+      "step": "set a new password, from the reset email's link",
+      "kind": "envelope",
+      "motif": "An opened envelope with a code card and an amber seal",
+      "placement": "Above title1 t('auth.reset.title')",
+      "align": "start",
+      "treatment": "include",
+      "status": "placed"
     },
     {
       "route": "/funnel/cats",
@@ -65,42 +102,17 @@
       "status": "placed"
     },
     {
-      "route": "/auth/account-type",
-      "file": "app/auth/account-type.tsx",
-      "flow": "sign-up",
-      "step": "account type + consent (new users only, after the code)",
-      "kind": "two-passes",
-      "motif": "Two passes on one rail, a light cast pass and a dark crew pass: pick yours",
-      "placement": "Above title1 t('auth.accountType.title')",
-      "align": "start",
-      "treatment": "include",
-      "status": "placed",
-      "notes": "Shares two-passes with /role: the same choice, and a person only ever sees one of them."
-    },
-    {
       "route": "/auth/signup",
       "file": "app/auth/signup.tsx",
       "flow": "sign-up",
-      "step": "name; 1 of 4 (talent), no step bar for producers",
+      "step": "name, right after a new account (Apple, Google or email); 1 of 4 (talent), no step bar for producers",
       "kind": "stage-door",
       "motif": "The stage door opening, lamp lit: the way in",
       "placement": "Above title1 t('auth.signup.title')",
       "align": "start",
       "treatment": "include",
       "status": "placed",
-      "notes": "Shares stage-door with /auth/email: the door opens at the email and the new user walks through it here."
-    },
-    {
-      "route": "/auth/verify",
-      "file": "app/auth/verify.tsx",
-      "flow": "sign-up / sign-in",
-      "step": "code",
-      "kind": "envelope",
-      "motif": "An opened envelope with a code card and an amber seal",
-      "placement": "Above title1 t('auth.verify.title6'), both ?mode=entry and ?mode=signup",
-      "align": "start",
-      "treatment": "include",
-      "status": "placed"
+      "notes": "Shares stage-door with /auth/join and /auth/signin: the door opens at the join screen and the new user walks through it here."
     },
     {
       "route": "/role",
@@ -548,27 +560,115 @@
     }
   ],
   "excluded": [
-    { "route": "/(tabs)/*", "file": "app/(tabs)/", "reason": "Tab roots (incl. Me): lists, feeds and the profile hero; empty states keep the existing state art." },
-    { "route": "/notifications", "file": "app/notifications/index.tsx", "reason": "Feed; empty state already uses quiet-on-set." },
-    { "route": "/saved", "file": "app/saved.tsx", "reason": "List." },
-    { "route": "/projects/[id]/applications", "file": "app/projects/[id]/applications.tsx", "reason": "Applicant list." },
-    { "route": "/projects/[id]/client-links", "file": "app/projects/[id]/client-links.tsx", "reason": "List of links." },
-    { "route": "/projects/[id]/compare", "file": "app/projects/[id]/compare.tsx", "reason": "Comparison table." },
-    { "route": "/blocked-accounts", "file": "app/blocked-accounts.tsx", "reason": "List." },
-    { "route": "/profiles/talent/[id]/credits", "file": "app/profiles/talent/[id]/credits.tsx", "reason": "Paginated list." },
-    { "route": "/threads/[id]", "file": "app/threads/[id].tsx", "reason": "Chat thread." },
-    { "route": "/tapes/record/[id]", "file": "app/tapes/record/[id].tsx", "reason": "Live camera recorder (only the permission gate gets art, see pages)." },
-    { "route": "/tapes/review/[id]", "file": "app/tapes/review/[id].tsx", "reason": "Media player; empty state has its own art plan." },
-    { "route": "/tape-requests/sides/[id]", "file": "app/tape-requests/sides/[id].tsx", "reason": "Reading view with text-size controls." },
-    { "route": "/projects/[id]", "file": "app/projects/[id]/index.tsx", "reason": "Detail page with its own cover hero." },
-    { "route": "/roles/[id]", "file": "app/roles/[id].tsx", "reason": "Detail page with the project cover as hero." },
-    { "route": "/bookings/[id]", "file": "app/bookings/[id].tsx", "reason": "Detail page; ACCEPTED bookings already show the booked artwork." },
-    { "route": "/applications/[id]", "file": "app/applications/[id].tsx", "reason": "Applicant detail (media-led)." },
-    { "route": "/my-applications/[id]", "file": "app/my-applications/[id].tsx", "reason": "Object detail page; the status timeline is the visual." },
-    { "route": "/profiles/talent/[id]", "file": "app/profiles/talent/[id]/index.tsx", "reason": "Profile with its own photo hero." },
-    { "route": "/profiles/producer/[id]", "file": "app/profiles/producer/[id]/index.tsx", "reason": "Profile with its own logo header." },
-    { "route": "LocationPickerModal", "file": "src/screens/location/LocationPickerModal.tsx", "reason": "Full-screen map." },
-    { "route": "/ (index) and ProfileCheckState", "file": "app/index.tsx", "reason": "Transient redirect / loading / error state." },
-    { "route": "layouts", "file": "app/_layout.tsx, app/auth/_layout.tsx, app/(tabs)/_layout.tsx", "reason": "Navigation infrastructure." }
+    {
+      "route": "/(tabs)/*",
+      "file": "app/(tabs)/",
+      "reason": "Tab roots (incl. Me): lists, feeds and the profile hero; empty states keep the existing state art."
+    },
+    {
+      "route": "/notifications",
+      "file": "app/notifications/index.tsx",
+      "reason": "Feed; empty state already uses quiet-on-set."
+    },
+    {
+      "route": "/saved",
+      "file": "app/saved.tsx",
+      "reason": "List."
+    },
+    {
+      "route": "/projects/[id]/applications",
+      "file": "app/projects/[id]/applications.tsx",
+      "reason": "Applicant list."
+    },
+    {
+      "route": "/projects/[id]/client-links",
+      "file": "app/projects/[id]/client-links.tsx",
+      "reason": "List of links."
+    },
+    {
+      "route": "/projects/[id]/compare",
+      "file": "app/projects/[id]/compare.tsx",
+      "reason": "Comparison table."
+    },
+    {
+      "route": "/blocked-accounts",
+      "file": "app/blocked-accounts.tsx",
+      "reason": "List."
+    },
+    {
+      "route": "/profiles/talent/[id]/credits",
+      "file": "app/profiles/talent/[id]/credits.tsx",
+      "reason": "Paginated list."
+    },
+    {
+      "route": "/threads/[id]",
+      "file": "app/threads/[id].tsx",
+      "reason": "Chat thread."
+    },
+    {
+      "route": "/tapes/record/[id]",
+      "file": "app/tapes/record/[id].tsx",
+      "reason": "Live camera recorder (only the permission gate gets art, see pages)."
+    },
+    {
+      "route": "/tapes/review/[id]",
+      "file": "app/tapes/review/[id].tsx",
+      "reason": "Media player; empty state has its own art plan."
+    },
+    {
+      "route": "/tape-requests/sides/[id]",
+      "file": "app/tape-requests/sides/[id].tsx",
+      "reason": "Reading view with text-size controls."
+    },
+    {
+      "route": "/projects/[id]",
+      "file": "app/projects/[id]/index.tsx",
+      "reason": "Detail page with its own cover hero."
+    },
+    {
+      "route": "/roles/[id]",
+      "file": "app/roles/[id].tsx",
+      "reason": "Detail page with the project cover as hero."
+    },
+    {
+      "route": "/bookings/[id]",
+      "file": "app/bookings/[id].tsx",
+      "reason": "Detail page; ACCEPTED bookings already show the booked artwork."
+    },
+    {
+      "route": "/applications/[id]",
+      "file": "app/applications/[id].tsx",
+      "reason": "Applicant detail (media-led)."
+    },
+    {
+      "route": "/my-applications/[id]",
+      "file": "app/my-applications/[id].tsx",
+      "reason": "Object detail page; the status timeline is the visual."
+    },
+    {
+      "route": "/profiles/talent/[id]",
+      "file": "app/profiles/talent/[id]/index.tsx",
+      "reason": "Profile with its own photo hero."
+    },
+    {
+      "route": "/profiles/producer/[id]",
+      "file": "app/profiles/producer/[id]/index.tsx",
+      "reason": "Profile with its own logo header."
+    },
+    {
+      "route": "LocationPickerModal",
+      "file": "src/screens/location/LocationPickerModal.tsx",
+      "reason": "Full-screen map."
+    },
+    {
+      "route": "/ (index) and ProfileCheckState",
+      "file": "app/index.tsx",
+      "reason": "Transient redirect / loading / error state."
+    },
+    {
+      "route": "layouts",
+      "file": "app/_layout.tsx, app/auth/_layout.tsx, app/(tabs)/_layout.tsx",
+      "reason": "Navigation infrastructure."
+    }
   ]
 }

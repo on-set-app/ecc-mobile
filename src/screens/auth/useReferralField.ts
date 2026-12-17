@@ -12,7 +12,9 @@ import {
   pausedConfigNote,
   referralFailureFieldNote,
   referralFailureNote,
+  referralFieldRequired,
   referralFieldVisible,
+  referralPrefill,
   referralSubmitIssue,
   type AppLanguage,
   type FieldNote,
@@ -26,11 +28,12 @@ import { getPendingInvite } from '@/src/store/referral';
 
 // =============================================================================
 // The Referral code field's state (referral contract §2–§4), shared by the
-// talent's name step (app/auth/signup.tsx) and /role. The decisions are in
+// talent's join screen (app/auth/join.tsx) and /role. The decisions are in
 // src/lib/referral-signup.ts; this wires them to React, the network and the
 // device:
 //   * GET /public/signup-config once (failure → not required);
-//   * the field pre-filled from the draft, else from an invite link;
+//   * the field pre-filled from the draft, else from an invite link
+//     (referralPrefill);
 //   * a debounced GET /referrals/:code while it is shown;
 //   * the line under it: a refusal from Create account first, then the
 //     check, then "sign-ups are paused", else the helper.
@@ -57,10 +60,12 @@ export interface ReferralField {
 export function useReferralField(options: {
   isTalent: boolean;
   lang: AppLanguage;
-  /** Keep the field in the sign-up draft, where the code screen reads it. */
+  /** Keep the field in the sign-up draft, where Sign up with email reads it. */
   persistToDraft: boolean;
+  /** Show the field to a talent even when the server does not require a code. */
+  alwaysForTalent?: boolean;
 }): ReferralField {
-  const { isTalent, lang, persistToDraft } = options;
+  const { isTalent, lang, persistToDraft, alwaysForTalent = false } = options;
   const [config, setConfig] = useState<SignupConfig>(DEFAULT_SIGNUP_CONFIG);
   const [revealed, setRevealed] = useState(false);
   const [value, setRawValue] = useState('');
@@ -71,7 +76,8 @@ export function useReferralField(options: {
   // Set by the first keystroke: a late restore must not undo it.
   const edited = useRef(false);
 
-  const visible = referralFieldVisible({ isTalent, config, revealed });
+  const visible = referralFieldVisible({ isTalent, config, revealed, alwaysForTalent });
+  const required = referralFieldRequired({ isTalent, config, revealed });
   const code = normalizeReferralCode(value);
   const debouncedCode = useDebouncedValue(code, REFERRAL_CHECK_DEBOUNCE_MS);
   const localState = localCheckState(debouncedCode);
@@ -84,7 +90,12 @@ export function useReferralField(options: {
     });
     void Promise.all([getFunnel(), getPendingInvite()]).then(([draft, invite]) => {
       if (cancelled) return;
-      if (!edited.current) setRawValue(draft.referralCode ?? invite ?? '');
+      const prefill = referralPrefill({
+        edited: edited.current,
+        draftCode: draft.referralCode,
+        pendingInvite: invite,
+      });
+      if (prefill !== null) setRawValue(prefill);
       setHydrated(true);
     });
     return () => {
@@ -135,7 +146,7 @@ export function useReferralField(options: {
   };
 
   const validateForSubmit = (): boolean => {
-    const issue = referralSubmitIssue({ visible, state: check }, lang);
+    const issue = referralSubmitIssue({ visible, required, state: check }, lang);
     setSubmitNote(issue);
     return issue === null;
   };
