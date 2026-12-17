@@ -220,7 +220,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
     <TalentProfileView
       profile={profile}
       mode="owner"
-      // Room for the floating tab bar (iOS); 0 elsewhere.
+      // Room for the floating tab bar (iOS, Android); 0 on web.
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       titleRow={<TitleRow title={t('profile.header.title')} onEdit={onEdit} />}

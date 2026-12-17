@@ -8,7 +8,8 @@ import { tabBarInset } from '@/src/lib/tab-bar-layout';
 // =============================================================================
 // useTabBarInset — how much of a tab screen the tab bar covers.
 // -----------------------------------------------------------------------------
-// On iOS the bar floats over the screens (glass / blur), so content scrolls
+// On iOS and Android the bar is a floating capsule over the screens (glass /
+// blur on iOS, solid on Android), so content scrolls
 // beneath it and every tab screen has to leave room at its end:
 //
 //   const tabBar = useTabBarInset();
@@ -20,7 +21,7 @@ import { tabBarInset } from '@/src/lib/tab-bar-layout';
 // A screen that does not scroll pads its own bottom by `overlap` instead
 // (ScreenShell does this unless told `underTabBar`).
 //
-// On Android and web, and on any screen outside the tab navigator, the bar
+// On web, and on any screen outside the tab navigator, the bar
 // covers nothing: `overlap` is 0 and `scrollIndicatorInsets` is undefined, so
 // the same code is a no-op there.
 // =============================================================================

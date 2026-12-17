@@ -15,16 +15,16 @@ import { useTabBarInset } from '../use-tab-bar-inset';
 // canonical — RN's built-in is iOS-only (a no-op on Android), which is what
 // let the chat header overlap the Android status bar.
 //
-// Tab bar (iOS): the bar floats over the tab screens. By default the shell
+// Tab bar (iOS, Android): the bar floats over the tab screens. By default the shell
 // keeps its children ABOVE the bar, exactly where they sat when the bar was
 // part of the layout — right for spinners, empty and error states. A screen
 // whose child is a scroll view passes `underTabBar` and insets the scroll
 // content itself (useTabBarInset), so rows pass beneath the glass. Where the
-// bar does not float (Android, web) both modes are the layout they always were.
+// bar does not float (web) both modes are the layout they always were.
 // =============================================================================
 
 // Bottom is left out where the bar floats: the shell reaches the screen's
-// bottom edge there, and the bar's own height already includes that inset.
+// bottom edge there, and the tab bar overlap already includes that inset.
 const EDGES_ABOVE_FLOATING_BAR = ['top', 'left', 'right'] as const;
 
 export interface ScreenShellProps extends ViewProps {

@@ -672,7 +672,7 @@ function SearchScreen() {
 }
 
 // ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area. Stays
-// above a floating tab bar (iOS) unless `underTabBar`: the results list runs
+// above a floating tab bar (iOS, Android) unless `underTabBar`: the results list runs
 // beneath the bar and insets its own content.
 function ScreenShell({
   children,

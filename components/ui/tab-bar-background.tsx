@@ -1,6 +1,6 @@
 import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useReduceTransparency } from '@/hooks/use-reduce-transparency';
 import { useTheme } from '@/src/design/theme';
@@ -11,11 +11,13 @@ import {
 } from '@/src/lib/tab-bar-layout';
 
 // =============================================================================
-// TabBarBackground — what sits behind the tab bar's icons and labels.
+// TabBarBackground — what fills the floating tab bar capsule.
 //   iOS 26+        Liquid Glass (expo-glass-effect)
 //   older iOS      system chrome material blur (expo-blur)
-//   Reduce Transparency, Android, web: the opaque canvas
-// The choice is src/lib/tab-bar-layout.ts (tested); this only draws it.
+//   Reduce Transparency, Android, web: the opaque `surface`
+// The choice is src/lib/tab-bar-layout.ts (tested); this only draws it, in
+// the capsule's own shape (the bar also clips, but glass draws its edge
+// highlight from its own corner radius).
 // =============================================================================
 
 const BLUR_INTENSITY = 100;
@@ -47,14 +49,21 @@ export function useTabBarBackgroundKind(): TabBarBackgroundKind {
   });
 }
 
-export function TabBarBackground({ kind }: { kind: TabBarBackgroundKind }) {
+export function TabBarBackground({
+  kind,
+  cornerRadius,
+}: {
+  kind: TabBarBackgroundKind;
+  cornerRadius: number;
+}) {
   const theme = useTheme();
+  const shape: ViewStyle = { borderRadius: cornerRadius, borderCurve: 'continuous' };
 
   if (kind === TabBarBackgroundKinds.Glass) {
     // colorScheme follows the app's own theme preference, not only the OS.
     return (
       <GlassView
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, shape]}
         glassEffectStyle="regular"
         colorScheme={theme.scheme}
       />
@@ -64,12 +73,14 @@ export function TabBarBackground({ kind }: { kind: TabBarBackgroundKind }) {
   if (kind === TabBarBackgroundKinds.Blur) {
     return (
       <BlurView
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, shape]}
         tint={theme.scheme === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
         intensity={BLUR_INTENSITY}
       />
     );
   }
 
-  return <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }]} />;
+  // `surface`, not `bg`: the capsule floats on the canvas and has to read as
+  // a separate object. Ink and secondary on surface are contrast-checked.
+  return <View style={[StyleSheet.absoluteFill, shape, { backgroundColor: theme.surface }]} />;
 }
