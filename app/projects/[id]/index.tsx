@@ -24,6 +24,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { isolate, numberRange } from '@/src/lib/bidi';
+import { roleAddingClosed, ROLE_ADD_CLOSED_COPY } from '@/src/lib/role-add-window';
 import { lookSummaryParts } from '@/src/lib/role-look';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import { listClientLinks } from '@/src/lib/client-link-client';
@@ -310,6 +311,10 @@ function ProjectDetailScreen() {
   // can save it — a live call (decision G) or an unfrozen draft.
   const rolesEditable =
     project.status === 'PUBLISHED' || (project.status === 'DRAFT' && !project.rolesFrozen);
+  // Roles can be added only through the deadline's day; existing ones stay
+  // editable. The footer says why the Add row is gone.
+  const addClosed = roleAddingClosed(project.applyDeadline);
+  const canAddRole = rolesEditable && !addClosed;
   const isDraft = project.status === 'DRAFT';
   const deletable =
     (project.status === 'DRAFT' || project.status === 'REJECTED') && !firstPublishedAtOf(project);
@@ -488,7 +493,13 @@ function ProjectDetailScreen() {
         {hasRoles || rolesEditable ? (
           <ListGroup
             header={t('projects.detail.rolesLabel', { count: project.roles.length })}
-            footer={hasRoles ? undefined : t('projects.detail.noRolesHint')}
+            footer={
+              rolesEditable && addClosed
+                ? t(ROLE_ADD_CLOSED_COPY)
+                : hasRoles
+                  ? undefined
+                  : t('projects.detail.noRolesHint')
+            }
           >
             {hasFunnel && hasRoles ? (
               <ListRow
@@ -511,7 +522,7 @@ function ProjectDetailScreen() {
                 }
               />
             ))}
-            {rolesEditable ? (
+            {canAddRole ? (
               <ListRow
                 title={t('projects.roles.addCta')}
                 tone="accent"

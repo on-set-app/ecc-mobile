@@ -51,6 +51,7 @@ import {
   DialectChecklist,
 } from '@/src/screens/dialects/DialectChecklist';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { roleAddingClosed, ROLE_ADD_CLOSED_COPY } from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   RoleSkillPicker,
@@ -131,6 +132,9 @@ function RoleBuilderScreen() {
   // review warning); a failed load says so with a Retry.
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  // Opened to add a role after the call's deadline day (a deep link, or a
+  // list loaded before midnight): say so in place of the form.
+  const [addClosed, setAddClosed] = useState(false);
   // State lags a render behind: a double tap on Add would send twice.
   const submittingRef = useRef(false);
   const seededRef = useRef(false);
@@ -179,6 +183,12 @@ function RoleBuilderScreen() {
         return;
       }
       setProjectStatus(project.status);
+      if (!isEdit && roleAddingClosed(project.applyDeadline)) {
+        setAddClosed(true);
+        // The form message (read out on iOS), in place of the form.
+        formErrors.setMessage(t(ROLE_ADD_CLOSED_COPY));
+        return;
+      }
       if (isEdit && roleId) {
         const role = project.roles.find((r) => r.id === roleId);
         if (!role) {
@@ -263,7 +273,7 @@ function RoleBuilderScreen() {
   // Submit
   // ---------------------------------------------------------------------------
   const onSubmit = () => {
-    if (!id || !loaded || submittingRef.current) return;
+    if (!id || !loaded || addClosed || submittingRef.current) return;
     // Q2.11 (P-20): this used to fan every Zod issue out into its own
     // toast. Round 4 (F): the errors are under their fields only; validate()
     // brings the first into view and has the screen reader say how many.
@@ -373,11 +383,22 @@ function RoleBuilderScreen() {
       rightAction={{
         label: isEdit ? t('projects.roleModal.save') : t('projects.roleModal.add'),
         emphasized: true,
-        disabled: loading || submitting || !loaded,
+        disabled: loading || submitting || !loaded || addClosed,
         onPress: onSubmit,
       }}
     />
   );
+
+  if (addClosed) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        {header}
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[4] }}>
+          <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+        </View>
+      </View>
+    );
+  }
 
   if (loading) {
     return (

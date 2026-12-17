@@ -1429,6 +1429,7 @@
       "heightLabel": "Height (cm)",
       "weightLabel": "Weight (kg)",
       "lookHelper": "Optional, like age. Leave a box empty for no limit.",
+      "addClosed": "Roles can't be added after this call's deadline.",
       "errors": {
         "frozen": "This call is with our moderators, so its roles are locked until they're done.",
         "title": "Role title must be 2-120 characters.",
@@ -1454,7 +1455,8 @@
         "adultAgeFloor": "Ages start at 18 — every role on ON-SET is 18+.",
         "heightBounds": "Must be {{range}} cm",
         "weightBounds": "Must be {{range}} kg",
-        "rangeOrder": "Can't be below “From”"
+        "rangeOrder": "Can't be below “From”",
+        "deadlinePassed": "This call's deadline has passed, so you can't add a role to it."
       },
       "liveEdit": {
         "note": "This call is live. Adding a role, or changing a role's title, description, pay, gender or age, sends the whole call back to review. Everything else applies straight away.",

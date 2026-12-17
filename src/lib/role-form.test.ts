@@ -145,6 +145,36 @@ describe('roleSaveFailureToFormErrors', () => {
     expect(roleSaveFailureToFormErrors(refusal, t, true).message).toBe('projects.role.errors.roleNotEditable');
   });
 
+  it('says a role added after the deadline was refused, with the server\'s own words', () => {
+    const add = (message: string) =>
+      roleSaveFailureToFormErrors(
+        { status: 409, code: PROJECT_ERROR_CODES.DeadlinePassed, message },
+        t,
+        false,
+      );
+    expect(add('Applications for this project closed on 2026-12-17')).toEqual({
+      fields: {},
+      message: 'projects.role.errors.deadlinePassed\nApplications for this project closed on 2026-12-17',
+    });
+    expect(add('  ')).toEqual({ fields: {}, message: 'projects.role.errors.deadlinePassed' });
+    expect(
+      roleSaveFailureToFormErrors(
+        { status: 400, code: PROJECT_ERROR_CODES.ApplyDeadlinePast, message: '' },
+        t,
+        false,
+      ).message,
+    ).toBe('projects.role.errors.deadlinePassed');
+  });
+
+  it('keeps an edit refused with a deadline code on the old path', () => {
+    const placed = roleSaveFailureToFormErrors(
+      { status: 409, code: PROJECT_ERROR_CODES.DeadlinePassed, message: 'x' },
+      t,
+      true,
+    );
+    expect(placed.message).not.toContain('projects.role.errors.deadlinePassed');
+  });
+
   it('says "try again" only where retrying can work', () => {
     const say = (refusal: RoleSaveRefusal | null) => roleSaveFailureToFormErrors(refusal, t, false).message;
     expect(say(null)).toBe('projects.role.errors.saveCreate');

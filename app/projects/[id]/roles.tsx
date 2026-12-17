@@ -25,6 +25,7 @@ import { ApiError } from '@/src/lib/api';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
+import { roleAddingClosed, ROLE_ADD_CLOSED_COPY } from '@/src/lib/role-add-window';
 import { closeRole, deleteRole } from '@/src/lib/role-client';
 import { firstPublishedAtOf, isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
@@ -212,6 +213,10 @@ function RolesScreen() {
   // ---------------------------------------------------------------------------
   const isDraft =
     load.status === 'ready' && load.project.status === 'DRAFT' && !load.project.rolesFrozen;
+  // Roles can be added only through the deadline's day (role-add-window);
+  // the ones there stay editable.
+  const addClosed = load.status === 'ready' && roleAddingClosed(load.project.applyDeadline);
+  const canAddRole = isDraft && !addClosed;
 
   if (load.status !== 'ready') {
     return (
@@ -272,7 +277,7 @@ function RolesScreen() {
             <Text variant="callout" tone="secondary" align="center">
               {t('projects.roles.empty.subtitle')}
             </Text>
-            {isDraft ? (
+            {canAddRole ? (
               <View style={{ paddingTop: space[2] }}>
                 <Button
                   label={t('projects.roles.addFirstCta')}
@@ -281,11 +286,18 @@ function RolesScreen() {
                   onPress={onAddRole}
                 />
               </View>
+            ) : isDraft && addClosed ? (
+              <Text variant="callout" tone="secondary" align="center">
+                {t(ROLE_ADD_CLOSED_COPY)}
+              </Text>
             ) : null}
           </Stack>
         ) : (
           <WithPageIllustration kind="costume-rail" visible={isDraft}>
-            <ListGroup header={t('projects.roles.header', { count: roles.length })}>
+            <ListGroup
+              header={t('projects.roles.header', { count: roles.length })}
+              footer={isDraft && addClosed ? t(ROLE_ADD_CLOSED_COPY) : undefined}
+            >
               {roles.map((r) => {
                 const removal = roleRemovalAction(project, r);
                 const onRemove =
@@ -310,7 +322,7 @@ function RolesScreen() {
                   />
                 );
               })}
-              {isDraft ? (
+              {canAddRole ? (
                 <ListRow
                   title={t('projects.roles.addCta')}
                   tone="accent"
