@@ -3,6 +3,7 @@ import {
   effectiveProducerRequirements,
   isRequirementRequired,
   producerRequirements,
+  unfileableMissingKinds,
 } from './producer-requirements';
 import { producerKindsFor } from './producer-verification';
 import { ProducerEntityTypeValues } from '../shared/enums';
@@ -123,5 +124,13 @@ describe('effectiveProducerRequirements', () => {
   it('does not change the table itself', () => {
     effectiveProducerRequirements('COMPANY', ['TAX_ID'], COMPANY_FILEABLE);
     expect(producerRequirements('COMPANY').find((r) => r.id === 'TAX_ID')?.required).toBe(false);
+  });
+});
+
+describe('unfileableMissingKinds', () => {
+  it('names what the server asks for that the account cannot file, once each', () => {
+    expect(unfileableMissingKinds(['NATIONAL_ID', 'PASSPORT', 'PASSPORT'], INDIVIDUAL_FILEABLE)).toEqual(['PASSPORT']);
+    expect(unfileableMissingKinds(['TAX_ID'], INDIVIDUAL_FILEABLE)).toEqual(['TAX_ID']);
+    expect(unfileableMissingKinds(['REPRESENTATIVE_ID', 'TAX_ID'], COMPANY_FILEABLE)).toEqual([]);
   });
 });

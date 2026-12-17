@@ -1045,7 +1045,8 @@
     "requirements": {
       "IDENTITY": {
         "title": "National ID",
-        "subtitle": "Your own national ID. Front and back."
+        "subtitle": "Your own national ID. Front and back.",
+        "passportRenewHint": "You'll need your national ID when this renews."
       }
     },
     "taxIdLabel": "Tax registration number",
@@ -1113,7 +1114,9 @@
         "optional": "Optional",
         "earlier": "Earlier checks"
       },
-      "updateNeeded": "This version of the app can't show everything we need from you. Update ON-SET to see the full list."
+      "updateNeeded": "This version of the app can't show everything we need from you. Update ON-SET to see the full list.",
+      "contactSupport": "We still need a document the app can't take. Contact ON-SET support.",
+      "optionalRenewNote": "Renewing the required document is enough. The others are optional."
     },
     "row": {
       "notSubmitted": "Your first project can't go live until you're verified.",
@@ -2861,7 +2864,6 @@
   "verifyIdentity": {
     "title": "Verify your identity",
     "sub": "A person on our team checks it. Producers only ever see a badge.",
-    "kindLabel": "Document type",
     "kinds": {
       "NATIONAL_ID": {
         "title": "National ID",

@@ -50,6 +50,23 @@ describe('producerSubmitForm (what the form opens on)', () => {
     });
   });
 
+  it.each<[string | string[]]>([['PASSPORT'], [['PASSPORT']], ['PASSPORT,PASSPORT']])(
+    'an individual\'s old passport link %j opens the national ID form',
+    (kind) => {
+      expect(producerSubmitForm({ kind }, 'INDIVIDUAL')).toEqual({
+        mode: 'form',
+        legacy: false,
+        asked: ['NATIONAL_ID'],
+        offered: ['NATIONAL_ID'],
+        preselected: 'NATIONAL_ID',
+      });
+    },
+  );
+
+  it.each([['COMPANY'], [null]] as const)('a passport link on a %s account is not mapped', (entityType) => {
+    expect(producerSubmitForm({ kind: 'PASSPORT' }, entityType)).toEqual({ mode: 'redirect' });
+  });
+
   it('an old "passport or national ID" link opens the national ID form, no picker', () => {
     expect(producerSubmitForm({ kind: 'PASSPORT,NATIONAL_ID' }, 'INDIVIDUAL')).toEqual({
       mode: 'form',
@@ -100,7 +117,6 @@ describe('producerSubmitForm (what the form opens on)', () => {
     ['REPRESENTATIVE_ID', 'INDIVIDUAL'],
     ['COMMERCIAL_REGISTRY', 'INDIVIDUAL'],
     ['NATIONAL_ID,PASSPORT', 'COMPANY'],
-    ['PASSPORT', 'INDIVIDUAL'],
     ['nope', 'COMPANY'],
   ] as const)('%s on a %s account: back to the status page', (kind, entityType) => {
     expect(producerSubmitForm({ kind }, entityType)).toEqual({ mode: 'redirect' });

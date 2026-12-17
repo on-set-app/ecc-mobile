@@ -192,6 +192,13 @@ describe('renewalState', () => {
     expect(renewalState(summary(soon), rows({ kind: 'TAX_ID', status: 'APPROVED' }), NOW)).toBe('none');
   });
 
+  it('a passport named alone is never due (no producer can file one), by default or per account', () => {
+    expect(renewalState(summary({ ...soon, missingKinds: ['PASSPORT'] }), [], NOW)).toBe('none');
+    expect(renewalState(summary({ ...soon, missingKinds: ['TAX_ID'] }), [], NOW, producerKindsFor('INDIVIDUAL'))).toBe(
+      'none',
+    );
+  });
+
   it('says nothing outside the window', () => {
     const later = summary({ state: 'approved', expiresAt: '2027-06-01T00:00:00.000Z', missingKinds: ['TAX_ID'] });
     expect(renewalState(later, rows({ kind: 'TAX_ID', status: 'PENDING' }), NOW)).toBe('none');
@@ -286,6 +293,83 @@ describe('producerChecklist', () => {
       ['IDENTITY', { type: 'add', kinds: ['NATIONAL_ID'] }],
     ]);
     expect(list.optional).toEqual([]);
+  });
+
+  it('a named kind the account cannot file is reported; with something to do, no support line', () => {
+    const list = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ missingKinds: ['NATIONAL_ID', 'PASSPORT'] }),
+      rows: [],
+      now: NOW,
+    });
+    expect([list.unfileableMissing, list.contactSupport]).toEqual([true, false]);
+  });
+
+  it('only an unfileable kind named, nothing to act on, not approved or in review: contact support', () => {
+    const list = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ state: 'rejected', missingKinds: ['PASSPORT'] }),
+      rows: rows({ kind: 'NATIONAL_ID', status: 'PENDING' }),
+      now: NOW,
+    });
+    expect(list.required.map((i) => [i.id, i.state, i.action])).toEqual([['IDENTITY', 'inReview', null]]);
+    expect([list.unfileableMissing, list.contactSupport]).toEqual([true, true]);
+  });
+
+  it.each([['approved'], ['inReview']] as const)('%s: never the support line', (state) => {
+    const list = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ state, expiresAt: '2027-06-01T00:00:00.000Z', missingKinds: ['PASSPORT'] }),
+      rows: rows({ kind: 'NATIONAL_ID', status: state === 'approved' ? 'APPROVED' : 'PENDING' }),
+      now: NOW,
+    });
+    expect([list.unfileableMissing, list.contactSupport]).toEqual([true, false]);
+  });
+
+  it('nothing unfileable named: neither flag', () => {
+    const list = producerChecklist({ entityType: 'COMPANY', summary: summary({ missingKinds: ['TAX_ID'] }), rows: [], now: NOW });
+    expect([list.unfileableMissing, list.contactSupport]).toEqual([false, false]);
+  });
+
+  it('renewal window: a named passport alone is not "due"', () => {
+    const list = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ state: 'approved', expiresAt: '2026-12-20T09:00:00.000Z', missingKinds: ['PASSPORT'] }),
+      rows: rows({ kind: 'NATIONAL_ID', status: 'APPROVED' }),
+      now: NOW,
+    });
+    expect(list.renewal).toBe('none');
+    expect(list.required.map((i) => [i.state, i.action])).toEqual([['approved', null]]);
+  });
+
+  it('approved on an old passport: the server status stands, with the national ID hint', () => {
+    const list = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ state: 'approved', expiresAt: '2027-06-01T00:00:00.000Z' }),
+      rows: rows({ kind: 'PASSPORT', status: 'APPROVED' }),
+      now: NOW,
+    });
+    expect(list.required.map((i) => [i.id, i.state, i.action, i.hint])).toEqual([
+      ['IDENTITY', 'approved', null, 'nationalIdOnRenewal'],
+    ]);
+    expect(list.earlier.map((r) => r.kind)).toEqual(['PASSPORT']);
+  });
+
+  it('no hint once a national ID is approved, or when the account is not approved', () => {
+    const both = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ state: 'approved', expiresAt: '2027-06-01T00:00:00.000Z' }),
+      rows: rows({ kind: 'PASSPORT', status: 'APPROVED' }, { kind: 'NATIONAL_ID', status: 'APPROVED' }),
+      now: NOW,
+    });
+    expect(both.required[0].hint).toBeNull();
+    const pending = producerChecklist({
+      entityType: 'INDIVIDUAL',
+      summary: summary({ state: 'notSubmitted', missingKinds: ['NATIONAL_ID'] }),
+      rows: rows({ kind: 'PASSPORT', status: 'APPROVED' }),
+      now: NOW,
+    });
+    expect(pending.required[0].hint).toBeNull();
   });
 
   it('individual: a passport filed earlier is listed as an earlier check and does not meet the need', () => {

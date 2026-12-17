@@ -12,7 +12,7 @@ import {
   parseVerificationSummary,
   type ProducerVerificationSummary,
 } from './producer-verification';
-import { latestIdentityVerification } from './verification-status';
+import { latestIdentityVerification, latestProducerIdentityVerification } from './verification-status';
 
 // =============================================================================
 // Verification SDK.
@@ -137,10 +137,16 @@ export function refreshIdentityVerification(id: string): Promise<VerificationVie
   return apiRequest(`/verifications/identity/${encodeURIComponent(id)}/refresh`, { method: 'POST' });
 }
 
+function reconcile(latest: VerificationView | null): Promise<VerificationView | null> | VerificationView | null {
+  return latest?.provider === 'DIDIT' && latest.status === 'PENDING' ? refreshIdentityVerification(latest.id) : latest;
+}
+
 /** Read the backend verdict and reconcile a pending Didit session on return. */
 export async function loadLatestIdentityVerification(): Promise<VerificationView | null> {
-  const latest = latestIdentityVerification(await listOwnVerifications());
-  return latest?.provider === 'DIDIT' && latest.status === 'PENDING'
-    ? refreshIdentityVerification(latest.id)
-    : latest;
+  return reconcile(latestIdentityVerification(await listOwnVerifications()));
+}
+
+/** The same for a producer: their national ID only, never a passport. */
+export async function loadLatestProducerIdentityVerification(): Promise<VerificationView | null> {
+  return reconcile(latestProducerIdentityVerification(await listOwnVerifications()));
 }

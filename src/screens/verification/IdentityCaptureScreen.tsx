@@ -22,6 +22,7 @@ import type { VerificationAudience } from '@/src/lib/verification-checks';
 import {
   getIdentityVerificationConfig,
   loadLatestIdentityVerification,
+  loadLatestProducerIdentityVerification,
   startIdentityVerification,
   type IdentityVerificationConfig,
 } from '@/src/lib/verification-client';
@@ -79,7 +80,8 @@ export function IdentityCaptureScreen({ audience, action = null }: Props) {
     try {
       const [settings, latest] = await Promise.all([
         getIdentityVerificationConfig(),
-        loadLatestIdentityVerification(),
+        // A producer's ID is the national ID only: a passport row is nothing on record.
+        audience === 'producer' ? loadLatestProducerIdentityVerification() : loadLatestIdentityVerification(),
       ]);
       setConfig(settings);
       setExisting(latest);
@@ -90,7 +92,7 @@ export function IdentityCaptureScreen({ audience, action = null }: Props) {
       refreshing.current = false;
       setLoading(false);
     }
-  }, []);
+  }, [audience]);
 
   useFocusEffect(
     useCallback(() => {

@@ -11,8 +11,10 @@ import {
   type VerificationKind,
 } from '../shared/enums';
 import {
+  IDENTITY_REQUIREMENT_ID,
   effectiveProducerRequirements,
   producerRequirements,
+  unfileableMissingKinds,
   type ProducerRequirement,
 } from './producer-requirements';
 import type {
@@ -147,6 +149,19 @@ export function producerKindsFor(entityType: ProducerEntityType): VerificationKi
   return [...own, ...retired];
 }
 
+/** Every kind some producer account may file: what a summary not read against an entity type keeps. */
+function anyProducerKinds(): VerificationKind[] {
+  return [...new Set(ProducerEntityTypeValues.flatMap(producerKindsFor))];
+}
+
+/** The summary with only the named kinds this account can file: the ones anything here acts on. */
+function keptSummary<T extends Pick<ProducerVerificationSummary, 'missingKinds'>>(
+  summary: T,
+  fileable: readonly VerificationKind[],
+): T {
+  return { ...summary, missingKinds: summary.missingKinds.filter((kind) => fileable.includes(kind)) };
+}
+
 /** Approved, and inside the last 30 days before the approval expires. */
 export function inRenewalWindow(
   summary: Pick<ProducerVerificationSummary, 'state' | 'expiresAt'> | null,
@@ -159,7 +174,9 @@ export function inRenewalWindow(
 
 /**
  * What the renewal window asks of the producer:
- *  - `due`       the server still names a document to renew: prompt for it;
+ *  - `due`       the server still names a document to renew that the account
+ *                can file (`fileable`; by default any producer's kinds, so a
+ *                passport never counts): prompt for it;
  *  - `inReview`  nothing left to send and a renewal is waiting: say so, calmly;
  *  - `none`      outside the window, or nothing to say.
  */
@@ -169,9 +186,10 @@ export function renewalState(
   summary: Pick<ProducerVerificationSummary, 'state' | 'expiresAt' | 'missingKinds'> | null,
   rows: readonly VerificationCheckRow[],
   now: Date,
+  fileable: readonly VerificationKind[] = anyProducerKinds(),
 ): RenewalState {
   if (!summary || !inRenewalWindow(summary, now)) return 'none';
-  if (summary.missingKinds.length > 0) return 'due';
+  if (keptSummary(summary, fileable).missingKinds.length > 0) return 'due';
   return rows.some((row) => row.state === 'inReview') ? 'inReview' : 'none';
 }
 
@@ -191,6 +209,12 @@ export interface ChecklistItem {
   row: VerificationCheckRow | null;
   state: VerificationSummaryState;
   action: ChecklistAction | null;
+  /**
+   * `nationalIdOnRenewal`: an individual approved on a passport, which no
+   * longer counts. The status stays the server's; the row says the national
+   * ID will be needed when the approval renews.
+   */
+  hint: 'nationalIdOnRenewal' | null;
 }
 
 export interface ProducerChecklist {
@@ -204,6 +228,14 @@ export interface ProducerChecklist {
   earlier: VerificationCheckRow[];
   /** The server asked for a kind this build does not know. */
   updateNeeded: boolean;
+  /** The server named a kind this account can't file (a producer's passport): not offered. */
+  unfileableMissing: boolean;
+  /**
+   * Nothing on the page can move the account on: the server still names
+   * something the account can't file, no item has an action, and the account
+   * is neither approved nor in review. The page says to contact support.
+   */
+  contactSupport: boolean;
 }
 
 function actionKinds(item: ProducerRequirement, row: VerificationCheckRow | null): VerificationKind[] {
@@ -211,24 +243,12 @@ function actionKinds(item: ProducerRequirement, row: VerificationCheckRow | null
   return [row.kind, ...item.kinds.filter((kind) => kind !== row.kind)];
 }
 
-/**
- * The row that speaks for a need. `rows` is newest first, so the first match
- * is the latest attempt, and it decides. One exception, for a need met by any
- * one of several kinds (none on today's list, kept for the rule): while the
- * server does not name the need as missing, an approved row stands over a
- * later attempt of another kind that was not accepted.
- */
+/** The row that speaks for a need: `rows` is newest first, so the latest attempt decides. */
 function requirementRow(
   requirement: ProducerRequirement,
   rows: readonly VerificationCheckRow[],
-  named: boolean,
-  summary: ProducerVerificationSummary,
 ): VerificationCheckRow | null {
-  const mine = rows.filter((r) => r.kind !== null && requirement.kinds.includes(r.kind));
-  const latest = mine[0] ?? null;
-  if (!latest || named || summary.state === 'expired') return latest;
-  if (latest.state === 'approved' || latest.state === 'inReview') return latest;
-  return mine.find((r) => r.state === 'approved' && r.kind !== latest.kind) ?? latest;
+  return rows.find((r) => r.kind !== null && requirement.kinds.includes(r.kind)) ?? null;
 }
 
 function checklistItem(
@@ -238,13 +258,13 @@ function checklistItem(
   renewing: boolean,
 ): ChecklistItem {
   const named = requirement.kinds.some((kind) => summary.missingKinds.includes(kind));
-  const row = requirementRow(requirement, rows, named, summary);
+  const row = requirementRow(requirement, rows);
   // The account's approval ran out: every approved document is renewed,
   // optional ones included, so a renewal an older server still needs (a
   // registry, a tax card) is never hidden behind "Approved".
   const lapsed = summary.state === 'expired';
   const kinds = actionKinds(requirement, row);
-  const base = { id: requirement.id, kinds: requirement.kinds, required: requirement.required, row };
+  const base = { id: requirement.id, kinds: requirement.kinds, required: requirement.required, row, hint: null };
 
   if (!row) {
     if (requirement.required && summary.state === 'approved') {
@@ -275,6 +295,23 @@ function checklistItem(
 }
 
 /**
+ * An individual approved on a passport: no national ID approved, a passport
+ * approved. The server's status stands; the IDENTITY row adds that the
+ * national ID will be needed at renewal.
+ */
+function withHint(
+  item: ChecklistItem,
+  rows: readonly VerificationCheckRow[],
+  summary: Pick<ProducerVerificationSummary, 'state'>,
+): ChecklistItem {
+  if (item.id !== IDENTITY_REQUIREMENT_ID || summary.state !== 'approved') return item;
+  const approved = rows.filter((row) => row.state === 'approved');
+  const onPassportOnly =
+    approved.some((row) => row.kind === 'PASSPORT') && !approved.some((row) => row.kind === 'NATIONAL_ID');
+  return onPassportOnly ? { ...item, hint: 'nationalIdOnRenewal' } : item;
+}
+
+/**
  * The status page for a producer on a server with the summary. `rows` must
  * come from parseVerificationChecks (newest first).
  */
@@ -285,21 +322,33 @@ export function producerChecklist(input: {
   now: Date;
 }): ProducerChecklist {
   const { entityType, summary, rows, now } = input;
+  const fileable = producerKindsFor(entityType);
+  // Only the named kinds this account can file act on anything here (an
+  // older server's "national ID or passport" keeps the national ID).
+  const kept = keptSummary(summary, fileable);
+  const unfileable = unfileableMissingKinds(summary.missingKinds, fileable);
   // The app's rule, with every kind the server names (and this account can
   // file) required. A retired kind is offered only when the summary names it.
-  const requirements = effectiveProducerRequirements(entityType, summary.missingKinds, producerKindsFor(entityType));
-  const renewing = inRenewalWindow(summary, now);
-  const items = requirements.map((r) => checklistItem(r, rows, summary, renewing));
+  const requirements = effectiveProducerRequirements(entityType, kept.missingKinds, fileable);
+  const renewing = inRenewalWindow(kept, now);
+  const items = requirements.map((r) => withHint(checklistItem(r, rows, kept, renewing), rows, kept));
   const shown = new Set(items.flatMap((item) => item.kinds));
+  const stuck =
+    unfileable.length > 0 &&
+    items.every((item) => item.action === null) &&
+    summary.state !== 'approved' &&
+    summary.state !== 'inReview';
   return {
     state: summary.state,
     approvedAt: summary.approvedAt,
     expiresAt: summary.expiresAt,
-    renewal: renewalState(summary, rows, now),
+    renewal: renewalState(kept, rows, now, fileable),
     required: items.filter((item) => item.required),
     optional: items.filter((item) => !item.required),
     earlier: rows.filter((row) => row.kind === null || !shown.has(row.kind)),
     updateNeeded: summary.unknownMissing,
+    unfileableMissing: unfileable.length > 0,
+    contactSupport: stuck,
   };
 }
 

@@ -11,6 +11,7 @@ import { apiRequest } from './api';
 import {
   uploadVerificationDocument,
   loadLatestIdentityVerification,
+  loadLatestProducerIdentityVerification,
   VerificationDocTooLargeError,
 } from './verification-client';
 
@@ -113,5 +114,38 @@ describe('loadLatestIdentityVerification', () => {
     mockApiRequest.mockResolvedValueOnce([approved]);
     await expect(loadLatestIdentityVerification()).resolves.toEqual(approved);
     expect(mockApiRequest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('loadLatestProducerIdentityVerification', () => {
+  beforeEach(() => mockApiRequest.mockReset());
+  const check = (over: Record<string, unknown>) => ({
+    id: 'id-check', kind: 'NATIONAL_ID', provider: 'DIDIT', status: 'APPROVED', createdAt: '2026-11-15T12:00:00Z', ...over,
+  });
+
+  it('a pending passport check is nothing on record for a producer: not refreshed, not returned', async () => {
+    mockApiRequest.mockResolvedValueOnce([check({ id: 'pp', kind: 'PASSPORT', status: 'PENDING' })]);
+    await expect(loadLatestProducerIdentityVerification()).resolves.toBeNull();
+    expect(mockApiRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('the national ID decides even when a passport check is newer', async () => {
+    const id = check({});
+    mockApiRequest.mockResolvedValueOnce([id, check({ id: 'pp', kind: 'PASSPORT', createdAt: '2026-11-16T12:00:00Z' })]);
+    await expect(loadLatestProducerIdentityVerification()).resolves.toEqual(id);
+  });
+
+  it('reconciles a pending national ID Didit session', async () => {
+    const pending = check({ status: 'PENDING' });
+    const approved = { ...pending, status: 'APPROVED' };
+    mockApiRequest.mockResolvedValueOnce([pending]).mockResolvedValueOnce(approved);
+    await expect(loadLatestProducerIdentityVerification()).resolves.toEqual(approved);
+    expect(mockApiRequest).toHaveBeenNthCalledWith(2, '/verifications/identity/id-check/refresh', { method: 'POST' });
+  });
+
+  it('the talent loader still counts a passport', async () => {
+    const passport = check({ kind: 'PASSPORT' });
+    mockApiRequest.mockResolvedValueOnce([passport]);
+    await expect(loadLatestIdentityVerification()).resolves.toEqual(passport);
   });
 });

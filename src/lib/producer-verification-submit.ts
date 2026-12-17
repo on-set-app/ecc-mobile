@@ -76,6 +76,17 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 }
 
 /**
+ * An individual's old link may still ask for a passport: it opens the
+ * national ID form, which is what the account needs now.
+ */
+function individualKindParam(value: string | string[] | undefined): string | undefined {
+  return firstParam(value)
+    ?.split(SUBMIT_KINDS_SEPARATOR)
+    .map((part) => (part.trim() === 'PASSPORT' ? 'NATIONAL_ID' : part))
+    .join(SUBMIT_KINDS_SEPARATOR);
+}
+
+/**
  * The route params as the form to show.
  *  - `legacy` set (the set-1 status page), or no `kind` at all: the set-1
  *    picker; a `kind` it holds is preselected, never the only choice.
@@ -87,7 +98,7 @@ export function producerSubmitForm(
   params: { kind?: string | string[]; legacy?: string | string[] },
   entityType: ProducerEntityType | null,
 ): ProducerSubmitForm {
-  const named = producerSubmitKinds(params.kind);
+  const named = producerSubmitKinds(entityType === 'INDIVIDUAL' ? individualKindParam(params.kind) : params.kind);
   if (firstParam(params.legacy) === VERIFY_SUBMIT_LEGACY_VALUE || !firstParam(params.kind)) {
     const preselected = VERIFICATION_PRODUCER_LEGACY_KINDS.find((kind) => kind === named[0]) ?? null;
     return { mode: 'form', legacy: true, asked: [], offered: VERIFICATION_PRODUCER_LEGACY_KINDS, preselected };

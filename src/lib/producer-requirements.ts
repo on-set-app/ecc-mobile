@@ -85,3 +85,15 @@ export function effectiveProducerRequirements(
     .map((kind) => ({ id: kind, kinds: [kind], required: true }));
   return [...listed, ...named];
 }
+
+/**
+ * Kinds the server names that this account can't file (an individual's
+ * passport). They are not offered; the checklist reports them so a page with
+ * nothing left to do can point to support.
+ */
+export function unfileableMissingKinds(
+  missingKinds: readonly VerificationKind[],
+  fileable: readonly VerificationKind[],
+): VerificationKind[] {
+  return [...new Set(missingKinds)].filter((kind) => !fileable.includes(kind));
+}
