@@ -9,6 +9,8 @@
 
 export const PROJECT_ERROR_CODES = {
   DeadlinePassed: 'PROJECT_DEADLINE_PASSED',
+  /** 409 — a role added after the application deadline's Cairo day. */
+  RoleDeadlinePassed: 'PROJECT_ROLE_DEADLINE_PASSED',
   NothingToReopen: 'PROJECT_NOTHING_TO_REOPEN',
   InvalidTransition: 'PROJECT_INVALID_TRANSITION',
   HasLiveBookings: 'PROJECT_HAS_LIVE_BOOKINGS',

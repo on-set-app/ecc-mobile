@@ -54,7 +54,6 @@ import { withProducerRoute } from '@/src/lib/route-guard';
 import {
   isRoleAddDeadlineRefusal,
   roleBuilderMode,
-  ROLE_ADD_CLOSED_COPY,
   ROLE_ADD_REFUSED_COPY,
 } from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
@@ -188,12 +187,13 @@ function RoleBuilderScreen() {
         return;
       }
       setProjectStatus(project.status);
-      if (roleBuilderMode({ isEdit, applyDeadline: project.applyDeadline }) === 'addClosed') {
+      const mode = roleBuilderMode({ isEdit, project });
+      if (mode.kind === 'addClosed') {
         // Settled: a refocus must not fetch and read it out again.
         seededRef.current = true;
         setAddClosed(true);
         // The form message (read out on iOS), in place of the form.
-        formErrors.setMessage(t(ROLE_ADD_CLOSED_COPY));
+        formErrors.setMessage(t(mode.copy));
         return;
       }
       if (isEdit && roleId) {

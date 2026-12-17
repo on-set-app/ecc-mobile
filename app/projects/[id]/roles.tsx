@@ -25,7 +25,7 @@ import { ApiError } from '@/src/lib/api';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
-import { roleAddingClosed, ROLE_ADD_CLOSED_COPY } from '@/src/lib/role-add-window';
+import { roleAddBlock, ROLE_ADD_BLOCK_COPY } from '@/src/lib/role-add-window';
 import { closeRole, deleteRole } from '@/src/lib/role-client';
 import { firstPublishedAtOf, isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
@@ -215,8 +215,8 @@ function RolesScreen() {
     load.status === 'ready' && load.project.status === 'DRAFT' && !load.project.rolesFrozen;
   // Roles can be added only through the deadline's day (role-add-window);
   // the ones there stay editable.
-  const addClosed = load.status === 'ready' && roleAddingClosed(load.project.applyDeadline);
-  const canAddRole = isDraft && !addClosed;
+  const addBlock = load.status === 'ready' ? roleAddBlock(load.project) : null;
+  const canAddRole = isDraft && addBlock === null;
 
   if (load.status !== 'ready') {
     return (
@@ -286,9 +286,9 @@ function RolesScreen() {
                   onPress={onAddRole}
                 />
               </View>
-            ) : isDraft && addClosed ? (
+            ) : isDraft && addBlock ? (
               <Text variant="callout" tone="secondary" align="center">
-                {t(ROLE_ADD_CLOSED_COPY)}
+                {t(ROLE_ADD_BLOCK_COPY[addBlock])}
               </Text>
             ) : null}
           </Stack>
@@ -296,7 +296,7 @@ function RolesScreen() {
           <WithPageIllustration kind="costume-rail" visible={isDraft}>
             <ListGroup
               header={t('projects.roles.header', { count: roles.length })}
-              footer={isDraft && addClosed ? t(ROLE_ADD_CLOSED_COPY) : undefined}
+              footer={isDraft && addBlock ? t(ROLE_ADD_BLOCK_COPY[addBlock]) : undefined}
             >
               {roles.map((r) => {
                 const removal = roleRemovalAction(project, r);

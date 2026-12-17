@@ -533,6 +533,11 @@ export const ProjectView = z.object({
   lng: z.number().nullable(),
   status: z.enum(ProjectStatusValues),
   rolesFrozen: z.boolean(),
+  // Round 4 (role deadline): the server's own answer to "can a role be
+  // added now?", from status, rolesFrozen and the deadline's Cairo day.
+  // Optional until every server sends it; absent, the app decides
+  // (src/lib/role-add-window.ts).
+  canAddRoles: z.boolean().optional(),
   moderatedAt: z.string().datetime().nullable(),
   moderatedBy: z.string().nullable(),
   // ON-SET Phase 9 — when the producer wrapped this. Null on every status

@@ -160,6 +160,13 @@ describe('roleSaveFailureToFormErrors', () => {
     expect(add('  ')).toEqual({ fields: {}, message: 'projects.role.errors.deadlinePassed' });
     expect(
       roleSaveFailureToFormErrors(
+        { status: 409, code: PROJECT_ERROR_CODES.RoleDeadlinePassed, message: 'Too late' },
+        t,
+        false,
+      ),
+    ).toEqual({ fields: {}, message: 'projects.role.errors.deadlinePassed' });
+    expect(
+      roleSaveFailureToFormErrors(
         { status: 400, code: PROJECT_ERROR_CODES.ApplyDeadlinePast, message: '' },
         t,
         false,
