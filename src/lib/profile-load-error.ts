@@ -103,9 +103,10 @@ export function profileLoadErrorView(kind: ProfileLoadError): ProfileLoadErrorVi
   }
 }
 
-const STATUS_REQUEST_TIMEOUT = 408;
-const STATUS_TOO_MANY_REQUESTS = 429;
-const SERVER_ERROR_MIN_STATUS = 500;
+/** Statuses where trying again can work; shared with role-form.ts. */
+export const STATUS_REQUEST_TIMEOUT = 408;
+export const STATUS_TOO_MANY_REQUESTS = 429;
+export const SERVER_ERROR_MIN_STATUS = 500;
 
 /**
  * Whether trying again can change the answer: no reply or an unreadable body

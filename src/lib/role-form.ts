@@ -19,6 +19,11 @@ import {
 } from './form-errors';
 import { PROJECT_ERROR_CODES } from './project-error-codes';
 import { projectSaveFormErrors } from './project-save-error';
+import {
+  SERVER_ERROR_MIN_STATUS,
+  STATUS_REQUEST_TIMEOUT,
+  STATUS_TOO_MANY_REQUESTS,
+} from './profile-load-error';
 import { ROLE_ADD_REFUSED_COPY, isRoleAddDeadlineRefusal } from './role-add-window';
 import { roleAgeBelowFloor } from './role-age-rule';
 import {
@@ -404,13 +409,11 @@ const NOT_EDITABLE_COPY = {
   edit: 'projects.role.errors.roleNotEditable',
 } as const;
 
-const HTTP_REQUEST_TIMEOUT = 408;
-const HTTP_TOO_MANY_REQUESTS = 429;
-const HTTP_SERVER_ERROR_MIN = 500;
-
 /** Statuses where sending again can work: no answer, too many, the server's own failure. */
 const isRetryable = (status: number) =>
-  status === HTTP_REQUEST_TIMEOUT || status === HTTP_TOO_MANY_REQUESTS || status >= HTTP_SERVER_ERROR_MIN;
+  status === STATUS_REQUEST_TIMEOUT ||
+  status === STATUS_TOO_MANY_REQUESTS ||
+  status >= SERVER_ERROR_MIN_STATUS;
 
 /**
  * A failed save, placed on the form: under a field when one is named, else
