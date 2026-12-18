@@ -1,14 +1,23 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionSheetIOS, ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActionSheetIOS,
+  ActivityIndicator,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { FieldError, Stack, Text, useConfirmSheet } from '@/src/design/components';
 import { CameraGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
-import { pickInitials } from '@/src/lib/initials';
+import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { INITIALS_FALLBACK, pickInitials } from '@/src/lib/initials';
 import { updateProducerProfile } from '@/src/lib/producer-client';
 import { uploadProducerLogo } from '@/src/lib/upload-logo';
 import type { ProducerOwnView } from '@/src/shared/dto/producer';
@@ -46,6 +55,14 @@ const PICKER_QUALITY = 0.9;
 const SQUARE_CROP: [number, number] = [1, 1];
 
 type Source = 'library' | 'camera';
+/** What is in flight: the caption and the announcement say which. */
+type Operation = 'upload' | 'remove';
+
+/** An inline problem; `settings` offers Open Settings (permission blocked for good). */
+interface LogoError {
+  message: string;
+  settings: boolean;
+}
 
 export interface ProducerLogoRowProps {
   /** Company (or freelancer) name: its initials stand in until a logo is set. */
@@ -64,9 +81,11 @@ export function ProducerLogoRow({ name, logoUrl, onChanged, deferred }: Producer
   const { t } = useTranslation();
   const theme = useTheme();
   const confirmSheet = useConfirmSheet();
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<Operation | null>(null);
+  const busy = operation !== null;
   const [preview, setPreview] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LogoError | null>(null);
+  const fail = (key: string, settings = false) => setError({ message: t(key), settings });
 
   const shown = deferred ? deferred.uri : (preview ?? logoUrl);
   const initials = pickInitials(name);
@@ -81,7 +100,11 @@ export function ProducerLogoRow({ name, logoUrl, onChanged, deferred }: Producer
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (perms.status !== 'granted') {
-      setError(t(source === 'camera' ? 'profile.producer.logo.cameraDenied' : 'profile.producer.logo.photosDenied'));
+      // Asked before and refused for good: only Settings can change it now.
+      fail(
+        source === 'camera' ? 'profile.producer.logo.cameraDenied' : 'profile.producer.logo.photosDenied',
+        !perms.canAskAgain,
+      );
       return;
     }
 
@@ -99,7 +122,7 @@ export function ProducerLogoRow({ name, logoUrl, onChanged, deferred }: Producer
           : await ImagePicker.launchImageLibraryAsync(options);
     } catch {
       // No camera (a simulator), or the picker could not open.
-      setError(t('profile.producer.logo.uploadFailed'));
+      fail('profile.producer.logo.pickerFailed');
       return;
     }
     const uri = result.canceled ? null : result.assets[0]?.uri;
@@ -110,16 +133,16 @@ export function ProducerLogoRow({ name, logoUrl, onChanged, deferred }: Producer
       return;
     }
     setPreview(uri);
-    setBusy(true);
+    setOperation('upload');
     try {
       const updated = await uploadProducerLogo(uri);
       onChanged?.(updated);
     } catch {
       // Drop the optimistic preview — leaving it up would say "saved".
       setPreview(null);
-      setError(t('profile.producer.logo.uploadFailed'));
+      fail('profile.producer.logo.uploadFailed');
     } finally {
-      setBusy(false);
+      setOperation(null);
     }
   };
 
@@ -130,16 +153,16 @@ export function ProducerLogoRow({ name, logoUrl, onChanged, deferred }: Producer
       deferred.onChange(null);
       return;
     }
-    setBusy(true);
+    setOperation('remove');
     try {
       // updateProducerProfileSchema takes null to clear the key.
       const updated = await updateProducerProfile({ logoKey: null });
       setPreview(null);
       onChanged?.(updated);
     } catch {
-      setError(t('profile.producer.logo.removeFailed'));
+      fail('profile.producer.logo.removeFailed');
     } finally {
-      setBusy(false);
+      setOperation(null);
     }
   };
 
@@ -169,6 +192,7 @@ export function ProducerLogoRow({ name, logoUrl, onChanged, deferred }: Producer
       return;
     }
 
+    // Non-iOS only: producer-profile-edit is a modal route without withScreenConfirmSheet, so iOS keeps ActionSheetIOS.
     confirmSheet.show({
       presentation: 'menu',
       title,
@@ -181,11 +205,22 @@ export function ProducerLogoRow({ name, logoUrl, onChanged, deferred }: Producer
     });
   };
 
-  const caption = busy
-    ? t('profile.producer.logo.uploading')
-    : shown
+  const caption =
+    operation === 'upload'
+      ? t('profile.producer.logo.uploading')
+      : operation === 'remove'
+        ? t('profile.producer.logo.removing')
+        : shown
       ? t('profile.producer.logo.captionSet')
-      : t('profile.producer.logo.captionEmpty');
+          : t('profile.producer.logo.captionEmpty');
+
+  // Android speaks the caption's live region; iOS has none, so say it once.
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || operation === null) return;
+    AccessibilityInfo.announceForAccessibility(
+      t(operation === 'upload' ? 'profile.producer.logo.uploading' : 'profile.producer.logo.removing'),
+    );
+  }, [operation, t]);
 
   return (
     <Stack gap={3} align="center">
@@ -194,7 +229,9 @@ export function ProducerLogoRow({ name, logoUrl, onChanged, deferred }: Producer
         disabled={busy}
         accessibilityRole="button"
         accessibilityLabel={
-          shown ? t('profile.producer.logo.title') : t('profile.producer.logo.a11yLabel', { initials })
+          shown || initials === INITIALS_FALLBACK
+            ? t('profile.producer.logo.title')
+            : t('profile.producer.logo.a11yLabel', { initials })
         }
         accessibilityHint={t('profile.producer.logo.a11yHint')}
         accessibilityState={{ busy, disabled: busy }}
@@ -239,12 +276,23 @@ export function ProducerLogoRow({ name, logoUrl, onChanged, deferred }: Producer
         </View>
       </Pressable>
 
-      <Text variant="footnote" tone="secondary" align="center">
+      <Text variant="footnote" tone="secondary" align="center" accessibilityLiveRegion="polite">
         {caption}
       </Text>
       {error ? (
         <View style={styles.errorRow}>
-          <FieldError message={error} />
+          <FieldError message={error.message} />
+          {error.settings ? (
+            <Pressable
+              onPress={() => void Linking.openSettings().catch(() => undefined)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.settingsButton, pressed ? styles.pressed : null]}
+            >
+              <Text variant="label" tone="accent">
+                {t('location.openSettings')}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </Stack>
@@ -294,5 +342,10 @@ const styles = StyleSheet.create({
   },
   errorRow: {
     alignSelf: 'stretch',
+    alignItems: 'flex-start',
+  },
+  settingsButton: {
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
   },
 });
