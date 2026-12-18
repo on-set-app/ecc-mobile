@@ -148,7 +148,10 @@ export interface ProfileCompleteness {
 
 export interface UpNextInput {
   readonly nextShoot: HubNextShoot | null;
+  /** The hub's invitation list: capped at 5 by the server, names the projects. */
   readonly invitations: readonly HubInvitation[];
+  /** The uncapped count (`counters.pendingInvitations`); absent on an older backend. */
+  readonly pendingInvitations?: number;
   readonly nextDeadline: HubNextDeadline | null;
   /** Null until the own profile has been read: no nudge then. */
   readonly profile: ProfileCompleteness | null;
@@ -190,13 +193,14 @@ function shootRow(shoot: HubNextShoot, lang: DateLang, t: TFunction, now: Date):
 /** "2 invitations to apply" / "In Apps · Ramadan series, Music video". */
 function invitationsRow(
   invitations: readonly HubInvitation[],
+  count: number,
   lang: DateLang,
   t: TFunction,
 ): UpNextRow {
   const projects = [...new Set(invitations.map((row) => row.projectTitle))].map(isolate);
   return {
     kind: 'invitations',
-    title: t('home.upNext.invites', { count: invitations.length }),
+    title: t('home.upNext.invites', { count }),
     subtitle: t('home.upNext.invitesWhere', { projects: joinList(projects, lang) }),
   };
 }
@@ -254,9 +258,14 @@ export function upNextRows(
   t: TFunction,
   now: Date = new Date(),
 ): UpNextRow[] {
+  // The list is capped, so the count comes from the uncapped counter when
+  // the server sends it, and never reads below what the list shows.
+  const invitationCount = Math.max(input.pendingInvitations ?? 0, input.invitations.length);
   const rows: (UpNextRow | null)[] = [
     input.nextShoot ? shootRow(input.nextShoot, lang, t, now) : null,
-    input.invitations.length > 0 ? invitationsRow(input.invitations, lang, t) : null,
+    input.invitations.length > 0
+      ? invitationsRow(input.invitations, invitationCount, lang, t)
+      : null,
     input.nextDeadline ? deadlineRow(input.nextDeadline, lang, t, now) : null,
     input.profile ? profileRow(input.profile, t) : null,
   ];

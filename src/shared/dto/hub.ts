@@ -94,6 +94,12 @@ export const HubCounters = z.object({
   pendingApplications: z.number().int().nonnegative(),
   savedDrafts: z.number().int().nonnegative(),
   completedThisMonth: z.number().int().nonnegative(),
+  /**
+   * Every pending invitation, uncapped, with the same filter as
+   * `HubView.invitations` (which the server caps at 5). Optional until the
+   * backend that sends it is deployed.
+   */
+  pendingInvitations: z.number().int().nonnegative().optional(),
 });
 export type HubCounters = z.infer<typeof HubCounters>;
 

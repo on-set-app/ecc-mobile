@@ -194,6 +194,28 @@ describe('upNextRows', () => {
     expect(rows.map((row) => row.kind)).toEqual(['invitations']);
   });
 
+  it('counts invitations from the uncapped counter, not the capped list', () => {
+    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => invitation(id, `Project ${id}`));
+    const [capped] = upNextRows(
+      { ...NOTHING, invitations: five, pendingInvitations: 12 },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(capped?.title).toBe('12 invitations to apply');
+    // An older backend sends no counter: the list length stands.
+    const [legacy] = upNextRows({ ...NOTHING, invitations: five }, 'en', tEn, NOW);
+    expect(legacy?.title).toBe('5 invitations to apply');
+    // A counter below the list (a stale read) never undercounts what is shown.
+    const [stale] = upNextRows(
+      { ...NOTHING, invitations: five, pendingInvitations: 2 },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(stale?.title).toBe('5 invitations to apply');
+  });
+
   it('drops a saved deadline that has passed', () => {
     const past = { ...DEADLINE, applyDeadline: '2026-12-30T10:00:00.000Z' };
     expect(upNextRows({ ...NOTHING, nextDeadline: past }, 'en', tEn, NOW)).toEqual([]);

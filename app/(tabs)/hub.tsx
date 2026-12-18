@@ -224,6 +224,7 @@ function HubScreen() {
             {
               nextShoot: hub.nextShoot,
               invitations: hub.invitations,
+              pendingInvitations: hub.counters.pendingInvitations,
               nextDeadline: hub.nextDeadline,
               profile,
             },
