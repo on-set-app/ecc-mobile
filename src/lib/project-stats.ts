@@ -45,7 +45,7 @@ export function statsByProjectId(
 }
 
 /**
- * The one-line summary under a project card: "12 applied · 3 shortlisted".
+ * The footer of a project card: "24 applied · 5 shortlisted · 2 booked".
  *
  * Returns the parts rather than a joined string so the copy layer owns the
  * separator and the pluralisation — i18next needs `count` by that exact
@@ -53,7 +53,11 @@ export function statsByProjectId(
  * away from it.
  */
 export interface CardCounters {
-  /** SUBMITTED only — a shortlisted application is counted under `shortlisted`. */
+  /**
+   * Everyone who ever applied: the four folders added up (the funnel is a
+   * partition, so nobody is counted twice). The two numbers after it are
+   * how far they got.
+   */
   applied: number;
   shortlisted: number;
   booked: number;
@@ -63,7 +67,7 @@ export interface CardCounters {
 
 export function toCardCounters(stats: ProjectStats): CardCounters {
   return {
-    applied: stats.submitted,
+    applied: stats.submitted + stats.shortlisted + stats.booked + stats.rejected,
     shortlisted: stats.shortlisted,
     booked: stats.booked,
     newCount: stats.newCount,

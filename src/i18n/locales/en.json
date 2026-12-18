@@ -1167,16 +1167,22 @@
       "home": "Back to projects",
       "viewProject": "View project"
     },
-    "today": {
-      "newApplicants": "New applicants",
-      "newApplicantsA11y_one": "{{count}} new applicant",
-      "newApplicantsA11y_other": "{{count}} new applicants",
-      "offersPending": "Offers pending",
-      "offersPendingSub": "Waiting on talent to answer",
-      "offersA11y_one": "{{count}} offer waiting on talent",
-      "offersA11y_other": "{{count}} offers waiting on talent",
-      "yourProjects": "Your projects",
-      "latestFacesA11y": "Photos show the latest applicants"
+    "needsYou": {
+      "title": "Needs you",
+      "newApplicants_one": "1 new applicant",
+      "newApplicants_other": "{{count}} new applicants",
+      "latestFacesA11y": "Photos show the latest applicants",
+      "offers_one": "1 offer waiting for a reply",
+      "offers_other": "{{count}} offers waiting for a reply",
+      "sentOne": "Sent {{day}}",
+      "sentTwo": "Sent {{first}} and {{second}}",
+      "sentFrom": "Sent from {{day}}",
+      "shootToday": "Shoot today",
+      "shootTomorrow": "Shoot tomorrow",
+      "shootOn": "Shoot {{day}}",
+      "complete_one": "1 booking to mark complete",
+      "complete_other": "{{count}} bookings to mark complete",
+      "completeSpread": "On more than one project"
     },
     "types": {
       "FILM": "Film",

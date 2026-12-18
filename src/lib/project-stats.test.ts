@@ -57,6 +57,14 @@ describe('statsByProjectId', () => {
   });
 });
 
+describe('toCardCounters', () => {
+  it('counts everyone who applied, then how many got shortlisted and booked', () => {
+    expect(
+      toCardCounters(makeStats({ submitted: 14, shortlisted: 5, booked: 2, rejected: 3, newCount: 3 })),
+    ).toEqual({ applied: 24, shortlisted: 5, booked: 2, newCount: 3 });
+  });
+});
+
 describe('hasAnyCount', () => {
   it('is false for a project nobody has applied to', () => {
     expect(hasAnyCount(toCardCounters(makeStats()))).toBe(false);
