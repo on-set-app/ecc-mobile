@@ -7,6 +7,7 @@ import {
 } from './project';
 import { CreateTalentProfileInput, UpdateTalentProfileInput, isAdultDob } from './talent';
 import { CreateUploadUrlInput, CreateUploadUrlResponse } from './media';
+import { CLIENT_LINK_DEFAULT_EXPIRY_DAYS, CreateClientLinkInput } from './client-link';
 
 // These mirror the backend's own spec files. They exist because the mobile
 // copy is a hand-ported zod 4 translation of a zod 3 source: the shapes can
@@ -150,6 +151,27 @@ describe('CreateUploadUrlInput', () => {
     const video = { kind: 'VIDEO', contentType: 'video/mp4', sizeBytes: 1024 } as const;
     expect(CreateUploadUrlInput.safeParse({ ...video, purpose: 'TAPE' }).success).toBe(false);
     expect(CreateUploadUrlInput.safeParse(video).success).toBe(true);
+  });
+});
+
+describe('CreateClientLinkInput', () => {
+  const link = {
+    name: 'Shortlist',
+    roleId: 'r1',
+    applicationIds: ['a1'],
+    includePhotos: true,
+    includeNotes: false,
+    requirePin: false,
+    expiresInDays: CLIENT_LINK_DEFAULT_EXPIRY_DAYS,
+  };
+
+  // The app sends includeTapes: false until backend step 3 is deployed.
+  it('takes includeTapes while the deployed backend may require it', () => {
+    expect(CreateClientLinkInput.safeParse({ ...link, includeTapes: false }).success).toBe(true);
+  });
+
+  it('does not need it once the backend ignores it', () => {
+    expect(CreateClientLinkInput.safeParse(link).success).toBe(true);
   });
 });
 

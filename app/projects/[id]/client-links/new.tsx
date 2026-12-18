@@ -247,6 +247,9 @@ function NewClientLinkSheet() {
         roleId,
         applicationIds: selectedIds(people),
         includePhotos,
+        // Always false: the deployed backend may still require it. Drop it once
+        // backend step 3 is deployed (CreateClientLinkInput.includeTapes).
+        includeTapes: false,
         includeNotes,
         requirePin,
         expiresInDays,
