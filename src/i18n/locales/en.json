@@ -2353,7 +2353,8 @@
       "applied": "Applied",
       "view": "View",
       "viewA11y": "View the application for {{role}}",
-      "invitedOn": "Invited {{date}}",
+      "invitedOnWeekday": "Invited {{date}}",
+      "invitedOnDate": "Invited {{date}}",
       "appliedA11y": "{{role}}. Applied. Can't be picked: this talent already applied.",
       "invitedA11y": "{{role}}. {{status}}. Can't be picked: this talent was already invited."
     },

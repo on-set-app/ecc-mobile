@@ -87,12 +87,26 @@ export function inviteBarState(load: InviteRolesLoad): 'invite' | 'applied' | 'n
 
 /** Within this many calendar days an invite shows its weekday ("Mon"). */
 export const INVITED_WEEKDAY_WINDOW_DAYS = 7;
+/** Clock skew tolerated for an invite "from the future" before it shows a date. */
+const INVITED_FUTURE_TOLERANCE_DAYS = 1;
 
-/** "Mon" for an invite this week, else "7 Dec" (with the year if not this one). */
-export function invitedWhen(iso: string, lang: DateLang, now: Date = new Date()): string {
-  return calendarDaysAgo(iso, now) < INVITED_WEEKDAY_WINDOW_DAYS
-    ? formatWeekdayShort(iso, lang)
-    : formatDayYear(iso, lang, now);
+export interface InvitedWhen {
+  /** Picks the copy: Arabic says "يوم <weekday>" but "في <date>". */
+  readonly kind: 'weekday' | 'date';
+  readonly text: string;
+}
+
+/**
+ * "Mon" for an invite this week, else "7 Dec" (with the year if not this
+ * one). A future timestamp (clock skew) counts as today; more than a day
+ * ahead it is not trusted as "this week" and shows its date.
+ */
+export function invitedWhen(iso: string, lang: DateLang, now: Date = new Date()): InvitedWhen {
+  const daysAgo = calendarDaysAgo(iso, now);
+  if (daysAgo >= -INVITED_FUTURE_TOLERANCE_DAYS && Math.max(0, daysAgo) < INVITED_WEEKDAY_WINDOW_DAYS) {
+    return { kind: 'weekday', text: formatWeekdayShort(iso, lang) };
+  }
+  return { kind: 'date', text: formatDayYear(iso, lang, now) };
 }
 
 // ----- Refusals --------------------------------------------------------------

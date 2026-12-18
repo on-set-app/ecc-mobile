@@ -81,21 +81,38 @@ describe('isInviteAllTaken', () => {
 
 describe('invitedWhen', () => {
   const now = new Date(2026, 11, 18, 12); // Fri 18 Dec 2026, local time
+  const at = (y: number, m: number, d: number) => new Date(y, m, d, 9).toISOString();
 
   it('shows the short weekday within the week', () => {
-    expect(invitedWhen(new Date(2026, 11, 14, 9).toISOString(), 'en', now)).toBe('Mon');
-    expect(invitedWhen(new Date(2026, 11, 18, 9).toISOString(), 'en', now)).toBe('Fri');
+    expect(invitedWhen(at(2026, 11, 14), 'en', now)).toEqual({ kind: 'weekday', text: 'Mon' });
+    expect(invitedWhen(at(2026, 11, 18), 'en', now)).toEqual({ kind: 'weekday', text: 'Fri' });
   });
 
   it('shows the date once it is a week or more old', () => {
-    expect(invitedWhen(new Date(2026, 11, 11, 9).toISOString(), 'en', now)).toBe('11 Dec');
-    expect(invitedWhen(new Date(2025, 11, 1, 9).toISOString(), 'en', now)).toBe('1 Dec 2025');
+    expect(invitedWhen(at(2026, 11, 11), 'en', now)).toEqual({ kind: 'date', text: '11 Dec' });
+    expect(invitedWhen(at(2025, 11, 1), 'en', now)).toEqual({ kind: 'date', text: '1 Dec 2025' });
   });
 
-  it('writes Arabic with Latin digits', () => {
-    const text = invitedWhen(new Date(2026, 11, 1, 9).toISOString(), 'ar', now);
-    expect(text).toMatch(/1/);
-    expect(text).not.toMatch(/[٠-٩]/);
+  it('treats an invite up to a day in the future as this week', () => {
+    expect(invitedWhen(at(2026, 11, 19), 'en', now)).toEqual({ kind: 'weekday', text: 'Sat' });
+  });
+
+  it('shows the date for an invite more than a day in the future', () => {
+    expect(invitedWhen(at(2026, 11, 21), 'en', now)).toEqual({ kind: 'date', text: '21 Dec' });
+  });
+
+  it('writes the Arabic weekday', () => {
+    const when = invitedWhen(at(2026, 11, 14), 'ar', now);
+    expect(when.kind).toBe('weekday');
+    expect(when.text).toBe(new Date(2026, 11, 14, 9).toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'short' }));
+    expect(when.text).toMatch(/[\u0600-\u06FF]/);
+  });
+
+  it('writes an Arabic date with Latin digits', () => {
+    const when = invitedWhen(at(2026, 11, 1), 'ar', now);
+    expect(when.kind).toBe('date');
+    expect(when.text).toMatch(/1/);
+    expect(when.text).not.toMatch(/[٠-٩]/);
   });
 });
 

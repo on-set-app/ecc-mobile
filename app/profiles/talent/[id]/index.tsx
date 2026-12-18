@@ -63,9 +63,18 @@ function TalentPublicProfileScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
   const hasLoadedRef = useRef(false);
-  const [inviteRoles, setInviteRoles] = useState<InviteRolesLoad>({ status: 'loading' });
+  // Both keyed by the talent id, so a new id starts from "loading" and a
+  // closed sheet without an effect to reset them.
+  const [inviteOpenFor, setInviteOpenFor] = useState<string | null>(null);
+  const inviteOpen = id !== undefined && inviteOpenFor === id;
+  const setInviteOpen = (open: boolean) => setInviteOpenFor(open && id ? id : null);
+  const [inviteRolesFor, setInviteRolesFor] = useState<{ id: string; load: InviteRolesLoad } | null>(null);
+  const inviteRoles: InviteRolesLoad =
+    inviteRolesFor && inviteRolesFor.id === id ? inviteRolesFor.load : { status: 'loading' };
+  // Only the newest roles request may write: an older one (a late 404
+  // included) that answers after it is dropped.
+  const inviteRolesSeqRef = useRef(0);
 
   // Invite is a producer-seat action. Producers have no talent profile of
   // their own, so the role check alone also guarantees "not own profile".
@@ -76,14 +85,26 @@ function TalentPublicProfileScreen() {
   // after a send or a refusal. Never touches the profile's own state.
   const reloadInviteRoles = useCallback(async (): Promise<boolean> => {
     if (!id || !isProducerViewer) return false;
+    const seq = ++inviteRolesSeqRef.current;
+    const isCurrent = () => seq === inviteRolesSeqRef.current;
+    const update = (next: (prev: InviteRolesLoad) => InviteRolesLoad) =>
+      setInviteRolesFor((prev) => ({
+        id,
+        load: next(prev && prev.id === id ? prev.load : { status: 'loading' }),
+      }));
     // From an error, show the sheet's spinner again; a list on screen stays.
-    setInviteRoles((prev) => (prev.status === 'error' ? { status: 'loading' } : prev));
+    update((prev) => (prev.status === 'error' ? { status: 'loading' } : prev));
     try {
       const data = await getInviteRoles(id);
-      setInviteRoles({ status: 'ready', data });
+      if (!isCurrent()) return false;
+      update(() => ({ status: 'ready', data }));
       return true;
     } catch (err) {
-      setInviteRoles((prev) => inviteRolesAfterFailure(prev, err instanceof ApiError ? err.status : undefined));
+      if (!isCurrent()) return false;
+      const httpStatus = err instanceof ApiError ? err.status : undefined;
+      update((prev) => inviteRolesAfterFailure(prev, httpStatus));
+      // A 404 hides the invite: close the sheet with it.
+      if (inviteRolesAfterFailure({ status: 'loading' }, httpStatus).status === 'hidden') setInviteOpenFor(null);
       return false;
     }
   }, [id, isProducerViewer]);
@@ -251,7 +272,7 @@ function TalentPublicProfileScreen() {
           onClose={() => setReportOpen(false)}
         />
       ) : null}
-      {id && showInviteBar ? (
+      {id && isProducerViewer && inviteRoles.status !== 'hidden' ? (
         <InviteToApplySheet
           visible={inviteOpen}
           talentId={id}

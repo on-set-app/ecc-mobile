@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
@@ -43,7 +43,8 @@ interface Props {
   talentId: string;
   /** Used in the success and refusal copy. */
   talentName: string;
-  roles: InviteRolesLoad;
+  /** Never the 404 "hidden" state: the screen does not mount the sheet then. */
+  roles: Exclude<InviteRolesLoad, { status: 'hidden' }>;
   /** Fetches the roles again; resolves false when that failed (the old list stays). */
   onReloadRoles: () => Promise<boolean>;
   onClose: () => void;
@@ -59,6 +60,8 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // State updates land a render later; a second tap on Send must not.
+  const sendingRef = useRef(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
   // Re-seed on every open: cleared draft. The Modal stays mounted across
@@ -86,13 +89,15 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
   const name = isolate(talentName);
 
   const handleSubmit = async () => {
-    if (!selected || busy) return;
+    if (!selected || busy || sendingRef.current) return;
+    sendingRef.current = true;
     setBusy(true);
     setRefusal(null);
     try {
       await createInvitation({ roleId: selected.roleId, talentId, note: note.trim() || undefined });
       toast.showSuccess(t('invitations.sendSuccess', { name }));
       void onReloadRoles();
+      sendingRef.current = false;
       onClose();
     } catch (err) {
       const key = err instanceof ApiError ? invitationRefusalKey(err) : null;
@@ -103,6 +108,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
       } else {
         toast.showServerError(err instanceof ApiError ? err.message : t('invitations.errors.sendFailed'));
       }
+      sendingRef.current = false;
       setBusy(false);
     }
   };
@@ -128,7 +134,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
     >
       <FormMessage message={refusal} />
 
-      {roles.status === 'loading' || roles.status === 'hidden' ? (
+      {roles.status === 'loading' ? (
         <View style={{ paddingVertical: space[6], alignItems: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -204,16 +210,20 @@ function TakenRoleRow({
 }) {
   const { t } = useTranslation();
   const applicationId = role.relation === 'APPLIED' ? role.applicationId : null;
+  const when = role.invitedAt ? invitedWhen(role.invitedAt, lang) : null;
   const status =
     role.relation === 'APPLIED'
       ? t('invitations.roles.applied')
-      : role.invitedAt
-        ? t('invitations.roles.invitedOn', { date: invitedWhen(role.invitedAt, lang) })
+      : when
+        ? t(when.kind === 'weekday' ? 'invitations.roles.invitedOnWeekday' : 'invitations.roles.invitedOnDate', {
+            date: when.text,
+          })
         : t('invitations.invitedTag');
+  const roleTitle = isolate(role.roleTitle);
   const a11yLabel =
     role.relation === 'APPLIED'
-      ? t('invitations.roles.appliedA11y', { role: role.roleTitle })
-      : t('invitations.roles.invitedA11y', { role: role.roleTitle, status });
+      ? t('invitations.roles.appliedA11y', { role: roleTitle })
+      : t('invitations.roles.invitedA11y', { role: roleTitle, status });
 
   return (
     <View
@@ -228,8 +238,9 @@ function TakenRoleRow({
     >
       <View
         accessible
+        accessibilityRole="radio"
         accessibilityLabel={a11yLabel}
-        accessibilityState={{ disabled: true }}
+        accessibilityState={{ checked: false, disabled: true }}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3] }}
       >
         <Text variant="rowTitle" tone="secondary" style={{ flex: 1 }}>
@@ -243,7 +254,7 @@ function TakenRoleRow({
         <Pressable
           onPress={() => onViewApplication(applicationId)}
           accessibilityRole="button"
-          accessibilityLabel={t('invitations.roles.viewA11y', { role: role.roleTitle })}
+          accessibilityLabel={t('invitations.roles.viewA11y', { role: roleTitle })}
           style={({ pressed }) => ({
             minHeight: MIN_TOUCH_TARGET,
             minWidth: MIN_TOUCH_TARGET,
