@@ -1,7 +1,7 @@
 {
   "generated": "2026-11-15",
   "scope": "All current mobile app TSX routes including layouts; disposition is a design recommendation, not runtime verification",
-  "routeFileCount": 68,
+  "routeFileCount": 69,
   "routes": [
     {
       "source": "app/(tabs)/_layout.tsx",
@@ -17,9 +17,9 @@
     },
     {
       "source": "app/(tabs)/bookings.tsx",
-      "asset": "next-scene",
-      "disposition": "Optional compact empty Active folder only",
-      "sourceLines": 265
+      "asset": null,
+      "disposition": "Retired producer Bookings tab (simplification step 4): a redirect, producers to Projects and talent to Applications; no illustration",
+      "sourceLines": 37
     },
     {
       "source": "app/(tabs)/discover.tsx",
@@ -233,9 +233,9 @@
     },
     {
       "source": "app/projects/[id]/applications.tsx",
-      "asset": "next-scene",
-      "disposition": "Optional compact whole-project no-applicant state",
-      "sourceLines": 959
+      "asset": null,
+      "disposition": "Redirect to the project board (/projects/[id]) with the segment preselected; no illustration",
+      "sourceLines": 32
     },
     {
       "source": "app/projects/[id]/client-links/new.tsx",
@@ -256,10 +256,16 @@
       "sourceLines": 290
     },
     {
+      "source": "app/projects/[id]/details.tsx",
+      "asset": null,
+      "disposition": "Project overview (moved from /projects/[id]), reached from the board's … menu; keep existing UI, no illustration proposed",
+      "sourceLines": 11
+    },
+    {
       "source": "app/projects/[id]/index.tsx",
       "asset": null,
-      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 675
+      "disposition": "Applicants board for live and closed projects with roles, the project overview otherwise; keep existing UI, no illustration proposed",
+      "sourceLines": 106
     },
     {
       "source": "app/projects/[id]/logistics.tsx",

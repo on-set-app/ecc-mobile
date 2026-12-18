@@ -1,39 +1,18 @@
-# Bookings (producer dashboard)
+# Bookings tab (retired)
 
 **Route:** `/(tabs)/bookings` · **File:** `app/(tabs)/bookings.tsx`
-**Who sees it:** signed-in producers (tab hidden for talent; talent deep-links see a placeholder)
+**Status:** retired in simplification step 4. The route is a redirect; it has no UI of its own.
 
-## Purpose
-Producer's cross-project bookings dashboard, folder-segmented into Active / Complete / Cancelled. Talent has no bookings tab — their bookings surface inline as BOOKED rows on the Applications tab.
+## Why it is gone
+A booking now appears in exactly one place: the board of its project (`/projects/[id]`, see [project-detail](project-detail.md)). The board's **Offers** segment lists the ISSUED bookings and **Booked** the ACCEPTED and COMPLETED ones, one role (or all roles) at a time. Cancelled and declined bookings are listed read-only from the board's "…" menu ("Cancelled and declined"). The Projects tab's "Needs you" group points at offers waiting for a reply, a shoot coming up, and bookings to mark complete.
 
-## Entry points
-- "Bookings" tab (producer tab bar)
-- Deep-link as talent → `NotProducerView` placeholder (no redirect)
+The producer tab bar is Projects · Talent · Messages · Account. The talent tabs are unchanged; a talent's bookings are their BOOKED rows on Applications.
 
-## UI structure
-- Header: "Bookings" (display) + `NotificationBell`
-- `Segment` over folders: "Active" / "Complete" / "Cancelled"
-- `ScrollView` (not FlatList) of `BookingRow` cards:
-  - Talent `Avatar` (56, photo or initials)
-  - Uppercase context line: `ROLE TITLE · Project title`
-  - Talent display name
-  - `BookingStatusBadge` + gold pay `Tag` (formatted EGP when PAID with amount, else pay-status label)
-  - Drill-in chevron
+## What the route does
+The route stays registered (hidden from the tab bar with `tabBarItemStyle: { display: 'none' }`) because stored notification `actionRoute`s and old links still name it:
 
-## States
-- Session hydrating: centered spinner (avoids flashing the "For producers" splash)
-- Not producer: "For producers" / "Bookings of talent on your projects appear here once you start hiring."
-- Loading: inline spinner under header
-- Error (first load only): message card + "Try again"
-- Empty per folder: "No active bookings." (+ hint "Shortlist talent from your project applications to issue your first booking.") / "No completed bookings yet." / "No cancelled or declined bookings."
-- Pull-to-refresh
+- Session hydrating: a centered spinner, so a cold-start deep link is not sent to the wrong role's tab.
+- Producer → `<Redirect href="/(tabs)/projects" />`.
+- Anyone else → `<Redirect href="/(tabs)/applications" />`.
 
-## Actions & navigation out
-- Refresh / folder switch → `listProducerBookings({ folder, limit: 50 })` (booking-client)
-- Tap row → `/bookings/[id]` (detail screen owns cancel/complete CTAs)
-- Bell → notifications
-
-## Notes
-- No cursor pagination — single fetch of up to 50 per folder.
-- Switching folders refetches via `useFocusEffect` dep on `folder`; a fetch failure after first success is silent, which can leave the previous folder's rows on screen.
-- Rows with missing `talent` or `role` render null defensively.
+A single booking is still `/bookings/[id]` ([detail-booking](detail-booking.md)).

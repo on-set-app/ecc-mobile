@@ -17,7 +17,6 @@ flowchart TD
         Discover[tabs-discover<br/>producer only]
         Apps[tabs-applications]
         Msgs[tabs-messages]
-        Bkgs[tabs-bookings]
         Projs[tabs-projects<br/>producer only]
         Prof[tabs-profile]
     end
@@ -27,11 +26,13 @@ flowchart TD
     Discover -->|open talent| TPub[profile-talent-public]
     TPub -->|invite to apply| Apps
 
-    Projs --> PNew[project-new] --> PDetail[project-detail]
+    Projs -->|Needs you| Board
+    Projs --> PNew[project-new] --> PDetail[project-detail<br/>board or overview]
     PDetail --> PRoles[project-roles] --> RB[project-role-builder]
     PDetail --> PLog[project-logistics]
     PDetail --> PRev[project-review]
-    PDetail --> PApps[project-applications] -->|open| AppDetail[detail-application]
+    PDetail --> Board[applicants board<br/>New · Shortlist · Offers · Booked] -->|open| AppDetail[detail-application]
+    Board -->|Offers / Booked row| Bkg
 
     AppDetail -->|shortlist| Thread[detail-thread]
     AppDetail -->|book| Bkg[detail-booking]
@@ -67,7 +68,7 @@ flowchart TD
 | [tabs-discover](tabs-discover.md) | `/(tabs)/discover` | producer |
 | [tabs-applications](tabs-applications.md) | `/(tabs)/applications` | talent |
 | [tabs-messages](tabs-messages.md) | `/(tabs)/messages` | both roles |
-| [tabs-bookings](tabs-bookings.md) | `/(tabs)/bookings` | producer |
+| [tabs-bookings](tabs-bookings.md) | `/(tabs)/bookings` | retired: redirects (producer → Projects, talent → Applications) |
 | [tabs-projects](tabs-projects.md) | `/(tabs)/projects` | producer |
 | [tabs-profile](tabs-profile.md) | `/(tabs)/` (index) | both (renders per role) |
 
@@ -84,12 +85,12 @@ flowchart TD
 | Doc | Route |
 |---|---|
 | [project-new](project-new.md) | `/projects/new` |
-| [project-detail](project-detail.md) | `/projects/[id]` |
+| [project-detail](project-detail.md) | `/projects/[id]` (applicants board for live and closed projects; overview otherwise) and `/projects/[id]/details` (the overview, from the board's "…") |
 | [project-roles](project-roles.md) | `/projects/[id]/roles` |
 | [project-role-builder](project-role-builder.md) | `/projects/[id]/role-builder` |
 | [project-logistics](project-logistics.md) | `/projects/[id]/logistics` |
 | [project-review](project-review.md) | `/projects/[id]/review` |
-| [project-applications](project-applications.md) | `/projects/[id]/applications` |
+| [project-applications](project-applications.md) | `/projects/[id]/applications` (redirect to the board) |
 
 ### Public profiles & editing
 | Doc | Route | Audience |
