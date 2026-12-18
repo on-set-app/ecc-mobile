@@ -1228,6 +1228,34 @@
       "complete_other": "{{count}} حجز محتاجين تسجّل إنهم خلصوا",
       "completeSpread": "في أكتر من مشروع"
     },
+    "board": {
+      "segments": {
+        "new": "جداد",
+        "shortlist": "الترشيحات",
+        "offers": "العروض",
+        "booked": "محجوزين"
+      },
+      "hint": {
+        "new": "اسحب للشمال عشان ترشّحه، وللّيمين لـ«مش المرة دي».",
+        "shortlist": "دوس على أي حد عشان تبعتله عرض.",
+        "offers": "العروض بتتنقل لـ«محجوزين» لما الموهبة توافق."
+      },
+      "waiting": "مستني رد",
+      "moreA11y": "الترتيب وإعدادات المشروع",
+      "menu": {
+        "backToNew": "ارجع للجداد",
+        "schedule": "المواعيد وآخر ميعاد والعنوان",
+        "details": "تفاصيل المشروع"
+      },
+      "empty": {
+        "shortlist": "رشّح ناس من «جداد». أي حد اتبعتله عرض هتلاقيه في «العروض».",
+        "offersTitle": "مفيش عروض متبعتة",
+        "offersBody": "دوس على حد من الترشيحات عشان تبعتله عرض.",
+        "bookedTitle": "مفيش حد محجوز لسه",
+        "bookedBody": "العروض بتيجي هنا لما الموهبة توافق."
+      },
+      "bookingsError": "معرفناش نجيب العروض والحجوزات."
+    },
     "types": {
       "FILM": "فيلم",
       "TV": "تلفزيون",
@@ -1728,9 +1756,6 @@
     "notePlaceholder": "ليه الدور ده؟ أي حاجة تحب المنتج يعرفها.",
     "submitCta": "ارسل التقديم",
     "submitting": "جاري الإرسال…",
-    "folderToReview": "للمراجعة",
-    "folderShortlist": "قائمة الترشيحات",
-    "folderBooked": "متعاقد",
     "folderNo": "مش المرة دي",
     "shortlistCta": "ضيف للقائمة",
     "rejectCta": "مش المرة دي",
@@ -1811,22 +1836,17 @@
     "outsideHeightRange": "خارج الطول المطلوب",
     "outsideWeightRange": "خارج الوزن المطلوب",
     "producer": {
-      "title": "المتقدمين",
       "switchRoleTitle": "اعرض المتقدمين لـ",
       "switchRoleHint": "بيغيّر الدور",
       "allRoles": "كل الأدوار",
-      "moreTitle": "الترتيب والفولدرات",
-      "moreA11y": "الترتيب والفولدرات",
       "moreActionsA11y": "إجراءات تانية",
       "sortNewest": "اعرض الأحدث الأول",
       "sortTrust": "اعرض الترتيب العادل",
-      "backToReview": "ارجع للمراجعة",
       "notThisTimeCount": "مش المرة دي · {{count}}",
       "emptyReviewTitle": "خلّصت المراجعة",
       "emptyReviewBody": "المتقدمين الجداد هيظهروا هنا.",
       "emptyFolderTitle": "مفيش حد هنا لسه",
       "outsideAgeShort": "خارج السن",
-      "offerSent": "العرض اتبعت",
       "makeOfferCta": "قدّم عرض",
       "sendOfferCta": "ابعت العرض",
       "payLabel": "الأجر",

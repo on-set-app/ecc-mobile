@@ -1,0 +1,953 @@
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  Button,
+  type ConfirmSheetAction,
+  ListGroup,
+  NativeHeader,
+  Segment,
+  Stack,
+  Text,
+  useConfirmSheet,
+  useToast,
+} from '@/src/design/components';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
+import { useTheme } from '@/src/design/theme';
+import { space } from '@/src/design/tokens';
+import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
+import {
+  listProjectApplications,
+  rejectApplication,
+  rejectApplications,
+  shortlistApplication,
+} from '@/src/lib/application-client';
+import { canCompare, isRejectable, serializeCompareIds } from '@/src/lib/applicant-compare';
+import { setApplicantQueue } from '@/src/lib/applicant-queue';
+import {
+  applicantRoleHint,
+  projectAcceptsCastingActions,
+  type ApplicantRoleHint,
+} from '@/src/lib/applicant-role-context';
+import { isolate } from '@/src/lib/bidi';
+import { listProducerBookings } from '@/src/lib/booking-client';
+import { toCalendarDay, todayCalendarDay } from '@/src/lib/calendar-days';
+import { collectPages } from '@/src/lib/collect-pages';
+import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
+import { nextShootDay, shootBounds } from '@/src/lib/producer-today';
+import {
+  BOARD_HINT_KEYS,
+  BOARD_SEGMENTS,
+  boardCounts,
+  boardRoleId,
+  BoardSegments,
+  bookingsInSegment,
+  countsAfterTriage,
+  folderForView,
+  issuedApplicationIds,
+  NOT_THIS_TIME_VIEW,
+  parseBoardView,
+  scopeBookings,
+  SwipeActions,
+  withoutOffers,
+  type BoardCounts,
+  type BoardSegment,
+  type BoardView,
+  type SwipeAction,
+} from '@/src/lib/project-board';
+import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
+import { isClosable } from '@/src/lib/project-segments';
+import { isMinorApplicant } from '@/src/lib/role-fit';
+import { skillMatchTags } from '@/src/lib/skill-match';
+import { bookingDates } from '@/src/screens/booking/booking-facts';
+import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
+import { formatProjectWhen } from '@/src/screens/projects/format-date';
+import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
+import { formatSentDay, formatShootDay } from '@/src/screens/projects/sent-day';
+import { useProjectActions } from '@/src/screens/projects/useProjectActions';
+import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
+import type { BookingView } from '@/src/shared/dto/booking';
+import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
+import { ApplicationStatuses, BookingStatuses, ProjectStatuses } from '@/src/shared/enums';
+
+import { metaLine, PersonRow, RoleTitle, SelectToolbar, type RowStatus } from './BoardRows';
+
+// =============================================================================
+// Project board (simplification step 4, design canvas "ProjectBoard").
+// -----------------------------------------------------------------------------
+// The project page of a live or closed project: its applicants, one role at a
+// time. Back says "Projects"; the bar's "…" holds sort, Select, the Not this
+// time folder, and the project's own screens and actions (dates, deadline and
+// address; client links; edit details and roles; project details; wrap up).
+//
+// Content: the role title as a pull-down to switch role (or all roles), the
+// facts line "Project · dates · place", then one segmented control:
+//
+//   New N · Shortlist N · Offers N · Booked N        (src/lib/project-board.ts)
+//
+// New and Shortlist list applications (to_review / shortlist folders, the
+// people with an offer out left out of Shortlist); Offers and Booked list the
+// project's bookings for the role (ISSUED; ACCEPTED and COMPLETED). Booked is
+// the one place a project's bookings appear: it replaces the old Bookings
+// tab, one project at a time. A hint line under each list says what to do.
+//
+// New rows swipe: toward the end edge to shortlist, toward the start for Not
+// this time (asked first: it is final and tells the talent). Both are
+// optimistic, rolled back with a message when the server refuses, and both
+// are offered as accessibility actions and on long press.
+//
+// Tapping a person opens the applicant (app/applications/[id]); a Booked row
+// opens the booking. Select mode (from "…"): Compare and bulk Not this time,
+// as on the old applicants screen this board folds in.
+// =============================================================================
+
+type AppsLoad =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; items: ApplicationView[]; nextCursor: string | null };
+
+type BookingsLoad =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; items: BookingView[] };
+
+/** Server caps applicants at 50; 20 is a screenful with room to page. */
+const PAGE_SIZE = 20;
+/** Bookings per page (the API max) and pages per folder. */
+const BOOKINGS_PAGE_SIZE = 50;
+const BOOKINGS_MAX_PAGES = 4;
+/** Scroll clearance for the Select-mode toolbar (48 action + 2×8 + hairline). */
+const TOOLBAR_CLEARANCE = 72;
+const MORE_ICON_SIZE = 22;
+
+const SEGMENT_LABEL_KEYS: Record<BoardSegment, string> = {
+  new: 'projects.board.segments.new',
+  shortlist: 'projects.board.segments.shortlist',
+  offers: 'projects.board.segments.offers',
+  booked: 'projects.board.segments.booked',
+};
+
+export function ProjectBoard({ initialProject }: { initialProject: ProjectView }) {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(lang);
+  const router = useRouter();
+  const toast = useToast();
+  const confirmSheet = useConfirmSheet();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ id: string; roleId?: string; segment?: string }>();
+  const id = initialProject.id;
+
+  const [project, setProject] = useState<ProjectView>(initialProject);
+  const roleId = boardRoleId(params.roleId, project.roles);
+
+  // The segment opens where the link said (a Needs you row, an old route);
+  // a later param change (same screen, new link) moves it again.
+  const [view, setView] = useState<BoardView>(() => parseBoardView(params.segment));
+  const [segmentParamSeen, setSegmentParamSeen] = useState(params.segment);
+  if (segmentParamSeen !== params.segment) {
+    setSegmentParamSeen(params.segment);
+    setView(parseBoardView(params.segment));
+  }
+  const folder = folderForView(view);
+
+  // ON-SET Phase 6 — trust-first by default; "…" switches to newest.
+  const [sort, setSort] = useState<ApplicantSort>('TRUST');
+  const [apps, setApps] = useState<AppsLoad>({ status: 'loading' });
+  const [bookings, setBookings] = useState<BookingsLoad>({ status: 'loading' });
+  const [stats, setStats] = useState<ProjectStats | null>(null);
+  // Optimistic counts while a swipe is with the server; null = the reads'.
+  const [countsOverride, setCountsOverride] = useState<BoardCounts | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // The latest applicants request: an older one landing late is dropped.
+  const appsRequestRef = useRef(0);
+  const inFlightRef = useRef(0);
+
+  // R-11 Select mode. Ids, not rows: the list refetches on every focus.
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // A different view or role is a different list: nothing stays ticked.
+  // Adjust-on-change, not an effect, so no render shows stale ticks.
+  const selectionScope = `${view}|${roleId ?? ''}`;
+  const [selectionScopeSeen, setSelectionScopeSeen] = useState(selectionScope);
+  if (selectionScopeSeen !== selectionScope) {
+    setSelectionScopeSeen(selectionScope);
+    setSelected([]);
+    setSelectMode(false);
+  }
+
+  const castingOpen = projectAcceptsCastingActions(project);
+  const projectActions = useProjectActions({
+    onChanged: async () => {
+      setProject(await getProject(id));
+    },
+  });
+
+  // ---------------------------------------------------------------------------
+  // Reads
+  // ---------------------------------------------------------------------------
+
+  const refreshProject = useCallback(async () => {
+    try {
+      setProject(await getProject(id));
+    } catch {
+      // Keep the project on screen; the next focus tries again.
+    }
+  }, [id]);
+
+  // Counts come from the stats aggregate, scoped to the role when the board
+  // is. A failure keeps the last numbers rather than blanking them.
+  const refreshCounts = useCallback(async () => {
+    try {
+      setStats(await getProjectStats(id));
+    } catch {
+      // Stale counts beat none.
+    }
+  }, [id]);
+
+  // Offers and Booked are the project's bookings, read whole (a project
+  // has tens): active (ISSUED + ACCEPTED) and completed.
+  const refreshBookings = useCallback(async () => {
+    try {
+      const read = (bookingFolder: 'active' | 'completed') =>
+        collectPages(
+          (cursor) =>
+            listProducerBookings({
+              folder: bookingFolder,
+              projectId: id,
+              limit: BOOKINGS_PAGE_SIZE,
+              cursor,
+            }),
+          BOOKINGS_MAX_PAGES,
+        );
+      const [active, completed] = await Promise.all([read('active'), read('completed')]);
+      setBookings({ status: 'ready', items: [...active.items, ...completed.items] });
+    } catch {
+      // Keep what is on screen; only a first read that fails says so.
+      setBookings((prev) => (prev.status === 'ready' ? prev : { status: 'error' }));
+    }
+  }, [id]);
+
+  const refreshApps = useCallback(
+    async (target: BoardView, targetSort: ApplicantSort) => {
+      const targetFolder = folderForView(target);
+      if (!targetFolder) return;
+      appsRequestRef.current += 1;
+      const request = appsRequestRef.current;
+      try {
+        const result = await listProjectApplications(id, {
+          folder: targetFolder,
+          limit: PAGE_SIZE,
+          sort: targetSort,
+          ...(roleId ? { roleId } : {}),
+        });
+        if (request !== appsRequestRef.current) return;
+        setApps({ status: 'ready', items: result.items, nextCursor: result.nextCursor });
+      } catch (err) {
+        if (request !== appsRequestRef.current) return;
+        const message = apiErrorCopy(err, t, {
+          fallbackKey: 'applications.errors.load',
+          audience: API_ERROR_AUDIENCES.PRODUCER,
+        });
+        // A refresh that fails keeps the rows on screen and says so.
+        setApps((prev) => (prev.status === 'ready' ? prev : { status: 'error', message }));
+        toast.showServerError(message);
+      }
+    },
+    [id, roleId, t, toast],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshProject();
+      void refreshCounts();
+      void refreshBookings();
+    }, [refreshProject, refreshCounts, refreshBookings]),
+  );
+
+  // A new view, sort or role is a new list: show the spinner, not the old rows.
+  const appsKey = `${view}|${sort}|${roleId ?? ''}`;
+  const [appsKeySeen, setAppsKeySeen] = useState(appsKey);
+  if (appsKeySeen !== appsKey) {
+    setAppsKeySeen(appsKey);
+    setApps({ status: 'loading' });
+  }
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshApps(view, sort);
+    }, [refreshApps, view, sort]),
+  );
+
+  const loadMore = useCallback(async () => {
+    if (!folder || apps.status !== 'ready' || !apps.nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const result = await listProjectApplications(id, {
+        folder,
+        limit: PAGE_SIZE,
+        sort,
+        cursor: apps.nextCursor,
+        ...(roleId ? { roleId } : {}),
+      });
+      setApps((prev) =>
+        prev.status === 'ready'
+          ? { ...prev, items: [...prev.items, ...result.items], nextCursor: result.nextCursor }
+          : prev,
+      );
+    } catch (err) {
+      toast.showServerError(
+        apiErrorCopy(err, t, {
+          fallbackKey: 'applications.errors.load',
+          audience: API_ERROR_AUDIENCES.PRODUCER,
+        }),
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [apps, folder, id, loadingMore, roleId, sort, t, toast]);
+
+  // ---------------------------------------------------------------------------
+  // Derived
+  // ---------------------------------------------------------------------------
+
+  const funnel = stats ? (roleId ? (stats.roles.find((r) => r.roleId === roleId) ?? null) : stats) : null;
+  const scoped = useMemo(
+    () => (bookings.status === 'ready' ? scopeBookings(bookings.items, roleId) : null),
+    [bookings, roleId],
+  );
+  const counts = countsOverride ?? boardCounts(funnel, scoped);
+  const appItems = useMemo(() => {
+    if (apps.status !== 'ready') return [];
+    if (view !== BoardSegments.Shortlist) return apps.items;
+    return withoutOffers(apps.items, issuedApplicationIds(scoped ?? []));
+  }, [apps, scoped, view]);
+  const today = todayCalendarDay();
+  const rolesById = new Map(project.roles.map((role) => [role.id, role]));
+  const showRoleTitle = !roleId && project.roles.length > 1;
+  const currentRole = roleId ? (rolesById.get(roleId) ?? null) : null;
+
+  // Hand the ordered ids to the applicant screen ("Applicant 3 of 24", next
+  // and previous), republished whenever the list changes.
+  useEffect(() => {
+    if (!folder || apps.status !== 'ready') return;
+    const total =
+      view === NOT_THIS_TIME_VIEW ? funnel?.rejected : view === BoardSegments.New ? counts.new : counts.shortlist;
+    setApplicantQueue({
+      projectId: id,
+      roleId,
+      folder,
+      ids: appItems.map((app) => app.id),
+      total: total ?? appItems.length,
+    });
+  }, [apps.status, appItems, counts.new, counts.shortlist, folder, funnel?.rejected, id, roleId, view]);
+
+  // Mark seen once New applicants have actually landed: the one thing the
+  // server cannot know (it never clears the badge on a GET). Idempotent.
+  useEffect(() => {
+    if (view !== BoardSegments.New || apps.status !== 'ready' || apps.items.length === 0) return;
+    void markApplicationsSeen(id, roleId ? { roleId } : {}).catch(() => undefined);
+  }, [apps, id, roleId, view]);
+
+  // ---------------------------------------------------------------------------
+  // Triage: swipe, long press and accessibility actions, optimistic
+  // ---------------------------------------------------------------------------
+
+  const settleTriage = useCallback(async () => {
+    inFlightRef.current -= 1;
+    if (inFlightRef.current > 0) return;
+    await refreshCounts();
+    setCountsOverride(null);
+  }, [refreshCounts]);
+
+  const triage = useCallback(
+    async (app: ApplicationView, action: SwipeAction) => {
+      if (apps.status !== 'ready') return;
+      const index = apps.items.findIndex((a) => a.id === app.id);
+      if (index < 0) return;
+      inFlightRef.current += 1;
+      setApps((prev) =>
+        prev.status === 'ready' ? { ...prev, items: prev.items.filter((a) => a.id !== app.id) } : prev,
+      );
+      setCountsOverride((prev) => countsAfterTriage(prev ?? counts, action));
+      try {
+        if (action === SwipeActions.Shortlist) await shortlistApplication(app.id);
+        else await rejectApplication(app.id);
+        toast.showInfo(
+          t(action === SwipeActions.Shortlist ? 'applications.shortlistSuccess' : 'applications.rejectSuccess'),
+        );
+      } catch (err) {
+        // Roll back: the person returns where they were, the counts with them.
+        setApps((prev) => {
+          if (prev.status !== 'ready' || prev.items.some((a) => a.id === app.id)) return prev;
+          const items = [...prev.items];
+          items.splice(Math.min(index, items.length), 0, app);
+          return { ...prev, items };
+        });
+        setCountsOverride((prev) => (prev ? countsAfterTriage(prev, action, true) : prev));
+        toast.showServerError(
+          apiErrorCopy(err, t, {
+            fallbackKey:
+              action === SwipeActions.Shortlist
+                ? 'applications.errors.shortlistFailed'
+                : 'applications.errors.rejectFailed',
+            audience: API_ERROR_AUDIENCES.PRODUCER,
+          }),
+        );
+      } finally {
+        void settleTriage();
+      }
+    },
+    [apps, counts, settleTriage, t, toast],
+  );
+
+  // Not this time is final and tells the talent, so it asks first.
+  const confirmReject = useCallback(
+    (app: ApplicationView) => {
+      confirmSheet.show({
+        title: t('applications.rejectConfirmTitle', { name: isolate(app.talent?.displayName ?? '') }),
+        message: t('applications.rejectConfirmBody'),
+        actions: [
+          {
+            label: t('applications.rejectCta'),
+            variant: 'destructive',
+            onPress: () => void triage(app, SwipeActions.Reject),
+          },
+        ],
+        cancelLabel: t('common.cancel'),
+      });
+    },
+    [confirmSheet, t, triage],
+  );
+
+  const onSwipe = (app: ApplicationView, action: SwipeAction) => {
+    if (action === SwipeActions.Shortlist) void triage(app, action);
+    else confirmReject(app);
+  };
+
+  const openRowActions = (app: ApplicationView) => {
+    confirmSheet.show({
+      title: app.talent?.displayName ?? '',
+      actions: [
+        {
+          label: t('applications.shortlistCta'),
+          variant: 'secondary',
+          onPress: () => void triage(app, SwipeActions.Shortlist),
+        },
+        { label: t('applications.rejectCta'), variant: 'destructive', onPress: () => confirmReject(app) },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
+  // ---------------------------------------------------------------------------
+  // Select mode (R-11 toolbar, R-13 Compare, R-17 bulk Not this time)
+  // ---------------------------------------------------------------------------
+
+  const selectedApps = appItems.filter((app) => selected.includes(app.id));
+  const rejectableIds = selectedApps.filter((app) => isRejectable(app.status)).map((app) => app.id);
+  const compareEnabled = canCompare(selectedApps);
+
+  const exitSelect = () => {
+    setSelectMode(false);
+    setSelected([]);
+  };
+  const toggleSelected = (appId: string) =>
+    setSelected((prev) => (prev.includes(appId) ? prev.filter((x) => x !== appId) : [...prev, appId]));
+
+  const openCompare = () => {
+    if (!compareEnabled) return;
+    router.push({
+      pathname: '/projects/[id]/compare',
+      params: {
+        id,
+        roleId: selectedApps[0].roleId,
+        ids: serializeCompareIds(selectedApps.map((app) => app.id)),
+      },
+    } as never);
+  };
+
+  const doBulkReject = async (ids: readonly string[]) => {
+    if (bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const summary = await rejectApplications(ids);
+      if (summary.rejected > 0) {
+        toast.showInfo(t('applications.producer.select.bulkDone', { count: summary.rejected }));
+      }
+      if (summary.failed > 0) {
+        toast.showServerError(t('applications.producer.select.bulkFailed', { count: summary.failed }));
+      }
+    } catch {
+      // A refused batch changes nothing, but a dropped connection may land
+      // after the server committed: never claim either way, and reload.
+      toast.showServerError(t('applications.producer.select.bulkUncertain'));
+    } finally {
+      exitSelect();
+      await Promise.all([refreshApps(view, sort), refreshCounts()]);
+      setBulkBusy(false);
+    }
+  };
+
+  const openBulkReject = () => {
+    const ids = rejectableIds;
+    if (ids.length === 0 || bulkBusy) return;
+    confirmSheet.show({
+      title: t('applications.producer.select.bulkTitle'),
+      message: t('applications.producer.select.bulkBody', { count: ids.length }),
+      actions: [
+        {
+          label: t('applications.producer.select.bulkCta', { count: ids.length }),
+          variant: 'destructive',
+          onPress: () => void doBulkReject(ids),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
+  // ---------------------------------------------------------------------------
+  // Menus
+  // ---------------------------------------------------------------------------
+
+  const openRoleMenu = () => {
+    confirmSheet.show({
+      presentation: 'menu',
+      title: t('applications.producer.switchRoleTitle'),
+      actions: [
+        ...project.roles.map((role) => ({
+          label: role.title,
+          variant: 'secondary' as const,
+          selected: role.id === roleId,
+          onPress: () => router.setParams({ roleId: role.id }),
+        })),
+        {
+          label: t('applications.producer.allRoles'),
+          variant: 'secondary' as const,
+          selected: roleId === null,
+          onPress: () => router.setParams({ roleId: '' }),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
+  const go = (pathname: string, extra: Record<string, string> = {}) =>
+    router.push({ pathname, params: { id, ...extra } } as never);
+
+  // "…": the list's own controls first (Select, sort, Not this time), then
+  // the project's screens and actions. The message names the ranking inputs
+  // when the list is ordered by them.
+  const openMoreMenu = () => {
+    const live = project.status === ProjectStatuses.PUBLISHED;
+    const actions: ConfirmSheetAction[] = [];
+    if (folder && appItems.length > 0) {
+      actions.push({
+        label: t('applications.producer.select.cta'),
+        variant: 'secondary',
+        onPress: () => {
+          setSelected([]);
+          setSelectMode(true);
+        },
+      });
+    }
+    if (folder) {
+      actions.push({
+        label: sort === 'TRUST' ? t('applications.producer.sortNewest') : t('applications.producer.sortTrust'),
+        variant: 'secondary',
+        onPress: () => setSort(sort === 'TRUST' ? 'NEWEST' : 'TRUST'),
+      });
+    }
+    actions.push(
+      view === NOT_THIS_TIME_VIEW
+        ? {
+            label: t('projects.board.menu.backToNew'),
+            variant: 'secondary',
+            onPress: () => setView(BoardSegments.New),
+          }
+        : {
+            label: funnel
+              ? t('applications.producer.notThisTimeCount', { count: funnel.rejected })
+              : t('applications.folderNo'),
+            variant: 'secondary',
+            onPress: () => setView(NOT_THIS_TIME_VIEW),
+          },
+    );
+    if (live) {
+      actions.push({
+        label: t('projects.board.menu.schedule'),
+        variant: 'secondary',
+        onPress: () => go('/projects/[id]/logistics', { mode: 'edit' }),
+      });
+    }
+    actions.push({
+      label: t('clientLinks.row.title'),
+      variant: 'secondary',
+      onPress: () => go('/projects/[id]/client-links'),
+    });
+    if (live) {
+      actions.push(
+        {
+          label: t('projects.overview.editDetails'),
+          variant: 'secondary',
+          onPress: () => router.push({ pathname: '/projects/new', params: { id } } as never),
+        },
+        {
+          label: t('projects.overview.editRoles'),
+          variant: 'secondary',
+          onPress: () => go('/projects/[id]/roles'),
+        },
+      );
+    }
+    actions.push({
+      label: t('projects.board.menu.details'),
+      variant: 'secondary',
+      onPress: () => go('/projects/[id]/details'),
+    });
+    if (isClosable(project)) {
+      actions.push({
+        label: t('projects.close.cta'),
+        variant: 'destructive',
+        onPress: () => void projectActions.close(project),
+      });
+    }
+    confirmSheet.show({
+      presentation: 'menu',
+      title: project.title,
+      message: folder
+        ? t(sort === 'TRUST' ? 'applications.sort.trustFooter' : 'applications.sort.newestFooter')
+        : undefined,
+      actions,
+      cancelLabel: t('common.cancel'),
+    });
+  };
+
+  // ---------------------------------------------------------------------------
+  // Rows
+  // ---------------------------------------------------------------------------
+
+  const appStatus = (app: ApplicationView): RowStatus | null => {
+    switch (app.status) {
+      case ApplicationStatuses.SHORTLISTED:
+        return { label: t('applications.status.SHORTLISTED'), tone: 'accent' };
+      case ApplicationStatuses.BOOKED:
+        return { label: t('applications.status.BOOKED'), tone: 'success' };
+      case ApplicationStatuses.REJECTED:
+      case ApplicationStatuses.WITHDRAWN:
+        return { label: t(`applications.status.${app.status}`), tone: 'neutral' };
+      default:
+        return null;
+    }
+  };
+
+  const renderApp = (app: ApplicationView) => {
+    if (!app.talent) return null;
+    const { talent } = app;
+    const role = rolesById.get(app.roleId);
+    const hint: ApplicantRoleHint | null = role ? applicantRoleHint(talent, role) : null;
+    // Q1 (P-27): a minor in an adult role's inbox leads the meta line in the
+    // danger tone; an age outside the role's range is advisory, plain words.
+    const outsideAge = hint?.ageFit === 'below' || hint?.ageFit === 'above';
+    const warnings = isMinorApplicant(talent) ? [t('applications.minor')] : [];
+    const meta = metaLine([
+      talent.ageYears !== null ? `${talent.ageYears}` : null,
+      // UI-language place only (the governorate): the stored city is often
+      // Arabic, and a mixed row truncates mid-word.
+      talent.governorate ? isolate(governorateLabel(talent.governorate, lang)) : null,
+      outsideAge ? t('applications.producer.outsideAgeShort') : null,
+      showRoleTitle && hint ? isolate(hint.roleTitle) : null,
+      ...skillMatchTags(app.skillMatch).map((tag) =>
+        t(`applications.trust.${tag.kind}Skills`, { hits: tag.hits, total: tag.total }),
+      ),
+    ]);
+    const canTriage = view === BoardSegments.New && app.status === ApplicationStatuses.SUBMITTED && castingOpen;
+    return (
+      <PersonRow
+        key={app.id}
+        name={talent.displayName}
+        photoUrl={talent.primaryPhotoUrl}
+        verified={Boolean(talent.verifiedAt)}
+        warnings={warnings}
+        meta={meta}
+        status={appStatus(app)}
+        selection={
+          selectMode
+            ? {
+                selected: selected.includes(app.id),
+                onToggle: () => toggleSelected(app.id),
+                hint: t('applications.producer.select.rowA11y', { name: isolate(talent.displayName) }),
+              }
+            : undefined
+        }
+        onPress={() => router.push({ pathname: '/applications/[id]', params: { id: app.id } } as never)}
+        onLongPress={canTriage && !selectMode ? () => openRowActions(app) : undefined}
+        triage={
+          canTriage && !selectMode
+            ? { onShortlist: () => void triage(app, SwipeActions.Shortlist), onReject: () => confirmReject(app) }
+            : undefined
+        }
+        swipe={canTriage && !selectMode ? (action) => onSwipe(app, action) : undefined}
+      />
+    );
+  };
+
+  const renderBooking = (booking: BookingView) => {
+    if (!booking.talent) return null;
+    const { talent } = booking;
+    const role = booking.role;
+    const place = role?.city ? isolate(cityLabel(role.city, lang)) : null;
+    let meta: string;
+    let status: RowStatus;
+    let onPress: () => void;
+    if (booking.status === BookingStatuses.ISSUED) {
+      // "Sent Tue · 12–14 Jan": when it went out, and the days it asks for.
+      const sent = t('projects.needsYou.sentOne', {
+        day: formatSentDay(toCalendarDay(new Date(booking.issuedAt)), today, lang),
+      });
+      meta = metaLine([sent, bookingDates(booking, lang, t)]);
+      status = { label: t('projects.board.waiting'), tone: 'neutral' };
+      onPress = () =>
+        router.push({ pathname: '/applications/[id]', params: { id: booking.applicationId } } as never);
+    } else {
+      // "Sun 12 Jan · Giza": the next shoot day (the last, once it is over);
+      // a completed booking keeps its whole span. No call time exists on a
+      // booking, so none is shown.
+      const day =
+        booking.status === BookingStatuses.ACCEPTED && role
+          ? (nextShootDay(role, today) ?? shootBounds(role)?.last ?? null)
+          : null;
+      meta = metaLine([day ? formatShootDay(day, lang) : bookingDates(booking, lang, t), place]);
+      status =
+        booking.status === BookingStatuses.COMPLETED
+          ? { label: t('bookings.status.completed'), tone: 'neutral' }
+          : { label: t('bookings.status.accepted'), tone: 'success' };
+      onPress = () => router.push({ pathname: '/bookings/[id]', params: { id: booking.id } } as never);
+    }
+    return (
+      <PersonRow
+        key={booking.id}
+        name={talent.displayName}
+        photoUrl={talent.primaryPhotoUrl}
+        // The booking's talent preview carries no verification: the check
+        // shows on the applicant and booking screens instead.
+        verified={false}
+        meta={showRoleTitle && role ? metaLine([meta, isolate(role.title)]) : meta}
+        status={status}
+        onPress={onPress}
+      />
+    );
+  };
+
+  // ---------------------------------------------------------------------------
+  // Layout
+  // ---------------------------------------------------------------------------
+
+  const roleTitle = currentRole?.title ?? t('applications.producer.allRoles');
+  const facts = [
+    isolate(project.title),
+    formatProjectWhen(project, lang, t),
+    locationLabel(project.city, project.governorate, lang) || null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const hintKey = BOARD_HINT_KEYS[view];
+  const showHint = hintKey !== null && (view !== BoardSegments.New || castingOpen);
+
+  const bookingRows =
+    folder === null && scoped
+      ? bookingsInSegment(scoped, view as BoardSegment)
+          // Upcoming before finished; otherwise the server's order.
+          .sort((a, b) => completedLast(a) - completedLast(b))
+      : [];
+
+  const listBody = folder ? (
+    apps.status === 'loading' ? (
+      <Spinner />
+    ) : apps.status === 'error' ? (
+      <Text variant="callout" tone="secondary" align="center" style={{ paddingVertical: space[8] }}>
+        {apps.message}
+      </Text>
+    ) : appItems.length === 0 ? (
+      <Empty
+        title={
+          view === BoardSegments.New
+            ? t('applications.producer.emptyReviewTitle')
+            : t('applications.producer.emptyFolderTitle')
+        }
+        body={
+          view === BoardSegments.New
+            ? t('applications.producer.emptyReviewBody')
+            : view === BoardSegments.Shortlist
+              ? t('projects.board.empty.shortlist')
+              : t('applications.emptyForProducer')
+        }
+      />
+    ) : (
+      <Stack gap={4}>
+        <ListGroup>{appItems.map(renderApp)}</ListGroup>
+        {apps.nextCursor ? (
+          <Button
+            label={loadingMore ? t('common.loading') : t('applications.loadMore')}
+            variant="secondary"
+            size="md"
+            fullWidth
+            disabled={loadingMore}
+            onPress={loadMore}
+          />
+        ) : null}
+      </Stack>
+    )
+  ) : bookings.status === 'loading' ? (
+    <Spinner />
+  ) : bookings.status === 'error' ? (
+    <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
+      <Text variant="callout" tone="secondary" align="center">
+        {t('projects.board.bookingsError')}
+      </Text>
+      <Button
+        label={t('common.retry')}
+        variant="secondary"
+        size="md"
+        onPress={() => {
+          setBookings({ status: 'loading' });
+          void refreshBookings();
+        }}
+      />
+    </Stack>
+  ) : bookingRows.length === 0 ? (
+    <Empty
+      title={view === BoardSegments.Offers ? t('projects.board.empty.offersTitle') : t('projects.board.empty.bookedTitle')}
+      body={view === BoardSegments.Offers ? t('projects.board.empty.offersBody') : t('projects.board.empty.bookedBody')}
+    />
+  ) : (
+    <ListGroup>{bookingRows.map(renderBooking)}</ListGroup>
+  );
+
+  const selectTitle =
+    selected.length > 0
+      ? t('applications.producer.select.titleCount', { count: selected.length })
+      : t('applications.producer.select.titleNone');
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <NativeHeader
+        title={selectMode ? selectTitle : ''}
+        rightAction={
+          selectMode
+            ? { label: t('applications.producer.select.done'), onPress: exitSelect, emphasized: true }
+            : undefined
+        }
+        right={
+          selectMode
+            ? undefined
+            : () => (
+                <BarGlyphButton
+                  accessibilityLabel={t('projects.board.moreA11y')}
+                  onPress={openMoreMenu}
+                  disabled={projectActions.busy}
+                >
+                  <MoreIcon size={MORE_ICON_SIZE} color={theme.text.primary} />
+                </BarGlyphButton>
+              )
+        }
+      />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: selectMode ? TOOLBAR_CLEARANCE + insets.bottom : space[16],
+          gap: space[4],
+        }}
+      >
+        <View style={{ gap: space[1] }}>
+          <RoleTitle
+            title={roleTitle}
+            onPress={project.roles.length > 1 && !selectMode ? openRoleMenu : undefined}
+          />
+          <Text variant="subhead" tone="secondary">
+            {facts}
+          </Text>
+        </View>
+
+        {/* Only when the deadline sweep closed roles. */}
+        <ReopenApplicationsCard
+          project={project}
+          onReopened={(updated) => {
+            setProject(updated);
+            void refreshProject();
+          }}
+        />
+
+        {/* One control row: the four stages. Not this time is in "…". */}
+        <Segment<BoardSegment>
+          value={view === NOT_THIS_TIME_VIEW ? null : view}
+          onChange={setView}
+          widths="content"
+          options={BOARD_SEGMENTS.map((segment) => ({
+            value: segment,
+            label:
+              counts[segment] === null
+                ? t(SEGMENT_LABEL_KEYS[segment])
+                : `${t(SEGMENT_LABEL_KEYS[segment])} ${counts[segment]}`,
+          }))}
+        />
+
+        {view === NOT_THIS_TIME_VIEW ? (
+          <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
+            {t('applications.folderNo')}
+          </Text>
+        ) : null}
+
+        {listBody}
+
+        {showHint && hintKey ? (
+          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t(hintKey)}
+          </Text>
+        ) : null}
+      </ScrollView>
+
+      {selectMode ? (
+        <SelectToolbar
+          bottomInset={insets.bottom}
+          busy={bulkBusy}
+          compareEnabled={compareEnabled}
+          rejectEnabled={rejectableIds.length > 0}
+          onCompare={openCompare}
+          onReject={openBulkReject}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function Spinner() {
+  const theme = useTheme();
+  return (
+    <View style={{ paddingVertical: space[10], alignItems: 'center' }}>
+      <ActivityIndicator color={theme.text.secondary} />
+    </View>
+  );
+}
+
+function Empty({ title, body }: { title: string; body: string }) {
+  return (
+    <Stack gap={1} style={{ alignItems: 'center', paddingVertical: space[10] }}>
+      <Text variant="headline" align="center">
+        {title}
+      </Text>
+      <Text variant="subhead" tone="secondary" align="center">
+        {body}
+      </Text>
+    </Stack>
+  );
+}
+
+function completedLast(booking: BookingView): number {
+  return booking.status === BookingStatuses.COMPLETED ? 1 : 0;
+}

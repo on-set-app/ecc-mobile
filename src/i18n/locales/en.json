@@ -1182,6 +1182,34 @@
       "complete_other": "{{count}} bookings to mark complete",
       "completeSpread": "On more than one project"
     },
+    "board": {
+      "segments": {
+        "new": "New",
+        "shortlist": "Shortlist",
+        "offers": "Offers",
+        "booked": "Booked"
+      },
+      "hint": {
+        "new": "Swipe right to shortlist, left for Not this time.",
+        "shortlist": "Tap a person to make an offer.",
+        "offers": "Offers move to Booked when the talent accepts."
+      },
+      "waiting": "Waiting",
+      "moreA11y": "Sort and project options",
+      "menu": {
+        "backToNew": "Back to New",
+        "schedule": "Dates, deadline and address",
+        "details": "Project details"
+      },
+      "empty": {
+        "shortlist": "Shortlist people from New. Anyone with an offer out is under Offers.",
+        "offersTitle": "No offers out",
+        "offersBody": "Tap someone on the Shortlist to make an offer.",
+        "bookedTitle": "No one booked yet",
+        "bookedBody": "Offers move here when the talent accepts."
+      },
+      "bookingsError": "Couldn't load the offers and bookings."
+    },
     "types": {
       "FILM": "Film",
       "TV": "TV",
@@ -1639,9 +1667,6 @@
     "notePlaceholder": "Why this role? Anything you want the producer to know.",
     "submitCta": "Submit application",
     "submitting": "Submitting…",
-    "folderToReview": "To review",
-    "folderShortlist": "Shortlist",
-    "folderBooked": "Booked",
     "folderNo": "Not this time",
     "shortlistCta": "Shortlist",
     "rejectCta": "Not this time",
@@ -1722,22 +1747,17 @@
     "outsideHeightRange": "outside the height range",
     "outsideWeightRange": "outside the weight range",
     "producer": {
-      "title": "Applicants",
       "switchRoleTitle": "Show applicants for",
       "switchRoleHint": "Switches the role",
       "allRoles": "All roles",
-      "moreTitle": "Order and folders",
-      "moreA11y": "Order and folders",
       "moreActionsA11y": "More actions",
       "sortNewest": "Show newest first",
       "sortTrust": "Show fair order",
-      "backToReview": "Back to To review",
       "notThisTimeCount": "Not this time · {{count}}",
       "emptyReviewTitle": "All caught up",
       "emptyReviewBody": "New applicants will appear here.",
       "emptyFolderTitle": "No one here yet",
       "outsideAgeShort": "outside range",
-      "offerSent": "Offer sent",
       "makeOfferCta": "Make an offer",
       "sendOfferCta": "Send offer",
       "payLabel": "Pay",

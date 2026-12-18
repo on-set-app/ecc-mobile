@@ -7,18 +7,19 @@ import { Avatar, ListGroup, ListRow, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { isolate } from '@/src/lib/bidi';
-import { formatCalendarDay, todayCalendarDay } from '@/src/lib/calendar-days';
+import { todayCalendarDay } from '@/src/lib/calendar-days';
 import { cityLabel } from '@/src/lib/location-labels';
 import {
   facesStack,
   NeedsYouKinds,
-  sentDayIsThisWeek,
   type ApplicantFace,
   type CompleteNeed,
   type NeedsYouRow,
   type OffersNeed,
   type ShootNeed,
 } from '@/src/lib/producer-today';
+
+import { formatSentDay, formatShootDay } from '@/src/screens/projects/sent-day';
 
 import type { ApplicantsNeedWithFaces } from './load-producer-today';
 
@@ -148,10 +149,7 @@ function ApplicantsRow({ row, onPress }: { row: ApplicantsNeedWithFaces; onPress
 /** "Sent Tue", "Sent Tue and Wed", "Sent from 3 Jan": weekdays this week, dates before. */
 function sentLine(days: readonly string[], lang: Lang, t: TFunction): string {
   const today = todayCalendarDay();
-  const label = (day: string) =>
-    sentDayIsThisWeek(day, today)
-      ? formatCalendarDay(day, lang, { weekday: 'short' })
-      : formatCalendarDay(day, lang);
+  const label = (day: string) => formatSentDay(day, today, lang);
   if (days.length === 0) return '';
   if (days.length === 1) return t('projects.needsYou.sentOne', { day: label(days[0]) });
   if (days.length === 2) {
@@ -184,9 +182,7 @@ function ShootRow({ row, lang, onPress }: { row: ShootNeed; lang: Lang; onPress:
       ? t('projects.needsYou.shootToday')
       : row.daysAway === 1
         ? t('projects.needsYou.shootTomorrow')
-        : t('projects.needsYou.shootOn', {
-            day: formatCalendarDay(row.day, lang, { weekday: 'short', day: 'numeric', month: 'short' }),
-          });
+        : t('projects.needsYou.shootOn', { day: formatShootDay(row.day, lang) });
   const place = row.city ? cityLabel(row.city, lang) : null;
   const subtitle = [isolate(row.talentName), isolate(row.roleTitle), place ? isolate(place) : null]
     .filter(Boolean)
