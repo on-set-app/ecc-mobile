@@ -34,7 +34,6 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   BOOKING_APPLICATION_NOT_BOOKABLE: 'common.errors.codes.notBookable',
   BOOKING_ROLE_FULL: 'common.errors.codes.roleFull',
   BOOKING_INVALID_TRANSITION: 'common.errors.codes.offerAlreadyDecided',
-  TAPE_REQUEST_INVALID_TRANSITION: 'common.errors.codes.tapeAlreadyDecided',
   ACCOUNT_SUSPENDED: 'common.errors.codes.accountSuspended',
   THREAD_BLOCKED: 'common.errors.codes.threadBlocked',
   MESSAGE_ONLY_CONTACT: 'common.errors.codes.messageOnlyContact',
@@ -51,7 +50,7 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
 
 /**
  * The same codes as the producer meets them (QA 2026-11-02, producer slice):
- * a producer shortlists, sends offers and asks for tapes, so "this offer
+ * a producer shortlists and sends offers, so "this offer
  * can't be accepted" or "this call isn't taking applications" reads wrong
  * on their side. Used instead of the shared line when `audience` is
  * `'producer'`; codes not listed here fall through to the shared map.
@@ -61,7 +60,6 @@ export const PRODUCER_API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   BOOKING_APPLICATION_NOT_BOOKABLE: 'bookings.errors.notBookable',
   BOOKING_ROLE_FULL: 'bookings.errors.roleFull',
   BOOKING_INVALID_TRANSITION: 'bookings.errors.invalidTransition',
-  TAPE_REQUEST_INVALID_TRANSITION: 'tape.errors.invalidTransition',
   THREAD_BLOCKED: 'messaging.errors.threadBlocked',
   MESSAGE_ONLY_CONTACT: 'messaging.errors.onlyContact',
 };

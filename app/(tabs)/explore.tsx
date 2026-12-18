@@ -60,7 +60,7 @@ import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-ty
 // The route file is still `explore.tsx` on purpose. Persisted
 // `Notification.actionRoute` values point at /(tabs)/explore, and renaming
 // the file would break every one of them. Phase 8 owns the nav restructure
-// (Home / Tapes / Search / Chat / Me) together with the deep-link aliases
+// (Home / Search / Chat / Me) together with the deep-link aliases
 // that make the rename safe — they are the same change and belong in the
 // same phase. Only the visible label moves now.
 //

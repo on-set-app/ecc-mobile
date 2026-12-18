@@ -37,14 +37,11 @@ const MAPPING = {
   // ON-SET Phase 8: the talent Home tab and the availability calendar.
   'house': 'home',
   'calendar': 'calendar-today',
-  // ON-SET Phase 8: the talent Tapes tab.
-  'video.fill': 'videocam',
   // Tab bar outline halves (src/lib/tab-icons.ts). iOS swaps outline → filled
   // on select; Material Icons has no outline twin for most of these, so both
   // halves share one glyph here and selection reads from ink + label.
   'film': 'movie',
   'folder': 'folder',
-  'video': 'videocam',
   'bubble.left': 'chat',
   'person.crop.circle': 'account-circle',
   // Skill group icons: every SKILL_GROUP_ICON_OPTIONS value the admin can

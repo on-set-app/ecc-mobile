@@ -584,8 +584,6 @@ export const RoleStats = FunnelCounts.extend({
    * not "arrived recently". Cleared by markApplicationsSeen, never by a GET.
    */
   newCount: z.number().int(),
-  /** Live applications carrying a submitted self-tape. */
-  withTape: z.number().int(),
 });
 export type RoleStats = z.infer<typeof RoleStats>;
 

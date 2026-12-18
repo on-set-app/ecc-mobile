@@ -1,29 +1,14 @@
 import type { ApplicationView } from '../shared/dto/application';
 import type { BookingView } from '../shared/dto/booking';
-import type { ProjectStats, RoleStats } from '../shared/dto/project';
+import type { ProjectStats } from '../shared/dto/project';
 
 import {
   newApplicantsRow,
   pendingOfferCount,
   pickApplicantFaces,
-  tapeCandidateProjects,
-  tapesToReviewRow,
 } from './producer-today';
 
-function roleStats(withTape: number): RoleStats {
-  return {
-    roleId: 'r',
-    title: 'Role',
-    submitted: 0,
-    shortlisted: 0,
-    booked: 0,
-    rejected: 0,
-    newCount: 0,
-    withTape,
-  };
-}
-
-function stats(projectId: string, newCount: number, tapes: number[]): ProjectStats {
+function stats(projectId: string, newCount: number): ProjectStats {
   return {
     projectId,
     submitted: 0,
@@ -31,7 +16,7 @@ function stats(projectId: string, newCount: number, tapes: number[]): ProjectSta
     booked: 0,
     rejected: 0,
     newCount,
-    roles: tapes.map(roleStats),
+    roles: [],
   };
 }
 
@@ -40,51 +25,11 @@ const LIVE = new Set(['a', 'b', 'c']);
 describe('newApplicantsRow', () => {
   it('opens on the live project with the most new applicants and shows its count', () => {
     expect(
-      newApplicantsRow([stats('a', 2, []), stats('b', 6, []), stats('closed', 9, [])], LIVE),
+      newApplicantsRow([stats('a', 2), stats('b', 6), stats('closed', 9)], LIVE),
     ).toEqual({ projectId: 'b', count: 6 });
   });
   it('is null when no live project has new applicants', () => {
-    expect(newApplicantsRow([stats('a', 0, []), stats('closed', 4, [])], LIVE)).toBeNull();
-  });
-});
-
-describe('tapeCandidateProjects', () => {
-  it('lists live projects with any tape, most first, capped', () => {
-    expect(
-      tapeCandidateProjects(
-        [stats('a', 0, [1]), stats('b', 0, [0]), stats('c', 0, [3, 2]), stats('closed', 0, [9])],
-        LIVE,
-      ),
-    ).toEqual(['c', 'a']);
-    expect(tapeCandidateProjects([stats('a', 0, [1]), stats('c', 0, [3])], LIVE, 1)).toEqual(['c']);
-  });
-});
-
-describe('tapesToReviewRow', () => {
-  const app = (hasTape: boolean) => ({ hasTape }) as ApplicationView;
-  it('counts To-review applications with a tape and opens the busiest folder', () => {
-    expect(
-      tapesToReviewRow(
-        [
-          { projectId: 'a', items: [app(true), app(false)], complete: true },
-          { projectId: 'c', items: [app(true), app(true)], complete: true },
-        ],
-        true,
-      ),
-    ).toEqual({ count: 3, projectId: 'c', complete: true });
-  });
-  it('is incomplete when a folder or the project list was cut short', () => {
-    expect(tapesToReviewRow([{ projectId: 'a', items: [app(true)], complete: false }], true).complete)
-      .toBe(false);
-    expect(tapesToReviewRow([{ projectId: 'a', items: [app(true)], complete: true }], false).complete)
-      .toBe(false);
-  });
-  it('is zero with nowhere to open when no tape waits', () => {
-    expect(tapesToReviewRow([{ projectId: 'a', items: [app(false)], complete: true }], true)).toEqual({
-      count: 0,
-      projectId: null,
-      complete: true,
-    });
+    expect(newApplicantsRow([stats('a', 0), stats('closed', 4)], LIVE)).toBeNull();
   });
 });
 

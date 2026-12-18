@@ -56,7 +56,7 @@ import {
   withDaySeparators,
   type ChatListEntry,
 } from '@/src/lib/chat-time';
-import { caretAtEnd, hasOpenTapeRequest as tapeRequestIsOpen } from '@/src/lib/chat-quick-actions';
+import { caretAtEnd } from '@/src/lib/chat-quick-actions';
 import { formatDayYear, formatTime } from '@/src/lib/date-format';
 import { ChatActionsButton } from '@/src/screens/messaging/ChatActionsButton';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
@@ -66,7 +66,6 @@ import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/bookin
 import { shootSpan } from '@/src/screens/booking/booking-facts';
 import { FormSheet } from '@/src/screens/booking/FormSheet';
 import { OfferPayLine, type OfferPay } from '@/src/screens/booking/OfferPayLine';
-import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -82,7 +81,6 @@ import {
   markThreadRead,
   sendThreadMessage,
 } from '@/src/lib/messaging-client';
-import { projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
 import { cityLabel } from '@/src/lib/location-labels';
@@ -207,9 +205,6 @@ function ThreadDetailScreen() {
   // Producer "send booking offer" sheet.
   const [offerSheetOpen, setOfferSheetOpen] = useState(false);
   const [sendingOffer, setSendingOffer] = useState(false);
-  // Producer "Ask for a self-tape" quick action opens the request sheet in
-  // place (production round 1) instead of bouncing to the applicant screen.
-  const [tapeSheetOpen, setTapeSheetOpen] = useState(false);
   // The signed-in user's id — the ONLY reliable "is this bubble mine" test.
   // MessageView.fromId is the sender's user id (null for SYSTEM).
   const session = useSession();
@@ -392,26 +387,23 @@ function ThreadDetailScreen() {
     }
   }, [body, errorAudience, id, loadInitial, sending, t, toast]);
 
-  // Producer side: whether the project has CLOSED, so a tape ask is not
-  // offered on a call that has finished casting. Best-effort; the server
-  // refuses either way.
-  const projectIdForGate =
+  // Producer side: the project, read for the role's pay on the offer sheet.
+  // Best-effort.
+  const projectIdForPay =
     threadLoad.status === 'ready' &&
     threadLoad.thread.counterparty.role === 'TALENT'
       ? threadLoad.thread.context.projectId
       : null;
-  const [castingClosed, setCastingClosed] = useState(false);
   // The role's pay, shown on the send-offer sheet (the booking snapshots it).
   const [offerPay, setOfferPay] = useState<OfferPay | null>(null);
   const roleIdForPay =
     threadLoad.status === 'ready' ? threadLoad.thread.context.roleId : null;
   useEffect(() => {
-    if (!projectIdForGate) return;
+    if (!projectIdForPay) return;
     let cancelled = false;
-    void getProject(projectIdForGate)
+    void getProject(projectIdForPay)
       .then((project) => {
         if (cancelled) return;
-        setCastingClosed(!projectAcceptsCastingActions(project));
         const role = project.roles.find((r) => r.id === roleIdForPay);
         setOfferPay(role ? { payStatus: role.payStatus, payAmountEgp: role.payAmountEgp } : null);
       })
@@ -419,7 +411,7 @@ function ThreadDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [projectIdForGate, roleIdForPay]);
+  }, [projectIdForPay, roleIdForPay]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -477,10 +469,6 @@ function ThreadDetailScreen() {
   // "Has the viewer written anything" is what retires the canned openers —
   // the same fromId test MessageBubble uses to decide alignment.
   const viewerHasSpoken = messages.some(isMine);
-  // A tape request is outstanding when the NEWEST tape narration in the
-  // thread is the ask itself. Submitted / declined / cancelled all close it.
-  // `messages` is newest-first.
-  const hasOpenTapeRequest = tapeRequestIsOpen(messages);
   // ON-SET Phase 2: archived threads are read-only — the composer gives
   // way to a single lock bar. `conversationStatus` is the canonical
   // signal; state/closedAt keep pre-Phase-2 closed threads locked too
@@ -604,7 +592,7 @@ function ThreadDetailScreen() {
       thread.booking.status === 'CANCELLED');
 
   // Tapping the header name/avatar opens the other side's context: the
-  // producer gets the applicant (profile, tapes, actions); the talent gets
+  // producer gets the applicant (profile, actions); the talent gets
   // the role they applied to.
   const openThreadMenu = () => {
     confirmSheet.show({
@@ -820,19 +808,8 @@ function ThreadDetailScreen() {
                   viewerRole,
                   conversationStatus: thread.conversationStatus,
                   canSendOffer,
-                  hasOpenTapeRequest: hasOpenTapeRequest,
-                  castingClosed,
                 }}
-                onPickAction={(key) => {
-                  if (key === 'sendOffer') {
-                    setOfferSheetOpen(true);
-                    return;
-                  }
-                  // Same sheet as the applicant screen, same per-application
-                  // draft — so a brief started in either place is waiting in
-                  // the other.
-                  setTapeSheetOpen(true);
-                }}
+                onPickAction={() => setOfferSheetOpen(true)}
               />
             }
             placeholder={t('messaging.composerPlaceholder', {
@@ -892,20 +869,6 @@ function ThreadDetailScreen() {
         onClose={() => setOfferSheetOpen(false)}
         onConfirm={(note) => void handleSendOffer(note)}
       />
-
-      {viewerRole === 'PRODUCER' ? (
-        <TapeRequestSheet
-          visible={tapeSheetOpen}
-          applicationId={thread.context.applicationId}
-          talentName={thread.counterparty.displayName}
-          roleId={thread.context.roleId}
-          onClose={() => setTapeSheetOpen(false)}
-          // The tape_request.created narration arrives on the next poll and
-          // retires the chip; pull it now so the thread updates at once.
-          onCreated={() => void pollNewMessages()}
-          onAlreadyExists={() => void pollNewMessages()}
-        />
-      ) : null}
 
       {blockableProducerId !== undefined ? <BlockProducerSheet {...producerBlock.sheetProps} /> : null}
       </SafeAreaView>

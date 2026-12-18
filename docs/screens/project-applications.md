@@ -24,7 +24,7 @@ Folder-segmented list of all applications to one project, with inline quick-tria
 - Load: `GET /projects/:id/applications?folder=<f>&limit=20` on focus and whenever the segment changes.
 - Quick shortlist: `POST /applications/:id/shortlist` then refetch the current folder.
 - Quick pass: `POST /applications/:id/reject` then refetch.
-- Row tap → `/applications/[id]` (full detail with book/tape flows).
+- Row tap → `/applications/[id]` (full detail with book flows).
 
 ## Notes
 - `nextCursor` is stored but there is no load-more UI — only the first 20 per folder are shown.

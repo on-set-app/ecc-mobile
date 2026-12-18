@@ -67,7 +67,7 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // tab root).
 //
 // Round 4 (design canvas "Producer Home B"): first the "Today" rows (new
-// applicants with faces, self-tapes in To review, offers pending; counts at
+// applicants with faces, offers pending; counts at
 // the row end; src/lib/producer-today.ts), then "Your projects": one segmented control and a row per project
 // whose thumbnail is the project-type tile (projects have no media). Each row
 // has a title, one meta line, at most one status tag, and the counts as a
@@ -296,12 +296,10 @@ function ProjectsList() {
       {today ? (
         <ProducerToday
           newApplicants={today.newApplicants}
-          tapes={today.tapes}
           offers={today.offers}
-          // Both rows open a project's applicants, which lands on its To
-          // review folder: where the new applicants and the tapes wait.
+          // Opens the project's applicants, which lands on its To review
+          // folder: where the new applicants wait.
           onOpenApplicants={() => onOpenApplicants(today.newApplicantsProjectId)}
-          onOpenTapes={() => onOpenApplicants(today.tapes?.projectId ?? null)}
           onOpenOffers={() => router.push('/(tabs)/bookings' as never)}
         />
       ) : null}

@@ -5,13 +5,9 @@ import {
   newApplicantsRow,
   pendingOfferCount,
   pickApplicantFaces,
-  tapeCandidateProjects,
-  tapesToReviewRow,
   TODAY_FACE_SCAN_LIMIT,
   TODAY_MAX_PAGES,
   TODAY_PAGE_LIMIT,
-  TODAY_TAPE_PROJECTS,
-  type TapesRow,
 } from '@/src/lib/producer-today';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
 import { ProjectStatuses } from '@/src/shared/enums';
@@ -22,14 +18,13 @@ import type { NewApplicantsInfo } from './ProducerToday';
 // The reads behind the producer's Today rows (src/lib/producer-today.ts has
 // the decisions). Each row is read on its own and settles on its own: a
 // failure leaves that row null (not shown) and never takes another with it.
-// `stats` is null when the stats read failed: the applicant and tape rows
-// need it, the offers row does not.
+// `stats` is null when the stats read failed: the applicant row needs it,
+// the offers row does not.
 // =============================================================================
 
 export interface ProducerTodayData {
   newApplicants: NewApplicantsInfo | null;
   newApplicantsProjectId: string | null;
-  tapes: TapesRow | null;
   offers: number | null;
 }
 
@@ -55,30 +50,6 @@ async function loadNewApplicants(
   };
 }
 
-async function loadTapes(
-  stats: readonly ProjectStats[],
-  live: ReadonlySet<string>,
-): Promise<TapesRow> {
-  const candidates = tapeCandidateProjects(stats, live, TODAY_TAPE_PROJECTS + 1);
-  const read = candidates.slice(0, TODAY_TAPE_PROJECTS);
-  const folders = await Promise.all(
-    read.map(async (projectId) => {
-      const result = await collectPages(
-        (cursor) =>
-          listProjectApplications(projectId, {
-            folder: 'to_review',
-            sort: 'TRUST',
-            limit: TODAY_PAGE_LIMIT,
-            cursor,
-          }),
-        TODAY_MAX_PAGES,
-      );
-      return { projectId, items: result.items, complete: result.complete };
-    }),
-  );
-  return tapesToReviewRow(folders, candidates.length <= TODAY_TAPE_PROJECTS);
-}
-
 export async function loadProducerToday(
   projects: readonly ProjectView[],
   stats: readonly ProjectStats[] | null,
@@ -86,9 +57,8 @@ export async function loadProducerToday(
   const live = new Set(
     projects.filter((p) => p.status === ProjectStatuses.PUBLISHED).map((p) => p.id),
   );
-  const [fresh, tapes, offers] = await Promise.allSettled([
+  const [fresh, offers] = await Promise.allSettled([
     stats ? loadNewApplicants(projects, stats, live) : Promise.reject(new Error('no stats')),
-    stats ? loadTapes(stats, live) : Promise.reject(new Error('no stats')),
     collectPages(
       (cursor) => listProducerBookings({ folder: 'active', limit: TODAY_PAGE_LIMIT, cursor }),
       TODAY_MAX_PAGES,
@@ -98,7 +68,6 @@ export async function loadProducerToday(
   return {
     newApplicants: freshValue?.info ?? null,
     newApplicantsProjectId: freshValue?.projectId ?? null,
-    tapes: tapes.status === 'fulfilled' ? tapes.value : null,
     offers: offers.status === 'fulfilled' ? pendingOfferCount(offers.value.items) : null,
   };
 }

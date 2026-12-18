@@ -95,16 +95,14 @@ export function liveOnRole(role: RoleStats): number {
  */
 export type RoleAttentionPart =
   | { kind: 'new'; count: number }
-  | { kind: 'tapes'; count: number }
   | { kind: 'applied'; count: number }
   | { kind: 'booked'; count: number };
 
 export function roleAttentionParts(role: RoleStats): RoleAttentionPart[] {
   const parts: RoleAttentionPart[] = [];
-  // Both are dropped when zero rather than printed as "0 new", which reads
-  // as a problem instead of as nothing to do.
+  // Dropped when zero rather than printed as "0 new", which reads as a
+  // problem instead of as nothing to do.
   if (role.newCount > 0) parts.push({ kind: 'new', count: role.newCount });
-  if (role.withTape > 0) parts.push({ kind: 'tapes', count: role.withTape });
   if (parts.length > 0) return parts;
 
   const live = liveOnRole(role);

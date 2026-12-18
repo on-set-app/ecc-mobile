@@ -61,8 +61,7 @@ export function findRoleInProjects(
 }
 
 /**
- * Whether the producer may still move applicants forward (shortlist, ask for
- * a tape). A CLOSED call has finished casting; the server refuses these too,
+ * Whether the producer may still move applicants forward (shortlist). A CLOSED call has finished casting; the server refuses these too,
  * so offering the buttons only produced an error toast — and a shortlist
  * opened a thread with a talent on a call that had already wrapped.
  */

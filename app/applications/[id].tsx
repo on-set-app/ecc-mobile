@@ -64,13 +64,8 @@ import { FormSheet } from '@/src/screens/casting/FormSheet';
 import { MediaViewerModal } from '@/src/screens/talent-profile/MediaViewerModal';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
-import { listApplicationTapeRequests } from '@/src/lib/tape-client';
-import { TapeRequestCard } from '@/src/screens/tape/TapeRequestCard';
-import { TapeCameraGlyph } from '@/src/screens/tape/TapeCameraGlyph';
-import { TapeRequestSheet } from '@/src/screens/tape/TapeRequestSheet';
 import type { ApplicationView } from '@/src/shared/dto/application';
-import type { TapeRequestView } from '@/src/shared/dto/tape-request';
-import { TapeRequestStatuses, type ApplicationStatus } from '@/src/shared/enums';
+import type { ApplicationStatus } from '@/src/shared/enums';
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { firstName, noteCountLabel } from '@/src/lib/applicant-notes';
 import { onNoteCountChanged } from '@/src/lib/applicant-notes-events';
@@ -80,9 +75,9 @@ import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
 // Producer application detail — Sprint 5.
 // -----------------------------------------------------------------------------
 // ON-SET 2 (R-12). Native header with the name and the up/down applicant
-// pager; media first, then the deciding facts in one line, the one status,
-// the tape ask (grey secondary); "…" (Remove from shortlist, Not this time)
-// sits in the bar beside the pager chevrons. One
+// pager; media first, then the deciding facts in one line, the one status;
+// "…" (Remove from shortlist, Not this time) sits in the bar beside the
+// pager chevrons. One
 // primary action in the bottom bar, by status:
 //
 //   SUBMITTED    → Shortlist
@@ -100,13 +95,6 @@ type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; app: ApplicationView };
-
-// Self-tapes can only be requested while the application is still live
-// (mirrors the backend's TAPEABLE_APPLICATION_STATUSES guard).
-const TAPEABLE_STATUSES: readonly ApplicationStatus[] = [
-  'SUBMITTED',
-  'SHORTLISTED',
-];
 
 /** Height of the comp-card strip at the top of the screen. */
 const MEDIA_HEIGHT = 220;
@@ -129,11 +117,6 @@ function ProducerApplicationDetailScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   const [bookSheetOpen, setBookSheetOpen] = useState(false);
-  // Sprint 11: self-tape request history for this application, newest
-  // first. Independent slice — a tape API hiccup never blocks the
-  // application detail (and vice versa).
-  const [tapes, setTapes] = useState<TapeRequestView[]>([]);
-  const [tapeSheetOpen, setTapeSheetOpen] = useState(false);
   // Where this applicant sits in the list the producer is walking. Null when
   // they did not arrive from one — a producer following a push notification
   // is not reviewing a queue, and "Applicant 1 of 24" would be a fiction.
@@ -283,18 +266,8 @@ function ProducerApplicationDetailScreen() {
     );
   }, []);
 
-  const refreshTapes = useCallback(async () => {
-    if (!id) return;
-    try {
-      setTapes(await listApplicationTapeRequests(id));
-    } catch {
-      // Silent — keep whatever was rendered; refocus recovers.
-    }
-  }, [id]);
-
   const refresh = useCallback(async () => {
     if (!id) return;
-    void refreshTapes();
     try {
       const app = await getApplication(id);
       setLoad({ status: 'ready', app });
@@ -307,7 +280,7 @@ function ProducerApplicationDetailScreen() {
         });
       setLoad({ status: 'error', message });
     }
-  }, [id, refreshTapes, t]);
+  }, [id, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -490,17 +463,7 @@ function ProducerApplicationDetailScreen() {
   }
   const { talent } = app;
 
-  // Newest request drives the card; the backend returns newest-first but
-  // sort defensively so a card never renders stale history on top.
-  const newestTape = [...tapes].sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  )[0];
-  const hasOpenTape = tapes.some(
-    (tape) => tape.status === TapeRequestStatuses.Requested,
-  );
   const castingOpen = projectAcceptsCastingActions(context?.project ?? null);
-  const canRequestTape =
-    castingOpen && TAPEABLE_STATUSES.includes(app.status) && !hasOpenTape;
   const roleHint = context ? applicantRoleHint(talent, context.role) : null;
   const attachments = resolveAttachments(
     app.selectedMediaIds,
@@ -509,10 +472,6 @@ function ProducerApplicationDetailScreen() {
   );
   const attachmentsLoading =
     app.selectedMediaIds.length > 0 && attachmentsOf(app) === null && gallery === null;
-
-  const onTapeUpdated = (updated: TapeRequestView) => {
-    setTapes((prev) => prev.map((tape) => (tape.id === updated.id ? updated : tape)));
-  };
 
   const isLive = app.status === 'SUBMITTED' || app.status === 'SHORTLISTED';
   // Null when the server predates notes: then the row is left out.
@@ -527,7 +486,7 @@ function ProducerApplicationDetailScreen() {
     router.push(talentProfileHref(talent.id) as never);
 
   // "…": the corrections and the decline. Shortlist / Make an offer stay the
-  // one primary in the bottom bar; Request self-tape is the grey secondary.
+  // one primary in the bottom bar.
   const openMoreMenu = () => {
     confirmSheet.show({
       presentation: 'menu',
@@ -728,26 +687,6 @@ function ProducerApplicationDetailScreen() {
               {closedNote}
             </Text>
           ) : null}
-
-          {/* The tape ask: a grey secondary, so the bar's primary stays the
-              one amber control. "…" lives in the navigation bar. */}
-          {canRequestTape ? (
-            <View style={{ alignSelf: 'flex-start' }}>
-            <Button
-              label={t('tape.requestCta')}
-              variant="secondary"
-              size="sm"
-              disabled={busy}
-              leadingIcon={
-                <TapeCameraGlyph
-                  size={16}
-                  color={busy ? theme.text.tertiary : theme.text.primary}
-                />
-              }
-              onPress={() => setTapeSheetOpen(true)}
-            />
-            </View>
-          ) : null}
         </Stack>
 
         {/* Secondary facts as text rows. Values are lists that wrap, so the
@@ -775,23 +714,6 @@ function ProducerApplicationDetailScreen() {
               {t('applications.coverNoteLabel', { defaultValue: 'Cover note' })}
             </Text>
             <Text variant="body">{app.note}</Text>
-          </Stack>
-        ) : null}
-
-        {/* Self-tape — newest request card (Sprint 11). Its tile opens the
-            full-screen viewer, which pages through every delivered tape. */}
-        {newestTape ? (
-          <Stack gap={2}>
-            <Text variant="headline" accessibilityRole="header">
-              {t('tape.sectionTitle')}
-            </Text>
-            <TapeRequestCard
-              request={newestTape}
-              viewer="PRODUCER"
-              reelTapes={tapes}
-              onUpdated={onTapeUpdated}
-              onStale={() => void refreshTapes()}
-            />
           </Stack>
         ) : null}
 
@@ -866,20 +788,6 @@ function ProducerApplicationDetailScreen() {
         onConfirm={onBookConfirm}
         onCancel={() => setBookSheetOpen(false)}
       />
-
-      {/* Self-tape request sheet (R-14) */}
-      {id ? (
-        <TapeRequestSheet
-          visible={tapeSheetOpen}
-          applicationId={id}
-          talentName={talent.displayName}
-          roleId={app.roleId}
-          previousRequest={newestTape ?? null}
-          onClose={() => setTapeSheetOpen(false)}
-          onCreated={(created) => setTapes((prev) => [created, ...prev])}
-          onAlreadyExists={() => void refreshTapes()}
-        />
-      ) : null}
     </View>
   );
 }

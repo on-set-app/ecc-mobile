@@ -24,7 +24,6 @@ export const TAB_ICONS = {
   discover: { outline: 'magnifyingglass', filled: 'magnifyingglass' },
   applications: { outline: 'folder', filled: 'folder.fill' },
   bookings: { outline: 'calendar', filled: 'calendar' },
-  tapes: { outline: 'video', filled: 'video.fill' },
   messages: { outline: 'bubble.left', filled: 'bubble.left.fill' },
   me: { outline: 'person.crop.circle', filled: 'person.crop.circle.fill' },
 } as const satisfies Record<string, TabIconPair>;

@@ -9,7 +9,6 @@
         "notBookable": "This offer can't be accepted any more — the application was withdrawn or passed on.",
         "roleFull": "This role has been filled.",
         "offerAlreadyDecided": "This offer was already answered or withdrawn. Pull to refresh.",
-        "tapeAlreadyDecided": "This tape request is no longer open.",
         "accountSuspended": "Your account is suspended. Contact ON-SET support.",
         "threadBlocked": "This conversation is closed, so messages can't be sent here.",
         "messageOnlyContact": "Your message was only contact details, so it wasn't sent. Contact details are shared automatically once a booking is accepted — write the rest of your message instead."
@@ -35,7 +34,6 @@
     "pickEnd": "Now pick an end date",
     "retry": "Try again",
     "errorGeneric": "Something went wrong.",
-    "delete": "Delete",
     "loading": "Loading…",
     "currencyEgp": "EGP",
     "undo": "Undo"
@@ -811,12 +809,10 @@
     "titleProducer": "Know when talent apply",
     "talent": {
       "shortlist": "Shortlists and offers, the moment they happen",
-      "tape": "Tape requests, with their deadline",
       "messages": "Messages from producers"
     },
     "producer": {
       "applicants": "New applicants for your roles",
-      "tapes": "Self-tapes as they arrive",
       "offers": "Replies to your offers"
     },
     "footnote": "You can change this any time in Settings.",
@@ -950,7 +946,6 @@
     "applications": "Apps",
     "messages": "Chat",
     "bookings": "Bookings",
-    "tapes": "Tapes",
     "search": "Search",
     "home": "Home",
     "today": "Today",
@@ -1176,9 +1171,6 @@
       "newApplicants": "New applicants",
       "newApplicantsA11y_one": "{{count}} new applicant",
       "newApplicantsA11y_other": "{{count}} new applicants",
-      "tapesToReview": "Tapes to review",
-      "tapesA11y_one": "{{count}} tape to review",
-      "tapesA11y_other": "{{count}} tapes to review",
       "offersPending": "Offers pending",
       "offersPendingSub": "Waiting on talent to answer",
       "offersA11y_one": "{{count}} offer waiting on talent",
@@ -1573,7 +1565,7 @@
       "cta": "Wrap up",
       "working": "Wrapping…",
       "confirmTitle": "Wrap up this project?",
-      "confirmBody": "“{{title}}” moves to Finished. Its roles stop taking applications and any open self-tape requests are cancelled.",
+      "confirmBody": "“{{title}}” moves to Finished. Its roles stop taking applications.",
       "confirmCta": "Wrap up",
       "done": "Project wrapped.",
       "blockedTitle_one": "1 booking is still live",
@@ -1599,8 +1591,6 @@
       "booked": "Booked",
       "roleNew_one": "1 new",
       "roleNew_other": "{{count}} new",
-      "roleTapes_one": "1 with tape",
-      "roleTapes_other": "{{count}} with tapes",
       "roleApplied_zero": "No applicants",
       "roleApplied_one": "1 applicant",
       "roleApplied_other": "{{count}} applicants",
@@ -1631,14 +1621,11 @@
     "myEmptyHint": "Browse projects to find your next casting.",
     "segmentApplications": "Applications",
     "segmentInvitations": "Invitations",
-    "segmentTapes": "Tapes",
     "segmentApplied": "Applied",
     "sectionInProgress": "In progress",
     "sectionClosed": "Closed",
     "invitationsEmpty": "No invitations right now.",
     "invitationsEmptyHint": "When a producer invites you to a role, it appears here.",
-    "tapesEmpty": "No tape requests.",
-    "tapesEmptyHint": "When a producer requests a self-tape, it lands here.",
     "emptyForProducer": "No applications yet for this project.",
     "applyCta": "Apply for this role",
     "alreadyAppliedLabel": "You applied",
@@ -1687,12 +1674,11 @@
     "sort": {
       "trust": "Fair order",
       "newest": "Newest",
-      "trustFooter": "Ordered by ID verification, then self-tape, then how much of your brief they match, then who applied first. Nobody can pay to move up.",
+      "trustFooter": "Ordered by ID verification, then how much of your brief they match, then who applied first. Nobody can pay to move up.",
       "newestFooter": "Ordered by who applied most recently."
     },
     "trust": {
       "verified": "ID verified",
-      "hasTape": "Tape",
       "requiredSkills": "{{hits}}/{{total}} must-have",
       "preferredSkills": "{{hits}}/{{total}} nice-to-have"
     },
@@ -1727,7 +1713,7 @@
     "attachmentPhotoA11y": "Open attached photo {{index}}",
     "attachmentVideoA11y": "Play attached video {{index}}",
     "attachmentVideoBadge": "Video",
-    "closedProjectHint": "This project is closed, so you can't shortlist or ask for self-tapes.",
+    "closedProjectHint": "This project is closed, so you can't shortlist.",
     "outsideAgeRange": "outside the age range",
     "outsideHeightRange": "outside the height range",
     "outsideWeightRange": "outside the weight range",
@@ -1782,7 +1768,6 @@
         "dialects": "Dialects",
         "languages": "Languages",
         "skills": "Must-have skills",
-        "tape": "Tape",
         "ageFrom": "{{min}} and up",
         "ageUpTo": "Up to {{max}}",
         "heightValue": "{{value}} cm",
@@ -1792,9 +1777,6 @@
         "fitOut": "Outside range",
         "fitMissing": "Not given",
         "hits": "{{hits}} of {{total}}",
-        "tapeReceived": "Received",
-        "tapeRequested": "Requested",
-        "tapeNone": "None yet",
         "openA11y": "Open {{name}}"
       }
     }
@@ -1835,7 +1817,7 @@
     "activeHeader": "Active",
     "inactiveHeader": "Expired or turned off",
     "emptyTitle": "Share a shortlist with your client",
-    "emptyBody": "They can watch tapes without signing up. Links expire.",
+    "emptyBody": "They can see the people you chose without signing up. Links expire.",
     "create": "Create link",
     "copy": "Copy",
     "share": "Share",
@@ -1901,7 +1883,6 @@
       "neverViewed": "Not opened yet",
       "shows": "Shows",
       "photos": "Photos",
-      "tapes": "Tapes",
       "notes": "Your private notes",
       "nothingExtra": "Names and details only",
       "people": "People, in this order",
@@ -1926,7 +1907,6 @@
       "moveDownA11y": "Move {{name}} down",
       "include": "Include",
       "photos": "Photos",
-      "tapes": "Tapes",
       "notes": "My private notes",
       "notesHint": "Off by default",
       "pin": "Ask for a PIN",
@@ -2152,10 +2132,6 @@
         "chip": "Ask about location",
         "text": "Where is the shoot taking place?"
       },
-      "sendingTape": {
-        "chip": "Sending a tape",
-        "text": "I'll send my self-tape shortly."
-      },
       "shareDetails": {
         "chip": "Share details",
         "text": "Thanks for applying. Here are the details for this role:"
@@ -2170,7 +2146,6 @@
       }
     },
     "quickAction": {
-      "requestTape": "Ask for a self-tape",
       "sendOffer": "Send an offer"
     },
     "quickReplyHint": "Puts this line in the message box. Nothing is sent.",
@@ -2179,7 +2154,7 @@
       "a11y": "Applicant actions"
     },
     "emptyHintProducer": "Shortlist an applicant to start a conversation.",
-    "emptyThreadHintProducer": "Introduce the role, check their availability, or ask for a self-tape.",
+    "emptyThreadHintProducer": "Introduce the role and check their availability.",
     "emptyThreadHintTalent": "You've been shortlisted. Say hello or ask about the shoot.",
     "today": "Today",
     "yesterday": "Yesterday",
@@ -2342,70 +2317,6 @@
     "invitedTag": "Invited",
     "genderMismatch": "Role written for another gender"
   },
-  "tape": {
-    "sectionTitle": "Self-tape",
-    "inboxTitle": "Tape requests",
-    "requestCta": "Request self-tape",
-    "sheetTitle": "Request a self-tape",
-    "sheetSubtitle": "Tell {{name}} what to record — they'll get the brief with the request.",
-    "closeA11y": "Close self-tape request sheet",
-    "instructions": "Instructions",
-    "instructionsPlaceholder": "What should the tape show? Scene, mood, framing…",
-    "sides": "Sides",
-    "sidesOptional": "Sides (optional)",
-    "sidesPlaceholder": "Paste the lines or dialogue you want performed.",
-    "dueDate": "Due date",
-    "dueNone": "No due date",
-    "due3": "In 3 days",
-    "due7": "In 7 days",
-    "sendCta": "Send request",
-    "sendVerb": "Send",
-    "sendSuccess": "Request sent. {{name}} will be notified.",
-    "alreadyRequested": "A self-tape request is already open for this application.",
-    "status": {
-      "REQUESTED": "Requested",
-      "SUBMITTED": "Delivered",
-      "DECLINED": "Declined",
-      "CANCELLED": "Cancelled"
-    },
-    "unknownProducer": "A producer",
-    "dueBy": "Due {{date}}",
-    "overdue": "Overdue",
-    "submittedBanner": "Tape submitted",
-    "submittedAtLabel": "Submitted {{date}}",
-    "declinedReason": "Declined: “{{reason}}”",
-    "declinedNoReason": "The talent declined this request.",
-    "cancelledNote": "This request was cancelled.",
-    "submitCta": "Record / upload tape",
-    "submitA11y": "Pick a video and submit it as your self-tape",
-    "uploading": "Uploading…",
-    "submitSuccess": "Tape sent. The producer will be notified.",
-    "declineCta": "Decline",
-    "declineA11y": "Decline this self-tape request",
-    "declineConfirmTitle": "Decline this tape request?",
-    "declineConfirmBody": "The producer will be notified. You won't be able to submit a tape for this request afterwards.",
-    "cancelCta": "Cancel request",
-    "keepCta": "Keep request",
-    "cancelConfirmTitle": "Cancel this tape request?",
-    "cancelConfirmBody": "The talent will be notified that the request was withdrawn.",
-    "tooLong": "Tapes can be at most {{seconds}} seconds.",
-    "showMore": "Show more",
-    "showLess": "Show less",
-    "playA11y": "Play tape",
-    "errors": {
-      "createFailed": "Could not send the tape request.",
-      "submitFailed": "Could not upload your tape. Try again.",
-      "declineFailed": "Could not decline the request.",
-      "cancelFailed": "Could not cancel the request.",
-      "stale": "This request changed — refreshing.",
-      "noDuration": "We couldn't read this video's length. Try another file, or record the tape in the app.",
-      "invalidTransition": "This self-tape request was already answered or cancelled."
-    },
-    "recordCta": "Record in studio",
-    "recordA11y": "Open the self-tape studio",
-    "expired": "This tape is no longer available. Tapes are removed 30 days after they're sent.",
-    "playWithDurationA11y": "Play tape, {{duration}}"
-  },
   "reel": {
     "closeA11y": "Close video",
     "playA11y": "Play",
@@ -2418,8 +2329,7 @@
     "nextA11y": "Next video",
     "previousA11y": "Previous video",
     "loadFailed": "Couldn't play this video.",
-    "retry": "Try again",
-    "tapeNumbered": "Self-tape {{position}} of {{count}}"
+    "retry": "Try again"
   },
   "share": {
     "openA11y": "Share this profile",
@@ -2708,17 +2618,12 @@
     "timelineA11y": "Application timeline",
     "upcomingA11y": "not yet",
     "steps": {
-      "tapeRequested": "Tape requested",
-      "tapeSent": "Tape sent",
       "offer": "Offer",
       "seen": "Seen"
     },
     "line": {
       "sent": "We'll tell you when anything changes.",
-      "shortlisted": "You're on the shortlist. They may ask for a tape or make an offer.",
-      "tapeRequested": "They'd like a self-tape by {{date}}.",
-      "tapeRequestedNoDue": "They'd like a self-tape.",
-      "tapeSent": "Your tape is with the producer.",
+      "shortlisted": "You're on the shortlist. They may make an offer.",
       "offer": "You have an offer waiting for your answer.",
       "booked": "You're booked. The shoot details are in your booking.",
       "notThisTime": "They went another way this time. Thanks for applying.",
@@ -2728,143 +2633,11 @@
     "whatYouSent": "What you sent",
     "viewRole": "View role",
     "action": {
-      "openTape": "View tape request",
       "viewOffer": "View offer",
       "viewBooking": "View booking"
     },
     "notFound": "We couldn't find this application.",
     "messageProducer": "Message the producer"
-  },
-  "sidesReader": {
-    "readInstructions": "Read instructions",
-    "sidesRowHint_one": "{{count}} line · read in the app",
-    "sidesRowHint_other": "{{count}} lines · read in the app",
-    "smaller": "Smaller text",
-    "larger": "Larger text",
-    "private": "Sides are private to you and this producer."
-  },
-  "tapeRequest": {
-    "title": "Self-tape request",
-    "due": "Due",
-    "length": "Length",
-    "lengthValue": "Up to {{count}} s",
-    "instructions": "Instructions",
-    "sides": "Sides",
-    "cantDo": "Can't do this one",
-    "pastDue": "The deadline passed on {{date}}. This request can't be recorded any more.",
-    "notFound": "We couldn't find this tape request.",
-    "decline": {
-      "title": "Decline this request?",
-      "reasonHeader": "Reason (optional)",
-      "reasons": {
-        "notAvailable": "Not available",
-        "notRight": "Not right for me",
-        "tooTight": "Deadline too tight",
-        "other": "Other"
-      },
-      "noteLabel": "Anything to add (optional)",
-      "footnote": "The producer is told, with your reason if you give one. You can't send a tape for this request afterwards. Your application stays open.",
-      "done": "Request declined. Your application stays open."
-    }
-  },
-  "tapes": {
-    "title": "Tapes",
-    "record": "Record tape",
-    "section": {
-      "toRecord": "To record",
-      "ready": "Ready to send",
-      "sent": "Sent"
-    },
-    "sentOn": "Sent {{date}}",
-    "closedHeader": "Closed",
-    "youDeclined": "You declined: {{reason}}",
-    "youDeclinedNoReason": "You declined",
-    "retention_one": "Takes are deleted from this phone after {{count}} day.",
-    "retention_other": "Takes are deleted from this phone after {{count}} days.",
-    "due": "Due {{date}}",
-    "seg": {
-      "requested": "Requested",
-      "recorded": "Recorded",
-      "sent": "Sent"
-    },
-    "empty": {
-      "requested": "No tape requests right now. When a producer asks for a self-tape, it lands here.",
-      "recorded": "Nothing recorded yet. Takes you record stay on this phone until you send one.",
-      "sent": "You haven't sent any tapes yet."
-    },
-    "recorded": {
-      "count_one": "{{count}} take ready",
-      "count_other": "{{count}} takes ready",
-      "finish": "Review and send"
-    },
-    "sent": {
-      "watched": "Watched",
-      "notWatched": "Not watched yet"
-    },
-    "studio": {
-      "rec": "REC",
-      "ready": "Ready",
-      "start": "Start recording",
-      "stop": "Stop recording",
-      "flip": "Flip",
-      "done": "Done",
-      "showSides": "Show sides",
-      "hideSides": "Hide sides",
-      "tip": "Head and shoulders in frame, good light on your face, quiet room.",
-      "tooShort_one": "That take was under {{count}} second. Give it another go.",
-      "tooShort_other": "That take was under {{count}} seconds. Give it another go.",
-      "tooLong_one": "That video is longer than {{count}} second.",
-      "tooLong_other": "That video is longer than {{count}} seconds.",
-      "saveFailed": "Couldn't save that take.",
-      "recordFailed": "Recording stopped unexpectedly.",
-      "libraryDenied": "ON-SET needs photo library access to import a video.",
-      "permTitle": "Camera access",
-      "permBody": "ON-SET needs your camera and microphone to record a self-tape. You can also import a video you already filmed.",
-      "permGrant": "Allow access",
-      "permDenied": "Camera and microphone access was turned down. You can import a video instead.",
-      "permBlocked": "Camera and microphone are blocked for this app. Turn them on in your device or browser settings, or import a video instead.",
-      "importInstead": "Import a video instead",
-      "closeA11y": "Close studio"
-    },
-    "review": {
-      "takes_one": "{{count}} take",
-      "takes_other": "{{count}} takes",
-      "takeN": "Take {{n}}",
-      "longPressHint": "Press and hold a take to delete it.",
-      "send": "Send tape",
-      "sending": "Sending…",
-      "sent": "Tape sent.",
-      "newTake": "Record another take",
-      "sendFailed": "Couldn't send that tape. Your takes are still saved.",
-      "stale": "This request changed. Open it again to see where it stands.",
-      "slateNote": "A slate card with your name and details is added automatically when you send.",
-      "deleteTitle": "Delete this take?",
-      "deleteBody": "This take will be removed from your phone.",
-      "emptyTitle": "No takes yet",
-      "emptyBody": "Record a take and it will show up here to review before you send it.",
-      "recordFirst": "Record a take",
-      "title": "Pick your take",
-      "recordAgain": "Record another",
-      "producerSees": "What the producer sees first"
-    },
-    "slate": {
-      "previewLabel": "The producer will see",
-      "height": "{{cm}} cm",
-      "age": "{{age}} yrs",
-      "verified_one": "{{count}} check verified",
-      "verified_other": "{{count}} checks verified",
-      "credits_one": "{{count}} credit",
-      "credits_other": "{{count}} credits",
-      "a11y": "Slate",
-      "heightLabel": "Height",
-      "ageLabel": "Age",
-      "cityLabel": "Based",
-      "checksLabel": "Checks",
-      "creditsLabel": "Credits"
-    },
-    "errors": {
-      "load": "Couldn't load your tape requests."
-    }
   },
   "verifyIdentity": {
     "title": "Verify your identity",
@@ -3124,7 +2897,6 @@
     "counter": {
       "pendingApplications": "Applications pending",
       "savedDrafts": "Saved roles",
-      "tapesRequested": "Tapes requested",
       "completedThisMonth": "Completed this month"
     },
     "offers": {
@@ -3134,9 +2906,6 @@
       "openHint": "Opens the offer so you can accept or decline it",
       "fallbackTitle": "Booking offer",
       "othersTitle": "Other offers"
-    },
-    "tapeDue": {
-      "label": "Tape due"
     },
     "roles": {
       "title": "Roles for you",
@@ -3174,7 +2943,7 @@
     },
     "STANDARD": {
       "name": "Updates",
-      "what": "Messages, invitations, tape requests, reminders about calls you saved.",
+      "what": "Messages, invitations, reminders about calls you saved.",
       "how": "Reaches your phone normally."
     },
     "SILENT": {
@@ -3322,7 +3091,7 @@
       "happens": {
         "search": "They can't find you in search or invite you.",
         "applications": "Your open applications to their casting calls are withdrawn.",
-        "declined": "Their pending tape requests, booking offers and invites are declined.",
+        "declined": "Their pending booking offers and invites are declined.",
         "chats": "Your chats with them close.",
         "bookingsStay": "Confirmed bookings stay as they are.",
         "notice": "They're only told you're no longer available for their project, never that you blocked them or why. You can unblock them any time."

@@ -35,7 +35,7 @@ export interface TabBarInsetProps {
 
 export function useTabBarInset(): TabBarInsetProps {
   // The context, not `useBottomTabBarHeight`: that hook throws outside the
-  // tab navigator, and shared views (TapesView, ScreenShell) must not.
+  // tab navigator, and shared views (ScreenShell) must not.
   const tabBarHeight = useContext(BottomTabBarHeightContext);
   const { bottom: safeAreaBottom, left: safeAreaLeft, right: safeAreaRight } =
     useSafeAreaInsets();

@@ -437,17 +437,6 @@ function useFactRows(lang: 'en' | 'ar', req: CompareRequirements): FactRow[] {
           value: (c) => (c.requiredSkills ? hits(c.requiredSkills) : EMPTY_VALUE),
         }
       : null,
-    {
-      key: 'tape',
-      label: t('applications.producer.compare.tape'),
-      requirement: null,
-      value: (c) =>
-        c.tape === 'received'
-          ? t('applications.producer.compare.tapeReceived')
-          : c.tape === 'requested'
-            ? t('applications.producer.compare.tapeRequested')
-            : t('applications.producer.compare.tapeNone'),
-    },
   ];
   return rows.filter((r): r is FactRow => r !== null);
 }

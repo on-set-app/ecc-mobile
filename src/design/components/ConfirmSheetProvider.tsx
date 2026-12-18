@@ -34,7 +34,7 @@ import { Text } from './Text';
 // -----------------------------------------------------------------------------
 // The design language has no centered modal: every interruption rises from
 // the bottom as a sheet (scrim + grabber + top-rounded surface), matching
-// ReportSheet / TapeRequestSheet / the filter sheets. This provider gives
+// ReportSheet / the filter sheets. This provider gives
 // screens an imperative Alert-shaped API so call sites stay one expression:
 //
 //   const confirmSheet = useConfirmSheet();

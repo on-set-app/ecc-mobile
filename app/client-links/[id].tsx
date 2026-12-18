@@ -157,7 +157,6 @@ function ClientLinkDetailScreen() {
   const picks = submission ? orderedPicks(submission.picks) : [];
   const shows = [
     link.includePhotos ? t('clientLinks.detail.photos') : null,
-    link.includeTapes ? t('clientLinks.detail.tapes') : null,
     link.includeNotes ? t('clientLinks.detail.notes') : null,
   ].filter((s): s is string => s !== null);
   const people = [...link.entries].sort((a, b) => a.position - b.position);

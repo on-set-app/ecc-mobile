@@ -14,7 +14,7 @@ import {
 // =============================================================================
 // ChatActionsButton — the + at the start of the input bar (round 4, E5).
 // -----------------------------------------------------------------------------
-// Producer actions (ask for a self-tape, send an offer) used to ride in the
+// Producer actions (send an offer) used to ride in the
 // suggestion strip and left with it once the producer had written. Behind
 // the + they stay reachable for the whole conversation, and the strip stays
 // one clean row of replies.
@@ -23,7 +23,7 @@ import {
 // the sheet it leads to is itself the confirmation step. The glyph is
 // symmetric and the button sits at the row's start, so RTL mirrors it with
 // no special case. Renders nothing when there is nothing to offer (talent,
-// archived threads, or both actions already outstanding).
+// archived threads, or an offer already live).
 // =============================================================================
 
 /** The drawn disc inside the 48 pt target — same size as the send disc. */

@@ -89,7 +89,7 @@ function ProjectApplicationsScreen() {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
-  // roleId arrives from a project-dashboard row ("3 new · 2 with tapes") so
+  // roleId arrives from a project-dashboard row ("3 new") so
   // the list opens on the role whose numbers the producer just tapped.
   const params = useLocalSearchParams<{ id: string; roleId?: string }>();
   const id = params.id;
@@ -811,15 +811,13 @@ function ApplicantRow({
     .join(' · ');
 
   // Trailing status only when it adds to the folder: an offer out, a
-  // withdrawal, else the tape if there is one.
+  // withdrawal.
   const status: { label: string; tone: TagTone } | null =
     app.status === 'SHORTLISTED' && app.activeBookingId
       ? { label: t('applications.producer.offerSent'), tone: 'accent' }
       : app.status === 'WITHDRAWN'
         ? { label: t('applications.status.WITHDRAWN'), tone: 'neutral' }
-        : app.hasTape
-          ? { label: t('applications.trust.hasTape'), tone: 'neutral' }
-          : null;
+        : null;
 
   const label = [talent.displayName, talent.verifiedAt ? t('applications.trust.verified') : null, ...warnings, meta, status?.label]
     .filter(Boolean)

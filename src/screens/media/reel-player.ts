@@ -21,7 +21,7 @@ import { REEL_PLAYBACK } from '@/src/lib/reel-playback';
 
 /** Setup for a freshly created reel player: autoplay, no loop, position events. */
 export function configureReelPlayer(player: VideoPlayer, muted: boolean): void {
-  // Self-tapes and showreels stop at the end instead of looping: a producer
+  // Showreels and videos stop at the end instead of looping: a producer
   // is judging one take, and the end of it is the moment to decide
   // (shortlist, offer). A loop would restart the take unasked, blur whether
   // it was watched through, and keep spending mobile data.

@@ -1,23 +1,18 @@
-import type {
-  ApplicationStatus,
-  BookingStatus,
-  TapeRequestStatus,
-} from '@/src/shared/enums';
+import type { ApplicationStatus, BookingStatus } from '@/src/shared/enums';
 
 import type { TagTone } from './components/Tag';
 
 // =============================================================================
 // Status → Tag tone mapping — single source of truth.
 // -----------------------------------------------------------------------------
-// Every screen that renders an application / booking / tape-request status
+// Every screen that renders an application / booking status
 // inside a Tag must take its tone from here so the same lifecycle stage reads
 // identically everywhere. ON-SET 2 allows three status tones (DESIGN.md
 // noise budget):
 //
-//   neutral  — Sent, Seen, Not this time, Withdrawn, Cancelled, Declined,
-//              tape sent. "Not this time" is honest, not alarming: no red.
-//   accent   — the ball is in someone's court: Shortlisted, Tape requested,
-//              Offer.
+//   neutral  — Sent, Seen, Not this time, Withdrawn, Cancelled, Declined.
+//              "Not this time" is honest, not alarming: no red.
+//   accent   — the ball is in someone's court: Shortlisted, Offer.
 //   success  — Booked / accepted / completed.
 //
 // Relationship to booking-status.ts: that module's BookingTone is a COLOR-
@@ -41,21 +36,10 @@ const BOOKING_TONES: Record<BookingStatus, TagTone> = {
   COMPLETED: 'success',
 };
 
-const TAPE_TONES: Record<TapeRequestStatus, TagTone> = {
-  REQUESTED: 'accent',
-  SUBMITTED: 'neutral',
-  DECLINED: 'neutral',
-  CANCELLED: 'neutral',
-};
-
 export function applicationStatusTone(status: ApplicationStatus): TagTone {
   return APPLICATION_TONES[status];
 }
 
 export function bookingStatusTone(status: BookingStatus): TagTone {
   return BOOKING_TONES[status];
-}
-
-export function tapeStatusTone(status: TapeRequestStatus): TagTone {
-  return TAPE_TONES[status];
 }
