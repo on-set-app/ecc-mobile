@@ -1,6 +1,5 @@
 import {
   emptyStats,
-  folderCounts,
   hasAnyCount,
   indexStats,
   liveOnRole,
@@ -131,23 +130,6 @@ describe('liveOnRole', () => {
 
   it('is zero on a role whose applicants have all been dealt with', () => {
     expect(liveOnRole(makeRole({ booked: 1, rejected: 3 }))).toBe(0);
-  });
-});
-
-describe('folderCounts', () => {
-  it('maps the funnel onto the four applicant folders', () => {
-    expect(
-      folderCounts({ submitted: 4, shortlisted: 2, booked: 1, rejected: 9 }),
-    ).toEqual({ to_review: 4, shortlist: 2, booked: 1, no: 9 });
-  });
-
-  it('reads a single role as happily as a whole project', () => {
-    // The applicant list is role-scoped when opened from a dashboard row,
-    // and a segment labelled "Shortlist 12" above a list of 3 is worse than
-    // no number at all.
-    const role = makeRole({ submitted: 1, shortlisted: 1, booked: 0, rejected: 2 });
-
-    expect(folderCounts(role)).toEqual({ to_review: 1, shortlist: 1, booked: 0, no: 2 });
   });
 });
 

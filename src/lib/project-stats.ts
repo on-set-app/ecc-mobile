@@ -1,5 +1,4 @@
-import type { ApplicationFolder } from '../shared/enums';
-import type { FunnelCounts, ProjectStats, RoleStats } from '../shared/dto/project';
+import type { ProjectStats, RoleStats } from '../shared/dto/project';
 
 // =============================================================================
 // Project stats — turning the aggregate into things a screen can render.
@@ -113,23 +112,6 @@ export function roleAttentionParts(role: RoleStats): RoleAttentionPart[] {
   if (live > 0) return [{ kind: 'applied', count: live }];
   if (role.booked > 0) return [{ kind: 'booked', count: role.booked }];
   return [{ kind: 'applied', count: 0 }];
-}
-
-/**
- * Counts for the applicant folder segments, from the same aggregate the
- * dashboard uses.
- *
- * Takes either a project row or one role's row — the applicant list is
- * scoped to a role when it was opened from a dashboard row, and a segment
- * labelled "Shortlist 12" above a list of 3 is worse than no number at all.
- */
-export function folderCounts(counts: FunnelCounts): Record<ApplicationFolder, number> {
-  return {
-    to_review: counts.submitted,
-    shortlist: counts.shortlisted,
-    booked: counts.booked,
-    no: counts.rejected,
-  };
 }
 
 /** Whether a card has anything worth printing. A row of zeroes is noise. */
