@@ -33,6 +33,7 @@ export interface ClosableBooking {
   readonly status: BookingStatus;
   readonly closed?: boolean | null;
   readonly cancelReasonCode?: string | null;
+  readonly cancelledByViewer?: boolean | null;
 }
 
 /** The thread fields these rules read. */
@@ -50,7 +51,8 @@ export const BOOKING_CANCEL_REASON_CODES = {
 
 export const BOOKING_CLOSED_COPY_KEYS = {
   talentCancelledByBlock: 'bookings.closed.cancelledByBlock',
-  producerCancelled: 'bookings.closed.cancelled',
+  /** A cancel the viewer did not make: neutral on both sides. */
+  cancelled: 'bookings.closed.cancelled',
   talentNote: 'bookings.closed.talentNote',
   producerNote: 'bookings.closed.producerNote',
   /** 403 BOOKING_CLOSED on any action, both sides (api-error-copy.ts). */
@@ -78,20 +80,25 @@ export function cancelledByViewerBlock(booking: ClosableBooking, viewer: ClosedV
 }
 
 /**
- * The booking screen's one-sentence headline. The talent's block-cancelled
- * booking says why; a producer's cancelled booking that is closed did not
- * come from them, so it reads neutrally rather than "You cancelled this
- * booking" (and never mentions the block).
- *
- * After an unblock, the producer's neutral line depends on the backend
- * keeping `closed: true` on a booking the block cancelled. If it ever
- * cleared it, a block-cancelled booking would read "You cancelled this
- * booking" to the producer again (asked of the backend; not checkable here).
+ * The booking screen's one-sentence headline. A CANCELLED booking is told
+ * by `cancelledByViewer` (true only when the viewer's own action cancelled
+ * it; a block-cancel is false on both sides):
+ *   - true                 → "You cancelled this booking." (producer; only
+ *                            the producer can cancel, a talent declines);
+ *   - false or missing     → the neutral "This booking was cancelled.",
+ *                            except the talent whose block cancelled it
+ *                            (cancelReasonCode BLOCKED, talent only), who
+ *                            reads "Cancelled because you blocked this
+ *                            producer."
+ * Not `closed`: that goes false after an unblock, and the producer must
+ * never be told "You cancelled" for a cancel that was not theirs, nor hear
+ * of the block. An older backend (no field) gets the neutral line on both
+ * sides: less specific for a producer's own cancel, never wrong.
  */
 export function bookingHeadlineKey(booking: ClosableBooking, viewer: ClosedViewer): string {
-  if (cancelledByViewerBlock(booking, viewer)) return BOOKING_CLOSED_COPY_KEYS.talentCancelledByBlock;
-  if (viewer === 'PRODUCER' && booking.status === BookingStatuses.CANCELLED && isBookingClosed(booking)) {
-    return BOOKING_CLOSED_COPY_KEYS.producerCancelled;
+  if (booking.status === BookingStatuses.CANCELLED) {
+    if (cancelledByViewerBlock(booking, viewer)) return BOOKING_CLOSED_COPY_KEYS.talentCancelledByBlock;
+    if (booking.cancelledByViewer !== true) return BOOKING_CLOSED_COPY_KEYS.cancelled;
   }
   return `bookings.headline.${viewer === 'PRODUCER' ? 'producer' : 'talent'}.${booking.status}`;
 }

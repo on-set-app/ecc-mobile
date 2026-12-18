@@ -60,8 +60,8 @@ export const BlockProducerResult = z.object({
   reportId: z.string().nullable(),
   /**
    * Simplification step 2: the accepted bookings the block cancelled (shoot
-   * not over yet), as a count or as the list of bookings. Optional: an older
-   * server does not send it. Lenient: a shape it cannot read becomes
+   * not over yet). The backend sends a count; a list is read as its length.
+   * Optional: an older server does not send it. Lenient: a shape it cannot read becomes
    * undefined rather than failing the whole answer (and its reportId).
    * Read it with `readBlockResponse`.
    */

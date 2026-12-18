@@ -196,7 +196,8 @@ export const BookingView = z.object({
   conflict: ConflictInfo.nullable(),
   /**
    * Simplification step 2 — blocking after a booking. True on BOTH sides
-   * while the talent has blocked the producer: every booking action is
+   * while the talent has blocked the producer (false again after an
+   * unblock): every booking action is
    * refused (403 BOOKING_CLOSED), so the app hides them all. Optional with a
    * false default so an older backend still parses.
    */
@@ -207,6 +208,12 @@ export const BookingView = z.object({
    * the producer always gets null and must never learn about the block.
    */
   cancelReasonCode: z.string().nullable().optional().default(null),
+  /**
+   * True only when the viewer's own action cancelled this booking (so a
+   * block-cancel is false on both sides). Picks "You cancelled this booking"
+   * over the neutral line. Optional: an older backend does not send it.
+   */
+  cancelledByViewer: z.boolean().optional().default(false),
 });
 export type BookingView = z.infer<typeof BookingView>;
 

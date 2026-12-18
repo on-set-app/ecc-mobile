@@ -58,22 +58,46 @@ describe('cancelledByViewerBlock', () => {
 });
 
 describe('bookingHeadlineKey', () => {
-  it('tells the talent their block cancelled it', () => {
+  const cancelled = (overrides: Partial<ClosableBooking> = {}) => booking({ status: 'CANCELLED', ...overrides });
+
+  it('tells the talent their block cancelled it, while blocked and after an unblock', () => {
     expect(bookingHeadlineKey(blockCancelled, 'TALENT')).toBe(BOOKING_CLOSED_COPY_KEYS.talentCancelledByBlock);
+    expect(bookingHeadlineKey({ ...blockCancelled, closed: false }, 'TALENT')).toBe(
+      BOOKING_CLOSED_COPY_KEYS.talentCancelledByBlock,
+    );
   });
 
-  it('gives the producer a neutral "cancelled", never "You cancelled"', () => {
-    const producerView = booking({ status: 'CANCELLED', closed: true, cancelReasonCode: null });
-    expect(bookingHeadlineKey(producerView, 'PRODUCER')).toBe(BOOKING_CLOSED_COPY_KEYS.producerCancelled);
-  });
-
-  it('keeps the usual headline otherwise', () => {
-    expect(bookingHeadlineKey(booking({ status: 'CANCELLED' }), 'PRODUCER')).toBe(
+  it('says "You cancelled" only for the viewer’s own cancel', () => {
+    expect(bookingHeadlineKey(cancelled({ cancelledByViewer: true }), 'PRODUCER')).toBe(
       'bookings.headline.producer.CANCELLED',
     );
-    expect(bookingHeadlineKey(booking({ status: 'CANCELLED' }), 'TALENT')).toBe('bookings.headline.talent.CANCELLED');
+  });
+
+  it('gives the producer a neutral "cancelled" for a block-cancel, blocked or not', () => {
+    for (const closed of [true, false]) {
+      expect(bookingHeadlineKey(cancelled({ closed, cancelledByViewer: false }), 'PRODUCER')).toBe(
+        BOOKING_CLOSED_COPY_KEYS.cancelled,
+      );
+    }
+  });
+
+  it('is neutral when the field is missing (an older backend), on both sides', () => {
+    expect(bookingHeadlineKey(cancelled(), 'PRODUCER')).toBe(BOOKING_CLOSED_COPY_KEYS.cancelled);
+    expect(bookingHeadlineKey({ status: 'CANCELLED' }, 'TALENT')).toBe(BOOKING_CLOSED_COPY_KEYS.cancelled);
+  });
+
+  it('never tells the producer about the block, even if the code leaked', () => {
+    expect(bookingHeadlineKey(cancelled({ cancelReasonCode: 'BLOCKED' }), 'PRODUCER')).toBe(
+      BOOKING_CLOSED_COPY_KEYS.cancelled,
+    );
+  });
+
+  it('keeps the usual headline for every other status', () => {
     expect(bookingHeadlineKey(booking({ status: 'COMPLETED', closed: true }), 'TALENT')).toBe(
       'bookings.headline.talent.COMPLETED',
+    );
+    expect(bookingHeadlineKey(booking({ status: 'ACCEPTED', cancelledByViewer: true }), 'PRODUCER')).toBe(
+      'bookings.headline.producer.ACCEPTED',
     );
   });
 });

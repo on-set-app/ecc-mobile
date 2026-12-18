@@ -80,6 +80,17 @@ describe('apiErrorCopy', () => {
     }
   });
 
+  it('says the same on the applicant screen when a block refuses a new offer', () => {
+    const err = new ApiError(403, 'BOOKING_CLOSED', 'Booking is closed');
+    expect(
+      apiErrorCopy(err, t, {
+        lang: 'ar',
+        fallbackKey: 'bookings.errors.issueFailed',
+        audience: API_ERROR_AUDIENCES.PRODUCER,
+      }),
+    ).toBe('t:bookings.errors.closed');
+  });
+
   it('never shows the validation pipe text, e.g. for a malformed id', () => {
     const err = new ApiError(400, 'VALIDATION_FAILED', 'Request validation failed');
     expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x' })).toBe('t:x');
