@@ -46,7 +46,11 @@ import { redactedFields } from '@/src/lib/redaction-notice';
 import { visibleMatchTier } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
-import { APPLICATION_ERROR_CODES } from '@/src/lib/application-error-codes';
+import {
+  APPLICATION_ERROR_CODES,
+  APPLY_PRODUCER_BLOCKED_COPY_KEY,
+  isApplyProducerBlockedError,
+} from '@/src/lib/application-error-codes';
 import { roleFitMismatches, talentFactsOf, type RoleFitMismatch } from '@/src/lib/role-fit';
 import { formatLookRange } from '@/src/lib/role-look';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
@@ -370,7 +374,17 @@ function RoleDetailScreen() {
       // Route to "my applications" so talent sees their newly-submitted app.
       router.replace('/(tabs)/applications' as never);
     } catch (err) {
-      if (err instanceof ApiError && err.code === APPLICATION_ERROR_CODES.NotAllowed) {
+      if (isApplyProducerBlockedError(err)) {
+        // Step 2: the talent blocked this producer. Say so, and offer the
+        // way back (unblocking lets them apply again).
+        setSheetOpen(false);
+        toast.showError(t(APPLY_PRODUCER_BLOCKED_COPY_KEY), {
+          action: {
+            label: t('blockedList.title'),
+            onPress: () => router.push('/blocked-accounts' as never),
+          },
+        });
+      } else if (err instanceof ApiError && err.code === APPLICATION_ERROR_CODES.NotAllowed) {
         toast.showError(t('applications.errors.notAllowed'));
       } else {
         // APPLICATION_EXISTS, ROLE_NOT_OPEN (deadline passed, call closed,

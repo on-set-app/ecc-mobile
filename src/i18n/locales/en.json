@@ -1663,6 +1663,7 @@
     },
     "errors": {
       "alreadyApplied": "You've already applied to this role.",
+      "producerBlocked": "You blocked this producer. Unblock them in Blocked accounts to apply to their roles.",
       "notAllowed": "This role isn't accepting applications right now.",
       "applyFailed": "Couldn't submit your application. Try again.",
       "withdrawFailed": "Couldn't withdraw your application. Try again.",
