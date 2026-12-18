@@ -1,7 +1,7 @@
 {
   "ios": {
     "CFBundleDisplayName": "ON-SET",
-    "NSCameraUsageDescription": "ON-SET uses the camera so you can take a photo of your ID document and verify your identity.",
+    "NSCameraUsageDescription": "ON-SET uses the camera so you can take a photo of your company logo or your ID document.",
     "NSMicrophoneUsageDescription": "ON-SET uses the microphone during the identity check, which records a short video of you.",
     "NSPhotoLibraryUsageDescription": "ON-SET accesses your photos so you can pick images and video for your profile.",
     "NSLocationWhenInUseUsageDescription": "ON-SET uses your location to drop a pin where your shoot takes place. You can also move the map yourself."
