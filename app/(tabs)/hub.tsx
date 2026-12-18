@@ -1,37 +1,32 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  Button,
-  NotificationBell,
-  Stack,
-  Text,
-  useToast,
-  useConfirmSheet,
-} from '@/src/design/components';
+import { Button, NotificationBell, Stack, Text } from '@/src/design/components';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { formatSpan } from '@/src/screens/schedule/day-date';
-import { toConflictBadge } from '@/src/lib/conflict';
 import { listMyBookings } from '@/src/lib/booking-client';
+import { collectPages } from '@/src/lib/collect-pages';
+import { listOpenRoles } from '@/src/lib/discovery-client';
 import { getHub } from '@/src/lib/hub-client';
 import { pendingOffersOf } from '@/src/lib/pending-offers';
-import { declineInvitation } from '@/src/lib/invitation-client';
-import { listOpenRoles } from '@/src/lib/discovery-client';
-import { collectPages } from '@/src/lib/collect-pages';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import {
   HOME_LIST_MAX_PAGES,
   HOME_LIST_PAGE_LIMIT,
   HOME_ROLE_FETCH_LIMIT,
   homeRoleSuggestions,
   isTalentHomeEmpty,
+  offerCard,
+  roleRows,
+  upNextRows,
+  type UpNextRow,
 } from '@/src/lib/talent-home';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import {
@@ -39,48 +34,50 @@ import {
   promptsToShow,
   reconcileResolved,
 } from '@/src/lib/talent-prompt-sync';
-import { DeadlineCard, InvitationList } from '@/src/screens/hub/HubCards';
-import { NextShootCard, OfferBanner, RolesForYouHeader } from '@/src/screens/hub/HubDashboard';
+import { OfferCard, RolesForYou, TodaySkeleton, UpNextCard } from '@/src/screens/hub/TodaySections';
 import { TalentPromptCards } from '@/src/screens/hub/TalentPromptCards';
-import { RoleCard } from '@/src/screens/search/RoleCard';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
-import type { HubInvitation, HubView } from '@/src/shared/dto/hub';
+import type { HubView } from '@/src/shared/dto/hub';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { TalentPrompt } from '@/src/shared/enums';
-import { isolate } from '@/src/lib/bidi';
 import { markProfileMissing, useSession } from '@/src/store/session';
-import { withTalentRoute } from '@/src/lib/route-guard';
 
 // =============================================================================
-// Today (ON-SET Phase 8, restyled for ON-SET 2 / T-01) — the talent's
-// landing screen.
+// Today: the talent's landing screen (simplification step 5, mockup
+// "TalentToday").
 // -----------------------------------------------------------------------------
-// One request answers the whole screen. `GET /talents/me/hub` returns the next
-// shoot, the next saved deadline, pending invitations and four counters
-// together, because a home screen that paints in five stages reads as a
-// broken app rather than a fast one.
+// One ordered list under the large title, in the order of what needs the
+// talent first:
+//   1. the offer waiting longest for an answer: a card with the amber
+//      "View offer" button (the screen's one primary action),
+//   2. "Up next": next shoot, invitations to apply (open Apps on its
+//      Invitations segment), the saved role closing soonest, the profile
+//      nudge; rows with nothing to say are left out, an empty card is not
+//      drawn,
+//   3. one-time profile questions (round 4 set 3), answered in place,
+//   4. "Roles for you" with "See all" (the Roles tab).
+// The ordering and wording live in src/lib/talent-home.ts (tested).
 //
-// Round 4 (design canvas "Talent Home B, picked, no media"): a dashboard.
-// The offer banner when an offer awaits the talent's answer, the "Next shoot"
-// small card when there is one, then text-first role cards for matching
-// roles (the Roles feed's best-match first page).
-// Offers and roles are read beside the hub and painted with it, each
-// best-effort: a failure hides that section, never the screen.
-//
-// Nothing here paginates. Every card is a summary that deep-links to the
-// surface that owns the full list — this screen answers "what needs me
-// today", and the tabs answer everything else.
+// `GET /talents/me/hub` answers the shoot, the deadline and the invitations;
+// offers, roles and the own profile are read beside it and painted with it,
+// each best-effort: a failure hides that section, never the screen.
 //
 // The route is `hub` rather than `index`: `index` is the profile ("Me") and
 // persisted Notification.actionRoute rows point at the tab paths that already
-// exist. Nothing was renamed. `app/index.tsx` sends talents here on launch.
+// exist. `app/index.tsx` sends talents here on launch.
 // =============================================================================
 
 type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; hub: HubView };
+
+/** Today's invitations row opens the Apps tab on its Invitations segment. */
+const APPS_INVITATIONS = {
+  pathname: '/(tabs)/applications',
+  params: { segment: 'invitations' },
+} as const;
 
 function HubScreen() {
   const { t, i18n } = useTranslation();
@@ -90,18 +87,14 @@ function HubScreen() {
   const router = useRouter();
   const session = useSession();
   const userId = session.status === 'signed-in' ? session.pair.user.id : null;
-  const toast = useToast();
-  const confirmSheet = useConfirmSheet();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
-  // Offers waiting for an answer. Not part of the hub aggregate, so read
-  // alongside it; best-effort — a failure hides the card, never the screen.
+  // Offers waiting for an answer, oldest first. Not part of the hub
+  // aggregate, so read alongside it.
   const [offers, setOffers] = useState<BookingView[]>([]);
   const [roles, setRoles] = useState<DiscoverRoleView[]>([]);
-  // Round 4 set 3 (§1.3): the own profile, for its one-time prompts. Read
-  // beside the hub, best-effort like the rest; a pre-set-3 server sends no
-  // prompts, so no card shows.
+  // The own profile: its completeness nudge and its one-time prompts.
   const [profile, setProfile] = useState<TalentPublicView | null>(null);
   // Prompts answered or dismissed this session: hidden until a later read
   // confirms the server dropped them. The guard drops a profile read that
@@ -113,10 +106,9 @@ function HubScreen() {
   const readGuard = useRef(createReadGuard());
 
   const fetchHub = useCallback(async () => {
-    // Everything the screen shows is read together and painted together: the
-    // empty state must not flash before the side reads land
-    // ("don't paint in stages"). Offers and roles are best-effort: a
-    // failed read keeps what was shown (nothing, on first load).
+    // Everything is read together and painted together: the empty state
+    // must not flash before the side reads land. A failed side read keeps
+    // what was shown (nothing, on first load).
     const profileToken = readGuard.current.beginRead();
     const [hubRead, offersRead, rolesRead, profileRead] = await Promise.allSettled([
       getHub(),
@@ -131,8 +123,7 @@ function HubScreen() {
     if (hubRead.status === 'rejected') {
       const err: unknown = hubRead.reason;
       // A talent with no profile yet gets a 404 here. That is a first-run
-      // state, not a failure: send them to the wizard rather than showing
-      // an error they cannot act on.
+      // state, not a failure: send them to the wizard.
       if (err instanceof ApiError && err.status === 404) {
         if (userId) markProfileMissing(userId);
         router.replace('/talent-onboarding');
@@ -154,9 +145,8 @@ function HubScreen() {
     setLoad({ status: 'ready', hub: hubRead.value });
   }, [router, t, userId]);
 
-  // Refetch on every focus. The counters move whenever the user acts on any
-  // other tab — applying, saving a role, answering an offer — and a stale home
-  // screen is the one that gets tapped.
+  // Refetch on every focus: answering an offer, applying or editing the
+  // profile on another screen changes what Today should say.
   useFocusEffect(
     useCallback(() => {
       void fetchHub();
@@ -169,87 +159,56 @@ function HubScreen() {
     setRefreshing(false);
   }, [fetchHub]);
 
-  const viewRole = useCallback(
-    (roleId: string) => {
-      router.push({ pathname: '/roles/[id]', params: { id: roleId } });
-    },
+  const openBooking = useCallback(
+    (bookingId: string) => router.push({ pathname: '/bookings/[id]', params: { id: bookingId } }),
     [router],
   );
+  const openRole = useCallback(
+    (roleId: string) => router.push({ pathname: '/roles/[id]', params: { id: roleId } }),
+    [router],
+  );
+  const openRolesTab = useCallback(() => router.navigate('/(tabs)/explore'), [router]);
 
-  const declineInvite = useCallback(
-    async (invitation: HubInvitation) => {
-      // Optimistic: the card goes now. A decline that waits on a round-trip
-      // reads as a dead button, and the list is re-fetched on next focus.
-      setLoad((prev) =>
-        prev.status === 'ready'
-          ? {
-              ...prev,
-              hub: {
-                ...prev.hub,
-                invitations: prev.hub.invitations.filter(
-                  (row) => row.id !== invitation.id,
-                ),
-              },
-            }
-          : prev,
-      );
-      try {
-        await declineInvitation(invitation.id);
-        toast.showSuccess(t('invitations.declineSuccess'));
-      } catch (err) {
-        toast.showError(
-          apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }),
-        );
-        void fetchHub();
+  const openUpNext = useCallback(
+    (row: UpNextRow) => {
+      switch (row.kind) {
+        case 'shoot':
+          openBooking(row.bookingId);
+          return;
+        case 'invitations':
+          router.navigate(APPS_INVITATIONS);
+          return;
+        case 'deadline':
+          openRole(row.roleId);
+          return;
+        case 'profile':
+          router.push('/profile-complete' as never);
+          return;
       }
     },
-    [fetchHub, t, toast],
+    [openBooking, openRole, router],
   );
 
-  /**
-   * C5 — the polite exit from an invitation that collides.
-   *
-   * The platform does NOT auto-decline. A talent who wants both jobs may
-   * have a reason we cannot see, and declining on their behalf would
-   * contradict everything else in this feature, which warns and never
-   * blocks. What the collision buys them is one fewer tap to say no: the
-   * choice is offered here instead of three screens deeper. An invitation
-   * with no clash opens the role directly — no dialog, no friction.
-   */
-  const openInvitation = useCallback(
-    (invitation: HubInvitation) => {
-      const badge = toConflictBadge(invitation.conflict);
-      if (badge.tone !== 'clash') {
-        viewRole(invitation.roleId);
-        return;
-      }
-      // Self-blocked days are already dropped (src/lib/conflict.ts).
-      const clash = badge.primary;
-      confirmSheet.show({
-        title: t('home.invites.clashTitle'),
-        message: clash
-          ? t('home.invites.clashBody', {
-              title: isolate(clash.projectTitle ?? t('schedule.conflict.anotherJob')),
-              when: formatSpan(clash.start, clash.end, lang),
-            })
-          : t('schedule.conflict.generic'),
-        cancelLabel: t('common.cancel'),
-        actions: [
-          {
-            label: t('invitations.viewRoleCta'),
-            variant: 'primary',
-            onPress: () => viewRole(invitation.roleId),
-          },
-          {
-            label: t('invitations.declineCta'),
-            variant: 'destructive',
-            onPress: () => void declineInvite(invitation),
-          },
-        ],
-      });
-    },
-    [confirmSheet, declineInvite, lang, t, viewRole],
+  const hub = load.status === 'ready' ? load.hub : null;
+  const offer = useMemo(() => offerCard(offers, lang, t), [offers, lang, t]);
+  const upNext = useMemo(
+    () =>
+      hub
+        ? upNextRows(
+            {
+              nextShoot: hub.nextShoot,
+              invitations: hub.invitations,
+              nextDeadline: hub.nextDeadline,
+              profile,
+            },
+            lang,
+            t,
+          )
+        : [],
+    [hub, profile, lang, t],
   );
+  const roleList = useMemo(() => roleRows(roles, lang, t), [roles, lang, t]);
+  const promptCount = profile ? promptsToShow(profile, resolvedPrompts).length : 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -260,7 +219,7 @@ function HubScreen() {
             paddingHorizontal: space[4],
             paddingTop: space[2],
             paddingBottom: space[16] + tabBar.overlap,
-            gap: space[4],
+            gap: space[6],
           }}
           refreshControl={
             <RefreshControl
@@ -272,19 +231,15 @@ function HubScreen() {
         >
           {/* Tab root: large title with the bell trailing on the same row.
               The bell lives on Today only. */}
-          <Stack gap={1}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-              <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
-                {t('home.title')}
-              </Text>
-              <NotificationBell />
-            </View>
-          </Stack>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+            <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
+              {t('home.title')}
+            </Text>
+            <NotificationBell />
+          </View>
 
           {load.status === 'loading' ? (
-            <View style={{ paddingVertical: space[10], alignItems: 'center' }}>
-              <ActivityIndicator color={theme.text.secondary} />
-            </View>
+            <TodaySkeleton />
           ) : load.status === 'error' ? (
             <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
               <Text variant="callout" tone="secondary" align="center">
@@ -300,35 +255,11 @@ function HubScreen() {
                 }}
               />
             </Stack>
-          ) : load.status === 'ready' ? (
+          ) : (
             <>
-              {/* Only sections with something in them (HIG audit #1). */}
-              <OfferBanner
-                offers={offers}
-                onPress={(bookingId) =>
-                  router.push({ pathname: '/bookings/[id]', params: { id: bookingId } })
-                }
-              />
+              {offer ? <OfferCard offer={offer} onOpen={openBooking} /> : null}
 
-              <NextShootCard
-                shoot={load.hub.nextShoot}
-                onOpenShoot={(bookingId) =>
-                  router.push({ pathname: '/bookings/[id]', params: { id: bookingId } })
-                }
-              />
-
-              {load.hub.invitations.length > 0 ? (
-                <InvitationList invitations={load.hub.invitations} onPress={openInvitation} />
-              ) : null}
-
-              {load.hub.nextDeadline ? (
-                <DeadlineCard
-                  deadline={load.hub.nextDeadline}
-                  onPress={(roleId) =>
-                    router.push({ pathname: '/roles/[id]', params: { id: roleId } })
-                  }
-                />
-              ) : null}
+              <UpNextCard rows={upNext} onPress={openUpNext} />
 
               {profile ? (
                 <TalentPromptCards
@@ -346,29 +277,15 @@ function HubScreen() {
                 />
               ) : null}
 
-              {roles.length > 0 ? (
-                <Stack gap={3}>
-                  <RolesForYouHeader onSeeAll={() => router.push('/(tabs)/explore')} />
-                  {roles.map((role) => (
-                    <RoleCard
-                      key={role.id}
-                      role={role}
-                      lang={lang}
-                      onPress={() => viewRole(role.id)}
-                    />
-                  ))}
-                </Stack>
-              ) : null}
+              <RolesForYou roles={roleList} onOpen={openRole} onSeeAll={openRolesTab} />
 
               {/* Nothing needs the talent: say so once, quietly, with the one
                   place to go next. */}
               {isTalentHomeEmpty({
                 offers: offers.length,
-                nextShoot: load.hub.nextShoot !== null,
-                invitations: load.hub.invitations.length,
-                nextDeadline: load.hub.nextDeadline !== null,
-                roles: roles.length,
-                prompts: profile ? promptsToShow(profile, resolvedPrompts).length : 0,
+                upNext: upNext.length,
+                roles: roleList.length,
+                prompts: promptCount,
               }) ? (
                 <Stack gap={3} style={{ alignItems: 'center' }}>
                   <StateIllustration kind="next-scene" />
@@ -376,18 +293,18 @@ function HubScreen() {
                     {t('home.allClear')}
                   </Text>
                   <Pressable
-                    onPress={() => router.push('/(tabs)/explore')}
+                    onPress={openRolesTab}
                     accessibilityRole="button"
                     style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
                   >
                     <Text variant="label" tone="accent">
-                      {t('home.deadline.emptyCta')}
+                      {t('home.allClearCta')}
                     </Text>
                   </Pressable>
                 </Stack>
               ) : null}
             </>
-          ) : null}
+          )}
         </ScrollView>
       </SafeAreaView>
     </View>

@@ -2864,48 +2864,31 @@
     },
     "title": "Today",
     "allClear": "Nothing needs you right now.",
-    "when": {
-      "today": "Today",
-      "tomorrow": "Tomorrow",
-      "past": "Started",
-      "inDays_one": "In {{count}} day",
-      "inDays_other": "In {{count}} days"
-    },
-    "shoot": {
-      "label": "Next shoot",
-      "emptyTitle": "No confirmed shoots yet",
-      "emptyBody": "When a producer books you, the details show up here.",
-      "emptyCta": "Find work"
-    },
-    "deadline": {
-      "label": "Closing soon",
-      "emptyTitle": "Nothing saved yet",
-      "emptyBody": "Save a role you like and we will remind you before it closes.",
-      "emptyCta": "Browse roles",
-      "noneUpcomingTitle": "No deadlines coming up",
-      "noneUpcomingBody": "Nothing you've saved is still taking applications. Take another look, or find new roles.",
-      "noneUpcomingCta": "View saved roles"
-    },
-    "invites": {
-      "title": "Invitations",
-      "emptyTitle": "No invitations right now",
-      "emptyBody": "Producers invite talent they find in search. A complete profile gets found more often.",
-      "emptyCta": "Browse roles",
-      "clashTitle": "This clashes with your schedule",
-      "clashBody": "It overlaps {{title}}, {{when}}. You can still take a look."
-    },
-    "counter": {
-      "pendingApplications": "Applications pending",
-      "savedDrafts": "Saved roles",
-      "completedThisMonth": "Completed this month"
-    },
+    "allClearCta": "Browse roles",
     "offers": {
-      "title_one": "An offer is waiting for your answer",
-      "title_other": "{{count}} offers are waiting for your answer",
-      "cta": "Review offer",
+      "label": "Offer · sent {{date}}",
+      "roleIn": "{{role}} in {{project}}",
+      "cta": "View offer",
       "openHint": "Opens the offer so you can accept or decline it",
       "fallbackTitle": "Booking offer",
-      "othersTitle": "Other offers"
+      "more_one": "{{count}} more offer",
+      "more_other": "{{count}} more offers",
+      "moreHint": "Shows your other offers here"
+    },
+    "upNext": {
+      "title": "Up next",
+      "shoot": "Shoot {{when}}",
+      "shootToday": "Shoot today",
+      "shootTomorrow": "Shoot tomorrow",
+      "invites_one": "{{count}} invitation to apply",
+      "invites_other": "{{count}} invitations to apply",
+      "invitesWhere": "In Apps · {{projects}}",
+      "invitesHint": "Opens your invitations in Apps",
+      "deadline": "Saved role closes {{when}}",
+      "deadlineToday": "Saved role closes today",
+      "deadlineTomorrow": "Saved role closes tomorrow",
+      "photos_one": "Add {{count}} photo to your profile",
+      "photos_other": "Add {{count}} photos to your profile"
     },
     "roles": {
       "title": "Roles for you",
