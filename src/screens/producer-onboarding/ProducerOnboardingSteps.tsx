@@ -230,6 +230,7 @@ export function ProfileStep({
         </Text>
         {/* The logo uploads once the profile exists (the presign needs it). */}
         <ProducerLogoRow
+          name={form.companyName}
           logoUrl={null}
           deferred={{ uri: form.logoUri, onChange: (uri) => patch('logoUri', uri) }}
         />

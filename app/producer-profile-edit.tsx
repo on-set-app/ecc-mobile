@@ -356,7 +356,7 @@ function ProducerProfileEditScreen() {
             <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
             {/* The Account tab re-reads the profile on focus, so the new
                 logo shows there as soon as this sheet closes. */}
-            <ProducerLogoRow logoUrl={logoUrl} onChanged={(updated) => setLogoUrl(updated.logoUrl)} />
+            <ProducerLogoRow name={form.companyName} logoUrl={logoUrl} onChanged={(updated) => setLogoUrl(updated.logoUrl)} />
 
             <Stack gap={4}>
               <Input
