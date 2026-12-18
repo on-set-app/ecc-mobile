@@ -2481,6 +2481,7 @@
     "declineSuccess": "اعتذرت عن الدعوة.",
     "errors": {
       "sendFailed": "ماقدرناش نبعت الدعوة.",
+      "rolesLoad": "ماقدرناش نحمّل أدوارك.",
       "declineFailed": "معرفناش نعتذر عن الدعوة."
     },
     "invitedTag": "الدعوة اتبعتت",

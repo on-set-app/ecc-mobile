@@ -13,7 +13,7 @@ import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getInviteRoles } from '@/src/lib/invitation-client';
-import { isInviteAllTaken } from '@/src/lib/invite-roles';
+import { inviteBarState, inviteRolesAfterFailure, type InviteRolesLoad } from '@/src/lib/invite-roles';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import {
   isRetryableProfileLoad,
@@ -31,7 +31,6 @@ import { ReportSheet } from '@/src/screens/ReportSheet';
 import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
 import type { TalentPublicProfile } from '@/src/shared/dto/credits';
-import type { InviteRolesView } from '@/src/shared/dto/invitation';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import { isolate } from '@/src/lib/bidi';
@@ -43,14 +42,15 @@ import { isolate } from '@/src/lib/bidi';
 // (share, "…" → report) and — for producers — Invite to apply, the one
 // committing action, in a bottom bar (DESIGN.md: two bars never stack).
 // For a producer the producer's open roles (GET /invitations/roles) load
-// with the profile and fail with it; when every role is already applied to
-// or invited to, the bar shows a quiet "Applied" instead of the button.
+// beside the profile and never block it: a failure leaves the button up
+// (the sheet retries), a 404 hides it, and only a successful load where
+// every role is already applied to or invited to shows a quiet "Applied".
 // =============================================================================
 
 type Load =
   | { status: 'loading' }
   | { status: 'error'; kind: ProfileLoadError; message: string; retryable: boolean }
-  | { status: 'ready'; data: TalentPublicProfile; inviteRoles: InviteRolesView | null };
+  | { status: 'ready'; data: TalentPublicProfile };
 
 function TalentPublicProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -65,20 +65,35 @@ function TalentPublicProfileScreen() {
   const [reportOpen, setReportOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const hasLoadedRef = useRef(false);
+  const [inviteRoles, setInviteRoles] = useState<InviteRolesLoad>({ status: 'loading' });
 
   // Invite is a producer-seat action. Producers have no talent profile of
   // their own, so the role check alone also guarantees "not own profile".
   const isProducerViewer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
 
+  // The invite roles: on every profile refresh, when the sheet opens, and
+  // after a send or a refusal. Never touches the profile's own state.
+  const reloadInviteRoles = useCallback(async (): Promise<boolean> => {
+    if (!id || !isProducerViewer) return false;
+    // From an error, show the sheet's spinner again; a list on screen stays.
+    setInviteRoles((prev) => (prev.status === 'error' ? { status: 'loading' } : prev));
+    try {
+      const data = await getInviteRoles(id);
+      setInviteRoles({ status: 'ready', data });
+      return true;
+    } catch (err) {
+      setInviteRoles((prev) => inviteRolesAfterFailure(prev, err instanceof ApiError ? err.status : undefined));
+      return false;
+    }
+  }, [id, isProducerViewer]);
+
   const refresh = useCallback(async () => {
     if (!id) return;
+    void reloadInviteRoles();
     try {
-      const [data, inviteRoles] = await Promise.all([
-        getTalentPublicProfile(id),
-        isProducerViewer ? getInviteRoles(id) : Promise.resolve(null),
-      ]);
-      setLoad({ status: 'ready', data, inviteRoles });
+      const data = await getTalentPublicProfile(id);
+      setLoad({ status: 'ready', data });
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -93,20 +108,7 @@ function TalentPublicProfileScreen() {
         });
       }
     }
-  }, [id, isProducerViewer, t]);
-
-  // The invite sheet's refetch (on open, after a send or a refusal). A
-  // failure keeps the list on screen; the server still refuses a stale pick.
-  const reloadInviteRoles = useCallback(async (): Promise<boolean> => {
-    if (!id || !isProducerViewer) return false;
-    try {
-      const inviteRoles = await getInviteRoles(id);
-      setLoad((prev) => (prev.status === 'ready' ? { ...prev, inviteRoles } : prev));
-      return true;
-    } catch {
-      return false;
-    }
-  }, [id, isProducerViewer]);
+  }, [id, reloadInviteRoles, t]);
 
   const onRetry = () => {
     setLoad({ status: 'loading' });
@@ -192,8 +194,8 @@ function TalentPublicProfileScreen() {
 
   // Bottom bar height: the button plus the bar's own padding.
   const barHeight = size.controlLg + space[3] * 2;
-  const inviteRoles = load.inviteRoles;
-  const showInviteBar = isProducerViewer && inviteRoles !== null;
+  const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
+  const showInviteBar = inviteBar !== 'none';
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -226,7 +228,7 @@ function TalentPublicProfileScreen() {
             borderTopColor: theme.border,
           }}
         >
-          {isInviteAllTaken(inviteRoles) ? (
+          {inviteBar === 'applied' ? (
             <AllTakenState />
           ) : (
             <Button

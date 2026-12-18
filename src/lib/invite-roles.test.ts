@@ -2,6 +2,8 @@ import type { InviteRoleItem } from '../shared/dto/invitation';
 
 import {
   groupInviteRolesByProject,
+  inviteBarState,
+  inviteRolesAfterFailure,
   INVITATION_REFUSAL_FALLBACK_KEY,
   invitationRefusalKey,
   invitedWhen,
@@ -124,5 +126,46 @@ describe('invitationRefusalKey', () => {
     expect(invitationRefusalKey({ status: 500, code: undefined })).toBeNull();
     expect(invitationRefusalKey({ status: 0, code: undefined })).toBeNull();
     expect(invitationRefusalKey({ status: 403, code: 'FORBIDDEN' })).toBeNull();
+  });
+});
+
+describe('inviteRolesAfterFailure', () => {
+  const ready = { status: 'ready' as const, data: { talentId: 't', canInvite: true, items: [item('a', 'p')] } };
+
+  it('hides the invite on a 404, like the profile', () => {
+    expect(inviteRolesAfterFailure({ status: 'loading' }, 404)).toEqual({ status: 'hidden' });
+    expect(inviteRolesAfterFailure(ready, 404)).toEqual({ status: 'hidden' });
+  });
+
+  it('keeps a list already loaded', () => {
+    expect(inviteRolesAfterFailure(ready, 500)).toBe(ready);
+    expect(inviteRolesAfterFailure(ready, undefined)).toBe(ready);
+  });
+
+  it('is an error when nothing was loaded', () => {
+    expect(inviteRolesAfterFailure({ status: 'loading' }, 500)).toEqual({ status: 'error' });
+    expect(inviteRolesAfterFailure({ status: 'error' }, undefined)).toEqual({ status: 'error' });
+  });
+});
+
+describe('inviteBarState', () => {
+  const data = (relation: InviteRoleItem['relation']) => ({
+    talentId: 't',
+    canInvite: true,
+    items: [item('a', 'p', { relation })],
+  });
+
+  it('offers the invite while loading or after a failure', () => {
+    expect(inviteBarState({ status: 'loading' })).toBe('invite');
+    expect(inviteBarState({ status: 'error' })).toBe('invite');
+  });
+
+  it('shows Applied only after a successful load with every role taken', () => {
+    expect(inviteBarState({ status: 'ready', data: data('APPLIED') })).toBe('applied');
+    expect(inviteBarState({ status: 'ready', data: data('NONE') })).toBe('invite');
+  });
+
+  it('shows nothing when the roles call said 404', () => {
+    expect(inviteBarState({ status: 'hidden' })).toBe('none');
   });
 });

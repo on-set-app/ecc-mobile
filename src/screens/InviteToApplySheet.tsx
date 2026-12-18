@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { FormMessage, FormSheet, Input, ListGroup, Stack, Text, useToast } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { isolate } from '@/src/lib/bidi';
@@ -13,8 +14,9 @@ import {
   invitationRefusalKey,
   invitedWhen,
   isInviteRoleSelectable,
+  type InviteRolesLoad,
 } from '@/src/lib/invite-roles';
-import { INVITATION_NOTE_MAX_LENGTH, type InviteRoleItem, type InviteRolesView } from '@/src/shared/dto/invitation';
+import { INVITATION_NOTE_MAX_LENGTH, type InviteRoleItem } from '@/src/shared/dto/invitation';
 import { RadioListRow } from '@/src/screens/casting/CastingBits';
 
 // =============================================================================
@@ -23,7 +25,8 @@ import { RadioListRow } from '@/src/screens/casting/CastingBits';
 //
 // The roles come from GET /invitations/roles (owned by the profile screen,
 // which also uses them for its "Applied" state), grouped by project in
-// server order. Each row says how this talent relates to it:
+// server order. Opening the sheet fetches them again; if there is still no
+// list, the sheet says so inline with a Retry. Each row says how this talent relates to it:
 //   NONE     selectable (radio)
 //   APPLIED  "Applied · View" — View opens the application; not selectable
 //   INVITED  "Invited Mon"; not selectable
@@ -40,7 +43,7 @@ interface Props {
   talentId: string;
   /** Used in the success and refusal copy. */
   talentName: string;
-  roles: InviteRolesView;
+  roles: InviteRolesLoad;
   /** Fetches the roles again; resolves false when that failed (the old list stays). */
   onReloadRoles: () => Promise<boolean>;
   onClose: () => void;
@@ -51,6 +54,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const toast = useToast();
   const router = useRouter();
+  const theme = useTheme();
 
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -76,8 +80,9 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
   }, [visible, onReloadRoles]);
 
   // A pick that a refetch turned into APPLIED / INVITED (or removed) is dropped.
-  const selected = roles.items.find((r) => r.roleId === selectedRoleId && isInviteRoleSelectable(r)) ?? null;
-  const groups = groupInviteRolesByProject(roles.items);
+  const items = roles.status === 'ready' ? roles.data.items : [];
+  const selected = items.find((r) => r.roleId === selectedRoleId && isInviteRoleSelectable(r)) ?? null;
+  const groups = groupInviteRolesByProject(items);
   const name = isolate(talentName);
 
   const handleSubmit = async () => {
@@ -123,7 +128,16 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
     >
       <FormMessage message={refusal} />
 
-      {groups.length === 0 ? (
+      {roles.status === 'loading' || roles.status === 'hidden' ? (
+        <View style={{ paddingVertical: space[6], alignItems: 'center' }}>
+          <ActivityIndicator color={theme.text.secondary} />
+        </View>
+      ) : roles.status === 'error' ? (
+        <FormMessage
+          message={t('invitations.errors.rolesLoad')}
+          action={{ label: t('explore.retry'), onPress: () => void onReloadRoles() }}
+        />
+      ) : groups.length === 0 ? (
         <Stack gap={1} style={{ alignItems: 'center', paddingVertical: space[4] }}>
           <Text variant="headline" align="center">
             {t('invitations.noOpenRoles')}

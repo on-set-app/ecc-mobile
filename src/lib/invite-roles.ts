@@ -53,6 +53,38 @@ export function isInviteAllTaken(view: Pick<InviteRolesView, 'canInvite' | 'item
   return view.items.length > 0 && !view.items.some(isInviteRoleSelectable);
 }
 
+// ----- Loading -------------------------------------------------------------
+// The roles load beside the talent profile and never block it. A failure
+// leaves "Invite to apply" up (the sheet retries); a 404 hides it, as the
+// profile's own 404 does; "Applied" needs a successful load.
+
+export type InviteRolesLoad =
+  | { readonly status: 'loading' }
+  | { readonly status: 'error' }
+  | { readonly status: 'hidden' }
+  | { readonly status: 'ready'; readonly data: InviteRolesView };
+
+const HTTP_NOT_FOUND = 404;
+
+/**
+ * The state after a failed roles call. `httpStatus` is the ApiError status,
+ * or undefined when there was no answer. A list already on screen stays
+ * (the server still refuses a stale pick); otherwise it is an error.
+ */
+export function inviteRolesAfterFailure(
+  prev: InviteRolesLoad,
+  httpStatus: number | undefined,
+): InviteRolesLoad {
+  if (httpStatus === HTTP_NOT_FOUND) return { status: 'hidden' };
+  return prev.status === 'ready' ? prev : { status: 'error' };
+}
+
+/** What the profile's bottom bar shows for this roles state. */
+export function inviteBarState(load: InviteRolesLoad): 'invite' | 'applied' | 'none' {
+  if (load.status === 'hidden') return 'none';
+  return load.status === 'ready' && isInviteAllTaken(load.data) ? 'applied' : 'invite';
+}
+
 /** Within this many calendar days an invite shows its weekday ("Mon"). */
 export const INVITED_WEEKDAY_WINDOW_DAYS = 7;
 

@@ -2344,6 +2344,7 @@
     "declineSuccess": "Invitation declined.",
     "errors": {
       "sendFailed": "Could not send the invitation.",
+      "rolesLoad": "Could not load your roles.",
       "declineFailed": "Could not decline the invitation."
     },
     "invitedTag": "Invited",
