@@ -19,7 +19,13 @@ import {
 
 const PRODUCER = 'prod_1';
 const draft = (over: Partial<BlockDraft> = {}): BlockDraft => ({ ...EMPTY_BLOCK_DRAFT, ...over });
-const COUNTS = { withdrawnApplications: 0, declinedBookings: 0, declinedInvitations: 0, closedThreads: 0 };
+const COUNTS = {
+  withdrawnApplications: 0,
+  declinedBookings: 0,
+  declinedInvitations: 0,
+  closedThreads: 0,
+  cancelledBookings: 0,
+};
 
 describe('block reasons', () => {
   it('are the owner seven, in display order', () => {
@@ -94,6 +100,22 @@ describe('readBlockResponse', () => {
       counts: { ...COUNTS, closedThreads: 2 },
       reportId: 'r1',
     });
+  });
+
+  it.each([
+    ['a count', 2],
+    ['a list', [{ bookingId: 'b1' }, { bookingId: 'b2', projectTitle: 'P' }]],
+  ])('reads the cancelled bookings as %s', (_label, cancelledBookings) => {
+    expect(readBlockResponse({ ...COUNTS, cancelledBookings, reportId: null })).toEqual({
+      server: 'current',
+      counts: { ...COUNTS, cancelledBookings: 2 },
+      reportId: null,
+    });
+  });
+
+  it('reads a set-3 answer without cancelled bookings as none', () => {
+    const { cancelledBookings: _omitted, ...set3 } = COUNTS;
+    expect(readBlockResponse({ ...set3, reportId: null })).toEqual({ server: 'current', counts: COUNTS, reportId: null });
   });
 
   it.each([undefined, null, ''])('reads the empty body %p as an older server', (payload) => {
@@ -227,6 +249,14 @@ describe('blockResultSummary', () => {
         { key: 'block.result.reported' },
       ],
     });
+  });
+
+  it('says the cancelled bookings first', () => {
+    expect(blockResultSummary(current({ cancelledBookings: 1, closedThreads: 1 })).lines).toEqual([
+      { key: 'block.blockedToast' },
+      { key: 'block.result.cancelledBookings', count: 1 },
+      { key: 'block.result.closedThreads', count: 1 },
+    ]);
   });
 
   it('says only "Blocked." when nothing changed', () => {

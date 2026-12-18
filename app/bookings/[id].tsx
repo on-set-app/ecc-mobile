@@ -33,7 +33,8 @@ import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
-import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
+import { bookingClosedNoteKey, bookingHeadlineKey, isBookingClosed } from '@/src/lib/booking-closed';
+import { isBookingClosedError, parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { hasShootEnded } from '@/src/lib/discover-chips';
 import { isolate } from '@/src/lib/bidi';
@@ -86,6 +87,11 @@ import { useSession } from '@/src/store/session';
 //
 // Reasons (for decline / cancel) are collected via a small modal sheet
 // matching the apply / book confirm sheet pattern.
+//
+// Simplification step 2: a booking with `closed: true` (a block stands
+// between the two sides) has no actions at all: no bar, no "…", no
+// paid-on-time question, no rating form. Any action refused with 403
+// BOOKING_CLOSED says "This booking is closed." and re-reads the booking.
 // =============================================================================
 
 type Load =
@@ -164,6 +170,15 @@ function BookingDetailScreen() {
     }, [refresh]),
   );
 
+  // A block closed the booking while it was open here: drop any sheet and
+  // re-read, so the actions go. The toast comes from apiErrorCopy.
+  const refreshIfClosed = (err: unknown) => {
+    if (!isBookingClosedError(err)) return;
+    setReasonMode(null);
+    setAcceptOpen(false);
+    void refresh();
+  };
+
   // Talent: accept
   const onAccept = async () => {
     if (busy || !id) return;
@@ -174,6 +189,7 @@ function BookingDetailScreen() {
       setAcceptOpen(false);
       toast.showSuccess(t('bookings.acceptSuccess'));
     } catch (err) {
+      refreshIfClosed(err);
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.acceptFailed', audience: errorAudience }),
       );
@@ -194,6 +210,7 @@ function BookingDetailScreen() {
       setReasonMode(null);
       toast.showInfo(t('bookings.declineSuccess'));
     } catch (err) {
+      refreshIfClosed(err);
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.declineFailed', audience: errorAudience }),
       );
@@ -214,6 +231,7 @@ function BookingDetailScreen() {
       setReasonMode(null);
       toast.showSuccess(t('bookings.cancelSuccess'));
     } catch (err) {
+      refreshIfClosed(err);
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.cancelFailed', audience: errorAudience }),
       );
@@ -243,6 +261,7 @@ function BookingDetailScreen() {
       } else if (code === RATING_ERROR_CODES.NOT_ELIGIBLE) {
         toast.showWarning(t('rating.notEligible'));
       } else {
+        refreshIfClosed(err);
         toast.showServerError(
           apiErrorCopy(err, t, { fallbackKey: 'rating.errors.submitFailed', audience: errorAudience }),
         );
@@ -275,6 +294,7 @@ function BookingDetailScreen() {
           t('bookings.errors.completeTooEarly', { date: formatDayYear(tooEarly, lang) }),
         );
       } else {
+        refreshIfClosed(err);
         toast.showServerError(
           apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.completeFailed', audience: errorAudience }),
         );
@@ -359,8 +379,10 @@ function BookingDetailScreen() {
   // Withdrawing or cancelling is destructive, so it lives behind "…" in the
   // bar and is confirmed twice (the menu, then the reason sheet), never as a
   // button beside the primary action.
+  const closed = isBookingClosed(booking);
+  const closedNoteKey = bookingClosedNoteKey(booking, viewer);
   const canEnd =
-    viewer === 'PRODUCER' && (booking.status === 'ISSUED' || booking.status === 'ACCEPTED');
+    !closed && viewer === 'PRODUCER' && (booking.status === 'ISSUED' || booking.status === 'ACCEPTED');
   const openMore = () =>
     confirmSheet.show({
       presentation: 'menu',
@@ -424,14 +446,20 @@ function BookingDetailScreen() {
           />
         ) : null}
         <Text variant="title2" uiDirection>
-          {t(`bookings.headline.${viewer === 'PRODUCER' ? 'producer' : 'talent'}.${booking.status}`, {
+          {t(bookingHeadlineKey(booking, viewer), {
             name: isolate(counterpartyName),
           })}
         </Text>
 
         <Stack gap={3}>
           {/* The heading above states the status, so the ticket drops its pill. */}
-          <BookingOfferCard booking={booking} viewerRole={viewer} actionable={false} showStatus={false} />
+          <BookingOfferCard
+            booking={booking}
+            viewerRole={viewer}
+            actionable={false}
+            showStatus={false}
+            showBlockNote={false}
+          />
 
           {/* Q2.3 (P-07, P-33, T-22): the schedule check, at full size
               because this screen is where the talent commits. The server
@@ -476,26 +504,33 @@ function BookingDetailScreen() {
           <PaidAttestationCard
             booking={booking}
             onAnswered={(updated) => setLoad({ status: 'ready', booking: updated })}
+            onClosed={() => void refresh()}
           />
         ) : null}
 
         {/* Ratings — Sprint 10 marketplace trust. Double-blind per-booking
             ratings on COMPLETED bookings only; see rating-client.ts. */}
-        {booking.status === 'COMPLETED' && ratings ? (
+        {booking.status === 'COMPLETED' && ratings && (!closed || ratings.mine || ratings.counterparty) ? (
           <RatingSection
             ratings={ratings}
             busy={busy}
+            closed={closed}
             onSubmit={onSubmitRating}
           />
         ) : null}
 
         {/* What happens next, once, as a footnote under everything. */}
-        {viewer === 'TALENT' && booking.status === 'ACCEPTED' ? (
+        {closedNoteKey ? (
+          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t(closedNoteKey)}
+          </Text>
+        ) : null}
+        {!closed && viewer === 'TALENT' && booking.status === 'ACCEPTED' ? (
           <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
             {t('bookings.talentWaitingComplete')}
           </Text>
         ) : null}
-        {viewer === 'TALENT' && booking.status === 'ISSUED' ? (
+        {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
           <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
             {t('bookings.paidDirectly')}
           </Text>
@@ -512,6 +547,7 @@ function BookingDetailScreen() {
 
       <BookingActionBar
         booking={booking}
+        closed={closed}
         role={role}
         busy={busy}
         onAccept={() => setAcceptOpen(true)}
@@ -520,7 +556,7 @@ function BookingDetailScreen() {
         lang={lang}
       />
 
-      {viewer === 'TALENT' && booking.status === 'ISSUED' ? (
+      {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
         <AcceptOfferSheet
           visible={acceptOpen}
           booking={booking}
@@ -555,6 +591,7 @@ const COUNTERPART_AVATAR = 40;
 // =============================================================================
 function BookingActionBar({
   booking,
+  closed,
   role,
   busy,
   onAccept,
@@ -563,6 +600,8 @@ function BookingActionBar({
   lang,
 }: {
   booking: BookingView;
+  /** A block stands between the two sides: nothing to commit. */
+  closed: boolean;
   lang: 'en' | 'ar';
   role: 'TALENT' | 'PRODUCER' | 'ADMIN';
   busy: boolean;
@@ -571,6 +610,8 @@ function BookingActionBar({
   onComplete: () => void;
 }) {
   const { t } = useTranslation();
+
+  if (closed) return null;
 
   if (role === 'TALENT' && booking.status === 'ISSUED') {
     return (
@@ -665,10 +706,13 @@ function BarShell({ children }: { children: React.ReactNode }) {
 function RatingSection({
   ratings,
   busy,
+  closed,
   onSubmit,
 }: {
   ratings: BookingRatingsView;
   busy: boolean;
+  /** A closed booking shows what was rated, and takes no new rating. */
+  closed: boolean;
   onSubmit: (score: number, comment: string) => void;
 }) {
   const { t } = useTranslation();
@@ -690,7 +734,7 @@ function RatingSection({
               label={t('rating.yourRating')}
               rating={ratings.mine}
             />
-          ) : (
+          ) : closed ? null : (
             <RatingForm busy={busy} onSubmit={onSubmit} />
           )}
           {ratings.counterparty ? (

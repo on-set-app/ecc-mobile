@@ -73,6 +73,13 @@ describe('apiErrorCopy', () => {
     );
   });
 
+  it('says a blocked booking is closed, in the same words to both sides', () => {
+    const err = new ApiError(403, 'BOOKING_CLOSED', 'Booking is closed');
+    for (const audience of [undefined, API_ERROR_AUDIENCES.PRODUCER]) {
+      expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x', audience })).toBe('t:bookings.errors.closed');
+    }
+  });
+
   it('never shows the validation pipe text, e.g. for a malformed id', () => {
     const err = new ApiError(400, 'VALIDATION_FAILED', 'Request validation failed');
     expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x' })).toBe('t:x');

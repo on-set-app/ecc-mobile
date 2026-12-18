@@ -83,7 +83,13 @@ import {
   sendThreadMessage,
 } from '@/src/lib/messaging-client';
 import { projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
-import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
+import {
+  THREAD_LOCK_COPY_KEYS,
+  bookingActionsAllowed,
+  isThreadClosed,
+  threadLockKey,
+} from '@/src/lib/booking-closed';
+import { isBookingClosedError, parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
 import { cityLabel } from '@/src/lib/location-labels';
 import { BookingStatuses } from '@/src/shared/enums';
@@ -485,11 +491,13 @@ function ThreadDetailScreen() {
   // way to a single lock bar. `conversationStatus` is the canonical
   // signal; state/closedAt keep pre-Phase-2 closed threads locked too
   // (one bar, one copy — never both).
-  const isArchived =
-    producerBlock.blocked ||
-    thread.conversationStatus === 'ARCHIVED' ||
-    thread.state === 'CLOSED' ||
-    thread.closedAt != null;
+  // Simplification step 2: the talent who blocked reads "You blocked this
+  // producer"; the producer only ever "This conversation is closed". A
+  // closed thread offers no booking action and no way to the other side.
+  const closeContext = { viewer: viewerRole, blockedByViewer: producerBlock.blocked };
+  const lockKey = threadLockKey(thread, closeContext);
+  const isArchived = lockKey !== null;
+  const threadClosed = isThreadClosed(thread, closeContext);
   // The only booking ever rendered as an interactive card is the one the
   // backend embedded in the thread payload — no per-message fetch.
   const liveBookingId = thread.booking?.id ?? null;
@@ -523,6 +531,12 @@ function ThreadDetailScreen() {
       // other; only `params.shootEnd` tells it apart, and only that turns it
       // into something the producer can act on.
       const tooEarly = parseCompleteTooEarly(err);
+      // A block closed the booking: say so, and re-read so its actions go.
+      if (isBookingClosedError(err)) {
+        setReasonMode(null);
+        setAcceptOpen(false);
+        void loadInitial();
+      }
       if (tooEarly) {
         toast.showError(
           t('bookings.errors.completeTooEarly', { date: formatDayYear(tooEarly, lang) }),
@@ -682,7 +696,7 @@ function ThreadDetailScreen() {
         thread={thread}
         lang={lang}
         viewerRole={viewerRole}
-        onPress={openCounterparty}
+        onPress={bookingActionsAllowed(thread.booking, threadClosed) ? openCounterparty : undefined}
       />
 
       {/* One keyboard strategy for both platforms — see KeyboardAvoider.
@@ -720,7 +734,7 @@ function ThreadDetailScreen() {
                     booking={thread.booking}
                     viewerRole={viewerRole}
                     showStatus={false}
-                    actionable
+                    actionable={!threadClosed}
                     busyAction={busyAction}
                     onAccept={() => setAcceptOpen(true)}
                     onDecline={() => setReasonMode('decline')}
@@ -805,7 +819,7 @@ function ThreadDetailScreen() {
         ) : null}
 
         {isArchived ? (
-          <ArchivedLockBar />
+          <ArchivedLockBar copyKey={lockKey ?? THREAD_LOCK_COPY_KEYS.archived} />
         ) : (
           <Composer
             value={body}
@@ -933,7 +947,8 @@ function ThreadContextBar({
   thread: ThreadDetailView;
   lang: 'en' | 'ar';
   viewerRole: 'TALENT' | 'PRODUCER';
-  onPress: () => void;
+  /** Opens the other side's page; left out in a closed thread. */
+  onPress?: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
@@ -961,9 +976,12 @@ function ThreadContextBar({
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={
-        viewerRole === 'PRODUCER'
+        !onPress
+          ? undefined
+          : viewerRole === 'PRODUCER'
           ? t('messaging.openApplicantA11y', { name: isolate(thread.counterparty.displayName) })
           : t('messaging.openRoleA11y', { role: isolate(context.roleTitle) })
       }
@@ -1177,7 +1195,7 @@ function DaySeparator({ iso, lang }: { iso: string; lang: 'en' | 'ar' }) {
 // affordance to mislead the user.
 // =============================================================================
 
-function ArchivedLockBar() {
+function ArchivedLockBar({ copyKey }: { copyKey: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
   return (
@@ -1196,9 +1214,7 @@ function ArchivedLockBar() {
       >
         <LockGlyph color={theme.text.secondary} size={size.icon - 2} />
         <Text variant="callout" tone="secondary">
-          {t('messaging.archivedBar', {
-            defaultValue: 'This conversation is archived',
-          })}
+          {t(copyKey)}
         </Text>
       </View>
     </View>

@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { formatSpan } from '@/src/screens/schedule/day-date';
 import { toConflictBadge } from '@/src/lib/conflict';
 import { listMyBookings } from '@/src/lib/booking-client';
+import { subscribeBookingDataChanged } from '@/src/lib/booking-data-events';
 import { getHub } from '@/src/lib/hub-client';
 import { pendingOffersOf } from '@/src/lib/pending-offers';
 import { declineInvitation } from '@/src/lib/invitation-client';
@@ -172,6 +173,9 @@ function HubScreen() {
       void fetchHub();
     }, [fetchHub]),
   );
+  // A block elsewhere cancels bookings and closes chats: re-read now, not
+  // only on the next focus (booking-data-events.ts).
+  useEffect(() => subscribeBookingDataChanged(() => void fetchHub()), [fetchHub]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

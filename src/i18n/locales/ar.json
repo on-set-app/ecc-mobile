@@ -2168,7 +2168,8 @@
       "notBookable": "المتقدم ده مبقاش في قائمة الترشيحات، فماينفعش تبعتله عرض.",
       "roleFull": "كل أماكن الدور ده اتحجزت.",
       "activeConflict": "لسه فيه عرض مفتوح للمتقدم ده.",
-      "invalidTransition": "الحجز ده اتغيرت حالته. حدّث الصفحة وشوف آخر حالة."
+      "invalidTransition": "الحجز ده اتغيرت حالته. حدّث الصفحة وشوف آخر حالة.",
+      "closed": "الحجز ده مقفول."
     },
     "yourNote": "ملاحظتك",
     "completeAfterShoot": "تقدر تعلّم إنه خلص بعد آخر يوم تصوير ({{date}}).",
@@ -2199,6 +2200,12 @@
         "DECLINED": "وصلك اعتذار من {{name}} عن العرض.",
         "CANCELLED": "لغيت الحجز ده."
       }
+    },
+    "closed": {
+      "cancelledByBlock": "الحجز اتلغى عشان حظرت المنتج ده.",
+      "cancelled": "الحجز ده اتلغى.",
+      "talentNote": "حظرت المنتج ده، فالحجز ده للعرض بس.",
+      "producerNote": "الحجز ده مقفول."
     }
   },
   "rating": {
@@ -2261,6 +2268,10 @@
       "ARCHIVED": "مؤرشفة"
     },
     "archivedBar": "المحادثة دي مؤرشفة",
+    "lock": {
+      "youBlocked": "حظرت المنتج ده",
+      "closed": "المحادثة دي مقفولة"
+    },
     "shootDates": "التصوير {{dates}}",
     "emptyThread": "مفيش رسائل لسه. ابعت أول رسالة وابدأ المحادثة.",
     "openThreadA11y": "فتح المحادثة مع {{name}}",
@@ -3568,7 +3579,19 @@
         "applications": "تقديماتك المفتوحة على إعلانات الكاستينج بتاعته هتتسحب.",
         "declined": "طلبات السيلف تيب وعروض الحجز والدعوات اللي لسه مستنية منه هتترفض.",
         "chats": "المحادثات اللي بينكم هتتقفل.",
-        "bookingsStay": "الحجوزات المؤكدة هتفضل زي ما هي.",
+        "bookingsStay": "الحجوزات اللي تصويرها خلص معاه هتفضل زي ما هي، للعرض بس.",
+        "checkingBookings": "بنشوف حجوزاتك معاه…",
+        "cancelsUnknown": "أي حجز جاي معاه هيتلغي.",
+        "cancelsOne": "حجزك لدور {{role}} في {{project}} بتاريخ {{date}} هيتلغي.",
+        "cancelsOneNoDate": "حجزك لدور {{role}} في {{project}} هيتلغي.",
+        "cancelsMany_zero": "مفيش حجوزات معاه هتتلغي.",
+        "cancelsMany_one": "حجزك معاه هيتلغي:",
+        "cancelsMany_two": "الحجزين اللي معاه هيتلغوا:",
+        "cancelsMany_few": "الـ {{count}} حجوزات اللي معاه هيتلغوا:",
+        "cancelsMany_many": "الـ {{count}} حجز اللي معاه هيتلغوا:",
+        "cancelsMany_other": "الـ {{count}} حجز اللي معاه هيتلغوا:",
+        "cancelsItem": "{{role}} في {{project}}، {{date}}",
+        "cancelsItemNoDate": "{{role}} في {{project}}",
         "notice": "كل اللي هيوصله إنك مش هتكمل في مشروعه، ومش هيعرف أبدًا إنك حظرته ولا السبب. تقدر تلغي الحظر في أي وقت."
       },
       "reasonLabel": "ليه بتحظره؟",
@@ -3580,6 +3603,12 @@
       "alsoReportHint": "فريقنا هيراجع البلاغ، والمنتج مش هيعرف."
     },
     "result": {
+      "cancelledBookings_zero": "مفيش حجوزات اتلغت.",
+      "cancelledBookings_one": "اتلغى حجز واحد.",
+      "cancelledBookings_two": "اتلغى حجزين.",
+      "cancelledBookings_few": "اتلغت {{count}} حجوزات.",
+      "cancelledBookings_many": "اتلغى {{count}} حجز.",
+      "cancelledBookings_other": "اتلغى {{count}} حجز.",
       "withdrawnApplications_zero": "مفيش تقديمات اتسحبت.",
       "withdrawnApplications_one": "اتسحب تقديم واحد.",
       "withdrawnApplications_two": "اتسحب تقديمين.",

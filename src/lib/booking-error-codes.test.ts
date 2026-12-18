@@ -1,4 +1,4 @@
-import { BOOKING_ERROR_CODES, parseCompleteTooEarly } from './booking-error-codes';
+import { BOOKING_ERROR_CODES, isBookingClosedError, parseCompleteTooEarly } from './booking-error-codes';
 
 describe('parseCompleteTooEarly', () => {
   it('returns the shoot end date the server named', () => {
@@ -44,4 +44,17 @@ describe('parseCompleteTooEarly', () => {
     expect(parseCompleteTooEarly(new Error('network'))).toBeNull();
     expect(parseCompleteTooEarly('BOOKING_INVALID_TRANSITION')).toBeNull();
   });
+});
+
+describe('isBookingClosedError', () => {
+  it('spots the refusal a block causes', () => {
+    expect(isBookingClosedError({ code: BOOKING_ERROR_CODES.Closed, status: 403 })).toBe(true);
+  });
+
+  it.each([null, undefined, 'BOOKING_CLOSED', {}, { code: BOOKING_ERROR_CODES.InvalidTransition }])(
+    'ignores %p',
+    (value) => {
+      expect(isBookingClosedError(value)).toBe(false);
+    },
+  );
 });
