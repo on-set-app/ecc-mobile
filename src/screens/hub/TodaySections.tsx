@@ -16,8 +16,6 @@ import type { OfferCardModel, RoleRow, UpNextRow } from '@/src/lib/talent-home';
 // rows or the amber button (glass is for floating chrome only).
 // =============================================================================
 
-/** The skeleton's offer card: label, title, terms and the button. */
-const SKELETON_OFFER_HEIGHT = 156;
 const SKELETON_HEADER_WIDTH = '30%';
 const SKELETON_HEADER_HEIGHT = 24;
 const SKELETON_ROWS = 2;
@@ -88,21 +86,25 @@ export function OfferCard({
           accessibilityHint={t('home.offers.openHint')}
           onPress={() => onOpen(offer.bookingId)}
         />
-        {offer.others.length > 0 && !showOthers ? (
+        {offer.others.length > 0 ? (
+          // One control that stays put ("2 more offers" / "Show less"), so
+          // screen-reader focus is never lost when the list opens or closes.
           <Pressable
-            onPress={() => setShowOthers(true)}
+            onPress={() => setShowOthers((open) => !open)}
             accessibilityRole="button"
-            accessibilityState={{ expanded: false }}
-            accessibilityHint={t('home.offers.moreHint')}
+            accessibilityState={{ expanded: showOthers }}
+            accessibilityHint={showOthers ? undefined : t('home.offers.moreHint')}
             style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignSelf: 'center' }}
           >
             <Text variant="subhead" weight="500" tone="accent">
-              {t('home.offers.more', { count: offer.others.length })}
+              {showOthers
+                ? t('home.offers.less')
+                : t('home.offers.more', { count: offer.others.length })}
             </Text>
           </Pressable>
         ) : null}
       </View>
-      {showOthers ? (
+      {showOthers && offer.others.length > 0 ? (
         <ListGroup>
           {offer.others.map((other) => (
             <ListRow
@@ -203,10 +205,29 @@ export function RolesForYou({
 }
 
 // ---------------------------------------------------------------------------
+// A read that failed while the rest of Today loaded
+// ---------------------------------------------------------------------------
+
+/** One line saying what didn't load, and Retry. Plain content, no box. */
+export function RetryLine({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ gap: space[3], alignItems: 'center', paddingVertical: space[2] }}>
+      {message ? (
+        <Text variant="callout" tone="secondary" align="center">
+          {message}
+        </Text>
+      ) : null}
+      <Button label={t('common.retry')} variant="secondary" size="md" onPress={onRetry} />
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Loading
 // ---------------------------------------------------------------------------
 
-/** Placeholders in the shape of the offer card and the Up next rows. */
+/** Placeholders in the shape of Today's first section and the Up next rows. */
 export function TodaySkeleton() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -218,7 +239,9 @@ export function TodaySkeleton() {
       accessibilityLabel={t('common.loading')}
       style={{ gap: space[6] }}
     >
-      <View style={[block, { height: SKELETON_OFFER_HEIGHT }]} />
+      {/* Row height: the first section may be a card or a row list, and a
+          row-high block keeps the layout from jumping either way. */}
+      <View style={[block, { height: size.row }]} />
       <View style={{ gap: space[3] }}>
         <View
           style={{

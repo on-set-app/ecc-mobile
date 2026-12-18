@@ -155,7 +155,10 @@ export interface UpNextInput {
 }
 
 function isMultiDay(shoot: HubNextShoot): boolean {
-  if (shootWindowDays(shoot).length > 1) return true;
+  // Listed shoot days decide on their own; the derived start/end only
+  // speak for a RANGE shoot.
+  const days = shootWindowDays(shoot);
+  if (days.length > 0) return days.length > 1;
   return (
     shoot.shootEnd !== null &&
     toCalendarDay(new Date(shoot.shootEnd)) !== toCalendarDay(new Date(shoot.shootStart))
@@ -309,7 +312,7 @@ export function roleRows(
 }
 
 // ---------------------------------------------------------------------------
-// Empty
+// Empty, partial failure, full failure
 // ---------------------------------------------------------------------------
 
 export interface TalentHomeContent {
@@ -325,4 +328,37 @@ export function isTalentHomeEmpty(content: TalentHomeContent): boolean {
   return (
     content.offers === 0 && content.upNext === 0 && content.roles === 0 && content.prompts === 0
   );
+}
+
+/** Which of Today's reads failed on the last load. */
+export interface TodayReads {
+  /** GET /talents/me/hub: the shoot, the saved deadline, the invitations. */
+  readonly hubFailed: boolean;
+  readonly offersFailed: boolean;
+  readonly rolesFailed: boolean;
+}
+
+/**
+ * What the screen draws below the title once the reads have settled:
+ *   error — every list read failed: the full-screen error with Retry.
+ *   list  — the sections that loaded. `upNextError` puts an inline error
+ *           with Retry where "Up next" would be (the hub read failed).
+ *           `footer` is the all-clear state only when nothing is drawn and
+ *           nothing failed; when nothing is drawn because a side read
+ *           failed, a retry line instead, never "Nothing needs you".
+ */
+export type TodayLayout =
+  | { readonly kind: 'error' }
+  | {
+      readonly kind: 'list';
+      readonly upNextError: boolean;
+      readonly footer: 'allClear' | 'retry' | null;
+    };
+
+export function todayLayout(reads: TodayReads, content: TalentHomeContent): TodayLayout {
+  if (reads.hubFailed && reads.offersFailed && reads.rolesFailed) return { kind: 'error' };
+  const empty = isTalentHomeEmpty(content);
+  // A failed hub read already shows its own retry in the Up next slot.
+  const footer = !empty || reads.hubFailed ? null : reads.offersFailed || reads.rolesFailed ? 'retry' : 'allClear';
+  return { kind: 'list', upNextError: reads.hubFailed, footer };
 }

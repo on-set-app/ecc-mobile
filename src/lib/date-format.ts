@@ -1,3 +1,5 @@
+import { PLATFORM_TIMEZONE } from '../shared/constants/schedule';
+
 import { AR_INTL_LOCALE } from './intl-locale';
 
 // =============================================================================
@@ -59,9 +61,14 @@ export function formatDay(value: string | Date, lang: DateLang): string {
   return toDate(value).toLocaleDateString(locale(lang), { day: 'numeric', month: 'short' });
 }
 
-/** "Sun 4 Jan" / "الأحد، 4 يناير": a single day the user acts on (a shoot, a deadline). */
+/**
+ * "Sun 4 Jan" / "الأحد، 4 يناير": a single day the user acts on (a shoot, a
+ * deadline), as the day falls in platform time (Cairo), the same clock
+ * that decides "today" and "tomorrow" next to it.
+ */
 export function formatWeekdayDay(value: string | Date, lang: DateLang): string {
   return toDate(value).toLocaleDateString(locale(lang), {
+    timeZone: PLATFORM_TIMEZONE,
     weekday: 'short',
     day: 'numeric',
     month: 'short',

@@ -22,9 +22,9 @@ import {
   HOME_LIST_PAGE_LIMIT,
   HOME_ROLE_FETCH_LIMIT,
   homeRoleSuggestions,
-  isTalentHomeEmpty,
   offerCard,
   roleRows,
+  todayLayout,
   upNextRows,
   type UpNextRow,
 } from '@/src/lib/talent-home';
@@ -34,7 +34,13 @@ import {
   promptsToShow,
   reconcileResolved,
 } from '@/src/lib/talent-prompt-sync';
-import { OfferCard, RolesForYou, TodaySkeleton, UpNextCard } from '@/src/screens/hub/TodaySections';
+import {
+  OfferCard,
+  RetryLine,
+  RolesForYou,
+  TodaySkeleton,
+  UpNextCard,
+} from '@/src/screens/hub/TodaySections';
 import { TalentPromptCards } from '@/src/screens/hub/TalentPromptCards';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
@@ -71,7 +77,14 @@ import { markProfileMissing, useSession } from '@/src/store/session';
 type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; hub: HubView };
+  | {
+      status: 'ready';
+      /** Null when the hub read failed; `hubError` then says why. */
+      hub: HubView | null;
+      hubError: string | null;
+      offersFailed: boolean;
+      rolesFailed: boolean;
+    };
 
 /** Today's invitations row opens the Apps tab on its Invitations segment. */
 const APPS_INVITATIONS = {
@@ -120,6 +133,7 @@ function HubScreen() {
       getOwnTalentProfile(),
     ]);
 
+    let hubError: string | null = null;
     if (hubRead.status === 'rejected') {
       const err: unknown = hubRead.reason;
       // A talent with no profile yet gets a 404 here. That is a first-run
@@ -129,10 +143,16 @@ function HubScreen() {
         router.replace('/talent-onboarding');
         return;
       }
-      setLoad({
-        status: 'error',
-        message: apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }),
-      });
+      hubError = apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' });
+    }
+    const reads = {
+      hubFailed: hubError !== null,
+      offersFailed: offersRead.status === 'rejected',
+      rolesFailed: rolesRead.status === 'rejected',
+    };
+    // Every list read failed: one full-screen error (todayLayout decides).
+    if (todayLayout(reads, { offers: 0, upNext: 0, roles: 0, prompts: 0 }).kind === 'error') {
+      setLoad({ status: 'error', message: hubError ?? t('common.errorGeneric') });
       return;
     }
     if (offersRead.status === 'fulfilled') setOffers(pendingOffersOf(offersRead.value.items));
@@ -142,7 +162,13 @@ function HubScreen() {
       setProfile(fresh);
       setResolvedPrompts((prev) => reconcileResolved(prev, fresh));
     }
-    setLoad({ status: 'ready', hub: hubRead.value });
+    setLoad({
+      status: 'ready',
+      hub: hubRead.status === 'fulfilled' ? hubRead.value : null,
+      hubError,
+      offersFailed: reads.offersFailed,
+      rolesFailed: reads.rolesFailed,
+    });
   }, [router, t, userId]);
 
   // Refetch on every focus: answering an offer, applying or editing the
@@ -209,6 +235,29 @@ function HubScreen() {
   );
   const roleList = useMemo(() => roleRows(roles, lang, t), [roles, lang, t]);
   const promptCount = profile ? promptsToShow(profile, resolvedPrompts).length : 0;
+  const layout =
+    load.status === 'ready'
+      ? todayLayout(
+          {
+            hubFailed: load.hub === null,
+            offersFailed: load.offersFailed,
+            rolesFailed: load.rolesFailed,
+          },
+          {
+            offers: offers.length,
+            upNext: upNext.length,
+            roles: roleList.length,
+            prompts: promptCount,
+          },
+        )
+      : null;
+  // Full-screen retry goes back to the skeleton; an inline retry keeps
+  // what is drawn and repaints when the reads land.
+  const retry = () => {
+    setLoad({ status: 'loading' });
+    void fetchHub();
+  };
+  const retryInline = () => void fetchHub();
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -240,26 +289,26 @@ function HubScreen() {
 
           {load.status === 'loading' ? (
             <TodaySkeleton />
-          ) : load.status === 'error' ? (
+          ) : load.status === 'error' || layout?.kind !== 'list' ? (
             <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
               <Text variant="callout" tone="secondary" align="center">
-                {load.message}
+                {load.status === 'error' ? load.message : t('common.errorGeneric')}
               </Text>
-              <Button
-                label={t('common.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
-                  setLoad({ status: 'loading' });
-                  void fetchHub();
-                }}
-              />
+              <Button label={t('common.retry')} variant="secondary" size="md" onPress={retry} />
             </Stack>
           ) : (
             <>
               {offer ? <OfferCard offer={offer} onOpen={openBooking} /> : null}
 
-              <UpNextCard rows={upNext} onPress={openUpNext} />
+              {/* The hub read failed: its retry stands where Up next would be. */}
+              {layout.upNextError ? (
+                <RetryLine
+                  message={load.status === 'ready' ? (load.hubError ?? '') : ''}
+                  onRetry={retryInline}
+                />
+              ) : (
+                <UpNextCard rows={upNext} onPress={openUpNext} />
+              )}
 
               {profile ? (
                 <TalentPromptCards
@@ -280,13 +329,8 @@ function HubScreen() {
               <RolesForYou roles={roleList} onOpen={openRole} onSeeAll={openRolesTab} />
 
               {/* Nothing needs the talent: say so once, quietly, with the one
-                  place to go next. */}
-              {isTalentHomeEmpty({
-                offers: offers.length,
-                upNext: upNext.length,
-                roles: roleList.length,
-                prompts: promptCount,
-              }) ? (
+                  place to go next. Never while a read failed: then retry. */}
+              {layout.footer === 'allClear' ? (
                 <Stack gap={3} style={{ alignItems: 'center' }}>
                   <StateIllustration kind="next-scene" />
                   <Text align="center" variant="callout" tone="secondary">
@@ -302,6 +346,8 @@ function HubScreen() {
                     </Text>
                   </Pressable>
                 </Stack>
+              ) : layout.footer === 'retry' ? (
+                <RetryLine message={t('home.partialError')} onRetry={retryInline} />
               ) : null}
             </>
           )}

@@ -3042,9 +3042,10 @@
         "cta": "ضيف التمثيل الصوتي"
       }
     },
-    "title": "اليوم",
+    "title": "النهارده",
     "allClear": "مفيش حاجة مستنياك دلوقتي.",
     "allClearCta": "اتفرج على الأدوار",
+    "partialError": "جزء من النهارده ماتحمّلش.",
     "offers": {
       "label": "عرض · اتبعت {{date}}",
       "roleIn": "{{role}} في {{project}}",
@@ -3057,7 +3058,8 @@
       "more_few": "{{count}} عروض كمان",
       "more_many": "{{count}} عرض كمان",
       "more_other": "{{count}} عرض كمان",
-      "moreHint": "بيعرض باقي عروضك هنا"
+      "moreHint": "بيعرض باقي عروضك هنا",
+      "less": "اعرض أقل"
     },
     "upNext": {
       "title": "اللي جاي",

@@ -2865,6 +2865,7 @@
     "title": "Today",
     "allClear": "Nothing needs you right now.",
     "allClearCta": "Browse roles",
+    "partialError": "Part of Today didn't load.",
     "offers": {
       "label": "Offer · sent {{date}}",
       "roleIn": "{{role}} in {{project}}",
@@ -2873,7 +2874,8 @@
       "fallbackTitle": "Booking offer",
       "more_one": "{{count}} more offer",
       "more_other": "{{count}} more offers",
-      "moreHint": "Shows your other offers here"
+      "moreHint": "Shows your other offers here",
+      "less": "Show less"
     },
     "upNext": {
       "title": "Up next",

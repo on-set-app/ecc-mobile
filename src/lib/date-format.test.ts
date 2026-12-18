@@ -21,6 +21,13 @@ describe('date-format', () => {
     expect(formatWeekdayDay(new Date(2027, 0, 4, 12), 'ar')).toBe('الاثنين، 4 يناير');
   });
 
+  test('formatWeekdayDay names the Cairo day, not the device day', () => {
+    // 22:30 UTC on Mon 4 Jan is 00:30 on Tue 5 Jan in Cairo (UTC+2).
+    expect(formatWeekdayDay('2027-01-04T22:30:00.000Z', 'en')).toBe('Tue 5 Jan');
+    expect(formatWeekdayDay('2027-01-04T22:30:00.000Z', 'ar')).toBe('الثلاثاء، 5 يناير');
+    expect(formatWeekdayDay('2027-01-04T21:30:00.000Z', 'en')).toBe('Mon 4 Jan');
+  });
+
   test('formatDayYear adds the year only outside the current year', () => {
     expect(formatDayYear(new Date(2026, 11, 7), 'en', NOW)).toBe('7 Dec');
     expect(formatDayYear(new Date(2027, 0, 20), 'en', NOW)).toBe('20 Jan 2027');

@@ -12,6 +12,7 @@ import {
   isTalentHomeEmpty,
   offerCard,
   roleRows,
+  todayLayout,
   upNextRows,
   type UpNextInput,
 } from './talent-home';
@@ -270,6 +271,20 @@ describe('upNextRows', () => {
     expect(plain(row.subtitle)).toBe('Extra · Phone launch · Cairo');
   });
 
+  it('decides a shoot with listed days by the days alone', () => {
+    const oneListedDay = {
+      ...SHOOT,
+      shootMode: 'DAYS' as const,
+      shootDays: ['2027-01-04'],
+      shootEnd: '2027-01-09T06:00:00.000Z',
+    };
+    const [single] = upNextRows({ ...NOTHING, nextShoot: oneListedDay }, 'en', tEn, NOW);
+    expect(plain(single.title)).toBe('Shoot Mon 4 Jan');
+    const twoDays = { ...oneListedDay, shootDays: ['2027-01-04', '2027-01-05'], shootEnd: null };
+    const [multi] = upNextRows({ ...NOTHING, nextShoot: twoDays }, 'en', tEn, NOW);
+    expect(plain(multi.title)).toBe('Shoot 4–5 Jan');
+  });
+
   it('names the one missing item when fewer than two photos are missing', () => {
     const one = upNextRows(
       { ...NOTHING, profile: { completeness: 90, missingItems: ['bio', 'headshot'] } },
@@ -333,5 +348,48 @@ describe('isTalentHomeEmpty', () => {
     expect(isTalentHomeEmpty({ ...none, upNext: 1 })).toBe(false);
     expect(isTalentHomeEmpty({ ...none, roles: 2 })).toBe(false);
     expect(isTalentHomeEmpty({ ...none, prompts: 1 })).toBe(false);
+  });
+});
+
+describe('todayLayout', () => {
+  const ok = { hubFailed: false, offersFailed: false, rolesFailed: false };
+  const none = { offers: 0, upNext: 0, roles: 0, prompts: 0 };
+
+  it('shows the full-screen error only when every read failed', () => {
+    expect(todayLayout({ hubFailed: true, offersFailed: true, rolesFailed: true }, none)).toEqual({
+      kind: 'error',
+    });
+    expect(todayLayout({ hubFailed: true, offersFailed: false, rolesFailed: true }, none).kind).toBe(
+      'list',
+    );
+  });
+
+  it('puts an inline error where Up next would be when the hub read failed', () => {
+    const layout = todayLayout({ ...ok, hubFailed: true }, { ...none, offers: 1, roles: 2 });
+    expect(layout).toEqual({ kind: 'list', upNextError: true, footer: null });
+    // Nothing else drawn: the inline retry is the only message, no all clear.
+    expect(todayLayout({ ...ok, hubFailed: true }, none)).toEqual({
+      kind: 'list',
+      upNextError: true,
+      footer: null,
+    });
+  });
+
+  it('says all clear only when nothing is drawn and nothing failed', () => {
+    expect(todayLayout(ok, none)).toEqual({ kind: 'list', upNextError: false, footer: 'allClear' });
+    expect(todayLayout(ok, { ...none, upNext: 1 })).toEqual({
+      kind: 'list',
+      upNextError: false,
+      footer: null,
+    });
+  });
+
+  it('offers a retry line instead of all clear when a side read failed', () => {
+    expect(todayLayout({ ...ok, offersFailed: true }, none)).toMatchObject({ footer: 'retry' });
+    expect(todayLayout({ ...ok, rolesFailed: true }, none)).toMatchObject({ footer: 'retry' });
+    // Something is drawn: no footer, even with a failed side read.
+    expect(todayLayout({ ...ok, rolesFailed: true }, { ...none, offers: 1 })).toMatchObject({
+      footer: null,
+    });
   });
 });
