@@ -5,7 +5,7 @@ import type { IconSymbolName } from '@/components/ui/icon-symbol';
 // -----------------------------------------------------------------------------
 // Ink selects: the selected tab shows the FILLED symbol in ink, the rest show
 // the OUTLINE in secondary. Where SF Symbols has no filled twin
-// (magnifyingglass, calendar) both halves are the same symbol and selection
+// (magnifyingglass) both halves are the same symbol and selection
 // reads from ink + label alone.
 //
 // Names are SF Symbols; `IconSymbolName` keeps each one mapped to a Material
@@ -23,7 +23,6 @@ export const TAB_ICONS = {
   explore: { outline: 'magnifyingglass', filled: 'magnifyingglass' },
   discover: { outline: 'magnifyingglass', filled: 'magnifyingglass' },
   applications: { outline: 'folder', filled: 'folder.fill' },
-  bookings: { outline: 'calendar', filled: 'calendar' },
   messages: { outline: 'bubble.left', filled: 'bubble.left.fill' },
   me: { outline: 'person.crop.circle', filled: 'person.crop.circle.fill' },
 } as const satisfies Record<string, TabIconPair>;

@@ -43,7 +43,9 @@ const TAB_BAR_ELEVATION = 4;
 // =============================================================================
 // Tab shell — ON-SET 2 information architecture (pilot v5):
 //   Talent:   Today · Roles · Applications · Messages · Profile
-//   Producer: Projects · Talent · Bookings · Messages · Account
+//   Producer: Projects · Talent · Messages · Account
+// (simplification step 4: the producer Bookings tab is retired; a project's
+// bookings live on its board's Booked segment, app/projects/[id])
 //
 // Ink does the selecting: the active tab is ink (label + filled symbol), the
 // rest secondary (label + outline symbol). No amber in the bar; amber is
@@ -61,8 +63,8 @@ const TAB_BAR_ELEVATION = 4;
 //
 // Every route stays REGISTERED. A tab that is not in a role's bar is hidden
 // with tabBarItemStyle.display, never unmounted, so every stored
-// Notification.actionRoute keeps resolving (/(tabs)/bookings for talent,
-// /(tabs)/index).
+// Notification.actionRoute keeps resolving (/(tabs)/bookings, now a
+// redirect for both roles, and /(tabs)/index).
 //
 // Why not NativeTabs: in this expo-router version a `hidden` native tab
 // cannot be navigated to at all, which would break those stored routes and
@@ -264,16 +266,14 @@ export default function TabLayout() {
           ),
         }}
       />
+      {/* The retired producer Bookings tab: a redirect (to Projects for
+          producers, Applications for talent) kept so stored routes resolve.
+          Registered, never shown in the bar. */}
       <Tabs.Screen
         name="bookings"
         options={{
-          title: t('tabs.bookingsTab'),
-          tabBarAccessibilityLabel: t('tabs.bookingsTab'),
-          tabBarLabel: barLabel(t(TabBarLabelKeys.bookings)),
-          tabBarItemStyle: producerOnly,
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon route="bookings" focused={focused} color={color} size={TAB_ICON_SIZE} />
-          ),
+          title: t('tabs.projects'),
+          tabBarItemStyle: never,
         }}
       />
       <Tabs.Screen

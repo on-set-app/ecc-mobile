@@ -945,7 +945,6 @@
     "discover": "Search",
     "applications": "Apps",
     "messages": "Chat",
-    "bookings": "Bookings",
     "search": "Search",
     "home": "Home",
     "today": "Today",
@@ -954,7 +953,6 @@
     "messagesTab": "Messages",
     "profileTab": "Profile",
     "talent": "Talent",
-    "bookingsTab": "Bookings",
     "account": "Account"
   },
   "explore": {
@@ -1941,22 +1939,6 @@
     }
   },
   "bookings": {
-    "tabTitle": "Bookings",
-    "folder": {
-      "active": "Active",
-      "completed": "Completed",
-      "cancelled": "Cancelled"
-    },
-    "emptyForProducer": {
-      "active": "No active bookings.",
-      "completed": "No completed bookings yet.",
-      "cancelled": "No cancelled or declined bookings."
-    },
-    "emptyHintProducer": "Shortlist talent from your project applications to issue your first booking.",
-    "notProducer": {
-      "title": "For producers",
-      "subtitle": "Bookings of talent on your projects appear here once you start hiring."
-    },
     "bookCta": "Book talent",
     "confirmTitle": "Book this talent?",
     "confirmBody": "{{name}} will be notified and can accept or decline. The pay is taken from the role as it stands.",
@@ -2007,7 +1989,6 @@
     },
     "errors": {
       "load": "Couldn't load booking.",
-      "loadList": "Couldn't load your bookings.",
       "issueFailed": "Couldn't book this talent. Try again.",
       "acceptFailed": "Couldn't accept the booking. Try again.",
       "declineFailed": "Couldn't decline the booking. Try again.",
