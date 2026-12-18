@@ -40,6 +40,21 @@ export function PencilGlyph({ size = 14, color }: GlyphProps) {
   );
 }
 
+/** A camera body and lens — marks a picture as tappable to replace. */
+export function CameraGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9z"
+        stroke={color}
+        strokeWidth={2.2}
+        strokeLinejoin="round"
+      />
+      <Circle cx={12} cy={13} r={3.2} stroke={color} strokeWidth={2.2} />
+    </Svg>
+  );
+}
+
 /** A circled "!" — marks an error beside its words (never colour alone). */
 export function AlertGlyph({ size = 14, color }: GlyphProps) {
   return (

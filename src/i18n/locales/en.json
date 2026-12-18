@@ -508,9 +508,19 @@
       "foundedYearHelper": "Optional. Leave blank to keep it off your profile.",
       "logo": {
         "empty": "Logo",
-        "add": "Add a logo",
-        "replace": "Replace logo",
+        "title": "Company logo",
+        "a11yLabel": "Company logo, {{initials}}",
+        "a11yHint": "Changes your company logo.",
+        "captionEmpty": "Tap to add your logo. Until then, your initials show.",
+        "captionSet": "Tap to change or remove your logo.",
+        "uploading": "Uploading your logo…",
+        "removing": "Removing your logo…",
+        "choosePhoto": "Choose from photos",
+        "takePhoto": "Take photo",
         "remove": "Remove logo",
+        "photosDenied": "Allow photo access in Settings to add your logo.",
+        "cameraDenied": "Allow camera access in Settings to take a photo of your logo.",
+        "pickerFailed": "Couldn't open your photos or camera. Try again.",
         "uploadFailed": "Couldn't upload that logo. Try again.",
         "removeFailed": "Couldn't remove the logo. Try again."
       },
@@ -2308,8 +2318,6 @@
     "notePlaceholder": "Why they fit — the talent sees this with the invite.",
     "sendCta": "Send invitation",
     "sendVerb": "Send",
-    "sheetTitleName": "Invite {{name}}",
-    "openRolesLabel": "Open roles",
     "sendSuccess": "Invitation sent. {{name}} will be notified.",
     "alreadyInvited": "You already invited {{name}} to this role.",
     "noOpenRoles": "No open roles to invite to.",
@@ -2329,7 +2337,23 @@
       "declineFailed": "Could not decline the invitation."
     },
     "invitedTag": "Invited",
-    "genderMismatch": "Role written for another gender"
+    "roles": {
+      "footnote": "Roles this talent already applied to or was invited to can't be picked.",
+      "applied": "Applied",
+      "view": "View",
+      "viewA11y": "View the application for {{role}}",
+      "invitedOnWeekday": "Invited {{date}}",
+      "invitedOnDate": "Invited {{date}}",
+      "appliedA11y": "{{role}}. Applied. Can't be picked: this talent already applied.",
+      "invitedA11y": "{{role}}. {{status}}. Can't be picked: this talent was already invited."
+    },
+    "allTaken": "Applied",
+    "allTakenA11y": "Applied. This talent already applied to or was invited to all your open roles.",
+    "refused": {
+      "alreadyApplied": "{{name}} already applied to this role.",
+      "roleNotOpen": "This role isn't open for invites anymore.",
+      "notAllowed": "You can't invite {{name}} to this role."
+    }
   },
   "reel": {
     "closeA11y": "Close video",
