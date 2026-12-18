@@ -44,7 +44,10 @@ import {
   boardCounts,
   boardRoleId,
   BoardSegments,
+  bookingSegmentComplete,
   bookingsInSegment,
+  CLOSED_OFFERS_VIEW,
+  closedOffers,
   countsAfterTriage,
   folderForView,
   issuedApplicationIds,
@@ -54,6 +57,7 @@ import {
   SwipeActions,
   withoutOffers,
   type BoardCounts,
+  type BookingReads,
   type BoardSegment,
   type BoardView,
   type SwipeAction,
@@ -99,9 +103,14 @@ import { metaLine, PersonRow, RoleTitle, SelectToolbar, type RowStatus } from '.
 // optimistic, rolled back with a message when the server refuses, and both
 // are offered as accessibility actions and on long press.
 //
-// Tapping a person opens the applicant (app/applications/[id]); a Booked row
-// opens the booking. Select mode (from "…"): Compare and bulk Not this time,
-// as on the old applicants screen this board folds in.
+// Tapping a person opens the applicant (app/applications/[id]); an Offers or
+// Booked row opens the booking, where an offer is cancelled or a shoot marked
+// complete. "…" also lists the project's cancelled and declined bookings,
+// read-only. Select mode (from "…"): Compare and bulk Not this time, as on
+// the old applicants screen this board folds in.
+//
+// The bookings are read a bounded number of pages per folder: when a read
+// stops short, its segment shows no number and its list says it is capped.
 // =============================================================================
 
 type AppsLoad =
@@ -112,13 +121,20 @@ type AppsLoad =
 type BookingsLoad =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; items: BookingView[] };
+  | { status: 'ready'; items: BookingView[]; reads: BookingReads };
+
+type ClosedLoad =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; items: BookingView[]; complete: boolean };
 
 /** Server caps applicants at 50; 20 is a screenful with room to page. */
 const PAGE_SIZE = 20;
 /** Bookings per page (the API max) and pages per folder. */
 const BOOKINGS_PAGE_SIZE = 50;
 const BOOKINGS_MAX_PAGES = 4;
+/** The most bookings one folder read lists (the capped footnote's number). */
+const BOOKINGS_CAP = BOOKINGS_PAGE_SIZE * BOOKINGS_MAX_PAGES;
 /** Scroll clearance for the Select-mode toolbar (48 action + 2×8 + hairline). */
 const TOOLBAR_CLEARANCE = 72;
 const MORE_ICON_SIZE = 22;
@@ -158,6 +174,10 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   const [sort, setSort] = useState<ApplicantSort>('TRUST');
   const [apps, setApps] = useState<AppsLoad>({ status: 'loading' });
   const [bookings, setBookings] = useState<BookingsLoad>({ status: 'loading' });
+  // Cancelled and declined: read only when that view is open.
+  const [closed, setClosed] = useState<ClosedLoad>({ status: 'loading' });
+  // A New row holds a swipe: the list stops scrolling until it lets go.
+  const [swipeActive, setSwipeActive] = useState(false);
   const [stats, setStats] = useState<ProjectStats | null>(null);
   // Optimistic counts while a swipe is with the server; null = the reads'.
   const [countsOverride, setCountsOverride] = useState<BoardCounts | null>(null);
@@ -165,6 +185,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // The latest applicants request: an older one landing late is dropped.
   const appsRequestRef = useRef(0);
   const inFlightRef = useRef(0);
+  // The role New was last marked seen for: once per role, on its first load.
+  const markedSeenRef = useRef<string | null>(null);
 
   // R-11 Select mode. Ids, not rows: the list refetches on every focus.
   const [selectMode, setSelectMode] = useState(false);
@@ -200,37 +222,57 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   }, [id]);
 
   // Counts come from the stats aggregate, scoped to the role when the board
-  // is. A failure keeps the last numbers rather than blanking them.
+  // is. A failure keeps the last numbers rather than blanking them. A read
+  // that lands with no swipe in flight replaces the optimistic counts.
   const refreshCounts = useCallback(async () => {
     try {
-      setStats(await getProjectStats(id));
+      const next = await getProjectStats(id);
+      setStats(next);
+      if (inFlightRef.current === 0) setCountsOverride(null);
     } catch {
-      // Stale counts beat none.
+      // Stale counts beat none; the optimistic ones stay until a read lands.
     }
   }, [id]);
 
-  // Offers and Booked are the project's bookings, read whole (a project
-  // has tens): active (ISSUED + ACCEPTED) and completed.
+  const readBookings = useCallback(
+    (bookingFolder: 'active' | 'completed' | 'cancelled') =>
+      collectPages(
+        (cursor) =>
+          listProducerBookings({
+            folder: bookingFolder,
+            projectId: id,
+            limit: BOOKINGS_PAGE_SIZE,
+            cursor,
+          }),
+        BOOKINGS_MAX_PAGES,
+      ),
+    [id],
+  );
+
+  // Offers and Booked are the project's bookings, read whole up to a cap (a
+  // project has tens): active (ISSUED + ACCEPTED) and completed.
   const refreshBookings = useCallback(async () => {
     try {
-      const read = (bookingFolder: 'active' | 'completed') =>
-        collectPages(
-          (cursor) =>
-            listProducerBookings({
-              folder: bookingFolder,
-              projectId: id,
-              limit: BOOKINGS_PAGE_SIZE,
-              cursor,
-            }),
-          BOOKINGS_MAX_PAGES,
-        );
-      const [active, completed] = await Promise.all([read('active'), read('completed')]);
-      setBookings({ status: 'ready', items: [...active.items, ...completed.items] });
+      const [active, completed] = await Promise.all([readBookings('active'), readBookings('completed')]);
+      setBookings({
+        status: 'ready',
+        items: [...active.items, ...completed.items],
+        reads: { active: active.complete, completed: completed.complete },
+      });
     } catch {
       // Keep what is on screen; only a first read that fails says so.
       setBookings((prev) => (prev.status === 'ready' ? prev : { status: 'error' }));
     }
-  }, [id]);
+  }, [readBookings]);
+
+  const refreshClosed = useCallback(async () => {
+    try {
+      const read = await readBookings('cancelled');
+      setClosed({ status: 'ready', items: closedOffers(read.items), complete: read.complete });
+    } catch {
+      setClosed((prev) => (prev.status === 'ready' ? prev : { status: 'error' }));
+    }
+  }, [readBookings]);
 
   const refreshApps = useCallback(
     async (target: BoardView, targetSort: ApplicantSort) => {
@@ -279,13 +321,17 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
 
   useFocusEffect(
     useCallback(() => {
-      void refreshApps(view, sort);
-    }, [refreshApps, view, sort]),
+      if (view === CLOSED_OFFERS_VIEW) void refreshClosed();
+      else void refreshApps(view, sort);
+    }, [refreshApps, refreshClosed, view, sort]),
   );
 
   const loadMore = useCallback(async () => {
     if (!folder || apps.status !== 'ready' || !apps.nextCursor || loadingMore) return;
     setLoadingMore(true);
+    // A refresh, or another view, sort or role, while this page is out
+    // makes it stale: it is dropped rather than appended to the new list.
+    const request = appsRequestRef.current;
     try {
       const result = await listProjectApplications(id, {
         folder,
@@ -294,12 +340,14 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         cursor: apps.nextCursor,
         ...(roleId ? { roleId } : {}),
       });
+      if (request !== appsRequestRef.current) return;
       setApps((prev) =>
         prev.status === 'ready'
           ? { ...prev, items: [...prev.items, ...result.items], nextCursor: result.nextCursor }
           : prev,
       );
     } catch (err) {
+      if (request !== appsRequestRef.current) return;
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.load',
@@ -320,7 +368,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     () => (bookings.status === 'ready' ? scopeBookings(bookings.items, roleId) : null),
     [bookings, roleId],
   );
-  const counts = countsOverride ?? boardCounts(funnel, scoped);
+  const reads = bookings.status === 'ready' ? bookings.reads : null;
+  const counts = countsOverride ?? boardCounts(funnel, scoped, reads ?? undefined);
+  // Shortlist leaves out the people with an offer out, so it waits for the
+  // bookings (a failed read shows everyone rather than nothing).
+  const shortlistPending = view === BoardSegments.Shortlist && bookings.status === 'loading';
   const appItems = useMemo(() => {
     if (apps.status !== 'ready') return [];
     if (view !== BoardSegments.Shortlist) return apps.items;
@@ -347,21 +399,27 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   }, [apps.status, appItems, counts.new, counts.shortlist, folder, funnel?.rejected, id, roleId, view]);
 
   // Mark seen once New applicants have actually landed: the one thing the
-  // server cannot know (it never clears the badge on a GET). Idempotent.
+  // server cannot know (it never clears the badge on a GET). Once per role,
+  // on its first list: a swipe or a page more is not a new look.
+  const newLanded = view === BoardSegments.New && apps.status === 'ready' && apps.items.length > 0;
   useEffect(() => {
-    if (view !== BoardSegments.New || apps.status !== 'ready' || apps.items.length === 0) return;
+    if (!newLanded) return;
+    const key = roleId ?? '';
+    if (markedSeenRef.current === key) return;
+    markedSeenRef.current = key;
     void markApplicationsSeen(id, roleId ? { roleId } : {}).catch(() => undefined);
-  }, [apps, id, roleId, view]);
+  }, [newLanded, id, roleId]);
 
   // ---------------------------------------------------------------------------
   // Triage: swipe, long press and accessibility actions, optimistic
   // ---------------------------------------------------------------------------
 
+  // The last swipe to settle reads the counts again; they replace the
+  // optimistic ones only when that read succeeds (refreshCounts).
   const settleTriage = useCallback(async () => {
     inFlightRef.current -= 1;
     if (inFlightRef.current > 0) return;
     await refreshCounts();
-    setCountsOverride(null);
   }, [refreshCounts]);
 
   const triage = useCallback(
@@ -562,21 +620,34 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         onPress: () => setSort(sort === 'TRUST' ? 'NEWEST' : 'TRUST'),
       });
     }
-    actions.push(
-      view === NOT_THIS_TIME_VIEW
-        ? {
-            label: t('projects.board.menu.backToNew'),
-            variant: 'secondary',
-            onPress: () => setView(BoardSegments.New),
-          }
-        : {
-            label: funnel
-              ? t('applications.producer.notThisTimeCount', { count: funnel.rejected })
-              : t('applications.folderNo'),
-            variant: 'secondary',
-            onPress: () => setView(NOT_THIS_TIME_VIEW),
-          },
-    );
+    // The two folders off the segments: Not this time, and the cancelled and
+    // declined bookings. From either, the way back is New.
+    if (view === NOT_THIS_TIME_VIEW || view === CLOSED_OFFERS_VIEW) {
+      actions.push({
+        label: t('projects.board.menu.backToNew'),
+        variant: 'secondary',
+        onPress: () => setView(BoardSegments.New),
+      });
+    }
+    if (view !== NOT_THIS_TIME_VIEW) {
+      actions.push({
+        label: funnel
+          ? t('applications.producer.notThisTimeCount', { count: funnel.rejected })
+          : t('applications.folderNo'),
+        variant: 'secondary',
+        onPress: () => setView(NOT_THIS_TIME_VIEW),
+      });
+    }
+    if (view !== CLOSED_OFFERS_VIEW) {
+      actions.push({
+        label: t('projects.board.menu.closedOffers'),
+        variant: 'secondary',
+        onPress: () => {
+          setClosed({ status: 'loading' });
+          setView(CLOSED_OFFERS_VIEW);
+        },
+      });
+    }
     if (live) {
       actions.push({
         label: t('projects.board.menu.schedule'),
@@ -691,6 +762,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
             : undefined
         }
         swipe={canTriage && !selectMode ? (action) => onSwipe(app, action) : undefined}
+        onSwipeActive={setSwipeActive}
       />
     );
   };
@@ -702,16 +774,22 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     const place = role?.city ? isolate(cityLabel(role.city, lang)) : null;
     let meta: string;
     let status: RowStatus;
-    let onPress: () => void;
-    if (booking.status === BookingStatuses.ISSUED) {
+    // Every booking row opens the booking: an offer is cancelled there, a
+    // shoot marked complete there.
+    const onPress = () => router.push({ pathname: '/bookings/[id]', params: { id: booking.id } } as never);
+    if (booking.status === BookingStatuses.DECLINED || booking.status === BookingStatuses.CANCELLED) {
+      meta = metaLine([bookingDates(booking, lang, t), place]);
+      status = {
+        label: t(booking.status === BookingStatuses.DECLINED ? 'bookings.status.declined' : 'bookings.status.cancelled'),
+        tone: 'neutral',
+      };
+    } else if (booking.status === BookingStatuses.ISSUED) {
       // "Sent Tue · 12–14 Jan": when it went out, and the days it asks for.
       const sent = t('projects.needsYou.sentOne', {
         day: formatSentDay(toCalendarDay(new Date(booking.issuedAt)), today, lang),
       });
       meta = metaLine([sent, bookingDates(booking, lang, t)]);
       status = { label: t('projects.board.waiting'), tone: 'neutral' };
-      onPress = () =>
-        router.push({ pathname: '/applications/[id]', params: { id: booking.applicationId } } as never);
     } else {
       // "Sun 12 Jan · Giza": the next shoot day (the last, once it is over);
       // a completed booking keeps its whole span. No call time exists on a
@@ -725,7 +803,6 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         booking.status === BookingStatuses.COMPLETED
           ? { label: t('bookings.status.completed'), tone: 'neutral' }
           : { label: t('bookings.status.accepted'), tone: 'success' };
-      onPress = () => router.push({ pathname: '/bookings/[id]', params: { id: booking.id } } as never);
     }
     return (
       <PersonRow
@@ -758,14 +835,46 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   const showHint = hintKey !== null && (view !== BoardSegments.New || castingOpen);
 
   const bookingRows =
-    folder === null && scoped
+    folder === null && view !== CLOSED_OFFERS_VIEW && scoped
       ? bookingsInSegment(scoped, view as BoardSegment)
           // Upcoming before finished; otherwise the server's order.
           .sort((a, b) => completedLast(a) - completedLast(b))
       : [];
+  // A bookings list the page cap cut short says so under it.
+  const bookingsCapped =
+    view === CLOSED_OFFERS_VIEW
+      ? closed.status === 'ready' && !closed.complete
+      : folder === null && reads !== null && !bookingSegmentComplete(view as BoardSegment, reads);
+  const closedRows = closed.status === 'ready' ? scopeBookings(closed.items, roleId) : [];
 
-  const listBody = folder ? (
-    apps.status === 'loading' ? (
+  const retry = (onRetry: () => void) => (
+    <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
+      <Text variant="callout" tone="secondary" align="center">
+        {t('projects.board.bookingsError')}
+      </Text>
+      <Button label={t('common.retry')} variant="secondary" size="md" onPress={onRetry} />
+    </Stack>
+  );
+  const retryBookings = () => {
+    setBookings({ status: 'loading' });
+    void refreshBookings();
+  };
+
+  const listBody = view === CLOSED_OFFERS_VIEW ? (
+    closed.status === 'loading' ? (
+      <Spinner />
+    ) : closed.status === 'error' ? (
+      retry(() => {
+        setClosed({ status: 'loading' });
+        void refreshClosed();
+      })
+    ) : closedRows.length === 0 ? (
+      <Empty title={t('projects.board.empty.closedTitle')} body={t('projects.board.empty.closedBody')} />
+    ) : (
+      <ListGroup>{closedRows.map(renderBooking)}</ListGroup>
+    )
+  ) : folder ? (
+    apps.status === 'loading' || shortlistPending ? (
       <Spinner />
     ) : apps.status === 'error' ? (
       <Text variant="callout" tone="secondary" align="center" style={{ paddingVertical: space[8] }}>
@@ -788,6 +897,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       />
     ) : (
       <Stack gap={4}>
+        {view === BoardSegments.Shortlist && bookings.status === 'error' ? retry(retryBookings) : null}
         <ListGroup>{appItems.map(renderApp)}</ListGroup>
         {apps.nextCursor ? (
           <Button
@@ -804,20 +914,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   ) : bookings.status === 'loading' ? (
     <Spinner />
   ) : bookings.status === 'error' ? (
-    <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
-      <Text variant="callout" tone="secondary" align="center">
-        {t('projects.board.bookingsError')}
-      </Text>
-      <Button
-        label={t('common.retry')}
-        variant="secondary"
-        size="md"
-        onPress={() => {
-          setBookings({ status: 'loading' });
-          void refreshBookings();
-        }}
-      />
-    </Stack>
+    retry(retryBookings)
   ) : bookingRows.length === 0 ? (
     <Empty
       title={view === BoardSegments.Offers ? t('projects.board.empty.offersTitle') : t('projects.board.empty.bookedTitle')}
@@ -856,6 +953,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         }
       />
       <ScrollView
+        scrollEnabled={!swipeActive}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -885,7 +983,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
 
         {/* One control row: the four stages. Not this time is in "…". */}
         <Segment<BoardSegment>
-          value={view === NOT_THIS_TIME_VIEW ? null : view}
+          value={view === NOT_THIS_TIME_VIEW || view === CLOSED_OFFERS_VIEW ? null : view}
           onChange={setView}
           widths="content"
           options={BOARD_SEGMENTS.map((segment) => ({
@@ -897,13 +995,19 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           }))}
         />
 
-        {view === NOT_THIS_TIME_VIEW ? (
+        {view === NOT_THIS_TIME_VIEW || view === CLOSED_OFFERS_VIEW ? (
           <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
-            {t('applications.folderNo')}
+            {view === NOT_THIS_TIME_VIEW ? t('applications.folderNo') : t('projects.board.menu.closedOffers')}
           </Text>
         ) : null}
 
         {listBody}
+
+        {bookingsCapped ? (
+          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t('projects.board.capped', { max: BOOKINGS_CAP })}
+          </Text>
+        ) : null}
 
         {showHint && hintKey ? (
           <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>

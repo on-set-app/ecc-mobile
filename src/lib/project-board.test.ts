@@ -7,9 +7,11 @@ import {
   BOARD_SWIPE,
   boardCounts,
   boardRoleId,
+  bookingSegmentComplete,
   bookingSegment,
   bookingsInSegment,
   claimsSwipe,
+  closedOffers,
   countsAfterTriage,
   folderForView,
   issuedApplicationIds,
@@ -53,6 +55,7 @@ describe('status to segment', () => {
     expect(folderForView('no')).toBe('no');
     expect(folderForView('offers')).toBeNull();
     expect(folderForView('booked')).toBeNull();
+    expect(folderForView('closed')).toBeNull();
   });
 });
 
@@ -60,6 +63,7 @@ describe('parseBoardView', () => {
   it('accepts segments, the Not this time view and the old folder names', () => {
     for (const segment of BOARD_SEGMENTS) expect(parseBoardView(segment)).toBe(segment);
     expect(parseBoardView('no')).toBe('no');
+    expect(parseBoardView('closed')).toBe('closed');
     expect(parseBoardView('to_review')).toBe('new');
     expect(parseBoardView('booked')).toBe('booked');
   });
@@ -103,8 +107,27 @@ describe('boardCounts', () => {
     });
   });
 
-  it('falls back to the funnel when the bookings read failed', () => {
-    expect(boardCounts(funnel, null)).toEqual({ new: 12, shortlist: 7, offers: null, booked: 1 });
+  it('falls back to the funnel for Booked when the bookings read failed, and leaves Shortlist blank', () => {
+    // Shortlisted includes the people with an offer out: without the offers
+    // there is no right number for the Shortlist segment.
+    expect(boardCounts(funnel, null)).toEqual({ new: 12, shortlist: null, offers: null, booked: 1 });
+  });
+
+  it('leaves capped counts blank, never a wrong number', () => {
+    const items = [b('ISSUED'), b('ACCEPTED'), b('COMPLETED')];
+    expect(boardCounts(funnel, items, { active: false, completed: true })).toEqual({
+      new: 12,
+      shortlist: null,
+      offers: null,
+      booked: 1,
+    });
+    expect(boardCounts(funnel, items, { active: true, completed: false })).toEqual({
+      new: 12,
+      shortlist: 6,
+      offers: 1,
+      booked: 1,
+    });
+    expect(boardCounts(null, items, { active: true, completed: false }).booked).toBeNull();
   });
 
   it('shows no numbers it does not know', () => {
@@ -114,6 +137,23 @@ describe('boardCounts', () => {
 
   it('never goes below zero when the two reads disagree', () => {
     expect(boardCounts({ ...funnel, shortlisted: 1 }, [b('ISSUED'), b('ISSUED')]).shortlist).toBe(0);
+  });
+});
+
+describe('bookingSegmentComplete', () => {
+  it('reads Offers from the active folder and Booked from both', () => {
+    const reads = { active: true, completed: false };
+    expect(bookingSegmentComplete('offers', reads)).toBe(true);
+    expect(bookingSegmentComplete('booked', reads)).toBe(false);
+    expect(bookingSegmentComplete('offers', { active: false, completed: true })).toBe(false);
+    expect(bookingSegmentComplete('new', { active: false, completed: false })).toBe(true);
+  });
+});
+
+describe('closedOffers', () => {
+  it('keeps the declined and cancelled bookings only', () => {
+    const all = [b('ISSUED'), b('DECLINED'), b('ACCEPTED'), b('CANCELLED'), b('COMPLETED')];
+    expect(closedOffers(all).map((x) => x.status)).toEqual(['DECLINED', 'CANCELLED']);
   });
 });
 

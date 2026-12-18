@@ -28,7 +28,9 @@ import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
 // Reads: the stats the tab already has, one to_review page of the chosen role
 // for its faces, and the active bookings (ISSUED + ACCEPTED), which feed both
 // the offers row and the shoot / mark-complete row. No summary endpoint is
-// needed for these three rows.
+// needed for these three rows. The bookings read is capped (TODAY_MAX_PAGES);
+// when it stops short, `bookingsComplete` is false and the rows drop their
+// numbers rather than print a count that may be short.
 // =============================================================================
 
 export interface ApplicantsNeedWithFaces extends ApplicantsNeed {
@@ -39,6 +41,8 @@ export interface NeedsYouData {
   applicants: ApplicantsNeedWithFaces | null;
   offers: OffersNeed | null;
   booking: ShootNeed | CompleteNeed | null;
+  /** False when the active bookings ran past the page cap. */
+  bookingsComplete: boolean;
 }
 
 const NO_FACES: FacesPick = { faces: [], unseen: false };
@@ -78,5 +82,6 @@ export async function loadNeedsYou(
     applicants: applicants.status === 'fulfilled' ? applicants.value : null,
     offers: bookings ? offersNeed(bookings) : null,
     booking: bookings ? bookingNeed(bookings, todayCalendarDay(now)) : null,
+    bookingsComplete: active.status === 'fulfilled' ? active.value.complete : true,
   };
 }

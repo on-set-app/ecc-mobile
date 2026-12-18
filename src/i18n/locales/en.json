@@ -1172,6 +1172,7 @@
       "latestFacesA11y": "Photos show the latest applicants",
       "offers_one": "1 offer waiting for a reply",
       "offers_other": "{{count}} offers waiting for a reply",
+      "offersCapped": "Offers waiting for a reply",
       "sentOne": "Sent {{day}}",
       "sentTwo": "Sent {{first}} and {{second}}",
       "sentFrom": "Sent from {{day}}",
@@ -1180,6 +1181,7 @@
       "shootOn": "Shoot {{day}}",
       "complete_one": "1 booking to mark complete",
       "complete_other": "{{count}} bookings to mark complete",
+      "completeCapped": "Bookings to mark complete",
       "completeSpread": "On more than one project"
     },
     "board": {
@@ -1198,6 +1200,7 @@
       "moreA11y": "Sort and project options",
       "menu": {
         "backToNew": "Back to New",
+        "closedOffers": "Cancelled and declined",
         "schedule": "Dates, deadline and address",
         "details": "Project details"
       },
@@ -1206,9 +1209,12 @@
         "offersTitle": "No offers out",
         "offersBody": "Tap someone on the Shortlist to make an offer.",
         "bookedTitle": "No one booked yet",
-        "bookedBody": "Offers move here when the talent accepts."
+        "bookedBody": "Offers move here when the talent accepts.",
+        "closedTitle": "Nothing cancelled or declined",
+        "closedBody": "Offers the talent declined and bookings that were cancelled show here."
       },
-      "bookingsError": "Couldn't load the offers and bookings."
+      "bookingsError": "Couldn't load the offers and bookings.",
+      "capped": "Showing the latest {{max}}."
     },
     "types": {
       "FILM": "Film",
@@ -1759,6 +1765,7 @@
       "emptyFolderTitle": "No one here yet",
       "outsideAgeShort": "outside range",
       "makeOfferCta": "Make an offer",
+      "viewOfferCta": "View offer",
       "sendOfferCta": "Send offer",
       "payLabel": "Pay",
       "offerFooter": "Pay comes from the role as it stands, and you settle it directly with {{name}}. They can accept or decline.",

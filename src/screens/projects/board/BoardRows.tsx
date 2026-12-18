@@ -85,6 +85,11 @@ export interface PersonRowProps {
   triage?: { onShortlist: () => void; onReject: () => void };
   /** Swipe on: New rows while casting is open. */
   swipe?: (action: SwipeAction) => void;
+  /**
+   * Told when the row takes a swipe and when it lets go, so the list can
+   * stop scrolling meanwhile (iOS would otherwise scroll and swipe at once).
+   */
+  onSwipeActive?: (active: boolean) => void;
 }
 
 export function PersonRow({
@@ -100,6 +105,7 @@ export function PersonRow({
   onLongPress,
   triage,
   swipe,
+  onSwipeActive,
 }: PersonRowProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -193,7 +199,13 @@ export function PersonRow({
     </Pressable>
   );
 
-  return swipe ? <SwipeRow onCommit={swipe}>{row}</SwipeRow> : row;
+  return swipe ? (
+    <SwipeRow onCommit={swipe} onActive={onSwipeActive}>
+      {row}
+    </SwipeRow>
+  ) : (
+    row
+  );
 }
 
 function SelectMark({ selected }: { selected: boolean }) {
@@ -225,7 +237,9 @@ function SelectMark({ selected }: { selected: boolean }) {
 // is clearly sideways, in the capture phase so it can take the touch from the
 // row's own Pressable, and keeps it until release. The native surface stays
 // left to right, so pageX deltas are physical; the reading direction is
-// applied by swipeAction.
+// applied by swipeAction. While the row holds the swipe it tells the list
+// (onActive), which turns its scrolling off: the JS responder alone cannot
+// stop iOS's native scroll from moving at the same time.
 //
 // Behind the row: the start half says Shortlist (revealed when the row moves
 // toward its end), the end half Not this time. A shortlist slides the row
@@ -233,7 +247,15 @@ function SelectMark({ selected }: { selected: boolean }) {
 // Reduce Motion: no slide out or spring, the row just settles.
 // -----------------------------------------------------------------------------
 
-function SwipeRow({ children, onCommit }: { children: ReactNode; onCommit: (action: SwipeAction) => void }) {
+function SwipeRow({
+  children,
+  onCommit,
+  onActive,
+}: {
+  children: ReactNode;
+  onCommit: (action: SwipeAction) => void;
+  onActive?: (active: boolean) => void;
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
   const isRtl = useIsRtl();
@@ -264,6 +286,7 @@ function SwipeRow({ children, onCommit }: { children: ReactNode; onCommit: (acti
   const release = (e: GestureResponderEvent) => {
     const { dx } = deltaOf(e);
     start.current = null;
+    onActive?.(false);
     const action = swipeAction(dx, isRtl);
     if (action === SwipeActions.Shortlist && !reduceMotion) {
       Animated.timing(translateX, {
@@ -326,11 +349,13 @@ function SwipeRow({ children, onCommit }: { children: ReactNode; onCommit: (acti
           const { dx, dy } = deltaOf(e);
           return claimsSwipe(dx, dy);
         }}
+        onResponderGrant={() => onActive?.(true)}
         onResponderMove={(e) => translateX.setValue(deltaOf(e).dx)}
         onResponderRelease={release}
         onResponderTerminationRequest={() => false}
         onResponderTerminate={() => {
           start.current = null;
+          onActive?.(false);
           settle();
         }}
       >

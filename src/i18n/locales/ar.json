@@ -1203,7 +1203,7 @@
       "title": "مستنيك",
       "newApplicants_zero": "مفيش متقدمين جداد",
       "newApplicants_one": "متقدم جديد واحد",
-      "newApplicants_two": "متقدمين جداد اتنين",
+      "newApplicants_two": "اتنين متقدمين جداد",
       "newApplicants_few": "{{count}} متقدمين جداد",
       "newApplicants_many": "{{count}} متقدم جديد",
       "newApplicants_other": "{{count}} متقدم جديد",
@@ -1214,6 +1214,7 @@
       "offers_few": "{{count}} عروض مستنية رد",
       "offers_many": "{{count}} عرض مستني رد",
       "offers_other": "{{count}} عرض مستني رد",
+      "offersCapped": "عروض مستنية رد",
       "sentOne": "اتبعت {{day}}",
       "sentTwo": "اتبعتوا {{first}} و{{second}}",
       "sentFrom": "اتبعتوا من {{day}}",
@@ -1224,8 +1225,9 @@
       "complete_one": "حجز واحد محتاج تسجّل إنه خلص",
       "complete_two": "حجزين محتاجين تسجّل إنهم خلصوا",
       "complete_few": "{{count}} حجوزات محتاجة تسجّل إنها خلصت",
-      "complete_many": "{{count}} حجز محتاجين تسجّل إنهم خلصوا",
-      "complete_other": "{{count}} حجز محتاجين تسجّل إنهم خلصوا",
+      "complete_many": "{{count}} حجز محتاج تسجّل إنه خلص",
+      "complete_other": "{{count}} حجز محتاج تسجّل إنه خلص",
+      "completeCapped": "حجوزات محتاجة تسجّل إنها خلصت",
       "completeSpread": "في أكتر من مشروع"
     },
     "board": {
@@ -1244,6 +1246,7 @@
       "moreA11y": "الترتيب وإعدادات المشروع",
       "menu": {
         "backToNew": "ارجع للجداد",
+        "closedOffers": "الملغية والمرفوضة",
         "schedule": "المواعيد وآخر ميعاد والعنوان",
         "details": "تفاصيل المشروع"
       },
@@ -1252,9 +1255,12 @@
         "offersTitle": "مفيش عروض متبعتة",
         "offersBody": "دوس على حد من الترشيحات عشان تبعتله عرض.",
         "bookedTitle": "مفيش حد محجوز لسه",
-        "bookedBody": "العروض بتيجي هنا لما الموهبة توافق."
+        "bookedBody": "العروض بتيجي هنا لما الموهبة توافق.",
+        "closedTitle": "مفيش حاجة اتلغت أو اترفضت",
+        "closedBody": "العروض اللي الموهبة اعتذرت عنها والحجوزات اللي اتلغت بتظهر هنا."
       },
-      "bookingsError": "معرفناش نجيب العروض والحجوزات."
+      "bookingsError": "معرفناش نجيب العروض والحجوزات.",
+      "capped": "بنعرض آخر {{max}} بس."
     },
     "types": {
       "FILM": "فيلم",
@@ -1848,6 +1854,7 @@
       "emptyFolderTitle": "مفيش حد هنا لسه",
       "outsideAgeShort": "خارج السن",
       "makeOfferCta": "قدّم عرض",
+      "viewOfferCta": "شوف العرض",
       "sendOfferCta": "ابعت العرض",
       "payLabel": "الأجر",
       "offerFooter": "الأجر هو المكتوب على الدور دلوقتي، وتسويته بينك وبين {{name}} مباشرة. الرد ممكن يكون قبول أو اعتذار.",

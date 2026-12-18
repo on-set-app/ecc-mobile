@@ -22,8 +22,9 @@ import {
 //                bookings appear (the producer Bookings tab is retired)
 //
 // "Not this time" (REJECTED + WITHDRAWN) stays one tap away in "…", as a
-// fifth view without a segment. Everything here is pure so the mapping, the
-// counts and the swipe rules are unit-tested.
+// fifth view without a segment, and so do the project's cancelled and
+// declined bookings (read-only, a sixth). Everything here is pure so the
+// mapping, the counts and the swipe rules are unit-tested.
 // =============================================================================
 
 /**
@@ -49,7 +50,9 @@ export const BoardSegments = {
 
 /** The Not this time folder: reached from "…", never a segment. */
 export const NOT_THIS_TIME_VIEW = 'no';
-export type BoardView = BoardSegment | typeof NOT_THIS_TIME_VIEW;
+/** Cancelled and declined bookings: reached from "…", read-only. */
+export const CLOSED_OFFERS_VIEW = 'closed';
+export type BoardView = BoardSegment | typeof NOT_THIS_TIME_VIEW | typeof CLOSED_OFFERS_VIEW;
 
 export const DEFAULT_BOARD_VIEW: BoardView = BoardSegments.New;
 
@@ -81,6 +84,7 @@ export function parseBoardView(value: unknown): BoardView {
   if (typeof value !== 'string') return DEFAULT_BOARD_VIEW;
   if ((BOARD_SEGMENTS as readonly string[]).includes(value)) return value as BoardSegment;
   if (value === NOT_THIS_TIME_VIEW) return NOT_THIS_TIME_VIEW;
+  if (value === CLOSED_OFFERS_VIEW) return CLOSED_OFFERS_VIEW;
   if (Object.prototype.hasOwnProperty.call(LEGACY_FOLDER_VIEWS, value)) {
     return LEGACY_FOLDER_VIEWS[value as ApplicationFolder];
   }
@@ -119,6 +123,13 @@ export function bookingSegment(status: BookingStatus): BoardSegment | null {
   }
 }
 
+/** Bookings that ended without a shoot: the talent declined, or it was cancelled. */
+export function closedOffers<T extends Pick<BookingView, 'status'>>(bookings: readonly T[]): T[] {
+  return bookings.filter(
+    (b) => b.status === BookingStatuses.DECLINED || b.status === BookingStatuses.CANCELLED,
+  );
+}
+
 /** One role's bookings, or the whole project's when `roleId` is null. */
 export function scopeBookings<T extends Pick<BookingView, 'roleId'>>(
   bookings: readonly T[],
@@ -154,6 +165,25 @@ export function withoutOffers<T extends { id: string }>(
 
 export type BoardCounts = Record<BoardSegment, number | null>;
 
+/**
+ * Whether each bookings read reached its end (collectPages' `complete`): the
+ * board reads a bounded number of pages per folder. Offers come from the
+ * active folder; Booked from active (ACCEPTED) and completed.
+ */
+export interface BookingReads {
+  active: boolean;
+  completed: boolean;
+}
+
+export const WHOLE_READS: BookingReads = { active: true, completed: true };
+
+/** Whether a bookings segment's list is the whole of it (else capped). */
+export function bookingSegmentComplete(segment: BoardSegment, reads: BookingReads): boolean {
+  if (segment === BoardSegments.Offers) return reads.active;
+  if (segment === BoardSegments.Booked) return reads.active && reads.completed;
+  return true;
+}
+
 /** The role a board opens on: the one asked for when it exists, else all roles (null). */
 export function boardRoleId(
   requested: string | undefined | null,
@@ -168,22 +198,27 @@ export function boardRoleId(
  * The numbers on the four segments, for the role in scope (or the project).
  *
  * `funnel` is the stats row (null while loading or when it failed); `bookings`
- * the scoped bookings (null when that read failed). Offers counts ISSUED
+ * the scoped bookings (null while loading or when that read failed), and
+ * `reads` whether each folder was read to its end. Offers counts ISSUED
  * bookings and Shortlist leaves those people out, so each person is counted
- * once. Booked counts bookings when they are known (the list it opens onto),
- * else the funnel. Null = no number on the segment, never a wrong one.
+ * once: without a whole offers count, Shortlist has none either. Booked
+ * counts bookings when they are all known (the list it opens onto), else the
+ * funnel. Null = no number on the segment, never a wrong one.
  */
 export function boardCounts(
   funnel: FunnelCounts | null,
   bookings: readonly Pick<BookingView, 'status'>[] | null,
+  reads: BookingReads = WHOLE_READS,
 ): BoardCounts {
-  const offers = bookings ? bookingsInSegment(bookings, BoardSegments.Offers).length : null;
-  const booked = bookings
-    ? bookingsInSegment(bookings, BoardSegments.Booked).length
-    : (funnel?.booked ?? null);
+  const offers =
+    bookings && reads.active ? bookingsInSegment(bookings, BoardSegments.Offers).length : null;
+  const booked =
+    bookings && bookingSegmentComplete(BoardSegments.Booked, reads)
+      ? bookingsInSegment(bookings, BoardSegments.Booked).length
+      : (funnel?.booked ?? null);
   return {
     new: funnel ? funnel.submitted : null,
-    shortlist: funnel ? (offers === null ? funnel.shortlisted : Math.max(0, funnel.shortlisted - offers)) : null,
+    shortlist: funnel && offers !== null ? Math.max(0, funnel.shortlisted - offers) : null,
     offers,
     booked,
   };
@@ -215,6 +250,7 @@ export const BOARD_HINT_KEYS: Readonly<Record<BoardView, string | null>> = {
   offers: 'projects.board.hint.offers',
   booked: null,
   no: null,
+  closed: null,
 };
 
 // -----------------------------------------------------------------------------

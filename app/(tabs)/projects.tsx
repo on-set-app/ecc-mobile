@@ -66,7 +66,9 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // Then "Needs you": one inset group with up to three rows (new applicants on
 // a role, offers waiting for a reply, a shoot coming up or bookings to mark
 // complete; src/lib/producer-today.ts), each opening the project board on the
-// right segment or the booking. The producer Bookings tab is retired: a
+// right segment or the booking. The list paints first; "Needs you" fills in
+// after, in a slot held open on the first load so the cards are not pushed
+// down under the producer's thumb (it closes if nothing needs them). The producer Bookings tab is retired: a
 // project's bookings live on its board's Booked segment.
 //
 // Then one segmented control, Live · Drafts · Finished with their counts,
@@ -95,6 +97,11 @@ const SHELF_STATUS: Partial<Record<ProjectSegment, ProjectStatus>> = {
 };
 
 const ADD_GLYPH_SIZE = 22;
+/** The slot held for "Needs you" on the first load: its header and one row. */
+const NEEDS_YOU_SLOT_HEIGHT = 104;
+
+/** Null until the first read lands: the slot is held open meanwhile. */
+type NeedsYouState = { rows: readonly NeedsYouRow[]; capped: boolean } | null;
 
 function ProjectsTab() {
   const theme = useTheme();
@@ -134,7 +141,9 @@ function ProjectsList() {
   const [stats, setStats] = useState<StatsIndex | null>(null);
   // "Needs you" rows. Best-effort like the stats: a failed read leaves its
   // row out, never the screen or the other rows.
-  const [needsYou, setNeedsYou] = useState<readonly NeedsYouRow[]>([]);
+  const [needsYou, setNeedsYou] = useState<NeedsYouState>(null);
+  // The latest "Needs you" read: an older one landing late is dropped.
+  const needsRequestRef = useRef(0);
   // Q2.2 (P-17): whether the producer's own account is verified yet. Kept
   // separate from `load` — a failure to fetch it must not block the list,
   // and `null` (still loading / unknown) intentionally renders no banner
@@ -178,13 +187,19 @@ function ProjectsList() {
         // Null = a server without the summary (404): the set-1 rules below.
         loadProducerVerificationSummary().catch((): SummaryRead => SUMMARY_FAILED),
       ]);
-      // "Needs you" needs the projects (live ones only) and the stats. Read
-      // before painting so the rows don't push the list down after it
-      // appears; each row settles on its own and never throws.
-      const needs = await loadNeedsYou(projects, statRows);
       setLoad({ status: 'ready', projects });
-      setNeedsYou(buildNeedsYou(needs));
       if (statRows) setStats(indexStats(statRows));
+      // "Needs you" needs the projects (live ones only) and the stats. Read
+      // after the list paints, into its held slot; each row settles on its
+      // own and the read never throws.
+      needsRequestRef.current += 1;
+      const request = needsRequestRef.current;
+      void loadNeedsYou(projects, statRows)
+        .then((needs) => ({ rows: buildNeedsYou(needs), capped: !needs.bookingsComplete }))
+        .catch(() => ({ rows: [], capped: false }))
+        .then((next) => {
+          if (request === needsRequestRef.current) setNeedsYou(next);
+        });
       // The summary decides when the server has one (the same read as the
       // Me row and the go-live note); a failed read of it says nothing new,
       // so the banner on screen stays as it is.
@@ -305,7 +320,17 @@ function ProjectsList() {
       ) : null}
       {verification === 'pending' ? <VerifyPendingNote /> : null}
 
-      <NeedsYou rows={needsYou} onOpen={onOpenNeed} />
+      {needsYou ? (
+        <NeedsYou rows={needsYou.rows} capped={needsYou.capped} onOpen={onOpenNeed} />
+      ) : (
+        <View
+          style={{ minHeight: NEEDS_YOU_SLOT_HEIGHT, alignItems: 'center', justifyContent: 'center' }}
+          accessible
+          accessibilityLabel={t('common.loading')}
+        >
+          <ActivityIndicator color={theme.text.secondary} />
+        </View>
+      )}
 
       {load.projects.length === 0 ? (
         <EmptyState onCreate={onCreate} />

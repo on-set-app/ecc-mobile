@@ -58,10 +58,12 @@ export type NeedsYouTarget =
 
 export interface NeedsYouProps {
   rows: readonly NeedsYouRow[];
+  /** The bookings read hit its page cap: the offers and complete rows show no number. */
+  capped?: boolean;
   onOpen: (target: NeedsYouTarget) => void;
 }
 
-export function NeedsYou({ rows, onOpen }: NeedsYouProps) {
+export function NeedsYou({ rows, capped = false, onOpen }: NeedsYouProps) {
   const { t, i18n } = useTranslation();
   const lang: Lang = i18n.language === 'en' ? 'en' : 'ar';
   if (rows.length === 0) return null;
@@ -88,6 +90,7 @@ export function NeedsYou({ rows, onOpen }: NeedsYouProps) {
                 <OffersRow
                   key={row.kind}
                   row={row}
+                  capped={capped}
                   lang={lang}
                   onPress={() =>
                     onOpen({ kind: 'board', projectId: row.projectId, roleId: row.roleId, segment: 'offers' })
@@ -104,7 +107,7 @@ export function NeedsYou({ rows, onOpen }: NeedsYouProps) {
                 />
               );
             case NeedsYouKinds.Complete:
-              return <CompleteRow key={row.kind} row={row} t={t} onOpen={onOpen} />;
+              return <CompleteRow key={row.kind} row={row} capped={capped} t={t} onOpen={onOpen} />;
             default:
               return null;
           }
@@ -158,9 +161,19 @@ function sentLine(days: readonly string[], lang: Lang, t: TFunction): string {
   return t('projects.needsYou.sentFrom', { day: label(days[0]) });
 }
 
-function OffersRow({ row, lang, onPress }: { row: OffersNeed; lang: Lang; onPress: () => void }) {
+function OffersRow({
+  row,
+  capped,
+  lang,
+  onPress,
+}: {
+  row: OffersNeed;
+  capped: boolean;
+  lang: Lang;
+  onPress: () => void;
+}) {
   const { t } = useTranslation();
-  const title = t('projects.needsYou.offers', { count: row.count });
+  const title = capped ? t('projects.needsYou.offersCapped') : t('projects.needsYou.offers', { count: row.count });
   const subtitle = [sentLine(row.sentDays, lang, t), isolate(row.projectTitle)].filter(Boolean).join(SEP);
   return (
     <ListRow
@@ -200,14 +213,18 @@ function ShootRow({ row, lang, onPress }: { row: ShootNeed; lang: Lang; onPress:
 
 function CompleteRow({
   row,
+  capped,
   t,
   onOpen,
 }: {
   row: CompleteNeed;
+  capped: boolean;
   t: TFunction;
   onOpen: (target: NeedsYouTarget) => void;
 }) {
-  const title = t('projects.needsYou.complete', { count: row.count });
+  const title = capped
+    ? t('projects.needsYou.completeCapped')
+    : t('projects.needsYou.complete', { count: row.count });
   const { first } = row;
   const subtitle =
     row.count === 1
