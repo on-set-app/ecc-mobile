@@ -5,12 +5,15 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { Button, NativeHeader } from '@/src/design/components';
+import { Button, NativeHeader, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
+import { CheckGlyph } from '@/src/design/icons/glyphs';
+import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { getInviteRoles } from '@/src/lib/invitation-client';
+import { inviteBarState, inviteRolesAfterFailure, type InviteRolesLoad } from '@/src/lib/invite-roles';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import {
   isRetryableProfileLoad,
@@ -38,6 +41,10 @@ import { isolate } from '@/src/lib/bidi';
 // load/error/refresh state plus the viewer affordances in the native bar
 // (share, "…" → report) and — for producers — Invite to apply, the one
 // committing action, in a bottom bar (DESIGN.md: two bars never stack).
+// For a producer the producer's open roles (GET /invitations/roles) load
+// beside the profile and never block it: a failure leaves the button up
+// (the sheet retries), a 404 hides it, and only a successful load where
+// every role is already applied to or invited to shows a quiet "Applied".
 // =============================================================================
 
 type Load =
@@ -56,16 +63,55 @@ function TalentPublicProfileScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
   const hasLoadedRef = useRef(false);
+  // Both keyed by the talent id, so a new id starts from "loading" and a
+  // closed sheet without an effect to reset them.
+  const [inviteOpenFor, setInviteOpenFor] = useState<string | null>(null);
+  const inviteOpen = id !== undefined && inviteOpenFor === id;
+  const setInviteOpen = (open: boolean) => setInviteOpenFor(open && id ? id : null);
+  const [inviteRolesFor, setInviteRolesFor] = useState<{ id: string; load: InviteRolesLoad } | null>(null);
+  const inviteRoles: InviteRolesLoad =
+    inviteRolesFor && inviteRolesFor.id === id ? inviteRolesFor.load : { status: 'loading' };
+  // Only the newest roles request may write: an older one (a late 404
+  // included) that answers after it is dropped.
+  const inviteRolesSeqRef = useRef(0);
 
   // Invite is a producer-seat action. Producers have no talent profile of
   // their own, so the role check alone also guarantees "not own profile".
   const isProducerViewer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
 
+  // The invite roles: on every profile refresh, when the sheet opens, and
+  // after a send or a refusal. Never touches the profile's own state.
+  const reloadInviteRoles = useCallback(async (): Promise<boolean> => {
+    if (!id || !isProducerViewer) return false;
+    const seq = ++inviteRolesSeqRef.current;
+    const isCurrent = () => seq === inviteRolesSeqRef.current;
+    const update = (next: (prev: InviteRolesLoad) => InviteRolesLoad) =>
+      setInviteRolesFor((prev) => ({
+        id,
+        load: next(prev && prev.id === id ? prev.load : { status: 'loading' }),
+      }));
+    // From an error, show the sheet's spinner again; a list on screen stays.
+    update((prev) => (prev.status === 'error' ? { status: 'loading' } : prev));
+    try {
+      const data = await getInviteRoles(id);
+      if (!isCurrent()) return false;
+      update(() => ({ status: 'ready', data }));
+      return true;
+    } catch (err) {
+      if (!isCurrent()) return false;
+      const httpStatus = err instanceof ApiError ? err.status : undefined;
+      update((prev) => inviteRolesAfterFailure(prev, httpStatus));
+      // A 404 hides the invite: close the sheet with it.
+      if (inviteRolesAfterFailure({ status: 'loading' }, httpStatus).status === 'hidden') setInviteOpenFor(null);
+      return false;
+    }
+  }, [id, isProducerViewer]);
+
   const refresh = useCallback(async () => {
     if (!id) return;
+    void reloadInviteRoles();
     try {
       const data = await getTalentPublicProfile(id);
       setLoad({ status: 'ready', data });
@@ -83,7 +129,7 @@ function TalentPublicProfileScreen() {
         });
       }
     }
-  }, [id, t]);
+  }, [id, reloadInviteRoles, t]);
 
   const onRetry = () => {
     setLoad({ status: 'loading' });
@@ -169,6 +215,8 @@ function TalentPublicProfileScreen() {
 
   // Bottom bar height: the button plus the bar's own padding.
   const barHeight = size.controlLg + space[3] * 2;
+  const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
+  const showInviteBar = inviteBar !== 'none';
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -177,7 +225,7 @@ function TalentPublicProfileScreen() {
         profile={load.data}
         mode="viewer"
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
-        bottomInset={isProducerViewer ? barHeight + insets.bottom : 0}
+        bottomInset={showInviteBar ? barHeight + insets.bottom : 0}
         onTrustPress={() =>
           router.push({ pathname: '/trust-checks', params: { id: load.data.id } } as never)
         }
@@ -186,12 +234,12 @@ function TalentPublicProfileScreen() {
       />
       {/* Invite is the producer's one committing action here: a bottom bar
           over the scroll, keeping the bottom safe area. */}
-      {isProducerViewer ? (
+      {showInviteBar ? (
         <View
           style={{
             position: 'absolute',
-            left: 0,
-            right: 0,
+            start: 0,
+            end: 0,
             bottom: 0,
             paddingHorizontal: space[4],
             paddingTop: space[3],
@@ -201,14 +249,18 @@ function TalentPublicProfileScreen() {
             borderTopColor: theme.border,
           }}
         >
-          <Button
-            label={t('invitations.inviteCta')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={() => setInviteOpen(true)}
-            accessibilityLabel={t('invitations.inviteCtaA11y')}
-          />
+          {inviteBar === 'applied' ? (
+            <AllTakenState />
+          ) : (
+            <Button
+              label={t('invitations.inviteCta')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => setInviteOpen(true)}
+              accessibilityLabel={t('invitations.inviteCtaA11y')}
+            />
+          )}
         </View>
       ) : null}
       {id ? (
@@ -220,12 +272,13 @@ function TalentPublicProfileScreen() {
           onClose={() => setReportOpen(false)}
         />
       ) : null}
-      {id && isProducerViewer ? (
+      {id && isProducerViewer && inviteRoles.status !== 'hidden' ? (
         <InviteToApplySheet
           visible={inviteOpen}
           talentId={id}
           talentName={load.data.displayName}
-          talentGender={talentGenderOf(load.data)}
+          roles={inviteRoles}
+          onReloadRoles={reloadInviteRoles}
           onClose={() => setInviteOpen(false)}
         />
       ) : null}
@@ -288,10 +341,36 @@ function ShareGlyph({ color }: { color: string }) {
   );
 }
 
-/** The public profile does not carry gender yet; read it if it ever does. */
-function talentGenderOf(profile: unknown): string | null {
-  const value = (profile as { gender?: unknown }).gender;
-  return typeof value === 'string' ? value : null;
+const ALL_TAKEN_GLYPH_SIZE = 16;
+
+/**
+ * In place of "Invite to apply" once every open role is applied to or
+ * invited to: the button's footprint, not a button. Says why to VoiceOver.
+ */
+function AllTakenState() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <View
+      accessible
+      accessibilityLabel={t('invitations.allTakenA11y')}
+      style={{
+        minHeight: size.controlLg,
+        borderRadius: radius.button,
+        backgroundColor: theme.chip,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: space[2],
+        paddingHorizontal: space[5],
+      }}
+    >
+      <CheckGlyph size={ALL_TAKEN_GLYPH_SIZE} color={theme.text.secondary} />
+      <Text variant="headline" tone="secondary">
+        {t('invitations.allTaken')}
+      </Text>
+    </View>
+  );
 }
 
 export default withAuthRoute(TalentPublicProfileScreen);

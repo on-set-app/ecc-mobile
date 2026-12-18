@@ -84,3 +84,40 @@ export const InvitationListResult = z.object({
   nextCursor: z.string().nullable(),
 });
 export type InvitationListResult = z.infer<typeof InvitationListResult>;
+
+// ----- Producer: which of my roles can this talent be invited to? ----------
+// GET /v1/invitations/roles?talentId=<TalentProfile id> (producer only).
+// Items are the producer's open roles, newest project first, each with how
+// this talent already relates to it. `canInvite` is false when the talent
+// cannot be invited at all; the client then treats every role as taken.
+
+export const InviteRoleRelationValues = ['APPLIED', 'INVITED', 'NONE'] as const;
+export type InviteRoleRelation = (typeof InviteRoleRelationValues)[number];
+
+export const InviteRoleItemSchema = z.object({
+  roleId: z.string(),
+  roleTitle: z.string(),
+  projectId: z.string(),
+  projectTitle: z.string(),
+  category: z.enum(TalentCategoryValues),
+  relation: z.enum(InviteRoleRelationValues),
+  /** Set when relation is APPLIED: opens the application. */
+  applicationId: z.string().nullable(),
+  /** Set when relation is INVITED. */
+  invitedAt: z.string().datetime().nullable(),
+});
+export type InviteRoleItem = z.infer<typeof InviteRoleItemSchema>;
+
+export const InviteRolesViewSchema = z.object({
+  talentId: z.string(),
+  canInvite: z.boolean(),
+  items: z.array(InviteRoleItemSchema),
+});
+export type InviteRolesView = z.infer<typeof InviteRolesViewSchema>;
+
+/**
+ * POST /v1/invitations refusals: 403 INVITATION_NOT_ALLOWED with
+ * `params.reason` one of these.
+ */
+export const InvitationRefusalReasonValues = ['ALREADY_APPLIED', 'ALREADY_INVITED', 'ROLE_NOT_OPEN'] as const;
+export type InvitationRefusalReason = (typeof InvitationRefusalReasonValues)[number];

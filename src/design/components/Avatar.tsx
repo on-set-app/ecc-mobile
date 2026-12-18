@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
+import { pickInitials } from '../../lib/initials';
 import { motion } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
@@ -163,28 +164,5 @@ export function CompletenessAvatar({
   );
 }
 
-// Arabic definite article. Skipped when picking a letter, because almost
-// every Egyptian company name attaches it to the second word: "استوديو
-// النيل" and "استوديو الأهرام" both initial as "اا" otherwise — two
-// identical alefs that read as a pause glyph, not as a name.
-const ARABIC_DEFINITE_ARTICLE = 'ال';
-
-function firstLetterOf(token: string): string {
-  const stripped =
-    token.startsWith(ARABIC_DEFINITE_ARTICLE) &&
-    token.length > ARABIC_DEFINITE_ARTICLE.length
-      ? token.slice(ARABIC_DEFINITE_ARTICLE.length)
-      : token;
-  return stripped.charAt(0).toUpperCase();
-}
-
-export function pickInitials(name: string): string {
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .filter((part) => part.length > 0)
-    .slice(0, 2)
-    .map(firstLetterOf)
-    .join('');
-  return initials || '·';
-}
+// Re-exported so existing `@/src/design/components` imports keep working.
+export { pickInitials };

@@ -9,11 +9,12 @@ import { AR_INTL_LOCALE } from './intl-locale';
 // English next to 12-hour times in Arabic. Every user-facing date now goes
 // through these helpers:
 //
-//   formatDay        "7 Dec"            "٧ ديسمبر" (Western digits, see intl-locale)
-//   formatDayYear    "7 Dec 2026"       — only when the year isn't the current one
-//   formatWeekdayDay "Sun 4 Jan"        "الأحد، 4 يناير" (a day someone acts on)
-//   formatDateRange  "7–15 Dec"  ·  "16 Dec – 20 Jan"  ·  "16 Dec 2026 – 20 Jan 2027"
-//   formatTime       "3:36 PM"          "3:36 م"   (12-hour in both languages, as
+//   formatDay          "7 Dec"          "7 ديسمبر" (Western digits, see intl-locale)
+//   formatDayYear      "7 Dec 2026"     — only when the year isn't the current one
+//   formatWeekdayDay   "Sun 4 Jan"      "الأحد، 4 يناير" (a day someone acts on)
+//   formatDateRange    "7–15 Dec"  ·  "16 Dec – 20 Jan"  ·  "16 Dec 2026 – 20 Jan 2027"
+//   formatWeekdayShort "Mon"            "الاثنين"
+//   formatTime         "3:36 PM"        "3:36 م"   (12-hour in both languages, as
 //                                                    Egypt writes times)
 //
 // Ranges use an en dash, never an arrow, and are wrapped in a first-strong
@@ -73,6 +74,11 @@ export function formatWeekdayDay(value: string | Date, lang: DateLang): string {
     day: 'numeric',
     month: 'short',
   });
+}
+
+/** "Mon" / "الاثنين" — the short weekday name. */
+export function formatWeekdayShort(value: string | Date, lang: DateLang): string {
+  return toDate(value).toLocaleDateString(locale(lang), { weekday: 'short' });
 }
 
 /** "7 Dec", or "7 Dec 2027" when the date is not in `now`'s year. */
