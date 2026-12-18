@@ -16,7 +16,7 @@ export const TabBarBackgroundKinds = {
   Glass: 'glass',
   /** Older iOS: system chrome material (expo-blur BlurView). */
   Blur: 'blur',
-  /** Android, web, and iOS with Reduce Transparency: opaque surface. */
+  /** Android, web, and iOS with Reduce Transparency or Increase Contrast: opaque surface. */
   Solid: 'solid',
 } as const;
 
@@ -38,9 +38,14 @@ export function tabBarBackgroundKind(input: {
   glassAvailable: boolean;
   /** The user's Reduce Transparency accessibility setting. */
   reduceTransparency: boolean;
+  /**
+   * The user's Increase Contrast setting (iOS darker system colors): glass
+   * and blur lower the contrast of the labels over them, so the bar goes solid.
+   */
+  increaseContrast: boolean;
 }): TabBarBackgroundKind {
   if (input.platform !== TRANSLUCENT_PLATFORM) return TabBarBackgroundKinds.Solid;
-  if (input.reduceTransparency) return TabBarBackgroundKinds.Solid;
+  if (input.reduceTransparency || input.increaseContrast) return TabBarBackgroundKinds.Solid;
   return input.glassAvailable ? TabBarBackgroundKinds.Glass : TabBarBackgroundKinds.Blur;
 }
 

@@ -55,6 +55,7 @@ Liquid Glass is the navigation layer, never the content (Apple HIG, iOS 26 and 2
 - **Never on content:** cards, rows, the offer card, status tags, the amber button, chips, segmented controls inside content, sheet content and long text (Arabic above all). These are solid design-system surfaces: `surface` / `bg` tokens, `border` hairline, the radius tokens.
 - **Never glass on glass**, such as a glass button inside a sheet or on the bar.
 - **Every glass surface has a solid twin:** iOS 26+ draws Liquid Glass (`expo-glass-effect`), older iOS the system chrome blur (`expo-blur`), and Android, web and iOS with Reduce Transparency draw the opaque `surface` with a `borderControl` outline (`components/ui/tab-bar-background.tsx`, decided in `src/lib/tab-bar-layout.ts`). Layout, colour and type are identical on iOS and Android; only this material differs.
+- **Increase Contrast turns glass solid too:** iOS Increase Contrast (`isDarkerSystemColorsEnabled`, `hooks/use-increase-contrast.ts`) gives the same opaque `surface` capsule as Reduce Transparency.
 - **Guard:** `src/design/glass-usage.test.ts` fails when a glass or blur view is imported outside the chrome allowlist. Adding a file to it is a design decision and needs the solid fallback above.
 
 ### Why the tab bar is not `NativeTabs` yet (re-checked 2026-12, expo-router 58.0.29)

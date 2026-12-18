@@ -32,7 +32,8 @@ const { join, relative, sep } = require('path');
 // This test is the guard: a glass or blur component imported anywhere but the
 // chrome files below fails it. Adding a file to the allowlist is a design
 // decision (floating chrome over scrolling content only), and the file must
-// fall back to a solid surface under Reduce Transparency and on Android.
+// fall back to a solid surface under Reduce Transparency, Increase Contrast
+// and on Android.
 // =============================================================================
 
 const ROOT = join(__dirname, '..', '..');
@@ -130,12 +131,14 @@ describe('glass stays on floating chrome', () => {
     }
   });
 
-  // Every glass surface turns solid under Reduce Transparency and on Android
-  // (the decision itself is tabBarBackgroundKind, tested in
-  // src/lib/tab-bar-layout.test.ts); the drawing file must route through it.
+  // Every glass surface turns solid under Reduce Transparency, Increase
+  // Contrast and on Android (the decision itself is tabBarBackgroundKind,
+  // tested in src/lib/tab-bar-layout.test.ts); the drawing file must route
+  // through it.
   test.each(GLASS_SOURCE_ALLOWLIST)('%s falls back to a solid surface', (path) => {
     const code = files.find((f) => f.path === path)?.code ?? '';
     expect(code).toMatch(/\buseReduceTransparency\(\)/);
+    expect(code).toMatch(/\buseIncreaseContrast\(\)/);
     expect(code).toMatch(/\btabBarBackgroundKind\(\{[\s\S]*?platform: Platform\.OS/);
     expect(code).toMatch(/backgroundColor: theme\.surface/);
   });

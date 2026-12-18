@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 // =============================================================================
-// A live boolean accessibility setting (Reduce Motion, Reduce Transparency).
+// A live boolean accessibility setting (Reduce Motion, Reduce Transparency,
+// Increase Contrast).
 // -----------------------------------------------------------------------------
 // One store per setting, at module scope: the system is queried once, when
 // the module first loads (app start, long before the tab bar mounts), and the
@@ -11,7 +12,7 @@ import { AccessibilityInfo } from 'react-native';
 // event keeps the cache live.
 // =============================================================================
 
-type SettingEvent = 'reduceMotionChanged' | 'reduceTransparencyChanged';
+type SettingEvent = 'reduceMotionChanged' | 'reduceTransparencyChanged' | 'darkerSystemColorsChanged';
 
 export interface AccessibilitySettingStore {
   readonly subscribe: (onChange: () => void) => () => void;

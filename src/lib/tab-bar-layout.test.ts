@@ -20,33 +20,66 @@ import {
 const PHONE = { windowWidth: 393, safeAreaBottom: 34, safeAreaLeft: 0, safeAreaRight: 0 };
 
 describe('tabBarBackgroundKind', () => {
+  const SETTINGS_OFF = { reduceTransparency: false, increaseContrast: false };
+
   it('uses Liquid Glass on iOS when it is available', () => {
-    expect(
-      tabBarBackgroundKind({ platform: 'ios', glassAvailable: true, reduceTransparency: false }),
-    ).toBe(TabBarBackgroundKinds.Glass);
+    expect(tabBarBackgroundKind({ platform: 'ios', glassAvailable: true, ...SETTINGS_OFF })).toBe(
+      TabBarBackgroundKinds.Glass,
+    );
   });
 
   it('falls back to blur on older iOS', () => {
-    expect(
-      tabBarBackgroundKind({ platform: 'ios', glassAvailable: false, reduceTransparency: false }),
-    ).toBe(TabBarBackgroundKinds.Blur);
+    expect(tabBarBackgroundKind({ platform: 'ios', glassAvailable: false, ...SETTINGS_OFF })).toBe(
+      TabBarBackgroundKinds.Blur,
+    );
   });
 
   it('is solid on iOS with Reduce Transparency, glass or not', () => {
     for (const glassAvailable of [true, false]) {
       expect(
-        tabBarBackgroundKind({ platform: 'ios', glassAvailable, reduceTransparency: true }),
+        tabBarBackgroundKind({
+          platform: 'ios',
+          glassAvailable,
+          reduceTransparency: true,
+          increaseContrast: false,
+        }),
       ).toBe(TabBarBackgroundKinds.Solid);
     }
+  });
+
+  it('is solid on iOS with Increase Contrast, glass or not', () => {
+    for (const glassAvailable of [true, false]) {
+      expect(
+        tabBarBackgroundKind({
+          platform: 'ios',
+          glassAvailable,
+          reduceTransparency: false,
+          increaseContrast: true,
+        }),
+      ).toBe(TabBarBackgroundKinds.Solid);
+    }
+  });
+
+  it('is solid on iOS with both settings on', () => {
+    expect(
+      tabBarBackgroundKind({
+        platform: 'ios',
+        glassAvailable: true,
+        reduceTransparency: true,
+        increaseContrast: true,
+      }),
+    ).toBe(TabBarBackgroundKinds.Solid);
   });
 
   it('is always solid on Android and web, whatever the flags say (Android floats, solid)', () => {
     for (const platform of ['android', 'web']) {
       for (const glassAvailable of [true, false]) {
         for (const reduceTransparency of [true, false]) {
-          expect(tabBarBackgroundKind({ platform, glassAvailable, reduceTransparency })).toBe(
-            TabBarBackgroundKinds.Solid,
-          );
+          for (const increaseContrast of [true, false]) {
+            expect(
+              tabBarBackgroundKind({ platform, glassAvailable, reduceTransparency, increaseContrast }),
+            ).toBe(TabBarBackgroundKinds.Solid);
+          }
         }
       }
     }
