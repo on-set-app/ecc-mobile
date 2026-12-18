@@ -6,6 +6,7 @@ import {
   isProducerOnboardingPending,
   markProducerOnboardingPending,
 } from './producer-onboarding';
+import { clearLegacyTakes } from '../lib/legacy-takes-device';
 import { clearSession } from './session';
 
 jest.mock('@react-native-async-storage/async-storage', () => {
@@ -25,6 +26,8 @@ jest.mock('@react-native-async-storage/async-storage', () => {
 });
 // The real api module resolves a base URL from Expo at import time.
 jest.mock('../lib/api', () => ({ ApiError: class extends Error {}, apiRequest: jest.fn() }));
+// The device binding reaches expo-file-system, which Jest does not load here.
+jest.mock('../lib/legacy-takes-device', () => ({ clearLegacyTakes: jest.fn(() => false) }));
 
 describe('clearSession', () => {
   it('forgets the producer\'s unanswered verification step', async () => {
@@ -37,5 +40,13 @@ describe('clearSession', () => {
     // Signing in again on this device goes home, not back into the wizard.
     await hydrateProducerOnboarding('producer-1');
     expect(isProducerOnboardingPending()).toBe(false);
+  });
+
+  it('deletes the recorded takes old builds left on the device', async () => {
+    jest.mocked(clearLegacyTakes).mockClear();
+
+    await clearSession();
+
+    expect(clearLegacyTakes).toHaveBeenCalledTimes(1);
   });
 });

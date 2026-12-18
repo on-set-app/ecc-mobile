@@ -36,6 +36,7 @@ import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
 import { hydrateIntroSeen, noteSessionStatus } from '@/src/lib/intro';
+import { clearLegacyTakes } from '@/src/lib/legacy-takes-device';
 import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
@@ -135,6 +136,13 @@ function RootLayoutInner() {
   useEffect(() => {
     noteSessionStatus(session.status);
   }, [session.status]);
+
+  // Old builds left recorded self-tape takes on the device. Delete them once
+  // per launch, after the first frame so startup never waits on the disk.
+  useEffect(() => {
+    const timer = setTimeout(clearLegacyTakes, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Sync the app language to the backend so server-rendered notifications
   // and system messages match what the user reads. Only when it differs

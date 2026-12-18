@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import { ApiError, apiRequest } from '../lib/api';
+import { clearLegacyTakes } from '../lib/legacy-takes-device';
 import { clearReturnPath } from '../lib/return-path';
 import type { TokenPair } from '../shared/dto/auth';
 import { Roles, type UserRole } from '../shared/enums';
@@ -105,6 +106,8 @@ export async function clearSession(options: { resetOnboarding?: boolean } = {}):
   await clearFunnel();
   // The next account on this device must get its language synced too.
   await clearSyncedLocale();
+  // Old builds left recorded self-tape takes on the device (legacy-takes).
+  clearLegacyTakes();
   if (options.resetOnboarding) {
     await AsyncStorage.removeItem(ONBOARDED_KEY);
     state = { status: 'signed-out', onboarded: false };
