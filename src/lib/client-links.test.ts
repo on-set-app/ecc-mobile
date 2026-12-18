@@ -67,7 +67,6 @@ function link(overrides: Partial<ClientLinkView> = {}): ClientLinkView {
     status: 'ACTIVE',
     expiresAt: at(2026, 11, 15, 18),
     includePhotos: true,
-    includeTapes: true,
     includeNotes: false,
     pin: null,
     entryCount: 2,
@@ -104,7 +103,6 @@ function app(id: string, name = `Talent ${id}`): ApplicationView {
     },
     role: null,
     activeBookingId: null,
-    hasTape: false,
     skillMatch: null,
   };
 }
@@ -431,7 +429,6 @@ describe('rolesForLinks', () => {
     booked: 0,
     rejected: 0,
     newCount: 0,
-    withTape: 0,
   });
 
   it('offers only roles with someone shortlisted', () => {

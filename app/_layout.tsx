@@ -331,9 +331,13 @@ function RootStack() {
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
       <Stack.Screen name="invite-friends" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="i/[code]" options={{ animation: 'none' }} />
-      {/* Talent application status (T-11) and one tape request (T-14). */}
+      {/* Talent application status (T-11). */}
       <Stack.Screen name="my-applications/[id]" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="tape-requests/[id]" options={{ animation: forwardAnimation }} />
+      {/* Retired self-tape links: redirects to Applications, no screen of their own. */}
+      <Stack.Screen name="tapes/index" options={{ animation: 'none' }} />
+      <Stack.Screen name="tapes/[...rest]" options={{ animation: 'none' }} />
+      <Stack.Screen name="tape-requests/index" options={{ animation: 'none' }} />
+      <Stack.Screen name="tape-requests/[...rest]" options={{ animation: 'none' }} />
       {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
       <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
       <Stack.Screen

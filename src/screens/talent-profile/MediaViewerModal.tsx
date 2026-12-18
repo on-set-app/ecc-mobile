@@ -29,7 +29,7 @@ import type { MediaAssetView } from '@/src/shared/dto/media';
 // -----------------------------------------------------------------------------
 // Horizontal paging FlatList: photos contain-fit; videos are ReelVideo pages
 // (full-bleed, custom reel controls, no native controls), the same player
-// the vertical ReelViewer uses for self-tapes and the showreel. ReelVideo
+// the vertical ReelViewer uses for the showreel. ReelVideo
 // only creates an expo-video player for the ACTIVE page (inactive pages show
 // the poster), so swiping through a 15-item gallery never holds more than
 // one Android codec, and swiping away from a video stops it.

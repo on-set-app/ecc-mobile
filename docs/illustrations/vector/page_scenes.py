@@ -480,27 +480,6 @@ PAGE_SCENES = {
     <circle cx="70" cy="186" r="5" fill="{ink}"/>
   </g>''',
     },
-    'self-tape': {
-        'name': 'Your self-tape set-up',
-        'layers': ['ground', 'tripod', 'phone', 'frame-marks', 'sides'],
-        'body': GROUND + '''
-  <g id="tripod" fill="none" stroke="{ink}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M118 168 V190 M118 186 L88 216 M118 186 L148 216 M118 186 V216"/>
-  </g>
-  <rect x="104" y="156" width="28" height="16" rx="4" fill="{ink}"/>
-  <g id="phone" stroke-linejoin="round">
-    <rect x="80" y="84" width="12" height="32" rx="4" fill="{muted}" stroke="{ink}" stroke-width="3"/>
-    <rect x="144" y="84" width="12" height="32" rx="4" fill="{muted}" stroke="{ink}" stroke-width="3"/>
-    <rect x="86" y="36" width="64" height="122" rx="12" fill="{ink}"/>
-    <rect x="93" y="46" width="50" height="102" rx="6" fill="{paper}"/>
-    <path id="frame-marks" d="M101 64 V56 H109 M135 64 V56 H127 M101 130 V138 H109 M135 130 V138 H127" fill="none" stroke="{ink}" stroke-width="3.5" stroke-linecap="round"/>
-    <circle cx="118" cy="97" r="7" fill="{amber}"/>
-  </g>
-  <g id="sides" transform="rotate(-10 186 196)" stroke-linejoin="round">
-    <rect x="156" y="176" width="58" height="40" rx="4" fill="{paper}" stroke="{ink}" stroke-width="3.5"/>
-    <path d="M166 190 H200 M166 202 H190" fill="none" stroke="{detail}" stroke-width="3.5" stroke-linecap="round"/>
-  </g>''',
-    },
     'location-flag': {
         'name': 'Marking the location',
         'layers': ['ground', 'map', 'route', 'flag'],

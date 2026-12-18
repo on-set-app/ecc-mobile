@@ -2,8 +2,8 @@
 // collectPages — follow a cursor-paginated read for a bounded number of pages.
 // -----------------------------------------------------------------------------
 // Summary screens (Today, the producer home, the talent project page) need a
-// whole small list, not an infinite scroll: the nearest tape deadline, every
-// open offer, every role on a project. They read page after page up to a cap
+// whole small list, not an infinite scroll: every open offer, every role on
+// a project. They read page after page up to a cap
 // so a long account cannot turn one screen into dozens of requests, and say
 // whether the list was read to its end, so the screen can avoid claiming a
 // total it did not see.

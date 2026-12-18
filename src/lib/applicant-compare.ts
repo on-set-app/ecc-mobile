@@ -3,7 +3,6 @@
 import type { ApplicationView } from '../shared/dto/application';
 import type { RoleView } from '../shared/dto/project';
 import type { TalentPublicView } from '../shared/dto/talent';
-import type { TapeRequestView } from '../shared/dto/tape-request';
 import type { ApplicationStatus } from '../shared/enums';
 
 import { applicantRoleHint, type AgeFit } from './applicant-role-context';
@@ -26,7 +25,6 @@ const IDS_SEPARATOR = ',';
 const SHORTLISTABLE: readonly ApplicationStatus[] = ['SUBMITTED'];
 /** Mirrors the backend's LEAVABLE: what a reject may still move. */
 const REJECTABLE: readonly ApplicationStatus[] = ['SUBMITTED', 'SHORTLISTED'];
-const TAPE_REQUESTED = 'REQUESTED';
 
 /** Whether a selection can open Compare: 2–4 people, all for the same role. */
 export function canCompare(selected: readonly Pick<ApplicationView, 'roleId'>[]): boolean {
@@ -53,22 +51,6 @@ export function parseCompareIds(raw: string | readonly string[] | undefined): st
 /** Whether an application can still be rejected (bulk or single). */
 export function isRejectable(status: ApplicationStatus): boolean {
   return REJECTABLE.includes(status);
-}
-
-export type CompareTape = 'received' | 'requested' | 'none';
-
-/**
- * One tape state per applicant. A submitted tape wins over an open request
- * (the producer has something to watch); null requests (the call failed)
- * fall back to the denormalised flag alone.
- */
-export function compareTapeState(
-  hasTape: boolean,
-  requests: readonly Pick<TapeRequestView, 'status'>[] | null,
-): CompareTape {
-  if (hasTape) return 'received';
-  if (requests?.some((r) => r.status === TAPE_REQUESTED)) return 'requested';
-  return 'none';
 }
 
 export interface HitCount {
@@ -133,7 +115,6 @@ export interface CompareColumn {
   readonly languages: readonly string[];
   /** Must-have skills, from the score the server froze at apply time. */
   readonly requiredSkills: HitCount | null;
-  readonly tape: CompareTape;
   readonly canShortlist: boolean;
   readonly canReject: boolean;
 }
@@ -145,7 +126,6 @@ export interface CompareSource {
     TalentPublicView,
     'heightCm' | 'weightKg' | 'dialects' | 'languages' | 'governorate'
   > | null;
-  readonly tapeRequests: readonly Pick<TapeRequestView, 'status'>[] | null;
 }
 
 export function compareColumn(
@@ -153,7 +133,7 @@ export function compareColumn(
   role: Pick<RoleView, 'title' | 'gender' | 'ageMin' | 'ageMax' | 'dialects' | RoleLookFields>,
   castingOpen: boolean,
 ): CompareColumn | null {
-  const { app, profile, tapeRequests } = source;
+  const { app, profile } = source;
   const talent = app.talent;
   if (!talent) return null;
   const heightCm = profile?.heightCm ?? null;
@@ -184,7 +164,6 @@ export function compareColumn(
       app.skillMatch && app.skillMatch.requiredTotal > 0
         ? { hits: app.skillMatch.requiredHits, total: app.skillMatch.requiredTotal }
         : null,
-    tape: compareTapeState(app.hasTape, tapeRequests),
     canShortlist: castingOpen && SHORTLISTABLE.includes(app.status),
     canReject: isRejectable(app.status),
   };

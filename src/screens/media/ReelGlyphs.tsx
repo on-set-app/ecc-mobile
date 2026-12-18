@@ -8,7 +8,7 @@ import { color } from '@/src/design/tokens';
 // Glyphs drawn over media (always white on a dark scrim, in every theme).
 // -----------------------------------------------------------------------------
 // Playback marks (play, pause, replay) are not mirrored in Arabic: they
-// describe the tape's direction, not the reading direction. The speaker is
+// describe the playback direction, not the reading direction. The speaker is
 // mirrored, as SF Symbols does, so it faces into the reading direction.
 // =============================================================================
 

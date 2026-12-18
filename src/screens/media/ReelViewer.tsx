@@ -24,7 +24,7 @@ import { useReelGestures } from './useReelGestures';
 // ReelViewer — full-screen, reels-style video viewer.
 // -----------------------------------------------------------------------------
 // Opens over the current screen on black with a light status bar. Each item
-// fills the screen (contain-fit, so a portrait self-tape fills a phone) and
+// fills the screen (contain-fit, so a portrait video fills a phone) and
 // autoplays; with more than one item, a vertical swipe pages between them
 // (the next page autoplays, the one left behind is unmounted and stops).
 // Swipe down on the first item, the close button at the top leading edge,

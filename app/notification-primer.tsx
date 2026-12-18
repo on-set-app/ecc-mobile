@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Button, HeaderTextButton, Text, useToast } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
@@ -37,7 +37,7 @@ import { useSession } from '@/src/store/session';
 
 const GLYPH_TILE = 40;
 
-type Glyph = 'star' | 'video' | 'message' | 'person' | 'doc';
+type Glyph = 'star' | 'message' | 'person' | 'doc';
 
 export default function NotificationPrimerScreen() {
   const { t, i18n } = useTranslation();
@@ -52,12 +52,10 @@ export default function NotificationPrimerScreen() {
   const lines: { glyph: Glyph; text: string }[] = producer
     ? [
         { glyph: 'person', text: t('notifPrimer.producer.applicants') },
-        { glyph: 'video', text: t('notifPrimer.producer.tapes') },
         { glyph: 'doc', text: t('notifPrimer.producer.offers') },
       ]
     : [
         { glyph: 'star', text: t('notifPrimer.talent.shortlist') },
-        { glyph: 'video', text: t('notifPrimer.talent.tape') },
         { glyph: 'message', text: t('notifPrimer.talent.messages') },
       ];
 
@@ -163,12 +161,6 @@ function LineGlyph({ kind, color }: { kind: Glyph; color: string }) {
   const stroke = { stroke: color, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
   const shapes: Record<Glyph, ReactNode> = {
     star: <Path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" {...stroke} />,
-    video: (
-      <>
-        <Rect x={3} y={6.5} width={12.5} height={11} rx={2} {...stroke} />
-        <Path d="M15.5 10.5l5-3v9l-5-3" {...stroke} />
-      </>
-    ),
     message: <Path d="M4 5.5h16v10H9l-5 4v-14z" {...stroke} />,
     person: (
       <>

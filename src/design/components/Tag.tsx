@@ -9,7 +9,7 @@ import { Text } from './Text';
 // -----------------------------------------------------------------------------
 // ON-SET 2: 24 high, radius 8, caption 12 medium, soft fill + ink pairs.
 // Status uses three tones only (DESIGN.md noise budget): neutral (Sent, Seen,
-// Not this time, Closed), accent (Shortlisted, Tape requested, Offer) and
+// Not this time, Closed), accent (Shortlisted, Offer) and
 // success (Booked, Verified). Warning and danger exist for the rare
 // non-status case (an expired document, a failed upload). No icons inside
 // tags: the word carries the state, so `icon` is accepted and ignored.

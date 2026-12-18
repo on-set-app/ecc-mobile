@@ -35,10 +35,6 @@ export function useStepLabel(): (key: TimelineStepKey) => string {
         return t('applications.status.REJECTED');
       case TIMELINE_STEPS.WITHDRAWN:
         return t('applications.status.WITHDRAWN');
-      case TIMELINE_STEPS.TAPE_REQUESTED:
-        return t('myApplication.steps.tapeRequested');
-      case TIMELINE_STEPS.TAPE_SENT:
-        return t('myApplication.steps.tapeSent');
       case TIMELINE_STEPS.OFFER:
         return t('myApplication.steps.offer');
     }

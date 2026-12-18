@@ -61,7 +61,6 @@ export const CreateClientLinkInput = z.object({
   /** In the order the client sees them. */
   applicationIds: z.array(z.string().min(1)).min(1).max(CLIENT_LINK_MAX_ENTRIES),
   includePhotos: z.boolean(),
-  includeTapes: z.boolean(),
   includeNotes: z.boolean(),
   requirePin: z.boolean(),
   expiresInDays: ExpiryDays,
@@ -85,7 +84,6 @@ export const ClientLinkView = z.object({
   status: z.enum(ClientLinkStatusValues),
   expiresAt: z.string().datetime(),
   includePhotos: z.boolean(),
-  includeTapes: z.boolean(),
   includeNotes: z.boolean(),
   /** The 4-digit PIN, shown to its owner so they can pass it on. */
   pin: z.string().nullish(),

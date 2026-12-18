@@ -9,10 +9,9 @@
  * Slots on the trust ladder: phone, profile completeness, guardian consent,
  * government ID.
  *
- * Deliberately equal to TAPE_SLATE_LADDER_MAX. The slate card printed above
- * a self-tape and the badge on a profile must never disagree about how many
- * slots exist — a talent reading "3/4" in one place and "3/5" in another has
- * no way to tell which surface is lying.
+ * Every trust surface must agree about how many slots exist — a talent
+ * reading "3/4" in one place and "3/5" in another has no way to tell which
+ * surface is lying.
  */
 export const TRUST_LADDER_MAX = 4;
 
@@ -39,8 +38,7 @@ export const VERIFICATION_DOC_KEY_PREFIX = 'private/identity';
 export const VERIFICATION_DOC_MAX_BYTES = 8 * 1024 * 1024;
 
 /**
- * Lifetime of a reviewer's signed read URL. Same 15 minutes as tape
- * streaming: long enough to look at the document, short enough that a URL
+ * Lifetime of a reviewer's signed read URL. 15 minutes: long enough to look at the document, short enough that a URL
  * pasted into a ticket is dead by the time anyone else opens it.
  */
 export const VERIFICATION_DOC_TTL_SECONDS = 900;

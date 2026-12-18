@@ -1,6 +1,6 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import type { TFunction } from 'i18next';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -38,13 +38,6 @@ import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOf
 import { conflictDisplay } from '@/src/lib/conflict';
 import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
 import { VerifiedMark } from '@/src/screens/search/RoleCard';
-import {
-  APPLICATIONS_SEGMENT_PARAM,
-  APPLICATIONS_SEGMENTS,
-  isApplicationsSegment,
-  type ApplicationsSegment,
-} from '@/src/screens/tape/applications-segments';
-import { TapesView } from '@/src/screens/tape/TapesView';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
 import {
@@ -56,18 +49,23 @@ import {
 // =============================================================================
 // Talent Applications tab (ON-SET 2 pilot T-10 / T-13).
 // -----------------------------------------------------------------------------
-// Tab root: large title, then one segmented control with three views of the
+// Tab root: large title, then one segmented control with two views of the
 // talent's casting pipeline:
 //   Applied     — everything applied to, grouped "In progress" / "Closed",
 //                 one inset list row each: role, project · when, status
 //                 trailing (status-tones). Cursor-paginated.
 //   Invitations — invite-to-apply cards (View role / Decline).
-//   Tapes       — the self-tape home (TapesView). Tapes used to be its own
-//                 tab; /(tabs)/tapes now redirects here with ?segment=tapes.
 //
 // Tap an application → its status screen (T-11, app/my-applications/[id]),
-// which links on to the role, the tape request, the offer or the booking.
+// which links on to the role, the offer or the booking.
 // =============================================================================
+
+const APPLICATIONS_SEGMENTS = {
+  APPLIED: 'applications',
+  INVITATIONS: 'invitations',
+} as const satisfies Record<string, string>;
+
+type ApplicationsSegment = (typeof APPLICATIONS_SEGMENTS)[keyof typeof APPLICATIONS_SEGMENTS];
 
 // Cursor pagination — first page seeds the list, onEndReached appends.
 const PAGE_SIZE = 20;
@@ -116,35 +114,18 @@ export default function MyApplicationsScreen() {
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
-  const params = useLocalSearchParams<{ [APPLICATIONS_SEGMENT_PARAM]?: string }>();
-  const segmentParam = isApplicationsSegment(params.segment) ? params.segment : null;
 
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   // Pending invites — independent slice so an invitation API hiccup never
   // blocks the applications list (and vice versa).
   const [invites, setInvites] = useState<InvitationView[]>([]);
-  const [section, setSection] = useState<ApplicationsSegment>(
-    segmentParam ?? APPLICATIONS_SEGMENTS.APPLIED,
-  );
-  // A deep link (/(tabs)/tapes → ?segment=tapes) selects a segment; adjusted
-  // during render so the first frame already shows it.
-  const [seenSegmentParam, setSeenSegmentParam] = useState(segmentParam);
-  if (segmentParam !== seenSegmentParam) {
-    setSeenSegmentParam(segmentParam);
-    if (segmentParam) setSection(segmentParam);
-  }
+  const [section, setSection] = useState<ApplicationsSegment>(APPLICATIONS_SEGMENTS.APPLIED);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
   // Synchronous in-flight guard for pagination — useState read in
   // onEndReached is subject to stale closures, so the lock lives in a ref.
   const loadingMoreRef = useRef(false);
-
-  // Consume the param once applied, so the next link to the same segment
-  // still registers as a change after the talent switched segments by hand.
-  useEffect(() => {
-    if (segmentParam) router.setParams({ [APPLICATIONS_SEGMENT_PARAM]: undefined });
-  }, [router, segmentParam]);
 
   const refreshInvites = useCallback(async () => {
     try {
@@ -303,7 +284,6 @@ export default function MyApplicationsScreen() {
           ? `${t('applications.segmentInvitations')} (${invites.length})`
           : t('applications.segmentInvitations'),
     },
-    { value: APPLICATIONS_SEGMENTS.TAPES, label: t('applications.segmentTapes') },
   ];
 
   const header = (
@@ -321,14 +301,6 @@ export default function MyApplicationsScreen() {
       <NotificationsOffTip placement={TipPlacements.ApplicationSent} />
     </View>
   );
-
-  if (section === APPLICATIONS_SEGMENTS.TAPES) {
-    return (
-      <ScreenShell underTabBar>
-        <TapesView header={header} />
-      </ScreenShell>
-    );
-  }
 
   const sections: RowSection[] =
     section === APPLICATIONS_SEGMENTS.INVITATIONS

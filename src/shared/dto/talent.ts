@@ -435,8 +435,8 @@ export const TalentPublicView = z.object({
   primaryPhotoUrl: z.string().url().nullable(),
   verified: z.boolean(),
   // ON-SET Phase 6 — government-ID verification, and the filled trust slots
-  // out of TRUST_LADDER_MAX. Computed server-side so this badge and a
-  // self-tape slate can never disagree about the same talent.
+  // out of TRUST_LADDER_MAX. Computed server-side so every trust surface
+  // agrees about the same talent.
   idVerifiedAt: z.string().nullable(),
   verifiedCount: z.number().int().min(0).max(TRUST_LADDER_MAX),
   completeness: z.number().int().min(0).max(100),

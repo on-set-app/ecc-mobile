@@ -30,7 +30,6 @@ export const TALENT_QUICK_REPLY_KEYS = [
   'interested',
   'askSchedule',
   'askLocation',
-  'sendingTape',
 ] as const;
 
 export const PRODUCER_QUICK_REPLY_KEYS = [
@@ -64,11 +63,9 @@ export function quickReplyKeys(ctx: QuickReplyContext): readonly QuickReplyKey[]
 
 /**
  * There is deliberately no `viewProfile`: the thread payload carries no
- * talent id, so it would have to navigate to the applicant screen — exactly
- * where `requestTape` already goes. Two chips with one destination is a
- * promise the second one cannot keep.
+ * talent id; the header already opens the applicant screen.
  */
-export type QuickActionKey = 'requestTape' | 'sendOffer';
+export type QuickActionKey = 'sendOffer';
 
 export interface QuickActionContext {
   readonly viewerRole: ChatViewerRole;
@@ -79,10 +76,6 @@ export interface QuickActionContext {
    * or cancelled). The chip is the thread's only offer entry point.
    */
   readonly canSendOffer: boolean;
-  /** True when a tape request is already outstanding. */
-  readonly hasOpenTapeRequest: boolean;
-  /** True when the project is CLOSED: casting is over, so no new tape asks. */
-  readonly castingClosed?: boolean;
 }
 
 /**
@@ -95,8 +88,6 @@ export function quickActionKeys(ctx: QuickActionContext): readonly QuickActionKe
   if (ctx.conversationStatus === 'ARCHIVED') return [];
 
   const keys: QuickActionKey[] = [];
-  // Asking for a tape while one is outstanding is nagging, not a shortcut.
-  if (!ctx.hasOpenTapeRequest && !ctx.castingClosed) keys.push('requestTape');
   // One live offer at a time — the second would race the first.
   if (ctx.canSendOffer) keys.push('sendOffer');
   return keys;
@@ -147,29 +138,4 @@ export function quickReplyStripState({
  */
 export function caretAtEnd(text: string): { start: number; end: number } {
   return { start: text.length, end: text.length };
-}
-
-// -----------------------------------------------------------------------------
-// Is a tape request outstanding?
-// -----------------------------------------------------------------------------
-
-/** System-event prefix every tape-request narration carries. */
-export const TAPE_REQUEST_EVENT_PREFIX = 'tape_request.';
-/** The narration of the ask itself; submitted / declined / cancelled close it. */
-export const TAPE_REQUEST_CREATED_EVENT = 'tape_request.created';
-
-/**
- * True when the NEWEST tape-request narration in the thread is the ask
- * itself. `newestFirst` is the thread's messages in display order (newest
- * first, as the inverted chat list holds them). Reading the oldest event
- * instead would keep "Ask for a self-tape" hidden for good once a thread
- * had ever had one request.
- */
-export function hasOpenTapeRequest(
-  newestFirst: readonly { readonly systemEventType?: string | null }[],
-): boolean {
-  const latest = newestFirst.find((m) =>
-    m.systemEventType?.startsWith(TAPE_REQUEST_EVENT_PREFIX),
-  );
-  return latest?.systemEventType === TAPE_REQUEST_CREATED_EVENT;
 }

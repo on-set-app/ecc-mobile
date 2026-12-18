@@ -32,7 +32,6 @@ import { isolate } from '@/src/lib/bidi';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { getProject } from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
-import { listApplicationTapeRequests } from '@/src/lib/tape-client';
 import { CompareTable } from '@/src/screens/compare/CompareTable';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
@@ -43,10 +42,10 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // Opened from the applicant list's Select mode with 2–4 people of one role:
 //   /projects/:id/compare?roleId=…&ids=a,b,c
 // Side by side against the role's brief (age range, height, place, dialects,
-// languages, must-have skills, tape), with the same Shortlist / Not this time
+// languages, must-have skills), with the same Shortlist / Not this time
 // the applicant screen offers, per column. No new backend: the producer's
-// application read, the talent's public comp card (height, dialects,
-// languages) and the tape requests, all calls the applicant screen makes.
+// application read and the talent's public comp card (height, dialects,
+// languages), calls the applicant screen makes.
 // =============================================================================
 
 type Load =
@@ -63,19 +62,16 @@ async function loadSource(applicationId: string): Promise<CompareSource | null> 
     // the other columns down with it.
     return null;
   }
-  // Both are enhancements: without them the column shows "—".
-  const [profile, tapeRequests] = await Promise.all([
-    getTalentPublicProfile(app.talentId).catch((err: unknown) => {
-      // Dev only: TALENT_PROFILE_UNAVAILABLE or NOT_FOUND (profile-load-error).
-      if (__DEV__) {
-        const { status, code } = (err ?? {}) as { status?: number; code?: string };
-        console.warn('[compare] public profile read failed:', status, code);
-      }
-      return null;
-    }),
-    listApplicationTapeRequests(applicationId).catch(() => null),
-  ]);
-  return { app, profile, tapeRequests };
+  // An enhancement: without it the column shows "—".
+  const profile = await getTalentPublicProfile(app.talentId).catch((err: unknown) => {
+    // Dev only: TALENT_PROFILE_UNAVAILABLE or NOT_FOUND (profile-load-error).
+    if (__DEV__) {
+      const { status, code } = (err ?? {}) as { status?: number; code?: string };
+      console.warn('[compare] public profile read failed:', status, code);
+    }
+    return null;
+  });
+  return { app, profile };
 }
 
 function ApplicantCompareScreen() {

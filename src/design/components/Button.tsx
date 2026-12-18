@@ -21,7 +21,7 @@ import { Text } from './Text';
 //   primary     — Slate Amber fill + ink label. One per screen (DESIGN.md).
 //   secondary   — chip fill + ink label, no border.
 //   tinted      — accentSoft fill + accentText label: a highlighted secondary
-//                 action ("Request self-tape") that does not compete with the
+//                 action ("View role") that does not compete with the
 //                 primary. `accentOutline` is its v1 name.
 //   ghost       — text button: ink label, no fill, never underlined.
 //   destructive — danger fill + dangerContrast label.

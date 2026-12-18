@@ -27,7 +27,7 @@ import { ReelTimeline } from './ReelTimeline';
 // =============================================================================
 // ReelVideo — one full-bleed video page with reel controls.
 // -----------------------------------------------------------------------------
-// Shared by the vertical ReelViewer (self-tapes, showreel) and the video
+// Shared by the vertical ReelViewer (showreel) and the video
 // pages of the horizontal MediaViewerModal (gallery, application media).
 //
 // Only the ACTIVE page creates an expo-video player; every other page is a
@@ -40,14 +40,14 @@ import { ReelTimeline } from './ReelTimeline';
 //   - bottom: caption at the start, mute at the end, then the scrubbable
 //     timeline with elapsed / total time.
 //   - at the end: a Replay button. No loop (see reel-player.ts for why).
-// Video is contain-fit, so a portrait self-tape fills a phone and a
+// Video is contain-fit, so a portrait video fills a phone and a
 // landscape one letterboxes. Media is never mirrored in Arabic.
 // =============================================================================
 
 export interface ReelCaption {
-  /** The person on the tape, e.g. the talent's name. */
+  /** The person in the video, e.g. the talent's name. */
   readonly title?: string;
-  /** What this video is, e.g. "Self-tape 1 of 2 · Submitted 24 Nov". */
+  /** What this video is, e.g. "Showreel". */
   readonly subtitle?: string;
 }
 
@@ -184,7 +184,7 @@ function ActiveReel({
     setReelMuted(player, muted);
   }, [player, muted]);
 
-  // Leaving the app pauses the tape (expo-video does too; pausing here makes
+  // Leaving the app pauses the video (expo-video does too; pausing here makes
   // sure the play mark never sits over a video that kept playing).
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {

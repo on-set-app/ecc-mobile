@@ -5,9 +5,8 @@ import {
   UpdateRoleInput,
   isNotInThePast,
 } from './project';
-import { CreateTapeRequestInput } from './tape-request';
 import { CreateTalentProfileInput, UpdateTalentProfileInput, isAdultDob } from './talent';
-import { CreateUploadUrlResponse } from './media';
+import { CreateUploadUrlInput, CreateUploadUrlResponse } from './media';
 
 // These mirror the backend's own spec files. They exist because the mobile
 // copy is a hand-ported zod 4 translation of a zod 3 source: the shapes can
@@ -114,19 +113,6 @@ describe('project schedule dates', () => {
   });
 });
 
-describe('tape request dueAt', () => {
-  const base = { instructions: 'Two takes, head and shoulders.' };
-
-  it('refuses a request that is overdue on arrival', () => {
-    expect(CreateTapeRequestInput.safeParse({ ...base, dueAt: iso(-DAY) }).success).toBe(false);
-  });
-
-  it('accepts a future one, and no date at all', () => {
-    expect(CreateTapeRequestInput.safeParse({ ...base, dueAt: iso(DAY) }).success).toBe(true);
-    expect(CreateTapeRequestInput.safeParse(base).success).toBe(true);
-  });
-});
-
 describe('talent date of birth', () => {
   const YEAR = 365.25 * DAY;
   const talentBase = {
@@ -158,11 +144,20 @@ describe('talent date of birth', () => {
   });
 });
 
+describe('CreateUploadUrlInput', () => {
+  // Self-tapes were removed (2026-12-18): the app no longer uploads tapes.
+  it('has no TAPE purpose any more', () => {
+    const video = { kind: 'VIDEO', contentType: 'video/mp4', sizeBytes: 1024 } as const;
+    expect(CreateUploadUrlInput.safeParse({ ...video, purpose: 'TAPE' }).success).toBe(false);
+    expect(CreateUploadUrlInput.safeParse(video).success).toBe(true);
+  });
+});
+
 describe('CreateUploadUrlResponse', () => {
-  it('accepts a presign with no public URL — TAPE uploads have none', () => {
+  it('accepts a presign with no public URL — private uploads have none', () => {
     expect(
       CreateUploadUrlResponse.safeParse({
-        key: 'talent/t1/tape/abc.mp4',
+        key: 'talent/t1/private/abc.mp4',
         uploadUrl: 'https://example.com/put',
         expiresAt: new Date().toISOString(),
         headers: {},

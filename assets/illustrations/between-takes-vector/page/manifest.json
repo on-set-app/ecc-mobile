@@ -807,36 +807,6 @@
       "sha256": "7552db7175559e3559962680c71f7f69fa1199f377c27114eefb2b7f50343222"
     },
     {
-      "id": "self-tape",
-      "theme": "light",
-      "name": "Your self-tape set-up",
-      "file": "assets/illustrations/between-takes-vector/page/self-tape-light.svg",
-      "bytes": 1452,
-      "layers": [
-        "ground",
-        "tripod",
-        "phone",
-        "frame-marks",
-        "sides"
-      ],
-      "sha256": "6fab26b4cca9fa565151e16aab79385f78d390360da184472f3ac20a49e67be4"
-    },
-    {
-      "id": "self-tape",
-      "theme": "dark",
-      "name": "Your self-tape set-up",
-      "file": "assets/illustrations/between-takes-vector/page/self-tape-dark.svg",
-      "bytes": 1452,
-      "layers": [
-        "ground",
-        "tripod",
-        "phone",
-        "frame-marks",
-        "sides"
-      ],
-      "sha256": "df7e9b08f10b45c3df054fd33404838838936d99bb4976d3d59f14f370048f73"
-    },
-    {
       "id": "location-flag",
       "theme": "light",
       "name": "Marking the location",
