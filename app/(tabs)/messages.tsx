@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -24,7 +24,7 @@ import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { subscribeBookingDataChanged } from '@/src/lib/booking-data-events';
+import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { listThreads } from '@/src/lib/messaging-client';
 import type { ThreadView } from '@/src/shared/dto/messaging';
 import {
@@ -179,7 +179,7 @@ export default function MessagesTab() {
   );
   // A block elsewhere cancels bookings and closes chats: re-read now, not
   // only on the next focus (booking-data-events.ts).
-  useEffect(() => subscribeBookingDataChanged(() => void refresh()), [refresh]);
+  useBookingDataChanged(() => void refresh());
 
   const onRefresh = async () => {
     setRefreshing(true);

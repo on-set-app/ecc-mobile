@@ -30,7 +30,7 @@ import { radius, size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
-import { subscribeBookingDataChanged } from '@/src/lib/booking-data-events';
+import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
 import { formatDayYear } from '@/src/lib/date-format';
 import { TipPlacements } from '@/src/lib/notification-tip';
@@ -186,7 +186,7 @@ export default function MyApplicationsScreen() {
   );
   // A block elsewhere cancels bookings and closes chats: re-read now, not
   // only on the next focus (booking-data-events.ts).
-  useEffect(() => subscribeBookingDataChanged(() => void refresh()), [refresh]);
+  useBookingDataChanged(() => void refresh());
 
   const onRefresh = async () => {
     setRefreshing(true);

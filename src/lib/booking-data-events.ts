@@ -10,6 +10,8 @@
 // cancelled booking or the open chat until they are next focused.
 // =============================================================================
 
+import { useEffect, useRef } from 'react';
+
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
@@ -31,4 +33,17 @@ export function notifyBookingDataChanged(): void {
       // A screen's refresh failing is that screen's concern.
     }
   }
+}
+
+/**
+ * Calls `callback` whenever bookings, threads or the hub may have changed
+ * elsewhere. Subscribes once per mount; the latest callback is always the
+ * one called, so a screen can pass an inline function.
+ */
+export function useBookingDataChanged(callback: () => void): void {
+  const latest = useRef(callback);
+  useEffect(() => {
+    latest.current = callback;
+  }, [callback]);
+  useEffect(() => subscribeBookingDataChanged(() => latest.current()), []);
 }
