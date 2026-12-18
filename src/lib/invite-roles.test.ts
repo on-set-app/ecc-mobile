@@ -1,50 +1,128 @@
-import type { ProjectStats, ProjectView } from '../shared/dto/project';
+import type { InviteRoleItem } from '../shared/dto/invitation';
 
-import { inviteRoleOptions } from './invite-roles';
+import {
+  groupInviteRolesByProject,
+  INVITATION_REFUSAL_FALLBACK_KEY,
+  invitationRefusalKey,
+  invitedWhen,
+  isInviteAllTaken,
+  isInviteRoleSelectable,
+} from './invite-roles';
 
-const role = (id: string, over: Record<string, unknown> = {}) => ({
-  id,
-  title: `Role ${id}`,
-  headcount: 1,
-  gender: 'MALE',
-  closedAt: null,
+const item = (roleId: string, projectId: string, over: Partial<InviteRoleItem> = {}): InviteRoleItem => ({
+  roleId,
+  roleTitle: `Role ${roleId}`,
+  projectId,
+  projectTitle: `Project ${projectId}`,
+  category: 'ACTOR',
+  relation: 'NONE',
+  applicationId: null,
+  invitedAt: null,
   ...over,
 });
 
-const projects = [
-  { title: 'Film', roles: [role('a'), role('b'), role('c', { gender: 'FEMALE' })] },
-] as unknown as ProjectView[];
+describe('groupInviteRolesByProject', () => {
+  it('groups under each project in server order', () => {
+    const groups = groupInviteRolesByProject([item('a', 'p2'), item('b', 'p1'), item('c', 'p2')]);
+    expect(groups.map((g) => g.projectId)).toEqual(['p2', 'p1']);
+    expect(groups[0].roles.map((r) => r.roleId)).toEqual(['a', 'c']);
+    expect(groups[1].roles.map((r) => r.roleId)).toEqual(['b']);
+    expect(groups[0].projectTitle).toBe('Project p2');
+  });
 
-const stats = [
-  { roles: [{ roleId: 'a', booked: 1 }, { roleId: 'b', booked: 0 }] },
-] as unknown as ProjectStats[];
-
-describe('inviteRoleOptions', () => {
-  it('leaves out full roles and closed roles', () => {
-    const closed = [
-      { title: 'Film', roles: [role('x', { closedAt: '2026-10-01T00:00:00.000Z' })] },
-    ] as unknown as ProjectView[];
-    expect(inviteRoleOptions(projects, stats, null, new Set()).map((o) => o.roleId)).toEqual([
-      'b',
-      'c',
+  it('keeps two projects with the same title apart', () => {
+    const groups = groupInviteRolesByProject([
+      item('a', 'p1', { projectTitle: 'Film' }),
+      item('b', 'p2', { projectTitle: 'Film' }),
     ]);
-    expect(inviteRoleOptions(closed, null, null, new Set())).toEqual([]);
+    expect(groups).toHaveLength(2);
   });
 
-  it('marks roles the talent is already invited to', () => {
-    const options = inviteRoleOptions(projects, stats, null, new Set(['b']));
-    expect(options.find((o) => o.roleId === 'b')?.invited).toBe(true);
-    expect(options.find((o) => o.roleId === 'c')?.invited).toBe(false);
+  it('is empty for no roles', () => {
+    expect(groupInviteRolesByProject([])).toEqual([]);
   });
+});
 
-  it('marks a gender mismatch only when the talent gender is known', () => {
+describe('isInviteRoleSelectable', () => {
+  it('only lets NONE rows be picked', () => {
+    expect(isInviteRoleSelectable({ relation: 'NONE' })).toBe(true);
+    expect(isInviteRoleSelectable({ relation: 'APPLIED' })).toBe(false);
+    expect(isInviteRoleSelectable({ relation: 'INVITED' })).toBe(false);
+  });
+});
+
+describe('isInviteAllTaken', () => {
+  it('is false while any role is still open to this talent', () => {
     expect(
-      inviteRoleOptions(projects, stats, 'MALE', new Set()).find((o) => o.roleId === 'c')
-        ?.genderMismatch,
-    ).toBe(true);
-    expect(
-      inviteRoleOptions(projects, stats, null, new Set()).find((o) => o.roleId === 'c')
-        ?.genderMismatch,
+      isInviteAllTaken({ canInvite: true, items: [item('a', 'p', { relation: 'APPLIED' }), item('b', 'p')] }),
     ).toBe(false);
+  });
+
+  it('is true when every role is applied to or invited to', () => {
+    expect(
+      isInviteAllTaken({
+        canInvite: true,
+        items: [item('a', 'p', { relation: 'APPLIED' }), item('b', 'p', { relation: 'INVITED' })],
+      }),
+    ).toBe(true);
+  });
+
+  it('is true when the server says the talent cannot be invited', () => {
+    expect(isInviteAllTaken({ canInvite: false, items: [item('a', 'p')] })).toBe(true);
+    expect(isInviteAllTaken({ canInvite: false, items: [] })).toBe(true);
+  });
+
+  it('is false for a producer with no open roles (the sheet explains)', () => {
+    expect(isInviteAllTaken({ canInvite: true, items: [] })).toBe(false);
+  });
+});
+
+describe('invitedWhen', () => {
+  const now = new Date(2026, 11, 18, 12); // Fri 18 Dec 2026, local time
+
+  it('shows the short weekday within the week', () => {
+    expect(invitedWhen(new Date(2026, 11, 14, 9).toISOString(), 'en', now)).toBe('Mon');
+    expect(invitedWhen(new Date(2026, 11, 18, 9).toISOString(), 'en', now)).toBe('Fri');
+  });
+
+  it('shows the date once it is a week or more old', () => {
+    expect(invitedWhen(new Date(2026, 11, 11, 9).toISOString(), 'en', now)).toBe('11 Dec');
+    expect(invitedWhen(new Date(2025, 11, 1, 9).toISOString(), 'en', now)).toBe('1 Dec 2025');
+  });
+
+  it('writes Arabic with Latin digits', () => {
+    const text = invitedWhen(new Date(2026, 11, 1, 9).toISOString(), 'ar', now);
+    expect(text).toMatch(/1/);
+    expect(text).not.toMatch(/[٠-٩]/);
+  });
+});
+
+describe('invitationRefusalKey', () => {
+  const refused = (reason?: unknown) => ({
+    status: 403,
+    code: 'INVITATION_NOT_ALLOWED',
+    params: reason === undefined ? undefined : { reason },
+  });
+
+  it('maps each reason to its copy', () => {
+    expect(invitationRefusalKey(refused('ALREADY_APPLIED'))).toBe('invitations.refused.alreadyApplied');
+    expect(invitationRefusalKey(refused('ALREADY_INVITED'))).toBe('invitations.alreadyInvited');
+    expect(invitationRefusalKey(refused('ROLE_NOT_OPEN'))).toBe('invitations.refused.roleNotOpen');
+  });
+
+  it('reads the old 409 INVITATION_EXISTS as already invited', () => {
+    expect(invitationRefusalKey({ status: 409, code: 'INVITATION_EXISTS' })).toBe('invitations.alreadyInvited');
+  });
+
+  it('falls back for a refusal with no known reason', () => {
+    expect(invitationRefusalKey(refused())).toBe(INVITATION_REFUSAL_FALLBACK_KEY);
+    expect(invitationRefusalKey(refused('SOMETHING_NEW'))).toBe(INVITATION_REFUSAL_FALLBACK_KEY);
+    expect(invitationRefusalKey(refused('toString'))).toBe(INVITATION_REFUSAL_FALLBACK_KEY);
+  });
+
+  it('is null for failures that are not refusals', () => {
+    expect(invitationRefusalKey({ status: 500, code: undefined })).toBeNull();
+    expect(invitationRefusalKey({ status: 0, code: undefined })).toBeNull();
+    expect(invitationRefusalKey({ status: 403, code: 'FORBIDDEN' })).toBeNull();
   });
 });

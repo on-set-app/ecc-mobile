@@ -2327,8 +2327,6 @@
     "notePlaceholder": "Why they fit — the talent sees this with the invite.",
     "sendCta": "Send invitation",
     "sendVerb": "Send",
-    "sheetTitleName": "Invite {{name}}",
-    "openRolesLabel": "Open roles",
     "sendSuccess": "Invitation sent. {{name}} will be notified.",
     "alreadyInvited": "You already invited {{name}} to this role.",
     "noOpenRoles": "No open roles to invite to.",
@@ -2344,11 +2342,25 @@
     "declineSuccess": "Invitation declined.",
     "errors": {
       "sendFailed": "Could not send the invitation.",
-      "rolesLoad": "Could not load your roles.",
       "declineFailed": "Could not decline the invitation."
     },
     "invitedTag": "Invited",
-    "genderMismatch": "Role written for another gender"
+    "roles": {
+      "footnote": "Roles this talent already applied to or was invited to can't be picked.",
+      "applied": "Applied",
+      "view": "View",
+      "viewA11y": "View the application for {{role}}",
+      "invitedOn": "Invited {{date}}",
+      "appliedA11y": "{{role}}. Applied. Can't be picked: this talent already applied.",
+      "invitedA11y": "{{role}}. {{status}}. Can't be picked: this talent was already invited."
+    },
+    "allTaken": "Applied",
+    "allTakenA11y": "Applied. This talent already applied to or was invited to all your open roles.",
+    "refused": {
+      "alreadyApplied": "{{name}} already applied to this role.",
+      "roleNotOpen": "This role isn't open for invites anymore.",
+      "notAllowed": "You can't invite {{name}} to this role."
+    }
   },
   "tape": {
     "sectionTitle": "Self-tape",

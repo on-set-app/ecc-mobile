@@ -1,105 +1,65 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Button, Input, ListGroup, Stack, Tag, Text, useToast } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { FormMessage, FormSheet, Input, ListGroup, Stack, Text, useToast } from '@/src/design/components';
+import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { createInvitation, INVITATION_ERROR_CODES } from '@/src/lib/invitation-client';
-import { inviteRoleOptions, type InviteRoleOption } from '@/src/lib/invite-roles';
-import { listOwnProjects, listOwnProjectStats } from '@/src/lib/project-client';
-import { INVITATION_NOTE_MAX_LENGTH } from '@/src/shared/dto/invitation';
-import type { ProjectStatus } from '@/src/shared/enums';
 import { isolate } from '@/src/lib/bidi';
+import { createInvitation } from '@/src/lib/invitation-client';
+import {
+  groupInviteRolesByProject,
+  invitationRefusalKey,
+  invitedWhen,
+  isInviteRoleSelectable,
+} from '@/src/lib/invite-roles';
+import { INVITATION_NOTE_MAX_LENGTH, type InviteRoleItem, type InviteRolesView } from '@/src/shared/dto/invitation';
 import { RadioListRow } from '@/src/screens/casting/CastingBits';
-import { FormSheet } from '@/src/screens/casting/FormSheet';
 
 // =============================================================================
 // InviteToApplySheet — producer invites a talent to apply to one of their
-// open roles. ON-SET 2 form sheet (R-22): Cancel leading, "Send" trailing
-// in the sheet header (FormSheet), the roles as an inset radio list.
+// open roles. ON-SET 2 form sheet (R-22): Cancel / "Invite to apply" / Send.
 //
-// Body: the producer's open roles (PUBLISHED projects, closedAt null, not
-// full), single-select, plus an optional note (server cap: 300 chars).
-// Roles this talent was invited to in this session — or that the server
-// says they already were — show an Invited tag and cannot be picked again.
-// A role written for another gender is marked, not hidden (advisory).
+// The roles come from GET /invitations/roles (owned by the profile screen,
+// which also uses them for its "Applied" state), grouped by project in
+// server order. Each row says how this talent relates to it:
+//   NONE     selectable (radio)
+//   APPLIED  "Applied · View" — View opens the application; not selectable
+//   INVITED  "Invited Mon"; not selectable
+// A refusal (403 INVITATION_NOT_ALLOWED + reason, or an old 409) is said in
+// its own words inside the sheet, and the list is fetched again so the row
+// shows its new state.
 // =============================================================================
 
-// Only roles on PUBLISHED projects are invitable — the backend rejects the
-// rest with INVITATION_NOT_ALLOWED, so don't offer them.
-const INVITABLE_PROJECT_STATUS: ProjectStatus = 'PUBLISHED';
-
-type RolesLoad =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; roles: InviteRoleOption[] };
+const PRESSED_OPACITY = 0.6;
 
 interface Props {
   visible: boolean;
   /** Talent profile id (route param of the profile being viewed). */
   talentId: string;
-  /** Shown under the title so the producer knows who they're inviting. */
+  /** Used in the success and refusal copy. */
   talentName: string;
-  /** Null when the profile does not expose it; then nothing is marked. */
-  talentGender: string | null;
+  roles: InviteRolesView;
+  /** Fetches the roles again; resolves false when that failed (the old list stays). */
+  onReloadRoles: () => Promise<boolean>;
   onClose: () => void;
 }
 
-export function InviteToApplySheet({
-  visible,
-  talentId,
-  talentName,
-  talentGender,
-  onClose,
-}: Props) {
-  const { t } = useTranslation();
-  const theme = useTheme();
+export function InviteToApplySheet({ visible, talentId, talentName, roles, onReloadRoles, onClose }: Props) {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const toast = useToast();
+  const router = useRouter();
 
-  const [rolesLoad, setRolesLoad] = useState<RolesLoad>({ status: 'loading' });
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  // Roles this talent is known to be invited to. Kept per talent across
-  // opens of the sheet; the server has no producer-side list yet.
-  const [invited, setInvited] = useState<{ talentId: string; roleIds: Set<string> }>({
-    talentId,
-    roleIds: new Set(),
-  });
-  const invitedRoleIds = invited.talentId === talentId ? invited.roleIds : new Set<string>();
-  const markInvited = (roleId: string) =>
-    setInvited((prev) => ({
-      talentId,
-      roleIds: new Set([...(prev.talentId === talentId ? prev.roleIds : []), roleId]),
-    }));
+  const [refusal, setRefusal] = useState<string | null>(null);
 
-  const fetchRoles = useCallback(async (): Promise<RolesLoad> => {
-    try {
-      const [projects, stats] = await Promise.all([
-        listOwnProjects({ status: INVITABLE_PROJECT_STATUS }),
-        // Without counts nothing is known to be full; the server still refuses.
-        listOwnProjectStats().catch(() => null),
-      ]);
-      return {
-        status: 'ready',
-        roles: inviteRoleOptions(projects, stats, talentGender, new Set()),
-      };
-    } catch {
-      return { status: 'error' };
-    }
-  }, [talentGender]);
-
-  const loadRoles = () => {
-    setRolesLoad({ status: 'loading' });
-    void fetchRoles().then(setRolesLoad);
-  };
-
-  // Re-seed on every open: fresh role list, cleared draft. The Modal stays
-  // mounted across open/close so state would otherwise leak between talents.
-  // The reset happens while rendering (adjust-on-change); the fetch is the
-  // effect.
+  // Re-seed on every open: cleared draft. The Modal stays mounted across
+  // open/close so state would otherwise leak between talents. The reset
+  // happens while rendering (adjust-on-change); the refetch is the effect.
   const [wasVisible, setWasVisible] = useState(visible);
   if (wasVisible !== visible) {
     setWasVisible(visible);
@@ -107,136 +67,101 @@ export function InviteToApplySheet({
       setSelectedRoleId(null);
       setNote('');
       setBusy(false);
-      setRolesLoad({ status: 'loading' });
+      setRefusal(null);
     }
   }
   useEffect(() => {
-    if (!visible) return;
-    let cancelled = false;
-    void fetchRoles().then((next) => {
-      if (!cancelled) setRolesLoad(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [visible, fetchRoles]);
+    // Quietly fresh on open: the list on screen may be minutes old.
+    if (visible) void onReloadRoles();
+  }, [visible, onReloadRoles]);
+
+  // A pick that a refetch turned into APPLIED / INVITED (or removed) is dropped.
+  const selected = roles.items.find((r) => r.roleId === selectedRoleId && isInviteRoleSelectable(r)) ?? null;
+  const groups = groupInviteRolesByProject(roles.items);
+  const name = isolate(talentName);
 
   const handleSubmit = async () => {
-    if (!selectedRoleId || busy) return;
+    if (!selected || busy) return;
     setBusy(true);
+    setRefusal(null);
     try {
-      await createInvitation({
-        roleId: selectedRoleId,
-        talentId,
-        note: note.trim() || undefined,
-      });
-      markInvited(selectedRoleId);
-      toast.showSuccess(
-        t('invitations.sendSuccess', {
-          defaultValue: 'Invitation sent. {{name}} will be notified.',
-          name: isolate(talentName),
-        }),
-      );
+      await createInvitation({ roleId: selected.roleId, talentId, note: note.trim() || undefined });
+      toast.showSuccess(t('invitations.sendSuccess', { name }));
+      void onReloadRoles();
       onClose();
     } catch (err) {
-      if (err instanceof ApiError && err.code === INVITATION_ERROR_CODES.Exists) {
-        markInvited(selectedRoleId);
-        toast.showWarning(
-          t('invitations.alreadyInvited', {
-            defaultValue: 'You already invited {{name}} to this role.',
-            name: isolate(talentName),
-          }),
-        );
-        onClose();
+      const key = err instanceof ApiError ? invitationRefusalKey(err) : null;
+      if (key) {
+        setRefusal(t(key, { name }));
+        setSelectedRoleId(null);
+        await onReloadRoles();
       } else {
-        toast.showServerError(
-          err instanceof ApiError
-            ? err.message
-            : t('invitations.errors.sendFailed', {
-                defaultValue: 'Could not send the invitation.',
-              }),
-        );
-        setBusy(false);
+        toast.showServerError(err instanceof ApiError ? err.message : t('invitations.errors.sendFailed'));
       }
+      setBusy(false);
     }
+  };
+
+  const openApplication = (applicationId: string) => {
+    onClose();
+    router.push({ pathname: '/applications/[id]', params: { id: applicationId } } as never);
   };
 
   return (
     <FormSheet
       visible={visible}
-      title={t('invitations.sheetTitleName', {
-        defaultValue: 'Invite {{name}}',
-        name: isolate(talentName),
-      })}
+      title={t('invitations.sheetTitle')}
       onCancel={onClose}
-      scrimLabel={t('invitations.closeA11y', { defaultValue: 'Close invitation sheet' })}
-      locked={busy}
+      scrimLabel={t('invitations.closeA11y')}
+      busy={busy}
       verb={{
-        label: t('invitations.sendVerb', { defaultValue: 'Send' }),
+        label: t('invitations.sendVerb'),
         onPress: () => void handleSubmit(),
-        disabled: !selectedRoleId,
+        disabled: !selected,
         busy,
       }}
     >
-      {rolesLoad.status === 'loading' ? (
-        <View style={{ paddingVertical: space[6], alignItems: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      ) : rolesLoad.status === 'error' ? (
-        <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[4] }}>
-          <Text variant="callout" tone="secondary" align="center">
-            {t('invitations.errors.rolesLoad', {
-              defaultValue: 'Could not load your roles.',
-            })}
-          </Text>
-          <Button label={t('explore.retry')} variant="secondary" size="md" onPress={loadRoles} />
-        </Stack>
-      ) : rolesLoad.roles.length === 0 ? (
+      <FormMessage message={refusal} />
+
+      {groups.length === 0 ? (
         <Stack gap={1} style={{ alignItems: 'center', paddingVertical: space[4] }}>
           <Text variant="headline" align="center">
-            {t('invitations.noOpenRoles', {
-              defaultValue: 'No open roles to invite to.',
-            })}
+            {t('invitations.noOpenRoles')}
           </Text>
           <Text variant="footnote" tone="secondary" align="center">
-            {t('invitations.noOpenRolesHint', {
-              defaultValue:
-                'Publish a project with an open role first, then invite talents to it.',
-            })}
+            {t('invitations.noOpenRolesHint')}
           </Text>
         </Stack>
       ) : (
-        <ListGroup header={t('invitations.openRolesLabel', { defaultValue: 'Open roles' })}>
-          {rolesLoad.roles.map((role) => {
-            const isInvited = role.invited || invitedRoleIds.has(role.roleId);
-            return (
-              <RadioListRow
-                key={role.roleId}
-                title={role.roleTitle}
-                subtitle={
-                  role.genderMismatch
-                    ? `${role.projectTitle} · ${t('invitations.genderMismatch')}`
-                    : role.projectTitle
-                }
-                selected={!isInvited && selectedRoleId === role.roleId}
-                onPress={isInvited ? undefined : () => setSelectedRoleId(role.roleId)}
-                trailing={
-                  isInvited ? <Tag label={t('invitations.invitedTag')} tone="neutral" /> : undefined
-                }
-              />
-            );
-          })}
-        </ListGroup>
+        <Stack gap={4}>
+          {groups.map((group) => (
+            <ListGroup key={group.projectId} header={group.projectTitle}>
+              {group.roles.map((role) =>
+                isInviteRoleSelectable(role) ? (
+                  <RadioListRow
+                    key={role.roleId}
+                    title={role.roleTitle}
+                    selected={selected?.roleId === role.roleId}
+                    onPress={() => setSelectedRoleId(role.roleId)}
+                  />
+                ) : (
+                  <TakenRoleRow key={role.roleId} role={role} lang={lang} onViewApplication={openApplication} />
+                ),
+              )}
+            </ListGroup>
+          ))}
+          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t('invitations.roles.footnote')}
+          </Text>
+        </Stack>
       )}
 
       <Stack gap={2}>
         <Input
-          label={t('invitations.noteLabel', { defaultValue: 'Note (optional)' })}
+          label={t('invitations.noteLabel')}
           value={note}
           onChangeText={setNote}
-          placeholder={t('invitations.notePlaceholder', {
-            defaultValue: 'Why they fit — the talent sees this with the invite.',
-          })}
+          placeholder={t('invitations.notePlaceholder')}
           multiline
           numberOfLines={3}
           maxLength={INVITATION_NOTE_MAX_LENGTH}
@@ -246,5 +171,78 @@ export function InviteToApplySheet({
         </Text>
       </Stack>
     </FormSheet>
+  );
+}
+
+/**
+ * A role this talent already applied to or was invited to: shown so the
+ * producer sees it, never pickable. The row tells a screen reader why;
+ * "View" is a button of its own.
+ */
+function TakenRoleRow({
+  role,
+  lang,
+  onViewApplication,
+}: {
+  role: InviteRoleItem;
+  lang: 'en' | 'ar';
+  onViewApplication: (applicationId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const applicationId = role.relation === 'APPLIED' ? role.applicationId : null;
+  const status =
+    role.relation === 'APPLIED'
+      ? t('invitations.roles.applied')
+      : role.invitedAt
+        ? t('invitations.roles.invitedOn', { date: invitedWhen(role.invitedAt, lang) })
+        : t('invitations.invitedTag');
+  const a11yLabel =
+    role.relation === 'APPLIED'
+      ? t('invitations.roles.appliedA11y', { role: role.roleTitle })
+      : t('invitations.roles.invitedA11y', { role: role.roleTitle, status });
+
+  return (
+    <View
+      style={{
+        minHeight: size.row,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[2],
+        paddingHorizontal: space[4],
+        paddingVertical: space[1],
+      }}
+    >
+      <View
+        accessible
+        accessibilityLabel={a11yLabel}
+        accessibilityState={{ disabled: true }}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3] }}
+      >
+        <Text variant="rowTitle" tone="secondary" style={{ flex: 1 }}>
+          {role.roleTitle}
+        </Text>
+        <Text variant="subhead" tone="secondary">
+          {applicationId ? `${status} ·` : status}
+        </Text>
+      </View>
+      {applicationId ? (
+        <Pressable
+          onPress={() => onViewApplication(applicationId)}
+          accessibilityRole="button"
+          accessibilityLabel={t('invitations.roles.viewA11y', { role: role.roleTitle })}
+          style={({ pressed }) => ({
+            minHeight: MIN_TOUCH_TARGET,
+            minWidth: MIN_TOUCH_TARGET,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? PRESSED_OPACITY : 1,
+          })}
+        >
+          <Text variant="subhead" tone="accent" weight="600">
+            {t('invitations.roles.view')}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }

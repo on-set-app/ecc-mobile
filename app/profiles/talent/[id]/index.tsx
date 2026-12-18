@@ -5,12 +5,15 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { Button, NativeHeader } from '@/src/design/components';
+import { Button, NativeHeader, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
+import { CheckGlyph } from '@/src/design/icons/glyphs';
+import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { getInviteRoles } from '@/src/lib/invitation-client';
+import { isInviteAllTaken } from '@/src/lib/invite-roles';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import {
   isRetryableProfileLoad,
@@ -28,6 +31,7 @@ import { ReportSheet } from '@/src/screens/ReportSheet';
 import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
 import type { TalentPublicProfile } from '@/src/shared/dto/credits';
+import type { InviteRolesView } from '@/src/shared/dto/invitation';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import { isolate } from '@/src/lib/bidi';
@@ -38,12 +42,15 @@ import { isolate } from '@/src/lib/bidi';
 // load/error/refresh state plus the viewer affordances in the native bar
 // (share, "…" → report) and — for producers — Invite to apply, the one
 // committing action, in a bottom bar (DESIGN.md: two bars never stack).
+// For a producer the producer's open roles (GET /invitations/roles) load
+// with the profile and fail with it; when every role is already applied to
+// or invited to, the bar shows a quiet "Applied" instead of the button.
 // =============================================================================
 
 type Load =
   | { status: 'loading' }
   | { status: 'error'; kind: ProfileLoadError; message: string; retryable: boolean }
-  | { status: 'ready'; data: TalentPublicProfile };
+  | { status: 'ready'; data: TalentPublicProfile; inviteRoles: InviteRolesView | null };
 
 function TalentPublicProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -67,8 +74,11 @@ function TalentPublicProfileScreen() {
   const refresh = useCallback(async () => {
     if (!id) return;
     try {
-      const data = await getTalentPublicProfile(id);
-      setLoad({ status: 'ready', data });
+      const [data, inviteRoles] = await Promise.all([
+        getTalentPublicProfile(id),
+        isProducerViewer ? getInviteRoles(id) : Promise.resolve(null),
+      ]);
+      setLoad({ status: 'ready', data, inviteRoles });
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -83,7 +93,20 @@ function TalentPublicProfileScreen() {
         });
       }
     }
-  }, [id, t]);
+  }, [id, isProducerViewer, t]);
+
+  // The invite sheet's refetch (on open, after a send or a refusal). A
+  // failure keeps the list on screen; the server still refuses a stale pick.
+  const reloadInviteRoles = useCallback(async (): Promise<boolean> => {
+    if (!id || !isProducerViewer) return false;
+    try {
+      const inviteRoles = await getInviteRoles(id);
+      setLoad((prev) => (prev.status === 'ready' ? { ...prev, inviteRoles } : prev));
+      return true;
+    } catch {
+      return false;
+    }
+  }, [id, isProducerViewer]);
 
   const onRetry = () => {
     setLoad({ status: 'loading' });
@@ -169,6 +192,8 @@ function TalentPublicProfileScreen() {
 
   // Bottom bar height: the button plus the bar's own padding.
   const barHeight = size.controlLg + space[3] * 2;
+  const inviteRoles = load.inviteRoles;
+  const showInviteBar = isProducerViewer && inviteRoles !== null;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -177,7 +202,7 @@ function TalentPublicProfileScreen() {
         profile={load.data}
         mode="viewer"
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
-        bottomInset={isProducerViewer ? barHeight + insets.bottom : 0}
+        bottomInset={showInviteBar ? barHeight + insets.bottom : 0}
         onTrustPress={() =>
           router.push({ pathname: '/trust-checks', params: { id: load.data.id } } as never)
         }
@@ -186,12 +211,12 @@ function TalentPublicProfileScreen() {
       />
       {/* Invite is the producer's one committing action here: a bottom bar
           over the scroll, keeping the bottom safe area. */}
-      {isProducerViewer ? (
+      {showInviteBar ? (
         <View
           style={{
             position: 'absolute',
-            left: 0,
-            right: 0,
+            start: 0,
+            end: 0,
             bottom: 0,
             paddingHorizontal: space[4],
             paddingTop: space[3],
@@ -201,14 +226,18 @@ function TalentPublicProfileScreen() {
             borderTopColor: theme.border,
           }}
         >
-          <Button
-            label={t('invitations.inviteCta')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={() => setInviteOpen(true)}
-            accessibilityLabel={t('invitations.inviteCtaA11y')}
-          />
+          {isInviteAllTaken(inviteRoles) ? (
+            <AllTakenState />
+          ) : (
+            <Button
+              label={t('invitations.inviteCta')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => setInviteOpen(true)}
+              accessibilityLabel={t('invitations.inviteCtaA11y')}
+            />
+          )}
         </View>
       ) : null}
       {id ? (
@@ -220,12 +249,13 @@ function TalentPublicProfileScreen() {
           onClose={() => setReportOpen(false)}
         />
       ) : null}
-      {id && isProducerViewer ? (
+      {id && showInviteBar ? (
         <InviteToApplySheet
           visible={inviteOpen}
           talentId={id}
           talentName={load.data.displayName}
-          talentGender={talentGenderOf(load.data)}
+          roles={inviteRoles}
+          onReloadRoles={reloadInviteRoles}
           onClose={() => setInviteOpen(false)}
         />
       ) : null}
@@ -288,10 +318,36 @@ function ShareGlyph({ color }: { color: string }) {
   );
 }
 
-/** The public profile does not carry gender yet; read it if it ever does. */
-function talentGenderOf(profile: unknown): string | null {
-  const value = (profile as { gender?: unknown }).gender;
-  return typeof value === 'string' ? value : null;
+const ALL_TAKEN_GLYPH_SIZE = 16;
+
+/**
+ * In place of "Invite to apply" once every open role is applied to or
+ * invited to: the button's footprint, not a button. Says why to VoiceOver.
+ */
+function AllTakenState() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <View
+      accessible
+      accessibilityLabel={t('invitations.allTakenA11y')}
+      style={{
+        minHeight: size.controlLg,
+        borderRadius: radius.button,
+        backgroundColor: theme.chip,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: space[2],
+        paddingHorizontal: space[5],
+      }}
+    >
+      <CheckGlyph size={ALL_TAKEN_GLYPH_SIZE} color={theme.text.secondary} />
+      <Text variant="headline" tone="secondary">
+        {t('invitations.allTaken')}
+      </Text>
+    </View>
+  );
 }
 
 export default withAuthRoute(TalentPublicProfileScreen);

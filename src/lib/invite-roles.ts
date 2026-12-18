@@ -1,45 +1,102 @@
-import type { ProjectStats, ProjectView } from '../shared/dto/project';
+import type {
+  InvitationRefusalReason,
+  InviteRoleItem,
+  InviteRolesView,
+} from '../shared/dto/invitation';
+import { calendarDaysAgo } from './chat-time';
+import { formatDayYear, formatWeekdayShort, type DateLang } from './date-format';
 
 // =============================================================================
-// Invite roles — which of the producer's roles a talent can be invited to.
+// Invite roles — how the invite sheet and the talent profile read
+// GET /invitations/roles.
 // -----------------------------------------------------------------------------
-// QA 2026-11-02: the invite sheet offered full roles, gave no sign that a
-// talent was already invited, and offered roles written for another gender.
-//   - Full (booked >= headcount): left out — there is no seat to apply for.
-//   - Invited: shown, marked, not selectable.
-//   - Gender mismatch: shown and marked. Gender is advisory (decision in
-//     force), so the producer may still invite; they just see it first.
+// The server decides which roles are open and how this talent relates to
+// each (APPLIED / INVITED / NONE); the client only groups them, decides
+// whether anything is left to invite to, and words a refusal.
 // =============================================================================
 
-export interface InviteRoleOption {
-  readonly roleId: string;
-  readonly roleTitle: string;
+export interface InviteRoleGroup {
+  readonly projectId: string;
   readonly projectTitle: string;
-  readonly invited: boolean;
-  readonly genderMismatch: boolean;
+  readonly roles: readonly InviteRoleItem[];
 }
 
-export function inviteRoleOptions(
-  projects: readonly Pick<ProjectView, 'title' | 'roles'>[],
-  stats: readonly Pick<ProjectStats, 'roles'>[] | null,
-  talentGender: string | null,
-  invitedRoleIds: ReadonlySet<string>,
-): InviteRoleOption[] {
-  const bookedByRole = new Map<string, number>();
-  for (const project of stats ?? []) {
-    for (const role of project.roles) bookedByRole.set(role.roleId, role.booked);
+/**
+ * Roles grouped under their project, in server order (newest project
+ * first; a project's roles in the order they came). Keyed by project id,
+ * so two projects that share a title stay apart.
+ */
+export function groupInviteRolesByProject(items: readonly InviteRoleItem[]): InviteRoleGroup[] {
+  const groups = new Map<string, { projectId: string; projectTitle: string; roles: InviteRoleItem[] }>();
+  for (const item of items) {
+    const group = groups.get(item.projectId);
+    if (group) group.roles.push(item);
+    else groups.set(item.projectId, { projectId: item.projectId, projectTitle: item.projectTitle, roles: [item] });
   }
-  return projects.flatMap((project) =>
-    project.roles
-      .filter((role) => role.closedAt === null)
-      .filter((role) => (bookedByRole.get(role.id) ?? 0) < role.headcount)
-      .map((role) => ({
-        roleId: role.id,
-        roleTitle: role.title,
-        projectTitle: project.title,
-        invited: invitedRoleIds.has(role.id),
-        genderMismatch:
-          role.gender !== null && talentGender !== null && role.gender !== talentGender,
-      })),
-  );
+  return [...groups.values()];
+}
+
+/** Only NONE rows can be picked. */
+export function isInviteRoleSelectable(item: Pick<InviteRoleItem, 'relation'>): boolean {
+  return item.relation === 'NONE';
+}
+
+/**
+ * "All taken": the profile shows a quiet "Applied" in place of "Invite to
+ * apply". True when the server says this talent cannot be invited, or when
+ * every open role is already applied to or invited to. A producer with no
+ * open roles at all is not "all taken": the sheet's empty state tells them
+ * to publish a role, which "Applied" would not.
+ */
+export function isInviteAllTaken(view: Pick<InviteRolesView, 'canInvite' | 'items'>): boolean {
+  if (!view.canInvite) return true;
+  return view.items.length > 0 && !view.items.some(isInviteRoleSelectable);
+}
+
+/** Within this many calendar days an invite shows its weekday ("Mon"). */
+export const INVITED_WEEKDAY_WINDOW_DAYS = 7;
+
+/** "Mon" for an invite this week, else "7 Dec" (with the year if not this one). */
+export function invitedWhen(iso: string, lang: DateLang, now: Date = new Date()): string {
+  return calendarDaysAgo(iso, now) < INVITED_WEEKDAY_WINDOW_DAYS
+    ? formatWeekdayShort(iso, lang)
+    : formatDayYear(iso, lang, now);
+}
+
+// ----- Refusals --------------------------------------------------------------
+
+export const INVITATION_REFUSAL_KEYS = {
+  ALREADY_APPLIED: 'invitations.refused.alreadyApplied',
+  ALREADY_INVITED: 'invitations.alreadyInvited',
+  ROLE_NOT_OPEN: 'invitations.refused.roleNotOpen',
+} as const satisfies Record<InvitationRefusalReason, string>;
+
+/** A 403 INVITATION_NOT_ALLOWED with no reason we know. */
+export const INVITATION_REFUSAL_FALLBACK_KEY = 'invitations.refused.notAllowed';
+
+const HTTP_FORBIDDEN = 403;
+const HTTP_CONFLICT = 409;
+
+/** The parts of an ApiError a refusal is read from. */
+export interface InvitationFailure {
+  readonly status: number;
+  readonly code: string | undefined;
+  readonly params?: Record<string, unknown>;
+}
+
+/**
+ * The i18n key for a refused invite, or null when the failure is not a
+ * refusal (network, 5xx…) and the caller shows its generic error. Old
+ * servers answer an existing invite with 409 INVITATION_EXISTS; that reads
+ * as ALREADY_INVITED.
+ */
+export function invitationRefusalKey(failure: InvitationFailure): string | null {
+  if (failure.status === HTTP_CONFLICT && failure.code === 'INVITATION_EXISTS') {
+    return INVITATION_REFUSAL_KEYS.ALREADY_INVITED;
+  }
+  if (failure.status !== HTTP_FORBIDDEN || failure.code !== 'INVITATION_NOT_ALLOWED') return null;
+  const reason = failure.params?.reason;
+  return typeof reason === 'string' && Object.hasOwn(INVITATION_REFUSAL_KEYS, reason)
+    ? INVITATION_REFUSAL_KEYS[reason as InvitationRefusalReason]
+    : INVITATION_REFUSAL_FALLBACK_KEY;
 }
