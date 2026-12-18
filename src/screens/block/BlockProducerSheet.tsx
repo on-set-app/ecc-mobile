@@ -19,10 +19,10 @@ import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
-  BLOCK_PREVIEW_FAILED,
   BLOCK_PREVIEW_LOADING,
   blockPreviewLines,
   readBlockPreview,
+  readBlockPreviewError,
   type BlockPreviewLine,
   type BlockPreviewState,
 } from '@/src/lib/block-preview';
@@ -233,8 +233,8 @@ function useBlockPreview(visible: boolean, producerId: string | undefined): Bloc
       .then((payload) => {
         if (!cancelled) setPreview({ key, state: readBlockPreview(payload, key) });
       })
-      .catch(() => {
-        if (!cancelled) setPreview({ key, state: BLOCK_PREVIEW_FAILED });
+      .catch((err: unknown) => {
+        if (!cancelled) setPreview({ key, state: readBlockPreviewError(err) });
       });
     return () => {
       cancelled = true;

@@ -61,11 +61,14 @@ export const BlockProducerResult = z.object({
   /**
    * Simplification step 2: the accepted bookings the block cancelled (shoot
    * not over yet), as a count or as the list of bookings. Optional: an older
-   * server does not send it. Read it with `readBlockResponse`.
+   * server does not send it. Lenient: a shape it cannot read becomes
+   * undefined rather than failing the whole answer (and its reportId).
+   * Read it with `readBlockResponse`.
    */
   cancelledBookings: z
-    .union([z.number().int().min(0), z.array(z.object({ bookingId: z.string() }).loose())])
-    .optional(),
+    .union([z.number().int().min(0), z.array(z.unknown())])
+    .optional()
+    .catch(undefined),
 });
 // eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type BlockProducerResult = z.infer<typeof BlockProducerResult>;
@@ -73,8 +76,9 @@ export type BlockProducerResult = z.infer<typeof BlockProducerResult>;
 /** One accepted booking a block would cancel (its shoot has not ended). */
 export const BlockPreviewBooking = z.object({
   bookingId: z.string(),
-  projectTitle: z.string(),
-  roleTitle: z.string(),
+  // One missing title must not fail the whole preview.
+  projectTitle: z.string().catch(''),
+  roleTitle: z.string().catch(''),
   shootStart: z.string().nullable().optional().default(null),
   shootEnd: z.string().nullable().optional().default(null),
 });

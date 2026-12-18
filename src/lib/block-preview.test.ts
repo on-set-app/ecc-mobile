@@ -4,6 +4,7 @@ import {
   BLOCK_PREVIEW_LOADING,
   blockPreviewLines,
   readBlockPreview,
+  readBlockPreviewError,
 } from './block-preview';
 
 const PRODUCER = 'prod_1';
@@ -48,9 +49,35 @@ describe('readBlockPreview', () => {
     },
   );
 
+  it('keeps the other bookings when one title is missing', () => {
+    const state = readBlockPreview(
+      { producerId: PRODUCER, cancelsBookings: [booking({ projectTitle: null }), booking({ bookingId: 'b2' })] },
+      PRODUCER,
+    );
+    expect(state).toEqual({
+      status: 'ready',
+      bookings: [booking({ projectTitle: '' }), booking({ bookingId: 'b2' })],
+    });
+  });
+
   it('never shows another producer’s answer', () => {
     expect(readBlockPreview({ producerId: 'other', cancelsBookings: [] }, PRODUCER)).toBe(BLOCK_PREVIEW_FAILED);
   });
+});
+
+describe('readBlockPreviewError', () => {
+  it('reads a 404 (an older backend) as nothing to cancel, so past bookings stay', () => {
+    const state = readBlockPreviewError({ status: 404, code: 'NOT_FOUND' });
+    expect(state).toEqual({ status: 'ready', bookings: [] });
+    expect(blockPreviewLines(state, 'en', NOW)).toEqual([{ key: BLOCK_PREVIEW_COPY_KEYS.none }]);
+  });
+
+  it.each([{ status: 500 }, { status: 403 }, new Error('network'), null, undefined])(
+    'gives the general warning for %p',
+    (err) => {
+      expect(readBlockPreviewError(err)).toBe(BLOCK_PREVIEW_FAILED);
+    },
+  );
 });
 
 describe('blockPreviewLines', () => {

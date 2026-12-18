@@ -88,8 +88,12 @@ describe('booking notes', () => {
     const pastShoot = booking({ status: 'COMPLETED', closed: true });
     expect(bookingClosedNoteKey(pastShoot, 'TALENT')).toBe(BOOKING_CLOSED_COPY_KEYS.talentNote);
     expect(bookingClosedNoteKey(pastShoot, 'PRODUCER')).toBe(BOOKING_CLOSED_COPY_KEYS.producerNote);
+    expect(bookingClosedNoteKey(booking({ closed: true }), 'PRODUCER')).toBe(BOOKING_CLOSED_COPY_KEYS.producerNote);
     // The headline already says the block cancelled it.
     expect(bookingClosedNoteKey(blockCancelled, 'TALENT')).toBeNull();
+    // A cancelled booking adds nothing for the producer either.
+    expect(bookingClosedNoteKey(booking({ status: 'CANCELLED', closed: true }), 'PRODUCER')).toBeNull();
+    expect(bookingClosedNoteKey(booking({ status: 'ISSUED', closed: true }), 'TALENT')).toBeNull();
     expect(bookingClosedNoteKey(booking(), 'TALENT')).toBeNull();
   });
 });

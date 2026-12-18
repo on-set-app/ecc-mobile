@@ -23,6 +23,9 @@ import { BookingStatuses, type BookingStatus, type ConversationStatus, type Thre
 // sends none of them reads as "open", which is how it behaved before.
 // =============================================================================
 
+/** The 403 BOOKING_CLOSED refusal, re-exported so screens read every closed rule from here. */
+export { isBookingClosedError } from './booking-error-codes';
+
 export type ClosedViewer = 'TALENT' | 'PRODUCER';
 
 /** The booking fields these rules read. */
@@ -79,6 +82,11 @@ export function cancelledByViewerBlock(booking: ClosableBooking, viewer: ClosedV
  * booking says why; a producer's cancelled booking that is closed did not
  * come from them, so it reads neutrally rather than "You cancelled this
  * booking" (and never mentions the block).
+ *
+ * After an unblock, the producer's neutral line depends on the backend
+ * keeping `closed: true` on a booking the block cancelled. If it ever
+ * cleared it, a block-cancelled booking would read "You cancelled this
+ * booking" to the producer again (asked of the backend; not checkable here).
  */
 export function bookingHeadlineKey(booking: ClosableBooking, viewer: ClosedViewer): string {
   if (cancelledByViewerBlock(booking, viewer)) return BOOKING_CLOSED_COPY_KEYS.talentCancelledByBlock;
@@ -93,12 +101,20 @@ export function bookingBlockNoteKey(booking: ClosableBooking, viewer: ClosedView
   return cancelledByViewerBlock(booking, viewer) ? BOOKING_CLOSED_COPY_KEYS.talentCancelledByBlock : null;
 }
 
+/** The statuses a closed booking explains with a footnote: the shoot was on. */
+const CLOSED_NOTE_STATUSES: ReadonlySet<BookingStatus> = new Set([
+  BookingStatuses.ACCEPTED,
+  BookingStatuses.COMPLETED,
+]);
+
 /**
- * The footnote that says why a closed booking has no actions, or null. Not
- * repeated under a headline that already says the block cancelled it.
+ * The footnote that says why a closed booking has no actions, or null. Only
+ * on a closed ACCEPTED or COMPLETED booking: a cancelled one says nothing
+ * more (the talent's headline already says the block cancelled it, and the
+ * producer's must stay the neutral "cancelled").
  */
 export function bookingClosedNoteKey(booking: ClosableBooking, viewer: ClosedViewer): string | null {
-  if (!isBookingClosed(booking) || cancelledByViewerBlock(booking, viewer)) return null;
+  if (!isBookingClosed(booking) || !CLOSED_NOTE_STATUSES.has(booking.status)) return null;
   return viewer === 'TALENT' ? BOOKING_CLOSED_COPY_KEYS.talentNote : BOOKING_CLOSED_COPY_KEYS.producerNote;
 }
 

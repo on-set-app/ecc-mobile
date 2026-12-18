@@ -83,13 +83,7 @@ import {
   sendThreadMessage,
 } from '@/src/lib/messaging-client';
 import { projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
-import {
-  THREAD_LOCK_COPY_KEYS,
-  bookingActionsAllowed,
-  isThreadClosed,
-  threadLockKey,
-} from '@/src/lib/booking-closed';
-import { isBookingClosedError, parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
+import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
 import { cityLabel } from '@/src/lib/location-labels';
 import { BookingStatuses } from '@/src/shared/enums';
@@ -103,6 +97,13 @@ import { inputTextAlign } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { BlockProducerSheet } from '@/src/screens/block/BlockProducerSheet';
 import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
+import {
+  THREAD_LOCK_COPY_KEYS,
+  bookingActionsAllowed,
+  isBookingClosedError,
+  isThreadClosed,
+  threadLockKey,
+} from '@/src/lib/booking-closed';
 
 // Which booking mutation is currently in flight — drives the offer card's
 // per-button spinner + disabled state. null when idle.

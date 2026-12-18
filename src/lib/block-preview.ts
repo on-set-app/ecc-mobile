@@ -12,7 +12,8 @@ import { formatDateRange, type DateLang } from './date-format';
 //
 // The block sheet's "What happens" list swaps its bookings line for:
 //   - loading → a neutral "checking" line (never the stale or wrong answer);
-//   - failed  → the general warning ("Any upcoming booking … cancelled");
+//   - failed  → the general warning ("Any upcoming booking … cancelled"),
+//               except a 404 (an older backend): "past bookings stay";
 //   - none    → past bookings stay as they are, read only;
 //   - one     → the booking named: role, project and shoot days;
 //   - several → "Your N bookings with them will be cancelled:" + one line each.
@@ -41,6 +42,19 @@ export function readBlockPreview(payload: unknown, producerId: string): BlockPre
   const parsed = BlockPreview.safeParse(payload);
   if (!parsed.success || parsed.data.producerId !== producerId) return BLOCK_PREVIEW_FAILED;
   return { status: BlockPreviewStatuses.Ready, bookings: parsed.data.cancelsBookings };
+}
+
+const NOT_FOUND_STATUS = 404;
+
+/**
+ * A failed preview. A 404 is an older backend without the endpoint: it does
+ * not cancel bookings on a block either, so the sheet keeps the "past
+ * bookings stay" line. Any other failure gives the general warning. Read
+ * structurally (not `instanceof ApiError`) so this stays testable.
+ */
+export function readBlockPreviewError(err: unknown): BlockPreviewState {
+  const status = typeof err === 'object' && err !== null ? (err as { status?: unknown }).status : undefined;
+  return status === NOT_FOUND_STATUS ? { status: BlockPreviewStatuses.Ready, bookings: [] } : BLOCK_PREVIEW_FAILED;
 }
 
 export const BLOCK_PREVIEW_COPY_KEYS = {

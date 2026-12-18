@@ -3582,7 +3582,7 @@
         "bookingsStay": "الحجوزات اللي تصويرها خلص معاه هتفضل زي ما هي، للعرض بس.",
         "checkingBookings": "بنشوف حجوزاتك معاه…",
         "cancelsUnknown": "أي حجز جاي معاه هيتلغي.",
-        "cancelsOne": "حجزك لدور {{role}} في {{project}} بتاريخ {{date}} هيتلغي.",
+        "cancelsOne": "حجزك لدور {{role}} في {{project}} في {{date}} هيتلغي.",
         "cancelsOneNoDate": "حجزك لدور {{role}} في {{project}} هيتلغي.",
         "cancelsMany_zero": "مفيش حجوزات معاه هتتلغي.",
         "cancelsMany_one": "حجزك معاه هيتلغي:",

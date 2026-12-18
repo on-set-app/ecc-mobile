@@ -437,7 +437,7 @@ function BookingDetailScreen() {
       >
         {/* Lead with the answer: one sentence says where this booking
             stands; the ticket below carries the terms and the one status. */}
-        {booking.status === 'ACCEPTED' ? (
+        {!closed && booking.status === 'ACCEPTED' ? (
           <StateIllustration
             kind="booked"
             size={120}
@@ -567,7 +567,7 @@ function BookingDetailScreen() {
       ) : null}
 
       <BookingReasonSheet
-        mode={reasonMode}
+        mode={closed ? null : reasonMode}
         busy={busy}
         onClose={() => setReasonMode(null)}
         onConfirm={(reason) => {

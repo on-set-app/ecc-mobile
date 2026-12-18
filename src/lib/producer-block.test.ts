@@ -113,6 +113,14 @@ describe('readBlockResponse', () => {
     });
   });
 
+  it.each([-1, 'two', { count: 2 }, null])('keeps the reportId when cancelled bookings is %p', (cancelledBookings) => {
+    expect(readBlockResponse({ ...COUNTS, cancelledBookings, reportId: 'r1' })).toEqual({
+      server: 'current',
+      counts: COUNTS,
+      reportId: 'r1',
+    });
+  });
+
   it('reads a set-3 answer without cancelled bookings as none', () => {
     const { cancelledBookings: _omitted, ...set3 } = COUNTS;
     expect(readBlockResponse({ ...set3, reportId: null })).toEqual({ server: 'current', counts: COUNTS, reportId: null });
