@@ -73,7 +73,7 @@ import type { RoleView } from '@/src/shared/dto/project';
 //   People  — the shortlist pre-checked in shortlist order, then everyone to
 //             review unchecked; Move up / Move down (visible buttons and row
 //             accessibility actions) set the order the client sees.
-//   Include — Photos on, Tapes on, My private notes off, Ask for a PIN off.
+//   Include — Photos on, My private notes off, Ask for a PIN off.
 //   Expires — 1 / 3 / 7 / 14 days, 7 by default.
 // Create copies the URL, opens the system share sheet (while the sheet is
 // still up, so iOS has something to present from), then dismisses and says
@@ -113,7 +113,6 @@ function NewClientLinkSheet() {
   // Null until the producer types: the name then follows the picked role.
   const [customName, setCustomName] = useState<string | null>(null);
   const [includePhotos, setIncludePhotos] = useState(true);
-  const [includeTapes, setIncludeTapes] = useState(true);
   const [includeNotes, setIncludeNotes] = useState(false);
   const [requirePin, setRequirePin] = useState(false);
   const [expiresInDays, setExpiresInDays] = useState<ClientLinkExpiryDays>(CLIENT_LINK_DEFAULT_EXPIRY_DAYS);
@@ -248,7 +247,9 @@ function NewClientLinkSheet() {
         roleId,
         applicationIds: selectedIds(people),
         includePhotos,
-        includeTapes,
+        // Always false: the deployed backend may still require it. Drop it once
+        // backend step 3 is deployed (CreateClientLinkInput.includeTapes).
+        includeTapes: false,
         includeNotes,
         requirePin,
         expiresInDays,
@@ -400,12 +401,6 @@ function NewClientLinkSheet() {
                 value={includePhotos}
                 disabled={busy}
                 onValueChange={setIncludePhotos}
-              />
-              <SwitchRow
-                title={t('clientLinks.new.tapes')}
-                value={includeTapes}
-                disabled={busy}
-                onValueChange={setIncludeTapes}
               />
               <SwitchRow
                 title={t('clientLinks.new.notes')}

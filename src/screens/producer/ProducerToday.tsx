@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Avatar, ListGroup, ListRow, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -44,27 +44,21 @@ export interface NewApplicantsInfo {
 export interface ProducerTodayProps {
   /** Each row is null when its read failed or nothing waits; rows stand alone. */
   newApplicants: NewApplicantsInfo | null;
-  /** Self-tapes in To review; `complete` false shows "N+". */
-  tapes: { count: number; complete: boolean } | null;
   offers: number | null;
   onOpenApplicants: () => void;
-  onOpenTapes: () => void;
   onOpenOffers: () => void;
 }
 
 export function ProducerToday({
   newApplicants,
-  tapes,
   offers,
   onOpenApplicants,
-  onOpenTapes,
   onOpenOffers,
 }: ProducerTodayProps) {
   const { t } = useTranslation();
   const showNew = newApplicants !== null && newApplicants.count > 0;
-  const showTapes = tapes !== null && tapes.count > 0;
   const showOffers = offers !== null && offers > 0;
-  if (!showNew && !showTapes && !showOffers) return null;
+  if (!showNew && !showOffers) return null;
 
   return (
     <ListGroup header={t('home.title')}>
@@ -95,15 +89,6 @@ export function ProducerToday({
             .filter(Boolean)
             .join(', ')}
           onPress={onOpenApplicants}
-        />
-      ) : null}
-      {showTapes && tapes ? (
-        <ListRow
-          title={t('projects.today.tapesToReview')}
-          leading={<IconTile kind="tape" />}
-          value={tapes.complete ? String(tapes.count) : `${tapes.count}+`}
-          accessibilityLabel={t('projects.today.tapesA11y', { count: tapes.count })}
-          onPress={onOpenTapes}
         />
       ) : null}
       {showOffers ? (
@@ -165,7 +150,7 @@ function Faces({ faces }: { faces: readonly ApplicantFace[] }) {
   );
 }
 
-function IconTile({ kind }: { kind: 'person' | 'tape' | 'clock' }) {
+function IconTile({ kind }: { kind: 'person' | 'clock' }) {
   const theme = useTheme();
   const stroke = {
     stroke: theme.text.primary,
@@ -188,12 +173,7 @@ function IconTile({ kind }: { kind: 'person' | 'tape' | 'clock' }) {
       }}
     >
       <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" fill="none">
-        {kind === 'tape' ? (
-          <>
-            <Rect x={3} y={6} width={13} height={12} rx={2} {...stroke} />
-            <Path d="M16 10l5-3v10l-5-3z" {...stroke} />
-          </>
-        ) : kind === 'clock' ? (
+        {kind === 'clock' ? (
           <>
             <Circle cx={12} cy={12} r={9} {...stroke} />
             <Path d="M12 7v5l3 2" {...stroke} />

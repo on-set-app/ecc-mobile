@@ -19,6 +19,8 @@ jest.mock('../lib/api', () => ({
   },
   apiRequest: jest.fn(),
 }));
+// The device binding reaches expo-file-system, which Jest does not load here.
+jest.mock('../lib/legacy-takes-device', () => ({ clearLegacyTakes: jest.fn(() => false) }));
 
 const request = jest.mocked(apiRequest);
 const pair = (id: string): TokenPair => ({

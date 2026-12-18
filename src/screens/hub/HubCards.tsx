@@ -13,7 +13,7 @@ import { ConflictChip } from '../schedule/ConflictChip';
 // The Today tab's sections (ON-SET Phase 8, restyled for ON-SET 2 / T-01).
 // -----------------------------------------------------------------------------
 // One file because they are variations on the same shape: a section header
-// and the one place to go. The next shoot and tape due are small cards
+// and the one place to go. The next shoot is a small card
 // (HubDashboard.tsx, round 4); everything here is an inset grouped list (DESIGN.md: no card around every
 // section, no hero-metric blocks — counts sit trailing on a row).
 //
@@ -111,35 +111,6 @@ export function InvitationList({
           }
         />
       ))}
-    </ListGroup>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Shortcuts
-// ---------------------------------------------------------------------------
-
-/**
- * Requested tapes, when there are any. The other counters (applications,
- * saved roles, completed) said again what their own tabs say, so they are
- * gone (say each thing once) — and with nothing waiting there is no group.
- */
-export function HubShortcuts({
-  tapesRequested,
-  onOpenTapes,
-}: {
-  tapesRequested: number;
-  onOpenTapes: () => void;
-}) {
-  const { t } = useTranslation();
-  if (tapesRequested <= 0) return null;
-  return (
-    <ListGroup>
-      <ListRow
-        title={t('home.counter.tapesRequested')}
-        value={String(tapesRequested)}
-        onPress={onOpenTapes}
-      />
     </ListGroup>
   );
 }

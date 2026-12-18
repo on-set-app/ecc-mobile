@@ -61,9 +61,8 @@ const TAB_BAR_ELEVATION = 4;
 //
 // Every route stays REGISTERED. A tab that is not in a role's bar is hidden
 // with tabBarItemStyle.display, never unmounted, so every stored
-// Notification.actionRoute keeps resolving (/(tabs)/tapes, /(tabs)/bookings
-// for talent, /(tabs)/index). Tapes now lives as a segment of Applications;
-// its tab route stays as an alias.
+// Notification.actionRoute keeps resolving (/(tabs)/bookings for talent,
+// /(tabs)/index).
 //
 // Why not NativeTabs: in this expo-router version a `hidden` native tab
 // cannot be navigated to at all, which would break those stored routes and
@@ -274,19 +273,6 @@ export default function TabLayout() {
           tabBarItemStyle: producerOnly,
           tabBarIcon: ({ color, focused }) => (
             <TabBarIcon route="bookings" focused={focused} color={color} size={TAB_ICON_SIZE} />
-          ),
-        }}
-      />
-      {/* Tapes: a segment of Applications in ON-SET 2. Registered, never
-          in the bar, so /(tabs)/tapes in stored routes still opens. */}
-      <Tabs.Screen
-        name="tapes"
-        options={{
-          title: t('tabs.tapes'),
-          tabBarAccessibilityLabel: t('tabs.tapes'),
-          tabBarItemStyle: never,
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon route="tapes" focused={focused} color={color} size={TAB_ICON_SIZE} />
           ),
         }}
       />

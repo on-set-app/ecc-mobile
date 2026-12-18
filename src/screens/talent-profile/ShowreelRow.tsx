@@ -8,7 +8,7 @@ import { formatDuration, PlayGlyph } from './MediaGallery';
 // =============================================================================
 // ShowreelRow — the profile's designated showreel as one list row with a
 // play mark (ON-SET Phase 4 §1.3). Tapping opens the full-screen vertical
-// ReelViewer (round 2, W6), the same reel playback as self-tapes. The
+// ReelViewer (round 2, W6). The
 // duration is the row's trailing value.
 // =============================================================================
 

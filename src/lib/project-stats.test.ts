@@ -33,7 +33,6 @@ function makeRole(overrides: Partial<RoleStats> = {}): RoleStats {
     booked: 0,
     rejected: 0,
     newCount: 0,
-    withTape: 0,
     ...overrides,
   };
 }
@@ -153,14 +152,12 @@ describe('roleAttentionParts', () => {
     booked: 0,
     rejected: 0,
     newCount: 0,
-    withTape: 0,
     ...over,
   });
 
-  it('leads with unseen applicants and tapes when there are any', () => {
-    expect(roleAttentionParts(role({ newCount: 3, withTape: 2, submitted: 9 }))).toEqual([
+  it('leads with unseen applicants when there are any', () => {
+    expect(roleAttentionParts(role({ newCount: 3, submitted: 9 }))).toEqual([
       { kind: 'new', count: 3 },
-      { kind: 'tapes', count: 2 },
     ]);
   });
 

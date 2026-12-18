@@ -5,7 +5,7 @@
 ## Foundations, in priority order
 
 1. **The platform owns the structure.** Navigation bar, tab bar, sheets, alerts, menus, pickers, switches, swipe actions and context menus are the system's own (`expo-router` stack and `NativeTabs`, `@expo/ui`). They are configured, never redrawn.
-2. **Content leads; chrome is quiet.** Headshots, posters and tapes are the content. Brand shows in tint, type, the slate and copy, never in custom bars.
+2. **Content leads; chrome is quiet.** Headshots, posters and showreels are the content. Brand shows in tint, type, the slate and copy, never in custom bars.
 3. **Hierarchy comes from the type ramp and grouping, not from boxes or colour.**
 
 ## Navigation rules
@@ -29,7 +29,7 @@
 ## Noise budget (from the 2026-11-08 HIG audit)
 
 - **Say each thing once per screen.** A status, a date or a fee appears on the most specific element only. No countdown chip next to the real date; use relative wording ("Due tomorrow, 6 PM") only inside 48 hours.
-- **Three status tones only:** neutral (Sent, Seen, Not this time, Closed), accent text (Shortlisted, Tape requested, Offer), green (Booked, Verified). No blue, no green fees, no icons inside status tags.
+- **Three status tones only:** neutral (Sent, Seen, Not this time, Closed), accent text (Shortlisted, Offer), green (Booked, Verified). No blue, no green fees, no icons inside status tags.
 - **Boxes only when the user can act** or would lose something. Everything else is a footnote under the thing it explains. Each promise ("Free to apply", "Paid directly", "Contact hidden") appears once per flow, at the moment of decision.
 - **Text buttons are never underlined.** Bar actions are plain text or a glyph; the bell appears only on the home tab, with an unread dot.
 - **Modal grammar:** a form sheet has Cancel leading and the verb trailing in the header. Apply, Accept offer and Make an offer keep one big footer button. A read-only sheet has only Done. A multi-step flow has Cancel on step 1 and Back after that, never Back and X together.

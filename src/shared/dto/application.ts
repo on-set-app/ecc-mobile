@@ -32,11 +32,11 @@ export type ApplicantSort = (typeof ApplicantSortValues)[number];
 export const ListProjectApplicationsQuery = z.object({
   folder: z.enum(['to_review', 'shortlist', 'booked', 'no']).optional(),
   // ON-SET Phase 9 — narrow to one role. The dashboard's per-role rows
-  // ("3 new · 2 with tapes") land here; a row that opened the whole
+  // ("3 new") land here; a row that opened the whole
   // project's applicants would make its own numbers unfindable.
   roleId: z.string().trim().min(1).optional(),
   // ON-SET Phase 6 — anti-pay-to-win ordering. TRUST (the server default)
-  // ranks by identity verification, then self-tape, then oldest-first.
+  // ranks by identity verification, then oldest-first.
   // NEWEST restores the pre-Phase-6 recency order.
   sort: z.enum(ApplicantSortValues).default('TRUST'),
   cursor: z.string().optional(),
@@ -129,9 +129,6 @@ export const ApplicationView = z.object({
   // booking" to view the contract paper trail. CANCELLED also stays
   // visible until a new booking is issued.
   activeBookingId: z.string().nullable(),
-  // ON-SET Phase 6: has this applicant submitted a self-tape? Also the
-  // secondary key of the trust-first sort.
-  hasTape: z.boolean(),
   // ON-SET Phase 9 — null on the talent's own view and on the bare write
   // response.
   skillMatch: ApplicationSkillMatch.nullable(),

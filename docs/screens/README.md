@@ -34,7 +34,7 @@ flowchart TD
     PDetail --> PApps[project-applications] -->|open| AppDetail[detail-application]
 
     AppDetail -->|shortlist| Thread[detail-thread]
-    AppDetail -->|request tape / book| Bkg[detail-booking]
+    AppDetail -->|book| Bkg[detail-booking]
     Thread -->|offer card| Bkg
     Apps -->|BOOKED row| Bkg
     Bkg -->|complete| Rating[rating section on detail-booking]
@@ -103,7 +103,7 @@ flowchart TD
 ## Shared surfaces (not routes, but user-visible)
 
 Bottom sheets and overlays owned by screens above, documented inside them:
-ReportSheet (public profiles), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), TapeRequestSheet + TapeRequestCard (application detail / applications tab), BookConfirmSheet (application detail), ReasonSheet (booking detail), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
+ReportSheet (public profiles), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), BookConfirmSheet (application detail), ReasonSheet (booking detail), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
 
 ## Conventions that apply everywhere
 

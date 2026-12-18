@@ -1,7 +1,7 @@
 {
   "generated": "2026-11-15",
   "scope": "All current mobile app TSX routes including layouts; disposition is a design recommendation, not runtime verification",
-  "routeFileCount": 69,
+  "routeFileCount": 68,
   "routes": [
     {
       "source": "app/(tabs)/_layout.tsx",
@@ -62,12 +62,6 @@
       "asset": "next-scene",
       "disposition": "First-use empty Projects only",
       "sourceLines": 437
-    },
-    {
-      "source": "app/(tabs)/tapes.tsx",
-      "asset": null,
-      "disposition": "Entry or legacy route; follow destination surface",
-      "sourceLines": 19
     },
     {
       "source": "app/+not-found.tsx",
@@ -376,28 +370,28 @@
       "sourceLines": 139
     },
     {
-      "source": "app/tape-requests/[id].tsx",
+      "source": "app/tape-requests/[...rest].tsx",
       "asset": null,
-      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 271
+      "disposition": "Entry or legacy route; follow destination surface",
+      "sourceLines": 5
     },
     {
-      "source": "app/tape-requests/sides/[id].tsx",
+      "source": "app/tape-requests/index.tsx",
       "asset": null,
-      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 292
+      "disposition": "Entry or legacy route; follow destination surface",
+      "sourceLines": 5
     },
     {
-      "source": "app/tapes/record/[id].tsx",
+      "source": "app/tapes/[...rest].tsx",
       "asset": null,
-      "disposition": "Keep existing content, form, status or utility UI; no illustration proposed",
-      "sourceLines": 539
+      "disposition": "Entry or legacy route; follow destination surface",
+      "sourceLines": 5
     },
     {
-      "source": "app/tapes/review/[id].tsx",
-      "asset": "ready-for-a-take",
-      "disposition": "No local takes and a valid route to record",
-      "sourceLines": 344
+      "source": "app/tapes/index.tsx",
+      "asset": null,
+      "disposition": "Entry or legacy route; follow destination surface",
+      "sourceLines": 5
     },
     {
       "source": "app/threads/[id].tsx",

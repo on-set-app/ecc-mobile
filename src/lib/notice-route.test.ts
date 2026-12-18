@@ -1,5 +1,6 @@
 import { bellRowRoute, noticeRoute, pushTapRoute, RETIRED_CALENDAR_ROUTE } from './notice-route';
 import { INVITE_FRIENDS_ROUTE } from './referral-routes';
+import { RETIRED_TAPES_ROUTE } from './retired-tape-routes';
 import {
   VERIFY_IDENTITY_ROUTE,
   VERIFY_IDENTITY_START_ROUTE,
@@ -96,6 +97,45 @@ describe('noticeRoute', () => {
 
   it('has nowhere to go without a route', () => {
     for (const value of [null, undefined, '', 42, {}]) expect(noticeRoute(value)).toBeNull();
+  });
+});
+
+// Self-tapes were removed (2026-12-18) but the backend still sends tape
+// notices, and old ones stay in the bell. They open the role-neutral /tapes
+// redirect, which picks Applications by role (retired-tape-routes).
+describe('retired tape notices', () => {
+  const TAPE_TYPES = ['TAPE_REQUESTED', 'TAPE_SUBMITTED', 'TAPE_DECLINED', 'TAPE_CANCELLED', 'TAPE_FOO'];
+  const ANY_ROUTES = [null, '/tape-requests/r1', '/applications/a1', '/my-applications/a1'];
+
+  it.each(TAPE_TYPES)('a %s push opens the tape redirect whatever its route', (type) => {
+    for (const actionRoute of ANY_ROUTES) {
+      expect(pushTapRoute({ type, actionRoute, subjectId: 'r1' })).toBe(RETIRED_TAPES_ROUTE);
+    }
+  });
+
+  it.each(TAPE_TYPES)('a %s bell row opens the tape redirect whatever its route', (type) => {
+    for (const actionRoute of ANY_ROUTES) {
+      expect(bellRowRoute({ type, actionRoute })).toBe(RETIRED_TAPES_ROUTE);
+    }
+  });
+
+  it.each([
+    '/tape-requests/r1',
+    '/tape-requests/sides/r1',
+    '/tapes/record/r1',
+    '/tapes/review/r1',
+    '/(tabs)/tapes',
+    '/tapes',
+  ])('an old tape route %s opens the tape redirect, with or without a type', (actionRoute) => {
+    expect(noticeRoute(actionRoute)).toBe(RETIRED_TAPES_ROUTE);
+    expect(pushTapRoute({ actionRoute })).toBe(RETIRED_TAPES_ROUTE);
+    expect(bellRowRoute({ type: 'APPLICATION_SHORTLISTED', actionRoute })).toBe(RETIRED_TAPES_ROUTE);
+  });
+
+  it('leaves other routes untouched', () => {
+    expect(noticeRoute('/applications/a1')).toBe('/applications/a1');
+    expect(noticeRoute('/tapes-archive')).toBe('/tapes-archive');
+    expect(bellRowRoute({ type: 'BOOKING_ISSUED', actionRoute: '/bookings/b1' })).toBe('/bookings/b1');
   });
 });
 

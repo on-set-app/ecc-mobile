@@ -13,12 +13,6 @@ import { BookingStatuses } from '../shared/enums';
 //   New applicants  — the live project with the most unseen applications
 //                     (ProjectStats.newCount). The row names that project and
 //                     shows ITS count, because that is where it opens.
-//   Self-tapes      — applications still in a To review folder that carry a
-//                     submitted self-tape (ApplicationView.hasTape), read from
-//                     the folders of the live projects whose stats show any
-//                     tape. RoleStats.withTape alone also counts shortlisted
-//                     and booked people and never goes down, so it only
-//                     picks which folders to read.
 //   Offers pending  — ISSUED bookings from the producer's active folder.
 //
 // Each row stands alone: a failed read drops its row, not the others.
@@ -28,11 +22,9 @@ import { BookingStatuses } from '../shared/enums';
 export const TODAY_FACES = 3;
 /** One applicants page to find unseen faces among the newest. */
 export const TODAY_FACE_SCAN_LIMIT = 20;
-/** Active bookings / To-review folders: 50 a page (the API max), up to 3 pages each. */
+/** Active bookings: 50 a page (the API max), up to 3 pages. */
 export const TODAY_PAGE_LIMIT = 50;
 export const TODAY_MAX_PAGES = 3;
-/** At most this many projects' To-review folders are read for the tape count. */
-export const TODAY_TAPE_PROJECTS = 5;
 
 export interface NewApplicantsRow {
   projectId: string;
@@ -50,50 +42,6 @@ export function newApplicantsRow(
     if (best === null || s.newCount > best.count) best = { projectId: s.projectId, count: s.newCount };
   }
   return best;
-}
-
-/**
- * Live projects whose stats show any applicant with a tape, most tapes
- * first, capped. Their To-review folders are what the tape row reads.
- */
-export function tapeCandidateProjects(
-  stats: readonly ProjectStats[],
-  liveProjectIds: ReadonlySet<string>,
-  max: number = TODAY_TAPE_PROJECTS,
-): string[] {
-  return stats
-    .filter((s) => liveProjectIds.has(s.projectId))
-    .map((s) => ({ id: s.projectId, n: s.roles.reduce((sum, r) => sum + r.withTape, 0) }))
-    .filter((row) => row.n > 0)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, max)
-    .map((row) => row.id);
-}
-
-export interface TapesRow {
-  /** Self-tapes waiting in To review across the folders read. */
-  count: number;
-  /** The project holding the most of them: where the row opens. */
-  projectId: string | null;
-  /** False when a folder hit the page cap or more projects had tapes than were read. */
-  complete: boolean;
-}
-
-/** Count To-review applications with a submitted tape, per project read. */
-export function tapesToReviewRow(
-  folders: readonly { projectId: string; items: readonly ApplicationView[]; complete: boolean }[],
-  allCandidatesRead: boolean,
-): TapesRow {
-  let count = 0;
-  let best: { projectId: string; n: number } | null = null;
-  let complete = allCandidatesRead;
-  for (const folder of folders) {
-    const n = folder.items.filter((a) => a.hasTape).length;
-    count += n;
-    if (!folder.complete) complete = false;
-    if (n > 0 && (best === null || n > best.n)) best = { projectId: folder.projectId, n };
-  }
-  return { count, projectId: best?.projectId ?? null, complete };
 }
 
 /** Offers the producer sent that talent has not answered yet. */

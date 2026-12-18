@@ -4,7 +4,6 @@ import {
   compareColumn,
   compareColumnWidth,
   compareRequirements,
-  compareTapeState,
   isRejectable,
   parseCompareIds,
   serializeCompareIds,
@@ -50,7 +49,6 @@ function makeApp(overrides: Partial<ApplicationView> = {}): ApplicationView {
     },
     role: null,
     activeBookingId: null,
-    hasTape: false,
     skillMatch: { requiredHits: 2, requiredTotal: 3, preferredHits: 0, preferredTotal: 0 },
     ...overrides,
   } as ApplicationView;
@@ -66,7 +64,6 @@ function source(overrides: Partial<CompareSource> = {}): CompareSource {
       languages: ['ENGLISH'],
       governorate: 'Cairo',
     },
-    tapeRequests: [],
     ...overrides,
   };
 }
@@ -92,17 +89,6 @@ describe('parseCompareIds / serializeCompareIds', () => {
     expect(parseCompareIds(['a,b', 'c'])).toEqual(['a', 'b', 'c']);
     expect(parseCompareIds(undefined)).toEqual([]);
     expect(parseCompareIds('')).toEqual([]);
-  });
-});
-
-describe('compareTapeState', () => {
-  it('prefers a received tape, then an open request', () => {
-    expect(compareTapeState(true, [{ status: 'REQUESTED' }])).toBe('received');
-    expect(compareTapeState(false, [{ status: 'CANCELLED' }, { status: 'REQUESTED' }])).toBe(
-      'requested',
-    );
-    expect(compareTapeState(false, [{ status: 'DECLINED' }])).toBe('none');
-    expect(compareTapeState(false, null)).toBe('none');
   });
 });
 
@@ -150,7 +136,6 @@ describe('compareColumn', () => {
       dialectHits: { hits: 1, total: 2 },
       languages: ['ENGLISH'],
       requiredSkills: { hits: 2, total: 3 },
-      tape: 'none',
       canShortlist: true,
       canReject: true,
     });
@@ -206,7 +191,7 @@ describe('compareColumn', () => {
   });
 
   it('works without the public profile', () => {
-    const col = compareColumn(source({ profile: null, tapeRequests: null }), ROLE, true);
+    const col = compareColumn(source({ profile: null }), ROLE, true);
     expect(col).toMatchObject({
       heightCm: null,
       heightFit: 'missing',

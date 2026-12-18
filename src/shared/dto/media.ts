@@ -22,10 +22,6 @@ export const MEDIA_ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/quicktime'] as con
 export const MEDIA_THUMB_KEY_SEGMENT = 'thumb';
 export const MEDIA_MAX_THUMB_BYTES = 1 * 1024 * 1024; // 1 MB
 
-// TAPE (Sprint 11): self-tape audition video requested by a producer.
-// Uploaded under talent/{talentId}/tape/ and referenced from a
-// TapeRequest row — never becomes a MediaAsset, never counts toward the
-// gallery cap (same carve-out as THUMBNAIL).
 // Typed comp-card slots are one-per-slot: registering a new IMAGE with one
 // of these shotTypes supersedes (soft-deletes) the previous active asset of
 // the same slot, so a replacement is net-zero against the gallery cap.
@@ -45,7 +41,7 @@ export function isTypedShotType(value: unknown): value is TypedShotType {
   );
 }
 
-export const MediaUploadPurposeValues = ['ASSET', 'THUMBNAIL', 'TAPE'] as const;
+export const MediaUploadPurposeValues = ['ASSET', 'THUMBNAIL'] as const;
 export type MediaUploadPurpose = (typeof MediaUploadPurposeValues)[number];
 
 export const CreateUploadUrlInput = z
@@ -61,24 +57,6 @@ export const CreateUploadUrlInput = z
     shotType: z.enum(ShotTypeValues).optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.purpose === 'TAPE') {
-      if (data.kind !== 'VIDEO') {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['kind'],
-          message: 'tapes must be VIDEO kind',
-        });
-      }
-      if (!(MEDIA_ALLOWED_VIDEO_TYPES as readonly string[]).includes(data.contentType)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['contentType'],
-          message: 'tapes require a video content type',
-        });
-      }
-      // sizeBytes ≤ MEDIA_MAX_VIDEO_BYTES already enforced by the base schema.
-      return;
-    }
     if (data.purpose !== 'THUMBNAIL') return;
     if (data.kind !== 'IMAGE') {
       ctx.addIssue({
@@ -100,8 +78,7 @@ export type CreateUploadUrlInput = z.infer<typeof CreateUploadUrlInput>;
 export const CreateUploadUrlResponse = z.object({
   key: z.string(),
   uploadUrl: z.string().url(),
-  // Q1.6 (QA F-17): absent for private purposes (TAPE). Tapes are reachable
-  // only through short-lived signed URLs minted on the read path.
+  // Q1.6 (QA F-17): absent for private upload purposes.
   publicUrl: z.string().url().optional(),
   expiresAt: z.string().datetime(),
   headers: z.record(z.string(), z.string()),

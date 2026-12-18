@@ -36,6 +36,7 @@ import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
 import { hydrateIntroSeen, noteSessionStatus } from '@/src/lib/intro';
+import { clearLegacyTakes } from '@/src/lib/legacy-takes-device';
 import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
@@ -135,6 +136,13 @@ function RootLayoutInner() {
   useEffect(() => {
     noteSessionStatus(session.status);
   }, [session.status]);
+
+  // Old builds left recorded self-tape takes on the device. Delete them once
+  // per launch, after the first frame so startup never waits on the disk.
+  useEffect(() => {
+    const timer = setTimeout(clearLegacyTakes, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Sync the app language to the backend so server-rendered notifications
   // and system messages match what the user reads. Only when it differs
@@ -331,9 +339,13 @@ function RootStack() {
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
       <Stack.Screen name="invite-friends" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="i/[code]" options={{ animation: 'none' }} />
-      {/* Talent application status (T-11) and one tape request (T-14). */}
+      {/* Talent application status (T-11). */}
       <Stack.Screen name="my-applications/[id]" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="tape-requests/[id]" options={{ animation: forwardAnimation }} />
+      {/* Retired self-tape links: redirects to Applications, no screen of their own. */}
+      <Stack.Screen name="tapes/index" options={{ animation: 'none' }} />
+      <Stack.Screen name="tapes/[...rest]" options={{ animation: 'none' }} />
+      <Stack.Screen name="tape-requests/index" options={{ animation: 'none' }} />
+      <Stack.Screen name="tape-requests/[...rest]" options={{ animation: 'none' }} />
       {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
       <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
       <Stack.Screen

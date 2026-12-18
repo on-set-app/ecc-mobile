@@ -70,19 +70,11 @@
       "expo-localization",
       "expo-video",
       [
-        "expo-camera",
-        {
-          "cameraPermission": "ON-SET بيستخدم الكاميرا عشان تصوّر سيلف-تيب للكاستنج اللي بيتطلب منك، وعشان تصوّر صورك ومستند التحقق.",
-          "microphonePermission": "ON-SET بيستخدم الميكروفون عشان يسجّل الصوت مع السيلف-تيب بتاعك.",
-          "recordAudioAndroid": true
-        }
-      ],
-      [
         "expo-image-picker",
         {
           "photosPermission": "ON-SET بيوصل لصورك عشان تختار صور وفيديوهات تحطها على ملفك.",
-          "cameraPermission": "ON-SET بيستخدم الكاميرا عشان تصوّر سيلف-تيب للكاستنج اللي بيتطلب منك، وعشان تصوّر صورك ومستند التحقق.",
-          "microphonePermission": "ON-SET بيستخدم الميكروفون عشان يسجّل الصوت مع السيلف-تيب بتاعك."
+          "cameraPermission": "ON-SET بيستخدم الكاميرا عشان تصوّر لوجو شركتك أو مستند التحقق بتاعك.",
+          "microphonePermission": "ON-SET بيستخدم الميكروفون في التحقق من الهوية، لما بيسجّل فيديو قصير ليك."
         }
       ],
       [

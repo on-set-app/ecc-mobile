@@ -25,20 +25,15 @@ import { isolateLines } from '@/src/lib/isolate-lines';
 import { listOwnApplications, withdrawApplication } from '@/src/lib/application-client';
 import {
   buildApplicationTimeline,
-  NEXT_ACTIONS,
   TIMELINE_STEPS,
-  type NextAction,
   type TimelineStepKey,
 } from '@/src/lib/application-timeline';
 import { getMyBooking } from '@/src/lib/booking-client';
 import { formatDateRange } from '@/src/lib/date-format';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { listApplicationTapeRequests } from '@/src/lib/tape-client';
 import { recallApplication, rememberApplications } from '@/src/screens/my-application/application-cache';
 import { StatusTimeline } from '@/src/screens/my-application/StatusTimeline';
-import { dueText } from '@/src/screens/tape/tape-due';
 import type { ApplicationView } from '@/src/shared/dto/application';
-import type { TapeRequestView } from '@/src/shared/dto/tape-request';
 import type { BookingStatus } from '@/src/shared/enums';
 
 // =============================================================================
@@ -47,10 +42,9 @@ import type { BookingStatus } from '@/src/shared/enums';
 // Lead line (role; project · shoot dates) with the ONE status Tag at the
 // top trailing edge, a sentence saying what it means, then the honest
 // timeline (src/lib/application-timeline.ts: "Seen" only once the producer
-// has looked; a tape step only when a tape was asked for; future steps
-// inactive and undated). The next step, when there is one, is the single
-// primary action in the bottom bar: the tape request, the offer, or the
-// booking. Below: the chat with the producer (it exists from the
+// has looked; future steps inactive and undated). The next step, when
+// there is one, is the single primary action in the bottom bar: the offer
+// or the booking. Below: the chat with the producer (it exists from the
 // shortlist on), the role, and Withdraw while the API allows it
 // (SUBMITTED / SHORTLISTED — never once booked).
 //
@@ -64,7 +58,6 @@ const MAX_PAGES = 10;
 
 interface Detail {
   app: ApplicationView;
-  tape: TapeRequestView | null;
   booking: BookingStatus | null;
 }
 
@@ -87,16 +80,12 @@ async function findOwnApplication(id: string): Promise<ApplicationView | null> {
 }
 
 async function loadDetail(app: ApplicationView): Promise<Detail> {
-  const [tapes, booking] = await Promise.all([
-    listApplicationTapeRequests(app.id).catch(() => [] as TapeRequestView[]),
-    app.activeBookingId
-      ? getMyBooking(app.activeBookingId)
-          .then((b) => b.status)
-          .catch(() => null)
-      : Promise.resolve(null),
-  ]);
-  const newest = [...tapes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
-  return { app, tape: newest, booking };
+  const booking = app.activeBookingId
+    ? await getMyBooking(app.activeBookingId)
+        .then((b) => b.status)
+        .catch(() => null)
+    : null;
+  return { app, booking };
 }
 
 function MyApplicationScreen() {
@@ -111,7 +100,7 @@ function MyApplicationScreen() {
   const [load, setLoad] = useState<Load>(() => {
     const cached = recallApplication(id);
     return cached
-      ? { status: 'ready', detail: { app: cached, tape: null, booking: null } }
+      ? { status: 'ready', detail: { app: cached, booking: null } }
       : { status: 'loading' };
   });
   const [withdrawing, setWithdrawing] = useState(false);
@@ -133,7 +122,7 @@ function MyApplicationScreen() {
     }
   }, [id, t]);
 
-  // On focus: a tape sent or an offer answered elsewhere moves the timeline.
+  // On focus: an offer answered elsewhere moves the timeline.
   useFocusEffect(
     useCallback(() => {
       void refresh();
@@ -159,13 +148,12 @@ function MyApplicationScreen() {
     );
   }
 
-  const { app, tape, booking } = load.detail;
+  const { app, booking } = load.detail;
   const role = app.role;
   const timeline = buildApplicationTimeline({
     status: app.status,
     createdAt: app.createdAt,
     seenAt: app.producerSeenAt ?? null,
-    tape: tape ? { status: tape.status, createdAt: tape.createdAt, submittedAt: tape.submittedAt } : null,
     booking,
   });
   const currentKey = timeline.steps.find((step) => step.state === 'current')?.key ?? TIMELINE_STEPS.SENT;
@@ -182,12 +170,6 @@ function MyApplicationScreen() {
         return t('myApplication.line.seen');
       case TIMELINE_STEPS.SHORTLISTED:
         return t('myApplication.line.shortlisted');
-      case TIMELINE_STEPS.TAPE_REQUESTED:
-        return tape?.dueAt
-          ? t('myApplication.line.tapeRequested', { date: dueText(tape.dueAt, lang) })
-          : t('myApplication.line.tapeRequestedNoDue');
-      case TIMELINE_STEPS.TAPE_SENT:
-        return t('myApplication.line.tapeSent');
       case TIMELINE_STEPS.OFFER:
         return t('myApplication.line.offer');
       case TIMELINE_STEPS.BOOKED:
@@ -202,11 +184,8 @@ function MyApplicationScreen() {
     }
   };
 
-  const runNext = (next: NextAction) => {
-    if (next === NEXT_ACTIONS.OPEN_TAPE && tape) {
-      router.push({ pathname: '/tape-requests/[id]', params: { id: tape.id, applicationId: app.id } });
-      return;
-    }
+  // Both next steps (view the offer, view the booking) open the booking.
+  const runNext = () => {
     if (app.activeBookingId) {
       router.push({ pathname: '/bookings/[id]', params: { id: app.activeBookingId } } as never);
     }
@@ -228,7 +207,7 @@ function MyApplicationScreen() {
                 const updated = await withdrawApplication(app.id);
                 setLoad({
                   status: 'ready',
-                  detail: { app: { ...app, status: updated.status }, tape, booking },
+                  detail: { app: { ...app, status: updated.status }, booking },
                 });
                 toast.showSuccess(t('applications.withdrawSuccess'));
               } catch (err) {
@@ -339,7 +318,7 @@ function MyApplicationScreen() {
             label={t(`myApplication.action.${timeline.next}`)}
             size="lg"
             fullWidth
-            onPress={() => runNext(timeline.next as NextAction)}
+            onPress={runNext}
           />
         </View>
       ) : null}

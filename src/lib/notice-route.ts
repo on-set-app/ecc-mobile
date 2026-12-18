@@ -1,5 +1,6 @@
 import { NotificationTypes, Roles } from '../shared/enums';
 import { INVITE_FRIENDS_ROUTE } from './referral-routes';
+import { isRetiredTapeNoticeType, isRetiredTapeRoute, RETIRED_TAPES_ROUTE } from './retired-tape-routes';
 import { homeHrefForRole } from './route-access';
 import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 
@@ -17,6 +18,10 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 // Retired routes: the backend is not changing and old notices stay in the
 // bell, so an `actionRoute` can still name a screen this build no longer has.
 // Those are folded to a screen that exists instead of landing on +not-found.
+//
+// Self-tapes were removed (retired-tape-routes.ts). A tape notice — any TAPE_*
+// type, or any route under /tapes, /tape-requests or /(tabs)/tapes — opens
+// the /tapes redirect, which lands on Applications for the viewer's role.
 // =============================================================================
 
 /**
@@ -64,6 +69,7 @@ const TYPE_ROUTES: Readonly<Record<string, string>> = {
 /** The in-app route for a notice's `actionRoute`, or null when it has none. */
 export function noticeRoute(actionRoute: unknown, type?: unknown): string | null {
   if (typeof type === 'string' && Object.prototype.hasOwnProperty.call(TYPE_ROUTES, type)) return TYPE_ROUTES[type];
+  if (isRetiredTapeNoticeType(type) || isRetiredTapeRoute(actionRoute)) return RETIRED_TAPES_ROUTE;
   if (typeof actionRoute !== 'string' || actionRoute.length === 0) return null;
   return statusRouteFor(actionRoute) ?? retiredRouteLanding(actionRoute) ?? actionRoute;
 }

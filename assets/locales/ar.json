@@ -1,8 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "ON-SET",
-    "NSCameraUsageDescription": "ON-SET بيستخدم الكاميرا عشان تصوّر سيلف-تيب للكاستنج اللي بيتطلب منك، وعشان تصوّر صورك ومستند التحقق.",
-    "NSMicrophoneUsageDescription": "ON-SET بيستخدم الميكروفون عشان يسجّل الصوت مع السيلف-تيب بتاعك.",
+    "NSCameraUsageDescription": "ON-SET بيستخدم الكاميرا عشان تصوّر لوجو شركتك أو مستند التحقق بتاعك.",
+    "NSMicrophoneUsageDescription": "ON-SET بيستخدم الميكروفون في التحقق من الهوية، لما بيسجّل فيديو قصير ليك.",
     "NSPhotoLibraryUsageDescription": "ON-SET بيوصل لصورك عشان تختار صور وفيديوهات تحطها على ملفك.",
     "NSLocationWhenInUseUsageDescription": "ON-SET بيستخدم موقعك عشان تحط دبوس على مكان التصوير. تقدر كمان تحرّك الخريطة بإيدك."
   }

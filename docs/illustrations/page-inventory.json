@@ -520,31 +520,6 @@
       "placementNote": "The title is start-aligned (not centred), so the art is start-aligned too."
     },
     {
-      "route": "/tape-requests/[id]",
-      "file": "app/tape-requests/[id].tsx",
-      "flow": "info",
-      "step": null,
-      "kind": "self-tape",
-      "motif": "A phone on a mini tripod beside the sides: your self-tape set-up",
-      "placement": "Above the title2 row (role title / t('tape.sectionTitle'), ~line 142)",
-      "align": "start",
-      "treatment": "include",
-      "status": "placed",
-      "notes": "Instruction page with no hero image."
-    },
-    {
-      "route": "/tapes/record/[id] (camera permission)",
-      "file": "app/tapes/record/[id].tsx",
-      "flow": "self-tape",
-      "step": "permission gate",
-      "kind": "self-tape",
-      "motif": "A phone on a mini tripod: getting set up",
-      "placement": "PermissionGate only (~lines 407-430): above title1 t('tapes.studio.permTitle') (~line 424). Never over the live camera.",
-      "align": "start",
-      "treatment": "include",
-      "status": "placed"
-    },
-    {
       "route": "/client-links/[id]",
       "file": "app/client-links/[id].tsx",
       "flow": "detail",
@@ -604,21 +579,6 @@
       "route": "/threads/[id]",
       "file": "app/threads/[id].tsx",
       "reason": "Chat thread."
-    },
-    {
-      "route": "/tapes/record/[id]",
-      "file": "app/tapes/record/[id].tsx",
-      "reason": "Live camera recorder (only the permission gate gets art, see pages)."
-    },
-    {
-      "route": "/tapes/review/[id]",
-      "file": "app/tapes/review/[id].tsx",
-      "reason": "Media player; empty state has its own art plan."
-    },
-    {
-      "route": "/tape-requests/sides/[id]",
-      "file": "app/tape-requests/sides/[id].tsx",
-      "reason": "Reading view with text-size controls."
     },
     {
       "route": "/projects/[id]",

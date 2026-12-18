@@ -1,5 +1,5 @@
 // =============================================================================
-// Reel playback maths (production round 2, W6: full-screen tape viewer).
+// Reel playback maths (production round 2, W6: full-screen reel viewer).
 // -----------------------------------------------------------------------------
 // Pure helpers behind ReelVideo's timeline: clock labels, progress, scrub
 // position and seek steps. Times are in seconds, the unit expo-video uses.

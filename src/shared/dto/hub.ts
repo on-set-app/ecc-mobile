@@ -93,7 +93,6 @@ export type HubInvitation = z.infer<typeof HubInvitation>;
 export const HubCounters = z.object({
   pendingApplications: z.number().int().nonnegative(),
   savedDrafts: z.number().int().nonnegative(),
-  tapesRequested: z.number().int().nonnegative(),
   completedThisMonth: z.number().int().nonnegative(),
 });
 export type HubCounters = z.infer<typeof HubCounters>;

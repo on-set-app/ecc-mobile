@@ -6,8 +6,8 @@ import type { ApplicationSkillMatch } from '../shared/dto/application';
 // Skill match (ON-SET Phase 9) — how the applicant row explains its own
 // position in the producer's trust-first order.
 // -----------------------------------------------------------------------------
-// The row already shows the two visible ranking inputs above skills
-// (verified, has-tape). These are the next two, and they are shown for the
+// The row already shows the visible ranking input above skills
+// (verified). These are the next two, and they are shown for the
 // same reason: a producer looking at an order they believe is merit-based
 // should be able to see the merit.
 //
