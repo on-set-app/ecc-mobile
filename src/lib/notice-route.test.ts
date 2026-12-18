@@ -204,3 +204,28 @@ describe('notices never route by subjectId', () => {
     }
   });
 });
+
+// Simplification step 2 (ecc-backend #41): to a producer whose booking a
+// talent's block cancelled. Opens the application, never says why.
+describe('PRODUCER_BOOKING_CANCELLED', () => {
+  const type = 'PRODUCER_BOOKING_CANCELLED';
+
+  it('opens the server’s route, a screen that exists', () => {
+    expect(existsSync(join(APP, 'applications', '[id].tsx'))).toBe(true);
+    expect(bellRowRoute({ type, actionRoute: '/applications/a1' })).toBe('/applications/a1');
+    expect(pushTapRoute({ type, actionRoute: '/applications/a1' })).toBe('/applications/a1');
+  });
+
+  it('falls back to the application when the server named no route', () => {
+    expect(pushTapRoute({ type, applicationId: 'a1' })).toBe('/applications/a1');
+    expect(bellRowRoute({ type, actionRoute: null, subjectType: 'application', subjectId: 'a1' })).toBe(
+      '/applications/a1',
+    );
+  });
+
+  it('builds no route from another subject, or for another type', () => {
+    expect(bellRowRoute({ type, actionRoute: null, subjectType: 'booking', subjectId: 'b1' })).toBeNull();
+    expect(pushTapRoute({ type: 'BOOKING_CANCELLED', applicationId: 'a1' })).toBeNull();
+    expect(pushTapRoute({ type, applicationId: '' })).toBeNull();
+  });
+});

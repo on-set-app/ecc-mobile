@@ -19,7 +19,29 @@ export const APPLICATION_ERROR_CODES = {
    * its producer was suspended or deleted (was 403 NotAllowed before).
    */
   RoleNotOpen: 'ROLE_NOT_OPEN',
+  /**
+   * 403 — simplification step 2: the producer's shortlist, un-shortlist,
+   * reject or new note while the talent has blocked them. Neutral on
+   * purpose: it never says who blocked whom.
+   */
+  Closed: 'APPLICATION_CLOSED',
 } as const satisfies Record<string, string>;
 
 export type ApplicationErrorCode =
   (typeof APPLICATION_ERROR_CODES)[keyof typeof APPLICATION_ERROR_CODES];
+
+/** The copy for 403 APPLICATION_CLOSED: neutral, never mentions a block. */
+export const APPLICATION_CLOSED_COPY_KEY = 'applications.errors.closed';
+
+/**
+ * The producer's action was refused because the application is closed. The
+ * screen shows "This application is closed." (api-error-copy.ts) and
+ * re-reads the application. Matched structurally, like the other codes here.
+ */
+export function isApplicationClosedError(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { code?: unknown }).code === APPLICATION_ERROR_CODES.Closed
+  );
+}

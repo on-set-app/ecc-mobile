@@ -1671,6 +1671,7 @@
       "load": "Couldn't load applications.",
       "unshortlistFailed": "Couldn't remove from the shortlist.",
       "invalidTransition": "This application has changed. Refresh to see where it stands.",
+      "closed": "This application is closed.",
       "roleNotOpen": "This role is closed or the call isn't published, so you can't do that now."
     },
     "shortlistSuccess": "Talent shortlisted.",
@@ -1770,6 +1771,8 @@
         "bulkDone_one": "Moved 1 person to Not this time.",
         "bulkDone_other": "Moved {{count}} people to Not this time.",
         "bulkFailed": "Couldn't confirm {{count}}. The list shows where everyone stands now.",
+        "bulkSkipped_one": "1 person couldn't be changed.",
+        "bulkSkipped_other": "{{count}} people couldn't be changed.",
         "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now."
       },
       "compare": {
@@ -3316,7 +3319,7 @@
     "thisProducer": "this producer",
     "confirmTitle": "Block {{name}}?",
     "unblockTitle": "Unblock {{name}}?",
-    "unblockBody": "They'll be able to find you in search and invite you again, and the chats the block closed reopen. Applications, offers and invites it declined don't come back.",
+    "unblockBody": "They'll be able to find you in search and invite you again. Chats, bookings, applications, offers and invites the block closed, cancelled or declined stay that way.",
     "blockedToast": "Blocked.",
     "unblockedToast": "Unblocked.",
     "reasons": {

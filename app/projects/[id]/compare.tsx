@@ -23,6 +23,7 @@ import {
   type CompareSource,
 } from '@/src/lib/applicant-compare';
 import { projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
+import { isApplicationClosedError } from '@/src/lib/application-error-codes';
 import {
   getApplication,
   rejectApplication,
@@ -171,6 +172,8 @@ function ApplicantCompareScreen() {
       replaceApp(await shortlistApplication(column.applicationId));
       toast.showSuccess(t('applications.shortlistSuccess'));
     } catch (err) {
+      // A block closed it: "This application is closed.", then re-read.
+      if (isApplicationClosedError(err)) setAttempt((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.shortlistFailed',
@@ -189,6 +192,7 @@ function ApplicantCompareScreen() {
       replaceApp(await rejectApplication(column.applicationId));
       toast.showInfo(t('applications.rejectSuccess'));
     } catch (err) {
+      if (isApplicationClosedError(err)) setAttempt((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.rejectFailed',

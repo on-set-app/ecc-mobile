@@ -43,6 +43,11 @@ describe('NotificationView type', () => {
     expect(NotificationView.parse(row('TALENT_UNAVAILABLE')).type).toBe('TALENT_UNAVAILABLE');
   });
 
+  it('knows PRODUCER_BOOKING_CANCELLED', () => {
+    expect(NotificationTypes.ProducerBookingCancelled).toBe('PRODUCER_BOOKING_CANCELLED');
+    expect(NotificationView.parse(row('PRODUCER_BOOKING_CANCELLED')).type).toBe('PRODUCER_BOOKING_CANCELLED');
+  });
+
   it('still parses a type added later', () => {
     expect(NotificationView.parse(row('SOMETHING_NEW')).type).toBe('SOMETHING_NEW');
   });

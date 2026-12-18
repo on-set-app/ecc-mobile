@@ -80,6 +80,20 @@ describe('apiErrorCopy', () => {
     }
   });
 
+  it('says a blocked application is closed, neutrally, for the producer', () => {
+    const err = new ApiError(403, 'APPLICATION_CLOSED', 'Application is closed');
+    expect(
+      apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x', audience: API_ERROR_AUDIENCES.PRODUCER }),
+    ).toBe('t:applications.errors.closed');
+  });
+
+  it('tells a producer posting into a block-closed thread that it is closed', () => {
+    const err = new ApiError(409, 'THREAD_CLOSED', 'Thread is closed');
+    expect(
+      apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x', audience: API_ERROR_AUDIENCES.PRODUCER }),
+    ).toBe('t:messaging.lock.closed');
+  });
+
   it('says the same on the applicant screen when a block refuses a new offer', () => {
     const err = new ApiError(403, 'BOOKING_CLOSED', 'Booking is closed');
     expect(

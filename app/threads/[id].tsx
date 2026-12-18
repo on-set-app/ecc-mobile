@@ -137,6 +137,8 @@ const MESSAGE_PAGE_SIZE = 50;
 
 /** 403 on send: one side blocked the other, so the thread is closed. */
 const THREAD_BLOCKED_CODE = 'THREAD_BLOCKED';
+/** 409 on the producer's send into a thread a block closed (step 2). */
+const THREAD_CLOSED_CODE = 'THREAD_CLOSED';
 /** Delay before the second reload after an unblock (see useProducerBlock). */
 const UNBLOCK_REOPEN_REFRESH_MS = 1200;
 
@@ -168,11 +170,11 @@ function ThreadDetailScreen() {
     threadLoad.status === 'ready' && threadLoad.thread.counterparty.role === 'PRODUCER'
       ? threadLoad.thread.counterparty.profileId
       : undefined;
-  // N-3: a block closes the conversation and an unblock reopens it on the
-  // server. Lock the composer the moment the block lands, then reload so
-  // the lock bar (or the reopened thread) carries the server's state.
-  // The server reopens threads just after it answers the unblock, so a
-  // second reload a moment later picks up the reopened state.
+  // N-3: a block closes the conversation. Lock the composer the moment the
+  // block lands, then reload so the lock bar carries the server's state.
+  // Simplification step 2: an unblock reopens nothing (the thread and any
+  // booking stay as the block left them); the reloads after it only pick
+  // up whatever the server now says.
   const loadInitialRef = useRef<() => Promise<void>>(async () => undefined);
   const reopenRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -382,7 +384,7 @@ function ThreadDetailScreen() {
       // A block between the two sides closes the conversation: show it the
       // way a closed thread reads rather than as a failed send, then reload
       // so the lock bar carries the server's reason.
-      if (err instanceof ApiError && err.code === THREAD_BLOCKED_CODE) {
+      if (err instanceof ApiError && (err.code === THREAD_BLOCKED_CODE || err.code === THREAD_CLOSED_CODE)) {
         setThreadLoad((prev) =>
           prev.status === 'ready'
             ? { ...prev, thread: { ...prev.thread, state: 'CLOSED' as const } }
