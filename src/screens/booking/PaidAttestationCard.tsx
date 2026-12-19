@@ -6,6 +6,8 @@ import { Button, ListGroup, ListRow, Stack, Surface, Text, useToast } from '@/sr
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { attestBookingPayment } from '@/src/lib/booking-client';
+import { isBookingClosed } from '@/src/lib/booking-closed';
+import { isBookingClosedError } from '@/src/lib/booking-error-codes';
 import type { BookingView } from '@/src/shared/dto/booking';
 
 // =============================================================================
@@ -23,14 +25,19 @@ import type { BookingView } from '@/src/shared/dto/booking';
 //     unavoidable — we have no visibility into a bank transfer — and the
 //     honest move is to say it rather than let the producer's trust card
 //     imply we checked.
+//
+// A closed booking (a block stands between the two sides) asks nothing: an
+// answer already given still shows, the question does not.
 // =============================================================================
 
 export interface PaidAttestationCardProps {
   readonly booking: BookingView;
   readonly onAnswered: (updated: BookingView) => void;
+  /** The server refused the answer because the booking is closed: re-read it. */
+  readonly onClosed?: () => void;
 }
 
-export function PaidAttestationCard({ booking, onAnswered }: PaidAttestationCardProps) {
+export function PaidAttestationCard({ booking, onAnswered, onClosed }: PaidAttestationCardProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -58,6 +65,8 @@ export function PaidAttestationCard({ booking, onAnswered }: PaidAttestationCard
     );
   }
 
+  if (isBookingClosed(booking)) return null;
+
   const answer = async (paidOnTime: boolean) => {
     if (busy) return;
     setBusy(true);
@@ -66,6 +75,7 @@ export function PaidAttestationCard({ booking, onAnswered }: PaidAttestationCard
       onAnswered(updated);
       toast.showSuccess(t('paidAttestation.thanks'));
     } catch (err) {
+      if (isBookingClosedError(err)) onClosed?.();
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'paidAttestation.errors.failed' }),
       );

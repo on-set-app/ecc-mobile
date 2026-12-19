@@ -30,6 +30,7 @@ import {
   withoutNote,
 } from '@/src/lib/applicant-notes';
 import { publishNoteCount } from '@/src/lib/applicant-notes-events';
+import { isApplicationClosedError } from '@/src/lib/application-error-codes';
 import { isolate } from '@/src/lib/bidi';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -160,6 +161,8 @@ function ApplicantNotesSheet() {
               audience: API_ERROR_AUDIENCES.PRODUCER,
             }),
       );
+      // A block closed the application: back to it, which re-reads on focus.
+      if (isApplicationClosedError(err)) close();
     } finally {
       if (mountedRef.current) setSaving(false);
     }

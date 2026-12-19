@@ -1,7 +1,7 @@
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Redirect, Stack as RouterStack, useFocusEffect, useNavigation, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
@@ -9,90 +9,57 @@ import { Button, FormMessage, Input, Stack, Text } from '@/src/design/components
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { accountExistsFromError } from '@/src/lib/account-exists';
-import { authErrorCopyKey } from '@/src/lib/auth-error-codes';
-import { requestOtp, verifyOtp } from '@/src/lib/auth-client';
-import {
-  AUTH_ROUTES,
-  SIGNED_OUT_ENTRY_ROUTE,
-  VERIFY_MODES,
-  intentParams,
-} from '@/src/lib/auth-routes';
-import { safeBack } from '@/src/lib/safe-back';
-import { signOutToWelcome } from '@/src/lib/sign-out';
-import {
-  CODE_SOURCES,
-  SIGN_IN_COMPLETION_ERROR_KEY,
-  SIGNUP_STEPS,
-  codeScreenAfterNewCodeRequest,
-  hasSignupTicket,
-  isSignInCompletionError,
-  nextStepAfterVerify,
-  signupBlockFromDraft,
-  verifyOutcomeFromError,
-} from '@/src/lib/signup-flow';
-import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
-import { isReferralRoleError, useAuthCompletion } from '@/src/screens/auth/useAuthCompletion';
-import { useReferralField } from '@/src/screens/auth/useReferralField';
-import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
-import { getFunnel, patchFunnel, type FunnelAccountChoice } from '@/src/store/funnel';
+import { updateMyName } from '@/src/lib/auth-client';
+import { SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import { cleanFullName, fullNameIssue } from '@/src/lib/password-auth';
+import { nameSaveOutcome, nameStepVariant } from '@/src/lib/post-auth';
+import { FULL_NAME_MAX_LENGTH } from '@/src/shared/dto/auth';
+import { enterSignedIn, signOutToWelcome } from '@/src/lib/sign-out';
+import { clearFunnel, getFunnel, patchFunnel } from '@/src/store/funnel';
+import { setSessionFullName, useSession } from '@/src/store/session';
 
 // =============================================================================
-// Your name (A-05) — what is left of "Create account" (round 4 set 2): the
-// full name, and for talent the optional stage name. The email was entered
-// first and its code is already checked; consent was ticked on the
-// account-type screen. Reached only from there, with `email` + `code`.
+// Your name (A-05) — the step right after a new account is made (2026-12-17:
+// after Apple, Google or Sign up with email; useAuthFinish opens it). The
+// full name, and for talent the optional stage name. The account and session
+// exist already, so the bar offers Sign out instead of Back.
 // -----------------------------------------------------------------------------
-// "Create account" is the last verify: the same code again, now WITH the
-// `signup` block (name + the consent versions from the draft). Then
-// POST /auth/role and the root gate, which opens the chosen role's
-// onboarding.
-//   * ACCOUNT_EXISTS (set 1) — the address got an account meanwhile: the
-//     sheet, "Sign in" / "Use another email".
-//   * OTP_EXPIRED / OTP_INVALID — the code died while the user was reading:
-//     a new one is sent and the code screen asks for it. Role, consent and
-//     name stay in the draft, so that screen finishes the sign-up itself.
-//   * anything else — a line under the fields; the code is still good.
-// Talent referral program (docs/referral/CONTRACT.md): a talent's form has one
-// more field, Referral code — required while the server switch is on, hidden
-// otherwise, and revealed if POST /auth/role answers REFERRAL_CODE_REQUIRED.
-// A refused code (or a disposable address) is said under the field / form;
-// the account already exists then, so the button redoes the role call only.
+// Continue saves the name (2-120 characters) with PATCH /me. It also stays in
+// the sign-up draft, which the talent's profile wizard reads for the display
+// and stage names. A server deployed before PATCH /me (404/405/501) lets the
+// user on (nameSaveOutcome); any other failure is said above the button and
+// Continue retries. Then the root gate opens the role's onboarding. After a
+// first Apple sign-up the server has already filled the name Apple gave, and
+// the field starts with it.
+// The root gate also opens this step for a session whose name is still null
+// (the app was closed here), so the step cannot be skipped for good.
 // =============================================================================
 
-const MIN_NAME_LENGTH = 2;
 const PERSIST_DEBOUNCE_MS = 400;
 
-export default function SignupNameScreen() {
+export default function NameStepScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
-  const params = useLocalSearchParams<{ email?: string; code?: string; intent?: string }>();
-  // Which entry button was pressed: passed on wherever this screen sends
-  // the user back, so the Sign-in wording survives the detour.
-  const intent = intentParams(params.intent);
-  const ticket = hasSignupTicket(params);
-  const email = params.email ?? '';
-  const code = params.code ?? '';
+  const navigation = useNavigation();
+  const session = useSession();
   const steps = useSignupSteps('account');
-  const { finish, hasPendingFinish, retryFinish, showAccountExists } = useAuthCompletion(email);
 
-  const [acct, setAcct] = useState<FunnelAccountChoice>('adult');
   const [hydrated, setHydrated] = useState(false);
   const [fullName, setFullName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
   const [stageName, setStageName] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // EMAIL_NOT_ALLOWED: this address can't join as talent; offer another one.
-  const [emailBlocked, setEmailBlocked] = useState(false);
+  // The server refused the name itself (400): said under the field.
+  const [nameRefused, setNameRefused] = useState(false);
 
-  // The draft says which role was picked, and restores a name typed before
-  // (Back and forward, or the app closed in between).
+  // The draft holds a name Apple gave or one typed before (the app closed in
+  // between). The role comes from the session, which outlives the draft.
   useEffect(() => {
     void getFunnel().then((draft) => {
-      setAcct(draft.acct);
       if (draft.fullName) setFullName(draft.fullName);
       if (draft.stageName) setStageName(draft.stageName);
       setHydrated(true);
@@ -112,122 +79,72 @@ export default function SignupNameScreen() {
     return () => clearTimeout(handle);
   }, [hydrated, fullName, stageName]);
 
-  // Producers sign up exactly as before: the field is for talents only.
-  const referral = useReferralField({
-    isTalent: hydrated && acct !== 'agent',
-    lang,
-    persistToDraft: true,
-  });
+  // Signed in already: Android's back must not return to the signed-out
+  // screens. Sign out is the way back.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => sub.remove();
+    }, []),
+  );
 
-  if (!ticket) return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
+  if (session.status !== 'signed-in') return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
 
-  const nameValid = fullName.trim().length >= MIN_NAME_LENGTH;
-  // The role comes from the draft: until it is read nothing role-specific
-  // is drawn (step bar, subtitle, stage name), so a producer never sees the
-  // talent variant flash by.
-  const isTalent = hydrated && acct !== 'agent';
-  const isProducer = hydrated && acct === 'agent';
+  const nameIssue = fullNameIssue(fullName);
+  const nameValid = nameIssue === null;
+  // Until the draft is read nothing role-specific is drawn (step bar,
+  // subtitle, stage name). An account whose role is not confirmed yet gets
+  // the neutral step: /role asks next.
+  const variant = nameStepVariant(session.pair.user);
+  const isTalent = hydrated && variant === 'talent';
+  const isProducer = hydrated && variant === 'producer';
 
-  /** The code died: a new one, then the code screen finishes the sign-up. */
-  async function reaskCode() {
-    let requestError: unknown = null;
-    try {
-      await requestOtp({ email, locale: lang });
-    } catch (err) {
-      requestError = err;
-    }
-    // The code screen opens saying what happened: "we sent a new one" and
-    // the resend timer only when one was sent.
-    const screen = codeScreenAfterNewCodeRequest(requestError);
-    router.push({
-      pathname: AUTH_ROUTES.Verify,
-      params: {
-        email,
-        mode: VERIFY_MODES.Signup,
-        ...intent,
-        notice: screen.notice,
-        wait: String(screen.resendWaitSeconds),
-      },
-    });
-  }
-
-  async function onSubmit() {
-    if (!nameValid || submitting) return;
-    if (!referral.validateForSubmit()) return;
+  async function onContinue() {
+    if (!nameValid || inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     setSubmitError(null);
-    setEmailBlocked(false);
     try {
-      // The code screen may finish the sign-up too: it reads the field here.
-      await patchFunnel({ referralCode: referral.code || undefined });
-      // The account was made and only storing the session failed: finish
-      // that instead of verifying a consumed code again.
-      if (hasPendingFinish()) {
-        await retryFinish();
-        return;
-      }
-      const draft = await patchFunnel({
-        fullName: fullName.trim(),
+      const name = cleanFullName(fullName);
+      await patchFunnel({
+        fullName: name,
         stageName: stageName.trim() ? stageName.trim() : undefined,
       });
-      const block = signupBlockFromDraft(draft, email, lang, LEGAL_DOC_VERSIONS);
-      if (!block.ok) {
-        // No consent on record for this address: back to where it is taken.
-        if (block.route === AUTH_ROUTES.AccountType) {
-          router.replace({
-            pathname: AUTH_ROUTES.AccountType,
-            params: { email, code, ...intent },
-          });
-        }
-        return;
-      }
       try {
-        const pair = await verifyOtp({ email, code, signup: block.signup });
-        await finish(pair, { signupSent: true, stayOnReferralError: true });
-      } catch (err) {
-        if (isSignInCompletionError(err) || isReferralRoleError(err)) throw err;
-        const step = nextStepAfterVerify({
-          outcome: verifyOutcomeFromError(err),
-          signupSent: true,
-          codeSource: CODE_SOURCES.Carried,
-        });
-        const existing = accountExistsFromError(err);
-        if (step === SIGNUP_STEPS.AccountExistsSheet && existing) {
-          showAccountExists(existing, code, {
-            onBusy: setSubmitting,
-            onFailed: (errorKey) => setSubmitError(t(errorKey)),
-          });
-        } else if (step === SIGNUP_STEPS.ReaskCode) {
-          await reaskCode();
-        } else {
-          setSubmitError(t(authErrorCopyKey(err)));
+        await updateMyName({ fullName: name });
+      } catch (error) {
+        const outcome = nameSaveOutcome(error);
+        if (outcome === 'invalid') {
+          setNameRefused(true);
+          return;
+        }
+        if (outcome === 'retry') {
+          setSubmitError(t('auth.name.saveFailed'));
+          return;
         }
       }
-    } catch (err) {
-      if (isReferralRoleError(err)) {
-        // The account exists; the field (or the form) says why the role was
-        // refused, and the button redoes that call alone.
-        const note = referral.applyFailure(err.failure);
-        if (note.tone === 'form' && 'key' in note) {
-          setSubmitError(t(note.key));
-          setEmailBlocked(true);
-        }
-        return;
-      }
-      // Not a verify failure (those are handled above): the session or the
-      // draft could not be stored. The code is not blamed; the button retries
-      // (completion alone, when the account was already made).
-      setSubmitError(t(SIGN_IN_COMPLETION_ERROR_KEY));
+      // The gate reads the stored session's name: with it, no more name
+      // step. A name an older server could not take (no PATCH /me) stays
+      // there through later token refreshes (mergeIncomingPair).
+      await setSessionFullName(name);
+      // Only the talent's profile wizard reads the draft (and clears it).
+      // Nothing reads a producer's once the session holds the name.
+      if (isProducer) await clearFunnel();
+      enterSignedIn(navigation, router);
+    } catch {
+      setSubmitError(t('auth.name.saveFailed'));
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <RouterStack.Screen options={{ gestureEnabled: false }} />
       <SafeAreaView style={{ flex: 1 }}>
         <FunnelHeader
-          onBack={() => safeBack(router, SIGNED_OUT_ENTRY_ROUTE as never)}
+          onSignOut={() => void signOutToWelcome(router)}
           steps={isTalent ? steps : undefined}
         />
         <KeyboardAvoidingView
@@ -263,19 +180,22 @@ export default function SignupNameScreen() {
                 onChangeText={(next) => {
                   setFullName(next);
                   setSubmitError(null);
+                  setNameRefused(false);
                 }}
                 onBlur={() => setNameTouched(true)}
                 autoComplete="name"
                 textContentType="name"
-                maxLength={120}
+                maxLength={FULL_NAME_MAX_LENGTH}
                 error={
-                  nameTouched && !nameValid
-                    ? t('validation.generic.tooShort', { min: MIN_NAME_LENGTH })
-                    : undefined
+                  nameRefused
+                    ? t('auth.name.refused')
+                    : nameTouched && nameIssue
+                      ? t(nameIssue.key, nameIssue.params)
+                      : undefined
                 }
               />
 
-              {/* A stage name is a performer's thing: the producer/agent path
+              {/* A stage name is a performer's thing: the producer path
                   never shows it (pilot A-05). */}
               {isTalent ? (
                 <Input
@@ -288,33 +208,19 @@ export default function SignupNameScreen() {
                 />
               ) : null}
 
-              {/* Talents only, while required (or revealed by the server). */}
-              <ReferralCodeField field={referral} disabled={submitting} />
-
-              {/* A failed "Create account": under the fields, in the flow. */}
               <FormMessage message={submitError} />
-              {emailBlocked ? (
-                <Button
-                  label={t('auth.accountExists.useAnotherEmail')}
-                  variant="secondary"
-                  size="md"
-                  onPress={() => void signOutToWelcome(router)}
-                />
-              ) : null}
             </Stack>
           </ScrollView>
 
-          <View
-            style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}
-          >
+          <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
             <Button
-              label={t('auth.signup.ctaCreate')}
+              label={t('common.continue')}
               variant="primary"
               size="lg"
               fullWidth
               loading={submitting}
               disabled={!nameValid}
-              onPress={() => void onSubmit()}
+              onPress={() => void onContinue()}
             />
           </View>
         </KeyboardAvoidingView>

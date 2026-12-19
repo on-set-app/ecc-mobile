@@ -12,9 +12,14 @@ import { z } from 'zod';
 // of invisibles fails min().
 // =============================================================================
 
+/** The name without control and invisible-format code points (see above). */
+export function stripInvisibleNameChars(value: string): string {
+  return value.replace(/[\p{Cc}\p{Cf}]/gu, '');
+}
+
 export function SafeNameField(min: number, max: number) {
   return z
     .string()
-    .transform((value) => value.replace(/[\p{Cc}\p{Cf}]/gu, ''))
+    .transform(stripInvisibleNameChars)
     .pipe(z.string().trim().min(min).max(max));
 }

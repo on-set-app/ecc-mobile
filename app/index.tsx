@@ -4,9 +4,11 @@ import { View } from 'react-native';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
+import { AUTH_ROUTES } from '@/src/lib/auth-routes';
 import { isIntroSeen, isSignedOutSinceLaunch } from '@/src/lib/intro';
 import { signedOutEntryRoute } from '@/src/lib/intro-gate';
 import { PRODUCER_ONBOARDING_ROUTE, resumesProducerOnboarding } from '@/src/lib/producer-onboarding-flow';
+import { accountHasNoName } from '@/src/lib/post-auth';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
 import { homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
@@ -37,6 +39,9 @@ export default function Index() {
   }
 
   const { pair, profileStatus } = session;
+  // A new account closed on the name step comes back to it: the name is
+  // null in the stored session until the step saves it.
+  if (accountHasNoName(pair.user)) return <Redirect href={AUTH_ROUTES.Name as never} />;
   if (!pair.user.roleConfirmed) return <Redirect href="/role" />;
   if (profileStatus === 'loading') return holding;
   if (profileStatus === 'error') return <ProfileCheckState failed />;

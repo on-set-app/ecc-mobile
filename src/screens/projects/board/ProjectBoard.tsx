@@ -25,6 +25,7 @@ import {
   rejectApplications,
   shortlistApplication,
 } from '@/src/lib/application-client';
+import { isApplicationClosedError } from '@/src/lib/application-error-codes';
 import { canCompare, isRejectable, serializeCompareIds } from '@/src/lib/applicant-compare';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import {
@@ -34,6 +35,7 @@ import {
 } from '@/src/lib/applicant-role-context';
 import { isolate } from '@/src/lib/bidi';
 import { listProducerBookings } from '@/src/lib/booking-client';
+import { bulkRejectToasts } from '@/src/lib/bulk-reject';
 import { toCalendarDay, todayCalendarDay } from '@/src/lib/calendar-days';
 import { collectPages } from '@/src/lib/collect-pages';
 import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
@@ -447,6 +449,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           return { ...prev, items };
         });
         setCountsOverride((prev) => (prev ? countsAfterTriage(prev, action, true) : prev));
+        // A block closed it: "This application is closed.", then re-read so
+        // the closed row leaves the board.
+        if (isApplicationClosedError(err)) void refreshApps(view, sort);
         toast.showServerError(
           apiErrorCopy(err, t, {
             fallbackKey:
@@ -460,7 +465,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         void settleTriage();
       }
     },
-    [apps, counts, settleTriage, t, toast],
+    [apps, counts, refreshApps, settleTriage, sort, t, toast, view],
   );
 
   // Not this time is final and tells the talent, so it asks first.
@@ -534,11 +539,14 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     setBulkBusy(true);
     try {
       const summary = await rejectApplications(ids);
-      if (summary.rejected > 0) {
-        toast.showInfo(t('applications.producer.select.bulkDone', { count: summary.rejected }));
+      // SKIPPED (already final, or closed by a block) is never counted as
+      // moved; a neutral line says how many could not be changed.
+      const result = bulkRejectToasts(summary);
+      if (result.info.length > 0) {
+        toast.showInfo(result.info.map((line) => t(line.key, { count: line.count })).join(' '));
       }
-      if (summary.failed > 0) {
-        toast.showServerError(t('applications.producer.select.bulkFailed', { count: summary.failed }));
+      if (result.error) {
+        toast.showServerError(t(result.error.key, { count: result.error.count }));
       }
     } catch {
       // A refused batch changes nothing, but a dropped connection may land

@@ -1,0 +1,203 @@
+import type { TokenPair } from '../shared/dto/auth';
+import { Roles } from '../shared/enums';
+
+import { AUTH_ERROR_CODES, authErrorCopyKey, authErrorStatus, isAuthError } from './auth-error-codes';
+import {
+  AUTH_NOTICES,
+  AUTH_ROUTES,
+  JOIN_ROLES,
+  LEGACY_AUTH_ROUTES,
+  LEGACY_SIGN_IN_INTENT,
+  SIGNED_OUT_ENTRY_ROUTE,
+  type AuthNotice,
+  type JoinRole,
+} from './auth-routes';
+import { referralFailureFromError, type ReferralFailure } from './referral-signup';
+import type { SignupRole } from './signup-flow';
+
+// =============================================================================
+// After a sign-up or sign-in answers (2026-12-17): where the user goes, and
+// what a refusal of an Apple or Google sign-in means. Pure, so jest reaches
+// every branch; src/screens/auth/useAuthFinish.ts carries it out.
+// =============================================================================
+
+export const POST_AUTH_DESTINATIONS = {
+  /** The name step, then the role's onboarding (through the root gate). */
+  Name: 'name',
+  /** The root gate: home, onboarding or /role, as for any signed-in launch. */
+  App: 'app',
+} as const;
+
+export type PostAuthDestination = (typeof POST_AUTH_DESTINATIONS)[keyof typeof POST_AUTH_DESTINATIONS];
+
+/**
+ * The name step follows when this call created the account (`isNewAccount`),
+ * or when the account has no name yet (`user.fullName` null or empty) —
+ * someone who quit before the name step comes back with `isNewAccount: false`
+ * and no name. An existing account with a name goes into the app, also from
+ * a sign-up button (an Apple or Google sign-up for an existing account signs
+ * it in).
+ *
+ * A server older than the contract may send neither field: then only the
+ * password sign-up (which succeeds only by creating an account) is known to
+ * be new.
+ */
+export function postAuthDestination(input: {
+  pair: Pick<TokenPair, 'isNewAccount'> & { user: Pick<TokenPair['user'], 'fullName'> };
+  /** This call was POST /auth/password/signup. */
+  passwordSignUp?: boolean;
+}): PostAuthDestination {
+  const { isNewAccount } = input.pair;
+  const { fullName } = input.pair.user;
+  if (isNewAccount === true) return POST_AUTH_DESTINATIONS.Name;
+  if (accountHasNoName(input.pair.user)) return POST_AUTH_DESTINATIONS.Name;
+  if (isNewAccount === undefined && fullName === undefined && input.passwordSignUp) {
+    return POST_AUTH_DESTINATIONS.Name;
+  }
+  return POST_AUTH_DESTINATIONS.App;
+}
+
+/**
+ * The account has no name yet: `fullName` null or blank. An absent field (a
+ * session stored by an earlier build, an older server) is not "no name".
+ * The root gate (app/index.tsx) sends such a session to the name step, so
+ * closing the app there does not skip it for good.
+ */
+export function accountHasNoName(user: Pick<TokenPair['user'], 'fullName'>): boolean {
+  const { fullName } = user;
+  return fullName === null || (typeof fullName === 'string' && fullName.trim() === '');
+}
+
+/**
+ * The pair as stored when the name step follows: a name the server did not
+ * send is recorded as null, so the gate reopens the step after a restart.
+ * The step writes the name once it is saved (setSessionFullName).
+ */
+export function pairForStorage(pair: TokenPair, destination: PostAuthDestination): TokenPair {
+  if (destination !== POST_AUTH_DESTINATIONS.Name || pair.user.fullName !== undefined) return pair;
+  return { ...pair, user: { ...pair.user, fullName: null } };
+}
+
+/**
+ * What a fresh session clears on the device. The invite link's code and the
+ * sign-up draft (which holds the referral field) stay while the role is not
+ * confirmed: /role sends them (the safety net). Once confirmed they belong to
+ * nobody.
+ */
+export function postAuthCleanup(user: Pick<TokenPair['user'], 'role' | 'roleConfirmed'>): {
+  clearPendingInvite: boolean;
+  clearFunnel: boolean;
+} {
+  return {
+    clearPendingInvite: user.roleConfirmed && user.role === Roles.TALENT,
+    clearFunnel: user.roleConfirmed,
+  };
+}
+
+/**
+ * Which name step to draw: the talent's (subtitle, stage name), the
+ * producer's, or — while the role is not confirmed (/role decides it next) —
+ * a neutral one with neither.
+ */
+export function nameStepVariant(
+  user: Pick<TokenPair['user'], 'role' | 'roleConfirmed'>,
+): 'talent' | 'producer' | 'neutral' {
+  if (!user.roleConfirmed) return 'neutral';
+  if (user.role === Roles.PRODUCER) return 'producer';
+  if (user.role === Roles.TALENT) return 'talent';
+  return 'neutral';
+}
+
+/** The join and email sign-up screens' `role` param, or null for anything else. */
+export function signupRoleFromParam(value: unknown): SignupRole | null {
+  if (value === JOIN_ROLES.Talent) return Roles.TALENT;
+  if (value === JOIN_ROLES.Producer) return Roles.PRODUCER;
+  return null;
+}
+
+export function joinRoleParam(role: SignupRole): JoinRole {
+  return role === Roles.PRODUCER ? JOIN_ROLES.Producer : JOIN_ROLES.Talent;
+}
+
+/** A `notice` param the screen knows, or null. */
+export function authNoticeFromParam(value: unknown, allowed: readonly AuthNotice[]): AuthNotice | null {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value)
+    ? (value as AuthNotice)
+    : null;
+}
+
+export const AUTH_NOTICE_COPY: Record<AuthNotice, { key: string; tone: 'notice' | 'danger' }> = {
+  [AUTH_NOTICES.NoAccount]: { key: 'auth.welcome.noAccount', tone: 'notice' },
+  [AUTH_NOTICES.PasswordReset]: { key: 'auth.notices.passwordReset', tone: 'notice' },
+  [AUTH_NOTICES.ResetLinkInvalid]: { key: 'auth.notices.resetLinkInvalid', tone: 'danger' },
+  [AUTH_NOTICES.ResetLinkIncomplete]: { key: 'auth.notices.resetLinkIncomplete', tone: 'danger' },
+  [AUTH_NOTICES.SocialEmailUnverified]: { key: 'auth.notices.socialEmailUnverified', tone: 'notice' },
+};
+
+export type SocialAuthOutcome =
+  /** Sign-in with no account: Welcome, saying so. */
+  | { kind: 'noAccount' }
+  /** The provider has not verified the email: Sign in (email + password), saying so. */
+  | { kind: 'emailUnverified' }
+  /** The talent's referral code was refused: the join screen's field says why. */
+  | { kind: 'referral'; failure: ReferralFailure }
+  /** Anything else: the form message. */
+  | { kind: 'message'; key: string };
+
+/** AUTH_PROVIDER_NOT_CONFIGURED: the server cannot check Apple / Google tokens yet. */
+export const PROVIDER_NOT_CONFIGURED_KEY = 'auth.social.notConfigured';
+
+/** POST /auth/apple or /auth/google refused. */
+export function socialAuthOutcome(error: unknown): SocialAuthOutcome {
+  if (isAuthError(error, AUTH_ERROR_CODES.AccountNotFound)) return { kind: 'noAccount' };
+  if (isAuthError(error, AUTH_ERROR_CODES.SocialEmailUnverified)) return { kind: 'emailUnverified' };
+  if (isAuthError(error, AUTH_ERROR_CODES.AuthProviderNotConfigured)) {
+    return { kind: 'message', key: PROVIDER_NOT_CONFIGURED_KEY };
+  }
+  const failure = referralFailureFromError(error);
+  if (failure) return { kind: 'referral', failure };
+  return { kind: 'message', key: authErrorCopyKey(error) };
+}
+
+/** HTTP statuses that mean "the server has no such endpoint (yet)". */
+const ENDPOINT_MISSING_STATUSES: readonly number[] = [404, 405, 501];
+
+/** The server refused the name itself (PATCH /me validation). */
+const NAME_REFUSED_STATUS = 400;
+
+/**
+ * PATCH /me {fullName} failed on the name step. The endpoint is in the
+ * contract, but a server deployed before it answers 404/405/501: the step
+ * must not trap every new user there, so a missing endpoint lets them on
+ * (the name is kept in the stored session, which survives the server's null:
+ * mergeIncomingPair). A 400 is about the name: said under the field.
+ * Anything else is said above the button and retried.
+ */
+export function nameSaveOutcome(error: unknown): 'continue' | 'invalid' | 'retry' {
+  const status = authErrorStatus(error);
+  if (status === null) return 'retry';
+  if (ENDPOINT_MISSING_STATUSES.includes(status)) return 'continue';
+  return status === NAME_REFUSED_STATUS ? 'invalid' : 'retry';
+}
+
+/**
+ * Where a retired route sends an old link or a flow left half-way in the
+ * previous build: a sign-in to Sign in, everything else to Welcome (whose
+ * Join buttons replace the account-type step). An address an old link
+ * carried is kept for the Sign in email field.
+ */
+export function legacyAuthRedirect(input: {
+  route: (typeof LEGACY_AUTH_ROUTES)[keyof typeof LEGACY_AUTH_ROUTES];
+  intent?: unknown;
+  email?: unknown;
+}): { pathname: string; params?: { email: string } } {
+  const signIn =
+    input.route === LEGACY_AUTH_ROUTES.Login ||
+    ((input.route === LEGACY_AUTH_ROUTES.Email || input.route === LEGACY_AUTH_ROUTES.Verify) &&
+      input.intent === LEGACY_SIGN_IN_INTENT);
+  if (!signIn) return { pathname: SIGNED_OUT_ENTRY_ROUTE };
+  const email = typeof input.email === 'string' ? input.email.trim() : '';
+  return email
+    ? { pathname: AUTH_ROUTES.SignIn, params: { email } }
+    : { pathname: AUTH_ROUTES.SignIn };
+}

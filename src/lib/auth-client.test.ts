@@ -9,9 +9,22 @@ jest.mock('../store/referral', () => ({ clearPendingInvite: jest.fn(async () => 
 jest.mock('../store/device-id', () => ({ getDeviceId: jest.fn(async () => null) }));
 
 import { getDeviceId } from '../store/device-id';
+import { setPrelaunchRole } from '../store/prelaunchRole';
 import { clearPendingInvite } from '../store/referral';
+import { setSession } from '../store/session';
 import { apiRequest } from './api';
-import { setRole } from './auth-client';
+import {
+  appleSignIn,
+  forgotPassword,
+  googleSignIn,
+  passwordSignIn,
+  passwordSignUp,
+  resetPassword,
+  setRole,
+  storeAuthSession,
+  talentDeviceId,
+  updateMyName,
+} from './auth-client';
 
 const mockApiRequest = apiRequest as jest.MockedFunction<typeof apiRequest>;
 const mockClearPendingInvite = clearPendingInvite as jest.MockedFunction<typeof clearPendingInvite>;
@@ -87,5 +100,64 @@ describe('setRole and the install id', () => {
     mockApiRequest.mockResolvedValue(pairFor('TALENT'));
     await setRole({ role: 'TALENT', accountType: 'ADULT_TALENT' });
     expect(sentBody()).toEqual({ role: 'TALENT', accountType: 'ADULT_TALENT' });
+  });
+});
+
+describe('the sign-up and sign-in calls', () => {
+  const CONSENT = { termsVersion: 't', privacyVersion: 'p', locale: 'ar' as const };
+
+  it.each([
+    ['/auth/password/signup', () => passwordSignUp({ email: 'a@b.co', password: '12345678', role: 'TALENT', consent: CONSENT })],
+    ['/auth/password/login', () => passwordSignIn({ email: 'a@b.co', password: 'x' })],
+    ['/auth/apple', () => appleSignIn({ identityToken: 'i', rawNonce: 'n', intent: 'signin' })],
+    ['/auth/google', () => googleSignIn({ idToken: 'i', intent: 'signin' })],
+    ['/auth/password/forgot', () => forgotPassword({ email: 'a@b.co', locale: 'en' })],
+    ['/auth/password/reset', () => resetPassword({ token: 'tok', password: '12345678' })],
+  ] as const)('POSTs %s without a session', async (path, call) => {
+    mockApiRequest.mockResolvedValue(undefined);
+    await call();
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      path,
+      expect.objectContaining({ method: 'POST', anonymous: true }),
+    );
+  });
+
+  it('saves the name with PATCH /me, signed in', async () => {
+    mockApiRequest.mockResolvedValue(undefined);
+    await updateMyName({ fullName: 'Mona Zaki' });
+    expect(mockApiRequest).toHaveBeenCalledWith('/me', { method: 'PATCH', body: { fullName: 'Mona Zaki' } });
+  });
+});
+
+describe('storeAuthSession', () => {
+  it('stores the session and the role, and ends a talent\'s invite link', async () => {
+    const pair = pairFor('TALENT');
+    await storeAuthSession(pair);
+    expect(setSession).toHaveBeenCalledWith(pair);
+    expect(setPrelaunchRole).toHaveBeenCalledWith('TALENT');
+    expect(mockClearPendingInvite).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a talent\'s invite link while the role is not confirmed (/role still sends it)', async () => {
+    const pair = { user: { role: 'TALENT', roleConfirmed: false } } as unknown as TokenPair;
+    await storeAuthSession(pair);
+    expect(setSession).toHaveBeenCalledWith(pair);
+    expect(mockClearPendingInvite).not.toHaveBeenCalled();
+  });
+
+  it('leaves the invite link alone for a producer', async () => {
+    await storeAuthSession(pairFor('PRODUCER'));
+    expect(setPrelaunchRole).toHaveBeenCalledWith('PRODUCER');
+    expect(mockClearPendingInvite).not.toHaveBeenCalled();
+  });
+});
+
+describe('talentDeviceId', () => {
+  it('is the install id for a talent only', async () => {
+    mockGetDeviceId.mockResolvedValue(DEVICE_ID);
+    expect(await talentDeviceId('TALENT')).toBe(DEVICE_ID);
+    expect(await talentDeviceId('PRODUCER')).toBeUndefined();
+    mockGetDeviceId.mockResolvedValue(null);
+    expect(await talentDeviceId('TALENT')).toBeUndefined();
   });
 });

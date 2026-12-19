@@ -542,6 +542,12 @@ export const NotificationTypeValues = [
   // why. subjectType 'project', actionRoute /projects/<id>, STANDARD; the
   // server renders the title and body.
   'TALENT_UNAVAILABLE',
+  // Simplification step 2 (ecc-backend #41): to a producer whose accepted
+  // booking a talent's block cancelled. Push and in-app; the server renders
+  // the title and body ("Booking cancelled" / "Your booking of {talent} for
+  // {role} on {project} was cancelled.") and never says why. Opens
+  // /applications/<applicationId>.
+  'PRODUCER_BOOKING_CANCELLED',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -576,6 +582,7 @@ export const NotificationTypes = {
   ProducerVerificationExpired: 'PRODUCER_VERIFICATION_EXPIRED',
   ReferralSeatEarned: 'REFERRAL_SEAT_EARNED',
   TalentUnavailable: 'TALENT_UNAVAILABLE',
+  ProducerBookingCancelled: 'PRODUCER_BOOKING_CANCELLED',
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority. Mirror backend shared/enums ----

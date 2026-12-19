@@ -132,6 +132,10 @@ export const ThreadView = z.object({
   // shape. Inbox rows show the counterparty's avatar + name.
   counterparty: ThreadParticipantPreview,
   context: ThreadContextPreview,
+  // Simplification step 2: true when the viewing TALENT's block closed this
+  // thread. Never sent to the producer (they only see a closed thread).
+  // Optional so an older backend still parses.
+  closedByBlock: z.boolean().optional().default(false),
 });
 export type ThreadView = z.infer<typeof ThreadView>;
 

@@ -1,6 +1,6 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { TFunction } from 'i18next';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -30,6 +30,7 @@ import { radius, size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
+import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
 import { formatDayYear } from '@/src/lib/date-format';
 import { TipPlacements } from '@/src/lib/notification-tip';
@@ -120,6 +121,18 @@ export default function MyApplicationsScreen() {
   // blocks the applications list (and vice versa).
   const [invites, setInvites] = useState<InvitationView[]>([]);
   const [section, setSection] = useState<ApplicationsSegment>(APPLICATIONS_SEGMENTS.APPLIED);
+  // Today's "N invitations to apply" row opens this tab on Invitations
+  // (?segment=invitations). The param is applied once and cleared, so the
+  // next visit opens wherever the talent left the segment.
+  const { segment } = useLocalSearchParams<{ segment?: string }>();
+  const [seenSegment, setSeenSegment] = useState<string | undefined>(undefined);
+  if (segment !== seenSegment) {
+    setSeenSegment(segment);
+    if (segment === APPLICATIONS_SEGMENTS.INVITATIONS) setSection(APPLICATIONS_SEGMENTS.INVITATIONS);
+  }
+  useEffect(() => {
+    if (segment !== undefined) router.setParams({ segment: undefined });
+  }, [router, segment]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -164,6 +177,9 @@ export default function MyApplicationsScreen() {
       void refresh();
     }, [load.status, refresh]),
   );
+  // A block elsewhere cancels bookings and closes chats: re-read now, not
+  // only on the next focus (booking-data-events.ts).
+  useBookingDataChanged(() => void refresh());
 
   const onRefresh = async () => {
     setRefreshing(true);

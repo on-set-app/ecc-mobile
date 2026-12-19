@@ -78,6 +78,7 @@ export function FormMessage({
   message,
   ref,
   action,
+  tone = 'danger',
 }: {
   message: string | null | undefined;
   /** useFormErrors' `messageRef()`, so a new message is scrolled into view. */
@@ -88,9 +89,16 @@ export function FormMessage({
    * button of its own.
    */
   action?: { label: string; onPress: () => void };
+  /**
+   * `danger` (default): what went wrong. `notice`: a neutral line in the same
+   * place ("If an account exists, we've sent a reset link") — chip fill,
+   * primary ink, no alert mark.
+   */
+  tone?: 'danger' | 'notice';
 }) {
   const theme = useTheme();
   if (!message) return null;
+  const notice = tone === 'notice';
   return (
     <View
       ref={ref}
@@ -101,7 +109,7 @@ export function FormMessage({
         gap: space[2],
         padding: space[3],
         borderRadius: radius.md,
-        backgroundColor: theme.dangerSoft,
+        backgroundColor: notice ? theme.chip : theme.dangerSoft,
       }}
     >
       <View
@@ -111,10 +119,12 @@ export function FormMessage({
         accessibilityLabel={message}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}
       >
-        <View style={{ paddingTop: GLYPH_NUDGE }}>
-          <AlertGlyph size={GLYPH_SIZE + 2} color={theme.danger} />
-        </View>
-        <Text variant="subhead" tone="danger" style={{ flex: 1 }}>
+        {notice ? null : (
+          <View style={{ paddingTop: GLYPH_NUDGE }}>
+            <AlertGlyph size={GLYPH_SIZE + 2} color={theme.danger} />
+          </View>
+        )}
+        <Text variant="subhead" tone={notice ? 'primary' : 'danger'} style={{ flex: 1 }}>
           {message}
         </Text>
       </View>
