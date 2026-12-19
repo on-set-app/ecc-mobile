@@ -22,12 +22,13 @@ import {
   isProducerLayout,
   ProfileModes,
   showreelOf,
+  NO_PROFILE_EDITOR,
   statCells,
   tabSections,
   visibleTabs,
   type AvailabilityChoice,
   type HeroPhoto,
-  type ProfileEditTarget,
+  type ProfileEditHandler,
   type ProfileMode,
   type ProfileViewInput,
 } from '@/src/lib/profile-view-model';
@@ -84,8 +85,8 @@ export interface TalentProfileViewProps {
   readonly ownerSlot?: ReactNode;
   /** Owner: opens the producer-style preview of this profile. */
   readonly onPreview?: () => void;
-  /** Owner: every "Edit" / "Add" of the tabs (the screen maps it to a route). */
-  readonly onEdit?: (target: ProfileEditTarget) => void;
+  /** Owner: every "Edit" / "Add" of the tabs; none for a field with no editor yet. */
+  readonly onEdit?: ProfileEditHandler;
   /** Owner: the status pill's menu choice (the screen writes it). */
   readonly onChangeAvailability?: (choice: AvailabilityChoice) => void;
   /** Producer layout: the round back button. */
@@ -106,7 +107,7 @@ export function TalentProfileView({
   credits,
   ownerSlot,
   onPreview,
-  onEdit = noEdit,
+  onEdit = NO_PROFILE_EDITOR,
   onChangeAvailability,
   onBack,
   onMore,
@@ -342,7 +343,6 @@ export function TalentProfileView({
 }
 
 /** The producer layout has no edit actions; the owner's screen passes its own. */
-function noEdit(): void {}
 
 /** Owner: "My profile" in the large title, Settings as a round button. */
 function OwnerTitleRow() {

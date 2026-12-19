@@ -14,6 +14,7 @@ import {
   readinessCard,
   showreelOf,
   trainingParts,
+  type ProfileEditHandler,
   type ProfileEditTarget,
   type ProfileMode,
   type ProfileSection as SectionId,
@@ -49,7 +50,7 @@ interface Props {
   readonly credits?: { readonly items: readonly CreditView[]; readonly total: number };
   readonly onOpenShowreel: () => void;
   /** Owner: opens where a section is edited (the screen maps it to a route). */
-  readonly onEdit: (target: ProfileEditTarget) => void;
+  readonly onEdit: ProfileEditHandler;
 }
 
 export function ActingTab({ sections, ...rest }: Props) {
@@ -70,10 +71,10 @@ export function ActingSection({ section, profile, input, mode, credits, onOpenSh
   const lang = toLocaleChoice(i18n.language);
   const router = useRouter();
   const owner = mode === 'owner';
-  const editAction = (title: string, target: ProfileEditTarget) =>
-    owner
-      ? { onPress: () => onEdit(target), accessibilityLabel: t('profile.editSectionA11y', { section: title }) }
-      : undefined;
+  const editAction = (title: string, target: ProfileEditTarget) => {
+    const onPress = owner ? onEdit(target) : undefined;
+    return onPress ? { onPress, accessibilityLabel: t('profile.editSectionA11y', { section: title }) } : undefined;
+  };
 
   switch (section) {
     case ProfileSections.Readiness: {
@@ -112,7 +113,7 @@ export function ActingSection({ section, profile, input, mode, credits, onOpenSh
             <EmptyPrompt
               message={t('profile.empty.playingAge')}
               actionLabel={t('profile.add.playingAge')}
-              onPress={() => onEdit(ProfileEditTargets.PlayingAge)}
+              onPress={onEdit(ProfileEditTargets.PlayingAge)}
             />
           )}
         </ProfileSection>
@@ -135,7 +136,7 @@ export function ActingSection({ section, profile, input, mode, credits, onOpenSh
             <EmptyPrompt
               message={t('profile.empty.showreel')}
               actionLabel={t('profile.next.showreel')}
-              onPress={() => onEdit(ProfileEditTargets.Showreel)}
+              onPress={onEdit(ProfileEditTargets.Showreel)}
             />
           )}
         </ProfileSection>
@@ -167,7 +168,7 @@ export function ActingSection({ section, profile, input, mode, credits, onOpenSh
             <EmptyPrompt
               message={t('profile.empty.training')}
               actionLabel={t('profile.add.training')}
-              onPress={() => onEdit(ProfileEditTargets.Training)}
+              onPress={onEdit(ProfileEditTargets.Training)}
             />
           )}
         </ProfileSection>
@@ -188,7 +189,7 @@ export function ActingSection({ section, profile, input, mode, credits, onOpenSh
             <EmptyPrompt
               message={t('profile.empty.credits')}
               actionLabel={t('profile.external.add')}
-              onPress={() => onEdit(ProfileEditTargets.Credits)}
+              onPress={onEdit(ProfileEditTargets.Credits)}
             />
           ) : (
             <ListGroup footer={external.length > 0 ? t('profile.external.footer') : undefined}>

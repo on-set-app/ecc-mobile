@@ -14,7 +14,7 @@ import {
   type ProfileAvailability,
 } from '@/src/lib/profile-view-model';
 import { CALENDAR_DAY_LENGTH } from '@/src/shared/constants/schedule';
-import { busyUntilWindow } from '@/src/shared/dto/talent';
+import { busyUntilWindow, isBusyUntilDay } from '@/src/shared/dto/talent';
 import { AvailabilityStatuses } from '@/src/shared/enums';
 
 import { availabilityLabel } from './profile-words';
@@ -31,7 +31,9 @@ import { availabilityLabel } from './profile-words';
 // =============================================================================
 
 const DOT_SIZE = 8;
-const PILL_HEIGHT = 36;
+const PILL_MIN_HEIGHT = 36;
+// Vertical room so large text grows the pill instead of clipping.
+const PILL_PADDING_VERTICAL = space[1] + 2;
 const CHEVRON_SIZE = 16;
 
 function toneColors(
@@ -43,7 +45,7 @@ function toneColors(
       return { bg: theme.successSoft, ink: theme.successInk, dot: theme.success };
     case 'warning':
       return { bg: theme.warningSoft, ink: theme.warningInk, dot: theme.warning };
-    case 'neutral':
+    default:
       return { bg: theme.chip, ink: theme.text.primary, dot: theme.text.secondary };
   }
 }
@@ -80,7 +82,8 @@ export function AvailabilityPill({ availability, onChange }: Props) {
     </>
   );
   const pillStyle = {
-    height: PILL_HEIGHT,
+    minHeight: PILL_MIN_HEIGHT,
+    paddingVertical: PILL_PADDING_VERTICAL,
     paddingHorizontal: space[3],
     borderRadius: radius.pill,
     backgroundColor: colors.bg,
@@ -126,8 +129,9 @@ export function AvailabilityPill({ availability, onChange }: Props) {
     });
 
   const window = busyUntilWindow();
+  const busyDraftValid = busyDraft !== null && isBusyUntilDay(busyDraft);
   const saveBusy = () => {
-    if (busyDraft === null) return;
+    if (busyDraft === null || !isBusyUntilDay(busyDraft)) return;
     setBusyOpen(false);
     onChange({ status: AvailabilityStatuses.BUSY, busyUntil: busyDraft });
   };
@@ -139,7 +143,7 @@ export function AvailabilityPill({ availability, onChange }: Props) {
         accessibilityRole="button"
         accessibilityLabel={t('profile.availability.a11y', { status: label })}
         accessibilityHint={t('profile.availability.changeHint')}
-        hitSlop={(MIN_TOUCH_TARGET - PILL_HEIGHT) / 2}
+        hitSlop={(MIN_TOUCH_TARGET - PILL_MIN_HEIGHT) / 2}
         style={({ pressed }) => [pillStyle, { opacity: pressed ? 0.7 : 1 }]}
       >
         {content}
@@ -148,7 +152,7 @@ export function AvailabilityPill({ availability, onChange }: Props) {
         visible={busyOpen}
         title={t('profile.availability.busyTitle')}
         onCancel={() => setBusyOpen(false)}
-        verb={{ label: t('profile.saveShort'), onPress: saveBusy, disabled: busyDraft === null }}
+        verb={{ label: t('profile.saveShort'), onPress: saveBusy, disabled: !busyDraftValid }}
       >
         <DateField
           label={t('profile.availability.busyUntilLabel')}

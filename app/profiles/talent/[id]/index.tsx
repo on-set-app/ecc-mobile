@@ -1,5 +1,5 @@
 import { Stack as RouterStack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -18,6 +18,7 @@ import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getInviteRoles } from '@/src/lib/invitation-client';
 import { inviteBarState, inviteRolesAfterFailure, type InviteRolesLoad } from '@/src/lib/invite-roles';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
+import { createSingleFlightSync, type SingleFlightSync } from '@/src/lib/single-flight-sync';
 import {
   isRetryableProfileLoad,
   profileLoadErrorKind,
@@ -53,8 +54,11 @@ import { useSession } from '@/src/store/session';
 // (the sheet retries), a 404 hides it, and only a successful load where
 // every role is already applied to or invited to shows a quiet "Applied".
 // Save (saved talent, contract B5) is the bar's round secondary: a bookmark
-// toggle from the profile's `saved`, flipped at once and put back with a
-// toast when the write fails (SAVED_TALENT_LIMIT included). A server that
+// toggle from the profile's `saved`, flipped at once and written one request
+// at a time (single-flight-sync); a failure puts back the last value the
+// server confirmed, with a toast (SAVED_TALENT_LIMIT included). A fresh
+// profile read while nothing is in flight is the truth, so unsaving from
+// the Saved list and coming back shows it. A server that
 // does not send `saved` gets no Save. No Share: there is no public profile
 // page to share (contract B6).
 //
@@ -92,10 +96,20 @@ function TalentPublicProfileScreen() {
   // included) that answers after it is dropped.
   const inviteRolesSeqRef = useRef(0);
   const toast = useToast();
-  // The producer's own Save taps, keyed by the talent id, over the loaded
-  // `saved`; only the newest tap's request may roll it back.
-  const [savedFor, setSavedFor] = useState<{ id: string; saved: boolean } | null>(null);
-  const saveSeqRef = useRef(0);
+  // The producer's Save writes for this talent id. Its shown value is
+  // written into the loaded profile's `saved`.
+  const saveSyncRef = useRef<{ id: string; sync: SingleFlightSync<boolean> } | null>(null);
+  const copyRef = useRef({ t, toast });
+  useEffect(() => {
+    copyRef.current = { t, toast };
+  }, [t, toast]);
+  useEffect(
+    () => () => {
+      saveSyncRef.current?.sync.dispose();
+      saveSyncRef.current = null;
+    },
+    [],
+  );
 
   // Invite is a producer-seat action. Producers have no talent profile of
   // their own, so the role check alone also guarantees "not own profile".
@@ -130,16 +144,50 @@ function TalentPublicProfileScreen() {
     }
   }, [id, isProducerViewer]);
 
+  /** The Save sync for this talent, started from the server's `saved`. */
+  const saveSyncFor = useCallback((talentId: string, saved: boolean): SingleFlightSync<boolean> => {
+    const current = saveSyncRef.current;
+    if (current && current.id === talentId) return current.sync;
+    current?.sync.dispose();
+    const sync = createSingleFlightSync<boolean, { saved: boolean }>({
+      initial: saved,
+      send: (next) => (next ? saveTalent(talentId) : unsaveTalent(talentId)),
+      confirmedOf: (reply) => reply.saved,
+      onShow: (shown) =>
+        setLoad((prev) =>
+          prev.status === 'ready' && prev.data.id === talentId
+            ? { ...prev, data: { ...prev.data, saved: shown } }
+            : prev,
+        ),
+      onFailure: (err, _confirmed, attempted) => {
+        const { t: tr, toast: tst } = copyRef.current;
+        tst.showError(
+          apiErrorCopy(err, tr, {
+            fallbackKey: attempted ? 'talentSaved.errors.save' : 'talentSaved.errors.unsave',
+            audience: API_ERROR_AUDIENCES.PRODUCER,
+          }),
+        );
+      },
+    });
+    saveSyncRef.current = { id: talentId, sync };
+    return sync;
+  }, []);
+
   const refresh = useCallback(async () => {
     if (!id) return;
     void reloadInviteRoles();
     try {
       // The preview takes the age switches from the owner's own profile
       // (/talents/me): the public read is not the place they are sent.
-      const [data, own] = await Promise.all([
+      const [fresh, own] = await Promise.all([
         getTalentPublicProfile(id),
         isPreview ? getOwnTalentProfile() : Promise.resolve(undefined),
       ]);
+      // A Save write in flight wins over this read; otherwise the read wins.
+      const data =
+        isProducerViewer && fresh.saved !== undefined
+          ? { ...fresh, saved: saveSyncFor(id, fresh.saved).observe(fresh.saved) }
+          : fresh;
       setLoad({
         status: 'ready',
         data,
@@ -159,7 +207,7 @@ function TalentPublicProfileScreen() {
         });
       }
     }
-  }, [id, isPreview, reloadInviteRoles, t]);
+  }, [id, isPreview, isProducerViewer, reloadInviteRoles, saveSyncFor, t]);
 
   const onRetry = () => {
     setLoad({ status: 'loading' });
@@ -239,29 +287,10 @@ function TalentPublicProfileScreen() {
 
   const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
   const showInviteBar = inviteBar !== 'none';
-  const saved = !isProducerViewer
-    ? undefined
-    : savedFor && savedFor.id === id
-      ? savedFor.saved
-      : load.data.saved;
-
-  const toggleSave = async () => {
+  const saved = isProducerViewer ? load.data.saved : undefined;
+  const toggleSave = () => {
     if (!id || saved === undefined) return;
-    const next = !saved;
-    const seq = ++saveSeqRef.current;
-    setSavedFor({ id, saved: next });
-    try {
-      await (next ? saveTalent(id) : unsaveTalent(id));
-    } catch (err) {
-      if (seq !== saveSeqRef.current) return;
-      setSavedFor({ id, saved: !next });
-      toast.showError(
-        apiErrorCopy(err, t, {
-          fallbackKey: next ? 'talentSaved.errors.save' : 'talentSaved.errors.unsave',
-          audience: API_ERROR_AUDIENCES.PRODUCER,
-        }),
-      );
-    }
+    saveSyncFor(id, saved).set(!saved);
   };
   const secondary: FloatingActionSecondary[] =
     saved === undefined
@@ -269,10 +298,12 @@ function TalentPublicProfileScreen() {
       : [
           {
             key: 'save',
-            accessibilityLabel: t('talentSaved.saveA11y', { name: load.data.displayName }),
+            accessibilityLabel: t(saved ? 'talentSaved.unsaveA11y' : 'talentSaved.saveA11y', {
+              name: load.data.displayName,
+            }),
             selected: saved,
             icon: ({ color, selected }) => <BookmarkGlyph size={22} color={color} filled={selected} />,
-            onPress: () => void toggleSave(),
+            onPress: toggleSave,
           },
         ];
 

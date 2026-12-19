@@ -32,8 +32,8 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 - Talent fetch: `getOwnTalentProfile()`; producer fetch: `getOwnProducerProfile()` + `listOwnVerifications()` in parallel (verifications failure swallowed to `[]`)
 - Talent also loads its ON-SET credits quietly from `getTalentPublicProfile(id)`
 - "Edit profile" → `/profile-edit` (talent) or `/producer-profile-edit` (producer); "Complete your profile" → `/profile-complete`
-- Section empty states and readiness hints → `PROFILE_EDIT_TARGET_ROUTES[target]` (`src/screens/talent-profile/profile-routes.ts`): the gallery editor for photos and videos, `/profile-edit` for playing age, training, credits, work types and height, `/profile-complete` for look changes, brands, not open to, sizes and measurements
-- Availability pill → `updateTalentProfile({ availabilityStatus, busyUntil? })`, optimistic; on failure only the status rolls back, with the toast "profile.availability.saveFailed"
+- Section empty states and readiness hints → `PROFILE_EDIT_TARGET_ROUTES[target]` (`src/screens/talent-profile/profile-routes.ts`): the gallery editor for the showreel and digitals, `/profile-edit` for credits, work types and height, `/profile-complete` for look changes and sizes. Playing age, training, natural photos, brands, not open to, chest/waist/hips and the intro video are `null` until M3: no button, and a plain readiness hint
+- Availability pill → `updateTalentProfile({ availabilityStatus, busyUntil? })`, optimistic and one request at a time; on failure the status goes back to the last one the server confirmed, with the toast "profile.availability.saveFailed"
 - `VerificationCard` tap (unverified/rejected) → `/verify-producer`
 - "Sign out" → `clearSession()` + `router.replace('/role-splash')`
 

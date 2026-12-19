@@ -1,4 +1,4 @@
-import type { ProfileEditTarget } from '@/src/lib/profile-view-model';
+import type { ProfileEditHandler, ProfileEditTarget } from '@/src/lib/profile-view-model';
 
 // =============================================================================
 // Where the owner's profile sends each "Edit", "Add" and manage row: the
@@ -21,31 +21,38 @@ export const TALENT_CREDITS_ROUTE = '/profiles/talent/[id]/credits';
 export const PREVIEW_PARAM = 'preview';
 export const PREVIEW_ON = '1';
 
+export type ProfileEditRoute = string | typeof PROFILE_GALLERY_ROUTE;
+
 /**
- * Where each owner "Edit" / "Add" of the profile goes (the screen passes
- * this to the profile as its `onEdit`). The talent profile phase's own
- * editors (playing age, training, recent brands, not open to, chest / waist
- * / hips, the intro video and the photo shot types) come with M3; until
- * then each opens the existing editor that holds its neighbours: the
- * gallery for photos and videos, the complete-profile hub for the look and
- * sizes answers, the profile editor for the rest. M3 changes a route here,
- * not the profile.
+ * Where each owner "Edit" / "Add" of the profile goes: only an editor that
+ * really changes that field. null = no editor yet (the talent profile
+ * phase's own editors come with M3, which only flips a route here):
+ *   - gallery: the showreel (set as showreel) and digitals (a typed slot);
+ *   - profile editor: credits (external work), work types incl. the model
+ *     kinds, height;
+ *   - hub: look changes, clothing and shoe size.
  */
-export const PROFILE_EDIT_TARGET_ROUTES: Readonly<
-  Record<ProfileEditTarget, string | typeof PROFILE_GALLERY_ROUTE>
-> = {
-  introVideo: PROFILE_GALLERY_ROUTE,
+export const PROFILE_EDIT_TARGET_ROUTES: Readonly<Record<ProfileEditTarget, ProfileEditRoute | null>> = {
+  introVideo: null,
   showreel: PROFILE_GALLERY_ROUTE,
-  naturalPhotos: PROFILE_GALLERY_ROUTE,
+  naturalPhotos: null,
   digitals: PROFILE_GALLERY_ROUTE,
-  playingAge: PROFILE_EDIT_ROUTE,
-  training: PROFILE_EDIT_ROUTE,
+  playingAge: null,
+  training: null,
   credits: PROFILE_EDIT_ROUTE,
   workTypes: PROFILE_EDIT_ROUTE,
   height: PROFILE_EDIT_ROUTE,
   lookChanges: PROFILE_HUB_ROUTE,
-  recentBrands: PROFILE_HUB_ROUTE,
-  notOpenTo: PROFILE_HUB_ROUTE,
+  recentBrands: null,
+  notOpenTo: null,
   sizes: PROFILE_HUB_ROUTE,
-  measurements: PROFILE_HUB_ROUTE,
+  measurements: null,
 };
+
+/** The owner's edit handler: opens a target's editor, none for a null route. */
+export function profileEditHandler(open: (route: ProfileEditRoute) => void): ProfileEditHandler {
+  return (target) => {
+    const route = PROFILE_EDIT_TARGET_ROUTES[target];
+    return route === null ? undefined : () => open(route);
+  };
+}

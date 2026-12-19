@@ -19,6 +19,7 @@ import {
   readinessCard,
   type HeroPhoto,
   type MeasurementRow,
+  type ProfileEditHandler,
   type ProfileEditTarget,
   type ProfileMode,
   type ProfileSection as SectionId,
@@ -49,7 +50,7 @@ interface Props {
   readonly mode: ProfileMode;
   readonly sections: readonly SectionId[];
   readonly onOpenPhoto: (photo: HeroPhoto) => void;
-  readonly onEdit: (target: ProfileEditTarget) => void;
+  readonly onEdit: ProfileEditHandler;
 }
 
 /**
@@ -72,10 +73,10 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto, onEdi
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const owner = mode === 'owner';
-  const edit = (title: string, target: ProfileEditTarget) =>
-    owner
-      ? { onPress: () => onEdit(target), accessibilityLabel: t('profile.editSectionA11y', { section: title }) }
-      : undefined;
+  const edit = (title: string, target: ProfileEditTarget) => {
+    const onPress = owner ? onEdit(target) : undefined;
+    return onPress ? { onPress, accessibilityLabel: t('profile.editSectionA11y', { section: title }) } : undefined;
+  };
 
   const render = (section: SectionId): ReactNode => {
     switch (section) {
@@ -101,6 +102,7 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto, onEdi
         const tiles = digitalsTiles(input, mode);
         const photos = tiles.flatMap((tile) => (tile.kind === 'photo' ? [tile.photo] : []));
         const taken = photosFromDate(photos);
+        const addDigital = onEdit(ProfileEditTargets.Digitals);
         const notes = [
           owner ? t('profile.modeling.digitalsHint') : null,
           taken !== null ? t('profile.modeling.digitalsTaken', { month: formatMonthYear(taken, lang) }) : null,
@@ -115,9 +117,9 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto, onEdi
               {tiles.map((tile) =>
                 tile.kind === 'photo' ? (
                   <DigitalTile key={tile.photo.id} photo={tile.photo} onOpen={onOpenPhoto} />
-                ) : (
-                  <AddDigitalTile key="add" onPress={() => onEdit(ProfileEditTargets.Digitals)} />
-                ),
+                ) : addDigital ? (
+                  <AddDigitalTile key="add" onPress={addDigital} />
+                ) : null,
               )}
             </View>
             {notes.length > 0 ? (
@@ -131,12 +133,15 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto, onEdi
       case ProfileSections.Measurements: {
         const title = t('profile.sections.measurements');
         return (
-          <ProfileSection key={section} title={title} edit={edit(title, ProfileEditTargets.Measurements)}>
+          // The section's Edit opens the sizes (the hub also holds the look); chest,
+          // waist and hips get their own editor in M3.
+          <ProfileSection key={section} title={title} edit={edit(title, ProfileEditTargets.Sizes)}>
             <ListGroup>
               {measurementRows(input, mode).map((row) => {
                 const value = measurementValue(t, row);
                 const rowTitle = measurementTitle(t, row);
-                return value !== null || !owner ? (
+                const add = owner && value === null ? onEdit(measurementTarget(row)) : undefined;
+                return !add ? (
                   <ListRow key={row.key} kind="fact" title={rowTitle} value={value ?? undefined} />
                 ) : (
                   <ListRow
@@ -145,7 +150,7 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto, onEdi
                     title={rowTitle}
                     trailing={<AddValue />}
                     accessibilityLabel={t('profile.measure.addA11y', { field: rowTitle })}
-                    onPress={() => onEdit(measurementTarget(row))}
+                    onPress={add}
                   />
                 );
               })}
