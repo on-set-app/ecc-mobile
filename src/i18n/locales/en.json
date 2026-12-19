@@ -502,7 +502,6 @@
   },
   "profile": {
     "header": {
-      "title": "Profile",
       "recommended": "{{n}}% recommended",
       "projects_one": "{{count}} project",
       "projects_other": "{{count}} projects"
@@ -632,19 +631,31 @@
       "location": "Based in",
       "travel": "Travel",
       "travelYes": "Open to travel",
-      "dialects": "Dialects"
+      "dialects": "Dialects",
+      "heightCm": "Height / cm",
+      "playingAge": "Playing age",
+      "ratingValue": "{{avg}} ★",
+      "reviews_one": "{{count}} review",
+      "reviews_other": "{{count}} reviews",
+      "heightA11y": "Height {{n}} cm",
+      "ageA11y": "Age {{n}}",
+      "playingAgeA11y": "Playing age {{min}} to {{max}}",
+      "ratingA11y": "Rated {{avg}} out of 5, {{reviews}}"
     },
     "sections": {
       "about": "About",
       "craft": "Craft",
-      "details": "Details",
       "skills": "Skills",
-      "languages": "Languages",
-      "photos": "Photos",
-      "links": "Links"
+      "links": "Links",
+      "manage": "Manage your profile",
+      "reviews": "Reviews & credits",
+      "lookChanges": "Look changes I accept",
+      "modelKinds": "What you model",
+      "modelKindsViewer": "What they model",
+      "digitals": "Digitals",
+      "measurements": "Measurements"
     },
     "gallery": {
-      "showAll": "Show all ({{count}})",
       "photoTileA11y": "View photo",
       "videoTileA11y": "Play video",
       "closeViewerA11y": "Close media viewer",
@@ -724,7 +735,8 @@
       "empty": "No credits yet — first ON-SET booking will appear here.",
       "showAll": "Show all {{count}}",
       "showAllA11y": "Show all credits",
-      "viewProducer": "View {{company}}"
+      "viewProducer": "View {{company}}",
+      "onSetTag": "ON-SET"
     },
     "productions": {
       "title": "Productions",
@@ -742,19 +754,17 @@
       "label": "Showreel",
       "set": "Set as showreel",
       "badge": "Showreel",
-      "setFailed": "Could not set the showreel."
+      "setFailed": "Could not set the showreel.",
+      "uploaded": "Uploaded {{month}}",
+      "playHint": "Plays the showreel full screen."
     },
     "spec": {
       "height": "Height",
-      "weight": "Weight",
-      "skinTone": "Skin tone",
-      "eyeColor": "Eye colour",
-      "hairColor": "Hair colour",
-      "hairType": "Hair type",
       "clothing": "Clothing",
       "shoeSize": "Shoe size",
       "cm": "{{n}} cm",
-      "kg": "{{n}} kg"
+      "kg": "{{n}} kg",
+      "shoeEu": "{{n}} EU"
     },
     "external": {
       "title": "External work",
@@ -846,7 +856,77 @@
       },
       "generic": "Complete your profile — complete profiles appear first"
     },
-    "redactedOnSave": "Saved. We hid the phone numbers, emails or handles you wrote — producers see contact details only once a booking is accepted."
+    "redactedOnSave": "Saved. We hid the phone numbers, emails or handles you wrote — producers see contact details only once a booking is accepted.",
+    "myProfile": "My profile",
+    "nameAge": "{{name}}, {{age}}",
+    "photosFrom": "Photos from {{month}}",
+    "editProfile": "Edit profile",
+    "previewProfile": "Preview profile",
+    "previewHint": "Shows your profile the way producers see it.",
+    "previewBanner": "This is how producers see your profile.",
+    "completeTitle": "Complete your profile",
+    "editSectionA11y": "Edit {{section}}",
+    "hero": {
+      "counterA11y": "Photo {{current}} of {{total}}",
+      "previous": "Previous photo",
+      "next": "Next photo",
+      "editPhotos": "Edit photos",
+      "addPhotos": "Add photos",
+      "openHint": "Opens the photo full screen."
+    },
+    "tabs": {
+      "overview": "Overview",
+      "acting": "Acting",
+      "commercial": "Commercial",
+      "modeling": "Modeling"
+    },
+    "manage": {
+      "languages": "Languages & dialects",
+      "look": "Look & sizes",
+      "availability": "Availability & travel",
+      "availabilityEmpty": "Add how far you can travel",
+      "workTypes": "Work types"
+    },
+    "look": {
+      "weight": "Weight",
+      "clothingShoe": "Clothing · Shoe",
+      "hair": "Hair",
+      "eyesSkin": "Eyes · Skin",
+      "shoeShort": "Shoe {{n}}"
+    },
+    "availability": {
+      "passport": "Passport",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "reviews": {
+      "rating_one": "{{avg}} ★ from {{count}} producer",
+      "rating_other": "{{avg}} ★ from {{count}} producers",
+      "onSetCredits_one": "{{count}} ON-SET credit",
+      "onSetCredits_other": "{{count}} ON-SET credits"
+    },
+    "empty": {
+      "about": "Tell producers who you are in a few lines.",
+      "skills": "Add what you can do: a sport, a dance, an accent.",
+      "showreel": "Add a short reel of your best scenes.",
+      "credits": "Your ON-SET work shows here once a booking is done. You can add work from outside the app too.",
+      "lookChanges": "Say which changes to your look you accept for a role."
+    },
+    "add": {
+      "lookChanges": "Add look changes"
+    },
+    "modeling": {
+      "digitalsHint": "Plain wall, no makeup, no filter.",
+      "digitalsTaken": "Taken {{month}}.",
+      "digitalA11y": "Digital photo, opens full screen"
+    },
+    "measure": {
+      "chest": "Chest",
+      "waist": "Waist",
+      "hips": "Hips",
+      "add": "Add",
+      "addA11y": "Add your {{field}}"
+    }
   },
   "notifPrimer": {
     "titleTalent": "Know the moment they reply",
@@ -2358,7 +2438,7 @@
   },
   "invitations": {
     "sectionTitle": "Invitations",
-    "inviteCta": "Invite to apply",
+    "inviteCta": "Invite to project",
     "inviteCtaA11y": "Invite this talent to apply to one of your roles",
     "sheetTitle": "Invite to apply",
     "sheetSubtitle": "Pick the role you want {{name}} to apply for.",
@@ -2397,7 +2477,6 @@
       "invitedA11y": "{{role}}. {{status}}. Can't be picked: this talent was already invited."
     },
     "allTaken": "Applied",
-    "allTakenA11y": "Applied. This talent already applied to or was invited to all your open roles.",
     "refused": {
       "alreadyApplied": "{{name}} already applied to this role.",
       "roleNotOpen": "This role isn't open for invites anymore.",
@@ -2419,7 +2498,6 @@
     "retry": "Try again"
   },
   "share": {
-    "openA11y": "Share this profile",
     "ownProfileCta": "Share my profile",
     "ownProfileA11y": "Share your profile link",
     "talentMessage": "Check out {{name}} on ON-SET: {{url}}",

@@ -32,7 +32,7 @@ import {
   MEDIA_MAX_GALLERY_ASSETS_PER_TALENT,
   MEDIA_MAX_VIDEO_DURATION_MS,
 } from '@/src/shared/dto/media';
-import { AgeBadge, formatDuration, PlayGlyph } from '@/src/screens/talent-profile/MediaGallery';
+import { AgeBadge, formatDuration, PlayGlyph } from '@/src/screens/talent-profile/MediaBadges';
 import {
   MonthField,
   yearMonthToCapturedAt,
