@@ -1,5 +1,14 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactElement, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -29,10 +38,12 @@ import { listSavedTalent } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import {
   EMPTY_SAVED_TALENT,
-  createSavedTalentRemover,
-  needsMoreToShow,
+  createSavedTalentRemovals,
+  fetchSavedTalentRows,
+  savedTalentFooter,
   savedTalentReducer,
-  savedTalentUndoKey,
+  shouldAutoLoadMore,
+  showsEmptyState,
   visibleSavedTalent,
 } from '@/src/lib/saved-talent';
 import { unsaveTalent } from '@/src/lib/talent-client';
@@ -45,16 +56,21 @@ import { SAVED_TALENT_PAGE_DEFAULT, type SavedTalentItem } from '@/src/shared/dt
 // -----------------------------------------------------------------------------
 // Pushed from the bookmark in the Talent tab's title row (the same place the
 // talent's Roles tab keeps Saved). Newest save first, 20 at a time, more as
-// the list nears its end; pull to refresh; read again on every focus, so a
-// save or unsave on a profile shows when the producer comes back. A reload
-// merges into the rows already loaded rather than cutting back to page one.
+// the list nears its end.
+//
+// Reloads replace the list. Pull to refresh reads page one again. Every
+// focus reads as many rows as are loaded (in the largest pages allowed), so
+// a save or unsave on a profile shows wherever the row was, and the scroll
+// position holds.
 //
 // Remove: swipe a row toward its start edge, its "Remove from saved"
 // VoiceOver / TalkBack action, or a long press. The house delete-with-Undo
 // (src/lib/deferred-commit.ts, as Saved searches): the row goes at once with
 // an Undo toast and the DELETE waits for the window to close; Undo cancels
-// it and nothing is sent. A failed DELETE brings the row back where it was.
-// The list logic and the remove coordination are src/lib/saved-talent.ts.
+// it and nothing is sent. A failed DELETE brings the row back. The removals
+// live in one store for the app (below), so this screen opened again inside
+// an Undo window still hides the row and hears Undo and the commit.
+// The list logic and the removals are src/lib/saved-talent.ts.
 //
 // Blocked, hidden and deleted profiles never reach the list (server side).
 // A profile that went away between the list and the tap opens the profile
@@ -65,9 +81,17 @@ const END_REACHED_THRESHOLD = 0.4;
 const STATUS_NOT_FOUND = 404;
 const NO_SAVED_TALENT = { items: [], nextCursor: null };
 
-type Status = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready' };
+/** The app's saved-talent removals: one store, shared by every mount of this screen. */
+const removals = createSavedTalentRemovals({
+  scheduler: appDeferredCommits,
+  delayMs: UNDO_COMMIT_DELAY_MS,
+  unsave: unsaveTalent,
+});
 
-const isPendingElsewhere = (id: string) => appDeferredCommits.isPending(savedTalentUndoKey(id));
+/** A reload: page one again (pull to refresh, first load), or as many rows as are loaded (focus). */
+type ReloadMode = 'reset' | 'keepLength';
+
+type Status = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready' };
 
 function SavedTalentScreen() {
   const { t, i18n } = useTranslation();
@@ -78,6 +102,7 @@ function SavedTalentScreen() {
   const confirmSheet = useConfirmSheet();
 
   const [state, dispatch] = useReducer(savedTalentReducer, EMPTY_SAVED_TALENT);
+  const removalsSnapshot = useSyncExternalStore(removals.subscribe, removals.getSnapshot);
   const [status, setStatus] = useState<Status>({ kind: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -85,69 +110,71 @@ function SavedTalentScreen() {
   const [swipeActive, setSwipeActive] = useState(false);
   const loadingMoreRef = useRef(false);
   const hasLoadedRef = useRef(false);
-  const reloadSeqRef = useRef(0);
+  const latestReloadRef = useRef(0);
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
-  const [remover] = useState(() =>
-    createSavedTalentRemover({
-      scheduler: appDeferredCommits,
-      delayMs: UNDO_COMMIT_DELAY_MS,
-      unsave: unsaveTalent,
-      dispatch,
-    }),
-  );
+  // A row that comes back (Undo, a failed DELETE) but is no longer listed.
+  useEffect(() => removals.onRestore((item) => dispatch({ type: 'restore', item })), []);
 
-  const refresh = useCallback(async () => {
-    const seq = ++reloadSeqRef.current;
-    dispatch({ type: 'reloadStarted', seq });
-    try {
-      const page = await listSavedTalent({ limit: SAVED_TALENT_PAGE_DEFAULT });
-      dispatch({ type: 'firstPage', seq, page });
-    } catch (err) {
-      // No producer profile yet: nothing saved, which is the empty state.
-      if (err instanceof ApiError && err.status === STATUS_NOT_FOUND) {
-        dispatch({ type: 'firstPage', seq, page: NO_SAVED_TALENT });
-      } else {
-        // A list already on screen stays; pull to refresh tries again.
-        if (hasLoadedRef.current || seq !== reloadSeqRef.current) return;
-        setStatus({
-          kind: 'error',
-          message: apiErrorCopy(err, t, {
-            fallbackKey: 'talentSaved.errors.load',
-            audience: API_ERROR_AUDIENCES.PRODUCER,
-          }),
-        });
-        return;
+  const reload = useCallback(
+    async (mode: ReloadMode) => {
+      const seq = removals.stamp();
+      latestReloadRef.current = seq;
+      const loaded = mode === 'keepLength' ? stateRef.current.items.length : 0;
+      try {
+        const page =
+          loaded > 0
+            ? await fetchSavedTalentRows(listSavedTalent, loaded)
+            : await listSavedTalent({ limit: SAVED_TALENT_PAGE_DEFAULT });
+        dispatch({ type: 'reloaded', seq, page });
+      } catch (err) {
+        // No producer profile yet: nothing saved, which is the empty state.
+        if (err instanceof ApiError && err.status === STATUS_NOT_FOUND) {
+          dispatch({ type: 'reloaded', seq, page: NO_SAVED_TALENT });
+        } else {
+          // A list already on screen stays; pull to refresh tries again.
+          if (hasLoadedRef.current || seq !== latestReloadRef.current) return;
+          setStatus({
+            kind: 'error',
+            message: apiErrorCopy(err, t, {
+              fallbackKey: 'talentSaved.errors.load',
+              audience: API_ERROR_AUDIENCES.PRODUCER,
+            }),
+          });
+          return;
+        }
       }
-    }
-    hasLoadedRef.current = true;
-    setStatus({ kind: 'ready' });
-  }, [t]);
+      hasLoadedRef.current = true;
+      setPageFailed(false);
+      setStatus({ kind: 'ready' });
+    },
+    [t],
+  );
 
   useFocusEffect(
     useCallback(() => {
-      void refresh();
-    }, [refresh]),
+      void reload('keepLength');
+    }, [reload]),
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh();
+    await reload('reset');
     setRefreshing(false);
   };
 
   const loadMore = useCallback(async () => {
-    const cursor = stateRef.current.nextCursor;
+    const { nextCursor: cursor, reload: from } = stateRef.current;
     if (!cursor || loadingMoreRef.current) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     setPageFailed(false);
     try {
       const page = await listSavedTalent({ cursor, limit: SAVED_TALENT_PAGE_DEFAULT });
-      dispatch({ type: 'nextPage', cursor, page });
+      dispatch({ type: 'nextPage', reload: from, cursor, page });
     } catch {
       setPageFailed(true);
     } finally {
@@ -156,33 +183,45 @@ function SavedTalentScreen() {
     }
   }, []);
 
-  const visible = useMemo(() => visibleSavedTalent(state, isPendingElsewhere), [state]);
-  const moreToShow = needsMoreToShow(visible.length, state.nextCursor);
+  const visible = useMemo(() => visibleSavedTalent(state, removalsSnapshot), [state, removalsSnapshot]);
+  const paging = {
+    visibleCount: visible.length,
+    nextCursor: state.nextCursor,
+    loadingMore,
+    failed: pageFailed,
+    emptyPagesInRow: state.emptyPagesInRow,
+  };
+  const autoLoad = status.kind === 'ready' && shouldAutoLoadMore(paging);
 
   // Every loaded row removed but more pages left: read on, don't say "empty".
-  // Started on the next tick, outside the render that found the list empty.
+  // Re-checked whenever the cursor moves or a load ends; started on the next
+  // tick, outside the render that found the list empty.
   useEffect(() => {
-    if (status.kind !== 'ready' || !moreToShow || pageFailed) return;
+    if (!autoLoad) return;
     const timer = setTimeout(() => void loadMore(), 0);
     return () => clearTimeout(timer);
-  }, [status.kind, moreToShow, pageFailed, loadMore]);
+  }, [autoLoad, state.nextCursor, loadingMore, loadMore]);
 
   const remove = useCallback(
-    (id: string) => {
+    (id: string): boolean => {
       const item = stateRef.current.items.find((row) => row.id === id);
-      const onUnsaveFailed = (err: unknown) =>
+      if (!item) return false;
+      const removed = removals.remove(item, (err) =>
         toast.showError(
           apiErrorCopy(err, t, {
             fallbackKey: 'talentSaved.errors.unsave',
             audience: API_ERROR_AUDIENCES.PRODUCER,
           }),
-        );
-      if (!item || !remover.remove(id, onUnsaveFailed)) return;
-      toast.showInfo(t('talentSaved.list.removed', { name: isolate(item.displayName) }), {
-        action: { label: t('common.undo'), onPress: () => remover.undo(id) },
-      });
+        ),
+      );
+      if (removed) {
+        toast.showInfo(t('talentSaved.list.removed', { name: isolate(item.displayName) }), {
+          action: { label: t('common.undo'), onPress: () => removals.undo(id) },
+        });
+      }
+      return removed;
     },
-    [remover, t, toast],
+    [t, toast],
   );
 
   const openProfile = useCallback(
@@ -237,7 +276,7 @@ function SavedTalentScreen() {
                 size="md"
                 onPress={() => {
                   setStatus({ kind: 'loading' });
-                  void refresh();
+                  void reload('reset');
                 }}
               />
             </Stack>
@@ -247,8 +286,9 @@ function SavedTalentScreen() {
     );
   }
 
+  const footerKind = savedTalentFooter(paging);
   let footer: ReactElement | undefined;
-  if (pageFailed) {
+  if (footerKind === 'retry') {
     footer = (
       <Stack gap={2} style={styles.footerRetry}>
         <Text variant="footnote" tone="secondary" align="center">
@@ -257,7 +297,7 @@ function SavedTalentScreen() {
         <Button label={t('common.retry')} variant="secondary" size="sm" onPress={() => void loadMore()} />
       </Stack>
     );
-  } else if (loadingMore || moreToShow) {
+  } else if (footerKind === 'spinner') {
     footer = (
       <View style={{ paddingVertical: space[4] }}>
         <ActivityIndicator color={theme.text.secondary} />
@@ -285,7 +325,7 @@ function SavedTalentScreen() {
         }}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         ListEmptyComponent={
-          moreToShow ? undefined : (
+          !showsEmptyState(visible.length, state.nextCursor) ? undefined : (
             <View style={styles.empty}>
               <Stack gap={3} style={{ alignItems: 'center' }}>
                 <StateIllustration kind="next-scene" />

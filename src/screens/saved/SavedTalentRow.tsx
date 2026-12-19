@@ -52,7 +52,8 @@ export const SAVED_TALENT_ROW_SEPARATOR_INSET = space[4] + AVATAR_SIZE + space[3
 interface Props {
   readonly row: SavedTalentItem;
   readonly onOpen: (id: string) => void;
-  readonly onRemove: (id: string) => void;
+  /** False when the row was not removed (already on its way out). */
+  readonly onRemove: (id: string) => boolean;
   readonly onLongPress: (row: SavedTalentItem) => void;
   /** Told while the row holds a swipe, so the list stops scrolling meanwhile. */
   readonly onSwipeActive: (active: boolean) => void;
@@ -126,7 +127,8 @@ export const SavedTalentRow = memo(function SavedTalentRow({
 // saved". A committed swipe slides the row out and then removes it, like the
 // board: the hidden row leaves the list (it unmounts), so it is never reset
 // on screen; if it comes back (Undo, a failed DELETE) it mounts fresh at
-// rest. Reduce Motion: no slide, the row just goes.
+// rest. A remove that was refused (already on its way out) slides it back.
+// Reduce Motion: no slide, the row just goes.
 // -----------------------------------------------------------------------------
 
 function SwipeToRemove({
@@ -137,7 +139,8 @@ function SwipeToRemove({
 }: {
   children: ReactNode;
   label: string;
-  onCommit: () => void;
+  /** False when nothing was removed: the row slides back. */
+  onCommit: () => boolean;
   onActive: (active: boolean) => void;
 }) {
   const theme = useTheme();
@@ -189,7 +192,7 @@ function SwipeToRemove({
       return;
     }
     if (reduceMotion) {
-      onCommit();
+      if (!onCommit()) settle();
       return;
     }
     Animated.timing(translateX, {
@@ -197,7 +200,9 @@ function SwipeToRemove({
       duration: motion.duration.fast,
       easing: SETTLE_EASING,
       useNativeDriver: true,
-    }).start(() => onCommit());
+    }).start(() => {
+      if (!onCommit()) settle();
+    });
   };
 
   return (

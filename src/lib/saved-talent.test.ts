@@ -1,17 +1,27 @@
-import type { SavedTalentItem, SavedTalentPage } from '../shared/dto/talent';
+import {
+  SAVED_TALENT_PAGE_MAX,
+  type SavedTalentItem,
+  type SavedTalentPage,
+  type SavedTalentParams,
+} from '../shared/dto/talent';
 import { createDeferredCommitScheduler } from './deferred-commit';
 import {
   EMPTY_SAVED_TALENT,
+  MAX_EMPTY_AUTO_PAGES,
   appendSavedPage,
-  createSavedTalentRemover,
-  mergeFirstPage,
-  needsMoreToShow,
+  createSavedTalentRemovals,
+  fetchSavedTalentRows,
+  savedTalentFooter,
   savedTalentReducer,
   savedTalentUndoKey,
+  shouldAutoLoadMore,
+  showsEmptyState,
   unsaveSwipeCommits,
   unsaveSwipeOffset,
   visibleSavedTalent,
   type SavedTalentAction,
+  type SavedTalentPaging,
+  type SavedTalentRemovalsSnapshot,
   type SavedTalentState,
 } from './saved-talent';
 import { BOARD_SWIPE } from './swipe';
@@ -38,177 +48,215 @@ function page(ids: string[], nextCursor: string | null = null): SavedTalentPage 
   return { items: ids.map((id) => row(id)), nextCursor };
 }
 
+/** Rows "r1".."rN", newest first (savedAt counts down). */
+function rows(n: number, prefix = 'r'): SavedTalentItem[] {
+  return Array.from({ length: n }, (_, i) =>
+    row(`${prefix}${i + 1}`, new Date(Date.UTC(2026, 11, 19) - i * 60_000).toISOString()),
+  );
+}
+
 function run(state: SavedTalentState, ...actions: SavedTalentAction[]): SavedTalentState {
   return actions.reduce(savedTalentReducer, state);
 }
 
-/** A reload sent and answered under `seq`. */
-function reload(seq: number, p: SavedTalentPage): SavedTalentAction[] {
-  return [
-    { type: 'reloadStarted', seq },
-    { type: 'firstPage', seq, page: p },
-  ];
-}
-
+const NONE: SavedTalentRemovalsSnapshot = { hidden: new Set(), gone: new Map() };
 const ids = (items: readonly SavedTalentItem[]) => items.map((item) => item.id);
 
-describe('appendSavedPage', () => {
-  it('appends in server order', () => {
-    expect(ids(appendSavedPage([row('a')], [row('b'), row('c')]))).toEqual(['a', 'b', 'c']);
-  });
+/** A fake GET /producers/me/saved-talent over a fixed list, cursor = next index. */
+function fakeServer(all: SavedTalentItem[]) {
+  const calls: SavedTalentParams[] = [];
+  const list = (query: SavedTalentParams): Promise<SavedTalentPage> => {
+    calls.push(query);
+    const start = query.cursor ? Number(query.cursor) : 0;
+    const end = start + (query.limit ?? 20);
+    return Promise.resolve({
+      items: all.slice(start, end),
+      nextCursor: end < all.length ? String(end) : null,
+    });
+  };
+  return { list, calls };
+}
 
-  it('keeps the first copy of a talent that arrives twice', () => {
-    const first = row('b', '2026-12-19T10:00:00.000Z');
+describe('appendSavedPage', () => {
+  it('appends in server order, keeping the first copy of a repeat', () => {
+    const first = row('b');
     const merged = appendSavedPage([row('a'), first], [row('b', '2026-12-18T10:00:00.000Z'), row('c'), row('c')]);
     expect(ids(merged)).toEqual(['a', 'b', 'c']);
     expect(merged[1]).toBe(first);
   });
 });
 
-describe('mergeFirstPage', () => {
-  const loaded = [row('a'), row('b'), row('c'), row('d'), row('e')];
-
-  it('keeps the older loaded rows and their cursor past the new page', () => {
-    const merged = mergeFirstPage(loaded, 'c-end', page(['n', 'a', 'b'], 'c-b'));
-    expect(ids(merged.items)).toEqual(['n', 'a', 'b', 'c', 'd', 'e']);
-    expect(merged.nextCursor).toBe('c-end');
-  });
-
-  it('drops a row missing from the page inside the range it covers', () => {
-    const merged = mergeFirstPage(loaded, 'c-end', page(['a', 'c'], 'c-c'));
-    expect(ids(merged.items)).toEqual(['a', 'c', 'd', 'e']);
-    expect(merged.nextCursor).toBe('c-end');
-  });
-
-  it('takes the page as the whole list when it is the last page', () => {
-    const merged = mergeFirstPage(loaded, 'c-end', page(['a', 'b']));
-    expect(ids(merged.items)).toEqual(['a', 'b']);
-    expect(merged.nextCursor).toBeNull();
-  });
-
-  it("starts again from the page when its last row isn't loaded", () => {
-    const merged = mergeFirstPage(loaded, 'c-end', page(['x', 'y'], 'c-y'));
-    expect(ids(merged.items)).toEqual(['x', 'y']);
-    expect(merged.nextCursor).toBe('c-y');
-  });
-
-  it('fills an empty list', () => {
-    expect(mergeFirstPage([], null, page(['a', 'a', 'b'], 'c1'))).toEqual({
-      items: [row('a'), row('b')],
-      nextCursor: 'c1',
-    });
-  });
-});
-
-describe('savedTalentReducer: reloads and pages', () => {
-  it('merges a focus reload into a longer list instead of cutting it to page one', () => {
+describe('savedTalentReducer', () => {
+  it('a reload replaces the list and its cursor', () => {
     const state = run(
       EMPTY_SAVED_TALENT,
-      ...reload(1, page(['a', 'b'], 'c1')),
-      { type: 'nextPage', cursor: 'c1', page: page(['c', 'd'], 'c2') },
-      ...reload(2, page(['a', 'b'], 'c1')),
+      { type: 'reloaded', seq: 1, page: page(['a', 'b'], 'c1') },
+      { type: 'nextPage', reload: 1, cursor: 'c1', page: page(['c'], 'c2') },
+      { type: 'reloaded', seq: 2, page: page(['a', 'a', 'b'], 'c1') },
     );
-    expect(ids(state.items)).toEqual(['a', 'b', 'c', 'd']);
-    expect(state.nextCursor).toBe('c2');
+    expect(ids(state.items)).toEqual(['a', 'b']);
+    expect(state.nextCursor).toBe('c1');
   });
 
   it('ignores a stale reload answer that lands after a newer one', () => {
     const state = run(
       EMPTY_SAVED_TALENT,
-      { type: 'reloadStarted', seq: 1 },
-      { type: 'reloadStarted', seq: 2 },
-      { type: 'firstPage', seq: 2, page: page(['new']) },
-      { type: 'firstPage', seq: 1, page: page(['old']) },
+      { type: 'reloaded', seq: 2, page: page(['new']) },
+      { type: 'reloaded', seq: 1, page: page(['old']) },
     );
     expect(ids(state.items)).toEqual(['new']);
   });
 
-  it('appends the page for the current cursor, deduped', () => {
+  it('appends the next page for the current reload and cursor, deduped', () => {
     const state = run(
       EMPTY_SAVED_TALENT,
-      ...reload(1, page(['a', 'b'], 'c1')),
-      { type: 'nextPage', cursor: 'c1', page: page(['b', 'c'], 'c2') },
+      { type: 'reloaded', seq: 1, page: page(['a', 'b'], 'c1') },
+      { type: 'nextPage', reload: 1, cursor: 'c1', page: page(['b', 'c'], 'c2') },
     );
     expect(ids(state.items)).toEqual(['a', 'b', 'c']);
     expect(state.nextCursor).toBe('c2');
   });
 
-  it('drops a page whose cursor is stale', () => {
-    const before = run(EMPTY_SAVED_TALENT, ...reload(1, page(['a'], 'c1')), ...reload(2, page(['z'], 'c9')));
-    expect(run(before, { type: 'nextPage', cursor: 'c1', page: page(['b'], 'c2') })).toBe(before);
-  });
-});
-
-describe('savedTalentReducer: hidden and removed rows', () => {
-  const loaded = run(EMPTY_SAVED_TALENT, ...reload(1, page(['a', 'b', 'c'], 'c1')));
-
-  it('hides the row at once and keeps its place for a rollback', () => {
-    const hidden = run(loaded, { type: 'hide', id: 'b' });
-    expect(ids(visibleSavedTalent(hidden))).toEqual(['a', 'c']);
-    expect(ids(visibleSavedTalent(run(hidden, { type: 'unhide', id: 'b' })))).toEqual(['a', 'b', 'c']);
-  });
-
-  it('ignores a hide for a row that is not listed', () => {
-    expect(run(loaded, { type: 'hide', id: 'x' })).toBe(loaded);
-  });
-
-  it('keeps a pending row hidden through a reload that still sends it', () => {
-    const state = run(loaded, { type: 'hide', id: 'b' }, ...reload(2, page(['b', 'a', 'c'], 'c1')));
-    expect(ids(visibleSavedTalent(state))).toEqual(['a', 'c']);
-  });
-
-  it('hides rows pending in a window this screen did not start', () => {
-    const pending = (id: string) => id === 'c';
-    expect(ids(visibleSavedTalent(loaded, pending))).toEqual(['a', 'b']);
-  });
-
-  it('drops the row for good when the DELETE succeeds', () => {
-    const state = run(loaded, { type: 'hide', id: 'b' }, { type: 'removed', id: 'b' });
-    expect(ids(state.items)).toEqual(['a', 'c']);
-    expect(state.hidden.size).toBe(0);
-    expect(state.nextCursor).toBe('c1');
-  });
-
-  it('a reload sent before the DELETE landed does not bring the row back', () => {
-    const state = run(
-      loaded,
-      { type: 'hide', id: 'b' },
-      { type: 'reloadStarted', seq: 2 },
-      { type: 'removed', id: 'b' },
-      { type: 'firstPage', seq: 2, page: page(['a', 'b', 'c'], 'c1') },
+  it('drops a next page still in flight when a reload lands, even on the same cursor', () => {
+    const before = run(
+      EMPTY_SAVED_TALENT,
+      { type: 'reloaded', seq: 1, page: page(['a'], 'c1') },
+      { type: 'reloaded', seq: 2, page: page(['a'], 'c1') },
     );
-    expect(ids(visibleSavedTalent(state))).toEqual(['a', 'c']);
+    expect(run(before, { type: 'nextPage', reload: 1, cursor: 'c1', page: page(['b'], 'c2') })).toBe(before);
   });
 
-  it('a reload sent after the DELETE is trusted (saved again on a profile)', () => {
-    const state = run(
-      loaded,
-      { type: 'hide', id: 'b' },
-      { type: 'removed', id: 'b' },
-      ...reload(2, page(['b', 'a', 'c'], 'c1')),
+  it('drops a next page whose cursor moved on', () => {
+    const before = run(EMPTY_SAVED_TALENT, { type: 'reloaded', seq: 1, page: page(['a'], 'c1') });
+    expect(run(before, { type: 'nextPage', reload: 1, cursor: 'c0', page: page(['b']) })).toBe(before);
+  });
+
+  it('counts next pages in a row that add nothing, and resets on one that does', () => {
+    let state = run(EMPTY_SAVED_TALENT, { type: 'reloaded', seq: 1, page: page(['a'], 'c1') });
+    state = run(state, { type: 'nextPage', reload: 1, cursor: 'c1', page: page([], 'c2') });
+    state = run(state, { type: 'nextPage', reload: 1, cursor: 'c2', page: page(['a'], 'c3') });
+    expect(state.emptyPagesInRow).toBe(2);
+    state = run(state, { type: 'nextPage', reload: 1, cursor: 'c3', page: page(['b'], 'c4') });
+    expect(state.emptyPagesInRow).toBe(0);
+  });
+
+  describe('restore', () => {
+    const all = rows(5);
+    const loaded = run(EMPTY_SAVED_TALENT, {
+      type: 'reloaded',
+      seq: 1,
+      page: { items: [all[0], all[1], all[3]], nextCursor: 'c3' },
+    });
+
+    it('puts a returning row back in save order inside the loaded rows', () => {
+      expect(ids(run(loaded, { type: 'restore', item: all[2] }).items)).toEqual(['r1', 'r2', 'r3', 'r4']);
+    });
+
+    it('leaves a row older than every loaded one to its page', () => {
+      expect(run(loaded, { type: 'restore', item: all[4] })).toBe(loaded);
+    });
+
+    it('appends an older row when the whole list is loaded', () => {
+      const whole = run(EMPTY_SAVED_TALENT, { type: 'reloaded', seq: 1, page: { items: [all[0]], nextCursor: null } });
+      expect(ids(run(whole, { type: 'restore', item: all[4] }).items)).toEqual(['r1', 'r5']);
+    });
+
+    it('does not duplicate a row already listed', () => {
+      expect(run(loaded, { type: 'restore', item: all[1] })).toBe(loaded);
+    });
+  });
+});
+
+describe('fetchSavedTalentRows (focus reload)', () => {
+  it('reads at least as many rows as are loaded, in the largest pages, one after another', async () => {
+    const server = fakeServer(rows(130));
+    const result = await fetchSavedTalentRows(server.list, 75);
+    expect(server.calls).toEqual([
+      { limit: SAVED_TALENT_PAGE_MAX },
+      { cursor: '50', limit: SAVED_TALENT_PAGE_MAX },
+    ]);
+    expect(result.items).toHaveLength(100);
+    expect(result.nextCursor).toBe('100');
+  });
+
+  it('stops when the list runs out', async () => {
+    const server = fakeServer(rows(30));
+    const result = await fetchSavedTalentRows(server.list, 75);
+    expect(result.items).toHaveLength(30);
+    expect(result.nextCursor).toBeNull();
+    expect(server.calls).toHaveLength(1);
+  });
+
+  it('a row unsaved elsewhere past page one is gone after the focus reload', async () => {
+    const all = rows(60);
+    let state = run(EMPTY_SAVED_TALENT, { type: 'reloaded', seq: 1, page: { items: all.slice(0, 50), nextCursor: '50' } });
+    state = run(state, { type: 'nextPage', reload: 1, cursor: '50', page: { items: all.slice(50), nextCursor: null } });
+    const server = fakeServer(all.filter((item) => item.id !== 'r45'));
+    const fresh = await fetchSavedTalentRows(server.list, state.items.length);
+    state = run(state, { type: 'reloaded', seq: 2, page: fresh });
+    expect(ids(state.items)).not.toContain('r45');
+    expect(state.items).toHaveLength(59);
+  });
+
+  it('a row saved again elsewhere moves to the top, once', async () => {
+    const all = rows(30);
+    let state = run(EMPTY_SAVED_TALENT, { type: 'reloaded', seq: 1, page: { items: all, nextCursor: null } });
+    const resaved = { ...all[24], savedAt: '2026-12-20T00:00:00.000Z' };
+    const server = fakeServer([resaved, ...all.filter((item) => item.id !== resaved.id)]);
+    state = run(state, { type: 'reloaded', seq: 2, page: await fetchSavedTalentRows(server.list, state.items.length) });
+    expect(state.items[0].id).toBe('r25');
+    expect(ids(state.items).filter((id) => id === 'r25')).toHaveLength(1);
+  });
+
+  it('stops even if the server never ends the list', async () => {
+    const list = jest.fn((query: SavedTalentParams) =>
+      Promise.resolve({ items: [], nextCursor: `${query.cursor ?? ''}x` }),
     );
-    expect(ids(visibleSavedTalent(state))).toEqual(['b', 'a', 'c']);
-    expect(state.gone.size).toBe(0);
+    await fetchSavedTalentRows(list, 10);
+    expect(list.mock.calls.length).toBeLessThanOrEqual(11);
   });
 });
 
-describe('needsMoreToShow', () => {
-  it('keeps loading when nothing shows but a cursor is left', () => {
-    expect(needsMoreToShow(0, 'c1')).toBe(true);
+describe('paging decisions', () => {
+  const base: SavedTalentPaging = {
+    visibleCount: 0,
+    nextCursor: 'c1',
+    loadingMore: false,
+    failed: false,
+    emptyPagesInRow: 0,
+  };
+
+  it('auto-loads when nothing shows and a cursor is left', () => {
+    expect(shouldAutoLoadMore(base)).toBe(true);
+    expect(savedTalentFooter(base)).toBe('spinner');
+    expect(showsEmptyState(0, 'c1')).toBe(false);
   });
 
-  it('is empty only with no rows and no cursor', () => {
-    expect(needsMoreToShow(0, null)).toBe(false);
-    expect(needsMoreToShow(2, 'c1')).toBe(false);
+  it('never while a page is in flight', () => {
+    expect(shouldAutoLoadMore({ ...base, loadingMore: true })).toBe(false);
+    expect(savedTalentFooter({ ...base, loadingMore: true })).toBe('spinner');
   });
 
-  it('an empty visible list with a cursor (every loaded row removed)', () => {
-    const state = run(EMPTY_SAVED_TALENT, ...reload(1, page(['a'], 'c1')), { type: 'hide', id: 'a' });
-    expect(needsMoreToShow(visibleSavedTalent(state).length, state.nextCursor)).toBe(true);
+  it('not after a failed page: the footer offers Try again', () => {
+    expect(shouldAutoLoadMore({ ...base, failed: true })).toBe(false);
+    expect(savedTalentFooter({ ...base, failed: true, visibleCount: 3 })).toBe('retry');
+  });
+
+  it('stops after empty pages keep coming, and offers Try again', () => {
+    const stalled = { ...base, emptyPagesInRow: MAX_EMPTY_AUTO_PAGES };
+    expect(shouldAutoLoadMore(stalled)).toBe(false);
+    expect(savedTalentFooter(stalled)).toBe('retry');
+  });
+
+  it('not when rows show or nothing is left', () => {
+    expect(shouldAutoLoadMore({ ...base, visibleCount: 1 })).toBe(false);
+    expect(shouldAutoLoadMore({ ...base, nextCursor: null })).toBe(false);
+    expect(savedTalentFooter({ ...base, visibleCount: 1 })).toBe('none');
+    expect(showsEmptyState(0, null)).toBe(true);
   });
 });
 
-describe('createSavedTalentRemover', () => {
+describe('createSavedTalentRemovals', () => {
   const DELAY = 1000;
 
   beforeEach(() => jest.useFakeTimers());
@@ -216,19 +264,13 @@ describe('createSavedTalentRemover', () => {
 
   function setup(unsave: (id: string) => Promise<unknown> = () => Promise.resolve({ saved: false })) {
     const scheduler = createDeferredCommitScheduler();
-    let state = run(EMPTY_SAVED_TALENT, ...reload(1, page(['a', 'b'])));
     const unsaveMock = jest.fn(unsave);
+    const removals = createSavedTalentRemovals({ scheduler, delayMs: DELAY, unsave: unsaveMock });
     const failures: unknown[] = [];
-    const remover = createSavedTalentRemover({
-      scheduler,
-      delayMs: DELAY,
-      unsave: unsaveMock,
-      dispatch: (action) => {
-        state = savedTalentReducer(state, action);
-      },
-    });
-    const remove = (id: string) => remover.remove(id, (err) => failures.push(err));
-    return { scheduler, remover, remove, unsaveMock, failures, state: () => state };
+    const restored: string[] = [];
+    removals.onRestore((item) => restored.push(item.id));
+    const remove = (id: string) => removals.remove(row(id), (err) => failures.push(err));
+    return { scheduler, removals, remove, unsaveMock, failures, restored };
   }
 
   const settle = async () => {
@@ -236,39 +278,82 @@ describe('createSavedTalentRemover', () => {
     await Promise.resolve();
   };
 
+  /** A list loaded by a reload stamped from the store. */
+  const listed = (stamp: number, list: string[]): SavedTalentState =>
+    run(EMPTY_SAVED_TALENT, { type: 'reloaded', seq: stamp, page: page(list) });
+
   it('hides at once and sends the DELETE only when the window closes', async () => {
-    const { remove, unsaveMock, state } = setup();
+    const { removals, remove, unsaveMock } = setup();
+    const state = listed(removals.stamp(), ['a', 'b']);
     expect(remove('a')).toBe(true);
-    expect(ids(visibleSavedTalent(state()))).toEqual(['b']);
+    expect(ids(visibleSavedTalent(state, removals.getSnapshot()))).toEqual(['b']);
     expect(unsaveMock).not.toHaveBeenCalled();
     jest.advanceTimersByTime(DELAY);
     await settle();
     expect(unsaveMock).toHaveBeenCalledWith('a');
-    expect(ids(state().items)).toEqual(['b']);
+    expect(ids(visibleSavedTalent(state, removals.getSnapshot()))).toEqual(['b']);
   });
 
-  it('Undo cancels the DELETE and sends nothing', () => {
-    const { remover, remove, unsaveMock, state, scheduler } = setup();
+  it('tells subscribers on every change', async () => {
+    const { removals, remove } = setup();
+    const listener = jest.fn();
+    removals.subscribe(listener);
     remove('a');
-    expect(remover.undo('a')).toBe(true);
-    expect(ids(visibleSavedTalent(state()))).toEqual(['a', 'b']);
+    removals.undo('a');
+    remove('a');
+    jest.advanceTimersByTime(DELAY);
+    await settle();
+    expect(listener).toHaveBeenCalledTimes(4);
+  });
+
+  it('Undo cancels the DELETE, sends nothing and brings the row back', () => {
+    const { removals, remove, unsaveMock, scheduler, restored } = setup();
+    const state = listed(removals.stamp(), ['a', 'b']);
+    remove('a');
+    expect(removals.undo('a')).toBe(true);
+    expect(ids(visibleSavedTalent(state, removals.getSnapshot()))).toEqual(['a', 'b']);
     expect(scheduler.isPending(savedTalentUndoKey('a'))).toBe(false);
+    expect(restored).toEqual(['a']);
     jest.advanceTimersByTime(DELAY * 2);
     expect(unsaveMock).not.toHaveBeenCalled();
   });
 
+  it('a screen opened again in the window: hidden, Undo shows it, a commit keeps it gone', async () => {
+    const { removals, remove } = setup();
+    remove('a');
+    // The reopened screen's reload still carries the row (no DELETE yet).
+    const reopened = listed(removals.stamp(), ['a', 'b']);
+    expect(ids(visibleSavedTalent(reopened, removals.getSnapshot()))).toEqual(['b']);
+    removals.undo('a');
+    expect(ids(visibleSavedTalent(reopened, removals.getSnapshot()))).toEqual(['a', 'b']);
+    remove('a');
+    jest.advanceTimersByTime(DELAY);
+    await settle();
+    expect(ids(visibleSavedTalent(reopened, removals.getSnapshot()))).toEqual(['b']);
+  });
+
+  it('a reload sent before the DELETE landed does not bring the row back; a later one is trusted', async () => {
+    const { removals, remove } = setup();
+    remove('a');
+    const before = removals.stamp();
+    jest.advanceTimersByTime(DELAY);
+    await settle();
+    expect(ids(visibleSavedTalent(listed(before, ['a', 'b']), removals.getSnapshot()))).toEqual(['b']);
+    // Saved again on a profile, then a fresh reload.
+    expect(ids(visibleSavedTalent(listed(removals.stamp(), ['a', 'b']), removals.getSnapshot()))).toEqual(['a', 'b']);
+  });
+
   it('Undo then a second remove starts a fresh window and sends one DELETE', async () => {
-    const { remover, remove, unsaveMock, state } = setup();
+    const { removals, remove, unsaveMock } = setup();
     remove('a');
     jest.advanceTimersByTime(DELAY / 2);
-    remover.undo('a');
+    removals.undo('a');
     expect(remove('a')).toBe(true);
     jest.advanceTimersByTime(DELAY / 2);
     expect(unsaveMock).not.toHaveBeenCalled();
     jest.advanceTimersByTime(DELAY / 2);
     await settle();
     expect(unsaveMock).toHaveBeenCalledTimes(1);
-    expect(ids(state().items)).toEqual(['b']);
   });
 
   it('ignores a double remove, in the window and while the DELETE is in flight', () => {
@@ -288,33 +373,51 @@ describe('createSavedTalentRemover', () => {
   });
 
   it('Undo after the window closed does nothing', () => {
-    const { remover, remove } = setup();
+    const { removals, remove } = setup();
     remove('a');
     jest.advanceTimersByTime(DELAY);
-    expect(remover.undo('a')).toBe(false);
+    expect(removals.undo('a')).toBe(false);
   });
 
-  it('a failed DELETE shows the row again where it was and reports the error', async () => {
+  it('a failed DELETE brings the row back, tells the list and reports the error', async () => {
     const error = new Error('offline');
-    const { remove, failures, state } = setup(() => Promise.reject(error));
+    const { removals, remove, failures, restored } = setup(() => Promise.reject(error));
+    const state = listed(removals.stamp(), ['a', 'b']);
     remove('a');
     jest.advanceTimersByTime(DELAY);
     await settle();
-    expect(ids(visibleSavedTalent(state()))).toEqual(['a', 'b']);
+    expect(ids(visibleSavedTalent(state, removals.getSnapshot()))).toEqual(['a', 'b']);
+    expect(restored).toEqual(['a']);
     expect(failures).toEqual([error]);
     expect(remove('a')).toBe(true);
+  });
+
+  it('a pending row past the loaded rows comes back on Undo once its place is loaded', () => {
+    const { removals } = setup();
+    const all = rows(3);
+    removals.remove(all[2], () => undefined);
+    // Pull to refresh read page one only; the row is past it.
+    let state = run(EMPTY_SAVED_TALENT, {
+      type: 'reloaded',
+      seq: removals.stamp(),
+      page: { items: [all[0]], nextCursor: '1' },
+    });
+    removals.onRestore((item) => {
+      state = run(state, { type: 'restore', item });
+    });
+    removals.undo('r3');
+    expect(ids(state.items)).toEqual(['r1']);
+    state = run(state, { type: 'nextPage', reload: state.reload, cursor: '1', page: { items: all.slice(1), nextCursor: null } });
+    expect(ids(visibleSavedTalent(state, removals.getSnapshot()))).toEqual(['r1', 'r2', 'r3']);
   });
 });
 
 describe('swipe to remove', () => {
   const far = BOARD_SWIPE.COMMIT_DISTANCE;
 
-  it('follows the finger toward the start edge only (left in English)', () => {
+  it('follows the finger toward the start edge only, mirrored in Arabic', () => {
     expect(unsaveSwipeOffset(-40, false)).toBe(-40);
     expect(unsaveSwipeOffset(40, false)).toBe(0);
-  });
-
-  it('mirrors in Arabic: the start edge is on the right', () => {
     expect(unsaveSwipeOffset(40, true)).toBe(40);
     expect(unsaveSwipeOffset(-40, true)).toBe(0);
   });
@@ -326,4 +429,9 @@ describe('swipe to remove', () => {
     expect(unsaveSwipeCommits(far, true)).toBe(true);
     expect(unsaveSwipeCommits(-far, true)).toBe(false);
   });
+});
+
+it('the empty snapshot hides nothing', () => {
+  const state = run(EMPTY_SAVED_TALENT, { type: 'reloaded', seq: 1, page: page(['a']) });
+  expect(ids(visibleSavedTalent(state, NONE))).toEqual(['a']);
 });

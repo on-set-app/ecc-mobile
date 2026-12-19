@@ -1,4 +1,10 @@
-import type { SavedTalentItem, SavedTalentPage } from '../shared/dto/talent';
+import {
+  SAVED_TALENT_MAX,
+  SAVED_TALENT_PAGE_MAX,
+  type SavedTalentItem,
+  type SavedTalentPage,
+  type SavedTalentParams,
+} from '../shared/dto/talent';
 import type { DeferredCommitScheduler } from './deferred-commit';
 import { BOARD_SWIPE } from './swipe';
 
@@ -8,62 +14,65 @@ import { BOARD_SWIPE } from './swipe';
 // -----------------------------------------------------------------------------
 // The server sends the list newest save first, a cursor page at a time, and
 // already leaves out talent who blocked the producer, hidden and deleted
-// profiles. This module keeps the client's copy straight:
+// profiles. Two pieces keep the client's copy straight:
 //
-// - Reloads (focus, pull to refresh) are numbered; an answer older than one
-//   already applied is dropped. A reload's first page is merged into the
-//   rows already loaded, so coming back to the screen doesn't cut a long
-//   list back to page one (mergeFirstPage).
-// - Pages append, deduped by talent id.
-// - Removing is the house delete-with-Undo (src/lib/deferred-commit.ts):
-//   the row is hidden at once and the DELETE waits for the Undo window.
-//   Undo cancels it; nothing is sent. The row stays in `items` while
-//   hidden, so a failed DELETE shows it again exactly where it was, and a
-//   reload can't bring a hidden row back.
+// The list (savedTalentReducer, one per screen mount)
+// - Every reload replaces the list. Pull to refresh reads page one again;
+//   a focus reload reads as many rows as are loaded, in the largest pages
+//   the server allows (fetchSavedTalentRows), so an unsave or a new save
+//   made on a profile shows wherever the row is, and the scroll position
+//   holds.
+// - Reloads are numbered with a stamp from the removals store. An answer
+//   older than one already applied is dropped, and so is a next page that
+//   was asked for before the newest reload landed.
+//
+// The removals (createSavedTalentRemovals, one for the app)
+// - The house delete-with-Undo (src/lib/deferred-commit.ts): a removed row
+//   is hidden at once and its DELETE waits for the Undo window. Undo
+//   cancels it; nothing is sent. A failed DELETE shows the row again.
+// - It lives outside the screen so a screen opened again inside the window
+//   sees the same hidden rows and hears Undo and the commit (subscribe /
+//   getSnapshot, for useSyncExternalStore).
+// - A row whose DELETE succeeded stays out of any list loaded by a reload
+//   stamped before that moment (that answer may predate the DELETE); a
+//   later reload is trusted, since the talent may have been saved again.
 // =============================================================================
+
+// -----------------------------------------------------------------------------
+// The list
+// -----------------------------------------------------------------------------
 
 export interface SavedTalentState {
   /** Every row the screen holds, hidden ones included, in server order. */
   readonly items: readonly SavedTalentItem[];
   readonly nextCursor: string | null;
-  /** Rows waiting on their Undo window or their DELETE: not shown, not yet gone. */
-  readonly hidden: ReadonlySet<string>;
-  /**
-   * Rows whose DELETE succeeded, with the newest reload number issued at
-   * that moment. A reload issued no later than that may still carry the row
-   * (the server answered before the DELETE), so its answer leaves it out.
-   */
-  readonly gone: ReadonlyMap<string, number>;
-  /** The newest reload number issued. */
-  readonly issuedReload: number;
-  /** The newest reload number applied; older answers are dropped. */
-  readonly appliedReload: number;
+  /** Stamp of the reload the list came from; 0 before the first. */
+  readonly reload: number;
+  /** Next pages in a row that added nothing (stops an endless auto-load). */
+  readonly emptyPagesInRow: number;
 }
 
 export type SavedTalentAction =
-  /** A reload was sent under this number. */
-  | { readonly type: 'reloadStarted'; readonly seq: number }
-  /** A reload's first page, merged into what is loaded. */
-  | { readonly type: 'firstPage'; readonly seq: number; readonly page: SavedTalentPage }
-  /** The page after `cursor`; dropped if the list moved on meanwhile. */
-  | { readonly type: 'nextPage'; readonly cursor: string; readonly page: SavedTalentPage }
-  /** Remove: hide the row while its Undo window and DELETE run. */
-  | { readonly type: 'hide'; readonly id: string }
-  /** Undo, or the DELETE failed: show the row again where it was. */
-  | { readonly type: 'unhide'; readonly id: string }
-  /** The DELETE succeeded: the row leaves the list. */
-  | { readonly type: 'removed'; readonly id: string };
-
-const NO_IDS: ReadonlySet<string> = new Set();
-const NO_GONE: ReadonlyMap<string, number> = new Map();
+  /** A reload's rows, replacing the list. Dropped when older than the list. */
+  | { readonly type: 'reloaded'; readonly seq: number; readonly page: SavedTalentPage }
+  /**
+   * The page after `cursor`, asked for while the list came from reload
+   * `reload`. Dropped if a reload landed since or the cursor moved on.
+   */
+  | {
+      readonly type: 'nextPage';
+      readonly reload: number;
+      readonly cursor: string;
+      readonly page: SavedTalentPage;
+    }
+  /** A removed row came back (Undo, a failed DELETE) and isn't listed. */
+  | { readonly type: 'restore'; readonly item: SavedTalentItem };
 
 export const EMPTY_SAVED_TALENT: SavedTalentState = {
   items: [],
   nextCursor: null,
-  hidden: NO_IDS,
-  gone: NO_GONE,
-  issuedReload: 0,
-  appliedReload: 0,
+  reload: 0,
+  emptyPagesInRow: 0,
 };
 
 /** Append a page, keeping the first copy of any talent already listed. */
@@ -82,38 +91,17 @@ export function appendSavedPage(
 }
 
 /**
- * A fresh first page over the rows already loaded. The page replaces every
- * loaded row up to (and including) its own last row, so a row that left the
- * list inside that range goes; the older rows after it, and the cursor that
- * continues past them, stay. When the page's last row isn't among the
- * loaded ones (or the page is the whole list) there is nothing to keep
- * past it, and the page starts the list again.
+ * Put a returning row back in save order (newest first) when its place is
+ * inside the loaded rows; past them it arrives with its page.
  */
-export function mergeFirstPage(
-  items: readonly SavedTalentItem[],
-  nextCursor: string | null,
-  page: SavedTalentPage,
-): { items: SavedTalentItem[]; nextCursor: string | null } {
-  const fresh = appendSavedPage([], page.items);
-  const last = fresh[fresh.length - 1];
-  if (page.nextCursor === null || !last) return { items: fresh, nextCursor: page.nextCursor };
-  const at = items.findIndex((item) => item.id === last.id);
-  if (at < 0) return { items: fresh, nextCursor: page.nextCursor };
-  return { items: appendSavedPage(fresh, items.slice(at + 1)), nextCursor };
-}
-
-function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
-  if (ids.has(id)) return ids;
-  const next = new Set(ids);
-  next.add(id);
-  return next;
-}
-
-function withoutId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
-  if (!ids.has(id)) return ids;
-  const next = new Set(ids);
-  next.delete(id);
-  return next;
+function withRestored(state: SavedTalentState, item: SavedTalentItem): SavedTalentState {
+  if (state.items.some((row) => row.id === item.id)) return state;
+  const at = state.items.findIndex((row) => row.savedAt < item.savedAt);
+  if (at < 0) {
+    if (state.nextCursor !== null) return state;
+    return { ...state, items: [...state.items, item] };
+  }
+  return { ...state, items: [...state.items.slice(0, at), item, ...state.items.slice(at)] };
 }
 
 export function savedTalentReducer(
@@ -121,117 +109,175 @@ export function savedTalentReducer(
   action: SavedTalentAction,
 ): SavedTalentState {
   switch (action.type) {
-    case 'reloadStarted':
-      return { ...state, issuedReload: Math.max(state.issuedReload, action.seq) };
-    case 'firstPage': {
-      if (action.seq <= state.appliedReload) return state;
-      // Rows deleted after this reload was sent may still be in its answer.
-      const stillGone = new Map([...state.gone].filter(([, issued]) => issued >= action.seq));
-      const page = { ...action.page, items: action.page.items.filter((item) => !stillGone.has(item.id)) };
-      const merged = mergeFirstPage(state.items, state.nextCursor, page);
+    case 'reloaded':
+      if (action.seq <= state.reload) return state;
       return {
-        ...state,
-        ...merged,
-        gone: stillGone.size === 0 ? NO_GONE : stillGone,
-        appliedReload: action.seq,
-        issuedReload: Math.max(state.issuedReload, action.seq),
-      };
-    }
-    case 'nextPage':
-      if (state.nextCursor !== action.cursor) return state;
-      return {
-        ...state,
-        items: appendSavedPage(
-          state.items,
-          action.page.items.filter((item) => !state.gone.has(item.id)),
-        ),
+        items: appendSavedPage([], action.page.items),
         nextCursor: action.page.nextCursor,
+        reload: action.seq,
+        emptyPagesInRow: 0,
       };
-    case 'hide':
-      if (!state.items.some((item) => item.id === action.id)) return state;
-      return { ...state, hidden: withId(state.hidden, action.id) };
-    case 'unhide':
-      return { ...state, hidden: withoutId(state.hidden, action.id) };
-    case 'removed': {
-      const gone = new Map(state.gone);
-      gone.set(action.id, state.issuedReload);
+    case 'nextPage': {
+      if (action.reload !== state.reload || action.cursor !== state.nextCursor) return state;
+      const items = appendSavedPage(state.items, action.page.items);
       return {
         ...state,
-        items: state.items.filter((item) => item.id !== action.id),
-        hidden: withoutId(state.hidden, action.id),
-        gone,
+        items,
+        nextCursor: action.page.nextCursor,
+        emptyPagesInRow: items.length === state.items.length ? state.emptyPagesInRow + 1 : 0,
       };
     }
+    case 'restore':
+      return withRestored(state, action.item);
   }
 }
 
 /**
- * The rows on screen: everything not hidden here and not waiting on an Undo
- * window started elsewhere (this screen mounted again inside the window).
+ * Read at least `target` rows from the top in the largest pages allowed,
+ * one after another, stopping when the list runs out. Bounded by the save
+ * cap, so a server that kept answering with a cursor can't loop it.
  */
-export function visibleSavedTalent(
-  state: SavedTalentState,
-  isPending: (id: string) => boolean = () => false,
-): SavedTalentItem[] {
-  return state.items.filter((item) => !state.hidden.has(item.id) && !isPending(item.id));
+export async function fetchSavedTalentRows(
+  list: (query: SavedTalentParams) => Promise<SavedTalentPage>,
+  target: number,
+): Promise<SavedTalentPage> {
+  const maxPages = Math.ceil(SAVED_TALENT_MAX / SAVED_TALENT_PAGE_MAX) + 1;
+  let items: SavedTalentItem[] = [];
+  let cursor: string | null = null;
+  for (let n = 0; n < maxPages; n++) {
+    const page: SavedTalentPage = await list(
+      cursor === null ? { limit: SAVED_TALENT_PAGE_MAX } : { cursor, limit: SAVED_TALENT_PAGE_MAX },
+    );
+    items = appendSavedPage(items, page.items);
+    cursor = page.nextCursor;
+    if (cursor === null || items.length >= target) break;
+  }
+  return { items, nextCursor: cursor };
 }
 
-/** Nothing on screen yet, but more pages to read: keep loading, don't say "empty". */
-export function needsMoreToShow(visibleCount: number, nextCursor: string | null): boolean {
-  return visibleCount === 0 && nextCursor !== null;
+/** Next pages in a row that may add nothing before the auto-load stops. */
+export const MAX_EMPTY_AUTO_PAGES = 3;
+
+export interface SavedTalentPaging {
+  readonly visibleCount: number;
+  readonly nextCursor: string | null;
+  readonly loadingMore: boolean;
+  /** The last next page failed. */
+  readonly failed: boolean;
+  readonly emptyPagesInRow: number;
+}
+
+/** Nothing on screen but more pages left: read the next one by itself. */
+export function shouldAutoLoadMore(p: SavedTalentPaging): boolean {
+  return (
+    p.visibleCount === 0 &&
+    p.nextCursor !== null &&
+    !p.loadingMore &&
+    !p.failed &&
+    p.emptyPagesInRow < MAX_EMPTY_AUTO_PAGES
+  );
+}
+
+export type SavedTalentFooter = 'none' | 'spinner' | 'retry';
+
+/**
+ * Under the rows: a spinner while a page loads or is about to; Try again
+ * after a failed page, or when empty pages kept coming with nothing to show.
+ */
+export function savedTalentFooter(p: SavedTalentPaging): SavedTalentFooter {
+  if (p.loadingMore) return 'spinner';
+  if (p.failed) return 'retry';
+  if (p.visibleCount === 0 && p.nextCursor !== null) {
+    return shouldAutoLoadMore(p) ? 'spinner' : 'retry';
+  }
+  return 'none';
+}
+
+/** "No saved talent yet" only when nothing shows and nothing is left to read. */
+export function showsEmptyState(visibleCount: number, nextCursor: string | null): boolean {
+  return visibleCount === 0 && nextCursor === null;
 }
 
 // -----------------------------------------------------------------------------
-// Remove with Undo
+// The removals
 // -----------------------------------------------------------------------------
 
-/** The app-wide deferred-commit key for one talent's unsave. */
-export function savedTalentUndoKey(id: string): string {
-  return `saved-talent-${id}`;
+export interface SavedTalentRemovalsSnapshot {
+  /** Talent whose Undo window is open or whose DELETE is in flight. */
+  readonly hidden: ReadonlySet<string>;
+  /** Talent whose DELETE succeeded, with the newest reload stamp issued then. */
+  readonly gone: ReadonlyMap<string, number>;
 }
 
-export interface SavedTalentRemover {
+export interface SavedTalentRemovals {
+  /** A new reload stamp, higher than every one before. */
+  stamp: () => number;
   /**
    * Hide the row and schedule its DELETE; `onUnsaveFailed` hears a DELETE
    * that failed (the row is back by then). False when it is already on its
    * way out.
    */
-  remove: (id: string, onUnsaveFailed: (err: unknown) => void) => boolean;
+  remove: (item: SavedTalentItem, onUnsaveFailed: (err: unknown) => void) => boolean;
   /** Cancel a scheduled DELETE and show the row again. False when it was too late. */
   undo: (id: string) => boolean;
+  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => SavedTalentRemovalsSnapshot;
+  /** Hears every row that comes back, so a list that no longer holds it can put it back. */
+  onRestore: (listener: (item: SavedTalentItem) => void) => () => void;
+}
+
+/** The deferred-commit key for one talent's unsave. */
+export function savedTalentUndoKey(id: string): string {
+  return `saved-talent-${id}`;
 }
 
 /**
- * The remove / Undo coordination, free of React. One remove per talent at a
- * time (a second swipe or menu tap is ignored, checked synchronously);
+ * One remove per talent at a time (a second swipe or menu tap is ignored);
  * Undo cancels the scheduled DELETE without sending anything, so a remove
- * after an Undo simply starts a fresh window and requests can't cross.
+ * after an Undo starts a fresh window and requests can't cross.
  */
-export function createSavedTalentRemover(deps: {
+export function createSavedTalentRemovals(deps: {
   scheduler: DeferredCommitScheduler;
   delayMs: number;
   unsave: (id: string) => Promise<unknown>;
-  dispatch: (action: SavedTalentAction) => void;
-}): SavedTalentRemover {
-  /** Talent whose window is open or whose DELETE is in flight. */
-  const outgoing = new Set<string>();
+}): SavedTalentRemovals {
+  let stamps = 0;
+  const outgoing = new Map<string, SavedTalentItem>();
+  const gone = new Map<string, number>();
+  let snapshot: SavedTalentRemovalsSnapshot = { hidden: new Set(), gone: new Map() };
+  const listeners = new Set<() => void>();
+  const restoreListeners = new Set<(item: SavedTalentItem) => void>();
+
+  const publish = () => {
+    snapshot = { hidden: new Set(outgoing.keys()), gone: new Map(gone) };
+    listeners.forEach((listener) => listener());
+  };
+
+  const bringBack = (item: SavedTalentItem) => {
+    outgoing.delete(item.id);
+    publish();
+    restoreListeners.forEach((listener) => listener(item));
+  };
+
   return {
-    remove(id, onUnsaveFailed) {
-      const key = savedTalentUndoKey(id);
-      if (outgoing.has(id) || deps.scheduler.isPending(key)) return false;
-      outgoing.add(id);
-      deps.dispatch({ type: 'hide', id });
+    stamp: () => ++stamps,
+    remove(item, onUnsaveFailed) {
+      const { id } = item;
+      if (outgoing.has(id)) return false;
+      outgoing.set(id, item);
+      gone.delete(id);
+      publish();
       deps.scheduler.schedule(
-        key,
+        savedTalentUndoKey(id),
         () => {
           deps.unsave(id).then(
             () => {
               outgoing.delete(id);
-              deps.dispatch({ type: 'removed', id });
+              gone.set(id, stamps);
+              publish();
             },
             (err: unknown) => {
-              outgoing.delete(id);
-              deps.dispatch({ type: 'unhide', id });
+              bringBack(item);
               onUnsaveFailed(err);
             },
           );
@@ -241,12 +287,40 @@ export function createSavedTalentRemover(deps: {
       return true;
     },
     undo(id) {
-      if (!deps.scheduler.cancel(savedTalentUndoKey(id))) return false;
-      outgoing.delete(id);
-      deps.dispatch({ type: 'unhide', id });
+      const item = outgoing.get(id);
+      if (!item || !deps.scheduler.cancel(savedTalentUndoKey(id))) return false;
+      bringBack(item);
       return true;
     },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getSnapshot: () => snapshot,
+    onRestore(listener) {
+      restoreListeners.add(listener);
+      return () => {
+        restoreListeners.delete(listener);
+      };
+    },
   };
+}
+
+/**
+ * The rows on screen: not on their way out, and not deleted after the
+ * reload this list came from.
+ */
+export function visibleSavedTalent(
+  state: SavedTalentState,
+  removals: SavedTalentRemovalsSnapshot,
+): SavedTalentItem[] {
+  return state.items.filter((item) => {
+    if (removals.hidden.has(item.id)) return false;
+    const goneAt = removals.gone.get(item.id);
+    return goneAt === undefined || goneAt < state.reload;
+  });
 }
 
 // -----------------------------------------------------------------------------
