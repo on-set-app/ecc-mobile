@@ -447,10 +447,10 @@ function RoleDetailScreen() {
   if (load.status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <DetailTopBar onBack={goBack} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
-        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -458,6 +458,7 @@ function RoleDetailScreen() {
   if (load.status === 'error') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <DetailTopBar onBack={goBack} />
         <View
           style={{
             flex: 1,
@@ -476,7 +477,6 @@ function RoleDetailScreen() {
             <Button label={t('common.back')} variant="secondary" size="md" onPress={goBack} />
           </Stack>
         </View>
-        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -562,6 +562,7 @@ function RoleDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <DetailTopBar onBack={goBack} />
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         scrollIndicatorInsets={barInset.scrollIndicatorInsets}
@@ -674,7 +675,6 @@ function RoleDetailScreen() {
       </ScrollView>
 
       <FloatingActionBar primary={primary} secondary={[saveItem]} />
-      <DetailTopBar onBack={goBack} />
 
       <ApplySheet
         visible={sheetOpen}

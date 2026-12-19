@@ -1,6 +1,8 @@
 import {
   bookingDetailActions,
   detailFactCells,
+  FACTS_ROW_STACK_FONT_SCALE,
+  factsRowStacks,
   roleDetailActions,
   roleMatchNote,
   shootFact,
@@ -25,7 +27,7 @@ describe('shootFact', () => {
     expect(fact?.span).toMatch(/12.*14/);
   });
 
-  it('counts the listed days, not the span, for separate shoot days', () => {
+  it('lists separate shoot days with gaps one by one, never as a span', () => {
     const fact = shootFact(
       {
         shootMode: 'DAYS',
@@ -36,8 +38,41 @@ describe('shootFact', () => {
       'en',
       NOW,
     );
+    expect(fact).toEqual({ span: '21, 24, 28 Dec', days: 3 });
+    expect(fact?.span).not.toMatch(/[–-]/);
+  });
+
+  it('lists every day with gaps however many there are, with no count in the value', () => {
+    const days = ['2026-12-21', '2026-12-23', '2026-12-25', '2026-12-27', '2026-12-29', '2027-01-02'];
+    const fact = shootFact({ shootMode: 'DAYS', shootDays: days, shootStart: null, shootEnd: null }, 'en', NOW);
+    expect(fact?.days).toBe(6);
+    expect(fact?.span).not.toMatch(/days/);
+    for (const d of ['21', '23', '25', '27', '29', '2 Jan']) expect(fact?.span).toContain(d);
+  });
+
+  it('reads separate days that run without a gap as their span', () => {
+    const fact = shootFact(
+      { shootMode: 'DAYS', shootDays: ['2026-12-23', '2026-12-21', '2026-12-22'], shootStart: null, shootEnd: null },
+      'en',
+      NOW,
+    );
     expect(fact?.days).toBe(3);
-    expect(fact?.span).toMatch(/21.*28/);
+    expect(fact?.span).toMatch(/21\s*–\s*23/);
+  });
+
+  it('ignores stray shootDays on a RANGE shoot and counts the range', () => {
+    const fact = shootFact(
+      {
+        shootMode: 'RANGE',
+        shootDays: ['2026-12-21', '2026-12-28'],
+        shootStart: new Date(2026, 11, 21, 9).toISOString(),
+        shootEnd: new Date(2026, 11, 24, 18).toISOString(),
+      },
+      'en',
+      NOW,
+    );
+    expect(fact?.days).toBe(4);
+    expect(fact?.span).toMatch(/21\s*–\s*24/);
   });
 
   it('says one day for a single listed day, with the date alone', () => {
@@ -69,6 +104,20 @@ describe('shootFact', () => {
     );
     expect(fact?.span).toMatch(/21/);
     expect(fact?.span).not.toMatch(/[٠-٩]/);
+  });
+});
+
+describe('factsRowStacks', () => {
+  it('keeps the cells side by side up to the threshold and stacks them from it', () => {
+    expect(factsRowStacks(1)).toBe(false);
+    expect(factsRowStacks(1.3)).toBe(false);
+    expect(factsRowStacks(FACTS_ROW_STACK_FONT_SCALE)).toBe(true);
+    expect(factsRowStacks(2.4)).toBe(true);
+  });
+
+  it('keeps the side-by-side row for a broken scale', () => {
+    expect(factsRowStacks(Number.NaN)).toBe(false);
+    expect(factsRowStacks(Number.POSITIVE_INFINITY)).toBe(false);
   });
 });
 

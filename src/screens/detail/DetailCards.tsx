@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import type { FactCell } from '@/src/lib/detail-layout';
+import { factsRowStacks, type FactCell } from '@/src/lib/detail-layout';
 
 // =============================================================================
 // The solid pieces of a detail screen (RoleDetail board): the white section
@@ -36,16 +36,19 @@ export function DetailSection({ title, children }: { title: string; children: Re
 
 /**
  * Up to three facts side by side, value over caption, under a hairline.
- * With large text the cells wrap onto more lines instead of truncating.
+ * They wrap rather than truncate, and from the accessibility text sizes
+ * (factsRowStacks) they stack one under another at full width.
  */
 export function FactsRow({ cells }: { cells: readonly FactCell[] }) {
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const stacked = factsRowStacks(fontScale);
   if (cells.length === 0) return null;
   return (
     <View
       style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
+        flexDirection: stacked ? 'column' : 'row',
+        flexWrap: stacked ? 'nowrap' : 'wrap',
         rowGap: space[3],
         columnGap: space[3],
         paddingTop: space[3],
@@ -62,7 +65,7 @@ export function FactsRow({ cells }: { cells: readonly FactCell[] }) {
             accessibilityLabel={[cell.label, cell.value, caption === cell.label ? null : caption]
               .filter(Boolean)
               .join(', ')}
-            style={{ flexGrow: 1, flexBasis: 0, minWidth: space[16] + space[6], gap: 2 }}
+            style={stacked ? { gap: 2 } : { flexGrow: 1, flexBasis: 0, minWidth: space[16] + space[6], gap: 2 }}
           >
             <Text variant="headline" tabular uiDirection>
               {cell.value}

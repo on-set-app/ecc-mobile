@@ -3,7 +3,7 @@ import type { BookingStatus } from '../shared/enums';
 import { formatDateRange, type DateLang } from './date-format';
 import { deadlineStateOf, hasShootEnded, type MatchTier } from './discover-chips';
 import type { RoleApplyState } from './role-apply-gate';
-import { shootWindowDays, type ShootWindow } from './shoot-window';
+import { formatShootWindow, shootWindowDays, type ShootWindow } from './shoot-window';
 
 // =============================================================================
 // Detail screen layout decisions (UI pass, RoleDetail board).
@@ -41,14 +41,29 @@ function inclusiveDays(a: Date, b: Date): number {
   return Math.round((ub - ua) / DAY_MS) + 1;
 }
 
+/** True when the sorted calendar days run without a gap (21, 22, 23 …). */
+function isContiguousRun(days: readonly string[]): boolean {
+  for (let i = 1; i < days.length; i += 1) {
+    if (inclusiveDays(calendarDayToDate(days[i - 1]), calendarDayToDate(days[i])) !== 2) return false;
+  }
+  return true;
+}
+
 /**
- * The shoot as one fact cell: the span as the value and the day count as its
- * caption. Separate days (DAYS mode) count the listed days, not the span;
- * a range counts every day in it. Null when the project has no dates yet.
+ * The shoot as one fact cell: the dates as the value and the day count as
+ * its caption. Separate days (DAYS mode) that run without a gap read as their
+ * span ("21–23 Dec"); days with gaps are listed one by one ("21, 24, 28 Dec"),
+ * never as a span that would pass off the days between as shoot days. Either
+ * way the count is the listed days. A range counts every day in it. Null when
+ * the project has no dates yet.
  */
 export function shootFact(window: ShootWindow, lang: DateLang, now: Date = new Date()): ShootFact | null {
   const days = shootWindowDays(window);
   if (days.length > 0) {
+    if (!isContiguousRun(days)) {
+      const list = formatShootWindow(window, lang, { maxListedDays: Number.POSITIVE_INFINITY, now });
+      if (list) return { span: list, days: days.length };
+    }
     const first = calendarDayToDate(days[0]);
     const last = days.length > 1 ? calendarDayToDate(days[days.length - 1]) : null;
     return { span: formatDateRange(first, last, lang, now), days: days.length };
@@ -72,6 +87,18 @@ export interface FactCell {
   readonly value: string;
   /** The line under it; defaults to the label ("Pay", "3 days"). */
   readonly caption?: string;
+}
+
+/**
+ * Text size (Dynamic Type / Android font scale) from which the facts row
+ * stacks its cells one under another: side by side, a value like "16 Dec
+ * 2026 – 20 Jan 2027" would break inside a third of the card.
+ */
+export const FACTS_ROW_STACK_FONT_SCALE = 1.35;
+
+/** True when the facts row should stack its cells at this text size. */
+export function factsRowStacks(fontScale: number): boolean {
+  return Number.isFinite(fontScale) && fontScale >= FACTS_ROW_STACK_FONT_SCALE;
 }
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;

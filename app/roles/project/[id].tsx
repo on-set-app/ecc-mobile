@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Stack, Tag, Text } from '@/src/design/components';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
@@ -77,6 +78,7 @@ function ProjectPageScreen() {
   const [producer, setProducer] = useState<ProducerPublicProfile | null>(null);
   const hasLoadedRef = useRef(false);
   const topInset = useDetailTopInset();
+  const { bottom: safeBottom } = useSafeAreaInsets();
 
   const refresh = useCallback(async () => {
     if (!id) {
@@ -130,10 +132,10 @@ function ProjectPageScreen() {
   if (load.status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <DetailTopBar onBack={goBack} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
-        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -141,6 +143,7 @@ function ProjectPageScreen() {
   if (load.status === 'error') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <DetailTopBar onBack={goBack} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <StateIllustration kind="quiet-on-set" />
@@ -167,7 +170,6 @@ function ProjectPageScreen() {
             />
           </Stack>
         </View>
-        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -216,12 +218,13 @@ function ProjectPageScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <DetailTopBar onBack={goBack} />
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: topInset,
-          paddingBottom: space[8],
+          paddingBottom: space[8] + safeBottom,
           gap: space[5],
         }}
       >
@@ -255,7 +258,6 @@ function ProjectPageScreen() {
           {t('roles.project.footnote')}
         </Text>
       </ScrollView>
-      <DetailTopBar onBack={goBack} />
     </View>
   );
 }

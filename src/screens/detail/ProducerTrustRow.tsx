@@ -28,7 +28,7 @@ export interface ProducerTrustRowProps {
 }
 
 /** "Rated 4.8 by 12 · 96% paid on time", or '' when the profile has neither. */
-export function useProducerTrustLine(profile: ProducerPublicProfile | null): string {
+function useProducerTrustLine(profile: ProducerPublicProfile | null): string {
   const { t } = useTranslation();
   if (!profile) return '';
   return [

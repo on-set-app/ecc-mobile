@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   FloatingActionBar,
@@ -97,6 +98,7 @@ function MyApplicationScreen() {
   const router = useRouter();
   // Room for the floating round buttons on top and the action bar below.
   const topInset = useDetailTopInset();
+  const { bottom: safeBottom } = useSafeAreaInsets();
   const barInset = useFloatingActionBarInset();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
@@ -137,6 +139,7 @@ function MyApplicationScreen() {
   if (load.status !== 'ready') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <DetailTopBar onBack={goBack} />
         <View style={styles.center}>
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} />
@@ -146,7 +149,6 @@ function MyApplicationScreen() {
             </Text>
           )}
         </View>
-        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -224,6 +226,7 @@ function MyApplicationScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <DetailTopBar onBack={goBack} />
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         scrollIndicatorInsets={timeline.next ? barInset.scrollIndicatorInsets : undefined}
@@ -231,7 +234,7 @@ function MyApplicationScreen() {
           styles.content,
           {
             paddingTop: topInset,
-            paddingBottom: timeline.next ? barInset.contentPadding : space[8],
+            paddingBottom: timeline.next ? barInset.contentPadding : space[8] + safeBottom,
           },
         ]}
       >
@@ -313,7 +316,6 @@ function MyApplicationScreen() {
           primary={{ label: t(`myApplication.action.${timeline.next}`), onPress: runNext }}
         />
       ) : null}
-      <DetailTopBar onBack={goBack} />
     </View>
   );
 }

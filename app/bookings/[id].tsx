@@ -331,10 +331,10 @@ function BookingDetailScreen() {
   if (load.status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <DetailTopBar onBack={goBack} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
-        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -342,6 +342,7 @@ function BookingDetailScreen() {
   if (load.status === 'error') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <DetailTopBar onBack={goBack} />
         <View
           style={{
             flex: 1,
@@ -360,7 +361,6 @@ function BookingDetailScreen() {
             <Button label={t('common.back')} variant="secondary" onPress={goBack} />
           </Stack>
         </View>
-        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -435,6 +435,10 @@ function BookingDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <DetailTopBar
+        onBack={goBack}
+        trailing={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
+      />
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
@@ -455,7 +459,7 @@ function BookingDetailScreen() {
             onShown={onBookedArtShown}
           />
         ) : null}
-        <Text variant="title2" uiDirection>
+        <Text variant="title2" accessibilityRole="header" uiDirection>
           {t(bookingHeadlineKey(booking, viewer), {
             name: isolate(counterpartyName),
           })}
@@ -574,10 +578,6 @@ function BookingDetailScreen() {
       </ScrollView>
 
       {primary ? <FloatingActionBar primary={primary} /> : null}
-      <DetailTopBar
-        onBack={goBack}
-        trailing={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
-      />
 
       {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
         <AcceptOfferSheet
