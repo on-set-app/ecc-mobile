@@ -2,6 +2,7 @@ import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { useIncreaseContrast } from '@/hooks/use-increase-contrast';
 import { useReduceTransparency } from '@/hooks/use-reduce-transparency';
 import { useTheme } from '@/src/design/theme';
 import {
@@ -14,7 +15,7 @@ import {
 // TabBarBackground — what fills the floating tab bar capsule.
 //   iOS 26+        Liquid Glass (expo-glass-effect)
 //   older iOS      system chrome material blur (expo-blur)
-//   Reduce Transparency, Android, web: the opaque `surface`
+//   Reduce Transparency, Increase Contrast, Android, web: the opaque `surface`
 // The choice is src/lib/tab-bar-layout.ts (tested); this only draws it, in
 // the capsule's own shape. Glass is never clipped (it draws its edge
 // highlight from its own corner radius); blur clips itself, so the bar need
@@ -43,10 +44,12 @@ function canRenderGlass(): boolean {
 
 export function useTabBarBackgroundKind(): TabBarBackgroundKind {
   const reduceTransparency = useReduceTransparency();
+  const increaseContrast = useIncreaseContrast();
   return tabBarBackgroundKind({
     platform: Platform.OS,
     glassAvailable: Platform.OS === 'ios' && canRenderGlass(),
     reduceTransparency,
+    increaseContrast,
   });
 }
 

@@ -68,7 +68,9 @@ const TAB_BAR_ELEVATION = 4;
 //
 // Why not NativeTabs: in this expo-router version a `hidden` native tab
 // cannot be navigated to at all, which would break those stored routes and
-// the role-dependent bars. Revisit when hidden native tabs stay routable.
+// the role-dependent bars; Android would also get the docked Material bar,
+// not this capsule. The full list and what would unblock it: DESIGN.md,
+// Materials. Glass here is chrome only (src/design/glass-usage.test.ts).
 // =============================================================================
 
 export default function TabLayout() {

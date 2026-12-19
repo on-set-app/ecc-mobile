@@ -4,7 +4,7 @@
 
 ## Foundations, in priority order
 
-1. **The platform owns the structure.** Navigation bar, tab bar, sheets, alerts, menus, pickers, switches, swipe actions and context menus are the system's own (`expo-router` stack and `NativeTabs`, `@expo/ui`). They are configured, never redrawn.
+1. **The platform owns the structure.** Navigation bar, sheets, alerts, menus, pickers, switches, swipe actions and context menus are the system's own (`expo-router` stack, `@expo/ui`). They are configured, never redrawn. The tab bar is the one exception for now: a JS capsule that follows the system's look (see Materials for why it is not `NativeTabs` yet).
 2. **Content leads; chrome is quiet.** Headshots, posters and showreels are the content. Brand shows in tint, type, the slate and copy, never in custom bars.
 3. **Hierarchy comes from the type ramp and grouping, not from boxes or colour.**
 
@@ -46,6 +46,30 @@
 - Paper and ink grounds, one Slate Amber accent for the single primary action, the current step and the Booked moment. Ink does the selecting. Green only for verified and confirmed. Tally red only for recording and unread badges.
 - IBM Plex Sans and Plex Sans Arabic at the iOS text-style sizes; Plex Condensed for one display line per screen; Plex Mono for slate data only.
 - Concentric corners: lists and cards 16, media 12, buttons 14, pills for chips and segments.
+
+## Materials (glass)
+
+Liquid Glass is the navigation layer, never the content (Apple HIG, iOS 26 and 27). iOS 27 lets people slide glass from clear to fully tinted, so no screen may depend on glass for its look.
+
+- **Glass stays on floating chrome only:** the tab bar capsule, and nav-bar items, sheets and menus where iOS draws glass by itself (no code of ours). A small control floating over a photo or video may use it if one is ever needed.
+- **Never on content:** cards, rows, the offer card, status tags, the amber button, chips, segmented controls inside content, sheet content and long text (Arabic above all). These are solid design-system surfaces: `surface` / `bg` tokens, `border` hairline, the radius tokens.
+- **Never glass on glass**, such as a glass button inside a sheet or on the bar.
+- **Every glass surface has a solid twin:** iOS 26+ draws Liquid Glass (`expo-glass-effect`), older iOS the system chrome blur (`expo-blur`), and Android, web and iOS with Reduce Transparency draw the opaque `surface` with a `borderControl` outline (`components/ui/tab-bar-background.tsx`, decided in `src/lib/tab-bar-layout.ts`). Layout, colour and type are identical on iOS and Android; only this material differs.
+- **Increase Contrast turns glass solid too:** iOS Increase Contrast (`isDarkerSystemColorsEnabled`, `hooks/use-increase-contrast.ts`) gives the same opaque `surface` capsule as Reduce Transparency.
+- **Guard:** `src/design/glass-usage.test.ts` fails when a glass or blur view is imported outside the chrome allowlist. Adding a file to it is a design decision and needs the solid fallback above.
+
+### Why the tab bar is not `NativeTabs` yet (re-checked 2026-12, expo-router 58.0.29)
+
+The system tab bar would bring glass and shrink-on-scroll for free, but today it would break routes and the two-platform rule:
+
+1. **Hidden tabs are unreachable.** `NativeTabs.Trigger hidden` drops the route from the navigator ("cannot be navigated to in any way"). Stored notification routes and back fallbacks name `/(tabs)/bookings` (the retired-Bookings redirect) and `/(tabs)` (the Me alias), so they would land on not-found.
+2. **Role-dependent bars.** Talent and producer bars differ. With the JS bar every route stays registered and a cross-role link is redirected by its screen; with `NativeTabs` the other role's tabs must be `hidden`, which makes them unreachable (1), and changing the set remounts the navigator and resets its state.
+3. **Labels and icons.** Native labels take font family, size and weight but no line height; our own label element exists because the navigator's box clipped Plex Arabic marks. Icons become SF Symbol / drawable names, so the shared select effect (`TabBarIcon`, motion guideline) goes. Neither can be checked without a device.
+4. **Android diverges.** `NativeTabs` on Android is the docked Material bottom navigation, not the floating capsule, and its height differs per platform and iOS version, so `useTabBarInset` and the toast clearance would need re-measuring on devices.
+
+The tab bar has no badges today (the unread dot is on the home bell), so badges do not block it.
+
+**What would unblock it:** fold `/(tabs)/bookings` and `/(tabs)` into existing screens in `src/lib/notice-route.ts` (like the retired Calendar and Tapes routes) and point the profile editors' back fallback at `ACCOUNT_TAB_HREF`, then delete both redirect files; give each role its own tab layout, or accept a remount at sign-in, with cross-role links redirected outside the navigator; native label line height (or a device check that Plex Arabic is not clipped); and either accepting the docked Material bar on Android or keeping the JS capsule there. Then switch on an iPhone (iOS 18 and 26+) and an Android phone, with the old bar kept behind one constant.
 
 ## Banned (from Impeccable's quality floor and Expo's native-slop list)
 
