@@ -15,6 +15,7 @@ import {
   floatingActionBarFrame,
   floatingActionBarInset,
   floatingActionPrimaryLayout,
+  floatingActionSecondaryOnlyWidth,
   PRIMARY_PADDING_HORIZONTAL,
   type FloatingActionBarFrame,
   type FloatingActionPrimaryLayout,
@@ -31,7 +32,8 @@ import { useToastBottomBar } from './ToastProvider';
 // FloatingActionBar — the pill that floats at the bottom of a detail screen
 // with its one committing action (ProducerHero, RoleDetail boards): up to two
 // round secondaries (Save, Share) and the amber primary (Invite to project,
-// Apply for this role).
+// Apply for this role). With no primary it is a compact capsule of the
+// secondaries only, against the trailing edge.
 //
 // Material (DESIGN.md, Materials): the capsule is floating chrome, so Liquid
 // Glass on iOS 26+ and the solid `surface` twin with the float shadow
@@ -90,7 +92,11 @@ export interface FloatingActionPrimary {
 }
 
 export interface FloatingActionBarProps {
-  primary: FloatingActionPrimary;
+  /**
+   * The committing action. Without one the bar is a compact capsule of its
+   * secondaries only, set against the trailing edge.
+   */
+  primary?: FloatingActionPrimary;
   /**
    * At most two (FLOATING_ACTION_BAR_MAX_SECONDARY), in reading order before
    * the primary. Filter freely (e.g. drop Share with no link); extras are
@@ -120,7 +126,10 @@ function useFloatingActionBarFrame(): FloatingActionBarFrame {
 }
 
 export interface FloatingActionBarInsetProps {
-  /** Add to the scroll content's bottom padding (replaces the usual end padding). */
+  /**
+   * The scroll content's bottom padding while the bar is shown (replaces the
+   * usual end padding); 0 when it is not (keep your own then).
+   */
   readonly contentPadding: number;
   /** Pass straight to the ScrollView / FlatList. */
   readonly scrollIndicatorInsets: { bottom: number };
@@ -129,22 +138,29 @@ export interface FloatingActionBarInsetProps {
 /**
  * Room a screen leaves for its FloatingActionBar:
  *
- *   const barInset = useFloatingActionBarInset();
+ *   const barInset = useFloatingActionBarInset({ shown: hasBarActions });
  *   <ScrollView
- *     contentContainerStyle={{ paddingBottom: barInset.contentPadding }}
+ *     contentContainerStyle={{ paddingBottom: barInset.contentPadding || space[8] }}
  *     scrollIndicatorInsets={barInset.scrollIndicatorInsets}
  *   />
+ *
+ * `shown` (default true) is whether the screen renders its bar with a
+ * primary or at least one secondary. The capsule is as tall with or without
+ * a primary, so the inset is the same for both.
  */
-export function useFloatingActionBarInset(): FloatingActionBarInsetProps {
+export function useFloatingActionBarInset(
+  options: { shown?: boolean } = {},
+): FloatingActionBarInsetProps {
   const frame = useFloatingActionBarFrame();
   const { bottom: safeAreaBottom } = useSafeAreaInsets();
+  const shown = options.shown ?? true;
   return useMemo(() => {
-    const inset = floatingActionBarInset({ frame, safeAreaBottom });
+    const inset = floatingActionBarInset({ frame, safeAreaBottom, shown });
     return {
       contentPadding: inset.contentPadding,
       scrollIndicatorInsets: { bottom: inset.scrollIndicatorBottom },
     };
-  }, [frame, safeAreaBottom]);
+  }, [frame, safeAreaBottom, shown]);
 }
 
 const NO_SECONDARY: readonly FloatingActionSecondary[] = [];
@@ -158,7 +174,6 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
   // The bar does not ride the keyboard: it steps aside while the keyboard is
   // up (and stops holding the toast above it), then comes back.
   const keyboardUp = useKeyboardVisible();
-  const shown = !keyboardUp;
   const barTop = frame.bottom + frame.height;
 
   if (__DEV__ && secondary.length > FLOATING_ACTION_BAR_MAX_SECONDARY) {
@@ -167,11 +182,12 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
     );
   }
   const items = secondary.slice(0, FLOATING_ACTION_BAR_MAX_SECONDARY);
+  const shown = !keyboardUp && (primary !== undefined || items.length > 0);
   const layout = floatingActionPrimaryLayout({
     frame,
     windowWidth,
     secondaryCount: items.length,
-    hasIcon: Boolean(primary.icon),
+    hasIcon: Boolean(primary?.icon),
   });
 
   useEffect(() => {
@@ -188,7 +204,10 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
       cornerRadius={frame.cornerRadius}
       style={{
         position: 'absolute',
-        start: frame.sideInset,
+        // Full width with a primary; otherwise a compact capsule at the end.
+        ...(primary
+          ? { start: frame.sideInset }
+          : { width: floatingActionSecondaryOnlyWidth({ frame, secondaryCount: items.length }) }),
         end: frame.sideInset,
         bottom: frame.bottom,
         height: frame.height,
@@ -201,7 +220,7 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
       {items.map((item) => (
         <SecondaryButton key={item.key} item={item} size={frame.itemSize} />
       ))}
-      <PrimaryButton primary={primary} size={frame.itemSize} layout={layout} />
+      {primary ? <PrimaryButton primary={primary} size={frame.itemSize} layout={layout} /> : null}
     </ChromeSurface>
   );
 }
