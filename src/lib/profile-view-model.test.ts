@@ -5,6 +5,8 @@ import { READINESS_ITEM_KEYS } from '../shared/taxonomy/profile';
 import {
   answeredNone,
   asProducerSees,
+  availabilityFieldsOf,
+  availabilityFieldsPatch,
   availabilityOf,
   availabilityPatch,
   availabilityRows,
@@ -29,6 +31,7 @@ import {
   readinessCard,
   recentBrandRows,
   recentBrandsAsProducerSees,
+  sameAvailabilityFields,
   shownAge,
   showreelOf,
   statCells,
@@ -556,7 +559,60 @@ describe('profile phase: availability', () => {
       status: 'OPEN',
       busyUntil: null,
     });
-    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY' }))).toEqual({ status: 'BUSY', busyUntil: null });
+  });
+
+  test('a BUSY with no date reads OPEN (delta 1)', () => {
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY' }))).toEqual({ status: 'OPEN', busyUntil: null });
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY', busyUntil: null }))).toEqual({
+      status: 'OPEN',
+      busyUntil: null,
+    });
+  });
+
+  test('a status a newer server adds is neutral, not a crash', () => {
+    const unknown = 'ON_VACATION' as unknown as 'OPEN';
+    expect(availabilityTone(unknown)).toBe('neutral');
+    expect(availabilityOf(phaseProfile({ availabilityStatus: unknown }))).toEqual({
+      status: 'ON_VACATION',
+      busyUntil: null,
+    });
+  });
+
+  test('the status sync: fields, equality and a patch that never sends a lone busyUntil', () => {
+    const busy = phaseProfile({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
+    expect(availabilityFieldsOf(busy)).toEqual({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
+    expect(availabilityFieldsOf(phaseProfile({ availabilityStatus: 'OPEN' }))).toEqual({
+      availabilityStatus: 'OPEN',
+      busyUntil: null,
+    });
+    expect(
+      sameAvailabilityFields({ availabilityStatus: 'OPEN', busyUntil: undefined }, { availabilityStatus: 'OPEN', busyUntil: null }),
+    ).toBe(true);
+    expect(
+      sameAvailabilityFields(
+        { availabilityStatus: 'BUSY', busyUntil: '2027-01-15' },
+        { availabilityStatus: 'BUSY', busyUntil: '2027-01-16' },
+      ),
+    ).toBe(false);
+    expect(availabilityFieldsPatch({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' })).toEqual({
+      availabilityStatus: 'BUSY',
+      busyUntil: '2027-01-15',
+    });
+    expect(availabilityFieldsPatch({ availabilityStatus: 'NOT_LOOKING', busyUntil: null })).toEqual({
+      availabilityStatus: 'NOT_LOOKING',
+    });
+    // A BUSY with no day is written as OPEN, the way it reads.
+    expect(availabilityFieldsPatch({ availabilityStatus: 'BUSY', busyUntil: null })).toEqual({
+      availabilityStatus: 'OPEN',
+    });
+    for (const fields of [
+      { availabilityStatus: undefined, busyUntil: '2027-01-15' },
+      { availabilityStatus: 'OPEN' as const, busyUntil: '2027-01-15' },
+    ]) {
+      const patch = availabilityFieldsPatch(fields);
+      expect(patch.availabilityStatus).toBeDefined();
+      if ('busyUntil' in patch) expect(patch.availabilityStatus).toBe('BUSY');
+    }
   });
 
   test('green only for open to work', () => {
@@ -760,6 +816,9 @@ describe('profile phase: commercial', () => {
     expect(answeredNone(saved, 'recentBrands', [])).toBe(true);
     expect(answeredNone(saved, 'notOpenTo', [])).toBe(false);
     expect(answeredNone(saved, 'recentBrands', [{}])).toBe(false);
+    const noLookChanges = phaseProfile({ sectionsSavedAt: { lookChanges: '2026-12-01T00:00:00.000Z' }, lookChanges: [] });
+    expect(answeredNone(noLookChanges, 'lookChanges', noLookChanges.lookChanges)).toBe(true);
+    expect(answeredNone(phaseProfile({ lookChanges: [] }), 'lookChanges', [])).toBe(false);
   });
 
   test('producer sections: only what is filled in', () => {

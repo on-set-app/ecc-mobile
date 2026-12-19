@@ -246,7 +246,7 @@ export const TrainingInput = z.object({
   place: z.string().trim().min(1).max(TRAINING_TEXT_MAX).optional(),
   year: z.number().int().min(TRAINING_YEAR_MIN).max(TRAINING_YEAR_MAX).optional(),
 });
-export type TrainingEntryInput = z.infer<typeof TrainingInput>;
+export type TrainingInput = z.infer<typeof TrainingInput>;
 
 export const RecentBrandInput = z.object({
   category: z.enum(BrandCategoryValues),
@@ -255,7 +255,7 @@ export const RecentBrandInput = z.object({
   // Producers see the brand name only when this is true (default false).
   showBrand: z.boolean().optional(),
 });
-export type RecentBrandEntryInput = z.infer<typeof RecentBrandInput>;
+export type RecentBrandInput = z.infer<typeof RecentBrandInput>;
 
 const bodyMeasurementCm = z
   .number()
@@ -269,10 +269,11 @@ export const TalentProfilePhaseFields = {
   playingAgeMax: z.number().int().min(PLAYING_AGE_MIN).max(PLAYING_AGE_MAX).nullish(),
   training: z.array(TrainingInput).max(TRAINING_MAX).optional(),
   recentBrands: z.array(RecentBrandInput).max(RECENT_BRANDS_MAX).optional(),
+  // Duplicates collapse first, so a repeated chip never trips the cap.
   notOpenTo: z
     .array(z.enum(NOT_OPEN_TO_CHIPS))
-    .max(NOT_OPEN_TO_CHIPS.length)
     .transform(dedupe)
+    .pipe(z.array(z.enum(NOT_OPEN_TO_CHIPS)).max(NOT_OPEN_TO_CHIPS.length))
     .optional(),
   chestCm: bodyMeasurementCm,
   waistCm: bodyMeasurementCm,
@@ -331,6 +332,19 @@ export function isBusyUntilDay(day: string, now: Date = new Date()): boolean {
   return day >= min && day <= max;
 }
 
+/**
+ * How far ahead of the device clock the shared schema also accepts a day or
+ * month (delta 1): the server re-checks the exact Cairo day, so a device a
+ * little behind never blocks a value the server takes.
+ */
+export const PLATFORM_DAY_LENIENCY_MS = 3 * 60 * 60 * 1000;
+
+/** True when `check` passes for now or for now + the leniency. */
+function withLeniency(check: (now: Date) => boolean): boolean {
+  const now = new Date();
+  return check(now) || check(new Date(now.getTime() + PLATFORM_DAY_LENIENCY_MS));
+}
+
 type TalentProfilePhaseValues = {
   playingAgeMin?: number | null;
   playingAgeMax?: number | null;
@@ -357,7 +371,10 @@ export function checkTalentProfilePhaseFields(
     }
   }
   data.recentBrands?.forEach((entry, index) => {
-    if (YEAR_MONTH_PATTERN.test(entry.month) && !isRecentBrandMonth(entry.month)) {
+    if (
+      YEAR_MONTH_PATTERN.test(entry.month) &&
+      !withLeniency((now) => isRecentBrandMonth(entry.month, now))
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['recentBrands', index, 'month'],
@@ -367,11 +384,12 @@ export function checkTalentProfilePhaseFields(
   });
   const { availabilityStatus: status, busyUntil } = data;
   if (status === undefined) {
+    // Delta 1: any busyUntil key without a status is refused, null included.
     if (busyUntil !== undefined) {
       ctx.addIssue({ code: 'custom', path: ['busyUntil'], message: 'busyUntil needs availabilityStatus' });
     }
   } else if (status === 'BUSY') {
-    if (typeof busyUntil !== 'string' || !isBusyUntilDay(busyUntil)) {
+    if (typeof busyUntil !== 'string' || !withLeniency((now) => isBusyUntilDay(busyUntil, now))) {
       ctx.addIssue({
         code: 'custom',
         path: ['busyUntil'],
@@ -391,7 +409,7 @@ export const TrainingView = z.object({
   place: z.string().nullable(),
   year: z.number().int().nullable(),
 });
-export type TrainingEntry = z.infer<typeof TrainingView>;
+export type TrainingView = z.infer<typeof TrainingView>;
 
 /**
  * Owner: every entry, with `showBrand`. Anyone else: the last 12 months, no
@@ -403,7 +421,7 @@ export const RecentBrandView = z.object({
   brand: z.string().nullable(),
   showBrand: z.boolean().optional(),
 });
-export type RecentBrandEntry = z.infer<typeof RecentBrandView>;
+export type RecentBrandView = z.infer<typeof RecentBrandView>;
 
 /** B4: one tab's checklist on the owner's view. Item keys: READINESS_ITEMS. */
 export const TabReadinessView = z.object({
@@ -414,7 +432,7 @@ export const TabReadinessView = z.object({
   // Keys as strings: a key this build does not know is skipped, not fatal.
   items: z.array(z.object({ key: z.string(), done: z.boolean() })),
 });
-export type TabReadiness = z.infer<typeof TabReadinessView>;
+export type TabReadinessView = z.infer<typeof TabReadinessView>;
 
 /** B4: ready or not per tab, for ranking (producer view, search, saved rows). */
 export const TabReadyMap = z.object({
@@ -422,14 +440,14 @@ export const TabReadyMap = z.object({
   COMMERCIAL: z.boolean().optional(),
   MODELING: z.boolean().optional(),
 });
-export type TabReadyFlags = z.infer<typeof TabReadyMap>;
+export type TabReadyMap = z.infer<typeof TabReadyMap>;
 
 export const SectionsSavedAtView = z.object({
   lookChanges: z.string().optional(),
   recentBrands: z.string().optional(),
   notOpenTo: z.string().optional(),
 });
-export type SectionsSavedAt = z.infer<typeof SectionsSavedAtView>;
+export type SectionsSavedAtView = z.infer<typeof SectionsSavedAtView>;
 
 // =============================================================================
 // External work (ON-SET Phase 4) — self-added credits, disclaimered on the
@@ -473,7 +491,12 @@ export function isAdultDob(iso: string, now: Date = new Date()): boolean {
   return dob <= cutoff && dob >= oldest;
 }
 
-const CreateTalentProfileFields = z.object({
+/**
+ * The talent profile's fields, unrefined (delta 1): use this for `.shape`,
+ * `.pick`, `.extend` or `.partial`, since zod can't extend a refined schema.
+ * Create and update below are refined schemas built from it.
+ */
+export const TalentProfileFields = z.object({
   displayName: z.string().trim().min(2).max(80),
   // Phase 3 funnel: stage name collected at signup, distinct from the
   // User.fullName legal name.
@@ -515,7 +538,7 @@ const CreateTalentProfileFields = z.object({
   // Talent profile phase (B1).
   ...TalentProfilePhaseFields,
 });
-export const CreateTalentProfileInput = CreateTalentProfileFields.superRefine(
+export const CreateTalentProfileInput = TalentProfileFields.superRefine(
   checkTalentProfilePhaseFields,
 );
 export type CreateTalentProfileInput = z.infer<typeof CreateTalentProfileInput>;
@@ -527,7 +550,7 @@ export type CreateTalentProfileInput = z.infer<typeof CreateTalentProfileInput>;
 // applies every present key). zod v3 does not do this, so the backend
 // contract looked fine in isolation. Re-declaring the four defaulted
 // fields as plain optionals makes absence mean absence in both majors.
-export const UpdateTalentProfileInput = CreateTalentProfileFields.partial()
+export const UpdateTalentProfileInput = TalentProfileFields.partial()
   .extend({
   // Q1.9 (QA F-08): date of birth is set once. A PATCH that carried it used
   // to answer 200 and drop the field, so the client believed the edit saved.
@@ -662,25 +685,25 @@ export const SaveTalentResult = z.object({
   saved: z.boolean(),
   savedAt: z.string().optional(),
 });
-export type SaveTalentAnswer = z.infer<typeof SaveTalentResult>;
+export type SaveTalentResult = z.infer<typeof SaveTalentResult>;
 
 export const SavedTalentQuery = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(SAVED_TALENT_PAGE_MAX).default(SAVED_TALENT_PAGE_DEFAULT),
 });
-export type SavedTalentParams = Partial<z.infer<typeof SavedTalentQuery>>;
+export type SavedTalentQuery = z.infer<typeof SavedTalentQuery>;
 
 /** A search row plus when the producer saved it. */
 export const SavedTalentRow = TalentSearchRow.extend({
   savedAt: z.string(),
 });
-export type SavedTalentItem = z.infer<typeof SavedTalentRow>;
+export type SavedTalentRow = z.infer<typeof SavedTalentRow>;
 
 export const SavedTalentResult = z.object({
   items: z.array(SavedTalentRow),
   nextCursor: z.string().nullable(),
 });
-export type SavedTalentPage = z.infer<typeof SavedTalentResult>;
+export type SavedTalentResult = z.infer<typeof SavedTalentResult>;
 
 export const TalentPublicView = z.object({
   id: z.string(),

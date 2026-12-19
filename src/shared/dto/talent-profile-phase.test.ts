@@ -1,6 +1,7 @@
 import { AvailabilityStatusValues, BrandCategoryValues, ProfileTabValues, ShotTypeValues } from '../enums';
 import {
   BRAND_CATEGORY_LABELS,
+  brandCategoryLabelFor,
   NOT_OPEN_TO_CHIP_LABELS_EN,
   NOT_OPEN_TO_CHIPS,
   READINESS_ITEM_KEYS,
@@ -16,11 +17,13 @@ import {
   CreateTalentProfileInput,
   isBusyUntilDay,
   isRecentBrandMonth,
+  PLATFORM_DAY_LENIENCY_MS,
   platformToday,
   SavedTalentQuery,
   SavedTalentResult,
   SavedTalentRow,
   SaveTalentResult,
+  TalentProfileFields,
   TalentPublicView,
   TalentSearchRow,
   UpdateTalentProfileInput,
@@ -57,6 +60,11 @@ describe('shared vocabulary', () => {
   test('every brand category has both labels', () => {
     expect(Object.keys(BRAND_CATEGORY_LABELS).sort()).toEqual([...BrandCategoryValues].sort());
     expect(BRAND_CATEGORY_LABELS.FOOD_DRINKS).toEqual({ en: 'Food & drinks', ar: 'أكل ومشروبات' });
+    expect(brandCategoryLabelFor('TELECOM', 'en')).toBe('Telecom');
+    // A category a newer server adds reads as OTHER, never a crash.
+    expect(brandCategoryLabelFor('SPORTS', 'en')).toBe('Other');
+    expect(brandCategoryLabelFor('SPORTS', 'ar')).toBe(BRAND_CATEGORY_LABELS.OTHER.ar);
+    expect(brandCategoryLabelFor('toString', 'en')).toBe('Other');
     expect(BRAND_CATEGORY_LABELS.OTHER).toEqual({ en: 'Other', ar: 'حاجة تانية' });
   });
 
@@ -160,6 +168,12 @@ describe('B1 write: not open to', () => {
     expect(parsed.notOpenTo).toEqual(['مايوه', 'محتوى سياسي']);
     expect(ok({ notOpenTo: ['Swimwear'] })).toBe(false);
   });
+
+  test('dedupes before the cap, so repeats of all six chips still pass', () => {
+    const repeated = [...NOT_OPEN_TO_CHIPS, ...NOT_OPEN_TO_CHIPS];
+    const parsed = UpdateTalentProfileInput.parse({ notOpenTo: repeated });
+    expect(parsed.notOpenTo).toEqual([...NOT_OPEN_TO_CHIPS]);
+  });
 });
 
 describe('B1 write: chest, waist, hips', () => {
@@ -204,10 +218,46 @@ describe('B1 write: availability', () => {
     expect(ok({ busyUntil: '2027-01-15' })).toBe(false);
     expect(ok({ busyUntil: null })).toBe(false);
     expect(ok({ availabilityStatus: 'AWAY' })).toBe(false);
+    expect(ok({ availabilityStatus: 'NOT_LOOKING', busyUntil: null })).toBe(true);
+  });
+
+  test('delta 1: the status and the lists are not nullable; [] clears a list', () => {
+    expect(ok({ availabilityStatus: null })).toBe(false);
+    expect(ok({ training: null })).toBe(false);
+    expect(ok({ recentBrands: null })).toBe(false);
+    expect(ok({ notOpenTo: null })).toBe(false);
+    expect(ok({ training: [], recentBrands: [], notOpenTo: [] })).toBe(true);
+  });
+
+  test('delta 1: the shared schema is lenient by +3h; the exact helpers are not', () => {
+    expect(PLATFORM_DAY_LENIENCY_MS).toBe(3 * 60 * 60 * 1000);
+    try {
+      // 23:30 on Dec 18 in Cairo (UTC+2); +3h is already Dec 19.
+      jest.setSystemTime(new Date('2026-12-18T21:30:00Z'));
+      expect(isBusyUntilDay('2027-12-19')).toBe(false);
+      expect(ok({ availabilityStatus: 'BUSY', busyUntil: '2027-12-19' })).toBe(true);
+      expect(ok({ availabilityStatus: 'BUSY', busyUntil: '2027-12-20' })).toBe(false);
+      expect(ok({ availabilityStatus: 'BUSY', busyUntil: '2026-12-18' })).toBe(true);
+      // 23:30 on Nov 30 in Cairo; +3h is December.
+      jest.setSystemTime(new Date('2026-11-30T21:30:00Z'));
+      expect(isRecentBrandMonth('2026-12')).toBe(false);
+      expect(ok({ recentBrands: [{ category: 'CARS', month: '2026-12' }] })).toBe(true);
+      expect(ok({ recentBrands: [{ category: 'CARS', month: '2027-01' }] })).toBe(false);
+    } finally {
+      jest.setSystemTime(NOW);
+    }
   });
 });
 
 describe('update and create inputs', () => {
+  test('delta 1: the unrefined TalentProfileFields is what .shape/.pick/.extend use', () => {
+    expect(Object.keys(TalentProfileFields.shape)).toEqual(
+      expect.arrayContaining(['displayName', 'playingAgeMin', 'availabilityStatus', 'busyUntil', 'notOpenTo']),
+    );
+    const picked = TalentProfileFields.pick({ chestCm: true }).partial();
+    expect(picked.parse({ chestCm: 98 })).toEqual({ chestCm: 98 });
+  });
+
   test('absent keys stay absent (a PATCH touching one field)', () => {
     expect(UpdateTalentProfileInput.parse({ chestCm: 98 })).toEqual({ chestCm: 98 });
   });

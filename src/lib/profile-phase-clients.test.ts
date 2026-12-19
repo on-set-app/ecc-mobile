@@ -2,7 +2,7 @@
 // functions make. ./api reaches for expo-constants at import time, and the
 // talent client notes owner reads in a store (jest hoists both mocks).
 import { apiRequest } from './api';
-import { clearIntroVideo, relabelMedia, setIntroVideo } from './media-client';
+import { clearIntroVideo, getUploadUrl, relabelMedia, setIntroVideo } from './media-client';
 import { listSavedTalent } from './producer-client';
 import { saveTalent, unsaveTalent, updateTalentProfile } from './talent-client';
 
@@ -22,6 +22,31 @@ describe('intro video', () => {
     expect(mockApiRequest).toHaveBeenCalledWith('/media/m%2F1/intro', { method: 'POST' });
     await clearIntroVideo('m1');
     expect(mockApiRequest).toHaveBeenCalledWith('/media/m1/intro', { method: 'DELETE' });
+  });
+});
+
+describe('photo slots (delta 1)', () => {
+  it('upload-url sends the shot type and surfaces a 409 MEDIA_SLOT_FULL before any upload', async () => {
+    const slotFull = Object.assign(new Error('Slot full'), {
+      status: 409,
+      code: 'MEDIA_SLOT_FULL',
+      params: { shotType: 'DIGITALS', max: 4 },
+    });
+    mockApiRequest.mockRejectedValueOnce(slotFull);
+    const input = {
+      kind: 'IMAGE' as const,
+      contentType: 'image/jpeg',
+      sizeBytes: 1000,
+      purpose: 'ASSET' as const,
+      shotType: 'DIGITALS' as const,
+    };
+    await expect(getUploadUrl(input)).rejects.toBe(slotFull);
+    expect(mockApiRequest).toHaveBeenCalledWith('/media/upload-url', { method: 'POST', body: input });
+  });
+
+  it('the intro calls resolve with the asset (200)', async () => {
+    mockApiRequest.mockResolvedValueOnce({ id: 'm1', isIntro: true });
+    await expect(setIntroVideo('m1')).resolves.toEqual({ id: 'm1', isIntro: true });
   });
 });
 

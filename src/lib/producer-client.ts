@@ -9,8 +9,8 @@ import type {
 } from '../shared/dto/producer';
 import {
   SAVED_TALENT_PAGE_DEFAULT,
-  type SavedTalentPage,
-  type SavedTalentParams,
+  type SavedTalentResult,
+  type SavedTalentQuery,
 } from '../shared/dto/talent';
 import { apiRequest } from './api';
 
@@ -59,9 +59,9 @@ export function createProducerLogoUrl(
  * (limit 1–50, default 20). Talent who blocked the producer, hidden or
  * deleted profiles and ones the producer can no longer open are left out.
  */
-export function listSavedTalent(query: SavedTalentParams = {}): Promise<SavedTalentPage> {
+export function listSavedTalent(query: Partial<SavedTalentQuery> = {}): Promise<SavedTalentResult> {
   const search = new URLSearchParams();
   if (query.cursor) search.set('cursor', query.cursor);
   search.set('limit', String(query.limit ?? SAVED_TALENT_PAGE_DEFAULT));
-  return apiRequest<SavedTalentPage>(`/producers/me/saved-talent?${search.toString()}`, { method: 'GET' });
+  return apiRequest<SavedTalentResult>(`/producers/me/saved-talent?${search.toString()}`, { method: 'GET' });
 }

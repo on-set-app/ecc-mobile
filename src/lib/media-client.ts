@@ -3,7 +3,7 @@ import type {
   CreateUploadUrlResponse,
   MediaAssetView,
   RegisterMediaInput,
-  RelabelMediaBody,
+  RelabelMediaInput,
   ReorderMediaInput,
 } from '../shared/dto/media';
 import { apiRequest } from './api';
@@ -78,6 +78,6 @@ export function clearIntroVideo(id: string): Promise<MediaAssetView> {
  * (IMAGE, owner only; never deletes). Into a full slot → 409
  * MEDIA_SLOT_FULL {shotType, max}; a VIDEO → 400 MEDIA_SHOT_TYPE_INVALID_KIND.
  */
-export function relabelMedia(id: string, input: RelabelMediaBody): Promise<MediaAssetView> {
+export function relabelMedia(id: string, input: RelabelMediaInput): Promise<MediaAssetView> {
   return apiRequest<MediaAssetView>(`/media/${encodeURIComponent(id)}`, { method: 'PATCH', body: input });
 }

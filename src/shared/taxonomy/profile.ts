@@ -55,6 +55,17 @@ export const BRAND_CATEGORY_LABELS: Readonly<
   OTHER: { en: 'Other', ar: 'حاجة تانية' },
 };
 
+/**
+ * A brand category's label. Responses aren't parsed at runtime, so a
+ * category a newer server adds reads as OTHER instead of crashing.
+ */
+export function brandCategoryLabelFor(category: string, lang: 'en' | 'ar'): string {
+  const labels = Object.prototype.hasOwnProperty.call(BRAND_CATEGORY_LABELS, category)
+    ? BRAND_CATEGORY_LABELS[category as BrandCategory]
+    : BRAND_CATEGORY_LABELS.OTHER;
+  return labels[lang];
+}
+
 /** "Not open to" chips: canonical Arabic values (stored as sent). */
 export const NOT_OPEN_TO_CHIPS = [
   'إعلانات كحوليات',
