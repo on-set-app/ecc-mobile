@@ -26,10 +26,12 @@ import { Text } from './Text';
 //                 · Nov 2026") and the "1/4" counter.
 //   OverlayPill — a labelled button: "Edit photos" with its camera glyph.
 // Floating chrome (DESIGN.md, Materials): Liquid Glass on iOS 26+, the solid
-// `surface` twin with the float shadow elsewhere. Text is ink on both
-// (`text.primary`), so it holds AA on the solid fill and does not depend on
-// the glass for contrast. Position them over the photo yourself (start/end,
-// never left/right).
+// `surface` twin with the float shadow elsewhere. Text is ink
+// (`text.primary`): on the solid fill, and on glass over the translucent
+// `chromeVeil` floor ChromeSurface lays under it, which holds AA over a
+// black or white photo even with glass set to clear (iOS 27). Position them
+// over the photo yourself (start/end, never left/right); a long label ends
+// in an ellipsis within the parent's width.
 // =============================================================================
 
 const CHIP_PADDING_VERTICAL = space[2];
@@ -67,6 +69,7 @@ export function OverlayChip({ label, accessibilityLabel, style }: OverlayChipPro
       style={[
         {
           alignSelf: 'flex-start',
+          maxWidth: '100%',
           paddingHorizontal: space[3],
           paddingVertical: CHIP_PADDING_VERTICAL,
         },
@@ -103,6 +106,7 @@ export function OverlayPill({
   style,
   onPressIn,
   onPressOut,
+  accessibilityState,
   ...rest
 }: OverlayPillProps) {
   const theme = useTheme();
@@ -121,9 +125,10 @@ export function OverlayPill({
 
   return (
     <Pressable
+      {...rest}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: inactive }}
+      accessibilityState={{ ...accessibilityState, disabled: inactive }}
       disabled={inactive}
       onPressIn={(e) => {
         pressed.value = withTiming(1, { duration: motion.duration.instant });
@@ -133,11 +138,11 @@ export function OverlayPill({
         pressed.value = withTiming(0, { duration: motion.duration.fast });
         onPressOut?.(e);
       }}
-      style={[{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }, style]}
-      {...rest}
+      // Caller style positions the pill; the 48 hit height always wins.
+      style={[style, { minHeight: MIN_TOUCH_TARGET, maxWidth: '100%', justifyContent: 'center' }]}
     >
       {({ pressed: isPressed }) => (
-        <Animated.View style={animatedStyle}>
+        <Animated.View style={[animatedStyle, { maxWidth: '100%' }]}>
           <ChromeSurface
             kind={kind}
             pressed={isPressed}
@@ -145,6 +150,7 @@ export function OverlayPill({
             onLayout={capsule.onLayout}
             style={{
               minHeight: height,
+              maxWidth: '100%',
               paddingHorizontal: space[4],
               flexDirection: 'row',
               alignItems: 'center',
@@ -152,7 +158,7 @@ export function OverlayPill({
             }}
           >
             {icon ? icon({ color }) : null}
-            <Text variant="label" compact numberOfLines={1} style={{ color }}>
+            <Text variant="label" compact numberOfLines={1} style={{ flexShrink: 1, color }}>
               {label}
             </Text>
           </ChromeSurface>

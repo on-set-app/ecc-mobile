@@ -11,14 +11,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChromeSurface, ChromeTones, useFloatingChromeKind } from '@/components/ui/chrome-material';
 import {
+  FLOATING_ACTION_BAR_MAX_SECONDARY,
   floatingActionBarFrame,
   floatingActionBarInset,
+  floatingActionPrimaryLayout,
+  PRIMARY_PADDING_HORIZONTAL,
   type FloatingActionBarFrame,
+  type FloatingActionPrimaryLayout,
 } from '../../lib/floating-chrome';
 import { motion, space } from '../tokens';
 import { useTheme } from '../theme';
 import { useTabBarInset } from '../use-tab-bar-inset';
 import type { ChromeIconState } from './RoundButton';
+import { useKeyboardVisible } from './KeyboardAvoider';
 import { Text } from './Text';
 import { useToastBottomBar } from './ToastProvider';
 
@@ -31,14 +36,17 @@ import { useToastBottomBar } from './ToastProvider';
 // Material (DESIGN.md, Materials): the capsule is floating chrome, so Liquid
 // Glass on iOS 26+ and the solid `surface` twin with the float shadow
 // elsewhere. The primary is amber-tinted glass on glass-capable iOS, solid
-// amber otherwise. The round secondaries are NOT glass (no glass on glass):
-// a solid `chip` fill inside the capsule in both materials.
+// amber otherwise; the capsule groups it with its own glass in one
+// GlassContainer (`groupsGlass`) so the two compose rather than stack. The
+// round secondaries are NOT glass (no glass on glass): a solid `chip` fill
+// in both materials, `pressedFill` while pressed.
 //
 // Place it as the last child of the screen's root view (it positions itself,
 // absolutely, above the home indicator, or above the tab bar on a tab
 // screen), and pad the scroll content with useFloatingActionBarInset() so
 // nothing ends under it. It reports its height to the toast host while its
 // screen is focused, like BottomBar, so a toast never covers the primary.
+// While the keyboard is up it steps aside instead of riding on it.
 // =============================================================================
 
 export interface FloatingActionIconState extends ChromeIconState {
@@ -78,11 +86,12 @@ export interface FloatingActionPrimary {
 
 export interface FloatingActionBarProps {
   primary: FloatingActionPrimary;
-  /** At most two, in reading order before the primary. */
-  secondary?:
-    | readonly []
-    | readonly [FloatingActionSecondary]
-    | readonly [FloatingActionSecondary, FloatingActionSecondary];
+  /**
+   * At most two (FLOATING_ACTION_BAR_MAX_SECONDARY), in reading order before
+   * the primary. Filter freely (e.g. drop Share with no link); extras are
+   * dropped with a warning in development.
+   */
+  secondary?: readonly FloatingActionSecondary[];
 }
 
 const PRESSED_SCALE = 0.97;
@@ -133,21 +142,44 @@ export function useFloatingActionBarInset(): FloatingActionBarInsetProps {
   }, [frame, safeAreaBottom]);
 }
 
-export function FloatingActionBar({ primary, secondary = [] }: FloatingActionBarProps) {
+const NO_SECONDARY: readonly FloatingActionSecondary[] = [];
+
+export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: FloatingActionBarProps) {
   const kind = useFloatingChromeKind();
   const frame = useFloatingActionBarFrame();
+  const { width: windowWidth } = useWindowDimensions();
   const reportHeight = useToastBottomBar();
   const focused = useIsFocused();
+  // The bar does not ride the keyboard: it steps aside while the keyboard is
+  // up (and stops holding the toast above it), then comes back.
+  const keyboardUp = useKeyboardVisible();
+  const shown = !keyboardUp;
   const barTop = frame.bottom + frame.height;
 
+  if (__DEV__ && secondary.length > FLOATING_ACTION_BAR_MAX_SECONDARY) {
+    console.warn(
+      `FloatingActionBar holds at most ${FLOATING_ACTION_BAR_MAX_SECONDARY} secondary buttons; got ${secondary.length}.`,
+    );
+  }
+  const items = secondary.slice(0, FLOATING_ACTION_BAR_MAX_SECONDARY);
+  const layout = floatingActionPrimaryLayout({
+    frame,
+    windowWidth,
+    secondaryCount: items.length,
+    hasIcon: Boolean(primary.icon),
+  });
+
   useEffect(() => {
-    reportHeight(focused ? barTop : null);
+    reportHeight(focused && shown ? barTop : null);
     return () => reportHeight(null);
-  }, [focused, barTop, reportHeight]);
+  }, [focused, shown, barTop, reportHeight]);
+
+  if (!shown) return null;
 
   return (
     <ChromeSurface
       kind={kind}
+      groupsGlass
       cornerRadius={frame.cornerRadius}
       style={{
         position: 'absolute',
@@ -161,10 +193,10 @@ export function FloatingActionBar({ primary, secondary = [] }: FloatingActionBar
         gap: frame.padding,
       }}
     >
-      {secondary.map((item) => (
+      {items.map((item) => (
         <SecondaryButton key={item.key} item={item} size={frame.itemSize} />
       ))}
-      <PrimaryButton primary={primary} size={frame.itemSize} />
+      <PrimaryButton primary={primary} size={frame.itemSize} layout={layout} />
     </ChromeSurface>
   );
 }
@@ -224,7 +256,15 @@ function SecondaryButton({ item, size }: { item: FloatingActionSecondary; size: 
   );
 }
 
-function PrimaryButton({ primary, size }: { primary: FloatingActionPrimary; size: number }) {
+function PrimaryButton({
+  primary,
+  size,
+  layout,
+}: {
+  primary: FloatingActionPrimary;
+  size: number;
+  layout: FloatingActionPrimaryLayout;
+}) {
   const theme = useTheme();
   const kind = useFloatingChromeKind();
   const press = usePressScale();
@@ -232,7 +272,7 @@ function PrimaryButton({ primary, size }: { primary: FloatingActionPrimary; size
   const pill = {
     height: size,
     borderRadius: size / 2,
-    paddingHorizontal: space[4],
+    paddingHorizontal: PRIMARY_PADDING_HORIZONTAL,
     gap: space[2],
     alignItems: 'center',
     justifyContent: 'center',
@@ -252,6 +292,7 @@ function PrimaryButton({ primary, size }: { primary: FloatingActionPrimary; size
       >
         <PrimaryLabel
           label={label}
+          layout={layout}
           color={done ? theme.text.secondary : theme.text.tertiary}
         />
       </View>
@@ -283,8 +324,8 @@ function PrimaryButton({ primary, size }: { primary: FloatingActionPrimary; size
               <ActivityIndicator size="small" color={ink} />
             ) : (
               <>
-                <PrimaryLabel label={label} color={ink} />
-                {icon ? icon({ color: ink }) : null}
+                <PrimaryLabel label={label} layout={layout} color={ink} />
+                {icon && layout.showIcon ? icon({ color: ink }) : null}
               </>
             )}
           </ChromeSurface>
@@ -294,16 +335,26 @@ function PrimaryButton({ primary, size }: { primary: FloatingActionPrimary; size
   );
 }
 
-function PrimaryLabel({ label, color }: { label: string; color: string }) {
-  // One line; a long translation shrinks slightly instead of clipping.
+function PrimaryLabel({
+  label,
+  layout,
+  color,
+}: {
+  label: string;
+  layout: FloatingActionPrimaryLayout;
+  color: string;
+}) {
+  // Wraps to two lines before it shrinks; Dynamic Type grows it only as far
+  // as two lines still fit the pill (floatingActionPrimaryLayout, tested).
   return (
     <Text
       variant="headline"
       compact
-      numberOfLines={1}
+      numberOfLines={layout.maxLines}
+      maxFontSizeMultiplier={layout.maxFontScale}
       adjustsFontSizeToFit
       minimumFontScale={0.85}
-      style={{ flexShrink: 1, textAlign: 'center', color }}
+      style={{ flexShrink: 1, maxWidth: layout.labelWidth, textAlign: 'center', color }}
     >
       {label}
     </Text>

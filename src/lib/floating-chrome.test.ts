@@ -1,10 +1,13 @@
-import { MIN_TOUCH_TARGET } from '../design/tokens';
+import { MIN_TOUCH_TARGET, typography } from '../design/tokens';
 import {
   FLOATING_ACTION_BAR_HEIGHT,
+  FLOATING_ACTION_BAR_MAX_SECONDARY,
   FLOATING_ACTION_ITEM_SIZE,
   FLOATING_CHROME_MAX_WIDTH,
   floatingActionBarFrame,
   floatingActionBarInset,
+  floatingActionPrimaryLayout,
+  PRIMARY_LABEL_MAX_LINES,
   floatingChromeKind,
   FloatingChromeKinds,
   roundButtonMetrics,
@@ -190,5 +193,72 @@ describe('roundButtonMetrics', () => {
       diameter: 44,
       hitBox: MIN_TOUCH_TARGET,
     });
+  });
+});
+
+describe('floatingActionPrimaryLayout', () => {
+  const frameFor = (windowWidth: number) =>
+    floatingActionBarFrame({
+      windowWidth,
+      safeAreaBottom: 34,
+      safeAreaLeft: 0,
+      safeAreaRight: 0,
+      tabBarOverlap: 0,
+    });
+  // The label's tallest line at scale 1 (compact Arabic headline).
+  const LINE = Math.max(
+    typography.scale.headline.lineHeight,
+    Math.round(typography.scale.headline.size * 1.4),
+  );
+
+  it('gives a 360 pt phone with two secondaries a 144 pt label and drops the glyph', () => {
+    const layout = floatingActionPrimaryLayout({
+      frame: frameFor(360),
+      windowWidth: 360,
+      secondaryCount: 2,
+      hasIcon: true,
+    });
+    // 360 − 2·16 sides − 2·8 padding − 2·(60 + 8) secondaries − 2·16 label padding.
+    expect(layout.labelWidth).toBe(144);
+    expect(layout.showIcon).toBe(false);
+  });
+
+  it('keeps the glyph where the label still has room (393 pt, two secondaries)', () => {
+    const layout = floatingActionPrimaryLayout({
+      frame: frameFor(393),
+      windowWidth: 393,
+      secondaryCount: 2,
+      hasIcon: true,
+    });
+    expect(layout.showIcon).toBe(true);
+    expect(layout.labelWidth).toBeGreaterThanOrEqual(144);
+  });
+
+  it('wraps to two lines that fit the pill at the largest text size it allows', () => {
+    const frame = frameFor(360);
+    const layout = floatingActionPrimaryLayout({ frame, windowWidth: 360, secondaryCount: 2, hasIcon: false });
+    expect(layout.maxLines).toBe(PRIMARY_LABEL_MAX_LINES);
+    expect(layout.maxFontScale).toBeGreaterThanOrEqual(1);
+    expect(layout.maxLines * LINE * layout.maxFontScale).toBeLessThanOrEqual(frame.itemSize);
+  });
+
+  it('counts no more than the maximum secondaries, and none when broken', () => {
+    const frame = frameFor(360);
+    const two = floatingActionPrimaryLayout({ frame, windowWidth: 360, secondaryCount: FLOATING_ACTION_BAR_MAX_SECONDARY, hasIcon: false });
+    const five = floatingActionPrimaryLayout({ frame, windowWidth: 360, secondaryCount: 5, hasIcon: false });
+    const none = floatingActionPrimaryLayout({ frame, windowWidth: 360, secondaryCount: Number.NaN, hasIcon: false });
+    expect(five.labelWidth).toBe(two.labelWidth);
+    expect(none.labelWidth).toBe(two.labelWidth + 2 * (frame.itemSize + frame.padding));
+  });
+
+  it('never reports a negative width on a tiny window', () => {
+    const layout = floatingActionPrimaryLayout({
+      frame: frameFor(100),
+      windowWidth: 100,
+      secondaryCount: 2,
+      hasIcon: true,
+    });
+    expect(layout.labelWidth).toBe(0);
+    expect(layout.showIcon).toBe(false);
   });
 });
