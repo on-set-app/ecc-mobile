@@ -2436,7 +2436,7 @@
     "sectionTitle": "Invitations",
     "inviteCta": "Invite to project",
     "inviteCtaA11y": "Invite this talent to apply to one of your roles",
-    "sheetTitle": "Invite to apply",
+    "sheetTitle": "Invite to project",
     "sheetSubtitle": "Pick the role you want {{name}} to apply for.",
     "closeA11y": "Close invitation sheet",
     "noteLabel": "Note (optional)",

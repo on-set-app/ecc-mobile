@@ -24,9 +24,11 @@ import {
   asProducerSees,
   ProfileModes,
   withoutProducerHiddenFields,
+  type OwnAgePrivacy,
 } from '@/src/lib/profile-view-model';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { InviteToApplySheet } from '@/src/screens/InviteToApplySheet';
 import { ReportSheet } from '@/src/screens/ReportSheet';
 import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
@@ -57,7 +59,7 @@ import { useSession } from '@/src/store/session';
 type Load =
   | { status: 'loading' }
   | { status: 'error'; kind: ProfileLoadError; message: string; retryable: boolean }
-  | { status: 'ready'; data: TalentPublicProfile };
+  | { status: 'ready'; data: TalentPublicProfile; own?: OwnAgePrivacy };
 
 function TalentPublicProfileScreen() {
   const { id, preview } = useLocalSearchParams<{ id: string; preview?: string }>();
@@ -121,8 +123,17 @@ function TalentPublicProfileScreen() {
     if (!id) return;
     void reloadInviteRoles();
     try {
-      const data = await getTalentPublicProfile(id);
-      setLoad({ status: 'ready', data });
+      // The preview takes the age switches from the owner's own profile
+      // (/talents/me): the public read is not the place they are sent.
+      const [data, own] = await Promise.all([
+        getTalentPublicProfile(id),
+        isPreview ? getOwnTalentProfile() : Promise.resolve(undefined),
+      ]);
+      setLoad({
+        status: 'ready',
+        data,
+        own: own ? { hideAge: own.hideAge, ageAlwaysHidden: own.ageAlwaysHidden } : undefined,
+      });
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -137,7 +148,7 @@ function TalentPublicProfileScreen() {
         });
       }
     }
-  }, [id, reloadInviteRoles, t]);
+  }, [id, isPreview, reloadInviteRoles, t]);
 
   const onRetry = () => {
     setLoad({ status: 'loading' });
@@ -171,7 +182,7 @@ function TalentPublicProfileScreen() {
       load.status !== 'ready'
         ? null
         : isPreview
-          ? asProducerSees(load.data)
+          ? asProducerSees(load.data, load.own)
           : withoutProducerHiddenFields(load.data),
     [load, isPreview],
   );
@@ -226,7 +237,7 @@ function TalentPublicProfileScreen() {
         profile={shown}
         mode={isPreview ? ProfileModes.Preview : ProfileModes.Producer}
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
-        onBack={() => safeBack(router, '/(tabs)/explore')}
+        onBack={() => safeBack(router, isPreview ? '/(tabs)/me' : '/(tabs)/explore')}
         onMore={isPreview ? undefined : () => setReportOpen(true)}
         bottomInset={showInviteBar ? barInset.contentPadding : 0}
         scrollIndicatorInsets={showInviteBar ? barInset.scrollIndicatorInsets : undefined}

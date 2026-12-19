@@ -787,8 +787,8 @@
     },
     "spec": {
       "height": "الطول",
-      "clothing": "الملابس",
-      "shoeSize": "مقاس الحذاء",
+      "clothing": "اللبس",
+      "shoeSize": "مقاس الجزمة",
       "cm": "{{n}} سم",
       "kg": "{{n}} كجم",
       "shoeEu": "{{n}} EU"
@@ -2585,7 +2585,7 @@
     "sectionTitle": "دعوات",
     "inviteCta": "ادعوه لمشروع",
     "inviteCtaA11y": "ادعُ الموهبة دي تقدّم على دور من أدوارك",
-    "sheetTitle": "دعوة للتقديم",
+    "sheetTitle": "ادعوه لمشروع",
     "sheetSubtitle": "اختار الدور اللي عايز {{name}} يقدّم عليه.",
     "closeA11y": "قفل شاشة الدعوة",
     "noteLabel": "ملاحظة (اختياري)",
