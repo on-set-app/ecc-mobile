@@ -2,6 +2,7 @@ import {
   ActivityIndicator,
   Pressable,
   type PressableProps,
+  StyleSheet,
   View,
 } from 'react-native';
 import Animated, {
@@ -23,6 +24,9 @@ import { Text } from './Text';
 //   tinted      — accentSoft fill + accentText label: a highlighted secondary
 //                 action ("View role") that does not compete with the
 //                 primary. `accentOutline` is its v1 name.
+//   outline     — surface fill, hairline border, ink label: a second in-page
+//                 action beside the primary ("Preview profile" beside "Edit
+//                 profile"), solid, never glass.
 //   ghost       — text button: ink label, no fill, never underlined.
 //   destructive — danger fill + dangerContrast label.
 //   success     — success morph ("Saved"): successSoft fill + successInk.
@@ -37,6 +41,7 @@ type Variant =
   | 'primary'
   | 'secondary'
   | 'tinted'
+  | 'outline'
   | 'ghost'
   | 'destructive'
   | 'success'
@@ -64,6 +69,7 @@ interface ButtonPalette {
   bg: string;
   pressedBg: string;
   ink: string;
+  border?: string;
 }
 
 export function Button({
@@ -105,6 +111,13 @@ export function Button({
       case 'tinted':
       case 'accentOutline':
         return { bg: theme.accentSoft, pressedBg: theme.accentSoft, ink: theme.accentText };
+      case 'outline':
+        return {
+          bg: theme.surface,
+          pressedBg: theme.pressedFill,
+          ink: theme.text.primary,
+          border: theme.border,
+        };
       case 'ghost':
         return { bg: 'transparent', pressedBg: theme.pressedFill, ink: theme.text.primary };
       case 'primary':
@@ -133,6 +146,8 @@ export function Button({
           paddingVertical: space[2],
           borderRadius: radius.button,
           backgroundColor: isPressed ? palette.pressedBg : palette.bg,
+          borderWidth: palette.border ? StyleSheet.hairlineWidth : 0,
+          borderColor: palette.border,
           alignItems: 'center',
           justifyContent: 'center',
           flexDirection: 'row',
