@@ -5,7 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, RoundButton, Segment, Text } from '@/src/design/components';
+import {
+  Button,
+  FLOATING_CHROME_LAYER,
+  RoundButton,
+  Segment,
+  StatusBarBackdrop,
+  Text,
+} from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { ChevronGlyph, EyeGlyph, PencilGlyph, SettingsGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
@@ -60,7 +67,10 @@ import {
 //               hero with "Edit photos", Edit profile (the screen's one
 //               amber) + Preview profile, one "Complete your profile" card;
 //   - producer  a producer's pushed screen: round back and "more" floating
-//               over the top; the route draws the floating action bar;
+//               over the top (rendered first, over the kit's
+//               StatusBarBackdrop, on FLOATING_CHROME_LAYER, so screen
+//               readers reach Back first); the route draws the floating
+//               action bar;
 //   - preview   the owner's "Preview profile": the producer layout with no
 //               actions.
 // Then the segmented tabs (Overview + the talent's work types) and the tab.
@@ -284,14 +294,9 @@ export function TalentProfileView({
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {owner ? (
-        <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-          {scroll}
-        </SafeAreaView>
-      ) : (
-        scroll
-      )}
-
+      {/* Producer layout: the solid strip behind the status bar, then the
+          round top row, FIRST, so screen readers reach Back first. */}
+      {producerLayout ? <StatusBarBackdrop /> : null}
       {producerLayout && onBack ? (
         <View
           pointerEvents="box-none"
@@ -302,6 +307,10 @@ export function TalentProfileView({
             end: space[4] - TOP_BUTTON_OVERHANG,
             flexDirection: 'row',
             justifyContent: 'space-between',
+            // Above the scroll content on both platforms (Android orders
+            // siblings by elevation first); no fill, so no shadow shows.
+            zIndex: FLOATING_CHROME_LAYER,
+            elevation: FLOATING_CHROME_LAYER,
           }}
         >
           <RoundButton accessibilityLabel={t('common.back')} mirrored onPress={onBack}>
@@ -314,6 +323,14 @@ export function TalentProfileView({
           ) : null}
         </View>
       ) : null}
+
+      {owner ? (
+        <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+          {scroll}
+        </SafeAreaView>
+      ) : (
+        scroll
+      )}
 
       <MediaViewerModal
         media={profile.media}
