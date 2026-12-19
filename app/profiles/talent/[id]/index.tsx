@@ -161,7 +161,11 @@ function TalentPublicProfileScreen() {
   const header = <NativeHeader />;
 
   // Never render what a producer must not see, even from an older server;
-  // the preview also applies the talent's own privacy choices.
+  // the preview also applies the talent's own privacy choices. The preview
+  // is projected ON THE DEVICE: the owner's own fetch returns everything, so
+  // asProducerSees mirrors the server's producer projection (age, governorate
+  // city, owner-only fields). If the server ever adds a preview endpoint,
+  // load that instead and drop the projection here.
   const shown = useMemo(
     () =>
       load.status !== 'ready'

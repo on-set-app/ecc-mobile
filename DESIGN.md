@@ -46,6 +46,8 @@
 - Paper and ink grounds, one Slate Amber accent for the single primary action, the current step and the Booked moment. Ink does the selecting. Green only for verified and confirmed. Tally red only for recording and unread badges.
 - IBM Plex Sans and Plex Sans Arabic at the iOS text-style sizes; Plex Condensed for one display line per screen; Plex Mono for slate data only.
 - Concentric corners: lists and cards 16, media 12, buttons 14, pills for chips and segments.
+- The talent profile's hero photo is the one larger corner: `radius.hero` (28). Nothing else uses it.
+- Button variants: `primary` (the one amber fill per screen), `secondary`, `tinted`, `ghost`, `destructive`, `success`, and `outline` (surface fill, `border` hairline, ink label) for the action that sits beside the amber primary, such as Preview profile next to Edit profile.
 
 ## Materials (glass)
 
