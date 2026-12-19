@@ -456,6 +456,22 @@ export function showreelOf(input: Pick<ProfileViewInput, 'media'>): MediaAssetVi
   return input.media.find((m) => m.kind === 'VIDEO' && m.isShowreel) ?? null;
 }
 
+export interface ProfileVideo {
+  readonly id: string;
+  readonly posterUrl: string | null;
+  readonly durationMs: number | null;
+  /** Index in `media`, for the full-screen viewer (which plays videos). */
+  readonly mediaIndex: number;
+}
+
+/** The talent's videos other than the showreel, in gallery order. */
+export function otherVideos(input: Pick<ProfileViewInput, 'media'>): ProfileVideo[] {
+  return input.media
+    .map((m, index) => ({ m, index }))
+    .filter(({ m }) => m.kind === 'VIDEO' && !m.isShowreel)
+    .map(({ m, index }) => ({ id: m.id, posterUrl: m.thumbUrl, durationMs: m.durationMs, mediaIndex: index }));
+}
+
 // -----------------------------------------------------------------------------
 // Sections per tab and mode
 // -----------------------------------------------------------------------------
@@ -463,6 +479,7 @@ export function showreelOf(input: Pick<ProfileViewInput, 'media'>): MediaAssetVi
 export const ProfileSections = {
   About: 'about',
   Skills: 'skills',
+  Videos: 'videos',
   Manage: 'manage',
   Languages: 'languages',
   Look: 'look',
@@ -503,6 +520,7 @@ export function tabSections(
     case ProfileTabs.Overview:
       add(ProfileSections.About, owner || Boolean(input.bio));
       add(ProfileSections.Skills, owner || hasSkills(input));
+      add(ProfileSections.Videos, otherVideos(input).length > 0);
       add(ProfileSections.Manage, owner);
       add(ProfileSections.Languages, !owner && (input.languages.length > 0 || input.dialects.length > 0));
       add(ProfileSections.Look, !owner && lookRows(input).length > 0);

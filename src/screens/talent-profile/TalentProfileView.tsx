@@ -132,7 +132,14 @@ export function TalentProfileView({
     switch (tab) {
       case ProfileTabs.Overview:
         return (
-          <OverviewTab profile={profile} input={input} mode={mode} sections={sections} ownerSlot={ownerSlot} />
+          <OverviewTab
+            profile={profile}
+            input={input}
+            mode={mode}
+            sections={sections}
+            ownerSlot={ownerSlot}
+            onOpenMedia={setViewerIndex}
+          />
         );
       case ProfileTabs.Acting:
         return (

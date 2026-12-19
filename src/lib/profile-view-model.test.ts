@@ -16,6 +16,7 @@ import {
   shownAge,
   statCells,
   stepPhotoIndex,
+  otherVideos,
   tabSections,
   typeLine,
   typeLineCategories,
@@ -361,6 +362,21 @@ describe('digitals', () => {
   });
 });
 
+describe('otherVideos', () => {
+  test('non-showreel videos with their media index, photos and the showreel left out', () => {
+    const input = profile({
+      media: [
+        media('p1'),
+        media('reel', { kind: 'VIDEO', isShowreel: true }),
+        media('clip', { kind: 'VIDEO', thumbUrl: 'https://cdn/clip.jpg', durationMs: 12000 }),
+      ],
+    });
+    expect(otherVideos(input)).toEqual([
+      { id: 'clip', posterUrl: 'https://cdn/clip.jpg', durationMs: 12000, mediaIndex: 2 },
+    ]);
+  });
+});
+
 describe('sections per tab and mode', () => {
   test('owner overview: About, Skills (empty states) and Manage', () => {
     expect(tabSections('overview', 'owner', profile())).toEqual(['about', 'skills', 'manage']);
@@ -387,6 +403,18 @@ describe('sections per tab and mode', () => {
     ]);
     // The owner never gets the producer rows.
     expect(tabSections('overview', 'owner', full)).toEqual(['about', 'skills', 'manage', 'links']);
+  });
+
+  test('overview: other videos after Skills, in both modes', () => {
+    const withVideos = profile({
+      bio: 'Hi',
+      media: [media('reel', { kind: 'VIDEO', isShowreel: true }), media('clip', { kind: 'VIDEO' })],
+    });
+    expect(tabSections('overview', 'owner', withVideos)).toEqual(['about', 'skills', 'videos', 'manage']);
+    expect(tabSections('overview', 'producer', withVideos)).toEqual(['about', 'videos', 'reviews']);
+    // The showreel alone is not a "Videos" section; it lives in Acting.
+    const reelOnly = profile({ media: [media('reel', { kind: 'VIDEO', isShowreel: true })] });
+    expect(tabSections('overview', 'producer', reelOnly)).toEqual(['reviews']);
   });
 
   test('acting: showreel and credits', () => {

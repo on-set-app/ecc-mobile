@@ -11,6 +11,7 @@ import { sortDialects } from '@/src/lib/dialect-sections';
 import {
   availabilityRows,
   lookRows,
+  otherVideos,
   ProfileSections,
   typeLineCategories,
   type ProfileMode,
@@ -26,10 +27,12 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { EmptyPrompt, InfoPills, ProfileCard, ProfileSection } from './ProfileBlocks';
 import {
   PROFILE_EDIT_ROUTE,
+  PROFILE_GALLERY_ROUTE,
   PROFILE_HUB_ROUTE,
   TALENT_CREDITS_ROUTE,
   TRUST_CHECKS_ROUTE,
 } from './profile-routes';
+import { ProfileVideos } from './ProfileVideos';
 import { availabilityRowWords, categoryLabel, lookPartLabel } from './profile-words';
 import { SocialLinksRow } from './SocialLinksRow';
 
@@ -38,9 +41,11 @@ import { SocialLinksRow } from './SocialLinksRow';
 //   owner     About, Skills (each with its empty state), "Manage your
 //             profile" rows into the existing editors, links, then the
 //             owner's account rows (visibility, invite friends).
-//   producer  About, Skills, Languages & dialects, Look & sizes,
+//   producer  About, Skills, Videos, Languages & dialects, Look & sizes,
 //             Availability & travel, Reviews & credits, links: filled facts
 //             only.
+// Both modes: "Videos" after Skills when the talent has videos other than
+// the showreel (they play in the full-screen media viewer).
 // The introduction video section ("Meet <name>") joins first once the
 // contract's isIntro video lands.
 // =============================================================================
@@ -55,16 +60,18 @@ interface Props {
   readonly sections: readonly SectionId[];
   /** Owner: account rows at the end of the tab. */
   readonly ownerSlot?: ReactNode;
+  /** Plays a video in the full-screen media viewer (index into `media`). */
+  readonly onOpenMedia: (mediaIndex: number) => void;
 }
 
-export function OverviewTab({ profile, input, mode, sections, ownerSlot }: Props) {
+export function OverviewTab({ profile, input, mode, sections, ownerSlot, onOpenMedia }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const router = useRouter();
   const skillTaxonomy = useSkillTaxonomy();
   const owner = mode === 'owner';
-  const go = (route: string) => () => router.push(route as never);
-  const editAction = (section: string, route: string) =>
+  const go = (route: string | typeof PROFILE_GALLERY_ROUTE) => () => router.push(route as never);
+  const editAction = (section: string, route: string | typeof PROFILE_GALLERY_ROUTE) =>
     owner ? { onPress: go(route), accessibilityLabel: t('profile.editSectionA11y', { section }) } : undefined;
 
   // Structured picks carry levels; legacy rows only have bare `skills`.
@@ -126,6 +133,14 @@ export function OverviewTab({ profile, input, mode, sections, ownerSlot }: Props
                 onPress={go(PROFILE_EDIT_ROUTE)}
               />
             )}
+          </ProfileSection>
+        );
+      }
+      case ProfileSections.Videos: {
+        const title = t('profile.sections.videos');
+        return (
+          <ProfileSection key={section} title={title} edit={editAction(title, PROFILE_GALLERY_ROUTE)}>
+            <ProfileVideos videos={otherVideos(input)} onOpen={onOpenMedia} />
           </ProfileSection>
         );
       }
