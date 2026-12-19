@@ -685,7 +685,12 @@
       "portfolio": "Portfolio",
       "ageBadge_one": "{{count}} month old",
       "ageBadge_other": "{{count}} months old",
-      "savedButStale": "Photo saved, but we could not refresh your gallery. Pull to reload."
+      "savedButStale": "Photo saved, but we could not refresh your gallery. Pull to reload.",
+      "errors": {
+        "slotFull": "That's the most photos of this type ({{max}}). Remove one first.",
+        "introInvalidKind": "Only a video can be your introduction video.",
+        "shotTypeInvalidKind": "Only photos take a shot type, not videos."
+      }
     },
     "social": {
       "openA11y": "Open {{platform}} profile",
@@ -3331,6 +3336,11 @@
       "errors": {
         "load": "Couldn't load your invites. Try again."
       }
+    }
+  },
+  "talentSaved": {
+    "errors": {
+      "limit": "You've saved as many talent as you can. Remove some to save more."
     }
   }
 }

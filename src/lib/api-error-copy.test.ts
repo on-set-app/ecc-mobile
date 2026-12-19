@@ -11,10 +11,18 @@ jest.mock('./api', () => ({
   ApiError: class ApiError extends Error {
     status: number;
     code: string | undefined;
-    constructor(status: number, code: string | undefined, message: string) {
+    params?: Record<string, unknown>;
+    constructor(
+      status: number,
+      code: string | undefined,
+      message: string,
+      _detail?: string,
+      params?: Record<string, unknown>,
+    ) {
       super(message);
       this.status = status;
       this.code = code;
+      this.params = params;
     }
   },
 }));
@@ -155,5 +163,27 @@ describe('apiErrorCopy', () => {
     expect(apiErrorAudienceFor('PRODUCER')).toBe(API_ERROR_AUDIENCES.PRODUCER);
     expect(apiErrorAudienceFor('TALENT')).toBeUndefined();
     expect(apiErrorAudienceFor(undefined)).toBeUndefined();
+  });
+});
+
+describe('talent profile phase codes', () => {
+  const tWithParams = (key: string, options?: Record<string, unknown>) =>
+    options ? `t:${key}:${JSON.stringify(options)}` : `t:${key}`;
+
+  it.each([
+    ['MEDIA_SLOT_FULL', 409, 'profile.gallery.errors.slotFull'],
+    ['MEDIA_INTRO_INVALID_KIND', 400, 'profile.gallery.errors.introInvalidKind'],
+    ['MEDIA_SHOT_TYPE_INVALID_KIND', 400, 'profile.gallery.errors.shotTypeInvalidKind'],
+    ['SAVED_TALENT_LIMIT', 409, 'talentSaved.errors.limit'],
+  ])('%s has its own line', (code, status, key) => {
+    expect(API_ERROR_CODE_COPY[code]).toBe(key);
+    expect(apiErrorCopy(new ApiError(status, code, 'English'), t, { lang: 'en', fallbackKey: 'x' })).toBe(`t:${key}`);
+  });
+
+  it('a full slot says its max from the params', () => {
+    const err = new ApiError(409, 'MEDIA_SLOT_FULL', 'Slot full', undefined, { shotType: 'DIGITALS', max: 4 });
+    expect(apiErrorCopy(err, tWithParams, { lang: 'ar', fallbackKey: 'x' })).toBe(
+      't:profile.gallery.errors.slotFull:{"shotType":"DIGITALS","max":4}',
+    );
   });
 });

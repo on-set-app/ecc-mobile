@@ -668,7 +668,7 @@ export const SavedTalentQuery = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(SAVED_TALENT_PAGE_MAX).default(SAVED_TALENT_PAGE_DEFAULT),
 });
-export type SavedTalentParams = z.input<typeof SavedTalentQuery>;
+export type SavedTalentParams = Partial<z.infer<typeof SavedTalentQuery>>;
 
 /** A search row plus when the producer saved it. */
 export const SavedTalentRow = TalentSearchRow.extend({

@@ -56,6 +56,12 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   PROJECT_TYPE_INVALID: 'projects.typePicker.errors.invalid',
   PROJECT_TYPE_DUPLICATE: 'projects.typePicker.errors.duplicate',
   PROJECT_TYPE_STALE_ORDER: 'projects.typePicker.errors.staleOrder',
+  // Talent profile phase (contract B1/B5). MEDIA_SLOT_FULL carries params
+  // {shotType, max}; its line says the max.
+  MEDIA_SLOT_FULL: 'profile.gallery.errors.slotFull',
+  MEDIA_INTRO_INVALID_KIND: 'profile.gallery.errors.introInvalidKind',
+  MEDIA_SHOT_TYPE_INVALID_KIND: 'profile.gallery.errors.shotTypeInvalidKind',
+  SAVED_TALENT_LIMIT: 'talentSaved.errors.limit',
 };
 
 /**
@@ -118,9 +124,15 @@ export interface ApiErrorCopyOptions {
   audience?: ApiErrorAudience;
 }
 
+/**
+ * The translate function. A known code's line is given the error's `params`
+ * to interpolate ("up to {{max}}"); lines without placeholders ignore them.
+ */
+export type ApiErrorTranslate = (key: string, options?: Record<string, unknown>) => string;
+
 export function apiErrorCopy(
   err: unknown,
-  t: (key: string) => string,
+  t: ApiErrorTranslate,
   {
     lang = currentLocale() === 'en' ? 'en' : 'ar',
     fallbackKey,
@@ -130,7 +142,7 @@ export function apiErrorCopy(
 ): string {
   if (!(err instanceof ApiError)) return t(API_ERROR_COPY_KEYS.NETWORK);
   const codeKey = err.code ? codeCopyKey(err.code, audience) : undefined;
-  if (codeKey) return t(codeKey);
+  if (codeKey) return err.params ? t(codeKey, err.params) : t(codeKey);
   if (err.status === NOT_FOUND_STATUS) return t(notFoundKey ?? API_ERROR_COPY_KEYS.NOT_FOUND);
   if (err.status >= SERVER_ERROR_MIN_STATUS) return t(API_ERROR_COPY_KEYS.SERVER);
   if (err.code === VALIDATION_FAILED_CODE) return t(fallbackKey);

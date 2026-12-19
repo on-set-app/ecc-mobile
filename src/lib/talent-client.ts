@@ -3,6 +3,7 @@ import type {
   CreateTalentProfileInput,
   ExternalCreditInput,
   ExternalCreditView,
+  SaveTalentAnswer,
   TalentPublicView,
   TalentSearchQuery,
   TalentSearchResult,
@@ -32,6 +33,11 @@ export function getOwnTalentProfile(): Promise<TalentPublicView> {
   return apiRequest<TalentPublicView>('/talents/me', { method: 'GET' }).then(noted);
 }
 
+/**
+ * PATCH /talents/me: absent keys stay as they are, null erases. Since the
+ * talent profile phase the input also carries playing age, training, recent
+ * brands, not-open-to, chest/waist/hips and the work status (B1).
+ */
 export function updateTalentProfile(input: UpdateTalentProfileInput): Promise<TalentPublicView> {
   return apiRequest<TalentPublicView>('/talents/me', { method: 'PATCH', body: input }).then(noted);
 }
@@ -132,4 +138,18 @@ export function updateTalentPrivacy(input: UpdateTalentPrivacyInput): Promise<Ta
 /** N-07: the talent's own blocks, newest first (server-capped). */
 export function listBlockedProducers(): Promise<BlockedProducerList> {
   return apiRequest<BlockedProducerList>('/talents/me/blocks', { method: 'GET' });
+}
+
+/**
+ * Talent profile phase (B5): a producer saves a talent. Idempotent; PRODUCER
+ * only. A talent the producer can't open answers like the profile read
+ * (404 / TALENT_PROFILE_UNAVAILABLE); past 500 saved → 409 SAVED_TALENT_LIMIT.
+ */
+export function saveTalent(id: string): Promise<SaveTalentAnswer> {
+  return apiRequest<SaveTalentAnswer>(`/talents/${encodeURIComponent(id)}/save`, { method: 'POST' });
+}
+
+/** Undo a save. Idempotent. */
+export function unsaveTalent(id: string): Promise<SaveTalentAnswer> {
+  return apiRequest<SaveTalentAnswer>(`/talents/${encodeURIComponent(id)}/save`, { method: 'DELETE' });
 }

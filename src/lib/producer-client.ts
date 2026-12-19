@@ -7,6 +7,11 @@ import type {
   ProducerPlanView,
   UpdateProducerProfileInput,
 } from '../shared/dto/producer';
+import {
+  SAVED_TALENT_PAGE_DEFAULT,
+  type SavedTalentPage,
+  type SavedTalentParams,
+} from '../shared/dto/talent';
 import { apiRequest } from './api';
 
 export function createProducerProfile(
@@ -47,4 +52,16 @@ export function createProducerLogoUrl(
     method: 'POST',
     body: input,
   });
+}
+
+/**
+ * Talent profile phase (B5): the producer's saved talent, newest save first
+ * (limit 1–50, default 20). Talent who blocked the producer, hidden or
+ * deleted profiles and ones the producer can no longer open are left out.
+ */
+export function listSavedTalent(query: SavedTalentParams = {}): Promise<SavedTalentPage> {
+  const search = new URLSearchParams();
+  if (query.cursor) search.set('cursor', query.cursor);
+  search.set('limit', String(query.limit ?? SAVED_TALENT_PAGE_DEFAULT));
+  return apiRequest<SavedTalentPage>(`/producers/me/saved-talent?${search.toString()}`, { method: 'GET' });
 }
