@@ -7,8 +7,8 @@ Every screen in the app, one doc per screen. Generated from code on 2026-07-25 (
 ```mermaid
 flowchart TD
     Start([App launch]) --> Onb[entry-onboarding]
-    Onb --> Phone[auth-phone] --> Verify[auth-verify]
-    Verify --> RoleSplash[entry-role-splash] --> RoleSel[entry-role-select]
+    Onb --> Auth[auth-join-signin]
+    Auth --> RoleSel[entry-role-select]
     RoleSel -->|TALENT| TW[wizard-talent-onboarding] --> Tabs
     RoleSel -->|PRODUCER| PW[wizard-producer-onboarding] --> Tabs
 
@@ -52,8 +52,7 @@ flowchart TD
 | Doc | Route | Audience |
 |---|---|---|
 | [entry-onboarding](entry-onboarding.md) | `/onboarding` | signed-out |
-| [auth-phone](auth-phone.md) | `/auth/phone` | signed-out |
-| [auth-verify](auth-verify.md) | `/auth/verify` | signed-out |
+| [auth-join-signin](auth-join-signin.md) | `/welcome`, `/auth/*` | signed-out (name step: new account) |
 | [entry-role-splash](entry-role-splash.md) | `/role-splash` | new user |
 | [entry-role-select](entry-role-select.md) | `/role` | new user |
 | [wizard-talent-onboarding](wizard-talent-onboarding.md) | `/talent-onboarding` | new talent |

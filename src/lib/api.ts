@@ -69,7 +69,7 @@ type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   accessToken?: string;
-  /** Set true for endpoints that must not send auth (otp/request, otp/verify, refresh). */
+  /** Set true for endpoints that must not send auth (sign-up, sign-in, password reset, refresh). */
   anonymous?: boolean;
   /** Extra request headers (e.g. the referral reads' X-Device-Id). */
   headers?: Record<string, string>;

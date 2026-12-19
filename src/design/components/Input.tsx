@@ -1,4 +1,4 @@
-import { forwardRef, useState } from 'react';
+import { forwardRef, useState, type ReactNode } from 'react';
 import {
   Platform,
   Text as RNText,
@@ -35,10 +35,27 @@ interface Props extends TextInputProps {
    */
   prefixVariant?: 'label' | 'inline-content';
   disabled?: boolean;
+  /**
+   * A control at the end of the box, inside the outline (the password
+   * field's Show / Hide). It brings its own 44 pt hit area.
+   */
+  trailing?: ReactNode;
 }
 
 export const Input = forwardRef<TextInputInstance, Props>(function Input(
-  { label, helper, error, prefix, prefixVariant = 'label', disabled, style, onFocus, onBlur, ...rest },
+  {
+    label,
+    helper,
+    error,
+    prefix,
+    prefixVariant = 'label',
+    disabled,
+    trailing,
+    style,
+    onFocus,
+    onBlur,
+    ...rest
+  },
   ref,
 ) {
   const { i18n } = useTranslation();
@@ -145,6 +162,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
             style,
           ]}
         />
+        {trailing}
       </View>
       <FieldFootnote error={error} helper={helper} />
     </View>

@@ -4,10 +4,10 @@
 **Who sees it:** Signed-in users whose account has `roleConfirmed === false`
 
 ## Purpose
-Commit the user's role (Talent or Producer) to the backend. Doubles as a confirm screen when a prelaunch role was picked on the splash but the auto-confirm during OTP verify failed.
+Commit the user's role (Talent or Producer) to the backend. Since the 2026-12-17 sign-up redesign every sign-up carries its role and answers `roleConfirmed: true`, so this screen is a safety net only (older accounts, a server that did not confirm the role).
 
 ## Entry points
-- Redirect from `app/index.tsx` when the session's `pair.user.roleConfirmed` is false (e.g. auto `setRole` in `/auth/verify` failed, or user signed in via "I already have an account" with no prelaunch role).
+- Redirect from `app/index.tsx` when the session's `pair.user.roleConfirmed` is false (an account that never confirmed a role).
 
 ## UI structure
 - Header: "How will you use the app?" + "You can change this later." — or, if pre-selected from splash: "Is this right?" + "We pre-filled your choice."

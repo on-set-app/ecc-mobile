@@ -179,77 +179,111 @@
   },
   "auth": {
     "signup": {
-      "title": "Create your account",
+      "title": "What's your name?",
       "subTalent": "Two minutes now, and producers can find you today.",
       "subProducer": "We check every production licence before your first post goes live.",
       "fullName": "Full name",
       "stageName": "Stage name (optional)",
       "stagePh": "The name you work under",
-      "stageHelp": "If different from your legal name",
-      "consentAgree": "I agree to the ",
-      "consentTerms": "Terms of Service",
-      "consentAnd": " and the ",
-      "consentPrivacy": "Privacy Policy",
-      "consentEnd": ".",
-      "ctaCreate": "Create account"
+      "stageHelp": "If different from your legal name"
     },
-    "entry": {
-      "title": "Casting in Egypt, all in one place",
-      "sub": "Create an account or sign in. Both start with your email.",
-      "signUp": "Sign up",
-      "signIn": "Sign in"
+    "welcome": {
+      "tagline": "Casting in Egypt, in one app.",
+      "joinTalent": "Join as talent",
+      "joinProducer": "Join as producer",
+      "signInLink": "Already have an account? Sign in",
+      "noAccount": "We couldn't find an ON-SET account for that sign-in. If you used email before, sign in with your email, or tap Forgot password? on Sign in. New here? Join as talent or producer."
     },
-    "email": {
-      "signUp": {
-        "title": "Sign up with your email",
-        "sub": "New to ON-SET? Start with your email.",
-        "switch": "Already have an account? Sign in"
-      },
-      "signIn": {
-        "title": "Sign in with your email",
-        "sub": "Welcome back. Enter the email on your account.",
-        "switch": "New here? Sign up"
-      },
-      "helper": "We'll email you a 6-digit code. No password."
+    "join": {
+      "titleTalent": "Join as talent",
+      "titleProducer": "Join as producer"
     },
-    "accountType": {
-      "title": "Choose your account type",
-      "noAccountNote": "No account with this email yet. Let's create one.",
+    "social": {
+      "appleBusy": "Continuing with Apple…",
+      "google": "Continue with Google",
+      "email": "Continue with email",
+      "failed": "We couldn't finish that sign-in. Try again, or use your email.",
+      "notConfigured": "This sign-in isn't available yet. Use your email for now."
+    },
+    "legal": {
+      "lead": "By continuing, you agree to the",
+      "terms": "Terms",
+      "and": "and",
+      "privacy": "Privacy Policy",
+      "end": "."
+    },
+    "emailSignup": {
+      "title": "Sign up with email",
+      "signInInstead": "Sign in with this email"
+    },
+    "form": {
+      "password": "Password",
+      "passwordHint": "At least 8 characters",
+      "show": "Show",
+      "hide": "Hide",
+      "showA11y": "Show password",
+      "hideA11y": "Hide password",
+      "createAccount": "Create account",
+      "editReferral": "Edit code",
       "errors": {
-        "role": "Choose an account type.",
-        "consent": "Accept the Terms of Service and Privacy Policy to continue."
+        "emailRequired": "Enter your email.",
+        "emailInvalid": "Enter a valid email, like name@example.com.",
+        "passwordRequired": "Enter your password.",
+        "passwordShort": "Use at least 8 characters.",
+        "emailInUse": "This email already has an account. Sign in instead.",
+        "weakPassword": "Choose a password of at least 8 characters.",
+        "passwordLong": "Use 128 characters or fewer."
       }
     },
-    "verify": {
-      "title": "Enter the code",
-      "title6": "Enter the 6-digit code",
-      "subtitle": "We sent a 6-digit code to",
-      "sub6": "We sent it to {{email}}. It expires in 5 minutes.",
-      "resendIn": "Resend the code in {{time}}",
-      "resend": "Resend code",
-      "change": "Change email",
-      "continue": "Confirm",
-      "incomplete": "Enter all {{length}} digits of the code.",
-      "invalid": "Incorrect code. Try again.",
-      "expired": "Code expired. Request a new one.",
-      "locked": "This account was deleted and is locked. Contact support to restore it.",
-      "adminOnly": "Admin accounts sign in through the back office, not the app.",
-      "paste": "Paste code",
-      "checkSpam": "Can't find the email? Check your spam or junk folder.",
-      "newCodeSent": "That code expired, so we sent you a new one. Enter it to finish."
+    "signIn": {
+      "title": "Sign in",
+      "or": "or",
+      "forgot": "Forgot password?",
+      "cta": "Sign in",
+      "errors": {
+        "invalidCredentials": "That email and password don't match. Check them and try again. If you joined with Apple or Google, continue with it, or tap Forgot password? to set a password."
+      }
     },
-    "accountExists": {
-      "title": "This email already has an account",
-      "talent": "It's a talent account.",
-      "producer": "It's a producer account.",
-      "signIn": "Sign in",
-      "useAnotherEmail": "Use another email"
+    "forgot": {
+      "askEmail": "Enter your email above, then tap Forgot password? again.",
+      "sent": "If an account exists for {{email}}, we've sent a reset link. Check your inbox."
+    },
+    "notices": {
+      "passwordReset": "Your new password is saved. Sign in with it.",
+      "resetLinkInvalid": "That link has expired or was already used. Enter your email and tap Forgot password? to get a new one.",
+      "resetLinkIncomplete": "That link was incomplete. Enter your email and tap Forgot password? to get a new one.",
+      "socialEmailUnverified": "We couldn't confirm the email on that Apple or Google account. Use your email and a password instead."
+    },
+    "resetSignedIn": {
+      "title": "Set a new password?",
+      "bodyEmail": "You're signed in as {{email}}. Sign out to set a new password?",
+      "body": "You're signed in. Sign out to set a new password?",
+      "signOut": "Sign out",
+      "signOutFailed": "We couldn't sign you out. Try again."
+    },
+    "reset": {
+      "title": "Set a new password",
+      "password": "New password",
+      "save": "Save",
+      "sendNewLink": "Send a new link",
+      "errors": {
+        "expired": "This link has expired. Reset links work for 60 minutes.",
+        "invalid": "This link isn't valid, or it was already used.",
+        "missing": "This link is incomplete. Ask for a new one from Sign in."
+      },
+      "savedKeptSession": "Your new password is saved. You're still signed in to the account you were using."
+    },
+    "name": {
+      "saveFailed": "We couldn't save your name. Try again.",
+      "refused": "We can't use this name. Use letters, 2 to 120 characters."
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
+      "busy": "We're busy right now. Try again in a moment.",
       "tooMany": "Too many requests. Wait a bit.",
       "network": "Check your internet connection.",
-      "cooldown": "We just sent a code. Wait a moment before asking for another."
+      "locked": "This account was deleted and is locked. Contact support to restore it.",
+      "adminOnly": "Admin accounts sign in through the back office, not the app."
     },
     "phoneLabel": "Mobile number",
     "emailLabel": "Email",
@@ -3150,7 +3184,9 @@
     "foundingTalent": "Founding Talent",
     "field": {
       "label": "Referral code",
+      "labelOptional": "Referral code (optional)",
       "helper": "Talent accounts are by invite. Ask a talent on ON-SET for their code, or open the invite link you got.",
+      "helperOptional": "Got a code from a talent on ON-SET? Enter it here, or open the invite link you got.",
       "paste": "Paste code",
       "pasteA11y": "Paste the referral code",
       "checking": "Checking the code…",

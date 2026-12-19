@@ -30,3 +30,25 @@ export function parseStoredPair(raw: string | null): TokenPair | null {
     typeof user.role === 'string';
   return ok ? (value as TokenPair) : null;
 }
+
+/** A name the app can show: a string with something in it. */
+function hasName(fullName: string | null | undefined): fullName is string {
+  return typeof fullName === 'string' && fullName.trim() !== '';
+}
+
+/**
+ * The pair to store when the server hands the app a new one (sign-in, token
+ * refresh, POST /auth/role) while `previous` is stored.
+ *
+ * A name the name step saved only on this device (a server without PATCH
+ * /me answered 404/405/501) must survive the server's next `fullName: null`,
+ * or the root gate would send the user back to the name step after every
+ * refresh. So for the same account, a missing or blank name from the server
+ * keeps the stored one; a name from the server always wins; another account
+ * is taken as it comes.
+ */
+export function mergeIncomingPair(previous: TokenPair | null, incoming: TokenPair): TokenPair {
+  if (!previous || previous.user.id !== incoming.user.id) return incoming;
+  if (hasName(incoming.user.fullName) || !hasName(previous.user.fullName)) return incoming;
+  return { ...incoming, user: { ...incoming.user, fullName: previous.user.fullName } };
+}

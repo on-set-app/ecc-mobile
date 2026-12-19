@@ -1,0 +1,244 @@
+import ar from '../i18n/locales/ar.json';
+import en from '../i18n/locales/en.json';
+import type { TokenPair } from '../shared/dto/auth';
+import { Roles } from '../shared/enums';
+
+import { AUTH_NOTICES, AUTH_ROUTES, JOIN_ROLES, LEGACY_AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from './auth-routes';
+import {
+  AUTH_NOTICE_COPY,
+  POST_AUTH_DESTINATIONS,
+  accountHasNoName,
+  nameStepVariant,
+  pairForStorage,
+  postAuthCleanup,
+  PROVIDER_NOT_CONFIGURED_KEY,
+  authNoticeFromParam,
+  joinRoleParam,
+  legacyAuthRedirect,
+  nameSaveOutcome,
+  postAuthDestination,
+  signupRoleFromParam,
+  socialAuthOutcome,
+} from './post-auth';
+
+const err = (status: number, code?: string, params?: Record<string, unknown>) => ({ status, code, params });
+
+function lookUp(locale: unknown, key: string): unknown {
+  return key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) =>
+        typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[part] : undefined,
+      locale,
+    );
+}
+
+function pair(isNewAccount: boolean | undefined, fullName?: string | null) {
+  return { isNewAccount, user: fullName === undefined ? {} : { fullName } };
+}
+
+const { Name, App } = POST_AUTH_DESTINATIONS;
+
+describe('where a sign-up or sign-in goes', () => {
+  it.each([
+    // [isNewAccount, fullName, passwordSignUp, destination]
+    [true, undefined, false, Name],
+    [true, 'Mona Zaki', false, Name],
+    [false, 'Mona Zaki', false, App],
+    // Quit before the name step: back with isNewAccount false and no name.
+    [false, null, false, Name],
+    [false, '  ', false, Name],
+    // isNewAccount absent (older server): the name check decides.
+    [undefined, null, false, Name],
+    [undefined, 'Mona Zaki', false, App],
+    [undefined, 'Mona Zaki', true, App],
+    // Neither sent: only a password sign-up is known to be new.
+    [undefined, undefined, true, Name],
+    [undefined, undefined, false, App],
+    // An Apple / Google sign-up for an existing account signs in.
+    [false, undefined, false, App],
+  ] as const)('isNewAccount %j, name %j, password sign-up %j → %s', (isNewAccount, fullName, passwordSignUp, expected) => {
+    expect(postAuthDestination({ pair: pair(isNewAccount, fullName), passwordSignUp })).toBe(expected);
+  });
+});
+
+const fullPair = (user: Partial<TokenPair['user']>) =>
+  ({
+    accessToken: 'a',
+    refreshToken: 'r',
+    expiresIn: 900,
+    user: { id: 'u', role: Roles.TALENT, roleConfirmed: true, locale: 'ar', ...user },
+  }) as TokenPair;
+
+describe('a session with no name (the root gate reopens the name step)', () => {
+  it('is a null or blank name, never an absent one', () => {
+    expect(accountHasNoName({ fullName: null })).toBe(true);
+    expect(accountHasNoName({ fullName: '  ' })).toBe(true);
+    expect(accountHasNoName({ fullName: 'Mona Zaki' })).toBe(false);
+    // A session stored by an earlier build has no such field.
+    expect(accountHasNoName({})).toBe(false);
+  });
+
+  it('records an unsent name as null when the name step follows, so a restart reopens it', () => {
+    const stored = pairForStorage(fullPair({}), Name);
+    expect(stored.user.fullName).toBeNull();
+    expect(accountHasNoName(stored.user)).toBe(true);
+  });
+
+  it('stores the pair as sent otherwise', () => {
+    const named = fullPair({ fullName: 'Mona Zaki' });
+    expect(pairForStorage(named, Name)).toBe(named);
+    const bare = fullPair({});
+    expect(pairForStorage(bare, App)).toBe(bare);
+  });
+});
+
+describe('what a fresh session clears', () => {
+  it('clears the invite and the draft once a talent role is confirmed', () => {
+    expect(postAuthCleanup({ role: Roles.TALENT, roleConfirmed: true })).toEqual({
+      clearPendingInvite: true,
+      clearFunnel: true,
+    });
+  });
+
+  it('keeps both while the role is not confirmed: /role still sends the code', () => {
+    expect(postAuthCleanup({ role: Roles.TALENT, roleConfirmed: false })).toEqual({
+      clearPendingInvite: false,
+      clearFunnel: false,
+    });
+  });
+
+  it('leaves the invite alone for a producer', () => {
+    expect(postAuthCleanup({ role: Roles.PRODUCER, roleConfirmed: true })).toEqual({
+      clearPendingInvite: false,
+      clearFunnel: true,
+    });
+  });
+});
+
+describe('which name step to draw', () => {
+  it('follows a confirmed role', () => {
+    expect(nameStepVariant({ role: Roles.TALENT, roleConfirmed: true })).toBe('talent');
+    expect(nameStepVariant({ role: Roles.PRODUCER, roleConfirmed: true })).toBe('producer');
+  });
+
+  it('is neutral while the role is not confirmed', () => {
+    expect(nameStepVariant({ role: Roles.TALENT, roleConfirmed: false })).toBe('neutral');
+    expect(nameStepVariant({ role: Roles.PRODUCER, roleConfirmed: false })).toBe('neutral');
+  });
+});
+
+describe('the role param', () => {
+  it('reads talent and producer, and nothing else', () => {
+    expect(signupRoleFromParam(JOIN_ROLES.Talent)).toBe(Roles.TALENT);
+    expect(signupRoleFromParam(JOIN_ROLES.Producer)).toBe(Roles.PRODUCER);
+    for (const value of [undefined, '', 'TALENT', 'admin', ['talent']]) {
+      expect(signupRoleFromParam(value)).toBeNull();
+    }
+  });
+
+  it('round-trips', () => {
+    expect(signupRoleFromParam(joinRoleParam(Roles.TALENT))).toBe(Roles.TALENT);
+    expect(signupRoleFromParam(joinRoleParam(Roles.PRODUCER))).toBe(Roles.PRODUCER);
+  });
+});
+
+describe('notices', () => {
+  it('only reads the ones the screen shows', () => {
+    expect(authNoticeFromParam('noAccount', [AUTH_NOTICES.NoAccount])).toBe(AUTH_NOTICES.NoAccount);
+    expect(authNoticeFromParam('passwordReset', [AUTH_NOTICES.NoAccount])).toBeNull();
+    expect(authNoticeFromParam(undefined, [AUTH_NOTICES.NoAccount])).toBeNull();
+  });
+
+  it.each(Object.values(AUTH_NOTICES))('%s has copy in both languages', (notice) => {
+    const { key } = AUTH_NOTICE_COPY[notice];
+    expect(typeof lookUp(en, key)).toBe('string');
+    expect(typeof lookUp(ar, key)).toBe('string');
+  });
+});
+
+describe('Apple / Google refusals', () => {
+  it('sends a sign-in with no account to Welcome', () => {
+    expect(socialAuthOutcome(err(404, 'ACCOUNT_NOT_FOUND'))).toEqual({ kind: 'noAccount' });
+  });
+
+  it('sends an email the provider has not verified to Sign in, with its notice', () => {
+    expect(socialAuthOutcome(err(409, 'SOCIAL_EMAIL_UNVERIFIED'))).toEqual({ kind: 'emailUnverified' });
+    const { key, tone } = AUTH_NOTICE_COPY[AUTH_NOTICES.SocialEmailUnverified];
+    expect(tone).toBe('notice');
+    expect(typeof lookUp(en, key)).toBe('string');
+    expect(typeof lookUp(ar, key)).toBe('string');
+  });
+
+  it('reads the notice param on Sign in', () => {
+    expect(
+      authNoticeFromParam(AUTH_NOTICES.SocialEmailUnverified, [AUTH_NOTICES.SocialEmailUnverified]),
+    ).toBe(AUTH_NOTICES.SocialEmailUnverified);
+  });
+
+  it('hands a refused referral code to the field', () => {
+    expect(socialAuthOutcome(err(400, 'REFERRAL_CODE_INVALID', { reason: 'EXPIRED' }))).toEqual({
+      kind: 'referral',
+      failure: { kind: 'invalid', reason: 'EXPIRED', pausedMessage: null },
+    });
+  });
+
+  it('says a provider the server has not set up yet plainly, pointing to email', () => {
+    expect(socialAuthOutcome(err(503, 'AUTH_PROVIDER_NOT_CONFIGURED'))).toEqual({
+      kind: 'message',
+      key: PROVIDER_NOT_CONFIGURED_KEY,
+    });
+    expect(typeof lookUp(en, PROVIDER_NOT_CONFIGURED_KEY)).toBe('string');
+    expect(typeof lookUp(ar, PROVIDER_NOT_CONFIGURED_KEY)).toBe('string');
+  });
+
+  it('says anything else as a message', () => {
+    expect(socialAuthOutcome(err(500))).toEqual({ kind: 'message', key: 'auth.errors.generic' });
+    expect(socialAuthOutcome(new TypeError('Network request failed'))).toEqual({
+      kind: 'message',
+      key: 'auth.errors.network',
+    });
+  });
+});
+
+describe('the name step save (PATCH /me)', () => {
+  it('lets the user on when an older server has no such endpoint', () => {
+    for (const status of [404, 405, 501]) expect(nameSaveOutcome(err(status))).toBe('continue');
+  });
+
+  it('retries anything else', () => {
+    expect(nameSaveOutcome(err(0))).toBe('retry');
+    expect(nameSaveOutcome(err(500))).toBe('retry');
+  });
+
+  it('says a refused name under the field', () => {
+    expect(nameSaveOutcome(err(400, 'VALIDATION_FAILED'))).toBe('invalid');
+  });
+});
+
+describe('retired routes', () => {
+  it('sends a sign-in to Sign in, keeping the address', () => {
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Login })).toEqual({ pathname: AUTH_ROUTES.SignIn });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Login, email: ' a@b.co ' })).toEqual({
+      pathname: AUTH_ROUTES.SignIn,
+      params: { email: 'a@b.co' },
+    });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Email, intent: 'signin' })).toEqual({
+      pathname: AUTH_ROUTES.SignIn,
+    });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Verify, intent: 'signin', email: 'a@b.co' })).toEqual({
+      pathname: AUTH_ROUTES.SignIn,
+      params: { email: 'a@b.co' },
+    });
+  });
+
+  it('sends everything else to Welcome', () => {
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Email })).toEqual({ pathname: SIGNED_OUT_ENTRY_ROUTE });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Verify, intent: 'signup' })).toEqual({
+      pathname: SIGNED_OUT_ENTRY_ROUTE,
+    });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.AccountType, intent: 'signin' })).toEqual({
+      pathname: SIGNED_OUT_ENTRY_ROUTE,
+    });
+  });
+});
