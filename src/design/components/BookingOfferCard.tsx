@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { bookingActionsAllowed, bookingBlockNoteKey } from '@/src/lib/booking-closed';
 import { hasShootEnded } from '@/src/lib/discover-chips';
 import {
   bookingDates,
@@ -29,6 +30,10 @@ import { Text } from './Text';
 // where the screen already states the status, `showDecline` drops Decline
 // where the screen already offers it. Every mutation is a callback prop so
 // the card stays presentational.
+//
+// A closed booking (a block stands between the two sides) never shows an
+// action, whatever `actionable` says. On a booking the talent's own block
+// cancelled, the talent reads why; the producer never does.
 // =============================================================================
 
 export interface BookingOfferCardProps {
@@ -46,6 +51,8 @@ export interface BookingOfferCardProps {
   showStatus?: boolean;
   /** Render Decline next to Accept. Off where the screen already offers it. */
   showDecline?: boolean;
+  /** Render "Cancelled because you blocked …". Off where the screen's headline says it. */
+  showBlockNote?: boolean;
 }
 
 export function BookingOfferCard({
@@ -60,22 +67,24 @@ export function BookingOfferCard({
   onComplete,
   showStatus = true,
   showDecline = true,
+  showBlockNote = true,
 }: BookingOfferCardProps): React.JSX.Element {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const dark = theme.scheme === 'dark';
 
-  const showTalentActions = actionable && viewerRole === 'TALENT' && booking.status === 'ISSUED';
+  const canAct = actionable && bookingActionsAllowed(booking);
+  const showTalentActions = canAct && viewerRole === 'TALENT' && booking.status === 'ISSUED';
   // "Mark complete" only once the shoot is over — the server refuses an
   // early completion anyway (same check as the booking screen).
   const showProducerComplete =
-    actionable &&
+    canAct &&
     viewerRole === 'PRODUCER' &&
     booking.status === 'ACCEPTED' &&
     hasShootEnded(booking.role?.shootEnd ?? booking.role?.shootStart);
   const showProducerCancel =
-    actionable &&
+    canAct &&
     viewerRole === 'PRODUCER' &&
     (booking.status === 'ISSUED' || booking.status === 'ACCEPTED');
   const busy = busyAction != null;
@@ -85,6 +94,7 @@ export function BookingOfferCard({
     booking.status === 'ACCEPTED' || booking.status === 'COMPLETED'
       ? 'offerCard.bookingWord'
       : 'offerCard.title';
+  const blockNoteKey = showBlockNote ? bookingBlockNoteKey(booking, viewerRole) : null;
   const pillVisible = showStatus && !(viewerRole === 'TALENT' && booking.status === 'ISSUED');
 
   const dates = bookingDates(booking, lang, t);
@@ -180,6 +190,11 @@ export function BookingOfferCard({
         {booking.declineReason ? (
           <Text variant="footnote" tone="secondary">
             {t('offerCard.declineReason', { reason: booking.declineReason })}
+          </Text>
+        ) : null}
+        {blockNoteKey ? (
+          <Text variant="footnote" tone="secondary">
+            {t(blockNoteKey)}
           </Text>
         ) : null}
         {booking.cancellationReason ? (

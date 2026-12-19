@@ -102,6 +102,18 @@ export function blockProducer(input: BlockProducerInput): Promise<unknown> {
   return apiRequest<unknown>('/talents/me/block', { method: 'POST', body: input });
 }
 
+/**
+ * Simplification step 2: what blocking this producer would cancel (the
+ * talent's accepted bookings with them whose shoot has not ended). The
+ * payload is returned unread; read it with `readBlockPreview`
+ * (src/lib/block-preview.ts), which tolerates an older or odd answer.
+ */
+export function getBlockPreview(producerId: string): Promise<unknown> {
+  return apiRequest<unknown>(`/talents/me/block-preview?producerId=${encodeURIComponent(producerId)}`, {
+    method: 'GET',
+  });
+}
+
 /** Undo a block. Idempotent — unblocking someone not blocked is a no-op. */
 export function unblockProducer(producerId: string): Promise<void> {
   return apiRequest<void>(`/talents/me/block/${encodeURIComponent(producerId)}`, {

@@ -77,11 +77,37 @@ export function noticeRoute(actionRoute: unknown, type?: unknown): string | null
 /** Push tap: `data` is the notification's untyped data payload. */
 export function pushTapRoute(data: unknown): string | null {
   if (typeof data !== 'object' || data === null) return null;
-  const payload = data as { actionRoute?: unknown; type?: unknown };
-  return noticeRoute(payload.actionRoute, payload.type);
+  const payload = data as { actionRoute?: unknown; type?: unknown; applicationId?: unknown };
+  return noticeRoute(payload.actionRoute, payload.type) ?? applicationFallbackRoute(payload.type, payload.applicationId);
 }
 
-/** Bell row: a NotificationView (only its `actionRoute` and `type` are read). */
-export function bellRowRoute(notification: { actionRoute: string | null; type?: string }): string | null {
-  return noticeRoute(notification.actionRoute, notification.type);
+/**
+ * Bell row: a NotificationView (its `actionRoute` and `type`, and for an
+ * application-subject notice its `subjectId`, are read).
+ */
+export function bellRowRoute(notification: {
+  actionRoute: string | null;
+  type?: string;
+  subjectType?: string;
+  subjectId?: string;
+}): string | null {
+  const applicationId = notification.subjectType === 'application' ? notification.subjectId : undefined;
+  return (
+    noticeRoute(notification.actionRoute, notification.type) ??
+    applicationFallbackRoute(notification.type, applicationId)
+  );
+}
+
+/**
+ * Notices that open an application when the server named no route.
+ * PRODUCER_BOOKING_CANCELLED (simplification step 2) is sent with
+ * `actionRoute: /applications/<id>`; a notice without one still opens the
+ * application from the push's `applicationId` or the bell row's subject.
+ */
+const APPLICATION_FALLBACK_TYPES: ReadonlySet<string> = new Set([NotificationTypes.ProducerBookingCancelled]);
+
+function applicationFallbackRoute(type: unknown, applicationId: unknown): string | null {
+  if (typeof type !== 'string' || !APPLICATION_FALLBACK_TYPES.has(type)) return null;
+  if (typeof applicationId !== 'string' || applicationId.length === 0) return null;
+  return `/applications/${encodeURIComponent(applicationId)}`;
 }

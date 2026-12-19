@@ -73,6 +73,38 @@ describe('apiErrorCopy', () => {
     );
   });
 
+  it('says a blocked booking is closed, in the same words to both sides', () => {
+    const err = new ApiError(403, 'BOOKING_CLOSED', 'Booking is closed');
+    for (const audience of [undefined, API_ERROR_AUDIENCES.PRODUCER]) {
+      expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x', audience })).toBe('t:bookings.errors.closed');
+    }
+  });
+
+  it('says a blocked application is closed, neutrally, for the producer', () => {
+    const err = new ApiError(403, 'APPLICATION_CLOSED', 'Application is closed');
+    expect(
+      apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x', audience: API_ERROR_AUDIENCES.PRODUCER }),
+    ).toBe('t:applications.errors.closed');
+  });
+
+  it('tells a producer posting into a block-closed thread that it is closed', () => {
+    const err = new ApiError(409, 'THREAD_CLOSED', 'Thread is closed');
+    expect(
+      apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x', audience: API_ERROR_AUDIENCES.PRODUCER }),
+    ).toBe('t:messaging.lock.closed');
+  });
+
+  it('says the same on the applicant screen when a block refuses a new offer', () => {
+    const err = new ApiError(403, 'BOOKING_CLOSED', 'Booking is closed');
+    expect(
+      apiErrorCopy(err, t, {
+        lang: 'ar',
+        fallbackKey: 'bookings.errors.issueFailed',
+        audience: API_ERROR_AUDIENCES.PRODUCER,
+      }),
+    ).toBe('t:bookings.errors.closed');
+  });
+
   it('never shows the validation pipe text, e.g. for a malformed id', () => {
     const err = new ApiError(400, 'VALIDATION_FAILED', 'Request validation failed');
     expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x' })).toBe('t:x');

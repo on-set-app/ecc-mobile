@@ -21,8 +21,6 @@ Accounts:
 | entry-onboarding.png | signed out | /onboarding |
 | entry-role-splash.png | signed out | /role-splash |
 | entry-role-select.png | signed out | /role |
-| auth-phone.png | signed out | /auth/phone |
-| auth-verify.png | signed out | /auth/verify?phone=+201000000021 |
 | tabs-explore.png | talent | /explore |
 | tabs-applications.png | talent | /applications |
 | tabs-messages.png | talent | /messages |

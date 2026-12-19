@@ -1,3 +1,5 @@
+import { PLATFORM_TIMEZONE } from '../shared/constants/schedule';
+
 import { AR_INTL_LOCALE } from './intl-locale';
 
 // =============================================================================
@@ -9,6 +11,7 @@ import { AR_INTL_LOCALE } from './intl-locale';
 //
 //   formatDay          "7 Dec"          "7 ديسمبر" (Western digits, see intl-locale)
 //   formatDayYear      "7 Dec 2026"     — only when the year isn't the current one
+//   formatWeekdayDay   "Sun 4 Jan"      "الأحد، 4 يناير" (a day someone acts on)
 //   formatDateRange    "7–15 Dec"  ·  "16 Dec – 20 Jan"  ·  "16 Dec 2026 – 20 Jan 2027"
 //   formatWeekdayShort "Mon"            "الاثنين"
 //   formatTime         "3:36 PM"        "3:36 م"   (12-hour in both languages, as
@@ -57,6 +60,20 @@ function side(text: string): string {
 /** "7 Dec". */
 export function formatDay(value: string | Date, lang: DateLang): string {
   return toDate(value).toLocaleDateString(locale(lang), { day: 'numeric', month: 'short' });
+}
+
+/**
+ * "Sun 4 Jan" / "الأحد، 4 يناير": a single day the user acts on (a shoot, a
+ * deadline), as the day falls in platform time (Cairo), the same clock
+ * that decides "today" and "tomorrow" next to it.
+ */
+export function formatWeekdayDay(value: string | Date, lang: DateLang): string {
+  return toDate(value).toLocaleDateString(locale(lang), {
+    timeZone: PLATFORM_TIMEZONE,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
 }
 
 /** "Mon" / "الاثنين" — the short weekday name. */

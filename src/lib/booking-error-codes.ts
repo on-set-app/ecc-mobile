@@ -22,6 +22,12 @@ export const BOOKING_ERROR_CODES = {
   AttestationNotAllowed: 'BOOKING_ATTESTATION_NOT_ALLOWED',
   /** 409 — this booking has already been attested. */
   AttestationExists: 'BOOKING_ATTESTATION_EXISTS',
+  /**
+   * 403 — a block stands between the two sides, so no booking action works
+   * (cancel, complete, accept, paid-on-time, rating). Same code on both
+   * sides; it never says who blocked whom.
+   */
+  Closed: 'BOOKING_CLOSED',
 } as const satisfies Record<string, string>;
 
 export type BookingErrorCode =
@@ -59,4 +65,14 @@ export function parseCompleteTooEarly(value: unknown): string | null {
   const shootEnd = err.params?.shootEnd;
   if (typeof shootEnd !== 'string' || shootEnd.length === 0) return null;
   return shootEnd;
+}
+
+/**
+ * Simplification step 2: the refusal of any booking action while a block
+ * stands. The screen shows "This booking is closed." (api-error-copy.ts)
+ * and re-reads the booking, which now comes back with `closed: true` and
+ * no actions.
+ */
+export function isBookingClosedError(value: unknown): boolean {
+  return asCodedError(value)?.code === BOOKING_ERROR_CODES.Closed;
 }

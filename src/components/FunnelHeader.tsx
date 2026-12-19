@@ -22,9 +22,8 @@ import {
 //              grammar: Cancel on step 1, Back after; never Back and X). The
 //              first signed-in step of sign-up has nothing behind it, so its
 //              one way out is "Sign out", as on /role.
-//   trailing — a plain text action ("Skip") or the language button (the
-//              email and account-type screens; the entry screen places
-//              `LanguageButton` itself, beside the wordmark).
+//   trailing — a plain text action ("Skip") or the language button (Welcome
+//              places `LanguageButton` itself, in its top corner).
 //   below    — the labelled step bar (`FunnelSteps`), when the screen is a
 //              step of a flow.
 //

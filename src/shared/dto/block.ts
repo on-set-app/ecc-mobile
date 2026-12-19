@@ -58,6 +58,37 @@ export const BlockProducerResult = z.object({
   closedThreads: z.number().int().min(0),
   /** Set when alsoReport filed (or matched) a report. */
   reportId: z.string().nullable(),
+  /**
+   * Simplification step 2: the accepted bookings the block cancelled (shoot
+   * not over yet). The backend sends a count; a list is read as its length.
+   * Optional: an older server does not send it. Lenient: a shape it cannot read becomes
+   * undefined rather than failing the whole answer (and its reportId).
+   * Read it with `readBlockResponse`.
+   */
+  cancelledBookings: z
+    .union([z.number().int().min(0), z.array(z.unknown())])
+    .optional()
+    .catch(undefined),
 });
 // eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type BlockProducerResult = z.infer<typeof BlockProducerResult>;
+
+/** One accepted booking a block would cancel (its shoot has not ended). */
+export const BlockPreviewBooking = z.object({
+  bookingId: z.string(),
+  // One missing title must not fail the whole preview.
+  projectTitle: z.string().catch(''),
+  roleTitle: z.string().catch(''),
+  shootStart: z.string().nullable().optional().default(null),
+  shootEnd: z.string().nullable().optional().default(null),
+});
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
+export type BlockPreviewBooking = z.infer<typeof BlockPreviewBooking>;
+
+/** GET /v1/talents/me/block-preview?producerId= — what blocking would cancel. */
+export const BlockPreview = z.object({
+  producerId: z.string(),
+  cancelsBookings: z.array(BlockPreviewBooking).optional().default([]),
+});
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
+export type BlockPreview = z.infer<typeof BlockPreview>;

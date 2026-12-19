@@ -16,7 +16,7 @@ import { REFERRAL_ERROR_CODES } from './referral-error-codes';
 // =============================================================================
 // The Referral code field on the talent's sign-up form — the pure half
 // (docs/referral/CONTRACT.md §2–§4). No React, no expo modules: the screens
-// (app/auth/signup.tsx, app/role.tsx) and useAuthCompletion carry it out.
+// (app/auth/join.tsx, app/role.tsx) carry it out.
 // -----------------------------------------------------------------------------
 //   * The field shows for a talent when the server switch is on, or once
 //     POST /auth/role answered REFERRAL_CODE_REQUIRED (an app that could not
@@ -80,8 +80,53 @@ export function referralFieldVisible(input: {
   config: SignupConfig;
   /** POST /auth/role answered REFERRAL_CODE_REQUIRED. */
   revealed: boolean;
+  /**
+   * The talent join screen (2026-12-17) always shows the field, optional
+   * unless the server switch requires it (referralFieldRequired).
+   */
+  alwaysForTalent?: boolean;
+}): boolean {
+  if (!input.isTalent) return false;
+  return input.alwaysForTalent === true || input.config.talentReferralRequired || input.revealed;
+}
+
+/** An empty field stops sign-up only while the server requires a code (or asked for one). */
+export function referralFieldRequired(input: {
+  isTalent: boolean;
+  config: SignupConfig;
+  revealed: boolean;
 }): boolean {
   return input.isTalent && (input.config.talentReferralRequired || input.revealed);
+}
+
+/**
+ * What the field starts with: the code typed earlier on this device (the
+ * sign-up draft), else the invite link's code kept by app/i/[code].tsx. Null
+ * leaves the field alone: once the user has typed, a late read never
+ * overwrites it, and an empty field is not filled with ''. A draft of ''
+ * means the talent cleared the field: the invite code does not come back.
+ */
+/** The sign-up draft's referralCode once the talent emptied the field. */
+export const CLEARED_REFERRAL_DRAFT = '';
+
+/** The draft's referralCode for a field value: '' when cleared by hand, undefined when never touched. */
+export function referralDraftValue(value: string, edited: boolean): string | undefined {
+  const trimmed = value.trim();
+  if (trimmed) return trimmed;
+  return edited ? CLEARED_REFERRAL_DRAFT : undefined;
+}
+
+export function referralPrefill(input: {
+  edited: boolean;
+  draftCode: string | null | undefined;
+  pendingInvite: string | null | undefined;
+}): string | null {
+  if (input.edited) return null;
+  if (input.draftCode === CLEARED_REFERRAL_DRAFT) return null;
+  const draft = input.draftCode?.trim();
+  if (draft) return draft;
+  const invite = input.pendingInvite?.trim();
+  return invite ? invite : null;
 }
 
 /** A code from typed or pasted text: an invite link's code, or the text itself. */
@@ -181,13 +226,19 @@ export function checkStateNote(state: ReferralCheckState, lang: AppLanguage): Fi
 
 /** What stops "Create account" before the account is made, if anything. */
 export function referralSubmitIssue(
-  input: { visible: boolean; state: ReferralCheckState },
+  input: {
+    visible: boolean;
+    /** Defaults to `visible`: a shown field used to be a required one. */
+    required?: boolean;
+    state: ReferralCheckState;
+  },
   lang: AppLanguage,
 ): FieldNote | null {
   if (!input.visible) return null;
+  const required = input.required ?? input.visible;
   switch (input.state.kind) {
     case 'empty':
-      return { tone: 'error', key: 'referral.errors.required' };
+      return required ? { tone: 'error', key: 'referral.errors.required' } : null;
     case 'malformed':
     case 'invalid':
       return checkStateNote(input.state, lang);
@@ -271,6 +322,19 @@ export function referralFailureFieldNote(
   if (failure.kind === 'required' && normalizeReferralCode(fieldCode)) return null;
   const note = referralFailureNote(failure, lang);
   return note.tone === 'form' ? null : note;
+}
+
+/**
+ * The code a sign-up from the join screen carries (email, Apple, Google): the
+ * field and nothing else. The field starts with an invite link's code, so a
+ * code the talent deleted there is deliberately not sent. Talents only.
+ */
+export function joinSignupReferralCode(input: {
+  role: UserRole;
+  fieldCode: string | null | undefined;
+}): string | undefined {
+  if (input.role !== Roles.TALENT) return undefined;
+  return normalizeReferralCode(input.fieldCode ?? '') || undefined;
 }
 
 /**

@@ -1,51 +1,417 @@
+import { createInstance, type TFunction } from 'i18next';
+
+import ar from '../i18n/locales/ar.json';
+import en from '../i18n/locales/en.json';
+import type { BookingView } from '../shared/dto/booking';
 import type { DiscoverRoleView } from '../shared/dto/discovery';
+import type { HubInvitation, HubNextDeadline, HubNextShoot } from '../shared/dto/hub';
 
-import { homeRoleSuggestions, isTalentHomeEmpty } from './talent-home';
+import { pendingOffersOf } from './pending-offers';
+import {
+  homeRoleSuggestions,
+  isTalentHomeEmpty,
+  offerCard,
+  roleRows,
+  todayLayout,
+  upNextRows,
+  type UpNextInput,
+} from './talent-home';
 
-function role(over: Partial<DiscoverRoleView> & { shootEnd?: string | null }): DiscoverRoleView {
-  const { shootEnd = null, ...rest } = over;
-  return {
-    id: 'r',
-    myApplicationStatus: null,
-    closedAt: null,
-    project: { shootEnd } as DiscoverRoleView['project'],
-    ...rest,
-  } as DiscoverRoleView;
+// Saturday 2 Jan 2027, midday in Cairo: January dates print without a year.
+const NOW = new Date('2027-01-02T10:00:00.000Z');
+
+/** Bidi isolates, marks and no-break spaces are invisible: compare the words. */
+function plain(text: string): string {
+  return text.replace(/[\u2066-\u2069\u200e\u200f\u061c]/g, '').replace(/\u00a0/g, ' ');
 }
 
-describe('homeRoleSuggestions', () => {
-  it('drops applied, closed and finished roles and keeps feed order', () => {
+const i18n = createInstance();
+void i18n.init({
+  resources: { en: { translation: en }, ar: { translation: ar } },
+  lng: 'en',
+  fallbackLng: 'ar',
+  interpolation: { escapeValue: false },
+  compatibilityJSON: 'v4',
+  initAsync: false,
+});
+const tEn: TFunction = i18n.getFixedT('en');
+const tAr: TFunction = i18n.getFixedT('ar');
+
+beforeAll(() => {
+  jest.useFakeTimers({ now: NOW });
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
+function offer(id: string, issuedAt: string, over: Partial<BookingView> = {}): BookingView {
+  return {
+    id,
+    status: 'ISSUED',
+    issuedAt,
+    agreedPayStatus: 'PAID',
+    agreedPayAmountEgp: 4000,
+    role: {
+      id: `role-${id}`,
+      title: 'Lead',
+      projectId: 'p1',
+      projectTitle: 'Summer juice ad',
+      category: 'ACTOR',
+      city: 'Giza',
+      governorate: 'Giza',
+      addressLine: null,
+      lat: null,
+      lng: null,
+      shootStart: '2027-01-12T10:00:00.000Z',
+      shootEnd: '2027-01-14T10:00:00.000Z',
+      shootMode: 'RANGE',
+      shootDays: [],
+    },
+    ...over,
+  } as BookingView;
+}
+
+const SHOOT: HubNextShoot = {
+  bookingId: 'b-shoot',
+  roleId: 'r-extra',
+  roleTitle: 'Extra',
+  projectId: 'p2',
+  projectTitle: 'Phone launch',
+  producerName: 'Nile Studio',
+  city: 'Cairo',
+  governorate: 'Cairo',
+  addressLine: 'Zamalek',
+  lat: null,
+  lng: null,
+  shootStart: '2027-01-04T06:00:00.000Z',
+  shootEnd: null,
+  shootMode: 'RANGE',
+  shootDays: [],
+};
+
+function invitation(id: string, projectTitle: string): HubInvitation {
+  return {
+    id,
+    roleId: `role-${id}`,
+    roleTitle: 'Mother',
+    projectId: `p-${id}`,
+    projectTitle,
+    producerName: 'Studio',
+    createdAt: '2026-12-30T10:00:00.000Z',
+    conflict: { status: 'NONE' },
+  } as HubInvitation;
+}
+
+const DEADLINE: HubNextDeadline = {
+  roleId: 'r-dl',
+  roleTitle: 'Lead',
+  projectTitle: 'Summer juice ad',
+  applyDeadline: '2027-01-08T10:00:00.000Z',
+};
+
+const NOTHING: UpNextInput = { nextShoot: null, invitations: [], nextDeadline: null, profile: null };
+
+// ---------------------------------------------------------------------------
+
+describe('offerCard', () => {
+  it('puts the offer waiting longest first and keeps the rest behind it', () => {
+    const offers = pendingOffersOf([
+      offer('newer', '2027-01-01T10:00:00.000Z'),
+      offer('accepted', '2026-12-20T10:00:00.000Z', { status: 'ACCEPTED' }),
+      offer('oldest', '2026-12-31T10:00:00.000Z'),
+      offer('middle', '2026-12-31T12:00:00.000Z'),
+    ]);
+    const card = offerCard(offers, 'en', tEn);
+    expect(card?.bookingId).toBe('oldest');
+    expect(card?.others.map((o) => o.bookingId)).toEqual(['middle', 'newer']);
+  });
+
+  it('is null when no offer waits', () => {
+    expect(offerCard([], 'en', tEn)).toBeNull();
+    const declined = offer('a', '2026-12-31T10:00:00.000Z', { status: 'DECLINED' });
+    expect(offerCard(pendingOffersOf([declined]), 'en', tEn)).toBeNull();
+  });
+
+  it('writes the card in English', () => {
+    const card = offerCard([offer('o', '2026-12-31T10:00:00.000Z')], 'en', tEn);
+    expect(plain(card!.label)).toBe('Offer · sent Thu 31 Dec');
+    expect(plain(card!.title)).toBe('Lead in Summer juice ad');
+    expect(plain(card!.terms)).toBe('EGP 4,000 · 12–14 Jan · Giza');
+  });
+
+  it('writes the card in Arabic, with Latin digits', () => {
+    const card = offerCard([offer('o', '2026-12-31T10:00:00.000Z')], 'ar', tAr);
+    expect(plain(card!.label)).toBe('عرض · اتبعت الخميس، 31 ديسمبر');
+    expect(plain(card!.title)).toBe('Lead في Summer juice ad');
+    expect(plain(card!.terms)).toBe('4,000 ج.م. · 12–14 يناير · الجيزة');
+  });
+
+  it('leaves out what the offer does not carry', () => {
+    const bare = offer('o', '2026-12-31T10:00:00.000Z', {
+      role: null,
+      agreedPayStatus: 'UNPAID',
+      agreedPayAmountEgp: null,
+    });
+    const card = offerCard([bare], 'en', tEn);
+    expect(card!.title).toBe('Booking offer');
+    expect(plain(card!.terms)).toBe('Unpaid');
+  });
+});
+
+describe('upNextRows', () => {
+  it('has no rows when nothing is up next, so the card is not drawn', () => {
+    expect(upNextRows(NOTHING, 'en', tEn, NOW)).toEqual([]);
+    const done = { ...NOTHING, profile: { completeness: 100, missingItems: [] } };
+    expect(upNextRows(done, 'en', tEn, NOW)).toEqual([]);
+  });
+
+  it('orders shoot, invitations, saved deadline, profile', () => {
+    const rows = upNextRows(
+      {
+        nextShoot: SHOOT,
+        invitations: [invitation('a', 'Ramadan series')],
+        nextDeadline: DEADLINE,
+        profile: { completeness: 80, missingItems: ['bio'] },
+      },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(rows.map((row) => row.kind)).toEqual(['shoot', 'invitations', 'deadline', 'profile']);
+  });
+
+  it('omits only the rows with nothing to say', () => {
+    const rows = upNextRows(
+      {
+        ...NOTHING,
+        invitations: [invitation('a', 'Ramadan series')],
+        profile: { completeness: 100, missingItems: [] },
+      },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(rows.map((row) => row.kind)).toEqual(['invitations']);
+  });
+
+  it('counts invitations from the uncapped counter, not the capped list', () => {
+    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => invitation(id, `Project ${id}`));
+    const [capped] = upNextRows(
+      { ...NOTHING, invitations: five, pendingInvitations: 12 },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(capped?.title).toBe('12 invitations to apply');
+    // An older backend sends no counter: the list length stands.
+    const [legacy] = upNextRows({ ...NOTHING, invitations: five }, 'en', tEn, NOW);
+    expect(legacy?.title).toBe('5 invitations to apply');
+    // A counter below the list (a stale read) never undercounts what is shown.
+    const [stale] = upNextRows(
+      { ...NOTHING, invitations: five, pendingInvitations: 2 },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(stale?.title).toBe('5 invitations to apply');
+  });
+
+  it('drops a saved deadline that has passed', () => {
+    const past = { ...DEADLINE, applyDeadline: '2026-12-30T10:00:00.000Z' };
+    expect(upNextRows({ ...NOTHING, nextDeadline: past }, 'en', tEn, NOW)).toEqual([]);
+  });
+
+  it('writes the rows in English', () => {
+    const rows = upNextRows(
+      {
+        nextShoot: SHOOT,
+        invitations: [
+          invitation('a', 'Ramadan series'),
+          invitation('b', 'Music video'),
+          invitation('c', 'Music video'),
+        ],
+        nextDeadline: DEADLINE,
+        profile: { completeness: 60, missingItems: ['headshot', 'bio', 'full_body'] },
+      },
+      'en',
+      tEn,
+      NOW,
+    ).map((row) => [plain(row.title), plain(row.subtitle)]);
+    expect(rows).toEqual([
+      ['Shoot Mon 4 Jan', 'Extra · Phone launch · Zamalek'],
+      ['3 invitations to apply', 'In Apps · Ramadan series, Music video'],
+      ['Saved role closes Fri 8 Jan', 'Lead · Summer juice ad'],
+      ['Add 2 photos to your profile', 'Complete profiles appear first to producers.'],
+    ]);
+  });
+
+  it('writes the rows in Arabic', () => {
+    const rows = upNextRows(
+      {
+        nextShoot: SHOOT,
+        invitations: [invitation('a', 'Ramadan series'), invitation('b', 'Music video')],
+        nextDeadline: DEADLINE,
+        profile: { completeness: 60, missingItems: ['headshot', 'full_body', 'three_quarter'] },
+      },
+      'ar',
+      tAr,
+      NOW,
+    ).map((row) => [plain(row.title), plain(row.subtitle)]);
+    expect(rows).toEqual([
+      ['تصوير الاثنين، 4 يناير', 'Extra · Phone launch · Zamalek'],
+      ['دعوتين للتقديم', 'في طلباتي · Ramadan series، Music video'],
+      ['دور محفوظ بيقفل الجمعة، 8 يناير', 'Lead · Summer juice ad'],
+      ['ضيف 3 صور لملفك', 'الملفات المكتملة بتظهر للمنتجين الأول.'],
+    ]);
+  });
+
+  it('says today and tomorrow inside 48 hours', () => {
+    const rows = upNextRows(
+      {
+        ...NOTHING,
+        nextShoot: { ...SHOOT, shootStart: '2027-01-03T06:00:00.000Z' },
+        nextDeadline: { ...DEADLINE, applyDeadline: '2027-01-02T20:00:00.000Z' },
+      },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(rows.map((row) => row.title)).toEqual(['Shoot tomorrow', 'Saved role closes today']);
+  });
+
+  it('gives a multi-day shoot its span and falls back to the city', () => {
+    const [row] = upNextRows(
+      {
+        ...NOTHING,
+        nextShoot: { ...SHOOT, addressLine: null, shootEnd: '2027-01-06T06:00:00.000Z' },
+      },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(plain(row.title)).toBe('Shoot 4–6 Jan');
+    expect(plain(row.subtitle)).toBe('Extra · Phone launch · Cairo');
+  });
+
+  it('decides a shoot with listed days by the days alone', () => {
+    const oneListedDay = {
+      ...SHOOT,
+      shootMode: 'DAYS' as const,
+      shootDays: ['2027-01-04'],
+      shootEnd: '2027-01-09T06:00:00.000Z',
+    };
+    const [single] = upNextRows({ ...NOTHING, nextShoot: oneListedDay }, 'en', tEn, NOW);
+    expect(plain(single.title)).toBe('Shoot Mon 4 Jan');
+    const twoDays = { ...oneListedDay, shootDays: ['2027-01-04', '2027-01-05'], shootEnd: null };
+    const [multi] = upNextRows({ ...NOTHING, nextShoot: twoDays }, 'en', tEn, NOW);
+    expect(plain(multi.title)).toBe('Shoot 4–5 Jan');
+  });
+
+  it('names the one missing item when fewer than two photos are missing', () => {
+    const one = upNextRows(
+      { ...NOTHING, profile: { completeness: 90, missingItems: ['bio', 'headshot'] } },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(one[0].title).toBe('Add a short bio');
+    const unknown = upNextRows(
+      { ...NOTHING, profile: { completeness: 90, missingItems: ['new_item'] } },
+      'en',
+      tEn,
+      NOW,
+    );
+    expect(unknown[0].title).toBe('Finish your profile');
+  });
+});
+
+describe('roles for you', () => {
+  function role(over: Partial<DiscoverRoleView> & { shootEnd?: string | null }): DiscoverRoleView {
+    const { shootEnd = null, ...rest } = over;
+    return {
+      id: 'r',
+      title: 'Mother',
+      myApplicationStatus: null,
+      closedAt: null,
+      matchPct: 90,
+      project: { title: 'Ramadan series', city: 'Cairo', shootEnd } as DiscoverRoleView['project'],
+      ...rest,
+    } as DiscoverRoleView;
+  }
+
+  it('drops applied, closed and finished roles, keeps feed order and caps the list', () => {
     const picked = homeRoleSuggestions([
       role({ id: '1' }),
       role({ id: 'applied', myApplicationStatus: 'SUBMITTED' }),
       role({ id: 'closed', closedAt: '2026-12-01T00:00:00.000Z' }),
       role({ id: 'ended', shootEnd: '2020-01-01T00:00:00.000Z' }),
       role({ id: '2' }),
+      role({ id: '3' }),
+      role({ id: '4' }),
     ]);
-    expect(picked.map((r) => r.id)).toEqual(['1', '2']);
+    expect(picked.map((r) => r.id)).toEqual(['1', '2', '3']);
   });
 
-  it('caps the list', () => {
-    const many = ['a', 'b', 'c', 'd', 'e'].map((id) => role({ id }));
-    expect(homeRoleSuggestions(many)).toHaveLength(3);
-    expect(homeRoleSuggestions(many, 2)).toHaveLength(2);
+  it('writes one row per role in English and Arabic', () => {
+    const roles = [role({ id: '1' }), role({ id: '2', matchPct: null })];
+    expect(roleRows(roles, 'en', tEn).map((r) => [plain(r.title), plain(r.subtitle)])).toEqual([
+      ['Mother · Ramadan series', 'Strong match · Cairo'],
+      ['Mother · Ramadan series', 'Cairo'],
+    ]);
+    expect(plain(roleRows(roles, 'ar', tAr)[0].subtitle)).toBe('مناسب جدًا · القاهرة');
   });
 });
 
 describe('isTalentHomeEmpty', () => {
-  const none = {
-    offers: 0,
-    nextShoot: false,
-    invitations: 0,
-    nextDeadline: false,
-    roles: 0,
-  };
-  it('is true only when every section is empty', () => {
+  it('is empty only when every section is', () => {
+    const none = { offers: 0, upNext: 0, roles: 0, prompts: 0 };
     expect(isTalentHomeEmpty(none)).toBe(true);
-    expect(isTalentHomeEmpty({ ...none, roles: 1 })).toBe(false);
-    expect(isTalentHomeEmpty({ ...none, nextShoot: true })).toBe(false);
-    expect(isTalentHomeEmpty({ ...none, offers: 2 })).toBe(false);
+    expect(isTalentHomeEmpty({ ...none, offers: 1 })).toBe(false);
+    expect(isTalentHomeEmpty({ ...none, upNext: 1 })).toBe(false);
+    expect(isTalentHomeEmpty({ ...none, roles: 2 })).toBe(false);
     expect(isTalentHomeEmpty({ ...none, prompts: 1 })).toBe(false);
-    expect(isTalentHomeEmpty({ ...none, prompts: 0 })).toBe(true);
+  });
+});
+
+describe('todayLayout', () => {
+  const ok = { hubFailed: false, offersFailed: false, rolesFailed: false };
+  const none = { offers: 0, upNext: 0, roles: 0, prompts: 0 };
+
+  it('shows the full-screen error only when every read failed', () => {
+    expect(todayLayout({ hubFailed: true, offersFailed: true, rolesFailed: true }, none)).toEqual({
+      kind: 'error',
+    });
+    expect(todayLayout({ hubFailed: true, offersFailed: false, rolesFailed: true }, none).kind).toBe(
+      'list',
+    );
+  });
+
+  it('puts an inline error where Up next would be when the hub read failed', () => {
+    const layout = todayLayout({ ...ok, hubFailed: true }, { ...none, offers: 1, roles: 2 });
+    expect(layout).toEqual({ kind: 'list', upNextError: true, footer: null });
+    // Nothing else drawn: the inline retry is the only message, no all clear.
+    expect(todayLayout({ ...ok, hubFailed: true }, none)).toEqual({
+      kind: 'list',
+      upNextError: true,
+      footer: null,
+    });
+  });
+
+  it('says all clear only when nothing is drawn and nothing failed', () => {
+    expect(todayLayout(ok, none)).toEqual({ kind: 'list', upNextError: false, footer: 'allClear' });
+    expect(todayLayout(ok, { ...none, upNext: 1 })).toEqual({
+      kind: 'list',
+      upNextError: false,
+      footer: null,
+    });
+  });
+
+  it('offers a retry line instead of all clear when a side read failed', () => {
+    expect(todayLayout({ ...ok, offersFailed: true }, none)).toMatchObject({ footer: 'retry' });
+    expect(todayLayout({ ...ok, rolesFailed: true }, none)).toMatchObject({ footer: 'retry' });
+    // Something is drawn: no footer, even with a failed side read.
+    expect(todayLayout({ ...ok, rolesFailed: true }, { ...none, offers: 1 })).toMatchObject({
+      footer: null,
+    });
   });
 });

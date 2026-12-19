@@ -70,7 +70,20 @@ export function buildBlockRequest(producerId: string, draft: BlockDraft): BlockP
 // The answer
 // ---------------------------------------------------------------------------
 
-export type BlockCounts = Omit<BlockProducerResult, 'reportId'>;
+export interface BlockCounts {
+  readonly withdrawnApplications: number;
+  readonly declinedBookings: number;
+  readonly declinedInvitations: number;
+  readonly closedThreads: number;
+  /** Accepted bookings the block cancelled; 0 when the server does not say. */
+  readonly cancelledBookings: number;
+}
+
+/** The server sends a count or the list of cancelled bookings; either way, how many. */
+function cancelledCount(value: BlockProducerResult['cancelledBookings']): number {
+  if (value === undefined) return 0;
+  return typeof value === 'number' ? value : value.length;
+}
 
 export const BlockServers = { Current: 'current', Legacy: 'legacy' } as const;
 
@@ -83,6 +96,7 @@ const NO_COUNTS: BlockCounts = {
   declinedBookings: 0,
   declinedInvitations: 0,
   closedThreads: 0,
+  cancelledBookings: 0,
 };
 
 /** The no-body shapes apiRequest returns (204 → undefined, empty 200 → null). */
@@ -100,8 +114,12 @@ export function readBlockResponse(payload: unknown): BlockResponse {
   if (isEmptyBody(payload)) return { server: BlockServers.Legacy };
   const parsed = BlockProducerResult.safeParse(payload);
   if (!parsed.success) return { server: BlockServers.Current, counts: NO_COUNTS, reportId: null };
-  const { reportId, ...counts } = parsed.data;
-  return { server: BlockServers.Current, counts, reportId };
+  const { reportId, cancelledBookings, ...counts } = parsed.data;
+  return {
+    server: BlockServers.Current,
+    counts: { ...counts, cancelledBookings: cancelledCount(cancelledBookings) },
+    reportId,
+  };
 }
 
 /** §4.3: the report reason a block reason files under. */
@@ -168,6 +186,7 @@ export async function runBlock(producerId: string, draft: BlockDraft, deps: Bloc
 
 /** The counts, in the order the toast says them. */
 export const BLOCK_COUNT_ORDER = [
+  'cancelledBookings',
   'withdrawnApplications',
   'declinedBookings',
   'declinedInvitations',

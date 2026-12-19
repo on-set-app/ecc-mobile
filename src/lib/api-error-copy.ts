@@ -1,4 +1,6 @@
 import { ApiError } from './api';
+import { APPLICATION_CLOSED_COPY_KEY } from './application-error-codes';
+import { BOOKING_CLOSED_COPY_KEYS, THREAD_LOCK_COPY_KEYS } from './booking-closed';
 
 // =============================================================================
 // User-facing copy for a failed request (QA 2026-11-02).
@@ -39,6 +41,14 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   MESSAGE_ONLY_CONTACT: 'common.errors.codes.messageOnlyContact',
   APPLICATION_INVALID_TRANSITION: 'applications.errors.invalidTransition',
   BOOKING_ACTIVE_CONFLICT: 'bookings.errors.activeConflict',
+  // Simplification step 2: any booking action while a block stands. The
+  // same neutral line on both sides.
+  BOOKING_CLOSED: BOOKING_CLOSED_COPY_KEYS.refused,
+  // The producer's shortlist / reject / note while a block stands.
+  APPLICATION_CLOSED: APPLICATION_CLOSED_COPY_KEY,
+  // 409 to the producer posting into a thread a block closed (the talent
+  // still gets THREAD_BLOCKED). Neutral: the lock bar's own line.
+  THREAD_CLOSED: THREAD_LOCK_COPY_KEYS.closed,
   TALENT_BLOCK_LIMIT: 'block.errors.limit',
   SAVED_SEARCH_LIMIT: 'savedSearches.errors.limit',
   // Round 4 set 3 (§3.2/§3.3). A form places PROJECT_TYPE_INVALID under its

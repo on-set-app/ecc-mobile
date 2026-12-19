@@ -1,4 +1,11 @@
-import { formatDateRange, formatDay, formatDayYear, formatTime, joinList } from './date-format';
+import {
+  formatDateRange,
+  formatDay,
+  formatDayYear,
+  formatTime,
+  formatWeekdayDay,
+  joinList,
+} from './date-format';
 
 const NOW = new Date(2026, 10, 9); // 9 Nov 2026
 // Removes the bidi isolates (LRI U+2066, FSI U+2068, PDI U+2069).
@@ -7,6 +14,18 @@ const strip = (s: string) => s.replace(/[\u2066\u2068\u2069]/g, '').replace(/\u0
 describe('date-format', () => {
   test('formatDay writes day and short month', () => {
     expect(formatDay(new Date(2026, 11, 7), 'en')).toBe('7 Dec');
+  });
+
+  test('formatWeekdayDay writes weekday, day and short month, Latin digits in Arabic', () => {
+    expect(formatWeekdayDay(new Date(2027, 0, 4, 12), 'en')).toBe('Mon 4 Jan');
+    expect(formatWeekdayDay(new Date(2027, 0, 4, 12), 'ar')).toBe('الاثنين، 4 يناير');
+  });
+
+  test('formatWeekdayDay names the Cairo day, not the device day', () => {
+    // 22:30 UTC on Mon 4 Jan is 00:30 on Tue 5 Jan in Cairo (UTC+2).
+    expect(formatWeekdayDay('2027-01-04T22:30:00.000Z', 'en')).toBe('Tue 5 Jan');
+    expect(formatWeekdayDay('2027-01-04T22:30:00.000Z', 'ar')).toBe('الثلاثاء، 5 يناير');
+    expect(formatWeekdayDay('2027-01-04T21:30:00.000Z', 'en')).toBe('Mon 4 Jan');
   });
 
   test('formatDayYear adds the year only outside the current year', () => {

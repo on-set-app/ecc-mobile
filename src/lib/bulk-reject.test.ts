@@ -1,4 +1,6 @@
 import {
+  BULK_REJECT_COPY_KEYS,
+  bulkRejectToasts,
   chunkIds,
   dedupeIds,
   isMissingBulkRoute,
@@ -148,5 +150,53 @@ describe('rejectApplicationsInBulk', () => {
     const summary = await rejectApplicationsInBulk(ids, deps);
 
     expect(summary).toMatchObject({ rejected: MAX_BULK_REJECT, failed: 1 });
+  });
+});
+
+describe('bulkRejectToasts', () => {
+  const summary = (rejected: number, skipped: number, failed: number) => ({
+    results: [],
+    rejected,
+    skipped,
+    failed,
+    usedFallback: false,
+  });
+
+  it('reads a blocked application (SKIPPED) as not moved', async () => {
+    const deps = makeDeps({
+      rejectBulk: jest.fn(async () => ({
+        results: [
+          { applicationId: 'a1', outcome: 'REJECTED' as const, status: 'REJECTED' as const },
+          { applicationId: 'a2', outcome: 'SKIPPED' as const, status: 'SUBMITTED' as const },
+        ],
+      })),
+    });
+    const result = await rejectApplicationsInBulk(['a1', 'a2'], deps);
+    expect(result).toMatchObject({ rejected: 1, skipped: 1, failed: 0 });
+    expect(bulkRejectToasts(result)).toEqual({
+      info: [
+        { key: BULK_REJECT_COPY_KEYS.done, count: 1 },
+        { key: BULK_REJECT_COPY_KEYS.skipped, count: 1 },
+      ],
+      error: null,
+    });
+  });
+
+  it('says only that they could not be changed when every one was skipped', () => {
+    expect(bulkRejectToasts(summary(0, 3, 0))).toEqual({
+      info: [{ key: BULK_REJECT_COPY_KEYS.skipped, count: 3 }],
+      error: null,
+    });
+  });
+
+  it('keeps unconfirmed calls in their own error toast', () => {
+    expect(bulkRejectToasts(summary(2, 0, 1))).toEqual({
+      info: [{ key: BULK_REJECT_COPY_KEYS.done, count: 2 }],
+      error: { key: BULK_REJECT_COPY_KEYS.failed, count: 1 },
+    });
+  });
+
+  it('says nothing when nothing happened', () => {
+    expect(bulkRejectToasts(summary(0, 0, 0))).toEqual({ info: [], error: null });
   });
 });
