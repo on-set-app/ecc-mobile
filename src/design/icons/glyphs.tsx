@@ -65,3 +65,30 @@ export function AlertGlyph({ size = 14, color }: GlyphProps) {
     </Svg>
   );
 }
+
+/**
+ * The back chevron for a round back button. Points to the leading edge in a
+ * left-to-right layout; the button mirrors it in right-to-left.
+ */
+export function BackChevronGlyph({ size = 22, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M15 18l-6-6 6-6" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/** A bookmark: filled when saved, outlined when not (never colour alone). */
+export function BookmarkGlyph({ size = 22, color, filled = false }: GlyphProps & { filled?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M6 3h12a1 1 0 0 1 1 1v16.2a.8.8 0 0 1-1.24.67L12 17.4l-5.76 3.47A.8.8 0 0 1 5 20.2V4a1 1 0 0 1 1-1Z"
+        fill={filled ? color : 'none'}
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

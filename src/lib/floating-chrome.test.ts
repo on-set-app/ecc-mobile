@@ -7,6 +7,7 @@ import {
   floatingActionBarFrame,
   floatingActionBarInset,
   floatingActionPrimaryLayout,
+  floatingTopBarFrame,
   PRIMARY_LABEL_MAX_LINES,
   floatingChromeKind,
   FloatingChromeKinds,
@@ -260,5 +261,24 @@ describe('floatingActionPrimaryLayout', () => {
     });
     expect(layout.labelWidth).toBe(0);
     expect(layout.showIcon).toBe(false);
+  });
+});
+
+describe('floatingTopBarFrame', () => {
+  it('sits just under the status bar and starts content below the buttons', () => {
+    const frame = floatingTopBarFrame({ safeAreaTop: 59, safeAreaLeft: 0, safeAreaRight: 0 });
+    expect(frame.top).toBe(59 + 8);
+    expect(frame.height).toBe(roundButtonMetrics(RoundButtonSizes.Regular).hitBox);
+    expect(frame.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+    expect(frame.contentPaddingTop).toBe(frame.top + frame.height + 8);
+    expect(frame.sideInset).toBe(16);
+  });
+
+  it('clears a landscape notch on either side, and treats broken insets as zero', () => {
+    expect(floatingTopBarFrame({ safeAreaTop: 0, safeAreaLeft: 47, safeAreaRight: 0 }).sideInset).toBe(63);
+    expect(floatingTopBarFrame({ safeAreaTop: 0, safeAreaLeft: 0, safeAreaRight: 47 }).sideInset).toBe(63);
+    const broken = floatingTopBarFrame({ safeAreaTop: Number.NaN, safeAreaLeft: -4, safeAreaRight: Infinity });
+    expect(broken.top).toBe(8);
+    expect(broken.sideInset).toBe(16);
   });
 });

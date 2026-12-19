@@ -254,3 +254,47 @@ export function roundButtonMetrics(sizeName: RoundButtonSize): RoundButtonMetric
   const diameter = ROUND_BUTTON_DIAMETER[sizeName];
   return { diameter, hitBox: Math.max(diameter, MIN_TOUCH_TARGET) };
 }
+
+// -----------------------------------------------------------------------------
+// Round buttons at the top of a detail screen (RoleDetail board)
+// -----------------------------------------------------------------------------
+
+/** Gap between the status bar (safe area) and the round buttons' hit boxes. */
+const TOP_BAR_GAP = space[2];
+/** Room between the buttons' hit boxes and the first line of content. */
+const TOP_BAR_CONTENT_CLEARANCE = space[2];
+
+export interface FloatingTopBarFrame {
+  /** Distance from the window's top edge to the buttons' hit boxes. */
+  readonly top: number;
+  /** Equal inset from each side (the same in LTR and RTL). */
+  readonly sideInset: number;
+  /** Height of the row: one regular round button's hit box. */
+  readonly height: number;
+  /** Top padding for the scroll content so its first line starts below the buttons. */
+  readonly contentPaddingTop: number;
+}
+
+/**
+ * Where the round back / share / more buttons float over a pushed detail
+ * screen that hides the navigation bar, and how far its scroll content
+ * starts below them. The content still scrolls up beneath them (they float).
+ */
+export function floatingTopBarFrame(input: {
+  safeAreaTop: number;
+  safeAreaLeft: number;
+  safeAreaRight: number;
+}): FloatingTopBarFrame {
+  const { hitBox } = roundButtonMetrics(RoundButtonSizes.Regular);
+  const top = finiteOrZero(input.safeAreaTop) + TOP_BAR_GAP;
+  const sideSafeArea = Math.max(
+    finiteOrZero(input.safeAreaLeft),
+    finiteOrZero(input.safeAreaRight),
+  );
+  return {
+    top,
+    sideInset: SIDE_GUTTER + sideSafeArea,
+    height: hitBox,
+    contentPaddingTop: top + hitBox + TOP_BAR_CONTENT_CLEARANCE,
+  };
+}

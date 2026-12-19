@@ -1,0 +1,230 @@
+import type { BookingStatus } from '../shared/enums';
+
+import { formatDateRange, type DateLang } from './date-format';
+import { deadlineStateOf, hasShootEnded, type MatchTier } from './discover-chips';
+import type { RoleApplyState } from './role-apply-gate';
+import { shootWindowDays, type ShootWindow } from './shoot-window';
+
+// =============================================================================
+// Detail screen layout decisions (UI pass, RoleDetail board).
+// -----------------------------------------------------------------------------
+// The role page, project page, booking and application detail share one
+// shape: round buttons on top, a white section card with a facts row, then
+// section cards, and the one committing action in the floating bar. What
+// each fact cell says and which actions a screen shows are decided here,
+// pure and tested, so the screens only lay them out.
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Facts row: the shoot cell
+// -----------------------------------------------------------------------------
+
+export interface ShootFact {
+  /** First to last shoot day, shortest form ("12–14 Jan"; one day: "12 Jan"). */
+  readonly span: string;
+  /** How many days the shoot is, or null when the window has no end date. */
+  readonly days: number | null;
+}
+
+const DAY_MS = 86_400_000;
+
+/** A "YYYY-MM-DD" calendar day as local noon, so no time zone moves it a day. */
+function calendarDayToDate(day: string): Date {
+  const [y, m, d] = day.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+
+/** Whole calendar days from `a` to `b` as the device shows them, both counted. */
+function inclusiveDays(a: Date, b: Date): number {
+  const ua = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const ub = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((ub - ua) / DAY_MS) + 1;
+}
+
+/**
+ * The shoot as one fact cell: the span as the value and the day count as its
+ * caption. Separate days (DAYS mode) count the listed days, not the span;
+ * a range counts every day in it. Null when the project has no dates yet.
+ */
+export function shootFact(window: ShootWindow, lang: DateLang, now: Date = new Date()): ShootFact | null {
+  const days = shootWindowDays(window);
+  if (days.length > 0) {
+    const first = calendarDayToDate(days[0]);
+    const last = days.length > 1 ? calendarDayToDate(days[days.length - 1]) : null;
+    return { span: formatDateRange(first, last, lang, now), days: days.length };
+  }
+  if (!window.shootStart) return null;
+  const start = new Date(window.shootStart);
+  if (Number.isNaN(start.getTime())) return null;
+  const end = window.shootEnd ? new Date(window.shootEnd) : null;
+  if (!end || Number.isNaN(end.getTime())) {
+    return { span: formatDateRange(start, null, lang, now), days: null };
+  }
+  const count = inclusiveDays(start, end);
+  return { span: formatDateRange(start, end, lang, now), days: count > 0 ? count : null };
+}
+
+export interface FactCell {
+  readonly key: string;
+  /** What the fact is, spoken first ("Pay", "Shoot dates"). */
+  readonly label: string;
+  /** The answer, large ("EGP 4,000", "12–14 Jan", "Giza"). */
+  readonly value: string;
+  /** The line under it; defaults to the label ("Pay", "3 days"). */
+  readonly caption?: string;
+}
+
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/**
+ * The facts row in reading order, Pay · Shoot dates · Where, leaving out a
+ * fact the screen does not know (no cell with a dash). The shoot cell says
+ * the day count under the dates when the window has an end.
+ */
+export function detailFactCells(
+  input: { pay: string | null; shoot: ShootFact | null; place: string | null },
+  t: Translate,
+): FactCell[] {
+  const cells: (FactCell | null)[] = [
+    input.pay ? { key: 'pay', label: t('bookings.payLabel'), value: input.pay } : null,
+    input.shoot
+      ? {
+          key: 'shoot',
+          label: t('bookings.shootDatesLabel'),
+          value: input.shoot.span,
+          ...(input.shoot.days !== null
+            ? { caption: t('roles.shootDaysCount', { count: input.shoot.days }) }
+            : null),
+        }
+      : null,
+    input.place ? { key: 'where', label: t('offerCard.whereLabel'), value: input.place } : null,
+  ];
+  return cells.filter((cell): cell is FactCell => cell !== null);
+}
+
+// -----------------------------------------------------------------------------
+// Role page
+// -----------------------------------------------------------------------------
+
+/** Only a live application can be withdrawn: BOOKED is a commitment, the rest are final. */
+export const WITHDRAWABLE_APPLICATION_STATUSES: readonly string[] = ['SUBMITTED', 'SHORTLISTED'];
+
+/** What the floating bar's primary shows on the role page. */
+export type RolePrimary =
+  /** Amber "Apply for this role". */
+  | 'apply'
+  /** Inert, neutral: the talent already applied (status in the label). */
+  | 'applied'
+  /** Inert: the shoot is over. */
+  | 'ended'
+  /** Inert: the apply-by date passed. */
+  | 'closed';
+
+export interface RoleDetailActions {
+  readonly primary: RolePrimary;
+  /** Withdraw (in the page, destructive): a live application whose id the list handed over. */
+  readonly canWithdraw: boolean;
+}
+
+export function roleDetailActions(input: {
+  applyState: RoleApplyState;
+  myApplicationStatus: string | null;
+  /** The route's `applicationId` (the applications list passes it). */
+  applicationId: string | null | undefined;
+}): RoleDetailActions {
+  const primary: RolePrimary =
+    input.applyState === 'open'
+      ? 'apply'
+      : input.applyState === 'applied'
+        ? 'applied'
+        : input.applyState === 'ended'
+          ? 'ended'
+          : 'closed';
+  return {
+    primary,
+    canWithdraw:
+      Boolean(input.applicationId) &&
+      input.myApplicationStatus !== null &&
+      WITHDRAWABLE_APPLICATION_STATUSES.includes(input.myApplicationStatus),
+  };
+}
+
+export interface RoleMatchNote {
+  /** The match tier line, only while the role is open to this talent. */
+  readonly tier: Exclude<MatchTier, 'NONE'> | null;
+  /** The apply-by date (ISO), only while it has not passed. */
+  readonly applyBy: string | null;
+}
+
+/**
+ * The match card: the tier while the talent can still apply, and the apply-by
+ * date while it is ahead. Null (no card) when there is neither.
+ */
+export function roleMatchNote(input: {
+  applyState: RoleApplyState;
+  tier: MatchTier;
+  applyDeadline: string | null;
+  now?: Date;
+}): RoleMatchNote | null {
+  const tier = input.applyState === 'open' && input.tier !== 'NONE' ? input.tier : null;
+  const deadline = deadlineStateOf(input.applyDeadline, input.now);
+  const applyBy = input.applyDeadline && deadline && !deadline.expired ? input.applyDeadline : null;
+  return tier || applyBy ? { tier, applyBy } : null;
+}
+
+// -----------------------------------------------------------------------------
+// Booking detail
+// -----------------------------------------------------------------------------
+
+export type BookingPrimary =
+  | { readonly action: 'accept' }
+  | {
+      readonly action: 'complete';
+      /** The shoot has not ended: the server refuses it, so the button waits. */
+      readonly tooEarly: boolean;
+      /** The last shoot day (ISO) the button waits for, when known. */
+      readonly shootEnd: string | null;
+    };
+
+export interface BookingDetailActions {
+  /** The one committing action, in the floating bar. Null: no bar. */
+  readonly primary: BookingPrimary | null;
+  /** Talent Decline (destructive, in the page, beside nothing amber). */
+  readonly decline: boolean;
+  /** Producer "…" with Cancel booking. */
+  readonly more: boolean;
+}
+
+/**
+ *   Talent, ISSUED      Accept offer (bar) · Decline (page)
+ *   Producer, ISSUED    "…" → Cancel
+ *   Producer, ACCEPTED  Mark complete (bar; waits for the shoot to end) · "…" → Cancel
+ * A closed booking (a block stands between the two sides) has no actions.
+ */
+export function bookingDetailActions(input: {
+  status: BookingStatus;
+  viewer: 'TALENT' | 'PRODUCER';
+  closed: boolean;
+  shootStart: string | null;
+  shootEnd: string | null;
+  now?: Date;
+}): BookingDetailActions {
+  if (input.closed) return { primary: null, decline: false, more: false };
+  if (input.viewer === 'TALENT') {
+    const offer = input.status === 'ISSUED';
+    return { primary: offer ? { action: 'accept' } : null, decline: offer, more: false };
+  }
+  const more = input.status === 'ISSUED' || input.status === 'ACCEPTED';
+  if (input.status !== 'ACCEPTED') return { primary: null, decline: false, more };
+  // Same "day after the last day" rule as the feed; no dates: completable.
+  const shootEnd = input.shootEnd ?? input.shootStart ?? null;
+  return {
+    primary: {
+      action: 'complete',
+      tooEarly: shootEnd !== null && !hasShootEnded(shootEnd, input.now),
+      shootEnd,
+    },
+    decline: false,
+    more,
+  };
+}
