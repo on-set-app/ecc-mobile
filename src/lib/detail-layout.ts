@@ -199,17 +199,19 @@ export interface BookingDetailActions {
  *   Talent, ISSUED      Accept offer (bar) · Decline (page)
  *   Producer, ISSUED    "…" → Cancel
  *   Producer, ACCEPTED  Mark complete (bar; waits for the shoot to end) · "…" → Cancel
- * A closed booking (a block stands between the two sides) has no actions.
+ * A closed booking (a block stands between the two sides) has no actions, and
+ * neither does an admin reading it.
  */
 export function bookingDetailActions(input: {
   status: BookingStatus;
-  viewer: 'TALENT' | 'PRODUCER';
+  /** The signed-in user's role (not the screen's TALENT/PRODUCER reading of it). */
+  viewer: 'TALENT' | 'PRODUCER' | 'ADMIN';
   closed: boolean;
   shootStart: string | null;
   shootEnd: string | null;
   now?: Date;
 }): BookingDetailActions {
-  if (input.closed) return { primary: null, decline: false, more: false };
+  if (input.closed || input.viewer === 'ADMIN') return { primary: null, decline: false, more: false };
   if (input.viewer === 'TALENT') {
     const offer = input.status === 'ISSUED';
     return { primary: offer ? { action: 'accept' } : null, decline: offer, more: false };

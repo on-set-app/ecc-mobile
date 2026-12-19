@@ -207,6 +207,16 @@ describe('bookingDetailActions', () => {
     expect(bookingDetailActions({ ...base, status: 'COMPLETED', viewer: 'PRODUCER', closed: false }).more).toBe(false);
   });
 
+  it('gives an admin no actions', () => {
+    for (const status of ['ISSUED', 'ACCEPTED'] as const) {
+      expect(bookingDetailActions({ ...base, status, viewer: 'ADMIN', closed: false })).toEqual({
+        primary: null,
+        decline: false,
+        more: false,
+      });
+    }
+  });
+
   it('shows nothing on a closed booking', () => {
     for (const viewer of ['TALENT', 'PRODUCER'] as const) {
       for (const status of ['ISSUED', 'ACCEPTED'] as const) {

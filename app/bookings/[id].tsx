@@ -1,44 +1,38 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import {
   Avatar,
   BookingOfferCard,
-  BottomBar,
   Button,
+  FloatingActionBar,
   Input,
   ListGroup,
   ListRow,
-  NativeHeader,
   RatingInput,
   RatingStars,
   Stack,
   Surface,
   Text,
   useConfirmSheet,
+  useFloatingActionBarInset,
   useToast,
+  type FloatingActionPrimary,
 } from '@/src/design/components';
 import { bookingAcceptedWhileOpen } from '@/src/design/booking-status';
-import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { bookingClosedNoteKey, bookingHeadlineKey, isBookingClosed } from '@/src/lib/booking-closed';
 import { isBookingClosedError, parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
-import { hasShootEnded } from '@/src/lib/discover-chips';
 import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
+import { bookingDetailActions } from '@/src/lib/detail-layout';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -57,6 +51,7 @@ import {
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
 import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
+import { DetailMoreButton, DetailTopBar, useDetailTopInset } from '@/src/screens/detail/DetailTopBar';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import type { BookingView } from '@/src/shared/dto/booking';
 import {
@@ -88,6 +83,13 @@ import { useSession } from '@/src/store/session';
 // Reasons (for decline / cancel) are collected via a small modal sheet
 // matching the apply / book confirm sheet pattern.
 //
+// Layout (UI pass, RoleDetail board shape): round Back, and the producer's
+// round "…" (Cancel), float on top; the ticket is the lead card with the
+// facts; the one committing action (Accept offer, Mark complete) is the
+// amber primary in the floating action bar. Decline is destructive and has
+// a text label, so it stays a solid button in the page
+// (bookingDetailActions in src/lib/detail-layout.ts).
+//
 // Simplification step 2: a booking with `closed: true` (a block stands
 // between the two sides) has no actions at all: no bar, no "…", no
 // paid-on-time question, no rating form. Any action refused with 403
@@ -109,6 +111,9 @@ function BookingDetailScreen() {
   const confirmSheet = useConfirmSheet();
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useSession();
+  // Room for the floating round buttons on top and the action bar below.
+  const topInset = useDetailTopInset();
+  const barInset = useFloatingActionBarInset();
 
   // Resolve role — used to pick the correct fetch endpoint + action bar.
   // Defaults to TALENT for unauthenticated edges (shouldn't reach here).
@@ -321,18 +326,15 @@ function BookingDetailScreen() {
   };
 
   const viewer: 'TALENT' | 'PRODUCER' = role === 'PRODUCER' ? 'PRODUCER' : 'TALENT';
-  const screenTitle =
-    load.status === 'ready' && viewer === 'TALENT' && load.booking.status === 'ISSUED'
-      ? t('bookings.offerTitle')
-      : t('bookings.bookingTitle');
+  const goBack = () => safeBack(router, backFallback);
 
   if (load.status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={screenTitle} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
+        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -340,7 +342,6 @@ function BookingDetailScreen() {
   if (load.status === 'error') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={screenTitle} />
         <View
           style={{
             flex: 1,
@@ -356,13 +357,10 @@ function BookingDetailScreen() {
             <Text variant="callout" tone="secondary" align="center">
               {load.message}
             </Text>
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              onPress={() => safeBack(router, backFallback)}
-            />
+            <Button label={t('common.back')} variant="secondary" onPress={goBack} />
           </Stack>
         </View>
+        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -376,13 +374,18 @@ function BookingDetailScreen() {
     viewer === 'PRODUCER' ? booking.talent?.primaryPhotoUrl ?? null : null;
   const hasCounterparty = viewer === 'PRODUCER' ? booking.talent != null : booking.producer != null;
 
-  // Withdrawing or cancelling is destructive, so it lives behind "…" in the
-  // bar and is confirmed twice (the menu, then the reason sheet), never as a
+  // Withdrawing or cancelling is destructive, so it lives behind the round
+  // "…" and is confirmed twice (the menu, then the reason sheet), never as a
   // button beside the primary action.
   const closed = isBookingClosed(booking);
   const closedNoteKey = bookingClosedNoteKey(booking, viewer);
-  const canEnd =
-    !closed && viewer === 'PRODUCER' && (booking.status === 'ISSUED' || booking.status === 'ACCEPTED');
+  const actions = bookingDetailActions({
+    status: booking.status,
+    viewer: role,
+    closed,
+    shootStart: booking.role?.shootStart ?? null,
+    shootEnd: booking.role?.shootEnd ?? null,
+  });
   const openMore = () =>
     confirmSheet.show({
       presentation: 'menu',
@@ -396,22 +399,29 @@ function BookingDetailScreen() {
         },
       ],
     });
-  const moreButton = () => (
-    <Pressable
-      onPress={openMore}
-      disabled={busy}
-      accessibilityRole="button"
-      accessibilityLabel={t('block.moreA11y')}
-      style={{
-        minWidth: MIN_TOUCH_TARGET,
-        minHeight: MIN_TOUCH_TARGET,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <MoreIcon color={theme.text.primary} />
-    </Pressable>
-  );
+
+  // The one committing action, in the floating bar. QA 2026-11-02: Mark
+  // complete waits for the shoot to end (the server refuses it before then);
+  // the date it waits for reads in the page.
+  const primary: FloatingActionPrimary | null =
+    actions.primary?.action === 'accept'
+      ? {
+          label: t('offerCard.accept'),
+          loading: busy,
+          onPress: () => setAcceptOpen(true),
+        }
+      : actions.primary?.action === 'complete'
+        ? {
+            label: t('bookings.completeCta', { defaultValue: 'Mark complete' }),
+            loading: busy,
+            disabled: actions.primary.tooEarly,
+            onPress: onComplete,
+          }
+        : null;
+  const completeAfter =
+    actions.primary?.action === 'complete' && actions.primary.tooEarly && actions.primary.shootEnd
+      ? actions.primary.shootEnd
+      : null;
 
   // The timeline is facts: label leading, date trailing, in the order they
   // happened.
@@ -425,13 +435,13 @@ function BookingDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={screenTitle} right={canEnd ? moreButton : undefined} />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior="never"
+        scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingTop: space[2],
-          paddingBottom: space[16],
+          paddingTop: topInset,
+          paddingBottom: primary ? barInset.contentPadding : space[16],
           gap: space[6],
         }}
       >
@@ -475,6 +485,24 @@ function BookingDetailScreen() {
               a veto. */}
           {shouldShowScheduleCheck(booking.status, role) ? (
             <ConflictNotice conflict={booking.conflict} showClear />
+          ) : null}
+
+          {/* Decline: destructive with a text label, so a solid button in
+              the page; Accept is the amber primary in the floating bar. */}
+          {actions.decline ? (
+            <Button
+              label={t('offerCard.decline')}
+              variant="secondary"
+              size="lg"
+              fullWidth
+              disabled={busy}
+              onPress={() => setReasonMode('decline')}
+            />
+          ) : null}
+          {completeAfter ? (
+            <Text variant="footnote" tone="secondary" align="center">
+              {t('bookings.completeAfterShoot', { date: formatDayYear(completeAfter, lang) })}
+            </Text>
           ) : null}
         </Stack>
 
@@ -545,15 +573,10 @@ function BookingDetailScreen() {
             chips on the role / application detail. */}
       </ScrollView>
 
-      <BookingActionBar
-        booking={booking}
-        closed={closed}
-        role={role}
-        busy={busy}
-        onAccept={() => setAcceptOpen(true)}
-        onDecline={() => setReasonMode('decline')}
-        onComplete={onComplete}
-        lang={lang}
+      {primary ? <FloatingActionBar primary={primary} /> : null}
+      <DetailTopBar
+        onBack={goBack}
+        trailing={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
       />
 
       {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
@@ -580,120 +603,6 @@ function BookingDetailScreen() {
 }
 
 const COUNTERPART_AVATAR = 40;
-
-// =============================================================================
-// Action bar — the one committing action, pinned above the home indicator.
-// -----------------------------------------------------------------------------
-//   Talent, ISSUED      Decline (secondary) · Accept offer (primary)
-//   Producer, ACCEPTED  Mark complete (primary; enabled once the shoot ends)
-// Every other state has nothing to commit: the ticket's status says where it
-// stands (no terminal banner repeating it), and cancelling lives in "…".
-// =============================================================================
-function BookingActionBar({
-  booking,
-  closed,
-  role,
-  busy,
-  onAccept,
-  onDecline,
-  onComplete,
-  lang,
-}: {
-  booking: BookingView;
-  /** A block stands between the two sides: nothing to commit. */
-  closed: boolean;
-  lang: 'en' | 'ar';
-  role: 'TALENT' | 'PRODUCER' | 'ADMIN';
-  busy: boolean;
-  onAccept: () => void;
-  onDecline: () => void;
-  onComplete: () => void;
-}) {
-  const { t } = useTranslation();
-
-  if (closed) return null;
-
-  if (role === 'TALENT' && booking.status === 'ISSUED') {
-    return (
-      <BarShell>
-        <Stack direction="row" gap={2}>
-          <View style={{ flex: 1 }}>
-            <Button
-              label={t('offerCard.decline')}
-              variant="secondary"
-              size="lg"
-              fullWidth
-              disabled={busy}
-              onPress={onDecline}
-            />
-          </View>
-          <View style={{ flex: 1.6 }}>
-            <Button
-              label={t('offerCard.accept')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={busy}
-              disabled={busy}
-              onPress={onAccept}
-            />
-          </View>
-        </Stack>
-      </BarShell>
-    );
-  }
-
-  if (role === 'PRODUCER' && booking.status === 'ACCEPTED') {
-    // QA 2026-11-02: Mark complete is only offered once the shoot is over;
-    // the server refuses it before then. Same "day after the last day" rule
-    // the discovery feed uses. A booking with no dates stays completable.
-    const shootEnd = booking.role?.shootEnd ?? booking.role?.shootStart ?? null;
-    const tooEarly = shootEnd !== null && !hasShootEnded(shootEnd);
-    return (
-      <BarShell>
-        <Stack gap={2}>
-          <Button
-            label={t('bookings.completeCta', { defaultValue: 'Mark complete' })}
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={busy}
-            disabled={busy || tooEarly}
-            onPress={onComplete}
-          />
-          {tooEarly && shootEnd ? (
-            <Text variant="footnote" tone="secondary" align="center">
-              {t('bookings.completeAfterShoot', { date: formatDayYear(shootEnd, lang) })}
-            </Text>
-          ) : null}
-        </Stack>
-      </BarShell>
-    );
-  }
-
-  return null;
-}
-
-function BarShell({ children }: { children: React.ReactNode }) {
-  const theme = useTheme();
-  return (
-    <BottomBar
-      style={{
-        paddingHorizontal: 0,
-        paddingTop: 0,
-        paddingBottom: 0,
-        gap: 0,
-        backgroundColor: theme.bg,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: theme.border,
-      }}
-    >
-      <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[2] }}>
-        {children}
-      </View>
-    </BottomBar>
-  );
-}
 
 // =============================================================================
 // RatingSection — double-blind per-booking ratings (COMPLETED only).

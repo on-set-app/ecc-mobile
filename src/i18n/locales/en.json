@@ -2079,8 +2079,6 @@
     "yourNote": "Your note",
     "completeAfterShoot": "You can mark it complete after the last shoot day ({{date}}).",
     "offerPay": "Pay: {{pay}}",
-    "offerTitle": "Offer",
-    "bookingTitle": "Booking",
     "moreTitle": "This booking",
     "keepBooking": "Keep booking",
     "reasonLabel": "Reason, optional",
