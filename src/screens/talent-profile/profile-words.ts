@@ -1,15 +1,27 @@
 import type { TFunction } from 'i18next';
 
+import { formatCalendarDay } from '@/src/lib/calendar-days';
 import { formatMonthYear, type DateLang } from '@/src/lib/date-format';
-import { SLOT_LABELS, type TypedPhotoSlot } from '@/src/lib/freshness';
-import type { AvailabilityRow, LookPart, MeasurementRow } from '@/src/lib/profile-view-model';
+import { SLOT_LABELS } from '@/src/lib/freshness';
+import type {
+  AvailabilityRow,
+  LabelledShot,
+  LookPart,
+  MeasurementRow,
+  ProfileAvailability,
+} from '@/src/lib/profile-view-model';
 import { LOOK_KEY } from '@/src/screens/profile-complete/labels';
-import type { TalentCategory } from '@/src/shared/enums';
+import type { BrandCategory, TalentCategory } from '@/src/shared/enums';
 import {
   LOOK_CHANGE_CHIP_LABELS_EN,
   LOOK_CHANGE_CHIPS,
   type LookChangeChip,
 } from '@/src/shared/taxonomy/attributes';
+import {
+  BRAND_CATEGORY_LABELS,
+  isNotOpenToChip,
+  NOT_OPEN_TO_CHIP_LABELS_EN,
+} from '@/src/shared/taxonomy/profile';
 
 // =============================================================================
 // Words for the profile view model's descriptors. The view model decides
@@ -24,10 +36,43 @@ export function categoryLabel(t: TFunction, category: TalentCategory): string {
   return t(`projects.role.categoryOptions.${category}`, { defaultValue: category });
 }
 
-/** "Headshot", "Full body"… */
-export function shotLabel(t: TFunction, slot: TypedPhotoSlot): string {
+/** "Headshot", "Full body", "Natural"… */
+export function shotLabel(t: TFunction, slot: LabelledShot): string {
+  if (slot === 'NATURAL') return t('profile.gallery.slot.NATURAL');
   const { key, defaultValue } = SLOT_LABELS[slot];
   return t(key, { defaultValue });
+}
+
+/** "Jan 2026" for a `YYYY-MM` month. */
+export function yearMonthLabel(month: string, lang: DateLang): string {
+  return formatMonthYear(`${month}-01T00:00:00.000Z`, lang);
+}
+
+/** A brand category in the reader's language (the shared taxonomy's labels). */
+export function brandCategoryLabel(category: BrandCategory, lang: DateLang): string {
+  return BRAND_CATEGORY_LABELS[category][lang];
+}
+
+/** A "Not open to" chip: English label in English, the canonical value in Arabic. */
+export function notOpenToLabel(value: string, lang: DateLang): string {
+  if (lang === 'en' && isNotOpenToChip(value)) return NOT_OPEN_TO_CHIP_LABELS_EN[value];
+  return value;
+}
+
+/** "Open to work", "Busy until 15 Jan", "Busy", "Not looking". */
+export function availabilityLabel(t: TFunction, availability: ProfileAvailability, lang: DateLang): string {
+  switch (availability.status) {
+    case 'OPEN':
+      return t('profile.availability.status.OPEN');
+    case 'NOT_LOOKING':
+      return t('profile.availability.status.NOT_LOOKING');
+    case 'BUSY':
+      return availability.busyUntil !== null
+        ? t('profile.availability.status.busyUntil', {
+            date: formatCalendarDay(availability.busyUntil, lang),
+          })
+        : t('profile.availability.status.BUSY');
+  }
 }
 
 export function monthLabel(lang: DateLang) {
@@ -59,8 +104,11 @@ export function lookChangeLabel(t: TFunction, value: string, lang: DateLang): st
 export function availabilityRowWords(
   t: TFunction,
   row: AvailabilityRow,
+  lang: DateLang,
 ): { title: string; value: string } {
   switch (row.key) {
+    case 'status':
+      return { title: t('profile.availability.statusRow'), value: availabilityLabel(t, row.availability, lang) };
     case 'travel':
       return {
         title: t('profile.stats.travel'),
@@ -81,6 +129,12 @@ export function measurementTitle(t: TFunction, row: MeasurementRow): string {
   switch (row.key) {
     case 'height':
       return t('profile.spec.height');
+    case 'chest':
+      return t('profile.spec.chest');
+    case 'waist':
+      return t('profile.spec.waist');
+    case 'hips':
+      return t('profile.spec.hips');
     case 'clothing':
       return t('profile.spec.clothing');
     case 'shoe':
@@ -97,7 +151,7 @@ export function measurementValue(t: TFunction, row: MeasurementRow): string | nu
         : null;
     case 'shoe':
       return row.eu !== null ? t('profile.spec.shoeEu', { n: row.eu }) : null;
-    case 'height':
+    default:
       return row.cm !== null ? t('profile.spec.cm', { n: row.cm }) : null;
   }
 }

@@ -7,11 +7,14 @@ import {
   FloatingActionBar,
   NativeHeader,
   useFloatingActionBarInset,
+  useToast,
+  type FloatingActionSecondary,
 } from '@/src/design/components';
+import { BookmarkGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getInviteRoles } from '@/src/lib/invitation-client';
 import { inviteBarState, inviteRolesAfterFailure, type InviteRolesLoad } from '@/src/lib/invite-roles';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
@@ -28,7 +31,7 @@ import {
 } from '@/src/lib/profile-view-model';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { getOwnTalentProfile, saveTalent, unsaveTalent } from '@/src/lib/talent-client';
 import { InviteToApplySheet } from '@/src/screens/InviteToApplySheet';
 import { ReportSheet } from '@/src/screens/ReportSheet';
 import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
@@ -49,8 +52,11 @@ import { useSession } from '@/src/store/session';
 // beside the profile and never block it: a failure leaves the button up
 // (the sheet retries), a 404 hides it, and only a successful load where
 // every role is already applied to or invited to shows a quiet "Applied".
-// Save (saved talent) and Share (shareUrl) join the bar when the backend
-// sends them; nothing stands in for them before.
+// Save (saved talent, contract B5) is the bar's round secondary: a bookmark
+// toggle from the profile's `saved`, flipped at once and put back with a
+// toast when the write fails (SAVED_TALENT_LIMIT included). A server that
+// does not send `saved` gets no Save. No Share: there is no public profile
+// page to share (contract B6).
 //
 // `?preview=1` is the owner's "Preview profile": the same layout over what a
 // producer would be sent (asProducerSees), with no actions at all.
@@ -85,6 +91,11 @@ function TalentPublicProfileScreen() {
   // Only the newest roles request may write: an older one (a late 404
   // included) that answers after it is dropped.
   const inviteRolesSeqRef = useRef(0);
+  const toast = useToast();
+  // The producer's own Save taps, keyed by the talent id, over the loaded
+  // `saved`; only the newest tap's request may roll it back.
+  const [savedFor, setSavedFor] = useState<{ id: string; saved: boolean } | null>(null);
+  const saveSeqRef = useRef(0);
 
   // Invite is a producer-seat action. Producers have no talent profile of
   // their own, so the role check alone also guarantees "not own profile".
@@ -228,6 +239,42 @@ function TalentPublicProfileScreen() {
 
   const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
   const showInviteBar = inviteBar !== 'none';
+  const saved = !isProducerViewer
+    ? undefined
+    : savedFor && savedFor.id === id
+      ? savedFor.saved
+      : load.data.saved;
+
+  const toggleSave = async () => {
+    if (!id || saved === undefined) return;
+    const next = !saved;
+    const seq = ++saveSeqRef.current;
+    setSavedFor({ id, saved: next });
+    try {
+      await (next ? saveTalent(id) : unsaveTalent(id));
+    } catch (err) {
+      if (seq !== saveSeqRef.current) return;
+      setSavedFor({ id, saved: !next });
+      toast.showError(
+        apiErrorCopy(err, t, {
+          fallbackKey: next ? 'talentSaved.errors.save' : 'talentSaved.errors.unsave',
+          audience: API_ERROR_AUDIENCES.PRODUCER,
+        }),
+      );
+    }
+  };
+  const secondary: FloatingActionSecondary[] =
+    saved === undefined
+      ? []
+      : [
+          {
+            key: 'save',
+            accessibilityLabel: t('talentSaved.saveA11y', { name: load.data.displayName }),
+            selected: saved,
+            icon: ({ color, selected }) => <BookmarkGlyph size={22} color={color} filled={selected} />,
+            onPress: () => void toggleSave(),
+          },
+        ];
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -248,6 +295,7 @@ function TalentPublicProfileScreen() {
           of the floating bar. "Applied" once every open role is taken. */}
       {showInviteBar ? (
         <FloatingActionBar
+          secondary={secondary}
           primary={
             inviteBar === 'applied'
               ? {

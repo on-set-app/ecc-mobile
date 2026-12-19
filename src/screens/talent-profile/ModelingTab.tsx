@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -15,9 +14,12 @@ import {
   digitalsTiles,
   measurementRows,
   photosFromDate,
+  ProfileEditTargets,
   ProfileSections,
+  readinessCard,
   type HeroPhoto,
   type MeasurementRow,
+  type ProfileEditTarget,
   type ProfileMode,
   type ProfileSection as SectionId,
   type ProfileViewInput,
@@ -25,16 +27,15 @@ import {
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 import { AddValue, InfoPills, ProfileCard, ProfileSection } from './ProfileBlocks';
-import { PROFILE_EDIT_ROUTE, PROFILE_GALLERY_ROUTE, PROFILE_HUB_ROUTE } from './profile-routes';
+import { ProfileReadinessCard } from './ProfileReadinessCard';
 import { categoryLabel, measurementTitle, measurementValue } from './profile-words';
 
 // =============================================================================
-// Modeling tab (ProfileModeling board), with today's data: "What you model"
-// (the talent's model kinds), Digitals (DIGITALS photos, 2 across; the
-// owner's dashed "Add" tile while the slot is empty) and Measurements
-// (height, clothing, shoe; the owner's empty rows say "Add"). The ready card
-// and the chest / waist / hips rows join when the contract sends
-// readiness.modeling and chestCm / waistCm / hipsCm.
+// Modeling tab (ProfileModeling board): the owner's ready card, "What you
+// model" (the talent's model kinds), Digitals (2 across, up to 4; the
+// owner's dashed "Add" tile while the grid is not full) and Measurements
+// (height, chest, waist, hips, clothing, shoe; the owner's empty rows say
+// "Add" in amber, a producer sees the filled rows only).
 // =============================================================================
 
 const DIGITAL_COLUMNS = 2;
@@ -48,32 +49,44 @@ interface Props {
   readonly mode: ProfileMode;
   readonly sections: readonly SectionId[];
   readonly onOpenPhoto: (photo: HeroPhoto) => void;
+  readonly onEdit: (target: ProfileEditTarget) => void;
 }
 
-/** Where an empty measurement is filled in: height in the editor, sizes in the hub. */
-function measurementRoute(row: MeasurementRow): string {
-  return row.key === 'height' ? PROFILE_EDIT_ROUTE : PROFILE_HUB_ROUTE;
+/**
+ * Where an empty measurement is filled in: height in the profile editor,
+ * clothing and shoe with the sizes, chest / waist / hips as measurements.
+ */
+function measurementTarget(row: MeasurementRow): ProfileEditTarget {
+  switch (row.key) {
+    case 'height':
+      return ProfileEditTargets.Height;
+    case 'clothing':
+    case 'shoe':
+      return ProfileEditTargets.Sizes;
+    default:
+      return ProfileEditTargets.Measurements;
+  }
 }
 
-export function ModelingTab({ profile, input, mode, sections, onOpenPhoto }: Props) {
+export function ModelingTab({ profile, input, mode, sections, onOpenPhoto, onEdit }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
-  const router = useRouter();
   const owner = mode === 'owner';
-  const edit = (title: string, route: string | typeof PROFILE_GALLERY_ROUTE) =>
+  const edit = (title: string, target: ProfileEditTarget) =>
     owner
-      ? {
-          onPress: () => router.push(route as never),
-          accessibilityLabel: t('profile.editSectionA11y', { section: title }),
-        }
+      ? { onPress: () => onEdit(target), accessibilityLabel: t('profile.editSectionA11y', { section: title }) }
       : undefined;
 
   const render = (section: SectionId): ReactNode => {
     switch (section) {
+      case ProfileSections.Readiness: {
+        const card = readinessCard(input, 'MODELING', mode);
+        return card ? <ProfileReadinessCard key={section} card={card} onEdit={onEdit} /> : null;
+      }
       case ProfileSections.ModelKinds: {
         const title = owner ? t('profile.sections.modelKinds') : t('profile.sections.modelKindsViewer');
         return (
-          <ProfileSection key={section} title={title} edit={edit(title, PROFILE_EDIT_ROUTE)}>
+          <ProfileSection key={section} title={title} edit={edit(title, ProfileEditTargets.WorkTypes)}>
             <ProfileCard>
               <InfoPills
                 labels={modelKinds(profile.categories).map((kind) => categoryLabel(t, kind))}
@@ -96,14 +109,14 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto }: Pro
           <ProfileSection
             key={section}
             title={title}
-            edit={photos.length > 0 ? edit(title, PROFILE_GALLERY_ROUTE) : undefined}
+            edit={photos.length > 0 ? edit(title, ProfileEditTargets.Digitals) : undefined}
           >
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
               {tiles.map((tile) =>
                 tile.kind === 'photo' ? (
                   <DigitalTile key={tile.photo.id} photo={tile.photo} onOpen={onOpenPhoto} />
                 ) : (
-                  <AddDigitalTile key="add" onPress={() => router.push(PROFILE_GALLERY_ROUTE as never)} />
+                  <AddDigitalTile key="add" onPress={() => onEdit(ProfileEditTargets.Digitals)} />
                 ),
               )}
             </View>
@@ -118,7 +131,7 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto }: Pro
       case ProfileSections.Measurements: {
         const title = t('profile.sections.measurements');
         return (
-          <ProfileSection key={section} title={title} edit={edit(title, PROFILE_HUB_ROUTE)}>
+          <ProfileSection key={section} title={title} edit={edit(title, ProfileEditTargets.Measurements)}>
             <ListGroup>
               {measurementRows(input, mode).map((row) => {
                 const value = measurementValue(t, row);
@@ -132,7 +145,7 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto }: Pro
                     title={rowTitle}
                     trailing={<AddValue />}
                     accessibilityLabel={t('profile.measure.addA11y', { field: rowTitle })}
-                    onPress={() => router.push(measurementRoute(row) as never)}
+                    onPress={() => onEdit(measurementTarget(row))}
                   />
                 );
               })}

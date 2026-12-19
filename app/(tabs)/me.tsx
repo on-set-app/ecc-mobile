@@ -16,6 +16,7 @@ import {
   Text,
   VerifiedMark,
   pickInitials,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
@@ -39,10 +40,17 @@ import {
   IS_PUBLIC_PROFILE_WEB_LIVE,
   shareTalentProfile,
 } from '@/src/lib/share-profile';
+import {
+  availabilityPatch,
+  choiceFields,
+  withAvailability,
+  type AvailabilityChoice,
+  type ProfileEditTarget,
+} from '@/src/lib/profile-view-model';
 import { visibilityTitleKey } from '@/src/lib/profile-visibility';
 import { INVITE_FRIENDS_ROUTE } from '@/src/lib/referral-routes';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
-import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import {
   parseVerificationChecks,
   verificationSummary,
@@ -62,6 +70,7 @@ import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVeri
 import {
   PREVIEW_ON,
   PREVIEW_PARAM,
+  PROFILE_EDIT_TARGET_ROUTES,
   TALENT_PROFILE_ROUTE,
 } from '@/src/screens/talent-profile/profile-routes';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
@@ -161,6 +170,9 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const [credits, setCredits] = useState<OwnCredits | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
   const inviteRow = useInviteFriendsRow();
+  const toast = useToast();
+  // Only the newest status write may settle the pill (a slower older one is dropped).
+  const availabilitySeqRef = useRef(0);
   // Stale-while-revalidate: once fresh data rendered, a failed refetch keeps
   // it on screen instead of flipping to an error state.
   const hasLoadedRef = useRef(false);
@@ -212,6 +224,39 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
     setRefreshing(false);
   }, [load_]);
 
+  // The status pill's menu: shown at once, written with PATCH /talents/me,
+  // and put back (with a toast) when the write fails. Only the status
+  // fields roll back, so a refetch that landed meanwhile is kept.
+  const onChangeAvailability = useCallback(
+    async (choice: AvailabilityChoice) => {
+      if (load.status !== 'ready') return;
+      const before = {
+        availabilityStatus: load.profile.availabilityStatus,
+        busyUntil: load.profile.busyUntil,
+      };
+      const seq = ++availabilitySeqRef.current;
+      const isCurrent = () => seq === availabilitySeqRef.current;
+      setLoad((prev) =>
+        prev.status === 'ready' ? { status: 'ready', profile: withAvailability(prev.profile, choiceFields(choice)) } : prev,
+      );
+      try {
+        const saved = await updateTalentProfile(availabilityPatch(choice));
+        if (isCurrent()) setLoad({ status: 'ready', profile: saved });
+      } catch (err) {
+        if (!isCurrent()) return;
+        setLoad((prev) =>
+          prev.status === 'ready' ? { status: 'ready', profile: withAvailability(prev.profile, before) } : prev,
+        );
+        toast.showError(apiErrorCopy(err, t, { fallbackKey: 'profile.availability.saveFailed' }));
+      }
+    },
+    [load, t, toast],
+  );
+  const onEdit = useCallback(
+    (target: ProfileEditTarget) => router.push(PROFILE_EDIT_TARGET_ROUTES[target] as never),
+    [router],
+  );
+
   if (load.status !== 'ready') {
     return (
       <TabStateShell title={t('profile.myProfile')} onEdit={() => router.push('/profile-edit' as never)}>
@@ -249,6 +294,8 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       // Room for the floating tab bar (iOS, Android); 0 on web.
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
+      onEdit={onEdit}
+      onChangeAvailability={(choice) => void onChangeAvailability(choice)}
       // The producer layout of this same profile, with no actions.
       onPreview={() =>
         router.push({

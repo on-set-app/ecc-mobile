@@ -25,7 +25,9 @@ import {
   statCells,
   tabSections,
   visibleTabs,
+  type AvailabilityChoice,
   type HeroPhoto,
+  type ProfileEditTarget,
   type ProfileMode,
   type ProfileViewInput,
 } from '@/src/lib/profile-view-model';
@@ -82,6 +84,10 @@ export interface TalentProfileViewProps {
   readonly ownerSlot?: ReactNode;
   /** Owner: opens the producer-style preview of this profile. */
   readonly onPreview?: () => void;
+  /** Owner: every "Edit" / "Add" of the tabs (the screen maps it to a route). */
+  readonly onEdit?: (target: ProfileEditTarget) => void;
+  /** Owner: the status pill's menu choice (the screen writes it). */
+  readonly onChangeAvailability?: (choice: AvailabilityChoice) => void;
   /** Producer layout: the round back button. */
   readonly onBack?: () => void;
   /** Producer: the round "more" button (report). Absent in the preview. */
@@ -100,6 +106,8 @@ export function TalentProfileView({
   credits,
   ownerSlot,
   onPreview,
+  onEdit = noEdit,
+  onChangeAvailability,
   onBack,
   onMore,
   bottomInset = 0,
@@ -146,6 +154,7 @@ export function TalentProfileView({
             onOpenMedia={setViewerIndex}
             credits={credits}
             onOpenShowreel={() => setShowreelOpen(true)}
+            onEdit={onEdit}
           />
         );
       case ProfileTabs.Acting:
@@ -157,13 +166,30 @@ export function TalentProfileView({
             sections={sections}
             credits={credits}
             onOpenShowreel={() => setShowreelOpen(true)}
+            onEdit={onEdit}
           />
         );
       case ProfileTabs.Commercial:
-        return <CommercialTab profile={profile} mode={mode} sections={sections} />;
+        return (
+          <CommercialTab
+            profile={profile}
+            input={input}
+            mode={mode}
+            sections={sections}
+            onOpenPhoto={openPhoto}
+            onEdit={onEdit}
+          />
+        );
       case ProfileTabs.Modeling:
         return (
-          <ModelingTab profile={profile} input={input} mode={mode} sections={sections} onOpenPhoto={openPhoto} />
+          <ModelingTab
+            profile={profile}
+            input={input}
+            mode={mode}
+            sections={sections}
+            onOpenPhoto={openPhoto}
+            onEdit={onEdit}
+          />
         );
     }
   })();
@@ -201,7 +227,11 @@ export function TalentProfileView({
         onEditPhotos={owner ? go(PROFILE_GALLERY_ROUTE) : undefined}
       />
 
-      <ProfileIdentity profile={profile} photos={photos} />
+      <ProfileIdentity
+        profile={profile}
+        photos={photos}
+        onChangeAvailability={owner ? onChangeAvailability : undefined}
+      />
 
       <ProfileStatsCard cells={statCells(input)} />
 
@@ -310,6 +340,9 @@ export function TalentProfileView({
     </View>
   );
 }
+
+/** The producer layout has no edit actions; the owner's screen passes its own. */
+function noEdit(): void {}
 
 /** Owner: "My profile" in the large title, Settings as a round button. */
 function OwnerTitleRow() {

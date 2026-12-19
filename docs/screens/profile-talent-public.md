@@ -10,28 +10,30 @@
 
 ## UI structure (top to bottom)
 - **Hero pager** (`ProfileHeroPager`): width follows the screen, height 420/358 (owner) or 440/358 (producer), corners `radius.hero`. Shows the shot label and month chip, the "1/4" counter, compact previous/next RoundButtons (mirrored in RTL), page dots, and the owner's "Edit photos" pill (goes to the gallery editor). It pages with a swipe in reading direction (rules in `src/lib/hero-swipe.ts`) and preloads the neighbouring photos. For screen readers it is an adjustable element: the name is the label, and the position and shot are the value, announced on every page change. The cover always leads. A tap opens the full-screen `MediaViewerModal`.
-- **Identity**: name, age (hidden for hideAge or minors), verified tick (only with `idVerifiedAt`), founding-talent tag, type line, city, "Photos from <month>".
-- **Stats card**: Height / cm · Playing age (falls back to Age, hidden when age is hidden) · Rating (hidden with no reviews).
+- **Identity**: name, age (hidden for hideAge or minors), verified tick (only with `idVerifiedAt`), founding-talent tag, type line, city with the availability pill at the end of the row, "Photos from <month>".
+- **Availability pill** (`AvailabilityPill`, from `availabilityStatus` and `busyUntil`): "Open to work" (success tone), "Busy until <day>" (warning tone) or "Not looking" (neutral). Hidden when the server doesn't send the status. For the owner it is a button: a menu with Open / Busy until… / Not looking, and Busy asks for a day (today to today + 365, Cairo time) in a sheet. The owner's screen writes it optimistically through `updateTalentProfile` and rolls only the status back (with a toast) if the save fails. OPEN and NOT_LOOKING don't send `busyUntil`; the server clears it.
+- **Stats card**: Height / cm · Playing age `playingAgeMin–playingAgeMax` (falls back to Age when there is no range; Age is hidden when the age is hidden) · Rating (hidden with no reviews).
 - **Owner only**: Edit profile (the screen's one amber fill) + Preview profile (outline), then one "Complete your profile" card with the next step.
-- **Segment tabs**: Overview plus the talent's work types (Acting, Commercial, Modeling). Hidden when there is only one tab. A producer never sees an empty tab.
-- **Overview**: About, Skills, Videos (non-showreel videos, both modes), then:
+- **Segment tabs**: Overview plus the talent's work types (Acting, Commercial, Modeling; the category → tab map is the shared `talentTabs` in `src/shared/taxonomy/profile.ts`). Hidden when there is only one tab. A producer never sees an empty tab.
+- **Readiness card** (owner only, first on each work-type tab, from `readiness[tab]`): "Acting profile · n of total", a progress bar, and the next missing item as a pressable hint that goes to the right editor (`READINESS_EDIT_TARGET` → `PROFILE_EDIT_TARGET_ROUTES`). Done → "Ready. You rank first for … roles that fit you." Never shown to producers or in preview.
+- **Overview**: Introduction video (the asset with `isIntro`; the owner sees "Introduction video" with an add state when they have none, a producer sees "Meet <first name>"), About, Skills, Videos (videos that are neither the showreel nor the intro, both modes), then:
   - owner: "Manage your profile" rows, Reviews & credits, Links, and the account rows (`ownerSlot`);
   - producer: Languages & dialects, Look & sizes, Availability & travel, Reviews & credits, Links.
   - Reviews & credits: rating with the recommend share, "Trust checks · n of 4 checks done" (the owner's opens their own checks, a producer's passes the talent id), and the ON-SET credits count.
   - A talent without an Acting tab gets the showreel (after Skills) and the credits (before Reviews & credits) here, when there are any. A talent without a Modeling tab gets their digitals at the end of the hero.
-- **Acting**: showreel card (plays in `ReelViewer`), ON-SET credits tagged "ON-SET" with "Show all" (goes to `/profiles/talent/[id]/credits`), outside credits.
-- **Commercial**: look changes the talent accepts.
-- **Modeling**: what they model, digitals, measurements.
+- **Acting**: Playing age (`playingAgeMin`–`playingAgeMax` years; the owner also sees a line with their real age), showreel card (plays in `ReelViewer`), Training (`training[]`: name, then "place · year"), ON-SET credits tagged "ON-SET" with "Show all" (goes to `/profiles/talent/[id]/credits`), outside credits.
+- **Commercial**: Natural photos (`NATURAL` shot type, up to 6, three across, each with its capture month), Brands in the last 12 months (`recentBrands[]`: "category · brand" and the month, newest first, only months inside the 12-month window; "none" when the talent answered with an empty list), look changes the talent accepts, Not open to (`notOpenTo[]` chips; "none" for an empty list).
+- **Modeling**: what they model, digitals (up to 4 once the server knows the profile phase, else 1), measurements (height, sizes, and `chestCm`, `waistCm`, `hipsCm` when sent).
 
-The owner gets an empty state with an action wherever the producer would get nothing.
+The owner gets an empty state with an action wherever the producer would get nothing. Empty states for the new fields (playing age, training, natural photos, brands, not open to, intro video) only show when the server sends the field, so an older server doesn't ask for things it can't save.
 
 ## Producer action bar
 - Primary: amber "Invite to project". It opens `InviteToApplySheet`.
 - When the talent already applied or was invited to every open role, it becomes an inert "Applied", with a fuller screen-reader label.
-- Save and Share wait for a backend. The scroll is padded with `useFloatingActionBarInset`.
+- Secondary: a bookmark Save toggle (`saveTalent` / `unsaveTalent`, `POST`/`DELETE /talents/:id/save`). It reads `saved` from the profile, flips optimistically and rolls back with a toast (e.g. `SAVED_TALENT_LIMIT` → "You've saved as many talent as you can…"). Shown only when the server sends `saved` and the invite bar shows. There is no Share. The scroll is padded with `useFloatingActionBarInset`.
 
 ## Privacy
-The producer layout never renders bloodType, maritalStatus, educationLevel or allergies (`withoutProducerHiddenFields`), even if an older server sends them.
+The producer layout never renders bloodType, maritalStatus, educationLevel or allergies: `withoutProducerHiddenFields` removes the keys, even if an older server sends them. `readiness`, `sectionsSavedAt` and `saved` are owner/viewer state: preview drops them and derives `tabReady` from readiness. Preview also applies the brand rule (`recentBrandsAsProducerSees`): months outside the window go, and the brand name shows only when `showBrand` is true (otherwise just the category). Preview keeps chest/waist/hips, as a verified producer would see them.
 
 ## States
 - Loading and error keep the native header (back bar). The ready state hides it and draws its own round buttons.
@@ -40,4 +42,5 @@ The producer layout never renders bloodType, maritalStatus, educationLevel or al
 ## Data
 - Producer and preview: `GET /public/talents/:id` (embeds `credits` and `creditsTotal`).
 - Owner: `getOwnTalentProfile()`, plus a quiet public fetch for the ON-SET credits.
-- Waiting for the backend: `playingAgeMin` and `playingAgeMax` (stats), `chestCm`, `waistCm` and `hipsCm` (measurements), an availability field (the availability pill), Save and Share, and more than one digitals photo.
+- Profile-phase fields (all optional on the read side, shared schemas in `src/shared/dto/talent.ts`): `playingAgeMin/Max`, `training`, `notOpenTo`, `recentBrands`, `chestCm/waistCm/hipsCm`, `availabilityStatus`, `busyUntil`, `readiness`, `sectionsSavedAt`, `tabReady`, `saved`; media `isIntro` and the `NATURAL` shot type. `availabilityStatus` being present is how the app knows the server has the profile phase (`knowsProfilePhase`).
+- Intro video: `setIntroVideo` / `clearIntroVideo` (`POST`/`DELETE /media/:id/intro`); shot labels: `relabelMedia` (`PATCH /media/:id`).

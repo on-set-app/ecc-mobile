@@ -11,10 +11,10 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 
 ## UI structure
 **Talent** (`TalentPane` → `TalentProfileView mode="owner"`, full layout in `profile-talent-public.md`):
-- "My profile" title with a round Settings button, the hero pager with "Edit photos", identity, stats
+- "My profile" title with a round Settings button, the hero pager with "Edit photos", identity with the availability pill (tap to change), stats
 - "Edit profile" (amber primary) · "Preview profile" (outline, opens `/profiles/talent/[id]?preview=1`)
 - One "Complete your profile" card (percentage + next step, to `/profile-complete`)
-- Tabs; Overview ends with the owner slot (account rows)
+- Tabs; each work-type tab starts with its readiness card; Overview ends with the owner slot (account rows)
 
 **Producer** (`ProducerPane` inside `GlassBackdrop` with a small "Profile" header; a language-toggle Pressable is commented out):
 - `HeroBlock`: brass-initials avatar, company name, meta "company type · City, Governorate", inline verified dot
@@ -32,6 +32,8 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 - Talent fetch: `getOwnTalentProfile()`; producer fetch: `getOwnProducerProfile()` + `listOwnVerifications()` in parallel (verifications failure swallowed to `[]`)
 - Talent also loads its ON-SET credits quietly from `getTalentPublicProfile(id)`
 - "Edit profile" → `/profile-edit` (talent) or `/producer-profile-edit` (producer); "Complete your profile" → `/profile-complete`
+- Section empty states and readiness hints → `PROFILE_EDIT_TARGET_ROUTES[target]` (`src/screens/talent-profile/profile-routes.ts`): the gallery editor for photos and videos, `/profile-edit` for playing age, training, credits, work types and height, `/profile-complete` for look changes, brands, not open to, sizes and measurements
+- Availability pill → `updateTalentProfile({ availabilityStatus, busyUntil? })`, optimistic; on failure only the status rolls back, with the toast "profile.availability.saveFailed"
 - `VerificationCard` tap (unverified/rejected) → `/verify-producer`
 - "Sign out" → `clearSession()` + `router.replace('/role-splash')`
 
