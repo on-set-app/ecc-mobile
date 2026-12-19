@@ -1,8 +1,8 @@
 import {
   SAVED_TALENT_PAGE_MAX,
-  type SavedTalentItem,
-  type SavedTalentPage,
-  type SavedTalentParams,
+  type SavedTalentRow,
+  type SavedTalentResult,
+  type SavedTalentQuery,
 } from '../shared/dto/talent';
 import { createDeferredCommitScheduler } from './deferred-commit';
 import {
@@ -26,7 +26,7 @@ import {
 } from './saved-talent';
 import { BOARD_SWIPE } from './swipe';
 
-function row(id: string, savedAt = '2026-12-19T10:00:00.000Z'): SavedTalentItem {
+function row(id: string, savedAt = '2026-12-19T10:00:00.000Z'): SavedTalentRow {
   return {
     id,
     displayName: `Talent ${id}`,
@@ -44,12 +44,12 @@ function row(id: string, savedAt = '2026-12-19T10:00:00.000Z'): SavedTalentItem 
   };
 }
 
-function page(ids: string[], nextCursor: string | null = null): SavedTalentPage {
+function page(ids: string[], nextCursor: string | null = null): SavedTalentResult {
   return { items: ids.map((id) => row(id)), nextCursor };
 }
 
 /** Rows "r1".."rN", newest first (savedAt counts down). */
-function rows(n: number, prefix = 'r'): SavedTalentItem[] {
+function rows(n: number, prefix = 'r'): SavedTalentRow[] {
   return Array.from({ length: n }, (_, i) =>
     row(`${prefix}${i + 1}`, new Date(Date.UTC(2026, 11, 19) - i * 60_000).toISOString()),
   );
@@ -60,12 +60,12 @@ function run(state: SavedTalentState, ...actions: SavedTalentAction[]): SavedTal
 }
 
 const NONE: SavedTalentRemovalsSnapshot = { hidden: new Set(), gone: new Map() };
-const ids = (items: readonly SavedTalentItem[]) => items.map((item) => item.id);
+const ids = (items: readonly SavedTalentRow[]) => items.map((item) => item.id);
 
 /** A fake GET /producers/me/saved-talent over a fixed list, cursor = next index. */
-function fakeServer(all: SavedTalentItem[]) {
-  const calls: SavedTalentParams[] = [];
-  const list = (query: SavedTalentParams): Promise<SavedTalentPage> => {
+function fakeServer(all: SavedTalentRow[]) {
+  const calls: Partial<SavedTalentQuery>[] = [];
+  const list = (query: Partial<SavedTalentQuery>): Promise<SavedTalentResult> => {
     calls.push(query);
     const start = query.cursor ? Number(query.cursor) : 0;
     const end = start + (query.limit ?? 20);
@@ -209,7 +209,7 @@ describe('fetchSavedTalentRows (focus reload)', () => {
   });
 
   it('stops even if the server never ends the list', async () => {
-    const list = jest.fn((query: SavedTalentParams) =>
+    const list = jest.fn((query: Partial<SavedTalentQuery>) =>
       Promise.resolve({ items: [], nextCursor: `${query.cursor ?? ''}x` }),
     );
     await fetchSavedTalentRows(list, 10);

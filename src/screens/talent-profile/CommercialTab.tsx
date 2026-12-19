@@ -17,6 +17,7 @@ import {
   readinessCard,
   recentBrandRows,
   type HeroPhoto,
+  type ProfileEditHandler,
   type ProfileEditTarget,
   type ProfileMode,
   type ProfileSection as SectionId,
@@ -49,17 +50,17 @@ interface Props {
   readonly mode: ProfileMode;
   readonly sections: readonly SectionId[];
   readonly onOpenPhoto: (photo: HeroPhoto) => void;
-  readonly onEdit: (target: ProfileEditTarget) => void;
+  readonly onEdit: ProfileEditHandler;
 }
 
 export function CommercialTab({ profile, input, mode, sections, onOpenPhoto, onEdit }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const owner = mode === 'owner';
-  const editAction = (title: string, target: ProfileEditTarget) =>
-    owner
-      ? { onPress: () => onEdit(target), accessibilityLabel: t('profile.editSectionA11y', { section: title }) }
-      : undefined;
+  const editAction = (title: string, target: ProfileEditTarget) => {
+    const onPress = owner ? onEdit(target) : undefined;
+    return onPress ? { onPress, accessibilityLabel: t('profile.editSectionA11y', { section: title }) } : undefined;
+  };
   /** The owner's "none" answer, as a quiet line in a card. */
   const noneCard = (text: string) => (
     <ProfileCard>
@@ -94,7 +95,7 @@ export function CommercialTab({ profile, input, mode, sections, onOpenPhoto, onE
               <EmptyPrompt
                 message={t('profile.empty.naturalPhotos')}
                 actionLabel={t('profile.add.naturalPhotos')}
-                onPress={() => onEdit(ProfileEditTargets.NaturalPhotos)}
+                onPress={onEdit(ProfileEditTargets.NaturalPhotos)}
               />
             )}
           </ProfileSection>
@@ -130,7 +131,7 @@ export function CommercialTab({ profile, input, mode, sections, onOpenPhoto, onE
               <EmptyPrompt
                 message={t('profile.empty.recentBrands')}
                 actionLabel={t('profile.add.recentBrands')}
-                onPress={() => onEdit(ProfileEditTargets.RecentBrands)}
+                onPress={onEdit(ProfileEditTargets.RecentBrands)}
               />
             )}
           </ProfileSection>
@@ -139,21 +140,25 @@ export function CommercialTab({ profile, input, mode, sections, onOpenPhoto, onE
       case ProfileSections.LookChanges: {
         const title = t('profile.sections.lookChanges');
         const labels = profile.lookChanges.map((value) => lookChangeLabel(t, value, lang));
+        // Saved with nothing picked: an answer ("none"), not a gap.
+        const none = answeredNone(input, 'lookChanges', profile.lookChanges);
         return (
           <ProfileSection
             key={section}
             title={title}
-            edit={labels.length > 0 ? editAction(title, ProfileEditTargets.LookChanges) : undefined}
+            edit={labels.length > 0 || none ? editAction(title, ProfileEditTargets.LookChanges) : undefined}
           >
             {labels.length > 0 ? (
               <ProfileCard>
                 <InfoPills labels={labels} tone="accent" />
               </ProfileCard>
+            ) : none ? (
+              noneCard(t('profile.lookChanges.none'))
             ) : (
               <EmptyPrompt
                 message={t('profile.empty.lookChanges')}
                 actionLabel={t('profile.add.lookChanges')}
-                onPress={() => onEdit(ProfileEditTargets.LookChanges)}
+                onPress={onEdit(ProfileEditTargets.LookChanges)}
               />
             )}
           </ProfileSection>
@@ -179,7 +184,7 @@ export function CommercialTab({ profile, input, mode, sections, onOpenPhoto, onE
               <EmptyPrompt
                 message={t('profile.empty.notOpenTo')}
                 actionLabel={t('profile.add.notOpenTo')}
-                onPress={() => onEdit(ProfileEditTargets.NotOpenTo)}
+                onPress={onEdit(ProfileEditTargets.NotOpenTo)}
               />
             )}
           </ProfileSection>

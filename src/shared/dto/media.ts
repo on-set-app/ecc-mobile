@@ -173,7 +173,7 @@ export const RelabelMediaInput = z.object({
   shotType: z.enum(ShotTypeValues).nullable().optional(),
   capturedAt: z.string().datetime().nullable().optional(),
 });
-export type RelabelMediaBody = z.infer<typeof RelabelMediaInput>;
+export type RelabelMediaInput = z.infer<typeof RelabelMediaInput>;
 
 export const MediaAssetView = z.object({
   id: z.string(),

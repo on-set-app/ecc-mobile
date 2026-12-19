@@ -177,13 +177,44 @@ describe('talent profile phase codes', () => {
     ['SAVED_TALENT_LIMIT', 409, 'talentSaved.errors.limit'],
   ])('%s has its own line', (code, status, key) => {
     expect(API_ERROR_CODE_COPY[code]).toBe(key);
-    expect(apiErrorCopy(new ApiError(status, code, 'English'), t, { lang: 'en', fallbackKey: 'x' })).toBe(`t:${key}`);
+    const params = code === 'MEDIA_SLOT_FULL' ? { shotType: 'HEADSHOT', max: 1 } : undefined;
+    expect(
+      apiErrorCopy(new ApiError(status, code, 'English', undefined, params), t, { lang: 'en', fallbackKey: 'x' }),
+    ).toBe(`t:${key}`);
   });
 
   it('a full slot says its max from the params', () => {
     const err = new ApiError(409, 'MEDIA_SLOT_FULL', 'Slot full', undefined, { shotType: 'DIGITALS', max: 4 });
     expect(apiErrorCopy(err, tWithParams, { lang: 'ar', fallbackKey: 'x' })).toBe(
-      't:profile.gallery.errors.slotFull:{"shotType":"DIGITALS","max":4}',
+      't:profile.gallery.errors.slotFull:{"max":4}',
     );
+  });
+
+  it('passes only the expected params, so i18next options cannot leak in', () => {
+    const err = new ApiError(409, 'MEDIA_SLOT_FULL', 'Slot full', undefined, {
+      max: 1,
+      count: 5,
+      context: 'male',
+      lng: 'en',
+      defaultValue: 'boom',
+    });
+    expect(apiErrorCopy(err, tWithParams, { lang: 'ar', fallbackKey: 'x' })).toBe(
+      't:profile.gallery.errors.slotFull:{"max":1}',
+    );
+  });
+
+  it.each([undefined, {}, { max: null }, { max: 'x'.repeat(0) }, { max: { nested: 1 } }])(
+    'a full slot without a usable max uses the line without a number (%p)',
+    (params) => {
+      const err = new ApiError(409, 'MEDIA_SLOT_FULL', 'Slot full', undefined, params as Record<string, unknown>);
+      expect(apiErrorCopy(err, tWithParams, { lang: 'ar', fallbackKey: 'x' })).toBe(
+        't:profile.gallery.errors.slotFullNoMax',
+      );
+    },
+  );
+
+  it('codes without params never pass the server params to t', () => {
+    const err = new ApiError(409, 'SAVED_TALENT_LIMIT', 'Limit', undefined, { count: 2 });
+    expect(apiErrorCopy(err, tWithParams, { lang: 'ar', fallbackKey: 'x' })).toBe('t:talentSaved.errors.limit');
   });
 });

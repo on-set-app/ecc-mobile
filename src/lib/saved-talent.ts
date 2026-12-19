@@ -1,9 +1,9 @@
 import {
   SAVED_TALENT_MAX,
   SAVED_TALENT_PAGE_MAX,
-  type SavedTalentItem,
-  type SavedTalentPage,
-  type SavedTalentParams,
+  type SavedTalentRow,
+  type SavedTalentResult,
+  type SavedTalentQuery,
 } from '../shared/dto/talent';
 import type { DeferredCommitScheduler } from './deferred-commit';
 import { BOARD_SWIPE } from './swipe';
@@ -44,7 +44,7 @@ import { BOARD_SWIPE } from './swipe';
 
 export interface SavedTalentState {
   /** Every row the screen holds, hidden ones included, in server order. */
-  readonly items: readonly SavedTalentItem[];
+  readonly items: readonly SavedTalentRow[];
   readonly nextCursor: string | null;
   /** Stamp of the reload the list came from; 0 before the first. */
   readonly reload: number;
@@ -54,7 +54,7 @@ export interface SavedTalentState {
 
 export type SavedTalentAction =
   /** A reload's rows, replacing the list. Dropped when older than the list. */
-  | { readonly type: 'reloaded'; readonly seq: number; readonly page: SavedTalentPage }
+  | { readonly type: 'reloaded'; readonly seq: number; readonly page: SavedTalentResult }
   /**
    * The page after `cursor`, asked for while the list came from reload
    * `reload`. Dropped if a reload landed since or the cursor moved on.
@@ -63,10 +63,10 @@ export type SavedTalentAction =
       readonly type: 'nextPage';
       readonly reload: number;
       readonly cursor: string;
-      readonly page: SavedTalentPage;
+      readonly page: SavedTalentResult;
     }
   /** A removed row came back (Undo, a failed DELETE) and isn't listed. */
-  | { readonly type: 'restore'; readonly item: SavedTalentItem };
+  | { readonly type: 'restore'; readonly item: SavedTalentRow };
 
 export const EMPTY_SAVED_TALENT: SavedTalentState = {
   items: [],
@@ -77,9 +77,9 @@ export const EMPTY_SAVED_TALENT: SavedTalentState = {
 
 /** Append a page, keeping the first copy of any talent already listed. */
 export function appendSavedPage(
-  items: readonly SavedTalentItem[],
-  page: readonly SavedTalentItem[],
-): SavedTalentItem[] {
+  items: readonly SavedTalentRow[],
+  page: readonly SavedTalentRow[],
+): SavedTalentRow[] {
   const seen = new Set(items.map((item) => item.id));
   const next = [...items];
   for (const item of page) {
@@ -94,7 +94,7 @@ export function appendSavedPage(
  * Put a returning row back in save order (newest first) when its place is
  * inside the loaded rows; past them it arrives with its page.
  */
-function withRestored(state: SavedTalentState, item: SavedTalentItem): SavedTalentState {
+function withRestored(state: SavedTalentState, item: SavedTalentRow): SavedTalentState {
   if (state.items.some((row) => row.id === item.id)) return state;
   const at = state.items.findIndex((row) => row.savedAt < item.savedAt);
   if (at < 0) {
@@ -138,14 +138,14 @@ export function savedTalentReducer(
  * cap, so a server that kept answering with a cursor can't loop it.
  */
 export async function fetchSavedTalentRows(
-  list: (query: SavedTalentParams) => Promise<SavedTalentPage>,
+  list: (query: Partial<SavedTalentQuery>) => Promise<SavedTalentResult>,
   target: number,
-): Promise<SavedTalentPage> {
+): Promise<SavedTalentResult> {
   const maxPages = Math.ceil(SAVED_TALENT_MAX / SAVED_TALENT_PAGE_MAX) + 1;
-  let items: SavedTalentItem[] = [];
+  let items: SavedTalentRow[] = [];
   let cursor: string | null = null;
   for (let n = 0; n < maxPages; n++) {
-    const page: SavedTalentPage = await list(
+    const page: SavedTalentResult = await list(
       cursor === null ? { limit: SAVED_TALENT_PAGE_MAX } : { cursor, limit: SAVED_TALENT_PAGE_MAX },
     );
     items = appendSavedPage(items, page.items);
@@ -217,13 +217,13 @@ export interface SavedTalentRemovals {
    * that failed (the row is back by then). False when it is already on its
    * way out.
    */
-  remove: (item: SavedTalentItem, onUnsaveFailed: (err: unknown) => void) => boolean;
+  remove: (item: SavedTalentRow, onUnsaveFailed: (err: unknown) => void) => boolean;
   /** Cancel a scheduled DELETE and show the row again. False when it was too late. */
   undo: (id: string) => boolean;
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => SavedTalentRemovalsSnapshot;
   /** Hears every row that comes back, so a list that no longer holds it can put it back. */
-  onRestore: (listener: (item: SavedTalentItem) => void) => () => void;
+  onRestore: (listener: (item: SavedTalentRow) => void) => () => void;
 }
 
 /** The deferred-commit key for one talent's unsave. */
@@ -242,18 +242,18 @@ export function createSavedTalentRemovals(deps: {
   unsave: (id: string) => Promise<unknown>;
 }): SavedTalentRemovals {
   let stamps = 0;
-  const outgoing = new Map<string, SavedTalentItem>();
+  const outgoing = new Map<string, SavedTalentRow>();
   const gone = new Map<string, number>();
   let snapshot: SavedTalentRemovalsSnapshot = { hidden: new Set(), gone: new Map() };
   const listeners = new Set<() => void>();
-  const restoreListeners = new Set<(item: SavedTalentItem) => void>();
+  const restoreListeners = new Set<(item: SavedTalentRow) => void>();
 
   const publish = () => {
     snapshot = { hidden: new Set(outgoing.keys()), gone: new Map(gone) };
     listeners.forEach((listener) => listener());
   };
 
-  const bringBack = (item: SavedTalentItem) => {
+  const bringBack = (item: SavedTalentRow) => {
     outgoing.delete(item.id);
     publish();
     restoreListeners.forEach((listener) => listener(item));
@@ -315,7 +315,7 @@ export function createSavedTalentRemovals(deps: {
 export function visibleSavedTalent(
   state: SavedTalentState,
   removals: SavedTalentRemovalsSnapshot,
-): SavedTalentItem[] {
+): SavedTalentRow[] {
   return state.items.filter((item) => {
     if (removals.hidden.has(item.id)) return false;
     const goneAt = removals.gone.get(item.id);

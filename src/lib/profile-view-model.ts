@@ -1,8 +1,8 @@
 import { SHOT_TYPE_LIMITS, type MediaAssetView } from '../shared/dto/media';
 import {
   isRecentBrandMonth,
-  type RecentBrandEntry,
-  type TabReadyFlags,
+  type RecentBrandView,
+  type TabReadyMap,
   type TalentPublicView,
   type UpdateTalentProfileInput,
 } from '../shared/dto/talent';
@@ -132,9 +132,9 @@ export function withoutProducerHiddenFields<T extends TalentPublicView>(profile:
  * no `showBrand`.
  */
 export function recentBrandsAsProducerSees(
-  entries: readonly RecentBrandEntry[],
+  entries: readonly RecentBrandView[],
   now: Date = new Date(),
-): RecentBrandEntry[] {
+): RecentBrandView[] {
   return entries
     .filter((entry) => isRecentBrandMonth(entry.month, now))
     .map((entry) => ({
@@ -145,7 +145,7 @@ export function recentBrandsAsProducerSees(
 }
 
 /** B4: the owner's checklist as the producer's ready-per-tab flags. */
-function tabReadyOf(readiness: TalentPublicView['readiness']): TabReadyFlags | undefined {
+function tabReadyOf(readiness: TalentPublicView['readiness']): TabReadyMap | undefined {
   if (readiness === undefined) return undefined;
   return Object.fromEntries(readiness.map((entry) => [entry.tab, entry.ready]));
 }
@@ -621,21 +621,27 @@ export interface ProfileAvailability {
 export function availabilityOf(
   input: Pick<ProfileViewInput, 'availabilityStatus' | 'busyUntil'>,
 ): ProfileAvailability | null {
-  if (input.availabilityStatus === undefined) return null;
+  if (input.availabilityStatus === undefined || input.availabilityStatus === null) return null;
   const busy = input.availabilityStatus === AvailabilityStatuses.BUSY;
+  // Delta 1: a BUSY with no date reads OPEN.
+  if (busy && !input.busyUntil) return { status: AvailabilityStatuses.OPEN, busyUntil: null };
   return { status: input.availabilityStatus, busyUntil: busy ? (input.busyUntil ?? null) : null };
 }
 
 export type AvailabilityTone = 'success' | 'warning' | 'neutral';
 
-/** Green only for "Open to work" (a confirmed state); Busy amber-soft; Not looking neutral. */
+/**
+ * Green only for "Open to work" (a confirmed state); Busy amber-soft; Not
+ * looking neutral. Responses aren't parsed at runtime, so a status a newer
+ * server adds is neutral too.
+ */
 export function availabilityTone(status: AvailabilityStatus): AvailabilityTone {
   switch (status) {
     case AvailabilityStatuses.OPEN:
       return 'success';
     case AvailabilityStatuses.BUSY:
       return 'warning';
-    case AvailabilityStatuses.NOT_LOOKING:
+    default:
       return 'neutral';
   }
 }
@@ -661,6 +667,31 @@ export function withAvailability<T extends Pick<TalentPublicView, 'availabilityS
   next: Pick<TalentPublicView, 'availabilityStatus' | 'busyUntil'>,
 ): T {
   return { ...profile, availabilityStatus: next.availabilityStatus, busyUntil: next.busyUntil };
+}
+
+export type AvailabilityFields = Pick<TalentPublicView, 'availabilityStatus' | 'busyUntil'>;
+
+/** The status fields of a profile (what the owner's status sync tracks). */
+export function availabilityFieldsOf(profile: AvailabilityFields): AvailabilityFields {
+  return { availabilityStatus: profile.availabilityStatus, busyUntil: profile.busyUntil ?? null };
+}
+
+export function sameAvailabilityFields(a: AvailabilityFields, b: AvailabilityFields): boolean {
+  return a.availabilityStatus === b.availabilityStatus && (a.busyUntil ?? null) === (b.busyUntil ?? null);
+}
+
+/**
+ * The PATCH body for wanted status fields. Always carries the status (a lone
+ * busyUntil is refused, delta 1); the day only with BUSY.
+ */
+export function availabilityFieldsPatch(fields: AvailabilityFields): UpdateTalentProfileInput {
+  if (fields.availabilityStatus === AvailabilityStatuses.BUSY && fields.busyUntil) {
+    return availabilityPatch({ status: AvailabilityStatuses.BUSY, busyUntil: fields.busyUntil });
+  }
+  if (fields.availabilityStatus === AvailabilityStatuses.NOT_LOOKING) {
+    return availabilityPatch({ status: AvailabilityStatuses.NOT_LOOKING });
+  }
+  return availabilityPatch({ status: AvailabilityStatuses.OPEN });
 }
 
 /** A choice as the fields it writes. */
@@ -736,6 +767,17 @@ export const ProfileEditTargets = {
 
 export type ProfileEditTarget = (typeof ProfileEditTargets)[keyof typeof ProfileEditTargets];
 
+/**
+ * The owner's way into an editor: the press handler for a target, or
+ * undefined while no editor can change that field yet (M3 builds them).
+ * With undefined, the profile shows the empty-state line with no button,
+ * and a readiness hint that is plain text.
+ */
+export type ProfileEditHandler = (target: ProfileEditTarget) => (() => void) | undefined;
+
+/** A handler for screens with no editors (producer, preview). */
+export const NO_PROFILE_EDITOR: ProfileEditHandler = () => undefined;
+
 /** Where a readiness item's hint line takes the owner. */
 export const READINESS_EDIT_TARGET: Readonly<Record<ReadinessItemKey, ProfileEditTarget>> = {
   playing_age: ProfileEditTargets.PlayingAge,
@@ -772,7 +814,7 @@ export function trainingParts(entry: { title: string; place: string | null; year
 export function recentBrandRows(
   input: Pick<ProfileViewInput, 'recentBrands'>,
   now: Date = new Date(),
-): RecentBrandEntry[] {
+): RecentBrandView[] {
   return (input.recentBrands ?? [])
     .filter((entry) => isRecentBrandMonth(entry.month, now))
     .slice()

@@ -18,7 +18,7 @@ import {
   ProfileEditTargets,
   ProfileSections,
   typeLineCategories,
-  type ProfileEditTarget,
+  type ProfileEditHandler,
   type ProfileMode,
   type ProfileSection as SectionId,
   type ProfileViewInput,
@@ -77,7 +77,7 @@ interface Props {
   /** ON-SET work, for the credits that sit here when there is no Acting tab. */
   readonly credits?: { readonly items: readonly CreditView[]; readonly total: number };
   readonly onOpenShowreel: () => void;
-  readonly onEdit: (target: ProfileEditTarget) => void;
+  readonly onEdit: ProfileEditHandler;
 }
 
 /** "Omar" of "Omar Hassan", for "Meet Omar". */
@@ -124,16 +124,14 @@ export function OverviewTab({
         const intro = introVideoOf(input);
         const meet = t('profile.intro.meet', { name: isolate(firstName(profile.displayName)) });
         const title = owner ? t('profile.intro.title') : meet;
+        const editIntro = onEdit(ProfileEditTargets.IntroVideo);
         return (
           <ProfileSection
             key={section}
             title={title}
             edit={
-              owner && intro
-                ? {
-                    onPress: () => onEdit(ProfileEditTargets.IntroVideo),
-                    accessibilityLabel: t('profile.editSectionA11y', { section: title }),
-                  }
+              owner && intro && editIntro
+                ? { onPress: editIntro, accessibilityLabel: t('profile.editSectionA11y', { section: title }) }
                 : undefined
             }
           >
@@ -152,7 +150,7 @@ export function OverviewTab({
               <EmptyPrompt
                 message={t('profile.empty.introVideo')}
                 actionLabel={t('profile.add.introVideo')}
-                onPress={() => onEdit(ProfileEditTargets.IntroVideo)}
+                onPress={editIntro}
               />
             )}
           </ProfileSection>

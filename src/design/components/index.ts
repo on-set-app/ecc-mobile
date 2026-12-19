@@ -62,6 +62,8 @@ export { ProjectStatusBadge } from './ProjectStatusBadge';
 export { RatingInput } from './RatingInput';
 export { RatingStars } from './RatingStars';
 export { RoundButton, type ChromeIconState, type RoundButtonProps } from './RoundButton';
+/** zIndex and elevation for chrome floating above scroll content (top rows, StatusBarBackdrop). */
+export { FLOATING_CHROME_LAYER } from '../../lib/floating-chrome';
 export { ScreenShell } from './ScreenShell';
 export { SheetHeader } from './SheetHeader';
 export { SearchField, type SearchFieldProps } from './SearchField';
@@ -72,6 +74,7 @@ export {
   SkillProficiencyChipDisplay,
   type SkillProficiencyLevel,
 } from './SkillProficiencyChip';
+export { StatusBarBackdrop } from './StatusBarBackdrop';
 export { Stack } from './Stack';
 export { Surface } from './Surface';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';

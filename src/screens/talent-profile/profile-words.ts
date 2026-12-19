@@ -18,7 +18,7 @@ import {
   type LookChangeChip,
 } from '@/src/shared/taxonomy/attributes';
 import {
-  BRAND_CATEGORY_LABELS,
+  brandCategoryLabelFor,
   isNotOpenToChip,
   NOT_OPEN_TO_CHIP_LABELS_EN,
 } from '@/src/shared/taxonomy/profile';
@@ -49,8 +49,9 @@ export function yearMonthLabel(month: string, lang: DateLang): string {
 }
 
 /** A brand category in the reader's language (the shared taxonomy's labels). */
+/** A brand category's label; an unknown one reads as OTHER. */
 export function brandCategoryLabel(category: BrandCategory, lang: DateLang): string {
-  return BRAND_CATEGORY_LABELS[category][lang];
+  return brandCategoryLabelFor(category, lang);
 }
 
 /** A "Not open to" chip: English label in English, the canonical value in Arabic. */
@@ -72,6 +73,9 @@ export function availabilityLabel(t: TFunction, availability: ProfileAvailabilit
             date: formatCalendarDay(availability.busyUntil, lang),
           })
         : t('profile.availability.status.BUSY');
+    default:
+      // A status a newer server adds: its own words, not a crash.
+      return String(availability.status);
   }
 }
 

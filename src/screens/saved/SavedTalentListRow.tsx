@@ -19,7 +19,7 @@ import { unsaveSwipeCommits, unsaveSwipeOffset } from '@/src/lib/saved-talent';
 import { claimsSwipe } from '@/src/lib/swipe';
 import { placeLine, searchRowReel, talentCardA11yLabel, typeLine } from '@/src/lib/talent-card';
 import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
-import type { SavedTalentItem } from '@/src/shared/dto/talent';
+import type { SavedTalentRow } from '@/src/shared/dto/talent';
 
 // =============================================================================
 // One saved talent (M4, app/saved-talent.tsx): the project board's person row
@@ -50,16 +50,16 @@ const REMOVE_ACTION = 'remove';
 export const SAVED_TALENT_ROW_SEPARATOR_INSET = space[4] + AVATAR_SIZE + space[3];
 
 interface Props {
-  readonly row: SavedTalentItem;
+  readonly row: SavedTalentRow;
   readonly onOpen: (id: string) => void;
   /** False when the row was not removed (already on its way out). */
   readonly onRemove: (id: string) => boolean;
-  readonly onLongPress: (row: SavedTalentItem) => void;
+  readonly onLongPress: (row: SavedTalentRow) => void;
   /** Told while the row holds a swipe, so the list stops scrolling meanwhile. */
   readonly onSwipeActive: (active: boolean) => void;
 }
 
-export const SavedTalentRow = memo(function SavedTalentRow({
+export const SavedTalentListRow = memo(function SavedTalentListRow({
   row,
   onOpen,
   onRemove,

@@ -48,8 +48,8 @@ import {
 } from '@/src/lib/saved-talent';
 import { unsaveTalent } from '@/src/lib/talent-client';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
-import { SAVED_TALENT_ROW_SEPARATOR_INSET, SavedTalentRow } from '@/src/screens/saved/SavedTalentRow';
-import { SAVED_TALENT_PAGE_DEFAULT, type SavedTalentItem } from '@/src/shared/dto/talent';
+import { SAVED_TALENT_ROW_SEPARATOR_INSET, SavedTalentListRow } from '@/src/screens/saved/SavedTalentListRow';
+import { SAVED_TALENT_PAGE_DEFAULT, type SavedTalentRow } from '@/src/shared/dto/talent';
 
 // =============================================================================
 // Saved talent (talent profile phase, M4) — the talent a producer bookmarked.
@@ -230,7 +230,7 @@ function SavedTalentScreen() {
   );
 
   const openActions = useCallback(
-    (item: SavedTalentItem) => {
+    (item: SavedTalentRow) => {
       confirmSheet.show({
         presentation: 'menu',
         title: isolate(item.displayName),
@@ -244,8 +244,8 @@ function SavedTalentScreen() {
   );
 
   const renderRow = useCallback(
-    ({ item }: ListRenderItemInfo<SavedTalentItem>) => (
-      <SavedTalentRow
+    ({ item }: ListRenderItemInfo<SavedTalentRow>) => (
+      <SavedTalentListRow
         row={item}
         onOpen={openProfile}
         onRemove={remove}

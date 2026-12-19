@@ -6,7 +6,7 @@ import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import {
   READINESS_EDIT_TARGET,
-  type ProfileEditTarget,
+  type ProfileEditHandler,
   type ReadinessCard,
 } from '@/src/lib/profile-view-model';
 
@@ -25,7 +25,7 @@ export function ProfileReadinessCard({
   onEdit,
 }: {
   readonly card: ReadinessCard;
-  readonly onEdit: (target: ProfileEditTarget) => void;
+  readonly onEdit: ProfileEditHandler;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -37,6 +37,8 @@ export function ProfileReadinessCard({
     : next !== null
       ? t(`profile.readiness.items.${next}`)
       : null;
+  // No editor for the next item yet: the hint is plain text, no chevron.
+  const openNext = !card.ready && next !== null ? onEdit(READINESS_EDIT_TARGET[next]) : undefined;
 
   return (
     <View
@@ -45,7 +47,7 @@ export function ProfileReadinessCard({
         borderRadius: radius.lg,
         paddingHorizontal: space[4],
         paddingTop: space[4],
-        paddingBottom: hint !== null && next !== null && !card.ready ? space[1] : space[4],
+        paddingBottom: openNext ? space[1] : space[4],
         gap: space[2],
       }}
     >
@@ -63,9 +65,9 @@ export function ProfileReadinessCard({
         height={BAR_HEIGHT}
         accessibilityLabel={`${title}, ${count}`}
       />
-      {hint === null ? null : !card.ready && next !== null ? (
+      {hint === null ? null : openNext ? (
         <Pressable
-          onPress={() => onEdit(READINESS_EDIT_TARGET[next])}
+          onPress={openNext}
           accessibilityRole="button"
           accessibilityLabel={hint}
           style={({ pressed }) => ({

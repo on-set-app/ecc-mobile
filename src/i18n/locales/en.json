@@ -697,7 +697,8 @@
       "errors": {
         "slotFull": "That's the most photos of this type ({{max}}). Remove one first.",
         "introInvalidKind": "Only a video can be your introduction video.",
-        "shotTypeInvalidKind": "Only photos take a shot type, not videos."
+        "shotTypeInvalidKind": "Only photos take a shot type, not videos.",
+        "slotFullNoMax": "That's the most photos of this type. Remove one first."
       }
     },
     "social": {
@@ -1013,6 +1014,9 @@
       "title": "Introduction video",
       "meet": "Meet {{name}}",
       "playHint": "Plays the video full screen."
+    },
+    "lookChanges": {
+      "none": "You don't accept any look changes."
     }
   },
   "notifPrimer": {
@@ -3432,6 +3436,7 @@
       "unsave": "Couldn't remove this talent from your saved list. Try again."
     },
     "saveA11y": "Save {{name}}",
+    "unsaveA11y": "Remove {{name}} from saved",
     "list": {
       "title": "Saved talent",
       "emptyTitle": "No saved talent yet",

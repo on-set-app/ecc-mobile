@@ -3,7 +3,7 @@ import type {
   CreateTalentProfileInput,
   ExternalCreditInput,
   ExternalCreditView,
-  SaveTalentAnswer,
+  SaveTalentResult,
   TalentPublicView,
   TalentSearchQuery,
   TalentSearchResult,
@@ -145,11 +145,11 @@ export function listBlockedProducers(): Promise<BlockedProducerList> {
  * only. A talent the producer can't open answers like the profile read
  * (404 / TALENT_PROFILE_UNAVAILABLE); past 500 saved → 409 SAVED_TALENT_LIMIT.
  */
-export function saveTalent(id: string): Promise<SaveTalentAnswer> {
-  return apiRequest<SaveTalentAnswer>(`/talents/${encodeURIComponent(id)}/save`, { method: 'POST' });
+export function saveTalent(id: string): Promise<SaveTalentResult> {
+  return apiRequest<SaveTalentResult>(`/talents/${encodeURIComponent(id)}/save`, { method: 'POST' });
 }
 
 /** Undo a save. Idempotent. */
-export function unsaveTalent(id: string): Promise<SaveTalentAnswer> {
-  return apiRequest<SaveTalentAnswer>(`/talents/${encodeURIComponent(id)}/save`, { method: 'DELETE' });
+export function unsaveTalent(id: string): Promise<SaveTalentResult> {
+  return apiRequest<SaveTalentResult>(`/talents/${encodeURIComponent(id)}/save`, { method: 'DELETE' });
 }
