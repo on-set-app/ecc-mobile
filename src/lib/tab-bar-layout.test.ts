@@ -148,7 +148,6 @@ const MEASURED_LABELS: Record<'en' | 'ar', Record<string, { text: string; width:
     'tabs.profileTab': { text: 'Profile', width: 35.9 },
     'tabs.projects': { text: 'Projects', width: 44.9 },
     'tabs.talent': { text: 'Talent', width: 34.1 },
-    'tabs.bookingsTab': { text: 'Bookings', width: 50.5 },
     'tabs.account': { text: 'Account', width: 45.0 },
   },
   ar: {
@@ -159,7 +158,6 @@ const MEASURED_LABELS: Record<'en' | 'ar', Record<string, { text: string; width:
     'tabs.profileTab': { text: 'ملفي', width: 23.8 },
     'tabs.projects': { text: 'مشاريعي', width: 41.5 },
     'tabs.talent': { text: 'المواهب', width: 40.2 },
-    'tabs.bookingsTab': { text: 'الحجوزات', width: 44.2 },
     'tabs.account': { text: 'الحساب', width: 37.8 },
   },
 };

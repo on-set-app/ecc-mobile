@@ -1,5 +1,4 @@
-import type { ApplicationFolder } from '../shared/enums';
-import type { FunnelCounts, ProjectStats, RoleStats } from '../shared/dto/project';
+import type { ProjectStats, RoleStats } from '../shared/dto/project';
 
 // =============================================================================
 // Project stats — turning the aggregate into things a screen can render.
@@ -45,7 +44,7 @@ export function statsByProjectId(
 }
 
 /**
- * The one-line summary under a project card: "12 applied · 3 shortlisted".
+ * The footer of a project card: "24 applied · 5 shortlisted · 2 booked".
  *
  * Returns the parts rather than a joined string so the copy layer owns the
  * separator and the pluralisation — i18next needs `count` by that exact
@@ -53,7 +52,11 @@ export function statsByProjectId(
  * away from it.
  */
 export interface CardCounters {
-  /** SUBMITTED only — a shortlisted application is counted under `shortlisted`. */
+  /**
+   * Everyone who ever applied: the four folders added up (the funnel is a
+   * partition, so nobody is counted twice). The two numbers after it are
+   * how far they got.
+   */
   applied: number;
   shortlisted: number;
   booked: number;
@@ -63,7 +66,7 @@ export interface CardCounters {
 
 export function toCardCounters(stats: ProjectStats): CardCounters {
   return {
-    applied: stats.submitted,
+    applied: stats.submitted + stats.shortlisted + stats.booked + stats.rejected,
     shortlisted: stats.shortlisted,
     booked: stats.booked,
     newCount: stats.newCount,
@@ -109,23 +112,6 @@ export function roleAttentionParts(role: RoleStats): RoleAttentionPart[] {
   if (live > 0) return [{ kind: 'applied', count: live }];
   if (role.booked > 0) return [{ kind: 'booked', count: role.booked }];
   return [{ kind: 'applied', count: 0 }];
-}
-
-/**
- * Counts for the applicant folder segments, from the same aggregate the
- * dashboard uses.
- *
- * Takes either a project row or one role's row — the applicant list is
- * scoped to a role when it was opened from a dashboard row, and a segment
- * labelled "Shortlist 12" above a list of 3 is worse than no number at all.
- */
-export function folderCounts(counts: FunnelCounts): Record<ApplicationFolder, number> {
-  return {
-    to_review: counts.submitted,
-    shortlist: counts.shortlisted,
-    booked: counts.booked,
-    no: counts.rejected,
-  };
 }
 
 /** Whether a card has anything worth printing. A row of zeroes is noise. */

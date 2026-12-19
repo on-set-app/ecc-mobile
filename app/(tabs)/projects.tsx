@@ -19,13 +19,11 @@ import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
-import {
-  loadProducerToday,
-  type ProducerTodayData,
-} from '@/src/screens/producer/load-producer-today';
-import { ProducerToday } from '@/src/screens/producer/ProducerToday';
+import { loadNeedsYou } from '@/src/screens/producer/load-producer-today';
+import { NeedsYou, type NeedsYouTarget } from '@/src/screens/producer/ProducerToday';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
+import { buildNeedsYou, type NeedsYouRow } from '@/src/lib/producer-today';
 import type { ProducerVerificationSummary } from '@/src/lib/producer-verification';
 import {
   producerVerificationBanner,
@@ -51,7 +49,6 @@ import {
 } from '@/src/lib/project-stats';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { formatProjectWhen } from '@/src/screens/projects/format-date';
-import { funnelSentence } from '@/src/screens/projects/funnel';
 import { VerifyBanner, VerifyPendingNote } from '@/src/screens/projects/VerifyBanner';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { Roles, type ProjectStatus } from '@/src/shared/enums';
@@ -59,22 +56,29 @@ import { useSession } from '@/src/store/session';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
-// R-01 Projects — the producer's tab root (ON-SET 2).
+// R-01 Projects — the producer's tab root and home (simplification step 4,
+// design canvas "ProducerProjects").
 // -----------------------------------------------------------------------------
 // Large title with the bar items trailing on the same row: the bell (this is
-// the producer's home tab) and a plain ink "+" for a new project. The old
-// floating amber "+ New" pill is gone (DESIGN.md: no floating primary on a
-// tab root).
+// the producer's home tab) and a plain ink "+" for a new project. No floating
+// primary on a tab root (DESIGN.md).
 //
-// Round 4 (design canvas "Producer Home B"): first the "Today" rows (new
-// applicants with faces, offers pending; counts at
-// the row end; src/lib/producer-today.ts), then "Your projects": one segmented control and a row per project
-// whose thumbnail is the project-type tile (projects have no media). Each row
-// has a title, one meta line, at most one status tag, and the counts as a
-// sentence. Wrapping
-// a project up moved into the project's own "…" menu, so the cards carry no
-// per-card buttons. Talents who reach this route directly see a quiet "this
-// is for producers" view; the tab bar hides the tab from them.
+// Then "Needs you": one inset group with up to three rows (new applicants on
+// a role, offers waiting for a reply, a shoot coming up or bookings to mark
+// complete; src/lib/producer-today.ts), each opening the project board on the
+// right segment or the booking. The list paints first; "Needs you" fills in
+// after, in a slot held open on the first load so the cards are not pushed
+// down under the producer's thumb (it closes if nothing needs them). The producer Bookings tab is retired: a
+// project's bookings live on its board's Booked segment.
+//
+// Then one segmented control, Live · Drafts · Finished with their counts,
+// and a card per project: the project-type tile (projects have no media),
+// the title with an amber "N new" when unseen applicants wait, one meta line
+// "Type · dates · place", and the funnel as a sentence ("24 applied · 5
+// shortlisted · 2 booked"). A card opens the project's board. Wrapping a
+// project up lives in the project's "…" menu, so cards carry no buttons.
+// Talents who reach this route directly see a quiet "this is for producers"
+// view; the tab bar hides the tab from them.
 // =============================================================================
 
 type Load =
@@ -93,6 +97,11 @@ const SHELF_STATUS: Partial<Record<ProjectSegment, ProjectStatus>> = {
 };
 
 const ADD_GLYPH_SIZE = 22;
+/** The slot held for "Needs you" on the first load: its header and one row. */
+const NEEDS_YOU_SLOT_HEIGHT = 104;
+
+/** Null until the first read lands: the slot is held open meanwhile. */
+type NeedsYouState = { rows: readonly NeedsYouRow[]; capped: boolean } | null;
 
 function ProjectsTab() {
   const theme = useTheme();
@@ -130,9 +139,11 @@ function ProjectsList() {
   const [refreshing, setRefreshing] = useState(false);
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
   const [stats, setStats] = useState<StatsIndex | null>(null);
-  // Today rows (round 4). Best-effort like the stats: a failed read leaves
-  // its row out, never the screen or the other rows.
-  const [today, setToday] = useState<ProducerTodayData | null>(null);
+  // "Needs you" rows. Best-effort like the stats: a failed read leaves its
+  // row out, never the screen or the other rows.
+  const [needsYou, setNeedsYou] = useState<NeedsYouState>(null);
+  // The latest "Needs you" read: an older one landing late is dropped.
+  const needsRequestRef = useRef(0);
   // Q2.2 (P-17): whether the producer's own account is verified yet. Kept
   // separate from `load` — a failure to fetch it must not block the list,
   // and `null` (still loading / unknown) intentionally renders no banner
@@ -145,10 +156,20 @@ function ProjectsList() {
     (id: string) => router.push({ pathname: '/projects/[id]', params: { id } } as never),
     [router],
   );
-  const onOpenApplicants = useCallback(
-    (id: string | null) => {
-      if (!id) return;
-      router.push({ pathname: '/projects/[id]/applications', params: { id } } as never);
+  const onOpenNeed = useCallback(
+    (target: NeedsYouTarget) => {
+      if (target.kind === 'booking') {
+        router.push({ pathname: '/bookings/[id]', params: { id: target.bookingId } } as never);
+        return;
+      }
+      router.push({
+        pathname: '/projects/[id]',
+        params: {
+          id: target.projectId,
+          segment: target.segment,
+          ...(target.roleId ? { roleId: target.roleId } : {}),
+        },
+      } as never);
     },
     [router],
   );
@@ -166,13 +187,19 @@ function ProjectsList() {
         // Null = a server without the summary (404): the set-1 rules below.
         loadProducerVerificationSummary().catch((): SummaryRead => SUMMARY_FAILED),
       ]);
-      // The Today rows need the projects (live ones only) and the stats.
-      // Read before painting so the rows don't push the list down after it
-      // appears; each row settles on its own and never throws.
-      const todayData = await loadProducerToday(projects, statRows);
       setLoad({ status: 'ready', projects });
-      setToday(todayData);
       if (statRows) setStats(indexStats(statRows));
+      // "Needs you" needs the projects (live ones only) and the stats. Read
+      // after the list paints, into its held slot; each row settles on its
+      // own and the read never throws.
+      needsRequestRef.current += 1;
+      const request = needsRequestRef.current;
+      void loadNeedsYou(projects, statRows)
+        .then((needs) => ({ rows: buildNeedsYou(needs), capped: !needs.bookingsComplete }))
+        .catch(() => ({ rows: [], capped: false }))
+        .then((next) => {
+          if (request === needsRequestRef.current) setNeedsYou(next);
+        });
       // The summary decides when the server has one (the same read as the
       // Me row and the go-live note); a failed read of it says nothing new,
       // so the banner on screen stays as it is.
@@ -293,24 +320,22 @@ function ProjectsList() {
       ) : null}
       {verification === 'pending' ? <VerifyPendingNote /> : null}
 
-      {today ? (
-        <ProducerToday
-          newApplicants={today.newApplicants}
-          offers={today.offers}
-          // Opens the project's applicants, which lands on its To review
-          // folder: where the new applicants wait.
-          onOpenApplicants={() => onOpenApplicants(today.newApplicantsProjectId)}
-          onOpenOffers={() => router.push('/(tabs)/bookings' as never)}
-        />
-      ) : null}
+      {needsYou ? (
+        <NeedsYou rows={needsYou.rows} capped={needsYou.capped} onOpen={onOpenNeed} />
+      ) : (
+        <View
+          style={{ minHeight: NEEDS_YOU_SLOT_HEIGHT, alignItems: 'center', justifyContent: 'center' }}
+          accessible
+          accessibilityLabel={t('common.loading')}
+        >
+          <ActivityIndicator color={theme.text.secondary} />
+        </View>
+      )}
 
       {load.projects.length === 0 ? (
         <EmptyState onCreate={onCreate} />
       ) : (
         <Stack gap={3}>
-          <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
-            {t('projects.today.yourProjects')}
-          </Text>
           {/* Counts live on the segments so an empty shelf reads as "nothing
               here yet" rather than "the list failed to load". */}
           <Segment
@@ -335,7 +360,7 @@ function ProjectsList() {
                   key={p.id}
                   project={p}
                   showStatus={SHELF_STATUS[segment] !== p.status}
-                  counters={toCardCounters(statsByProjectId(stats, p.id))}
+                  counters={stats ? toCardCounters(statsByProjectId(stats, p.id)) : null}
                   onPress={() => onOpen(p.id)}
                 />
               ))}
@@ -347,8 +372,10 @@ function ProjectsList() {
   );
 }
 
-// One project, tapped as a whole. The project-type tile leading, then title, one meta line, and the counts as a sentence. A status
-// tag only where it tells the producer something the shelf does not.
+// One project, tapped as a whole: the project-type tile leading, then the
+// title with an amber "N new" trailing, one meta line "Type · dates · place",
+// and the funnel as a sentence. A status tag only where it tells the producer
+// something the shelf does not.
 function ProjectCard({
   project,
   showStatus,
@@ -357,7 +384,8 @@ function ProjectCard({
 }: {
   project: ProjectView;
   showStatus: boolean;
-  counters: CardCounters;
+  /** Null while the stats load or when they failed: no counts line. */
+  counters: CardCounters | null;
   onPress: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -372,33 +400,40 @@ function ProjectCard({
   const place = locationLabel(project.city, project.governorate, lang);
   const meta = [
     typeDisplay.label,
-    when ?? (place || (project.status === 'DRAFT' ? t('projects.detail.noLocation') : null)),
+    when,
+    place || (project.status === 'DRAFT' ? t('projects.detail.noLocation') : null),
   ]
     .filter(Boolean)
     .join(' · ');
 
-  // "6 to review · 1 shortlisted" — the same partitioned counts, in the same
-  // words, as the project screen (funnel.ts). Nothing yet: no line at all.
-  const counts = hasAnyCount(counters)
-    ? funnelSentence(t, {
-        submitted: counters.applied,
-        shortlisted: counters.shortlisted,
-        booked: counters.booked,
-      })
-    : '';
+  // "24 applied · 5 shortlisted · 2 booked" once the call has been out;
+  // a call nobody has answered yet says so. Drafts have no funnel.
+  const hasFunnel = project.status === 'PUBLISHED' || project.status === 'CLOSED';
+  const counts =
+    counters && hasFunnel
+      ? hasAnyCount(counters)
+        ? [
+            t('projects.counts.applied', { count: counters.applied }),
+            t('projects.counts.shortlisted', { count: counters.shortlisted }),
+            t('projects.counts.booked', { count: counters.booked }),
+          ].join(' · ')
+        : t('projects.dashboard.roleApplied', { count: 0 })
+      : null;
   const fresh =
-    counters.newCount > 0 ? t('projects.dashboard.roleNew', { count: counters.newCount }) : null;
+    counters && counters.newCount > 0
+      ? t('projects.dashboard.roleNew', { count: counters.newCount })
+      : null;
   const statusLabel = showStatus ? t(`projects.status.${project.status}`) : null;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[project.title, statusLabel, meta, counts, fresh].filter(Boolean).join(', ')}
+      accessibilityLabel={[project.title, statusLabel, fresh, meta, counts].filter(Boolean).join(', ')}
       style={({ pressed }) => ({
         flexDirection: 'row',
         gap: space[3],
-        padding: space[3],
+        padding: space[4],
         borderRadius: radius.lg,
         backgroundColor: pressed ? theme.pressedFill : theme.surface,
       })}
@@ -406,29 +441,28 @@ function ProjectCard({
       {/* Projects have no photo or video: the type tile stands in for a
           poster. The type is also written on the meta line. */}
       <ProjectTypeTile type={typeDisplay.tileType} size="lg" />
-      <View style={{ flex: 1, gap: 2, justifyContent: 'center' }}>
+      <View style={{ flex: 1, gap: space[1], justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
-          <Text variant="title3" numberOfLines={2} uiDirection style={{ flex: 1 }}>
+          <Text variant="rowTitle" numberOfLines={2} uiDirection style={{ flex: 1 }}>
             {project.title}
           </Text>
+          {fresh ? (
+            <Text variant="footnote" weight="600" tone="accent" style={{ paddingTop: 2 }}>
+              {fresh}
+            </Text>
+          ) : null}
           {showStatus ? (
-            <View style={{ paddingTop: 3 }}>
+            <View style={{ paddingTop: 2 }}>
               <ProjectStatusBadge status={project.status} />
             </View>
           ) : null}
         </View>
-        <Text variant="subhead" tone="secondary" numberOfLines={1}>
+        <Text variant="subhead" tone="secondary" numberOfLines={2}>
           {meta}
         </Text>
-        {counts || fresh ? (
-          <Text variant="subhead" weight="500" numberOfLines={1}>
+        {counts ? (
+          <Text variant="footnote" tone="secondary" numberOfLines={2}>
             {counts}
-            {counts && fresh ? '  ' : ''}
-            {fresh ? (
-              <Text variant="subhead" weight="600" tone="accent">
-                {fresh}
-              </Text>
-            ) : null}
           </Text>
         ) : null}
       </View>

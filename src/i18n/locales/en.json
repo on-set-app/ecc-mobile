@@ -989,7 +989,6 @@
     "discover": "Search",
     "applications": "Apps",
     "messages": "Chat",
-    "bookings": "Bookings",
     "search": "Search",
     "home": "Home",
     "today": "Today",
@@ -998,7 +997,6 @@
     "messagesTab": "Messages",
     "profileTab": "Profile",
     "talent": "Talent",
-    "bookingsTab": "Bookings",
     "account": "Account"
   },
   "explore": {
@@ -1211,16 +1209,56 @@
       "home": "Back to projects",
       "viewProject": "View project"
     },
-    "today": {
-      "newApplicants": "New applicants",
-      "newApplicantsA11y_one": "{{count}} new applicant",
-      "newApplicantsA11y_other": "{{count}} new applicants",
-      "offersPending": "Offers pending",
-      "offersPendingSub": "Waiting on talent to answer",
-      "offersA11y_one": "{{count}} offer waiting on talent",
-      "offersA11y_other": "{{count}} offers waiting on talent",
-      "yourProjects": "Your projects",
-      "latestFacesA11y": "Photos show the latest applicants"
+    "needsYou": {
+      "title": "Needs you",
+      "newApplicants_one": "1 new applicant",
+      "newApplicants_other": "{{count}} new applicants",
+      "latestFacesA11y": "Photos show the latest applicants",
+      "offers_one": "1 offer waiting for a reply",
+      "offers_other": "{{count}} offers waiting for a reply",
+      "offersCapped": "Offers waiting for a reply",
+      "sentOne": "Sent {{day}}",
+      "sentTwo": "Sent {{first}} and {{second}}",
+      "sentFrom": "Sent from {{day}}",
+      "shootToday": "Shoot today",
+      "shootTomorrow": "Shoot tomorrow",
+      "shootOn": "Shoot {{day}}",
+      "complete_one": "1 booking to mark complete",
+      "complete_other": "{{count}} bookings to mark complete",
+      "completeCapped": "Bookings to mark complete",
+      "completeSpread": "On more than one project"
+    },
+    "board": {
+      "segments": {
+        "new": "New",
+        "shortlist": "Shortlist",
+        "offers": "Offers",
+        "booked": "Booked"
+      },
+      "hint": {
+        "new": "Swipe right to shortlist, left for Not this time.",
+        "shortlist": "Tap a person to make an offer.",
+        "offers": "Offers move to Booked when the talent accepts."
+      },
+      "waiting": "Waiting",
+      "moreA11y": "Sort and project options",
+      "menu": {
+        "backToNew": "Back to New",
+        "closedOffers": "Cancelled and declined",
+        "schedule": "Dates, deadline and address",
+        "details": "Project details"
+      },
+      "empty": {
+        "shortlist": "Shortlist people from New. Anyone with an offer out is under Offers.",
+        "offersTitle": "No offers out",
+        "offersBody": "Tap someone on the Shortlist to make an offer.",
+        "bookedTitle": "No one booked yet",
+        "bookedBody": "Offers move here when the talent accepts.",
+        "closedTitle": "Nothing cancelled or declined",
+        "closedBody": "Offers the talent declined and bookings that were cancelled show here."
+      },
+      "bookingsError": "Couldn't load the offers and bookings.",
+      "capped": "Showing the latest {{max}}."
     },
     "types": {
       "FILM": "Film",
@@ -1679,9 +1717,6 @@
     "notePlaceholder": "Why this role? Anything you want the producer to know.",
     "submitCta": "Submit application",
     "submitting": "Submitting…",
-    "folderToReview": "To review",
-    "folderShortlist": "Shortlist",
-    "folderBooked": "Booked",
     "folderNo": "Not this time",
     "shortlistCta": "Shortlist",
     "rejectCta": "Not this time",
@@ -1764,23 +1799,19 @@
     "outsideHeightRange": "outside the height range",
     "outsideWeightRange": "outside the weight range",
     "producer": {
-      "title": "Applicants",
       "switchRoleTitle": "Show applicants for",
       "switchRoleHint": "Switches the role",
       "allRoles": "All roles",
-      "moreTitle": "Order and folders",
-      "moreA11y": "Order and folders",
       "moreActionsA11y": "More actions",
       "sortNewest": "Show newest first",
       "sortTrust": "Show fair order",
-      "backToReview": "Back to To review",
       "notThisTimeCount": "Not this time · {{count}}",
       "emptyReviewTitle": "All caught up",
       "emptyReviewBody": "New applicants will appear here.",
       "emptyFolderTitle": "No one here yet",
       "outsideAgeShort": "outside range",
-      "offerSent": "Offer sent",
       "makeOfferCta": "Make an offer",
+      "viewOfferCta": "View offer",
       "sendOfferCta": "Send offer",
       "payLabel": "Pay",
       "offerFooter": "Pay comes from the role as it stands, and you settle it directly with {{name}}. They can accept or decline.",
@@ -1983,22 +2014,6 @@
     }
   },
   "bookings": {
-    "tabTitle": "Bookings",
-    "folder": {
-      "active": "Active",
-      "completed": "Completed",
-      "cancelled": "Cancelled"
-    },
-    "emptyForProducer": {
-      "active": "No active bookings.",
-      "completed": "No completed bookings yet.",
-      "cancelled": "No cancelled or declined bookings."
-    },
-    "emptyHintProducer": "Shortlist talent from your project applications to issue your first booking.",
-    "notProducer": {
-      "title": "For producers",
-      "subtitle": "Bookings of talent on your projects appear here once you start hiring."
-    },
     "bookCta": "Book talent",
     "confirmTitle": "Book this talent?",
     "confirmBody": "{{name}} will be notified and can accept or decline. The pay is taken from the role as it stands.",
@@ -2049,7 +2064,6 @@
     },
     "errors": {
       "load": "Couldn't load booking.",
-      "loadList": "Couldn't load your bookings.",
       "issueFailed": "Couldn't book this talent. Try again.",
       "acceptFailed": "Couldn't accept the booking. Try again.",
       "declineFailed": "Couldn't decline the booking. Try again.",

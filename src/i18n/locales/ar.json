@@ -1023,7 +1023,6 @@
     "discover": "بحث",
     "applications": "طلباتي",
     "messages": "رسائل",
-    "bookings": "حجوزاتي",
     "search": "بحث",
     "home": "الرئيسية",
     "today": "النهارده",
@@ -1032,7 +1031,6 @@
     "messagesTab": "الرسائل",
     "profileTab": "ملفي",
     "talent": "المواهب",
-    "bookingsTab": "الحجوزات",
     "account": "الحساب"
   },
   "explore": {
@@ -1245,24 +1243,68 @@
       "home": "ارجع للمشاريع",
       "viewProject": "شوف المشروع"
     },
-    "today": {
-      "newApplicants": "متقدمين جداد",
-      "newApplicantsA11y_zero": "مفيش متقدمين جداد",
-      "newApplicantsA11y_one": "متقدم جديد واحد",
-      "newApplicantsA11y_two": "متقدمين جداد اتنين",
-      "newApplicantsA11y_few": "{{count}} متقدمين جداد",
-      "newApplicantsA11y_many": "{{count}} متقدم جديد",
-      "newApplicantsA11y_other": "{{count}} متقدم جديد",
-      "offersPending": "عروض مستنية رد",
-      "offersPendingSub": "مستنيين رد المواهب",
-      "offersA11y_zero": "مفيش عروض مستنية رد",
-      "offersA11y_one": "عرض واحد مستني رد",
-      "offersA11y_two": "عرضين مستنيين رد",
-      "offersA11y_few": "{{count}} عروض مستنية رد",
-      "offersA11y_many": "{{count}} عرض مستني رد",
-      "offersA11y_other": "{{count}} عرض مستني رد",
-      "yourProjects": "مشاريعك",
-      "latestFacesA11y": "الصور لآخر المتقدمين"
+    "needsYou": {
+      "title": "مستنيك",
+      "newApplicants_zero": "مفيش متقدمين جداد",
+      "newApplicants_one": "متقدم جديد واحد",
+      "newApplicants_two": "اتنين متقدمين جداد",
+      "newApplicants_few": "{{count}} متقدمين جداد",
+      "newApplicants_many": "{{count}} متقدم جديد",
+      "newApplicants_other": "{{count}} متقدم جديد",
+      "latestFacesA11y": "الصور لآخر المتقدمين",
+      "offers_zero": "مفيش عروض مستنية رد",
+      "offers_one": "عرض واحد مستني رد",
+      "offers_two": "عرضين مستنيين رد",
+      "offers_few": "{{count}} عروض مستنية رد",
+      "offers_many": "{{count}} عرض مستني رد",
+      "offers_other": "{{count}} عرض مستني رد",
+      "offersCapped": "عروض مستنية رد",
+      "sentOne": "اتبعت {{day}}",
+      "sentTwo": "اتبعتوا {{first}} و{{second}}",
+      "sentFrom": "اتبعتوا من {{day}}",
+      "shootToday": "التصوير النهارده",
+      "shootTomorrow": "التصوير بكرة",
+      "shootOn": "التصوير {{day}}",
+      "complete_zero": "مفيش حجوزات محتاجة تسجّل إنها خلصت",
+      "complete_one": "حجز واحد محتاج تسجّل إنه خلص",
+      "complete_two": "حجزين محتاجين تسجّل إنهم خلصوا",
+      "complete_few": "{{count}} حجوزات محتاجة تسجّل إنها خلصت",
+      "complete_many": "{{count}} حجز محتاج تسجّل إنه خلص",
+      "complete_other": "{{count}} حجز محتاج تسجّل إنه خلص",
+      "completeCapped": "حجوزات محتاجة تسجّل إنها خلصت",
+      "completeSpread": "في أكتر من مشروع"
+    },
+    "board": {
+      "segments": {
+        "new": "جداد",
+        "shortlist": "الترشيحات",
+        "offers": "العروض",
+        "booked": "محجوزين"
+      },
+      "hint": {
+        "new": "اسحب للشمال عشان ترشّحه، وللّيمين لـ«مش المرة دي».",
+        "shortlist": "دوس على أي حد عشان تبعتله عرض.",
+        "offers": "العروض بتتنقل لـ«محجوزين» لما الموهبة توافق."
+      },
+      "waiting": "مستني رد",
+      "moreA11y": "الترتيب وإعدادات المشروع",
+      "menu": {
+        "backToNew": "ارجع للجداد",
+        "closedOffers": "الملغية والمرفوضة",
+        "schedule": "المواعيد وآخر ميعاد والعنوان",
+        "details": "تفاصيل المشروع"
+      },
+      "empty": {
+        "shortlist": "رشّح ناس من «جداد». أي حد اتبعتله عرض هتلاقيه في «العروض».",
+        "offersTitle": "مفيش عروض متبعتة",
+        "offersBody": "دوس على حد من الترشيحات عشان تبعتله عرض.",
+        "bookedTitle": "مفيش حد محجوز لسه",
+        "bookedBody": "العروض بتيجي هنا لما الموهبة توافق.",
+        "closedTitle": "مفيش حاجة اتلغت أو اترفضت",
+        "closedBody": "العروض اللي الموهبة اعتذرت عنها والحجوزات اللي اتلغت بتظهر هنا."
+      },
+      "bookingsError": "معرفناش نجيب العروض والحجوزات.",
+      "capped": "بنعرض آخر {{max}} بس."
     },
     "types": {
       "FILM": "فيلم",
@@ -1764,9 +1806,6 @@
     "notePlaceholder": "ليه الدور ده؟ أي حاجة تحب المنتج يعرفها.",
     "submitCta": "ارسل التقديم",
     "submitting": "جاري الإرسال…",
-    "folderToReview": "للمراجعة",
-    "folderShortlist": "قائمة الترشيحات",
-    "folderBooked": "متعاقد",
     "folderNo": "مش المرة دي",
     "shortlistCta": "ضيف للقائمة",
     "rejectCta": "مش المرة دي",
@@ -1849,23 +1888,19 @@
     "outsideHeightRange": "خارج الطول المطلوب",
     "outsideWeightRange": "خارج الوزن المطلوب",
     "producer": {
-      "title": "المتقدمين",
       "switchRoleTitle": "اعرض المتقدمين لـ",
       "switchRoleHint": "بيغيّر الدور",
       "allRoles": "كل الأدوار",
-      "moreTitle": "الترتيب والفولدرات",
-      "moreA11y": "الترتيب والفولدرات",
       "moreActionsA11y": "إجراءات تانية",
       "sortNewest": "اعرض الأحدث الأول",
       "sortTrust": "اعرض الترتيب العادل",
-      "backToReview": "ارجع للمراجعة",
       "notThisTimeCount": "مش المرة دي · {{count}}",
       "emptyReviewTitle": "خلّصت المراجعة",
       "emptyReviewBody": "المتقدمين الجداد هيظهروا هنا.",
       "emptyFolderTitle": "مفيش حد هنا لسه",
       "outsideAgeShort": "خارج السن",
-      "offerSent": "العرض اتبعت",
       "makeOfferCta": "قدّم عرض",
+      "viewOfferCta": "شوف العرض",
       "sendOfferCta": "ابعت العرض",
       "payLabel": "الأجر",
       "offerFooter": "الأجر هو المكتوب على الدور دلوقتي، وتسويته بينك وبين {{name}} مباشرة. الرد ممكن يكون قبول أو اعتذار.",
@@ -2116,22 +2151,6 @@
     }
   },
   "bookings": {
-    "tabTitle": "الحجوزات",
-    "folder": {
-      "active": "نشطة",
-      "completed": "مكتملة",
-      "cancelled": "ملغاة"
-    },
-    "emptyForProducer": {
-      "active": "مفيش حجوزات نشطة.",
-      "completed": "مفيش حجوزات مكتملة لسه.",
-      "cancelled": "مفيش حجوزات ملغاة أو مرفوضة."
-    },
-    "emptyHintProducer": "ضمّ متقدمين لقائمة الترشيحات من تقديمات مشاريعك عشان تبدأ تحجز.",
-    "notProducer": {
-      "title": "للمنتجين",
-      "subtitle": "أول ما تبدأ تحجز مواهب لمشاريعك، هتلاقي حجوزاتهم هنا."
-    },
     "bookCta": "احجز المتقدم",
     "confirmTitle": "تحجز الشخص ده؟",
     "confirmBody": "هنبعت إشعار لـ{{name}} بالعرض، والرد ممكن يكون بالقبول أو الاعتذار. الأجر هو المكتوب على الدور دلوقتي.",
@@ -2182,7 +2201,6 @@
     },
     "errors": {
       "load": "معرفناش نجيب الحجز.",
-      "loadList": "معرفناش نجيب حجوزاتك.",
       "issueFailed": "ماقدرناش نأكد حجز الشخص ده. جرّب تاني.",
       "acceptFailed": "معرفناش نقبل الحجز. جرّب تاني.",
       "declineFailed": "معرفناش نعتذر عن الحجز. جرّب تاني.",

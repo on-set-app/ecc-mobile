@@ -6,7 +6,7 @@ const routes = Object.keys(TAB_ICONS) as TabIconRoute[];
 describe('TAB_ICONS', () => {
   it('covers every tab shown in the talent and producer bars', () => {
     const talentBar: TabIconRoute[] = ['hub', 'explore', 'applications', 'messages', 'me'];
-    const producerBar: TabIconRoute[] = ['projects', 'discover', 'bookings', 'messages', 'me'];
+    const producerBar: TabIconRoute[] = ['projects', 'discover', 'messages', 'me'];
     for (const route of [...talentBar, ...producerBar]) {
       expect(TAB_ICONS[route]).toBeDefined();
     }
@@ -31,6 +31,6 @@ describe('tabIconName', () => {
 
   it('keeps one symbol where SF Symbols has no filled twin', () => {
     expect(tabIconName('explore', true)).toBe(tabIconName('explore', false));
-    expect(tabIconName('bookings', true)).toBe(tabIconName('bookings', false));
+    expect(tabIconName('discover', true)).toBe(tabIconName('discover', false));
   });
 });

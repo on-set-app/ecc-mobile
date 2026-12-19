@@ -54,7 +54,7 @@ import {
   findRoleInProjects,
   projectAcceptsCastingActions,
 } from '@/src/lib/applicant-role-context';
-import { issueBooking } from '@/src/lib/booking-client';
+import { getProducerBooking, issueBooking } from '@/src/lib/booking-client';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { isOutsideRange, rangeFit } from '@/src/lib/role-look';
@@ -66,7 +66,7 @@ import { MediaViewerModal } from '@/src/screens/talent-profile/MediaViewerModal'
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 import type { ApplicationView } from '@/src/shared/dto/application';
-import type { ApplicationStatus } from '@/src/shared/enums';
+import { BookingStatuses, type ApplicationStatus, type BookingStatus } from '@/src/shared/enums';
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { firstName, noteCountLabel } from '@/src/lib/applicant-notes';
 import { onNoteCountChanged } from '@/src/lib/applicant-notes-events';
@@ -82,7 +82,10 @@ import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
 // primary action in the bottom bar, by status:
 //
 //   SUBMITTED    → Shortlist
-//   SHORTLISTED  → Make an offer (opens the offer sheet, R-15)
+//   SHORTLISTED  → Make an offer (opens the offer sheet, R-15); View offer
+//                  → /bookings/:id while an offer is out (the application
+//                  stays SHORTLISTED until the talent accepts, and a second
+//                  offer is refused: the booking is where it is cancelled)
 //   BOOKED       → Open booking → /bookings/:id
 //   REJECTED     → no bar; "Not this time" status + a footnote
 //   WITHDRAWN    → no bar; a footnote
@@ -155,8 +158,16 @@ function ProducerApplicationDetailScreen() {
   // write responses (shortlist, reject, …) do not carry it. Tagged with the
   // application id so the pager never shows the previous applicant's count.
   const [notes, setNotes] = useState<{ id: string; count: number | null } | null>(null);
+  // The status of the booking a SHORTLISTED application points at, tagged
+  // with its id. activeBookingId stays on a CANCELLED booking until a new
+  // offer is issued, so only a booking known to be over brings back "Make an
+  // offer"; until it is known (or when the read fails) the bar says "View
+  // offer" and the booking screen is the authority.
+  const [offerStatus, setOfferStatus] = useState<{ id: string; status: BookingStatus } | null>(null);
 
   const roleId = load.status === 'ready' ? load.app.roleId : null;
+  const offerBookingId =
+    load.status === 'ready' && load.app.status === 'SHORTLISTED' ? load.app.activeBookingId : null;
   const talentId = load.status === 'ready' ? load.app.talentId : null;
   const needsGallery =
     load.status === 'ready' &&
@@ -177,12 +188,10 @@ function ProducerApplicationDetailScreen() {
 
   // Back from a deep link (push, shared link) has no history. The talent
   // Applications tab is not a producer's (its guard sends them home); go to the
-  // applicant's project list when known, else the producer's projects.
+  // applicant's project board when known, else the producer's projects.
   const queueProjectIdForBack = getApplicantQueue()?.projectId ?? null;
   const backProjectId = context?.project.id ?? queueProjectIdForBack;
-  const backFallback = (
-    backProjectId ? `/projects/${backProjectId}/applications` : '/(tabs)/projects'
-  ) as Href;
+  const backFallback = (backProjectId ? `/projects/${backProjectId}` : '/(tabs)/projects') as Href;
 
   useEffect(() => {
     if (!roleId) return;
@@ -207,6 +216,21 @@ function ProducerApplicationDetailScreen() {
       cancelled = true;
     };
   }, [roleId]);
+
+  useEffect(() => {
+    if (!offerBookingId) return;
+    let cancelled = false;
+    void getProducerBooking(offerBookingId)
+      .then((booking) => {
+        if (!cancelled) setOfferStatus({ id: booking.id, status: booking.status });
+      })
+      .catch(() => {
+        // Unknown: the bar keeps "View offer", which opens the booking.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [offerBookingId]);
 
   useEffect(() => {
     if (!talentId || !needsProfile) return;
@@ -516,6 +540,21 @@ function ProducerApplicationDetailScreen() {
     });
   };
 
+  // An offer is out unless its booking is known to be over (declined or
+  // cancelled): then the producer may offer again.
+  const offerClosed =
+    offerStatus !== null &&
+    offerStatus.id === app.activeBookingId &&
+    (offerStatus.status === BookingStatuses.CANCELLED || offerStatus.status === BookingStatuses.DECLINED);
+  const openBooking = () => {
+    if (app.activeBookingId) {
+      router.push({
+        pathname: '/bookings/[id]',
+        params: { id: app.activeBookingId },
+      } as never);
+    }
+  };
+
   // One primary in the bottom bar; none once the application is closed.
   const primary =
     app.status === 'SUBMITTED'
@@ -524,26 +563,25 @@ function ProducerApplicationDetailScreen() {
           onPress: () => void onShortlist(),
           disabled: busy || !castingOpen,
         }
-      : app.status === 'SHORTLISTED'
+      : app.status === 'SHORTLISTED' && app.activeBookingId && !offerClosed
         ? {
-            label: t('applications.producer.makeOfferCta'),
-            onPress: () => setBookSheetOpen(true),
+            label: t('applications.producer.viewOfferCta'),
+            onPress: openBooking,
             disabled: busy,
           }
-        : app.status === 'BOOKED'
+        : app.status === 'SHORTLISTED'
           ? {
-              label: t('bookings.openBookingCta', { defaultValue: 'Open booking' }),
-              onPress: () => {
-                if (app.activeBookingId) {
-                  router.push({
-                    pathname: '/bookings/[id]',
-                    params: { id: app.activeBookingId },
-                  } as never);
-                }
-              },
-              disabled: !app.activeBookingId,
+              label: t('applications.producer.makeOfferCta'),
+              onPress: () => setBookSheetOpen(true),
+              disabled: busy,
             }
-          : null;
+          : app.status === 'BOOKED'
+            ? {
+                label: t('bookings.openBookingCta', { defaultValue: 'Open booking' }),
+                onPress: openBooking,
+                disabled: !app.activeBookingId,
+              }
+            : null;
 
   const meta = [
     talent.gender

@@ -7,10 +7,14 @@
 The "contract" view for one booking: frozen terms, counterparty, lifecycle actions, and (once COMPLETED) double-blind ratings.
 
 ## Entry points
-- Bookings tab rows, "Open booking" on `/applications/[id]`, `router.replace` after issuing a booking, notification actionRoutes.
+- The project board (`/projects/[id]`): every row on its Offers and Booked segments, and on the "Cancelled and declined" list in its "…" menu.
+- The Projects tab's "Needs you" rows: a shoot coming up, and a booking to mark complete.
+- On `/applications/[id]`: "View offer" while an offer is out (SHORTLISTED with an ISSUED booking), "Open booking" once BOOKED.
+- `router.replace` after issuing a booking, and notification actionRoutes.
+- The producer Bookings tab is retired ([tabs-bookings](tabs-bookings.md)).
 
 ## UI structure
-- Header: back chevron + "Back" (`safeBack` → `/(tabs)/bookings`).
+- Header: back chevron + "Back" (`safeBack`; with no history a producer lands on `/(tabs)/projects`, a talent on `/(tabs)/applications`).
 - Status hero: role title (display), project title eyebrow, `BookingStatusBadge`.
 - Counterparty card: Avatar + "TALENT"/"PRODUCER" eyebrow + name (producer sees talent w/ photo; talent sees producer company name, no photo).
 - "Contract terms" card: Pay (EGP currency for PAID, else pay-status label), Issued date, Accepted/Completed dates when present.

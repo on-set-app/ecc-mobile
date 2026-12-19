@@ -553,7 +553,7 @@
     {
       "route": "/projects/[id]/applications",
       "file": "app/projects/[id]/applications.tsx",
-      "reason": "Applicant list."
+      "reason": "Redirect to the project board with the segment preselected."
     },
     {
       "route": "/projects/[id]/client-links",
@@ -583,7 +583,12 @@
     {
       "route": "/projects/[id]",
       "file": "app/projects/[id]/index.tsx",
-      "reason": "Detail page with its own cover hero."
+      "reason": "Applicants board (live and closed projects); the project overview otherwise."
+    },
+    {
+      "route": "/projects/[id]/details",
+      "file": "app/projects/[id]/details.tsx",
+      "reason": "Project overview with its own cover hero, from the board's … menu."
     },
     {
       "route": "/roles/[id]",

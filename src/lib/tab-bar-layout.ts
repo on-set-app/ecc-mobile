@@ -244,7 +244,6 @@ export const TabBarLabelKeys = {
   meTalent: 'tabs.profileTab',
   projects: 'tabs.projects',
   discover: 'tabs.talent',
-  bookings: 'tabs.bookingsTab',
   meProducer: 'tabs.account',
 } as const;
 
@@ -260,7 +259,6 @@ export const TabBarLabelsByRole = {
   producer: [
     TabBarLabelKeys.projects,
     TabBarLabelKeys.discover,
-    TabBarLabelKeys.bookings,
     TabBarLabelKeys.messages,
     TabBarLabelKeys.meProducer,
   ],
