@@ -1,0 +1,192 @@
+import { MIN_TOUCH_TARGET, space } from '../design/tokens';
+
+// =============================================================================
+// Floating chrome — the controls that float over content: the tab bar, the
+// round buttons at the top of a screen, the floating action bar and the
+// controls laid over photos (DESIGN.md, Materials). Pure: no React, no
+// native modules.
+// -----------------------------------------------------------------------------
+// One material decision for all of them. Liquid Glass where the system can
+// draw it and the user allows transparency; otherwise the same shape, solid
+// (`surface`, the `borderControl` outline and the `shadowFloat` lift; amber
+// for the primary). Layout, colour and type do not change with the material,
+// so a screen reads the same with glass clear, tinted or off (iOS 27).
+// =============================================================================
+
+export const FloatingChromeKinds = {
+  /** iOS 26+ Liquid Glass (expo-glass-effect GlassView). */
+  Glass: 'glass',
+  /** Everywhere else: the opaque design-system surface with a float shadow. */
+  Solid: 'solid',
+} as const;
+
+export type FloatingChromeKind = (typeof FloatingChromeKinds)[keyof typeof FloatingChromeKinds];
+
+export interface FloatingChromeSettings {
+  platform: string;
+  /** Liquid Glass can be rendered by this binary on this OS. */
+  glassAvailable: boolean;
+  /** The user's Reduce Transparency accessibility setting. */
+  reduceTransparency: boolean;
+  /**
+   * The user's Increase Contrast setting (iOS darker system colors): glass
+   * and blur lower the contrast of the labels over them, so chrome goes solid.
+   */
+  increaseContrast: boolean;
+}
+
+/** The only platform where the system draws glass or blur behind chrome. */
+const TRANSLUCENT_PLATFORM = 'ios';
+
+/**
+ * True where chrome may be see-through at all: iOS, with neither Reduce
+ * Transparency nor Increase Contrast on. Android and web are always opaque.
+ */
+export function translucentChromeAllowed(
+  input: Pick<FloatingChromeSettings, 'platform' | 'reduceTransparency' | 'increaseContrast'>,
+): boolean {
+  return (
+    input.platform === TRANSLUCENT_PLATFORM && !input.reduceTransparency && !input.increaseContrast
+  );
+}
+
+/**
+ * Glass or solid for the floating controls. Unlike the tab bar there is no
+ * blur middle step on older iOS: a small control on a blur reads as a smudge,
+ * so it takes the solid twin there (the build brief: "Android, older iOS and
+ * Reduce Transparency: same shapes, solid fill + shadow-float").
+ */
+export function floatingChromeKind(input: FloatingChromeSettings): FloatingChromeKind {
+  return translucentChromeAllowed(input) && input.glassAvailable
+    ? FloatingChromeKinds.Glass
+    : FloatingChromeKinds.Solid;
+}
+
+// -----------------------------------------------------------------------------
+// Floating action bar geometry (ProducerHero and RoleDetail boards)
+// -----------------------------------------------------------------------------
+
+/** Widest a floating capsule grows (iPad, landscape); shared with the tab bar. */
+export const FLOATING_CHROME_MAX_WIDTH = 480;
+
+/** Inner buttons: the round secondaries and the primary's height. */
+export const FLOATING_ACTION_ITEM_SIZE = space[14] + space[1];
+/** Padding inside the capsule, all round, and the gap between its buttons. */
+const ACTION_BAR_PADDING = space[2];
+/** The capsule: an item plus its padding above and below (76 on the board). */
+export const FLOATING_ACTION_BAR_HEIGHT = FLOATING_ACTION_ITEM_SIZE + 2 * ACTION_BAR_PADDING;
+/** Distance from each side of the screen. */
+const SIDE_GUTTER = space[4];
+/** Lift above the bottom edge on devices with no home indicator. */
+const MIN_BOTTOM_GAP = space[3];
+/** Gap above the tab bar when the bar is drawn on a tab screen. */
+const GAP_ABOVE_TAB_BAR = space[3];
+/** Breathing room between the last line of content and the bar's top edge. */
+const CONTENT_CLEARANCE = space[4];
+
+export interface FloatingActionBarFrame {
+  readonly height: number;
+  /** Distance from the window's bottom edge to the capsule's bottom edge. */
+  readonly bottom: number;
+  /** Equal inset from each side (the same in LTR and RTL). */
+  readonly sideInset: number;
+  readonly cornerRadius: number;
+  /** Padding inside the capsule and gap between its buttons. */
+  readonly padding: number;
+  /** Diameter of a round secondary and height of the primary. */
+  readonly itemSize: number;
+}
+
+function finiteOrZero(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+export function floatingActionBarFrame(input: {
+  windowWidth: number;
+  safeAreaBottom: number;
+  safeAreaLeft: number;
+  safeAreaRight: number;
+  /**
+   * What the tab bar covers on this screen (useTabBarInset().overlap); 0
+   * outside the tab navigator. Above 0 the bar sits on top of the tab bar
+   * instead of the home indicator.
+   */
+  tabBarOverlap: number;
+}): FloatingActionBarFrame {
+  const sideSafeArea = Math.max(
+    finiteOrZero(input.safeAreaLeft),
+    finiteOrZero(input.safeAreaRight),
+  );
+  const centredInset = (finiteOrZero(input.windowWidth) - FLOATING_CHROME_MAX_WIDTH) / 2;
+  const tabBarOverlap = finiteOrZero(input.tabBarOverlap);
+  return {
+    height: FLOATING_ACTION_BAR_HEIGHT,
+    bottom:
+      tabBarOverlap > 0
+        ? tabBarOverlap + GAP_ABOVE_TAB_BAR
+        : Math.max(finiteOrZero(input.safeAreaBottom), MIN_BOTTOM_GAP),
+    sideInset: Math.max(SIDE_GUTTER + sideSafeArea, centredInset),
+    cornerRadius: FLOATING_ACTION_BAR_HEIGHT / 2,
+    padding: ACTION_BAR_PADDING,
+    itemSize: FLOATING_ACTION_ITEM_SIZE,
+  };
+}
+
+export interface FloatingActionBarInset {
+  /**
+   * Bottom padding for the screen's scroll content so its last line ends
+   * above the bar: from the window bottom to the capsule's top edge, plus
+   * a little clearance.
+   */
+  readonly contentPadding: number;
+  /**
+   * Bottom inset for the scroll indicator so it ends at the bar's top edge.
+   * iOS already insets the indicator by the safe area, so that is taken off.
+   */
+  readonly scrollIndicatorBottom: number;
+}
+
+export function floatingActionBarInset(input: {
+  frame: FloatingActionBarFrame;
+  safeAreaBottom: number;
+}): FloatingActionBarInset {
+  const top = input.frame.bottom + input.frame.height;
+  return {
+    contentPadding: top + CONTENT_CLEARANCE,
+    scrollIndicatorBottom: Math.max(0, top - finiteOrZero(input.safeAreaBottom)),
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Round buttons
+// -----------------------------------------------------------------------------
+
+export const RoundButtonSizes = {
+  /** Top-of-screen buttons (back, settings, more, share). */
+  Regular: 'regular',
+  /** Previous / next arrows laid over a photo. */
+  Compact: 'compact',
+} as const;
+
+export type RoundButtonSize = (typeof RoundButtonSizes)[keyof typeof RoundButtonSizes];
+
+export interface RoundButtonMetrics {
+  /** The visible circle. */
+  readonly diameter: number;
+  /** The tappable box around it: never below MIN_TOUCH_TARGET. */
+  readonly hitBox: number;
+}
+
+const ROUND_BUTTON_DIAMETER: Record<RoundButtonSize, number> = {
+  regular: space[12],
+  compact: space[10] + space[1],
+};
+
+/**
+ * A smaller circle keeps the full hit area through its own padded box, not
+ * `hitSlop` (react-native-web ignores it; tokens, MIN_TOUCH_TARGET).
+ */
+export function roundButtonMetrics(sizeName: RoundButtonSize): RoundButtonMetrics {
+  const diameter = ROUND_BUTTON_DIAMETER[sizeName];
+  return { diameter, hitBox: Math.max(diameter, MIN_TOUCH_TARGET) };
+}

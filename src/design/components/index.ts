@@ -23,6 +23,15 @@ export {
   type DateRangeFieldProps,
 } from './DateField';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
+export {
+  FloatingActionBar,
+  useFloatingActionBarInset,
+  type FloatingActionBarInsetProps,
+  type FloatingActionBarProps,
+  type FloatingActionIconState,
+  type FloatingActionPrimary,
+  type FloatingActionSecondary,
+} from './FloatingActionBar';
 export { FieldError, FieldFootnote, FormMessage } from './FormErrors';
 export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';
@@ -36,6 +45,12 @@ export {
 } from './KeyboardAvoider';
 export { NotificationBell } from './NotificationBell';
 export { OptionRow } from './OptionRow';
+export {
+  OverlayChip,
+  OverlayPill,
+  type OverlayChipProps,
+  type OverlayPillProps,
+} from './OverlayChip';
 export { ProducerLine, type ProducerLineProps } from './ProducerLine';
 export { ProgressBar } from './ProgressBar';
 export {
@@ -46,6 +61,7 @@ export {
 export { ProjectStatusBadge } from './ProjectStatusBadge';
 export { RatingInput } from './RatingInput';
 export { RatingStars } from './RatingStars';
+export { RoundButton, type ChromeIconState, type RoundButtonProps } from './RoundButton';
 export { ScreenShell } from './ScreenShell';
 export { SheetHeader } from './SheetHeader';
 export { SearchField, type SearchFieldProps } from './SearchField';
