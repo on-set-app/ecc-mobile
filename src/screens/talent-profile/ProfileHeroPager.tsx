@@ -1,28 +1,33 @@
-import { Image } from 'expo-image';
-import { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Image } from "expo-image";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   PanResponder,
   Pressable,
   View,
   type AccessibilityActionEvent,
   type LayoutChangeEvent,
-} from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+} from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
-import { OverlayChip, OverlayPill, RoundButton } from '@/src/design/components';
-import { CameraGlyph, ChevronGlyph, PersonGlyph } from '@/src/design/icons/glyphs';
-import { useTheme } from '@/src/design/theme';
-import { color, motion, radius, space } from '@/src/design/tokens';
-import { isRtlDirection, toLocaleChoice } from '@/src/i18n/direction';
-import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
+import { OverlayChip, OverlayPill, RoundButton } from "@/src/design/components";
+import {
+  CameraGlyph,
+  ChevronGlyph,
+  PersonGlyph,
+} from "@/src/design/icons/glyphs";
+import { useTheme } from "@/src/design/theme";
+import { color, motion, radius, space } from "@/src/design/tokens";
+import { isRtlDirection, toLocaleChoice } from "@/src/i18n/direction";
+import { useLayoutDirection } from "@/src/i18n/layout-direction-context";
+import { claimsHeroSwipe, heroSwipeTarget } from "@/src/lib/hero-swipe";
 import {
   heroLabelText,
   stepPhotoIndex,
   type HeroPhoto,
-} from '@/src/lib/profile-view-model';
+} from "@/src/lib/profile-view-model";
 
-import { monthLabel, shotLabel } from './profile-words';
+import { monthLabel, shotLabel } from "./profile-words";
 
 // =============================================================================
 // ProfileHeroPager — the photo at the top of the talent profile
@@ -47,9 +52,6 @@ const OVERLAY_INSET = space[3];
 /** Past this many photos the dots stop fitting; the counter still says it. */
 const MAX_DOTS = 8;
 const DOT_SIZE = 6;
-/** Horizontal travel that counts as a page swipe. */
-const SWIPE_DISTANCE = 40;
-const SWIPE_SLOP = 10;
 const PERSON_GLYPH_SIZE = 72;
 const ARROW_GLYPH_SIZE = 18;
 const PILL_GLYPH_SIZE = 18;
@@ -64,7 +66,13 @@ interface Props {
   readonly onEditPhotos?: () => void;
 }
 
-export function ProfileHeroPager({ photos, name, variant, onOpen, onEditPhotos }: Props) {
+export function ProfileHeroPager({
+  photos,
+  name,
+  variant,
+  onOpen,
+  onEditPhotos,
+}: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const theme = useTheme(lang);
@@ -77,31 +85,56 @@ export function ProfileHeroPager({ photos, name, variant, onOpen, onEditPhotos }
   const index = Math.min(rawIndex, Math.max(count - 1, 0));
   const photo = photos[index] ?? null;
 
-  const step = (delta: number) => setIndex((i) => stepPhotoIndex(Math.min(i, count - 1), delta, count));
+  const step = (delta: number) =>
+    setIndex((i) => stepPhotoIndex(Math.min(i, count - 1), delta, count));
 
-  // The responder is rebuilt only when the direction or photo count change.
+  // The swipe lives on a View AROUND the photo's Pressable and claims the
+  // move in the capture phase, so a sideways drag takes the gesture from the
+  // tap (a Pressable's own responder would otherwise keep it). Rules in
+  // src/lib/hero-swipe.ts. Rebuilt only when the direction or count change.
   const rtl = isRtlDirection(direction);
   const swipe = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) =>
-          count > 1 && Math.abs(g.dx) > SWIPE_SLOP && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onMoveShouldSetPanResponderCapture: (_e, g) =>
+          claimsHeroSwipe(g, count),
+        onMoveShouldSetPanResponder: (_e, g) => claimsHeroSwipe(g, count),
+        onPanResponderTerminationRequest: () => false,
         onPanResponderRelease: (_e, g) => {
-          if (Math.abs(g.dx) < SWIPE_DISTANCE) return;
-          // Swiping toward the leading edge moves forward, in either direction.
-          const forward = rtl ? g.dx > 0 : g.dx < 0;
-          const delta = forward ? 1 : -1;
-          setIndex((i) => stepPhotoIndex(Math.min(i, count - 1), delta, count));
+          setIndex((i) =>
+            heroSwipeTarget({ dx: g.dx, vx: g.vx, rtl, index: i, count }),
+          );
         },
       }),
     [rtl, count],
   );
 
+  // The neighbours load ahead, so a swipe or an arrow lands on a ready photo.
+  const prevUrl = photos[index - 1]?.url;
+  const nextUrl = photos[index + 1]?.url;
+  useEffect(() => {
+    const urls = [prevUrl, nextUrl].filter(
+      (url): url is string => url !== undefined,
+    );
+    if (urls.length > 0)
+      void Image.prefetch(urls, "memory-disk").catch(() => undefined);
+  }, [prevUrl, nextUrl]);
+
   const label = photo
-    ? heroLabelText(photo, { shot: (slot) => shotLabel(t, slot), month: monthLabel(lang) })
+    ? heroLabelText(photo, {
+        shot: (slot) => shotLabel(t, slot),
+        month: monthLabel(lang),
+      })
     : null;
-  const position = t('profile.hero.counterA11y', { current: index + 1, total: count });
-  const canOpen = photo !== null && photo.mediaIndex !== null && onOpen !== undefined;
+  const position = t("profile.hero.counterA11y", {
+    current: index + 1,
+    total: count,
+  });
+  const a11yValue = [count > 1 ? position : null, label]
+    .filter(Boolean)
+    .join(". ");
+  const canOpen =
+    photo !== null && photo.mediaIndex !== null && onOpen !== undefined;
 
   const onLayout = (e: LayoutChangeEvent) => {
     const next = Math.round(e.nativeEvent.layout.width);
@@ -110,13 +143,13 @@ export function ProfileHeroPager({ photos, name, variant, onOpen, onEditPhotos }
 
   const onAccessibilityAction = (e: AccessibilityActionEvent) => {
     switch (e.nativeEvent.actionName) {
-      case 'increment':
+      case "increment":
         step(1);
         break;
-      case 'decrement':
+      case "decrement":
         step(-1);
         break;
-      case 'activate':
+      case "activate":
         if (canOpen && photo) onOpen(photo);
         break;
     }
@@ -126,48 +159,50 @@ export function ProfileHeroPager({ photos, name, variant, onOpen, onEditPhotos }
     <View
       onLayout={onLayout}
       style={{
-        width: '100%',
+        width: "100%",
         height: width > 0 ? width * HERO_ASPECT[variant] : undefined,
         aspectRatio: width > 0 ? undefined : 1 / HERO_ASPECT[variant],
         borderRadius: radius.hero,
-        overflow: 'hidden',
+        overflow: "hidden",
         backgroundColor: theme.chip,
       }}
     >
       {photo ? (
-        <Pressable
-          {...swipe.panHandlers}
-          onPress={canOpen ? () => onOpen(photo) : undefined}
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={[t('profile.headshotA11y', { name }), count > 1 ? position : null, label]
-            .filter(Boolean)
-            .join('. ')}
-          accessibilityHint={canOpen ? t('profile.hero.openHint') : undefined}
-          accessibilityActions={[
-            { name: 'increment' },
-            { name: 'decrement' },
-            ...(canOpen ? [{ name: 'activate' as const }] : []),
-          ]}
-          onAccessibilityAction={onAccessibilityAction}
-          style={{ flex: 1 }}
-        >
-          <Image
-            key={photo.id}
-            source={{ uri: photo.url }}
-            style={{ width: '100%', height: '100%' }}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            transition={reduceMotion ? 0 : motion.duration.fast}
-            accessibilityIgnoresInvertColors
-          />
-        </Pressable>
+        <View {...swipe.panHandlers} style={{ flex: 1 }}>
+          <Pressable
+            onPress={canOpen ? () => onOpen(photo) : undefined}
+            accessible
+            accessibilityRole="adjustable"
+            // The name stays the label; the position and shot go in the value,
+            // which iOS and Android announce again on every page change.
+            accessibilityLabel={t("profile.headshotA11y", { name })}
+            accessibilityValue={a11yValue ? { text: a11yValue } : undefined}
+            accessibilityHint={canOpen ? t("profile.hero.openHint") : undefined}
+            accessibilityActions={[
+              { name: "increment" },
+              { name: "decrement" },
+              ...(canOpen ? [{ name: "activate" as const }] : []),
+            ]}
+            onAccessibilityAction={onAccessibilityAction}
+            style={{ flex: 1 }}
+          >
+            <Image
+              key={photo.id}
+              source={{ uri: photo.url }}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={reduceMotion ? 0 : motion.duration.fast}
+              accessibilityIgnoresInvertColors
+            />
+          </Pressable>
+        </View>
       ) : (
         <View
           accessible
           accessibilityRole="image"
-          accessibilityLabel={t('profile.noHeadshot')}
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+          accessibilityLabel={t("profile.noHeadshot")}
+          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
         >
           <PersonGlyph size={PERSON_GLYPH_SIZE} color={theme.text.tertiary} />
         </View>
@@ -178,20 +213,25 @@ export function ProfileHeroPager({ photos, name, variant, onOpen, onEditPhotos }
         <View
           pointerEvents="none"
           style={{
-            position: 'absolute',
+            position: "absolute",
             top: OVERLAY_INSET,
             start: OVERLAY_INSET,
             end: OVERLAY_INSET,
-            flexDirection: 'row',
-            alignItems: 'flex-start',
+            flexDirection: "row",
+            alignItems: "flex-start",
             gap: space[2],
           }}
         >
-          <View style={{ flex: 1, alignItems: 'flex-start' }}>
-            {label !== null ? <OverlayChip label={label} style={{ maxWidth: '100%' }} /> : null}
+          <View style={{ flex: 1, alignItems: "flex-start" }}>
+            {label !== null ? (
+              <OverlayChip label={label} style={{ maxWidth: "100%" }} />
+            ) : null}
           </View>
           {count > 1 ? (
-            <OverlayChip label={`${index + 1}/${count}`} accessibilityLabel={position} />
+            <OverlayChip
+              label={`${index + 1}/${count}`}
+              accessibilityLabel={position}
+            />
           ) : null}
         </View>
       ) : null}
@@ -201,41 +241,45 @@ export function ProfileHeroPager({ photos, name, variant, onOpen, onEditPhotos }
           <View
             pointerEvents="box-none"
             style={{
-              position: 'absolute',
+              position: "absolute",
               top: 0,
               bottom: 0,
               start: OVERLAY_INSET - space[1],
-              justifyContent: 'center',
+              justifyContent: "center",
             }}
           >
             <RoundButton
               size="compact"
               mirrored
               disabled={index === 0}
-              accessibilityLabel={t('profile.hero.previous')}
+              accessibilityLabel={t("profile.hero.previous")}
               onPress={() => step(-1)}
             >
-              {({ color: ink }) => <ChevronGlyph size={ARROW_GLYPH_SIZE} color={ink} />}
+              {({ color: ink }) => (
+                <ChevronGlyph size={ARROW_GLYPH_SIZE} color={ink} />
+              )}
             </RoundButton>
           </View>
           <View
             pointerEvents="box-none"
             style={{
-              position: 'absolute',
+              position: "absolute",
               top: 0,
               bottom: 0,
               end: OVERLAY_INSET - space[1],
-              justifyContent: 'center',
+              justifyContent: "center",
             }}
           >
             <RoundButton
               size="compact"
               mirrored
               disabled={index === count - 1}
-              accessibilityLabel={t('profile.hero.next')}
+              accessibilityLabel={t("profile.hero.next")}
               onPress={() => step(1)}
             >
-              {({ color: ink }) => <ChevronGlyph size={ARROW_GLYPH_SIZE} color={ink} toEnd />}
+              {({ color: ink }) => (
+                <ChevronGlyph size={ARROW_GLYPH_SIZE} color={ink} toEnd />
+              )}
             </RoundButton>
           </View>
         </>
@@ -247,16 +291,16 @@ export function ProfileHeroPager({ photos, name, variant, onOpen, onEditPhotos }
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={{
-            position: 'absolute',
+            position: "absolute",
             bottom: space[5],
             start: 0,
             end: 0,
-            alignItems: 'center',
+            alignItems: "center",
           }}
         >
           <View
             style={{
-              flexDirection: 'row',
+              flexDirection: "row",
               gap: space[1] + 2,
               paddingVertical: space[2] - 1,
               paddingHorizontal: space[2] + 2,
@@ -271,7 +315,8 @@ export function ProfileHeroPager({ photos, name, variant, onOpen, onEditPhotos }
                   width: DOT_SIZE,
                   height: DOT_SIZE,
                   borderRadius: DOT_SIZE / 2,
-                  backgroundColor: i === index ? color.onMedia.primary : color.onMedia.faint,
+                  backgroundColor:
+                    i === index ? color.onMedia.primary : color.onMedia.faint,
                 }}
               />
             ))}
@@ -282,11 +327,17 @@ export function ProfileHeroPager({ photos, name, variant, onOpen, onEditPhotos }
       {onEditPhotos ? (
         <View
           pointerEvents="box-none"
-          style={{ position: 'absolute', bottom: space[2], end: OVERLAY_INSET }}
+          style={{ position: "absolute", bottom: space[2], end: OVERLAY_INSET }}
         >
           <OverlayPill
-            label={count > 0 ? t('profile.hero.editPhotos') : t('profile.hero.addPhotos')}
-            icon={({ color: ink }) => <CameraGlyph size={PILL_GLYPH_SIZE} color={ink} />}
+            label={
+              count > 0
+                ? t("profile.hero.editPhotos")
+                : t("profile.hero.addPhotos")
+            }
+            icon={({ color: ink }) => (
+              <CameraGlyph size={PILL_GLYPH_SIZE} color={ink} />
+            )}
             onPress={onEditPhotos}
           />
         </View>
