@@ -58,8 +58,9 @@ import { useSession } from '@/src/store/session';
 // at a time (single-flight-sync); a failure puts back the last value the
 // server confirmed, with a toast (SAVED_TALENT_LIMIT included). A fresh
 // profile read while nothing is in flight is the truth, so unsaving from
-// the Saved list and coming back shows it. A server that
-// does not send `saved` gets no Save. No Share: there is no public profile
+// the Saved list and coming back shows it. With no invite action the bar
+// is Save alone (no primary). A server that does not send `saved` gets no
+// Save. No Share: there is no public profile
 // page to share (contract B6).
 //
 // `?preview=1` is the owner's "Preview profile": the same layout over what a
@@ -78,7 +79,6 @@ function TalentPublicProfileScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const session = useSession();
-  const barInset = useFloatingActionBarInset();
   const isPreview = preview === PREVIEW_ON;
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -115,6 +115,13 @@ function TalentPublicProfileScreen() {
   // their own, so the role check alone also guarantees "not own profile".
   const isProducerViewer =
     !isPreview && session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
+
+  // The bar shows for Invite (or "Applied"), or for Save alone when there is
+  // no invite action; the scroll leaves room only while it shows.
+  const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
+  const saved = isProducerViewer && load.status === 'ready' ? load.data.saved : undefined;
+  const barShown = inviteBar !== 'none' || saved !== undefined;
+  const barInset = useFloatingActionBarInset({ shown: barShown });
 
   // The invite roles: on every profile refresh, when the sheet opens, and
   // after a send or a refusal. Never touches the profile's own state.
@@ -285,9 +292,6 @@ function TalentPublicProfileScreen() {
 
   if (!shown) return null;
 
-  const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
-  const showInviteBar = inviteBar !== 'none';
-  const saved = isProducerViewer ? load.data.saved : undefined;
   const toggleSave = () => {
     if (!id || saved === undefined) return;
     saveSyncFor(id, saved).set(!saved);
@@ -317,18 +321,21 @@ function TalentPublicProfileScreen() {
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
         onBack={() => safeBack(router, isPreview ? '/(tabs)/me' : '/(tabs)/explore')}
         onMore={isPreview ? undefined : () => setReportOpen(true)}
-        bottomInset={showInviteBar ? barInset.contentPadding : 0}
-        scrollIndicatorInsets={showInviteBar ? barInset.scrollIndicatorInsets : undefined}
+        bottomInset={barShown ? barInset.contentPadding : 0}
+        scrollIndicatorInsets={barShown ? barInset.scrollIndicatorInsets : undefined}
         refreshing={refreshing}
         onRefresh={() => void onRefresh()}
       />
       {/* Invite is the producer's one committing action: the amber primary
-          of the floating bar. "Applied" once every open role is taken. */}
-      {showInviteBar ? (
+          of the floating bar. "Applied" once every open role is taken. With
+          no invite action (no open roles, a 404), Save stands alone. */}
+      {barShown ? (
         <FloatingActionBar
           secondary={secondary}
           primary={
-            inviteBar === 'applied'
+            inviteBar === 'none'
+              ? undefined
+              : inviteBar === 'applied'
               ? {
                   label: t('invitations.allTaken'),
                   accessibilityLabel: t('invitations.allTakenA11y'),
