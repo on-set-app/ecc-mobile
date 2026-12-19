@@ -46,6 +46,7 @@ export interface RoundButtonProps
   size?: RoundButtonSize;
   /** Flip the icon in right-to-left layouts (directional chevrons). */
   mirrored?: boolean;
+  /** Placement (position, margins). Width and height stay the hit box. */
   style?: StyleProp<ViewStyle>;
 }
 
@@ -60,6 +61,7 @@ export function RoundButton({
   style,
   onPressIn,
   onPressOut,
+  accessibilityState,
   ...rest
 }: RoundButtonProps) {
   const theme = useTheme();
@@ -80,9 +82,10 @@ export function RoundButton({
 
   return (
     <Pressable
+      {...rest}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: inactive }}
+      accessibilityState={{ ...accessibilityState, disabled: inactive }}
       disabled={inactive}
       onPressIn={(e) => {
         pressed.value = withTiming(1, { duration: motion.duration.instant });
@@ -92,11 +95,11 @@ export function RoundButton({
         pressed.value = withTiming(0, { duration: motion.duration.fast });
         onPressOut?.(e);
       }}
+      // Caller style positions the button; the hit box always wins.
       style={[
-        { width: hitBox, height: hitBox, alignItems: 'center', justifyContent: 'center' },
         style,
+        { width: hitBox, height: hitBox, alignItems: 'center', justifyContent: 'center' },
       ]}
-      {...rest}
     >
       {({ pressed: isPressed }) => (
         <Animated.View style={animatedStyle}>

@@ -67,6 +67,10 @@ export interface Theme {
   focusRing: string;
   /** Dim behind a sheet or dialog. */
   scrimSheet: string;
+  /** Translucent floor under labels on neutral floating glass. */
+  chromeVeil: string;
+  /** Translucent floor under the amber-tinted primary's label. */
+  chromeVeilAccent: string;
 
   // The one accent. `accent` is a FILL; text in amber uses `accentText`.
   accent: string;
@@ -207,6 +211,8 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       borderControl: color.borderControl[scheme],
       focusRing: color.focusRing[scheme],
       scrimSheet: color.scrimSheet[scheme],
+      chromeVeil: color.chromeVeil[scheme],
+      chromeVeilAccent: color.chromeVeilAccent[scheme],
 
       accent: color.accent[scheme],
       accentPressed: color.accentPressed[scheme],

@@ -129,6 +129,28 @@ function importsFile(file: { path: string; code: string }, target: string): bool
   });
 }
 
+interface ImportStatement {
+  readonly statement: string;
+  /** False for `import type …` and for braces holding only `type` names. */
+  readonly importsValue: boolean;
+}
+
+/** Static `import … from '…'` statements (enough for the kit's own files). */
+function importStatements(source: string): ImportStatement[] {
+  const pattern = /\bimport\s+(type\s+)?([^'";]*?)\s*from\s*['"][^'"]+['"]/g;
+  return [...source.matchAll(pattern)].map(([statement, typeOnly, names]) => {
+    if (typeOnly) return { statement, importsValue: false };
+    const braced = /\{([\s\S]*)\}/.exec(names);
+    const before = braced ? names.slice(0, braced.index) : names;
+    const hasDefaultOrNamespace = before.replace(/[\s,]/g, '') !== '';
+    const valueNames = (braced?.[1] ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter((name) => name !== '' && !name.startsWith('type '));
+    return { statement, importsValue: hasDefaultOrNamespace || valueNames.length > 0 };
+  });
+}
+
 function usesGlass(source: string): boolean {
   return GLASS_MODULES.some((name) => importsModule(source, name)) || GLASS_COMPONENT.test(source);
 }
@@ -204,6 +226,10 @@ describe('glass stays on floating chrome', () => {
     expect(code).toMatch(/\bplatform: Platform\.OS/);
     expect(code).toMatch(/\bfloatingChromeKind\(useFloatingChromeSettings\(\)\)/);
     expect(code).toMatch(/\btheme\.surface\b/);
+    // iOS 27 clear glass: labels sit on the translucent veil, not on glass.
+    expect(code).toMatch(/\btheme\.chromeVeil\b/);
+    // Nested glass composes in one container instead of stacking.
+    expect(code).toMatch(/<GlassContainer\b/);
   });
 
   test('the tab bar background uses the same settings and has a solid twin', () => {
@@ -213,10 +239,44 @@ describe('glass stays on floating chrome', () => {
   });
 
   // The kit never draws bare glass (GLASS_COMPONENT covers ChromeGlass); it
-  // draws ChromeSurface in the live kind, which carries the solid twin.
-  test.each(CHROME_KIT)('%s draws the chrome material in the live kind', (path) => {
-    const code = codeOf(path);
-    expect(code).toMatch(/\buseFloatingChromeKind\(\)/);
-    expect(code).toMatch(/<ChromeSurface\b[^>]*?\bkind=\{kind\}/);
+  // draws ChromeSurface in the live kind, which carries the solid twin. No
+  // file but the decision and the material may name the glass kind, so no
+  // ChromeSurface can be forced onto glass past the settings.
+  test.each(CHROME_KIT)('%s reads the live chrome kind', (path) => {
+    expect(codeOf(path)).toMatch(/\buseFloatingChromeKind\(\)/);
+  });
+
+  test('only the decision and the material name the glass kind', () => {
+    const owners = ['src/lib/floating-chrome.ts', 'src/lib/tab-bar-layout.ts', CHROME_MATERIAL];
+    const offenders = files
+      .filter((f) => !owners.includes(f.path))
+      .filter((f) => /\bFloatingChromeKinds\.Glass\b|['"]glass['"]/.test(f.code))
+      .map((f) => f.path);
+    expect(offenders).toEqual([]);
+  });
+
+  // The bar holds the amber primary's glass inside its own: it must group them.
+  test('the floating action bar groups its nested glass', () => {
+    expect(codeOf('src/design/components/FloatingActionBar.tsx')).toMatch(/<ChromeSurface\b[\s\S]*?\bgroupsGlass\b/);
+  });
+
+  // A kit file that rendered another kit component would put glass on glass
+  // (a RoundButton inside the bar). Types may be shared; values may not.
+  test.each(CHROME_KIT)('%s imports no value from another kit file', (path) => {
+    const others = CHROME_KIT.filter((kit) => kit !== path);
+    const offenders = importStatements(codeOf(path))
+      .filter((imp) => imp.importsValue)
+      .filter((imp) => others.some((kit) => importsFile({ path, code: imp.statement }, kit)))
+      .map((imp) => imp.statement);
+    expect(offenders).toEqual([]);
+  });
+
+  test('the value-import check tells type imports from value imports', () => {
+    const values = (code: string) => importStatements(code).map((imp) => imp.importsValue);
+    expect(values("import type { A } from './RoundButton';")).toEqual([false]);
+    expect(values("import { type A, type B } from './RoundButton';")).toEqual([false]);
+    expect(values("import { RoundButton } from './RoundButton';")).toEqual([true]);
+    expect(values("import { type A, RoundButton } from './RoundButton';")).toEqual([true]);
+    expect(values("import RoundButton from './RoundButton';")).toEqual([true]);
   });
 });

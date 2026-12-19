@@ -157,6 +157,18 @@ export const color = {
   scrimSheet: { light: 'rgba(12, 12, 13, 0.32)', dark: 'rgba(0, 0, 0, 0.5)' },
 
   // ==========================================================================
+  // Floating glass (chrome only). iOS 27 lets people set glass from clear to
+  // tinted, so a label on glass never leans on the glass: a translucent veil
+  // of the solid twin sits between the glass and the label, enough for AA
+  // over a pure black or white photo with the glass fully clear (checked
+  // that way by scripts/check-contrast.ts).
+  // ==========================================================================
+  /** Veil under ink labels and icons on neutral glass (round buttons, overlays, the bar). */
+  chromeVeil: { light: 'rgba(255, 255, 255, 0.6)', dark: 'rgba(24, 24, 26, 0.7)' },
+  /** Veil under the ink label of the amber-tinted primary. */
+  chromeVeilAccent: { light: 'rgba(232, 163, 61, 0.8)', dark: 'rgba(240, 178, 62, 0.8)' },
+
+  // ==========================================================================
   // Shadows: floating chrome only (tab bar, toast, floating buttons, sheets).
   // ==========================================================================
   shadow: {
@@ -369,6 +381,8 @@ export const size = {
   iconLg: 24,
   /** Hairline width on native (0.5 pt rendered as the device hairline). */
   hairline: 1,
+  /** Outline of solid floating chrome under Increase Contrast: a full point, not a hairline. */
+  outlineStrong: 1,
 } as const;
 
 export const motion = {

@@ -1,4 +1,4 @@
-import { MIN_TOUCH_TARGET, space } from '../design/tokens';
+import { MIN_TOUCH_TARGET, size, space, typography } from '../design/tokens';
 
 // =============================================================================
 // Floating chrome — the controls that float over content: the tab bar, the
@@ -75,6 +75,8 @@ export const FLOATING_ACTION_ITEM_SIZE = space[14] + space[1];
 const ACTION_BAR_PADDING = space[2];
 /** The capsule: an item plus its padding above and below (76 on the board). */
 export const FLOATING_ACTION_BAR_HEIGHT = FLOATING_ACTION_ITEM_SIZE + 2 * ACTION_BAR_PADDING;
+/** Most round secondaries the bar holds next to its primary. */
+export const FLOATING_ACTION_BAR_MAX_SECONDARY = 2;
 /** Distance from each side of the screen. */
 const SIDE_GUTTER = space[4];
 /** Lift above the bottom edge on devices with no home indicator. */
@@ -154,6 +156,68 @@ export function floatingActionBarInset(input: {
   return {
     contentPadding: top + CONTENT_CLEARANCE,
     scrollIndicatorBottom: Math.max(0, top - finiteOrZero(input.safeAreaBottom)),
+  };
+}
+
+// -----------------------------------------------------------------------------
+// The primary's label: room and Dynamic Type limit
+// -----------------------------------------------------------------------------
+
+/** Inside the primary pill: horizontal padding, and the vertical floor above and below the label. */
+export const PRIMARY_PADDING_HORIZONTAL = space[4];
+const PRIMARY_PADDING_VERTICAL = space[1];
+/** A trailing glyph and its gap. */
+const PRIMARY_ICON_SLOT = size.iconLg + space[2];
+/** The narrowest label that still gets the trailing glyph; below it the glyph goes. */
+const MIN_LABEL_WIDTH_WITH_ICON = space[16] * 2 + space[4];
+/** The label wraps to two lines before it shrinks. */
+export const PRIMARY_LABEL_MAX_LINES = 2;
+/**
+ * The label's tallest line box at scale 1: headline, compact, in either
+ * script (Text gives compact Arabic 1.4 × size).
+ */
+const PRIMARY_LINE_HEIGHT = Math.max(
+  typography.scale.headline.lineHeight,
+  Math.round(typography.scale.headline.size * 1.4),
+);
+
+export interface FloatingActionPrimaryLayout {
+  /** Width left for the label text. */
+  readonly labelWidth: number;
+  /** Whether the trailing glyph fits beside a readable label. */
+  readonly showIcon: boolean;
+  readonly maxLines: number;
+  /**
+   * Largest Dynamic Type multiplier at which two lines still fit the pill
+   * (the bar keeps its height); past it the label stays this size.
+   */
+  readonly maxFontScale: number;
+}
+
+export function floatingActionPrimaryLayout(input: {
+  frame: FloatingActionBarFrame;
+  windowWidth: number;
+  secondaryCount: number;
+  hasIcon: boolean;
+}): FloatingActionPrimaryLayout {
+  const { frame } = input;
+  const secondaries = Math.min(
+    FLOATING_ACTION_BAR_MAX_SECONDARY,
+    Math.max(0, Math.floor(finiteOrZero(input.secondaryCount))),
+  );
+  const capsule = Math.max(0, finiteOrZero(input.windowWidth) - 2 * frame.sideInset);
+  const pill = capsule - 2 * frame.padding - secondaries * (frame.itemSize + frame.padding);
+  const text = Math.max(0, pill - 2 * PRIMARY_PADDING_HORIZONTAL);
+  const showIcon = input.hasIcon && text - PRIMARY_ICON_SLOT >= MIN_LABEL_WIDTH_WITH_ICON;
+  return {
+    labelWidth: showIcon ? text - PRIMARY_ICON_SLOT : text,
+    showIcon,
+    maxLines: PRIMARY_LABEL_MAX_LINES,
+    maxFontScale: Math.max(
+      1,
+      (frame.itemSize - 2 * PRIMARY_PADDING_VERTICAL) /
+        (PRIMARY_LABEL_MAX_LINES * PRIMARY_LINE_HEIGHT),
+    ),
   };
 }
 
