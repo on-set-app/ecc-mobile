@@ -16,7 +16,7 @@ import { TabBarBackground, useTabBarBackgroundKind } from '@/components/ui/tab-b
 import { TabBarIcon } from '@/components/ui/tab-bar-icon';
 import { useToastBottomBar } from '@/src/design/components/ToastProvider';
 import { useTheme } from '@/src/design/theme';
-import { fontFamilyFor, typography } from '@/src/design/tokens';
+import { fontFamilyFor, shadowFloat, typography } from '@/src/design/tokens';
 import { useRouteGuard } from '@/src/lib/route-guard';
 import {
   DOCKED_TAB_BAR_HEIGHT,
@@ -35,10 +35,6 @@ import { useSession } from '@/src/store/session';
 // our own element with an explicit line box.
 const TAB_LABEL = typography.scale.caption;
 const TAB_ICON_SIZE = 24;
-// The solid capsule's lift: the same soft shadow as the toast (floating chrome).
-const TAB_BAR_SHADOW_RADIUS = 16;
-const TAB_BAR_SHADOW_OFFSET = { width: 0, height: 4 } as const;
-const TAB_BAR_ELEVATION = 4;
 
 // =============================================================================
 // Tab shell — ON-SET 2 information architecture (pilot v5):
@@ -188,9 +184,10 @@ export default function TabLayout() {
                     backgroundColor: theme.surface,
                     shadowColor: theme.shadow.md,
                     shadowOpacity: 1,
-                    shadowRadius: TAB_BAR_SHADOW_RADIUS,
-                    shadowOffset: TAB_BAR_SHADOW_OFFSET,
-                    elevation: TAB_BAR_ELEVATION,
+                    // The solid capsule's lift (floating chrome, as the toast).
+                    shadowRadius: shadowFloat.radius,
+                    shadowOffset: shadowFloat.offset,
+                    elevation: shadowFloat.elevation,
                   }
                 : { backgroundColor: 'transparent', elevation: 0 }),
             }

@@ -379,6 +379,18 @@ export const motion = {
 } as const;
 
 /**
+ * The lift of floating chrome drawn solid: the tab bar capsule, the toast, and
+ * the round buttons, floating action bar and photo overlays when they are not
+ * on glass. Colour `shadow.md` (theme); never on content.
+ */
+export const shadowFloat = {
+  radius: 16,
+  offset: { width: 0, height: 4 },
+  /** Android elevation: casts from the view's own fill and outline. */
+  elevation: 4,
+} as const;
+
+/**
  * Minimum hit area of anything tappable: 48 clears HIG 44 pt and Material
  * 48 dp with one number. A smaller visual gets its own box padded up to this,
  * never `hitSlop` alone, which react-native-web ignores.
