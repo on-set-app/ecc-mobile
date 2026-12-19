@@ -235,7 +235,12 @@ function TalentPublicProfileScreen() {
         <FloatingActionBar
           primary={
             inviteBar === 'applied'
-              ? { label: t('invitations.allTaken'), done: true, onPress: () => undefined }
+              ? {
+                  label: t('invitations.allTaken'),
+                  accessibilityLabel: t('invitations.allTakenA11y'),
+                  done: true,
+                  onPress: () => undefined,
+                }
               : {
                   label: t('invitations.inviteCta'),
                   accessibilityHint: t('invitations.inviteCtaA11y'),

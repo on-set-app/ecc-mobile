@@ -2477,6 +2477,7 @@
       "invitedA11y": "{{role}}. {{status}}. Can't be picked: this talent was already invited."
     },
     "allTaken": "Applied",
+    "allTakenA11y": "Applied. This talent already applied to or was invited to all your open roles.",
     "refused": {
       "alreadyApplied": "{{name}} already applied to this role.",
       "roleNotOpen": "This role isn't open for invites anymore.",

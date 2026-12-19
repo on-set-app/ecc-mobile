@@ -82,6 +82,11 @@ export interface FloatingActionPrimary {
   /** Trailing glyph after the label (Invite to project's send arrow). */
   icon?: (state: ChromeIconState) => ReactNode;
   accessibilityHint?: string;
+  /**
+   * What a screen reader says instead of the visible label, e.g. a done
+   * state that explains why ("Applied. This talent already applied to…").
+   */
+  accessibilityLabel?: string;
 }
 
 export interface FloatingActionBarProps {
@@ -269,6 +274,7 @@ function PrimaryButton({
   const kind = useFloatingChromeKind();
   const press = usePressScale();
   const { label, onPress, loading = false, disabled = false, done = false, icon } = primary;
+  const a11yLabel = primary.accessibilityLabel ?? label;
   const pill = {
     height: size,
     borderRadius: size / 2,
@@ -286,7 +292,7 @@ function PrimaryButton({
       <View
         accessible
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={a11yLabel}
         accessibilityState={{ disabled: true }}
         style={[pill, { flex: 1, backgroundColor: theme.chip }]}
       >
@@ -304,7 +310,7 @@ function PrimaryButton({
     <Animated.View style={[press.style, { flex: 1 }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={a11yLabel}
         accessibilityHint={primary.accessibilityHint}
         accessibilityState={{ disabled: loading, busy: loading }}
         disabled={loading}
