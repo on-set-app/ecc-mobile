@@ -3,20 +3,13 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
-import {
-  Button,
-  NativeHeader,
-  ProducerLine,
-  ProjectTypeTile,
-  Stack,
-  Text,
-} from '@/src/design/components';
+import { Button, Stack, Tag, Text } from '@/src/design/components';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { isolate } from '@/src/lib/bidi';
 import { formatDay } from '@/src/lib/date-format';
+import { detailFactCells, shootFact } from '@/src/lib/detail-layout';
 import { getOpenRole, listOpenRoles } from '@/src/lib/discovery-client';
 import { locationLabel } from '@/src/lib/location-labels';
 import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
@@ -29,8 +22,11 @@ import {
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
+import { FactsRow, SectionCard } from '@/src/screens/detail/DetailCards';
+import { DetailTopBar, useDetailTopInset } from '@/src/screens/detail/DetailTopBar';
+import { ProducerTrustRow } from '@/src/screens/detail/ProducerTrustRow';
 import { ProjectRoleList } from '@/src/screens/search/ProjectRoleList';
-import { formatShootDates } from '@/src/screens/schedule/day-date';
+import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
@@ -38,11 +34,13 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // Talent project page, round 4 (design canvas "Project page B, picked, no
 // media").
 // -----------------------------------------------------------------------------
-// A compact header instead of a poster: the project-type tile, the title, the
-// producer's logo (when they uploaded one), name and check. Then the facts on
-// two lines (type · city · shoot dates; pay · closes), the project's roles
-// each with Apply, and the note that the address comes only with a booking.
-// No media strip: projects have no photo or video.
+// UI pass (RoleDetail board shape): round Back floating on top, then one
+// solid lead card: the project type tag, the title, who's casting (logo or
+// initials, name, check, trust line) and the facts row (Pay when the whole
+// project pays the same, Shoot dates, Where) with the apply-by date. Then
+// the project's roles each with Apply, and the note that the address comes
+// only with a booking. No floating bar: there is no single main action (each
+// role has its own Apply). No media strip: projects have no photo or video.
 //
 // Opened from a role (`id` is the ROLE the talent came from): there is no
 // talent-side project read, so the role carries the project and the other
@@ -76,8 +74,9 @@ function ProjectPageScreen() {
   const router = useRouter();
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [producer, setProducer] = useState<ProducerPublicProfile | null>(null);
   const hasLoadedRef = useRef(false);
+  const topInset = useDetailTopInset();
 
   const refresh = useCallback(async () => {
     if (!id) {
@@ -94,8 +93,8 @@ function ProjectPageScreen() {
       );
       hasLoadedRef.current = true;
       void getProducerPublicProfile(seed.project.producer.id)
-        .then((profile) => setLogoUrl(profile.logoUrl))
-        .catch(() => setLogoUrl(null));
+        .then(setProducer)
+        .catch(() => setProducer(null));
       void loadProjectRoles(seed, listOpenRoles)
         .then((found) =>
           setLoad({
@@ -126,13 +125,15 @@ function ProjectPageScreen() {
     }, [refresh]),
   );
 
+  const goBack = () => safeBack(router, '/(tabs)/explore');
+
   if (load.status === 'loading') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title="" />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
+        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -140,7 +141,6 @@ function ProjectPageScreen() {
   if (load.status === 'error') {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title="" />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <StateIllustration kind="quiet-on-set" />
@@ -163,10 +163,11 @@ function ProjectPageScreen() {
               label={t('common.back')}
               variant="ghost"
               size="md"
-              onPress={() => safeBack(router, '/(tabs)/explore')}
+              onPress={goBack}
             />
           </Stack>
         </View>
+        <DetailTopBar onBack={goBack} />
       </View>
     );
   }
@@ -174,16 +175,10 @@ function ProjectPageScreen() {
   const { seed, roles, siblings } = load;
   const project = seed.project;
   const typeDisplay = describeType(project);
-  const typeText = typeDisplay.label;
-  const shootText = formatShootDates(project, lang, (count) =>
-    t('roles.shootDaysCount', { count }),
-  );
-  const facts = [typeText, locationLabel(project.city, project.governorate, lang), shootText]
-    .filter((part): part is string => Boolean(part))
-    .map(isolate)
-    .join(' · ');
+  const shoot = shootFact(project, lang);
+  const placeText = locationLabel(project.city, project.governorate, lang);
 
-  // Pay belongs to roles: the header states it only when the whole project
+  // Pay belongs to roles: the card states it only when the whole project
   // is known and every role pays the same, never the seed's pay as a guess.
   const pay = siblings === 'known' ? sharedProjectPay(roles) : null;
   const payText =
@@ -195,10 +190,10 @@ function ProjectPageScreen() {
             : t(`projects.role.payStatus.${display.status}`);
         })()
       : null;
+  const facts = detailFactCells({ pay: payText, shoot, place: placeText }, t);
   const closes = project.applyDeadline
     ? t('search.deadline.applyBy', { date: formatDay(project.applyDeadline, lang) })
     : null;
-  const terms = [payText, closes].filter(Boolean).join(' · ');
 
   const openProducer = () =>
     router.push({
@@ -221,45 +216,33 @@ function ProjectPageScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title="" />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingTop: space[2],
+          paddingTop: topInset,
           paddingBottom: space[8],
-          gap: space[4],
+          gap: space[5],
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
-          <ProjectTypeTile type={typeDisplay.tileType} size="xl" />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="title1" accessibilityRole="header" uiDirection numberOfLines={3}>
-              {project.title}
-            </Text>
-            <ProducerLine
-              name={project.producer.companyName}
-              verified={project.producer.verified}
-              logoUrl={logoUrl}
-              size="md"
-              tone="primary"
-              onPress={openProducer}
-            />
-          </View>
-        </View>
-
-        <View>
-          {facts ? (
-            <Text variant="subhead" weight="500" tabular uiDirection>
-              {facts}
+        <SectionCard gap={4}>
+          <Tag label={typeDisplay.label} alignSelf="flex-start" />
+          <Text variant="title1" accessibilityRole="header" uiDirection>
+            {project.title}
+          </Text>
+          <ProducerTrustRow
+            name={project.producer.companyName}
+            verified={project.producer.verified}
+            profile={producer}
+            onPress={openProducer}
+          />
+          <FactsRow cells={facts} />
+          {closes ? (
+            <Text variant="subhead" tone="secondary" tabular>
+              {closes}
             </Text>
           ) : null}
-          {terms ? (
-            <Text variant="subhead" tone="secondary" tabular uiDirection>
-              {terms}
-            </Text>
-          ) : null}
-        </View>
+        </SectionCard>
 
         <ProjectRoleList
           roles={roles}
@@ -272,6 +255,7 @@ function ProjectPageScreen() {
           {t('roles.project.footnote')}
         </Text>
       </ScrollView>
+      <DetailTopBar onBack={goBack} />
     </View>
   );
 }
