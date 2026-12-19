@@ -31,6 +31,8 @@ import { PROFILE_EDIT_ROUTE, PROFILE_GALLERY_ROUTE, TALENT_CREDITS_ROUTE } from 
 // the credits (ON-SET work tagged, then self-reported work). The ready card
 // (n of 4), Playing age and Training join when the contract sends
 // readiness.acting, playingAgeMin/Max and training.
+// The two sections are exported as ActingSection: a talent without an Acting
+// tab gets them on Overview instead.
 // =============================================================================
 
 const THUMB_WIDTH = 112;
@@ -46,13 +48,26 @@ interface Props {
   readonly onOpenShowreel: () => void;
 }
 
-export function ActingTab({ profile, input, mode, sections, credits, onOpenShowreel }: Props) {
+export function ActingTab({ sections, ...rest }: Props) {
+  return (
+    <View style={{ gap: space[6] }}>
+      {sections.map((section) => (
+        <ActingSection key={section} section={section} {...rest} />
+      ))}
+    </View>
+  );
+}
+
+type ActingSectionProps = Omit<Props, 'sections'> & { readonly section: SectionId };
+
+/** The Showreel or Credits section (null for any other id). */
+export function ActingSection({ section, profile, input, mode, credits, onOpenShowreel }: ActingSectionProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const owner = mode === 'owner';
   const showreel = showreelOf(input);
 
-  const render = (section: SectionId): ReactNode => {
+  const render = (): ReactNode => {
     switch (section) {
       case ProfileSections.Showreel: {
         const title = t('profile.showreel.label');
@@ -87,6 +102,9 @@ export function ActingTab({ profile, input, mode, sections, credits, onOpenShowr
         const total = credits?.total ?? 0;
         const external = profile.externalCredits;
         const empty = onSet.length === 0 && external.length === 0;
+        // Still loading the ON-SET work (the owner's quiet fetch): no
+        // "nothing yet" prompt that flips to a list a moment later.
+        if (empty && credits === undefined) return null;
         return (
           <ProfileSection
             key={section}
@@ -135,7 +153,7 @@ export function ActingTab({ profile, input, mode, sections, credits, onOpenShowr
     }
   };
 
-  return <View style={{ gap: space[6] }}>{sections.map(render)}</View>;
+  return render();
 }
 
 /** The showreel: poster, play mark, "1:58 · Uploaded Oct 2026". */

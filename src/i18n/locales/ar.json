@@ -645,7 +645,6 @@
       "travelYes": "متاح للسفر",
       "dialects": "اللهجات",
       "heightCm": "الطول / سم",
-      "playingAge": "السن اللي تقدر تمثّله",
       "ratingValue": "{{avg}} ★",
       "reviews_zero": "مفيش تقييمات",
       "reviews_one": "تقييم واحد",
@@ -655,7 +654,6 @@
       "reviews_other": "{{count}} تقييم",
       "heightA11y": "الطول {{n}} سم",
       "ageA11y": "السن {{n}}",
-      "playingAgeA11y": "السن اللي تقدر تمثّله من {{min}} لـ {{max}}",
       "ratingA11y": "التقييم {{avg}} من 5، {{reviews}}"
     },
     "sections": {
@@ -968,9 +966,6 @@
       "digitalA11y": "صورة ديجيتالز، بتفتح على الشاشة كلها"
     },
     "measure": {
-      "chest": "الصدر",
-      "waist": "الوسط",
-      "hips": "الهيبس",
       "add": "ضيف",
       "addA11y": "ضيف {{field}}"
     }

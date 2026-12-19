@@ -85,8 +85,6 @@ export function measurementTitle(t: TFunction, row: MeasurementRow): string {
       return t('profile.spec.clothing');
     case 'shoe':
       return t('profile.spec.shoeSize');
-    default:
-      return t(`profile.measure.${row.key}`);
   }
 }
 
@@ -99,7 +97,7 @@ export function measurementValue(t: TFunction, row: MeasurementRow): string | nu
         : null;
     case 'shoe':
       return row.eu !== null ? t('profile.spec.shoeEu', { n: row.eu }) : null;
-    default:
+    case 'height':
       return row.cm !== null ? t('profile.spec.cm', { n: row.cm }) : null;
   }
 }

@@ -18,10 +18,11 @@ import { modelKinds, profileTabs, ProfileTabs, type ProfileTab } from './profile
 //   preview   — the talent's "Preview profile": the producer layout with no
 //               actions, over what a producer would be sent.
 //
-// The input is today's TalentPublicView. The backend contract for this phase
-// adds fields (playing age, chest/waist/hips, ...); they are OPTIONAL here
-// and every rule below treats "absent" as "not sent yet", so they slot in
-// without a change of shape and nothing shows until a server sends them.
+// The input is today's TalentPublicView, exactly as the DTO parses it (Zod
+// drops keys it does not know, so nothing here reads fields the contract has
+// not added yet). The backend contract for this phase adds playing age and
+// chest / waist / hips: each joins as one more StatCell / MeasurementRow
+// kind, so the screen's switch statements are the only other place to grow.
 // =============================================================================
 
 export const ProfileModes = {
@@ -37,16 +38,7 @@ export function isProducerLayout(mode: ProfileMode): boolean {
   return mode !== ProfileModes.Owner;
 }
 
-/** The fields of the upcoming contract this screen reads, all optional. */
-export interface UpcomingProfileFields {
-  readonly playingAgeMin?: number | null;
-  readonly playingAgeMax?: number | null;
-  readonly chestCm?: number | null;
-  readonly waistCm?: number | null;
-  readonly hipsCm?: number | null;
-}
-
-/** What the profile screen reads: today's profile plus the upcoming fields. */
+/** What the profile screen reads from today's profile. */
 export type ProfileViewInput = Pick<
   TalentPublicView,
   | 'categories'
@@ -76,11 +68,10 @@ export type ProfileViewInput = Pick<
   | 'travelReadiness'
   | 'openToTravel'
   | 'hasPassport'
-> &
-  UpcomingProfileFields & {
-    /** ON-SET credits (completed bookings), when the screen has them. */
-    readonly onSetCreditCount?: number;
-  };
+> & {
+  /** ON-SET credits (completed bookings), when the screen has them. */
+  readonly onSetCreditCount?: number;
+};
 
 // -----------------------------------------------------------------------------
 // Privacy
@@ -101,22 +92,24 @@ export const PRODUCER_HIDDEN_FIELDS = [
 
 /** A copy without the fields a producer must not see. */
 export function withoutProducerHiddenFields<T extends TalentPublicView>(profile: T): T {
-  return {
-    ...profile,
-    bloodType: null,
-    maritalStatus: null,
-    educationLevel: null,
-    allergies: null,
-  };
+  const cleared = Object.fromEntries(PRODUCER_HIDDEN_FIELDS.map((field) => [field, null]));
+  return { ...profile, ...cleared };
 }
+
+/** The owner's own age switches (from /talents/me), for the preview. */
+export type OwnAgePrivacy = Pick<TalentPublicView, 'hideAge' | 'ageAlwaysHidden'>;
 
 /**
  * The owner's profile as a producer would be sent it, for "Preview profile":
  * no private fields, no age when the talent hides it (or is a minor), and
  * the governorate only when the talent chose that. Owner-only settings go.
+ * `own` carries the age switches from the owner's own profile: the public
+ * read may not send them, and the preview must not show an age they hide.
  */
-export function asProducerSees<T extends TalentPublicView>(profile: T): T {
-  const ageHidden = profile.hideAge === true || profile.ageAlwaysHidden === true;
+export function asProducerSees<T extends TalentPublicView>(profile: T, own?: OwnAgePrivacy): T {
+  const hideAge = own?.hideAge ?? profile.hideAge;
+  const ageAlwaysHidden = own?.ageAlwaysHidden ?? profile.ageAlwaysHidden;
+  const ageHidden = hideAge === true || ageAlwaysHidden === true;
   const governorateOnly = profile.locationPrecision === LOCATION_PRECISION.GOVERNORATE;
   return {
     ...withoutProducerHiddenFields(profile),
@@ -176,32 +169,22 @@ export function typeLine(
 // Stats card
 // -----------------------------------------------------------------------------
 
+/** Playing age joins as `{ kind: 'playingAge'; min; max }` with the contract. */
 export type StatCell =
   | { readonly kind: 'height'; readonly cm: number }
-  | { readonly kind: 'playingAge'; readonly min: number; readonly max: number }
   | { readonly kind: 'age'; readonly years: number }
   | { readonly kind: 'rating'; readonly average: number; readonly count: number };
 
-/** Both ends of the playing age, or null until the talent (and server) set it. */
-export function playingAgeRange(
-  input: UpcomingProfileFields,
-): { min: number; max: number } | null {
-  const { playingAgeMin: min, playingAgeMax: max } = input;
-  if (min == null || max == null) return null;
-  return { min, max };
-}
-
 /**
- * Height · Playing age (else the real age, when shown) · Rating with its
- * review count (only once there is a review). Two or three cells, or none.
+ * Height · Age (when shown; the playing age takes this cell once the
+ * contract sends it) · Rating with its review count (only once there is a
+ * review). Up to three cells, or none.
  */
 export function statCells(input: ProfileViewInput): StatCell[] {
   const cells: StatCell[] = [];
   if (input.heightCm !== null) cells.push({ kind: 'height', cm: input.heightCm });
-  const playing = playingAgeRange(input);
   const age = shownAge(input);
-  if (playing) cells.push({ kind: 'playingAge', ...playing });
-  else if (age !== null) cells.push({ kind: 'age', years: age });
+  if (age !== null) cells.push({ kind: 'age', years: age });
   if (input.ratingCount > 0 && input.ratingAvg !== null) {
     cells.push({ kind: 'rating', average: input.ratingAvg, count: input.ratingCount });
   }
@@ -225,13 +208,14 @@ export interface HeroPhoto {
 export const COVER_ONLY_PHOTO_ID = 'cover';
 
 /**
- * The hero pager's photos: the cover first, then the gallery's other photos
- * in the talent's order. Digitals have their own grid on the Modeling tab,
- * so they join the hero only when there is nothing else to show. Videos
- * never page here (the showreel has its own row).
+ * The hero pager's photos: the cover first (always, whatever its slot), then
+ * the gallery's other photos in the talent's order. Digitals have their own
+ * grid on the Modeling tab; a talent without that tab gets them at the end
+ * of the hero instead, and with it they join only when there is nothing
+ * else to show. Videos never page here (they have their own sections).
  */
 export function heroPhotos(
-  input: Pick<ProfileViewInput, 'media' | 'primaryPhotoUrl'>,
+  input: Pick<ProfileViewInput, 'media' | 'primaryPhotoUrl' | 'categories'>,
 ): HeroPhoto[] {
   const images = input.media
     .map((m, index) => ({ m, index }))
@@ -244,10 +228,17 @@ export function heroPhotos(
     mediaIndex: index,
   });
   const nonDigitals = images.filter(({ m }) => m.shotType !== 'DIGITALS');
-  const pool = nonDigitals.length > 0 ? nonDigitals : images;
+  const digitals = images.filter(({ m }) => m.shotType === 'DIGITALS');
+  const hasModelingTab = profileTabs(input.categories).includes(ProfileTabs.Modeling);
+  const pool = !hasModelingTab
+    ? [...nonDigitals, ...digitals]
+    : nonDigitals.length > 0
+      ? nonDigitals
+      : images;
   const isCover = ({ m }: { m: MediaAssetView }) =>
     m.isPrimary || (input.primaryPhotoUrl !== null && m.url === input.primaryPhotoUrl);
-  const cover = pool.find(isCover);
+  // Searched among every photo, so a cover that is a digitals shot still leads.
+  const cover = images.find(isCover);
   const ordered = cover ? [cover, ...pool.filter((entry) => entry !== cover)] : pool;
   const photos = ordered.map(toPhoto);
   if (
@@ -386,24 +377,19 @@ export function availabilityRows(input: ProfileViewInput): AvailabilityRow[] {
   return rows;
 }
 
-export type MeasurementKey = 'height' | 'chest' | 'waist' | 'hips' | 'clothing' | 'shoe';
-
+/** Chest, waist and hips join as more `cm` keys with the contract. */
 export type MeasurementRow =
-  | { readonly key: 'height' | 'chest' | 'waist' | 'hips'; readonly cm: number | null }
+  | { readonly key: 'height'; readonly cm: number | null }
   | { readonly key: 'clothing'; readonly size: NonNullable<TalentPublicView['clothingSize']> | null }
   | { readonly key: 'shoe'; readonly eu: number | null };
 
 /**
- * Modeling "Measurements": Height, Chest, Waist, Hips, Clothing, Shoe. The
- * owner sees every row, an empty one with an "Add"; a producer sees filled
- * rows only. Chest, waist and hips appear once a server sends the fields
- * (present, even as null), never before.
+ * Modeling "Measurements": Height, Clothing, Shoe (chest, waist and hips go
+ * after Height once the contract sends them). The owner sees every row, an
+ * empty one with an "Add"; a producer sees filled rows only.
  */
 export function measurementRows(input: ProfileViewInput, mode: ProfileMode): MeasurementRow[] {
   const rows: MeasurementRow[] = [{ key: 'height', cm: input.heightCm }];
-  if (input.chestCm !== undefined) rows.push({ key: 'chest', cm: input.chestCm });
-  if (input.waistCm !== undefined) rows.push({ key: 'waist', cm: input.waistCm });
-  if (input.hipsCm !== undefined) rows.push({ key: 'hips', cm: input.hipsCm });
   rows.push({ key: 'clothing', size: input.clothingSize });
   rows.push({ key: 'shoe', eu: input.shoeSizeEu });
   return isProducerLayout(mode) ? rows.filter(isMeasurementFilled) : rows;
@@ -415,7 +401,7 @@ export function isMeasurementFilled(row: MeasurementRow): boolean {
       return row.size !== null;
     case 'shoe':
       return row.eu !== null;
-    default:
+    case 'height':
       return row.cm !== null;
   }
 }
@@ -500,6 +486,15 @@ function hasSkills(input: ProfileViewInput): boolean {
   return input.skillsDetailed.length > 0 || input.skills.length > 0;
 }
 
+/** Whether the talent's work types give them an Acting tab. */
+function hasActingTab(input: Pick<ProfileViewInput, 'categories'>): boolean {
+  return profileTabs(input.categories).includes(ProfileTabs.Acting);
+}
+
+function hasAnyCredits(input: ProfileViewInput): boolean {
+  return (input.onSetCreditCount ?? 0) > 0 || input.externalCredits.length > 0;
+}
+
 /**
  * The sections of one tab, in screen order. The owner gets a section with an
  * empty state where the producer would get nothing, so the owner always has
@@ -517,24 +512,27 @@ export function tabSections(
     if (when) out.push(section);
   };
   switch (tab) {
-    case ProfileTabs.Overview:
+    case ProfileTabs.Overview: {
+      // Without an Acting tab, the showreel and the credits live here, so
+      // they never vanish (shown when there is something, in both modes).
+      const actingHere = !hasActingTab(input);
       add(ProfileSections.About, owner || Boolean(input.bio));
       add(ProfileSections.Skills, owner || hasSkills(input));
+      add(ProfileSections.Showreel, actingHere && showreelOf(input) !== null);
       add(ProfileSections.Videos, otherVideos(input).length > 0);
       add(ProfileSections.Manage, owner);
       add(ProfileSections.Languages, !owner && (input.languages.length > 0 || input.dialects.length > 0));
       add(ProfileSections.Look, !owner && lookRows(input).length > 0);
       add(ProfileSections.Availability, !owner && availabilityRows(input).length > 0);
-      // Reviews & credits always has the trust checks row.
-      add(ProfileSections.Reviews, !owner);
+      add(ProfileSections.Credits, actingHere && hasAnyCredits(input));
+      // Reviews & credits always has the trust checks row (the owner's too).
+      add(ProfileSections.Reviews, true);
       add(ProfileSections.Links, input.socialLinks.length > 0);
       break;
+    }
     case ProfileTabs.Acting:
       add(ProfileSections.Showreel, owner || showreelOf(input) !== null);
-      add(
-        ProfileSections.Credits,
-        owner || (input.onSetCreditCount ?? 0) > 0 || input.externalCredits.length > 0,
-      );
+      add(ProfileSections.Credits, owner || hasAnyCredits(input));
       break;
     case ProfileTabs.Commercial:
       add(ProfileSections.LookChanges, owner || input.lookChanges.length > 0);

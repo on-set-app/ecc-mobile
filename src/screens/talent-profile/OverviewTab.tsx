@@ -22,8 +22,10 @@ import { displaySkill, skillLevelLabel } from '@/src/lib/skill-labels';
 import { TRUST_LADDER_MAX } from '@/src/shared/constants/trust';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { languageLabel } from '@/src/shared/taxonomy/languages';
+import type { CreditView } from '@/src/shared/dto/credits';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
+import { ActingSection } from './ActingTab';
 import { EmptyPrompt, InfoPills, ProfileCard, ProfileSection } from './ProfileBlocks';
 import {
   PROFILE_EDIT_ROUTE,
@@ -46,6 +48,9 @@ import { SocialLinksRow } from './SocialLinksRow';
 //             only.
 // Both modes: "Videos" after Skills when the talent has videos other than
 // the showreel (they play in the full-screen media viewer).
+// Both modes: Reviews & credits (the owner's trust row opens their own
+// checks). A talent without an Acting tab also gets the showreel (after
+// Skills) and the credits (before Reviews) here.
 // The introduction video section ("Meet <name>") joins first once the
 // contract's isIntro video lands.
 // =============================================================================
@@ -62,9 +67,21 @@ interface Props {
   readonly ownerSlot?: ReactNode;
   /** Plays a video in the full-screen media viewer (index into `media`). */
   readonly onOpenMedia: (mediaIndex: number) => void;
+  /** ON-SET work, for the credits that sit here when there is no Acting tab. */
+  readonly credits?: { readonly items: readonly CreditView[]; readonly total: number };
+  readonly onOpenShowreel: () => void;
 }
 
-export function OverviewTab({ profile, input, mode, sections, ownerSlot, onOpenMedia }: Props) {
+export function OverviewTab({
+  profile,
+  input,
+  mode,
+  sections,
+  ownerSlot,
+  onOpenMedia,
+  credits,
+  onOpenShowreel,
+}: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const router = useRouter();
@@ -197,7 +214,13 @@ export function OverviewTab({ profile, input, mode, sections, ownerSlot, onOpenM
       case ProfileSections.Reviews:
         return (
           <ProfileSection key={section} title={t('profile.sections.reviews')}>
-            <ReviewRows profile={profile} input={input} />
+            <ReviewRows
+              profile={profile}
+              input={input}
+              owner={owner}
+              // The credits list is on this tab already: no count row too.
+              showCreditCount={!sections.includes(ProfileSections.Credits)}
+            />
           </ProfileSection>
         );
       case ProfileSections.Links:
@@ -205,6 +228,20 @@ export function OverviewTab({ profile, input, mode, sections, ownerSlot, onOpenM
           <ProfileSection key={section} title={t('profile.sections.links')}>
             <SocialLinksRow links={profile.socialLinks} showHeader={false} />
           </ProfileSection>
+        );
+      // No Acting tab: its showreel and credits sections render here.
+      case ProfileSections.Showreel:
+      case ProfileSections.Credits:
+        return (
+          <ActingSection
+            key={section}
+            section={section}
+            profile={profile}
+            input={input}
+            mode={mode}
+            credits={credits}
+            onOpenShowreel={onOpenShowreel}
+          />
         );
       default:
         return null;
@@ -276,17 +313,25 @@ function ManageRows({
   );
 }
 
-/** Producer: rating, the trust checks, and the ON-SET credits count. */
+/**
+ * Rating (with the recommend share), the trust checks and the ON-SET credits
+ * count. The owner's trust row opens their own checks (no id).
+ */
 function ReviewRows({
   profile,
   input,
+  owner,
+  showCreditCount,
 }: {
   readonly profile: TalentPublicView;
   readonly input: ProfileViewInput;
+  readonly owner: boolean;
+  readonly showCreditCount: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const credits = input.onSetCreditCount ?? 0;
+  const credits = showCreditCount ? (input.onSetCreditCount ?? 0) : 0;
+  const checks = t('profile.checksDone', { n: profile.verifiedCount, max: TRUST_LADDER_MAX });
   return (
     <ListGroup>
       {profile.ratingCount > 0 && profile.ratingAvg !== null ? (
@@ -303,12 +348,15 @@ function ReviewRows({
         />
       ) : null}
       <ListRow
-        title={t('profile.checksDone', { n: profile.verifiedCount, max: TRUST_LADDER_MAX })}
+        title={t('profile.trustChecks.title')}
+        value={checks}
         accessibilityLabel={t('profile.trustChecks.openA11y', {
-          summary: t('profile.checksDone', { n: profile.verifiedCount, max: TRUST_LADDER_MAX }),
+          summary: `${t('profile.trustChecks.title')}, ${checks}`,
         })}
         onPress={() =>
-          router.push({ pathname: TRUST_CHECKS_ROUTE, params: { id: profile.id } } as never)
+          router.push(
+            (owner ? TRUST_CHECKS_ROUTE : { pathname: TRUST_CHECKS_ROUTE, params: { id: profile.id } }) as never,
+          )
         }
       />
       {credits > 0 ? (

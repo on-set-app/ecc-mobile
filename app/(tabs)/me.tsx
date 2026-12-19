@@ -164,17 +164,28 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   // Stale-while-revalidate: once fresh data rendered, a failed refetch keeps
   // it on screen instead of flipping to an error state.
   const hasLoadedRef = useRef(false);
+  // Only the newest credits request may write (a slow older reply is dropped).
+  const creditsSeqRef = useRef(0);
 
   const load_ = useCallback(async () => {
     try {
       const profile = await getOwnTalentProfile();
       setLoad({ status: 'ready', profile });
       hasLoadedRef.current = true;
-      // The ON-SET credits for the Acting tab come with the public read of
-      // the same profile. Quiet: without them the tab shows external work.
+      // The ON-SET credits come with the public read of the same profile.
+      // Every talent shows them: on the Acting tab, or on Overview when the
+      // talent has no Acting tab (and the Reviews & credits count). Quiet:
+      // until they arrive the credits section waits instead of saying
+      // "nothing yet"; a failure keeps what is shown (or settles on none).
+      const seq = ++creditsSeqRef.current;
       void getTalentPublicProfile(profile.id)
-        .then((data) => setCredits({ items: data.credits, total: data.creditsTotal }))
-        .catch(() => undefined);
+        .then((data) => {
+          if (seq === creditsSeqRef.current) setCredits({ items: data.credits, total: data.creditsTotal });
+        })
+        .catch(() => {
+          // Keep what is on screen; on a first load, settle on "none".
+          if (seq === creditsSeqRef.current) setCredits((prev) => prev ?? { items: [], total: 0 });
+        });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await signOutToWelcome(router);

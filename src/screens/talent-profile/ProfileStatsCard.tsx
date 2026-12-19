@@ -8,13 +8,11 @@ import type { StatCell } from '@/src/lib/profile-view-model';
 
 // =============================================================================
 // ProfileStatsCard — the white card of up to three figures under the name:
-// Height / cm · Playing age (the real age until a playing age is set) ·
-// Rating ★ with the review count. The cells come from statCells(); the card
+// Height / cm · Age (the playing age takes this cell once the contract
+// sends it) · Rating ★ with the review count. The cells come from statCells(); the card
 // splits evenly into however many there are and hides with none. Each cell
 // is one element for a screen reader ("Height 181 cm").
 // =============================================================================
-
-const RANGE_DASH = '–';
 
 function cellWords(
   t: ReturnType<typeof useTranslation>['t'],
@@ -26,12 +24,6 @@ function cellWords(
         value: String(cell.cm),
         label: t('profile.stats.heightCm'),
         a11y: t('profile.stats.heightA11y', { n: cell.cm }),
-      };
-    case 'playingAge':
-      return {
-        value: `${cell.min}${RANGE_DASH}${cell.max}`,
-        label: t('profile.stats.playingAge'),
-        a11y: t('profile.stats.playingAgeA11y', { min: cell.min, max: cell.max }),
       };
     case 'age':
       return {

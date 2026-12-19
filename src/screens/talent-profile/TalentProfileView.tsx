@@ -139,6 +139,8 @@ export function TalentProfileView({
             sections={sections}
             ownerSlot={ownerSlot}
             onOpenMedia={setViewerIndex}
+            credits={credits}
+            onOpenShowreel={() => setShowreelOpen(true)}
           />
         );
       case ProfileTabs.Acting:

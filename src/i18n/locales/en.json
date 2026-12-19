@@ -633,13 +633,11 @@
       "travelYes": "Open to travel",
       "dialects": "Dialects",
       "heightCm": "Height / cm",
-      "playingAge": "Playing age",
       "ratingValue": "{{avg}} ★",
       "reviews_one": "{{count}} review",
       "reviews_other": "{{count}} reviews",
       "heightA11y": "Height {{n}} cm",
       "ageA11y": "Age {{n}}",
-      "playingAgeA11y": "Playing age {{min}} to {{max}}",
       "ratingA11y": "Rated {{avg}} out of 5, {{reviews}}"
     },
     "sections": {
@@ -922,9 +920,6 @@
       "digitalA11y": "Digital photo, opens full screen"
     },
     "measure": {
-      "chest": "Chest",
-      "waist": "Waist",
-      "hips": "Hips",
       "add": "Add",
       "addA11y": "Add your {{field}}"
     }
