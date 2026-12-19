@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useConfirmSheet, useToast } from '@/src/design/components';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { notifyBookingDataChanged } from '@/src/lib/booking-data-events';
 import {
   blockResultSummary,
   blockResultText,
@@ -81,6 +82,7 @@ export function useProducerBlock(
       await unblockProducer(producerId);
       setBlocked(false);
       onChangeRef.current?.(false);
+      notifyBookingDataChanged();
       toast.showSuccess(t('block.unblockedToast'));
     } catch (err) {
       toast.showError(apiErrorCopy(err, t, { fallbackKey: 'block.errors.failed' }));
@@ -94,6 +96,9 @@ export function useProducerBlock(
       setSheet((prev) => ({ ...prev, open: false }));
       setBlocked(true);
       onChangeRef.current?.(true);
+      // The block cancelled upcoming bookings and closed the chats: the
+      // hub, the bookings lists and the inbox re-read now.
+      notifyBookingDataChanged();
       const summary = blockResultSummary(outcome);
       const message = blockResultText(summary, (key, options) => t(key, options));
       const durationMs = blockResultToastMs(summary);

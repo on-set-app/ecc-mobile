@@ -1694,6 +1694,7 @@
     },
     "errors": {
       "alreadyApplied": "You've already applied to this role.",
+      "producerBlocked": "You blocked this producer. Unblock them in Blocked accounts to apply to their roles.",
       "notAllowed": "This role isn't accepting applications right now.",
       "applyFailed": "Couldn't submit your application. Try again.",
       "withdrawFailed": "Couldn't withdraw your application. Try again.",
@@ -1702,6 +1703,7 @@
       "load": "Couldn't load applications.",
       "unshortlistFailed": "Couldn't remove from the shortlist.",
       "invalidTransition": "This application has changed. Refresh to see where it stands.",
+      "closed": "This application is closed.",
       "roleNotOpen": "This role is closed or the call isn't published, so you can't do that now."
     },
     "shortlistSuccess": "Talent shortlisted.",
@@ -1800,6 +1802,8 @@
         "bulkDone_one": "Moved 1 person to Not this time.",
         "bulkDone_other": "Moved {{count}} people to Not this time.",
         "bulkFailed": "Couldn't confirm {{count}}. The list shows where everyone stands now.",
+        "bulkSkipped_one": "1 person couldn't be changed.",
+        "bulkSkipped_other": "{{count}} people couldn't be changed.",
         "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now."
       },
       "compare": {
@@ -2055,7 +2059,8 @@
       "notBookable": "This applicant is no longer on the shortlist, so you can't send them an offer.",
       "roleFull": "Every place on this role is already booked.",
       "activeConflict": "An offer is already open for this applicant.",
-      "invalidTransition": "This booking has changed. Refresh to see where it stands."
+      "invalidTransition": "This booking has changed. Refresh to see where it stands.",
+      "closed": "This booking is closed."
     },
     "yourNote": "Your note",
     "completeAfterShoot": "You can mark it complete after the last shoot day ({{date}}).",
@@ -2086,6 +2091,12 @@
         "DECLINED": "{{name}} declined your offer.",
         "CANCELLED": "You cancelled this booking."
       }
+    },
+    "closed": {
+      "cancelledByBlock": "Cancelled because you blocked this producer.",
+      "cancelled": "This booking was cancelled.",
+      "talentNote": "You blocked this producer, so this booking is read only.",
+      "producerNote": "This booking is closed."
     }
   },
   "rating": {
@@ -2148,6 +2159,10 @@
       "ARCHIVED": "Archived"
     },
     "archivedBar": "This conversation is archived",
+    "lock": {
+      "youBlocked": "You blocked this producer",
+      "closed": "This conversation is closed"
+    },
     "shootDates": "Shoot {{dates}}",
     "emptyThread": "No messages yet. Say hello and get the conversation going.",
     "openThreadA11y": "Open conversation with {{name}}",
@@ -3132,7 +3147,7 @@
     "thisProducer": "this producer",
     "confirmTitle": "Block {{name}}?",
     "unblockTitle": "Unblock {{name}}?",
-    "unblockBody": "They'll be able to find you in search and invite you again, and the chats the block closed reopen. Applications, offers and invites it declined don't come back.",
+    "unblockBody": "They'll be able to find you in search and invite you again. Chats, bookings, applications, offers and invites the block closed, cancelled or declined stay that way.",
     "blockedToast": "Blocked.",
     "unblockedToast": "Unblocked.",
     "reasons": {
@@ -3151,7 +3166,15 @@
         "applications": "Your open applications to their casting calls are withdrawn.",
         "declined": "Their pending booking offers and invites are declined.",
         "chats": "Your chats with them close.",
-        "bookingsStay": "Confirmed bookings stay as they are.",
+        "bookingsStay": "Past bookings with them stay as they are, read only.",
+        "checkingBookings": "Checking your bookings with them…",
+        "cancelsUnknown": "Any upcoming booking with them will be cancelled.",
+        "cancelsOne": "Your booking for {{role}} in {{project}} on {{date}} will be cancelled.",
+        "cancelsOneNoDate": "Your booking for {{role}} in {{project}} will be cancelled.",
+        "cancelsMany_one": "Your booking with them will be cancelled:",
+        "cancelsMany_other": "Your {{count}} bookings with them will be cancelled:",
+        "cancelsItem": "{{role}} in {{project}}, {{date}}",
+        "cancelsItemNoDate": "{{role}} in {{project}}",
         "notice": "They're only told you're no longer available for their project, never that you blocked them or why. You can unblock them any time."
       },
       "reasonLabel": "Why are you blocking them?",
@@ -3163,6 +3186,8 @@
       "alsoReportHint": "Our team reviews the report. The producer isn't told."
     },
     "result": {
+      "cancelledBookings_one": "1 booking cancelled.",
+      "cancelledBookings_other": "{{count}} bookings cancelled.",
       "withdrawnApplications_one": "1 application withdrawn.",
       "withdrawnApplications_other": "{{count}} applications withdrawn.",
       "declinedBookings_one": "1 booking offer declined.",

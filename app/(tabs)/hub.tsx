@@ -16,6 +16,7 @@ import { StateIllustration } from '@/src/design/illustrations/StateIllustration'
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
+import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { formatSpan } from '@/src/screens/schedule/day-date';
@@ -162,6 +163,9 @@ function HubScreen() {
       void fetchHub();
     }, [fetchHub]),
   );
+  // A block elsewhere cancels bookings and closes chats: re-read now, not
+  // only on the next focus (booking-data-events.ts).
+  useBookingDataChanged(() => void fetchHub());
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

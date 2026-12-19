@@ -37,6 +37,7 @@ import {
   shortlistApplication,
   unshortlistApplication,
 } from '@/src/lib/application-client';
+import { isApplicationClosedError } from '@/src/lib/application-error-codes';
 import {
   getApplicantQueue,
   leavesFolder,
@@ -307,6 +308,8 @@ function ProducerApplicationDetailScreen() {
       reconcileQueue(id, updated.status);
       toast.showSuccess(t('applications.shortlistSuccess'));
     } catch (err) {
+      // A block closed it: "This application is closed.", then re-read.
+      if (isApplicationClosedError(err)) void refresh();
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.shortlistFailed',
@@ -334,6 +337,7 @@ function ProducerApplicationDetailScreen() {
       reconcileQueue(id, updated.status);
       toast.showInfo(t('applications.unshortlistSuccess'));
     } catch (err) {
+      if (isApplicationClosedError(err)) void refresh();
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.unshortlistFailed',
@@ -373,6 +377,7 @@ function ProducerApplicationDetailScreen() {
       reconcileQueue(id, updated.status);
       toast.showInfo(t('applications.rejectSuccess'));
     } catch (err) {
+      if (isApplicationClosedError(err)) void refresh();
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.rejectFailed',

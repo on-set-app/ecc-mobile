@@ -181,3 +181,40 @@ export async function rejectApplicationsInBulk(
   }
   return summarise(results, usedFallback);
 }
+
+// ---------------------------------------------------------------------------
+// The result toast
+// ---------------------------------------------------------------------------
+
+export const BULK_REJECT_COPY_KEYS = {
+  done: 'applications.producer.select.bulkDone',
+  skipped: 'applications.producer.select.bulkSkipped',
+  failed: 'applications.producer.select.bulkFailed',
+} as const;
+
+/** One pluralised sentence of the result. */
+export interface BulkRejectToastLine {
+  readonly key: string;
+  readonly count: number;
+}
+
+export interface BulkRejectToasts {
+  /** One neutral toast: how many moved, then how many could not be changed. */
+  readonly info: readonly BulkRejectToastLine[];
+  /** Calls whose result is unconfirmed, or null. */
+  readonly error: BulkRejectToastLine | null;
+}
+
+/**
+ * What the producer is told after a bulk "Not this time". SKIPPED is never
+ * counted as moved: the server skips an application that is already final,
+ * and (simplification step 2) one a talent's block has closed. The note
+ * about them is neutral and never says why.
+ */
+export function bulkRejectToasts(summary: BulkRejectSummary): BulkRejectToasts {
+  const info: BulkRejectToastLine[] = [];
+  if (summary.rejected > 0) info.push({ key: BULK_REJECT_COPY_KEYS.done, count: summary.rejected });
+  if (summary.skipped > 0) info.push({ key: BULK_REJECT_COPY_KEYS.skipped, count: summary.skipped });
+  const error = summary.failed > 0 ? { key: BULK_REJECT_COPY_KEYS.failed, count: summary.failed } : null;
+  return { info, error };
+}

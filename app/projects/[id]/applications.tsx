@@ -32,6 +32,8 @@ import {
   rejectApplications,
   shortlistApplication,
 } from '@/src/lib/application-client';
+import { isApplicationClosedError } from '@/src/lib/application-error-codes';
+import { bulkRejectToasts } from '@/src/lib/bulk-reject';
 import { canCompare, isRejectable, serializeCompareIds } from '@/src/lib/applicant-compare';
 import {
   applicantRoleHint,
@@ -275,6 +277,8 @@ function ProjectApplicationsScreen() {
       await shortlistApplication(app.id);
       await Promise.all([refresh(folder, sort), refreshCounts()]);
     } catch (err) {
+      // A block closed it: "This application is closed.", then re-read.
+      if (isApplicationClosedError(err)) void Promise.all([refresh(folder, sort), refreshCounts()]);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.shortlistFailed',
@@ -312,6 +316,7 @@ function ProjectApplicationsScreen() {
       await rejectApplication(app.id);
       await Promise.all([refresh(folder, sort), refreshCounts()]);
     } catch (err) {
+      if (isApplicationClosedError(err)) void Promise.all([refresh(folder, sort), refreshCounts()]);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.rejectFailed',
@@ -461,15 +466,14 @@ function ProjectApplicationsScreen() {
     setBulkBusy(true);
     try {
       const summary = await rejectApplications(ids);
-      if (summary.rejected > 0) {
-        toast.showInfo(
-          t('applications.producer.select.bulkDone', { count: summary.rejected }),
-        );
+      // SKIPPED (already final, or closed by a block) is never counted as
+      // moved; a neutral line says how many could not be changed.
+      const result = bulkRejectToasts(summary);
+      if (result.info.length > 0) {
+        toast.showInfo(result.info.map((line) => t(line.key, { count: line.count })).join(' '));
       }
-      if (summary.failed > 0) {
-        toast.showServerError(
-          t('applications.producer.select.bulkFailed', { count: summary.failed }),
-        );
+      if (result.error) {
+        toast.showServerError(t(result.error.key, { count: result.error.count }));
       }
       exitSelect();
       await Promise.all([refresh(folder, sort), refreshCounts()]);

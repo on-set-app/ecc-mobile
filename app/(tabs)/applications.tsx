@@ -30,6 +30,7 @@ import { radius, size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
+import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
 import { formatDayYear } from '@/src/lib/date-format';
 import { TipPlacements } from '@/src/lib/notification-tip';
@@ -164,6 +165,9 @@ export default function MyApplicationsScreen() {
       void refresh();
     }, [load.status, refresh]),
   );
+  // A block elsewhere cancels bookings and closes chats: re-read now, not
+  // only on the next focus (booking-data-events.ts).
+  useBookingDataChanged(() => void refresh());
 
   const onRefresh = async () => {
     setRefreshing(true);
