@@ -2,6 +2,7 @@ import {
   formatDateRange,
   formatDay,
   formatDayYear,
+  formatMonthYear,
   formatTime,
   formatWeekdayDay,
   joinList,
@@ -90,5 +91,23 @@ describe('date-format bidi', () => {
     // outer isolate + one isolate per side
     expect(r.split('\u2068').length - 1).toBe(3);
     expect(r).toMatch(/\u2069 – \u2068/);
+  });
+});
+
+describe('formatMonthYear', () => {
+  test('writes the short month and year', () => {
+    expect(strip(formatMonthYear('2026-11-01T00:00:00.000Z', 'en'))).toBe('Nov 2026');
+  });
+
+  test('keeps Latin digits in Arabic', () => {
+    expect(strip(formatMonthYear('2026-11-01T00:00:00.000Z', 'ar'))).toBe('نوفمبر 2026');
+  });
+
+  test('reads a first-of-month value in UTC, so it never slips to the month before', () => {
+    expect(strip(formatMonthYear('2026-01-01T00:00:00.000Z', 'en'))).toBe('Jan 2026');
+  });
+
+  test('never wraps between month and year', () => {
+    expect(formatMonthYear('2026-11-01T00:00:00.000Z', 'en')).not.toContain(' ');
   });
 });

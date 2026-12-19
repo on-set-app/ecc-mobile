@@ -11,6 +11,7 @@ import { AR_INTL_LOCALE } from './intl-locale';
 //
 //   formatDay          "7 Dec"          "7 ديسمبر" (Western digits, see intl-locale)
 //   formatDayYear      "7 Dec 2026"     — only when the year isn't the current one
+//   formatMonthYear    "Nov 2026"       — a picked month (a photo's capture month)
 //   formatWeekdayDay   "Sun 4 Jan"      "الأحد، 4 يناير" (a day someone acts on)
 //   formatDateRange    "7–15 Dec"  ·  "16 Dec – 20 Jan"  ·  "16 Dec 2026 – 20 Jan 2027"
 //   formatWeekdayShort "Mon"            "الاثنين"
@@ -86,6 +87,22 @@ export function formatDayYear(value: string | Date, lang: DateLang, now: Date = 
   const d = toDate(value);
   if (d.getFullYear() === now.getFullYear()) return formatDay(d, lang);
   return d.toLocaleDateString(locale(lang), { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/**
+ * "Nov 2026" / "نوفمبر 2026": a month the user picked (a photo's capture
+ * month). Month-precision values are stored as the first of the month at
+ * midnight UTC, so the month is read in UTC: Cairo time would still agree,
+ * a device west of Greenwich would not.
+ */
+export function formatMonthYear(value: string | Date, lang: DateLang): string {
+  return unbroken(
+    toDate(value).toLocaleDateString(locale(lang), {
+      timeZone: 'UTC',
+      month: 'short',
+      year: 'numeric',
+    }),
+  );
 }
 
 /**
