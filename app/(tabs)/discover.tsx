@@ -28,6 +28,7 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import { BookmarkGlyph } from '@/src/design/icons/glyphs';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -45,7 +46,7 @@ import {
 } from '@/src/screens/TalentSearchFilterSheet';
 import type { TalentSearchRow } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
-import { BookmarkButton } from '@/src/screens/search/RoleCard';
+import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { TalentCard } from '@/src/screens/search/TalentCard';
 import { useSession } from '@/src/store/session';
 
@@ -85,6 +86,8 @@ const WINDOW_SIZE = 7;
 /** Side gutter and the gap between grid columns. */
 const GRID_GUTTER = space[4];
 const GRID_GAP = space[3];
+/** The Saved talent bookmark in the title row (the Roles tab's bookmark size). */
+const BOOKMARK_GLYPH_SIZE = 22;
 
 type Load =
   | { status: 'idle' }
@@ -551,6 +554,7 @@ function FilterChips({
 function LargeTitle({ inset = true }: { inset?: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const theme = useTheme();
   return (
     <View
       style={{
@@ -564,11 +568,13 @@ function LargeTitle({ inset = true }: { inset?: boolean }) {
       <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
         {t('discover.title', { defaultValue: 'Talent' })}
       </Text>
-      <BookmarkButton
-        saved={false}
-        label={t('talentSaved.list.title')}
+      {/* A bar item that opens a screen, not a toggle: no selected state. */}
+      <BarGlyphButton
+        accessibilityLabel={t('talentSaved.list.title')}
         onPress={() => router.push('/saved-talent' as never)}
-      />
+      >
+        <BookmarkGlyph size={BOOKMARK_GLYPH_SIZE} color={theme.text.secondary} />
+      </BarGlyphButton>
     </View>
   );
 }

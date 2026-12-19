@@ -11,7 +11,7 @@ Producer-side talent browse: cursor-paginated list of talent profiles sorted by 
 - Deep-link: a signed-in non-producer is redirected to `/` via `router.replace`
 
 ## UI structure
-- Header: large title "Talent" with a bookmark button at the row's end (label "Saved talent") that pushes [Saved talent](producer-saved-talent.md) (`/saved-talent`); shown in every state (loading, locked, error, list). Then the name search field and the Filters chip row.
+- Header: large title "Talent" with a bookmark bar item (`BarGlyphButton`, no selected state) at the row's end (label "Saved talent") that pushes [Saved talent](producer-saved-talent.md) (`/saved-talent`); shown in every state (loading, locked, error, list). Then the name search field and the Filters chip row.
 - Applied-filter chip row (each chip labeled "X ×"; tap removes that filter)
 - `FlatList` of `TalentRowCard` rows: `Avatar` (56, photo or initials), display name + "Verified" tag, rating line "★ 4.5 (12)" (hidden until first rating), meta line (up to 2 categories · age bucket · city/governorate · height), last-active line ("Active today" / "Active this week" / "Active this month" / "Inactive"), drill-in chevron
 - Owns `TalentSearchFilterSheet` modal (category, gender, governorate, age min/max, open-to-travel)

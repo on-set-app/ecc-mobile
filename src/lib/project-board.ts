@@ -1,4 +1,5 @@
 import type { BookingView } from '../shared/dto/booking';
+import { BOARD_SWIPE, claimsSwipe } from './swipe';
 import type { FunnelCounts, ProjectView } from '../shared/dto/project';
 import {
   ApplicationStatuses,
@@ -269,19 +270,9 @@ export const SwipeActions = {
 } as const;
 export type SwipeAction = (typeof SwipeActions)[keyof typeof SwipeActions];
 
-export const BOARD_SWIPE = {
-  /** Movement below this stays a tap or a scroll. */
-  DRAG_SLOP: 12,
-  /** A drag is horizontal when |dx| exceeds |dy| by this factor. */
-  DIRECTION_RATIO: 1.5,
-  /** A release past this distance commits the action. */
-  COMMIT_DISTANCE: 96,
-} as const;
-
-/** Whether a move is a clear sideways drag the row should take over. */
-export function claimsSwipe(dx: number, dy: number): boolean {
-  return Math.abs(dx) > BOARD_SWIPE.DRAG_SLOP && Math.abs(dx) > Math.abs(dy) * BOARD_SWIPE.DIRECTION_RATIO;
-}
+// The thresholds live in src/lib/swipe.ts (shared with Saved talent);
+// re-exported so the board's imports keep working.
+export { BOARD_SWIPE, claimsSwipe };
 
 /** The action a horizontal drag points at, whatever its length. */
 export function swipeDirectionAction(dx: number, isRtl: boolean): SwipeAction | null {

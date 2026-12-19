@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Animated,
@@ -15,8 +15,8 @@ import { Avatar, DrillInIcon, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { motion, space } from '@/src/design/tokens';
 import { useIsRtl } from '@/src/i18n/layout-direction-context';
-import { claimsSwipe } from '@/src/lib/project-board';
 import { unsaveSwipeCommits, unsaveSwipeOffset } from '@/src/lib/saved-talent';
+import { claimsSwipe } from '@/src/lib/swipe';
 import { placeLine, searchRowReel, talentCardA11yLabel, typeLine } from '@/src/lib/talent-card';
 import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 import type { SavedTalentItem } from '@/src/shared/dto/talent';
@@ -31,14 +31,18 @@ import type { SavedTalentItem } from '@/src/shared/dto/talent';
 // src/lib/saved-talent.ts), the "Remove from saved" VoiceOver / TalkBack
 // action, or a long press. The row and what shows behind it are content:
 // solid surfaces, never glass.
+//
+// Memoised; the callbacks take the talent id, so the list hands every row
+// the same functions.
 // =============================================================================
 
 const AVATAR_SIZE = 52;
 const ROW_MIN_HEIGHT = 72;
 const VERIFIED_SIZE = 15;
-const LINE_GAP = 2;
+/** Between the name and the two lines: half the smallest spacing step. */
+const LINE_GAP = space[1] / 2;
 /** How far a committed swipe travels past the row before it leaves. */
-const SWIPE_OUT_EXTRA = 24;
+const SWIPE_OUT_EXTRA = space[6];
 const SETTLE_EASING = Easing.bezier(...motion.easing.standard);
 const REMOVE_ACTION = 'remove';
 
@@ -47,14 +51,20 @@ export const SAVED_TALENT_ROW_SEPARATOR_INSET = space[4] + AVATAR_SIZE + space[3
 
 interface Props {
   readonly row: SavedTalentItem;
-  readonly onPress: () => void;
-  readonly onRemove: () => void;
-  readonly onLongPress: () => void;
+  readonly onOpen: (id: string) => void;
+  readonly onRemove: (id: string) => void;
+  readonly onLongPress: (row: SavedTalentItem) => void;
   /** Told while the row holds a swipe, so the list stops scrolling meanwhile. */
   readonly onSwipeActive: (active: boolean) => void;
 }
 
-export function SavedTalentRow({ row, onPress, onRemove, onLongPress, onSwipeActive }: Props) {
+export const SavedTalentRow = memo(function SavedTalentRow({
+  row,
+  onOpen,
+  onRemove,
+  onLongPress,
+  onSwipeActive,
+}: Props) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -64,15 +74,15 @@ export function SavedTalentRow({ row, onPress, onRemove, onLongPress, onSwipeAct
   const removeLabel = t('talentSaved.list.remove');
 
   return (
-    <SwipeToRemove label={removeLabel} onCommit={onRemove} onActive={onSwipeActive}>
+    <SwipeToRemove label={removeLabel} onCommit={() => onRemove(row.id)} onActive={onSwipeActive}>
       <Pressable
-        onPress={onPress}
-        onLongPress={onLongPress}
+        onPress={() => onOpen(row.id)}
+        onLongPress={() => onLongPress(row)}
         accessibilityRole="button"
         accessibilityLabel={talentCardA11yLabel(input, t, lang)}
         accessibilityActions={[{ name: REMOVE_ACTION, label: removeLabel }]}
         onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === REMOVE_ACTION) onRemove();
+          if (e.nativeEvent.actionName === REMOVE_ACTION) onRemove(row.id);
         }}
         style={({ pressed }) => [
           styles.row,
@@ -102,18 +112,21 @@ export function SavedTalentRow({ row, onPress, onRemove, onLongPress, onSwipeAct
       </Pressable>
     </SwipeToRemove>
   );
-}
+});
 
 // -----------------------------------------------------------------------------
 // Swipe
 // -----------------------------------------------------------------------------
 // The board's swipe row (src/screens/projects/board/BoardRows.tsx) with one
 // action: plain responder props, the move claimed only when clearly sideways
-// (claimsSwipe), in the capture phase so it can take the touch from the row's
-// Pressable. pageX deltas are physical; unsaveSwipeOffset applies the reading
-// direction, so the row only moves toward its start edge. Behind it, at the
-// end edge it uncovers, "Remove from saved". A committed swipe slides the row
-// out before it leaves; Reduce Motion: no slide, the row just goes.
+// (claimsSwipe, src/lib/swipe.ts), in the capture phase so it can take the
+// touch from the row's Pressable. pageX deltas are physical;
+// unsaveSwipeOffset applies the reading direction, so the row only moves
+// toward its start edge. Behind it, at the end edge it uncovers, "Remove from
+// saved". A committed swipe slides the row out and then removes it, like the
+// board: the hidden row leaves the list (it unmounts), so it is never reset
+// on screen; if it comes back (Undo, a failed DELETE) it mounts fresh at
+// rest. Reduce Motion: no slide, the row just goes.
 // -----------------------------------------------------------------------------
 
 function SwipeToRemove({
@@ -133,6 +146,20 @@ function SwipeToRemove({
   const [translateX] = useState(() => new Animated.Value(0));
   const start = useRef<{ x: number; y: number } | null>(null);
   const width = useRef(0);
+  const active = useRef(false);
+
+  const setActive = (next: boolean) => {
+    active.current = next;
+    onActive(next);
+  };
+
+  // A row that unmounts mid-swipe must not leave the list unscrollable.
+  useEffect(
+    () => () => {
+      if (active.current) onActive(false);
+    },
+    [onActive],
+  );
 
   const deltaOf = (e: GestureResponderEvent) => {
     const origin = start.current;
@@ -156,13 +183,12 @@ function SwipeToRemove({
   const release = (e: GestureResponderEvent) => {
     const { dx } = deltaOf(e);
     start.current = null;
-    onActive(false);
+    setActive(false);
     if (!unsaveSwipeCommits(dx, isRtl)) {
       settle();
       return;
     }
     if (reduceMotion) {
-      translateX.setValue(0);
       onCommit();
       return;
     }
@@ -171,11 +197,7 @@ function SwipeToRemove({
       duration: motion.duration.fast,
       easing: SETTLE_EASING,
       useNativeDriver: true,
-    }).start(() => {
-      // The row leaves the list now; reset so a rollback shows it in place.
-      translateX.setValue(0);
-      onCommit();
-    });
+    }).start(() => onCommit());
   };
 
   return (
@@ -203,13 +225,13 @@ function SwipeToRemove({
           const { dx, dy } = deltaOf(e);
           return claimsSwipe(dx, dy) && unsaveSwipeOffset(dx, isRtl) !== 0;
         }}
-        onResponderGrant={() => onActive(true)}
+        onResponderGrant={() => setActive(true)}
         onResponderMove={(e) => translateX.setValue(unsaveSwipeOffset(deltaOf(e).dx, isRtl))}
         onResponderRelease={release}
         onResponderTerminationRequest={() => false}
         onResponderTerminate={() => {
           start.current = null;
-          onActive(false);
+          setActive(false);
           settle();
         }}
       >
