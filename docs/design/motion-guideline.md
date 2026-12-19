@@ -137,7 +137,7 @@ again).
 | Tile select | `src/design/components/OptionRow.tsx` (radio; producer onboarding choices) | press selects the row |
 | Tile select | `src/screens/funnel/SkillsAccordion.tsx`, `src/screens/projects/RoleSkillPicker.tsx` (box) | press picks the skill |
 | Tile select | `src/screens/client-links/PersonPickRow.tsx` (circle) | press or VoiceOver activate ticks the person |
-| Tile select | `src/screens/search/RoleCard.tsx` `BookmarkButton` (bookmark, outline → filled) | press saves the role; still in the role page's native header (`animated={false}`) |
+| Tile select | `src/screens/search/RoleCard.tsx` `BookmarkButton` (bookmark, outline → filled) | press saves the role (the role page saves from the floating action bar instead) |
 | Success | `src/screens/verification/VerificationStateIcon.tsx` with `playOnSuccess` (verification status page: summary and rows) | state changes into in review (just submitted) or approved |
 | Success | `app/bookings/[id].tsx` "booked" art | the booking became accepted while the page was open |
 | Success | `app/projects/[id]/submitted.tsx` film-reel art (`PageIllustration entrance`) | the screen opens (it only opens after submitting) |
