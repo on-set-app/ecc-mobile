@@ -4,10 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { BackHandler, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { RoundButton } from '@/src/design/components';
+import { FLOATING_CHROME_LAYER, RoundButton, StatusBarBackdrop } from '@/src/design/components';
 import { BackChevronGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
-import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
 import { floatingTopBarFrame, type FloatingTopBarFrame } from '@/src/lib/floating-chrome';
 
@@ -21,21 +20,14 @@ import { floatingTopBarFrame, type FloatingTopBarFrame } from '@/src/lib/floatin
 // Render it as the FIRST child of the screen's root view, before the scroll
 // view: VoiceOver and TalkBack then reach Back first, as they would the
 // native header's. It stays drawn above the content by zIndex (iOS, web) and
-// elevation (Android). It brings the solid StatusBarBackdrop behind the
-// status bar, so scrolled content never runs under the clock, and the
-// Android hardware back with the same no-history fallback as the round Back
+// elevation (Android) on the kit's FLOATING_CHROME_LAYER. It brings the
+// kit's solid StatusBarBackdrop behind the status bar, so scrolled content
+// never runs under the clock, and the Android hardware back with the same no-history fallback as the round Back
 // (useDetailHardwareBack). The edge swipe still goes back: the stack keeps
 // its gesture.
 //
 // Built from the chrome kit's RoundButton only; glass stays in the kit.
 // =============================================================================
-
-/**
- * Above the scroll content in both platforms' stacking: Android orders
- * siblings by elevation before zIndex. The views have no fill of their own
- * (the backdrop's is opaque and edge to edge), so no shadow shows.
- */
-const CHROME_LAYER = 10;
 
 function useDetailTopFrame(): FloatingTopBarFrame {
   const { top, left, right } = useSafeAreaInsets();
@@ -48,34 +40,6 @@ function useDetailTopFrame(): FloatingTopBarFrame {
 /** Top padding for the scroll content under the floating round buttons. */
 export function useDetailTopInset(): number {
   return useDetailTopFrame().contentPaddingTop;
-}
-
-/**
- * A solid `bg` strip behind the status bar (edge-to-edge on both platforms),
- * so scrolled content never shows under the clock. Solid page chrome, not
- * glass. Reusable by any screen that hides the navigation bar.
- */
-export function StatusBarBackdrop() {
-  const theme = useTheme();
-  const { top } = useSafeAreaInsets();
-  if (top <= 0) return null;
-  return (
-    <View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        position: 'absolute',
-        top: 0,
-        start: 0,
-        end: 0,
-        height: top,
-        backgroundColor: theme.bg,
-        zIndex: CHROME_LAYER,
-        elevation: CHROME_LAYER,
-      }}
-    />
-  );
 }
 
 /**
@@ -127,8 +91,10 @@ export function DetailTopBar({ onBack, trailing }: DetailTopBarProps) {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          zIndex: CHROME_LAYER,
-          elevation: CHROME_LAYER,
+          // Above the scroll content on both platforms (Android orders
+          // siblings by elevation first); no fill, so no shadow shows.
+          zIndex: FLOATING_CHROME_LAYER,
+          elevation: FLOATING_CHROME_LAYER,
         }}
       >
         <RoundButton accessibilityLabel={t('common.back')} mirrored onPress={onBack}>
