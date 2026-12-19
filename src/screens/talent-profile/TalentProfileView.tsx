@@ -11,7 +11,12 @@ import { ChevronGlyph, EyeGlyph, PencilGlyph, SettingsGlyph } from '@/src/design
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { roundButtonMetrics, RoundButtonSizes } from '@/src/lib/floating-chrome';
-import { resolveProfileTab, ProfileTabs, type ProfileTab } from '@/src/lib/profile-tabs';
+import {
+  PROFILE_TAB_LABEL_KEYS,
+  resolveProfileTab,
+  ProfileTabs,
+  type ProfileScreenTab,
+} from '@/src/lib/profile-tabs';
 import {
   heroPhotos,
   isProducerLayout,
@@ -108,7 +113,7 @@ export function TalentProfileView({
   const insets = useSafeAreaInsets();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [showreelOpen, setShowreelOpen] = useState(false);
-  const [selectedTab, setSelectedTab] = useState<ProfileTab>(ProfileTabs.Overview);
+  const [selectedTab, setSelectedTab] = useState<ProfileScreenTab>(ProfileTabs.Overview);
   const owner = mode === ProfileModes.Owner;
   const producerLayout = isProducerLayout(mode);
 
@@ -233,11 +238,11 @@ export function TalentProfileView({
 
       {tabs.length > 1 ? (
         <View style={{ marginTop: space[2] }}>
-          <Segment<ProfileTab>
+          <Segment<ProfileScreenTab>
             value={tab}
             onChange={setSelectedTab}
             widths="content"
-            options={tabs.map((value) => ({ value, label: t(`profile.tabs.${value}`) }))}
+            options={tabs.map((value) => ({ value, label: t(PROFILE_TAB_LABEL_KEYS[value]) }))}
           />
         </View>
       ) : null}

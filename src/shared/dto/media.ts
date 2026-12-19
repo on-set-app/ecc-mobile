@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MediaKindValues, ShotTypeValues } from '../enums';
+import { MediaKindValues, ShotTypeValues, type ShotType } from '../enums';
 
 // Mirrors ecc-backend/src/shared/dto/media.ts. Keep in sync manually when
 // backend tightens limits — the values here drive client-side validation
@@ -22,10 +22,12 @@ export const MEDIA_ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/quicktime'] as con
 export const MEDIA_THUMB_KEY_SEGMENT = 'thumb';
 export const MEDIA_MAX_THUMB_BYTES = 1 * 1024 * 1024; // 1 MB
 
-// Typed comp-card slots are one-per-slot: registering a new IMAGE with one
-// of these shotTypes supersedes (soft-deletes) the previous active asset of
-// the same slot, so a replacement is net-zero against the gallery cap.
-// OTHER (portfolio) stays unlimited within the cap.
+// Typed comp-card slots. HEADSHOT, FULL_BODY, PROFILE and THREE_QUARTER are
+// one-per-slot: registering a new IMAGE with one of them supersedes
+// (soft-deletes) the previous active asset of the same slot, so a
+// replacement is net-zero against the gallery cap. Since the talent profile
+// phase DIGITALS holds several photos (SHOT_TYPE_LIMITS below). OTHER
+// (portfolio) stays unlimited within the cap.
 export const TYPED_SHOT_TYPES = [
   'HEADSHOT',
   'FULL_BODY',
@@ -39,6 +41,25 @@ export function isTypedShotType(value: unknown): value is TypedShotType {
   return (
     typeof value === 'string' && (TYPED_SHOT_TYPES as readonly string[]).includes(value)
   );
+}
+
+/**
+ * Talent profile phase (contract B1): how many active photos each labelled
+ * shot type holds. Past the limit the server answers 409 MEDIA_SLOT_FULL
+ * with params {shotType, max}. OTHER is not limited (the gallery cap is).
+ */
+export const SHOT_TYPE_LIMITS: Readonly<Record<Exclude<ShotType, 'OTHER'>, number>> = {
+  HEADSHOT: 1,
+  FULL_BODY: 1,
+  PROFILE: 1,
+  THREE_QUARTER: 1,
+  DIGITALS: 4,
+  NATURAL: 6,
+};
+
+/** The most active photos of this shot type; null when only the gallery cap applies. */
+export function shotTypeLimit(shotType: ShotType): number | null {
+  return shotType === 'OTHER' ? null : SHOT_TYPE_LIMITS[shotType];
 }
 
 export const MediaUploadPurposeValues = ['ASSET', 'THUMBNAIL'] as const;
@@ -103,8 +124,18 @@ export const RegisterMediaInput = z
     // Phase 4's typed-gallery pass.
     shotType: z.enum(ShotTypeValues).optional(),
     capturedAt: z.string().datetime().optional(),
+    // Talent profile phase (B1): register a VIDEO as the introduction
+    // video. Never auto-made the showreel. IMAGE → 400 VALIDATION_FAILED.
+    isIntro: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.kind !== 'VIDEO' && data.isIntro) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['isIntro'],
+        message: 'isIntro only applies to VIDEO assets',
+      });
+    }
     if (data.kind !== 'IMAGE' && data.shotType) {
       ctx.addIssue({
         code: 'custom',
@@ -133,6 +164,17 @@ export const ReorderMediaInput = z.object({
 });
 export type ReorderMediaInput = z.infer<typeof ReorderMediaInput>;
 
+/**
+ * PATCH /v1/media/:id (B1): relabel a photo's shot type or capture month.
+ * IMAGE and owner only; never deletes a photo. Into a full slot → 409
+ * MEDIA_SLOT_FULL; a VIDEO → 400 MEDIA_SHOT_TYPE_INVALID_KIND.
+ */
+export const RelabelMediaInput = z.object({
+  shotType: z.enum(ShotTypeValues).nullable().optional(),
+  capturedAt: z.string().datetime().nullable().optional(),
+});
+export type RelabelMediaBody = z.infer<typeof RelabelMediaInput>;
+
 export const MediaAssetView = z.object({
   id: z.string(),
   kind: z.enum(MediaKindValues),
@@ -145,6 +187,10 @@ export const MediaAssetView = z.object({
   // ON-SET Phase 4: the profile's designated showreel (VIDEO only, at most
   // one active per talent — first registered video auto-designates).
   isShowreel: z.boolean(),
+  // Talent profile phase (B1): the introduction video (VIDEO only, at most
+  // one active per talent; never also the showreel). Optional: older
+  // servers don't send it.
+  isIntro: z.boolean().optional(),
   shotType: z.enum(ShotTypeValues).nullable(),
   capturedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),

@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { TRUST_LADDER_MAX } from '../constants/trust';
+import { CALENDAR_DAY_PATTERN, PLATFORM_TIMEZONE } from '../constants/schedule';
 import {
+  AvailabilityStatusValues,
   BloodTypeValues,
+  BrandCategoryValues,
   ClothingSizeValues,
   DialectValues,
   EducationLevelValues,
@@ -13,6 +16,7 @@ import {
   HairTextureValues,
   LocationPrecisionValues,
   MaritalStatusValues,
+  ProfileTabValues,
   ProfileVisibilityValues,
   SkinToneValues,
   SocialPlatformValues,
@@ -26,6 +30,7 @@ import {
 
 import { EgyptGovernorates } from '../taxonomy/egypt';
 import { FEAR_CHIPS, LOOK_CHANGE_CHIPS } from '../taxonomy/attributes';
+import { NOT_OPEN_TO_CHIPS } from '../taxonomy/profile';
 import { TalentCategoryField } from './category';
 import { MediaAssetView } from './media';
 import { SafeNameField } from './name';
@@ -209,6 +214,224 @@ export const CompCardAttributeFields = {
 } as const;
 
 // =============================================================================
+// Talent profile phase (backend contract draft 1, B1) — playing age,
+// training, recent brands, "not open to", chest / waist / hips and the work
+// status. Every key is optional on write: absent leaves the stored value,
+// null erases it (lists: [] clears; for recentBrands and notOpenTo, [] is
+// the answer "none"). The cross-field rules (playing age in pairs, the
+// recent-brands month window, busyUntil only with BUSY) run in
+// checkTalentProfilePhaseFields, applied to the create and update inputs.
+// =============================================================================
+
+export const PLAYING_AGE_MIN = 13;
+export const PLAYING_AGE_MAX = 99;
+export const TRAINING_MAX = 10;
+export const TRAINING_TEXT_MAX = 80;
+export const TRAINING_YEAR_MIN = 1950;
+export const TRAINING_YEAR_MAX = 2100;
+export const RECENT_BRANDS_MAX = 10;
+export const RECENT_BRAND_NAME_MAX = 60;
+/** How far back a recent brand may go: this month and the 12 before it. */
+export const RECENT_BRANDS_WINDOW_MONTHS = 12;
+export const BODY_MEASUREMENT_MIN_CM = 40;
+export const BODY_MEASUREMENT_MAX_CM = 200;
+/** The furthest a BUSY status may reach, in days after today. */
+export const BUSY_UNTIL_MAX_DAYS = 365;
+
+/** `YYYY-MM`, a real month. */
+export const YEAR_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export const TrainingInput = z.object({
+  title: z.string().trim().min(1).max(TRAINING_TEXT_MAX),
+  place: z.string().trim().min(1).max(TRAINING_TEXT_MAX).optional(),
+  year: z.number().int().min(TRAINING_YEAR_MIN).max(TRAINING_YEAR_MAX).optional(),
+});
+export type TrainingEntryInput = z.infer<typeof TrainingInput>;
+
+export const RecentBrandInput = z.object({
+  category: z.enum(BrandCategoryValues),
+  month: z.string().regex(YEAR_MONTH_PATTERN),
+  brand: z.string().trim().min(1).max(RECENT_BRAND_NAME_MAX).optional(),
+  // Producers see the brand name only when this is true (default false).
+  showBrand: z.boolean().optional(),
+});
+export type RecentBrandEntryInput = z.infer<typeof RecentBrandInput>;
+
+const bodyMeasurementCm = z
+  .number()
+  .int()
+  .min(BODY_MEASUREMENT_MIN_CM)
+  .max(BODY_MEASUREMENT_MAX_CM)
+  .nullish();
+
+export const TalentProfilePhaseFields = {
+  playingAgeMin: z.number().int().min(PLAYING_AGE_MIN).max(PLAYING_AGE_MAX).nullish(),
+  playingAgeMax: z.number().int().min(PLAYING_AGE_MIN).max(PLAYING_AGE_MAX).nullish(),
+  training: z.array(TrainingInput).max(TRAINING_MAX).optional(),
+  recentBrands: z.array(RecentBrandInput).max(RECENT_BRANDS_MAX).optional(),
+  notOpenTo: z
+    .array(z.enum(NOT_OPEN_TO_CHIPS))
+    .max(NOT_OPEN_TO_CHIPS.length)
+    .transform(dedupe)
+    .optional(),
+  chestCm: bodyMeasurementCm,
+  waistCm: bodyMeasurementCm,
+  hipsCm: bodyMeasurementCm,
+  availabilityStatus: z.enum(AvailabilityStatusValues).optional(),
+  busyUntil: z.string().regex(CALENDAR_DAY_PATTERN).nullish(),
+} as const;
+
+const PLATFORM_DAY_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: PLATFORM_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Today on the platform (Cairo), `YYYY-MM-DD`. */
+export function platformToday(now: Date = new Date()): string {
+  const parts = PLATFORM_DAY_FORMAT.formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/** `day` + `delta` days, `YYYY-MM-DD` in and out (no timezone involved). */
+function shiftDay(day: string, delta: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+}
+
+function isRealDay(day: string): boolean {
+  return CALENDAR_DAY_PATTERN.test(day) && shiftDay(day, 0) === day;
+}
+
+/** Months from `from` to `to` (`YYYY-MM`); negative when `to` comes first. */
+function monthsBetween(from: string, to: string): number {
+  const [fy, fm] = from.split('-').map(Number);
+  const [ty, tm] = to.split('-').map(Number);
+  return (ty - fy) * 12 + (tm - fm);
+}
+
+/** A recent brand's month: not after this month, at most 12 months before it. */
+export function isRecentBrandMonth(month: string, now: Date = new Date()): boolean {
+  if (!YEAR_MONTH_PATTERN.test(month)) return false;
+  const back = monthsBetween(month, platformToday(now).slice(0, 7));
+  return back >= 0 && back <= RECENT_BRANDS_WINDOW_MONTHS;
+}
+
+/** The days a BUSY status may run until: today through today + 365. */
+export function busyUntilWindow(now: Date = new Date()): { readonly min: string; readonly max: string } {
+  const today = platformToday(now);
+  return { min: today, max: shiftDay(today, BUSY_UNTIL_MAX_DAYS) };
+}
+
+export function isBusyUntilDay(day: string, now: Date = new Date()): boolean {
+  if (!isRealDay(day)) return false;
+  const { min, max } = busyUntilWindow(now);
+  return day >= min && day <= max;
+}
+
+type TalentProfilePhaseValues = {
+  playingAgeMin?: number | null;
+  playingAgeMax?: number | null;
+  recentBrands?: readonly { month: string }[];
+  availabilityStatus?: (typeof AvailabilityStatusValues)[number];
+  busyUntil?: string | null;
+};
+
+/** The B1 rules one field alone cannot check. */
+export function checkTalentProfilePhaseFields(
+  data: TalentProfilePhaseValues,
+  ctx: z.RefinementCtx,
+): void {
+  const { playingAgeMin: min, playingAgeMax: max } = data;
+  if (min !== undefined || max !== undefined) {
+    if (min === undefined || max === undefined || (min === null) !== (max === null)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [min === undefined || min === null ? 'playingAgeMin' : 'playingAgeMax'],
+        message: 'playingAgeMin and playingAgeMax are set together: both numbers or both null',
+      });
+    } else if (min !== null && max !== null && min > max) {
+      ctx.addIssue({ code: 'custom', path: ['playingAgeMin'], message: 'playingAgeMin must be ≤ playingAgeMax' });
+    }
+  }
+  data.recentBrands?.forEach((entry, index) => {
+    if (YEAR_MONTH_PATTERN.test(entry.month) && !isRecentBrandMonth(entry.month)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['recentBrands', index, 'month'],
+        message: 'month must be this month or one of the 12 before it',
+      });
+    }
+  });
+  const { availabilityStatus: status, busyUntil } = data;
+  if (status === undefined) {
+    if (busyUntil !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['busyUntil'], message: 'busyUntil needs availabilityStatus' });
+    }
+  } else if (status === 'BUSY') {
+    if (typeof busyUntil !== 'string' || !isBusyUntilDay(busyUntil)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['busyUntil'],
+        message: `BUSY needs busyUntil between today and ${BUSY_UNTIL_MAX_DAYS} days from now`,
+      });
+    }
+  } else if (typeof busyUntil === 'string') {
+    ctx.addIssue({ code: 'custom', path: ['busyUntil'], message: `busyUntil is only allowed with BUSY` });
+  }
+}
+
+// Read side of the same fields (TalentPublicView). Optional, so an older
+// server that does not send them still parses.
+
+export const TrainingView = z.object({
+  title: z.string(),
+  place: z.string().nullable(),
+  year: z.number().int().nullable(),
+});
+export type TrainingEntry = z.infer<typeof TrainingView>;
+
+/**
+ * Owner: every entry, with `showBrand`. Anyone else: the last 12 months, no
+ * `showBrand`, `brand` null unless the talent chose to show it.
+ */
+export const RecentBrandView = z.object({
+  category: z.enum(BrandCategoryValues),
+  month: z.string(),
+  brand: z.string().nullable(),
+  showBrand: z.boolean().optional(),
+});
+export type RecentBrandEntry = z.infer<typeof RecentBrandView>;
+
+/** B4: one tab's checklist on the owner's view. Item keys: READINESS_ITEMS. */
+export const TabReadinessView = z.object({
+  tab: z.enum(ProfileTabValues),
+  ready: z.boolean(),
+  done: z.number().int().min(0),
+  total: z.number().int().min(0),
+  // Keys as strings: a key this build does not know is skipped, not fatal.
+  items: z.array(z.object({ key: z.string(), done: z.boolean() })),
+});
+export type TabReadiness = z.infer<typeof TabReadinessView>;
+
+/** B4: ready or not per tab, for ranking (producer view, search, saved rows). */
+export const TabReadyMap = z.object({
+  ACTING: z.boolean().optional(),
+  COMMERCIAL: z.boolean().optional(),
+  MODELING: z.boolean().optional(),
+});
+export type TabReadyFlags = z.infer<typeof TabReadyMap>;
+
+export const SectionsSavedAtView = z.object({
+  lookChanges: z.string().optional(),
+  recentBrands: z.string().optional(),
+  notOpenTo: z.string().optional(),
+});
+export type SectionsSavedAt = z.infer<typeof SectionsSavedAtView>;
+
+// =============================================================================
 // External work (ON-SET Phase 4) — self-added credits, disclaimered on the
 // profile as "links you add yourself" vs the platform-verified Work
 // history.
@@ -250,7 +473,7 @@ export function isAdultDob(iso: string, now: Date = new Date()): boolean {
   return dob <= cutoff && dob >= oldest;
 }
 
-export const CreateTalentProfileInput = z.object({
+const CreateTalentProfileFields = z.object({
   displayName: z.string().trim().min(2).max(80),
   // Phase 3 funnel: stage name collected at signup, distinct from the
   // User.fullName legal name.
@@ -289,7 +512,12 @@ export const CreateTalentProfileInput = z.object({
   // Phase 4 comp-card attributes (complete-profile hub). Writing
   // travelReadiness also derives openToTravel server-side.
   ...CompCardAttributeFields,
+  // Talent profile phase (B1).
+  ...TalentProfilePhaseFields,
 });
+export const CreateTalentProfileInput = CreateTalentProfileFields.superRefine(
+  checkTalentProfilePhaseFields,
+);
 export type CreateTalentProfileInput = z.infer<typeof CreateTalentProfileInput>;
 
 // `.partial()` alone is NOT safe here: zod v4 keeps a field's `.default()`
@@ -299,7 +527,8 @@ export type CreateTalentProfileInput = z.infer<typeof CreateTalentProfileInput>;
 // applies every present key). zod v3 does not do this, so the backend
 // contract looked fine in isolation. Re-declaring the four defaulted
 // fields as plain optionals makes absence mean absence in both majors.
-export const UpdateTalentProfileInput = CreateTalentProfileInput.partial().extend({
+export const UpdateTalentProfileInput = CreateTalentProfileFields.partial()
+  .extend({
   // Q1.9 (QA F-08): date of birth is set once. A PATCH that carried it used
   // to answer 200 and drop the field, so the client believed the edit saved.
   // zod 4 treats a bare z.undefined() field as REQUIRED (the backend's zod 3
@@ -311,7 +540,8 @@ export const UpdateTalentProfileInput = CreateTalentProfileInput.partial().exten
   dialects: z.array(z.enum(DialectValues)).optional(),
   skills: z.array(z.string()).max(30).optional(),
   openToTravel: z.boolean().optional(),
-});
+  })
+  .superRefine(checkTalentProfilePhaseFields);
 export type UpdateTalentProfileInput = z.infer<typeof UpdateTalentProfileInput>;
 
 export const UpdateTalentPrivacyInput = z.object({
@@ -401,6 +631,9 @@ export const TalentSearchRow = z.object({
   // stray value never fails the whole page. Optional: servers before this
   // change don't send the key.
   reel: z.object({ durationSec: z.number().nullable() }).nullable().optional(),
+  // Talent profile phase (B4): ready per tab, the talent's tabs only.
+  // Optional: older servers don't send it.
+  tabReady: TabReadyMap.optional(),
 });
 export type TalentSearchRow = z.infer<typeof TalentSearchRow>;
 
@@ -412,6 +645,42 @@ export type TalentSearchResult = {
   items: TalentSearchRow[];
   nextCursor: string | null;
 };
+
+// =============================================================================
+// Saved talent (talent profile phase, B5) — a producer's bookmarks.
+//   POST   /v1/talents/:id/save          → SaveTalentResult {saved: true, savedAt}
+//   DELETE /v1/talents/:id/save          → SaveTalentResult {saved: false}
+//   GET    /v1/producers/me/saved-talent → SavedTalentResult, newest first
+// =============================================================================
+
+/** Most talent one producer can save; past it, 409 SAVED_TALENT_LIMIT. */
+export const SAVED_TALENT_MAX = 500;
+export const SAVED_TALENT_PAGE_MAX = 50;
+export const SAVED_TALENT_PAGE_DEFAULT = 20;
+
+export const SaveTalentResult = z.object({
+  saved: z.boolean(),
+  savedAt: z.string().optional(),
+});
+export type SaveTalentAnswer = z.infer<typeof SaveTalentResult>;
+
+export const SavedTalentQuery = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(SAVED_TALENT_PAGE_MAX).default(SAVED_TALENT_PAGE_DEFAULT),
+});
+export type SavedTalentParams = z.input<typeof SavedTalentQuery>;
+
+/** A search row plus when the producer saved it. */
+export const SavedTalentRow = TalentSearchRow.extend({
+  savedAt: z.string(),
+});
+export type SavedTalentItem = z.infer<typeof SavedTalentRow>;
+
+export const SavedTalentResult = z.object({
+  items: z.array(SavedTalentRow),
+  nextCursor: z.string().nullable(),
+});
+export type SavedTalentPage = z.infer<typeof SavedTalentResult>;
 
 export const TalentPublicView = z.object({
   id: z.string(),
@@ -479,10 +748,12 @@ export const TalentPublicView = z.object({
   travelReadiness: z.enum(TravelReadinessValues).nullable(),
   fears: z.array(z.string()),
   lookChanges: z.array(z.string()),
-  bloodType: z.enum(BloodTypeValues).nullable(),
-  maritalStatus: z.enum(MaritalStatusValues).nullable(),
-  educationLevel: z.enum(EducationLevelValues).nullable(),
-  allergies: z.string().nullable(),
+  // B2: owner-only. Every other audience gets the keys left out (older
+  // servers sent them as null), so they are optional.
+  bloodType: z.enum(BloodTypeValues).nullable().optional(),
+  maritalStatus: z.enum(MaritalStatusValues).nullable().optional(),
+  educationLevel: z.enum(EducationLevelValues).nullable().optional(),
+  allergies: z.string().nullable().optional(),
   scars: z.string().nullable(),
   // Owner-only (GET/PATCH /talents/me). Optional so a server that does not
   // send them yet degrades to "unknown", never to a parse failure:
@@ -509,5 +780,34 @@ export const TalentPublicView = z.object({
   // answer. Optional: a pre-set-3 server does not send the key, and its
   // absence is how the app knows it talks to one (§1.4).
   pendingPrompts: z.array(z.enum(TalentPromptValues)).optional(),
+  // ---------------------------------------------------------------------------
+  // Talent profile phase (contract draft 1). All optional: a server before
+  // the phase sends none of them. Once it does, the defaults are null for
+  // numbers, [] for lists and OPEN for the status.
+  // ---------------------------------------------------------------------------
+  // B1, every audience.
+  playingAgeMin: z.number().int().nullable().optional(),
+  playingAgeMax: z.number().int().nullable().optional(),
+  training: z.array(TrainingView).optional(),
+  notOpenTo: z.array(z.string()).optional(),
+  // B1: owner every entry (with showBrand); others the last 12 months with
+  // brand null unless shown.
+  recentBrands: z.array(RecentBrandView).optional(),
+  // B1: owner, verified producers and admins; null for everyone else.
+  chestCm: z.number().int().nullable().optional(),
+  waistCm: z.number().int().nullable().optional(),
+  hipsCm: z.number().int().nullable().optional(),
+  // B1: the effective status (a BUSY past busyUntil reads OPEN); busyUntil
+  // (`YYYY-MM-DD`) only while BUSY.
+  availabilityStatus: z.enum(AvailabilityStatusValues).optional(),
+  busyUntil: z.string().nullable().optional(),
+  // B4, owner view: the checklist of each of the talent's tabs, in tab
+  // order, and when each "answer none" section was last saved.
+  readiness: z.array(TabReadinessView).optional(),
+  sectionsSavedAt: SectionsSavedAtView.optional(),
+  // B4, producer view: ready per tab (ranking only).
+  tabReady: TabReadyMap.optional(),
+  // B5, producer viewers only: whether this producer saved the talent.
+  saved: z.boolean().optional(),
 });
 export type TalentPublicView = z.infer<typeof TalentPublicView>;

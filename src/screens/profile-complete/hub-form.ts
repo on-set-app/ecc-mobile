@@ -134,9 +134,10 @@ export function hubFormFromProfile(p: TalentPublicView): HubFormState {
     eyeColor: p.eyeColor,
     travelReadiness: p.travelReadiness,
     eyewear: p.eyewear,
-    bloodType: p.bloodType,
-    maritalStatus: p.maritalStatus,
-    educationLevel: p.educationLevel,
+    // Owner-only keys (B2): /talents/me always sends them; absent reads as unset.
+    bloodType: p.bloodType ?? null,
+    maritalStatus: p.maritalStatus ?? null,
+    educationLevel: p.educationLevel ?? null,
     allergies: p.allergies ?? '',
     scars: p.scars ?? '',
     hasTattoo: p.hasTattoo,
@@ -372,7 +373,7 @@ export function buildHubPatch(
     payload.educationLevel = f.educationLevel;
   }
 
-  const allergies = textPatch(f.allergies, profile.allergies);
+  const allergies = textPatch(f.allergies, profile.allergies ?? null);
   if (allergies !== undefined) payload.allergies = allergies;
   const scars = textPatch(f.scars, profile.scars);
   if (scars !== undefined) payload.scars = scars;

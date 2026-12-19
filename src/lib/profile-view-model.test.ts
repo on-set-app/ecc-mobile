@@ -388,11 +388,11 @@ describe('otherVideos', () => {
 
 describe('sections per tab and mode', () => {
   test('owner overview: About, Skills (empty states), Manage, Reviews & credits', () => {
-    expect(tabSections('overview', 'owner', profile())).toEqual(['about', 'skills', 'manage', 'reviews']);
+    expect(tabSections('OVERVIEW', 'owner', profile())).toEqual(['about', 'skills', 'manage', 'reviews']);
   });
 
   test('producer overview: only filled sections, with Reviews & credits always', () => {
-    expect(tabSections('overview', 'producer', profile())).toEqual(['reviews']);
+    expect(tabSections('OVERVIEW', 'producer', profile())).toEqual(['reviews']);
     const full = profile({
       bio: 'Hi',
       skills: ['Swimming'],
@@ -401,7 +401,7 @@ describe('sections per tab and mode', () => {
       hasPassport: true,
       socialLinks: [{ platform: 'IMDB', url: 'https://imdb.com/name/nm1' }],
     });
-    expect(tabSections('overview', 'producer', full)).toEqual([
+    expect(tabSections('OVERVIEW', 'producer', full)).toEqual([
       'about',
       'skills',
       'languages',
@@ -411,7 +411,7 @@ describe('sections per tab and mode', () => {
       'links',
     ]);
     // The owner never gets the producer rows.
-    expect(tabSections('overview', 'owner', full)).toEqual(['about', 'skills', 'manage', 'reviews', 'links']);
+    expect(tabSections('OVERVIEW', 'owner', full)).toEqual(['about', 'skills', 'manage', 'reviews', 'links']);
   });
 
   test('overview: other videos after Skills, in both modes', () => {
@@ -419,26 +419,26 @@ describe('sections per tab and mode', () => {
       bio: 'Hi',
       media: [media('reel', { kind: 'VIDEO', isShowreel: true }), media('clip', { kind: 'VIDEO' })],
     });
-    expect(tabSections('overview', 'owner', withVideos)).toEqual(['about', 'skills', 'videos', 'manage', 'reviews']);
-    expect(tabSections('overview', 'producer', withVideos)).toEqual(['about', 'videos', 'reviews']);
+    expect(tabSections('OVERVIEW', 'owner', withVideos)).toEqual(['about', 'skills', 'videos', 'manage', 'reviews']);
+    expect(tabSections('OVERVIEW', 'producer', withVideos)).toEqual(['about', 'videos', 'reviews']);
     // The showreel alone is not a "Videos" section; it lives in Acting.
     const reelOnly = profile({ media: [media('reel', { kind: 'VIDEO', isShowreel: true })] });
-    expect(tabSections('overview', 'producer', reelOnly)).toEqual(['reviews']);
+    expect(tabSections('OVERVIEW', 'producer', reelOnly)).toEqual(['reviews']);
   });
 
   test('no Acting tab: the showreel and credits move to Overview, when there are any', () => {
     const reel = media('reel', { kind: 'VIDEO', isShowreel: true });
     const credit = { id: 'x1', title: 'Ad', url: null, year: 2025, client: null, note: null };
     const model = profile({ categories: ['MODEL'], media: [reel], externalCredits: [credit] });
-    expect(tabSections('overview', 'producer', model)).toEqual(['showreel', 'credits', 'reviews']);
-    expect(tabSections('overview', 'owner', model)).toEqual(['about', 'skills', 'showreel', 'manage', 'credits', 'reviews']);
+    expect(tabSections('OVERVIEW', 'producer', model)).toEqual(['showreel', 'credits', 'reviews']);
+    expect(tabSections('OVERVIEW', 'owner', model)).toEqual(['about', 'skills', 'showreel', 'manage', 'credits', 'reviews']);
     // ON-SET work alone counts too.
-    expect(tabSections('overview', 'producer', { ...profile({ categories: ['MODEL'] }), onSetCreditCount: 1 })).toEqual([
+    expect(tabSections('OVERVIEW', 'producer', { ...profile({ categories: ['MODEL'] }), onSetCreditCount: 1 })).toEqual([
       'credits',
       'reviews',
     ]);
     // Nothing to show: no empty sections, not even for the owner.
-    expect(tabSections('overview', 'owner', profile({ categories: ['MODEL'] }))).toEqual([
+    expect(tabSections('OVERVIEW', 'owner', profile({ categories: ['MODEL'] }))).toEqual([
       'about',
       'skills',
       'manage',
@@ -446,35 +446,35 @@ describe('sections per tab and mode', () => {
     ]);
     // With an Acting tab they stay there.
     const actor = profile({ categories: ['ACTOR'], media: [reel], externalCredits: [credit] });
-    expect(tabSections('overview', 'producer', actor)).toEqual(['reviews']);
+    expect(tabSections('OVERVIEW', 'producer', actor)).toEqual(['reviews']);
   });
 
   test('acting: showreel and credits', () => {
-    expect(tabSections('acting', 'owner', profile())).toEqual(['showreel', 'credits']);
-    expect(tabSections('acting', 'producer', profile())).toEqual([]);
+    expect(tabSections('ACTING', 'owner', profile())).toEqual(['showreel', 'credits']);
+    expect(tabSections('ACTING', 'producer', profile())).toEqual([]);
     const withReel = profile({ media: [media('v', { kind: 'VIDEO', isShowreel: true })] });
-    expect(tabSections('acting', 'producer', withReel)).toEqual(['showreel']);
-    expect(tabSections('acting', 'producer', { ...profile(), onSetCreditCount: 2 })).toEqual(['credits']);
+    expect(tabSections('ACTING', 'producer', withReel)).toEqual(['showreel']);
+    expect(tabSections('ACTING', 'producer', { ...profile(), onSetCreditCount: 2 })).toEqual(['credits']);
   });
 
   test('commercial: look changes', () => {
-    expect(tabSections('commercial', 'owner', profile())).toEqual(['lookChanges']);
-    expect(tabSections('commercial', 'producer', profile())).toEqual([]);
-    expect(tabSections('commercial', 'producer', profile({ lookChanges: ['قص الشعر'] }))).toEqual([
+    expect(tabSections('COMMERCIAL', 'owner', profile())).toEqual(['lookChanges']);
+    expect(tabSections('COMMERCIAL', 'producer', profile())).toEqual([]);
+    expect(tabSections('COMMERCIAL', 'producer', profile({ lookChanges: ['قص الشعر'] }))).toEqual([
       'lookChanges',
     ]);
   });
 
   test('modeling: kinds, digitals and measurements', () => {
     const model = profile({ categories: ['FASHION_MODEL'] });
-    expect(tabSections('modeling', 'owner', model)).toEqual(['modelKinds', 'digitals', 'measurements']);
-    expect(tabSections('modeling', 'producer', model)).toEqual(['modelKinds']);
+    expect(tabSections('MODELING', 'owner', model)).toEqual(['modelKinds', 'digitals', 'measurements']);
+    expect(tabSections('MODELING', 'producer', model)).toEqual(['modelKinds']);
   });
 
   test('a producer never gets an empty tab; the owner keeps it', () => {
     const p = profile({ categories: ['ACTOR', 'COMMERCIAL_TALENT', 'VOICE_OVER'] });
-    expect(visibleTabs('owner', p)).toEqual(['overview', 'acting', 'commercial']);
-    expect(visibleTabs('producer', p)).toEqual(['overview']);
-    expect(visibleTabs('preview', { ...p, lookChanges: ['قص الشعر'] })).toEqual(['overview', 'commercial']);
+    expect(visibleTabs('owner', p)).toEqual(['OVERVIEW', 'ACTING', 'COMMERCIAL']);
+    expect(visibleTabs('producer', p)).toEqual(['OVERVIEW']);
+    expect(visibleTabs('preview', { ...p, lookChanges: ['قص الشعر'] })).toEqual(['OVERVIEW', 'COMMERCIAL']);
   });
 });

@@ -4,7 +4,7 @@ import { ANY_MODELING_CATEGORY, MODELING_TALENT_CATEGORIES, type TalentCategory 
 
 import { isTypedPhotoSlot, type TypedPhotoSlot } from './freshness';
 import { LOCATION_PRECISION } from './profile-visibility';
-import { modelKinds, profileTabs, ProfileTabs, type ProfileTab } from './profile-tabs';
+import { modelKinds, profileTabs, ProfileTabs, type ProfileScreenTab } from './profile-tabs';
 
 // =============================================================================
 // Talent profile view model (talent profile phase, M2) — what the profile
@@ -502,7 +502,7 @@ function hasAnyCredits(input: ProfileViewInput): boolean {
  * producer gets the facts as rows instead.
  */
 export function tabSections(
-  tab: ProfileTab,
+  tab: ProfileScreenTab,
   mode: ProfileMode,
   input: ProfileViewInput,
 ): ProfileSection[] {
@@ -551,7 +551,7 @@ export function tabSections(
  * never gets a tab with nothing in it; the owner keeps it, with its empty
  * states.
  */
-export function visibleTabs(mode: ProfileMode, input: ProfileViewInput): ProfileTab[] {
+export function visibleTabs(mode: ProfileMode, input: ProfileViewInput): ProfileScreenTab[] {
   return profileTabs(input.categories).filter(
     (tab) =>
       tab === ProfileTabs.Overview ||
