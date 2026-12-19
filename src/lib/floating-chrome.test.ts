@@ -8,6 +8,9 @@ import {
   floatingActionBarInset,
   floatingActionPrimaryLayout,
   floatingTopBarFrame,
+  floatingActionSecondaryCount,
+  floatingActionSecondaryOnlyWidth,
+  NO_FLOATING_ACTION_BAR_INSET,
   PRIMARY_LABEL_MAX_LINES,
   floatingChromeKind,
   FloatingChromeKinds,
@@ -280,5 +283,61 @@ describe('floatingTopBarFrame', () => {
     const broken = floatingTopBarFrame({ safeAreaTop: Number.NaN, safeAreaLeft: -4, safeAreaRight: Infinity });
     expect(broken.top).toBe(8);
     expect(broken.sideInset).toBe(16);
+  });
+});
+
+describe('a bar with no primary', () => {
+  const frame = floatingActionBarFrame({
+    windowWidth: 393,
+    safeAreaBottom: 34,
+    safeAreaLeft: 0,
+    safeAreaRight: 0,
+    tabBarOverlap: 0,
+  });
+
+  it('is a round 76 capsule around one secondary', () => {
+    const width = floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 1 });
+    expect(width).toBe(76);
+    expect(width).toBe(frame.height);
+  });
+
+  it('holds two secondaries with the bar padding between them', () => {
+    // 8 + 60 + 8 + 60 + 8.
+    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 2 })).toBe(144);
+  });
+
+  it('never grows past the maximum secondaries, and draws nothing with none', () => {
+    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 5 })).toBe(144);
+    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 0 })).toBe(0);
+    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: Number.NaN })).toBe(0);
+  });
+
+  it('fits inside the full bar width on the narrowest phone', () => {
+    const narrow = floatingActionBarFrame({
+      windowWidth: 320,
+      safeAreaBottom: 0,
+      safeAreaLeft: 0,
+      safeAreaRight: 0,
+      tabBarOverlap: 0,
+    });
+    expect(floatingActionSecondaryOnlyWidth({ frame: narrow, secondaryCount: 2 })).toBeLessThanOrEqual(
+      320 - 2 * narrow.sideInset,
+    );
+  });
+
+  it('counts secondaries the same way as the full bar', () => {
+    expect([0, 1, 2, 3, -1, 1.7].map(floatingActionSecondaryCount)).toEqual([0, 1, 2, 2, 0, 1]);
+  });
+
+  it('needs the same content inset as a bar with a primary (same height)', () => {
+    expect(floatingActionBarInset({ frame, safeAreaBottom: 34, shown: true })).toEqual(
+      floatingActionBarInset({ frame, safeAreaBottom: 34 }),
+    );
+  });
+
+  it('leaves no inset when the screen shows no bar', () => {
+    expect(floatingActionBarInset({ frame, safeAreaBottom: 34, shown: false })).toEqual(
+      NO_FLOATING_ACTION_BAR_INSET,
+    );
   });
 });

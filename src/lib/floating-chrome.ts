@@ -138,7 +138,8 @@ export interface FloatingActionBarInset {
   /**
    * Bottom padding for the screen's scroll content so its last line ends
    * above the bar: from the window bottom to the capsule's top edge, plus
-   * a little clearance.
+   * a little clearance. 0 when the bar is not shown (keep your own end
+   * padding then).
    */
   readonly contentPadding: number;
   /**
@@ -148,15 +149,47 @@ export interface FloatingActionBarInset {
   readonly scrollIndicatorBottom: number;
 }
 
+export const NO_FLOATING_ACTION_BAR_INSET: FloatingActionBarInset = {
+  contentPadding: 0,
+  scrollIndicatorBottom: 0,
+};
+
 export function floatingActionBarInset(input: {
   frame: FloatingActionBarFrame;
   safeAreaBottom: number;
+  /** Whether the screen shows its bar (it has a primary or a secondary). Default true. */
+  shown?: boolean;
 }): FloatingActionBarInset {
+  if (input.shown === false) return NO_FLOATING_ACTION_BAR_INSET;
+  // The same with or without a primary: the capsule keeps its height.
   const top = input.frame.bottom + input.frame.height;
   return {
     contentPadding: top + CONTENT_CLEARANCE,
     scrollIndicatorBottom: Math.max(0, top - finiteOrZero(input.safeAreaBottom)),
   };
+}
+
+/** Round secondaries the bar draws: never more than the maximum, never negative. */
+export function floatingActionSecondaryCount(count: number): number {
+  return Math.min(
+    FLOATING_ACTION_BAR_MAX_SECONDARY,
+    Math.max(0, Math.floor(finiteOrZero(count))),
+  );
+}
+
+/**
+ * Width of the compact capsule a bar draws with no primary: just its round
+ * secondaries, padded like the full bar, set against the trailing edge.
+ * 0 with no secondary (nothing is drawn).
+ */
+export function floatingActionSecondaryOnlyWidth(input: {
+  frame: FloatingActionBarFrame;
+  secondaryCount: number;
+}): number {
+  const count = floatingActionSecondaryCount(input.secondaryCount);
+  if (count === 0) return 0;
+  const { padding, itemSize } = input.frame;
+  return 2 * padding + count * itemSize + (count - 1) * padding;
 }
 
 // -----------------------------------------------------------------------------
@@ -201,10 +234,7 @@ export function floatingActionPrimaryLayout(input: {
   hasIcon: boolean;
 }): FloatingActionPrimaryLayout {
   const { frame } = input;
-  const secondaries = Math.min(
-    FLOATING_ACTION_BAR_MAX_SECONDARY,
-    Math.max(0, Math.floor(finiteOrZero(input.secondaryCount))),
-  );
+  const secondaries = floatingActionSecondaryCount(input.secondaryCount);
   const capsule = Math.max(0, finiteOrZero(input.windowWidth) - 2 * frame.sideInset);
   const pill = capsule - 2 * frame.padding - secondaries * (frame.itemSize + frame.padding);
   const text = Math.max(0, pill - 2 * PRIMARY_PADDING_HORIZONTAL);
@@ -220,6 +250,17 @@ export function floatingActionPrimaryLayout(input: {
     ),
   };
 }
+
+// -----------------------------------------------------------------------------
+// Layering
+// -----------------------------------------------------------------------------
+
+/**
+ * zIndex (iOS, web) and elevation (Android, which orders siblings by
+ * elevation before zIndex) for chrome floating above a screen's scroll
+ * content: the floating top row and the StatusBarBackdrop.
+ */
+export const FLOATING_CHROME_LAYER = 10;
 
 // -----------------------------------------------------------------------------
 // Round buttons
