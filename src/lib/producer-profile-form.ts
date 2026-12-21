@@ -1,4 +1,5 @@
 import {
+  HttpsLink,
   PRODUCER_ABOUT_MAX,
   PRODUCER_CONTACT_NAME_MAX,
   PRODUCER_CONTACT_NAME_MIN,
@@ -73,16 +74,13 @@ export interface ProducerProfileDraft {
   readonly socialRaw: ProducerSocialRaw;
 }
 
-/** An optional link: empty is fine, anything typed has to parse as a URL. */
-export function isOptionalUrlValid(value: string): boolean {
+/**
+ * An optional website (UX phase B3b): empty is fine; anything typed is an
+ * https link with a host (http:// is taken and stored as https://).
+ */
+export function isOptionalWebsiteValid(value: string): boolean {
   const trimmed = value.trim();
-  if (trimmed.length === 0) return true;
-  try {
-    new URL(trimmed);
-    return true;
-  } catch {
-    return false;
-  }
+  return trimmed.length === 0 || HttpsLink.safeParse(trimmed).success;
 }
 
 /** Platforms whose typed value is not a handle or link for that platform. */
@@ -142,7 +140,7 @@ export function producerProfileIssues(
   if (phoneInputToE164(input.phone) === null) issues.phone = PRODUCER_PROFILE_ERROR_COPY.phone;
   if (!input.governorate || !input.city) issues.location = PRODUCER_PROFILE_ERROR_COPY.location;
   if (input.about.trim().length > PRODUCER_ABOUT_MAX) issues.about = PRODUCER_PROFILE_ERROR_COPY.about;
-  if (!isOptionalUrlValid(input.website)) issues.website = PRODUCER_PROFILE_ERROR_COPY.website;
+  if (!isOptionalWebsiteValid(input.website)) issues.website = PRODUCER_PROFILE_ERROR_COPY.website;
   if (invalidProducerSocialPlatforms(input.socialRaw).length > 0) {
     issues.socialLinks = PRODUCER_PROFILE_ERROR_COPY.socialLinks;
   }

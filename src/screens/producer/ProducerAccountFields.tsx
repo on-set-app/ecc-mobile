@@ -44,6 +44,7 @@ export const PRODUCER_EDIT_FIELDS = [
   'jobTitle',
   'foundedYear',
   'website',
+  'portfolioLinks',
   'location',
   'about',
   'socialLinks',

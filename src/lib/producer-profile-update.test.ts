@@ -5,9 +5,11 @@ import {
 } from '../shared/taxonomy/producer-account-types';
 import {
   buildProducerUpdate,
+  canAddPortfolioLink,
   editAccountTypeMissing,
   editAsksContactPerson,
   editRequiresContactPerson,
+  filledPortfolioLinks,
   producerEditDraftOf,
   withEditGroup,
 } from './producer-profile-update';
@@ -170,5 +172,61 @@ describe('Edit profile checks', () => {
       false,
     );
     expect(editAccountTypeMissing(original, original, MANY)).toBe(false);
+  });
+});
+
+describe('B3b: website, country and portfolio links', () => {
+  const options = { mode: 'current' as const, taxonomy: SEED };
+  const B3B: ProducerOwnView = { ...PROFILE, website: 'www.old-site.com', country: 'EG', portfolioLinks: [] };
+
+  it('reads the country (EG for a code this build does not know) and the links', () => {
+    expect(producerEditDraftOf(B3B)).toMatchObject({ country: 'EG', portfolioLinks: [] });
+    expect(producerEditDraftOf({ ...B3B, country: 'XX', portfolioLinks: ['https://a.com'] })).toMatchObject({
+      country: 'EG',
+      portfolioLinks: ['https://a.com'],
+    });
+    expect(producerEditDraftOf(PROFILE).country).toBeNull();
+  });
+
+  it('keeps an unchanged website out (an old one predates the https rule); emptied is null', () => {
+    const original = producerEditDraftOf(B3B);
+    expect(buildProducerUpdate(original, original, options)).not.toHaveProperty('website');
+    expect(buildProducerUpdate({ ...original, website: ' ' }, original, options).website).toBeNull();
+    expect(buildProducerUpdate({ ...original, website: 'http://nile.tv' }, original, options).website).toBe(
+      'http://nile.tv',
+    );
+  });
+
+  it('sends the country and the filled links to a server that has them', () => {
+    const original = producerEditDraftOf(B3B);
+    const body = buildProducerUpdate(
+      { ...original, country: 'AE', portfolioLinks: [' https://vimeo.com/nile ', ''] },
+      original,
+      options,
+    );
+    expect(body).toMatchObject({ country: 'AE', portfolioLinks: ['https://vimeo.com/nile'] });
+    const parsed = UpdateProducerProfileInput.safeParse(body);
+    expect(parsed.success).toBe(true);
+    expect(buildProducerUpdate(producerEditDraftOf(PROFILE), producerEditDraftOf(PROFILE), options)).not.toHaveProperty(
+      'country',
+    );
+  });
+
+  it('the website and links must be https with a host (http is upgraded by the schema)', () => {
+    const original = producerEditDraftOf(B3B);
+    const bad = buildProducerUpdate({ ...original, website: 'nile', portfolioLinks: ['ftp://x.com'] }, original, options);
+    const parsed = UpdateProducerProfileInput.safeParse(bad);
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.path.join('.')).sort()).toEqual(['portfolioLinks.0', 'website']);
+    const upgraded = UpdateProducerProfileInput.parse(
+      buildProducerUpdate({ ...original, website: 'http://nile.tv' }, original, options),
+    );
+    expect(upgraded.website).toBe('https://nile.tv');
+  });
+
+  it('room for up to five links', () => {
+    expect(canAddPortfolioLink(['a', 'b', 'c', 'd'])).toBe(true);
+    expect(canAddPortfolioLink(['a', 'b', 'c', 'd', 'e'])).toBe(false);
+    expect(filledPortfolioLinks([' a ', '', '  '])).toEqual(['a']);
   });
 });

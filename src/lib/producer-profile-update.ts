@@ -1,11 +1,14 @@
-import type { ProducerOwnView } from '../shared/dto/producer';
+import { PRODUCER_PORTFOLIO_LINKS_MAX, type ProducerOwnView } from '../shared/dto/producer';
 import {
   PRODUCER_GROUP_COMPANY_TYPE,
   ProducerEntityTypes,
   type ProducerAccountGroup,
   type ProducerCompanyType,
 } from '../shared/enums';
+import { DEFAULT_COUNTRY_CODE, type CountryCode } from '../shared/taxonomy/countries';
 import type { ProducerAccountTypeTaxonomyView } from '../shared/taxonomy/producer-account-types';
+
+import { isCountryCode } from './country-labels';
 import {
   accountGroupEntityType,
   accountTypeMissing,
@@ -32,6 +35,11 @@ import { toProducerSocialLinks, type ProducerSocialRaw } from './producer-profil
 //           left out). An independent professional's is cleared (null) when
 //           there was one. `about` and `socialLinks` are always sent: empty
 //           clears them (socialLinks is a full-array replace).
+//
+// UX phase B3b: the website goes only when changed (a stored one from
+// before the https rule is kept as it is; emptied is null), and to a server
+// that has them, the country and the portfolio links (a full replace of up
+// to five, empty rows left out).
 // =============================================================================
 
 export interface ProducerEditDraft {
@@ -48,6 +56,10 @@ export interface ProducerEditDraft {
   readonly jobTitle: string;
   readonly about: string;
   readonly socialRaw: ProducerSocialRaw;
+  /** ISO alpha-2; null when the server does not store a country (before B3b). */
+  readonly country: CountryCode | null;
+  /** The portfolio link boxes as typed (up to five). */
+  readonly portfolioLinks: readonly string[];
 }
 
 /** The form as the profile stands. */
@@ -67,6 +79,8 @@ export function producerEditDraftOf(profile: ProducerOwnView): ProducerEditDraft
     jobTitle: profile.jobTitle ?? '',
     about: profile.about ?? '',
     socialRaw,
+    country: profile.country === undefined ? null : isCountryCode(profile.country) ? profile.country : DEFAULT_COUNTRY_CODE,
+    portfolioLinks: profile.portfolioLinks ?? [],
   };
 }
 
@@ -143,7 +157,7 @@ export function buildProducerUpdate(
     companyName: draft.companyName.trim(),
     governorate: draft.governorate,
     city: draft.city.trim(),
-    website: website.length > 0 ? website : undefined,
+    website: website === original.website.trim() ? undefined : website.length > 0 ? website : null,
     // Cleared explicitly rather than omitted: a producer who deletes the
     // year means "I no longer want this shown".
     foundedYear: founded.length > 0 ? Number.parseInt(founded, 10) : null,
@@ -168,7 +182,21 @@ export function buildProducerUpdate(
   const about = draft.about.trim();
   body.about = about.length > 0 ? about : null;
   body.socialLinks = toProducerSocialLinks(draft.socialRaw);
+  if (draft.country !== null) {
+    body.country = draft.country;
+    body.portfolioLinks = filledPortfolioLinks(draft.portfolioLinks);
+  }
   return withoutUndefined(body);
+}
+
+/** The typed portfolio links, trimmed, empty boxes left out. */
+export function filledPortfolioLinks(links: readonly string[]): string[] {
+  return links.map((link) => link.trim()).filter((link) => link.length > 0);
+}
+
+/** Room for another portfolio link box. */
+export function canAddPortfolioLink(links: readonly string[]): boolean {
+  return links.length < PRODUCER_PORTFOLIO_LINKS_MAX;
 }
 
 function withoutUndefined(body: Record<string, unknown>): Record<string, unknown> {

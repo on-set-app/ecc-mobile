@@ -4,7 +4,7 @@ import {
   asksContactPerson,
   buildCreateProducerProfile,
   invalidProducerSocialPlatforms,
-  isOptionalUrlValid,
+  isOptionalWebsiteValid,
   producerProfileIssues,
   toProducerSocialLinks,
   type ProducerProfileDraft,
@@ -143,10 +143,13 @@ describe('buildCreateProducerProfile', () => {
   });
 });
 
-describe('isOptionalUrlValid', () => {
-  it('takes an empty value or a parseable URL', () => {
-    expect(isOptionalUrlValid('  ')).toBe(true);
-    expect(isOptionalUrlValid('https://example.com')).toBe(true);
-    expect(isOptionalUrlValid('example')).toBe(false);
+describe('isOptionalWebsiteValid (B3b)', () => {
+  it('takes empty, and https (or http) links with a host', () => {
+    expect(isOptionalWebsiteValid('  ')).toBe(true);
+    expect(isOptionalWebsiteValid('https://example.com')).toBe(true);
+    expect(isOptionalWebsiteValid('http://example.com')).toBe(true);
+    expect(isOptionalWebsiteValid('example')).toBe(false);
+    expect(isOptionalWebsiteValid('ftp://example.com')).toBe(false);
+    expect(isOptionalWebsiteValid('https://localhost')).toBe(false);
   });
 });

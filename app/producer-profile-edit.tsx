@@ -36,7 +36,11 @@ import { numericInput } from '@/src/lib/numeric-input';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { PRODUCER_ERROR_CODES } from '@/src/lib/producer-error-codes';
 import type { ProducerWizardMode } from '@/src/lib/producer-onboarding-flow';
-import { invalidProducerSocialPlatforms, lengthOutside } from '@/src/lib/producer-profile-form';
+import {
+  invalidProducerSocialPlatforms,
+  isOptionalWebsiteValid,
+  lengthOutside,
+} from '@/src/lib/producer-profile-form';
 import {
   buildProducerUpdate,
   editAccountTypeMissing,
@@ -75,6 +79,11 @@ import {
   type ProducerEditField,
 } from '@/src/screens/producer/ProducerAccountFields';
 import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
+import {
+  CountryField,
+  PortfolioLinksInputs,
+  ProducerPhoneRow,
+} from '@/src/screens/producer/ProducerPresenceFields';
 
 // =============================================================================
 // Edit company profile (R-26) — a form sheet: Cancel leading, Save trailing
@@ -91,6 +100,10 @@ import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
 // set-2 form: the group can change only within the account's entity type
 // (company ↔ company), because that server refuses the change with 400
 // VALIDATION_FAILED; a line under the list says why.
+//
+// UX phase B3b: an https website (one stored before the rule is kept until
+// changed), and where the server has them the country, up to five portfolio
+// links and the sign-in phone, read-only.
 // =============================================================================
 
 type FormState = ProducerEditDraft;
@@ -129,6 +142,7 @@ function ProducerProfileEditScreen() {
   const [mode, setMode] = useState<ProducerWizardMode>('current');
   const [verified, setVerified] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [phone, setPhone] = useState<string | null>(null);
   const { taxonomy } = useProducerAccountTypes({ refreshIfStale: true });
   // Company or individual: fixed for the account, it limits the groups below.
   // Null when the server sent none (an old server): no group is held back.
@@ -151,6 +165,7 @@ function ProducerProfileEditScreen() {
         setVerified(profile.verified);
         setEntityType(sentProducerEntityType(profile));
         setLogoUrl(profile.logoUrl);
+        setPhone(profile.phone ?? null);
         setLoadError(null);
         setLoading(false);
       })
@@ -203,6 +218,13 @@ function ProducerProfileEditScreen() {
       }
     }
     if (form.city.trim().length < 1) out.location = t('profile.errors.cityRequired');
+    // A website stored before the https rule may stay as it is.
+    if (form.website.trim() !== original.website.trim() && !isOptionalWebsiteValid(form.website)) {
+      out.website = t('producerWizard.errors.website');
+    }
+    if (!form.portfolioLinks.every(isOptionalWebsiteValid)) {
+      out.portfolioLinks = t('producerWizard.errors.portfolioLinks');
+    }
     if (mode === 'current') {
       if (invalidProducerSocialPlatforms(form.socialRaw).length > 0) {
         out.socialLinks = t('producerWizard.errors.socialLinks');
@@ -223,6 +245,7 @@ function ProducerProfileEditScreen() {
           jobTitle: form.jobTitle,
           foundedYear: form.foundedYear,
           website: form.website,
+          portfolioLinks: form.portfolioLinks,
           location: form.city,
           about: form.about,
           socialLinks: form.socialRaw,
@@ -405,6 +428,17 @@ function ProducerProfileEditScreen() {
               />
             </Stack>
 
+            {form.country !== null ? (
+              <>
+                <PortfolioLinksInputs
+                  links={form.portfolioLinks}
+                  onChange={(portfolioLinks) => update({ portfolioLinks })}
+                  formErrors={formErrors}
+                />
+                <CountryField value={form.country} onChange={(country) => update({ country })} />
+              </>
+            ) : null}
+
             {/* Round 2 (decision 5): governorate, then city, in one sheet. */}
             <View ref={formErrors.fieldRef('location')} collapsable={false}>
               <LocationField
@@ -419,6 +453,8 @@ function ProducerProfileEditScreen() {
                 error={formErrors.errorFor('location')}
               />
             </View>
+
+            {phone ? <ProducerPhoneRow phone={phone} /> : null}
 
             {mode === 'current' ? (
               <>

@@ -1,0 +1,214 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Linking, View } from 'react-native';
+
+import {
+  Button,
+  FieldError,
+  FormSheet,
+  Input,
+  ListGroup,
+  ListRow,
+  SearchField,
+  Stack,
+  Text,
+} from '@/src/design/components';
+import { CheckGlyph } from '@/src/design/icons/glyphs';
+import { useTheme } from '@/src/design/theme';
+import type { FormErrors } from '@/src/design/use-form-errors';
+import { ltrIsolate } from '@/src/lib/bidi';
+import { countryLabel, countryOptions } from '@/src/lib/country-labels';
+import { canAddPortfolioLink } from '@/src/lib/producer-profile-update';
+import { PRODUCER_PORTFOLIO_LINKS_MAX, PRODUCER_WEBSITE_MAX_LENGTH } from '@/src/shared/dto/producer';
+import type { CountryCode } from '@/src/shared/taxonomy/countries';
+
+import type { ProducerEditField } from './ProducerAccountFields';
+
+// =============================================================================
+// Edit company profile — the UX phase B3b parts: the country (a searchable
+// sheet of ISO countries, the current one on top), up to five https
+// portfolio links, and the sign-in phone, read-only (it changes through the
+// phone flow, never here). And, for whoever views the company page, the
+// country and the portfolio links (each opens in the browser).
+// =============================================================================
+
+const CHECK_SIZE = 18;
+
+export function CountryField({
+  value,
+  onChange,
+}: {
+  readonly value: CountryCode;
+  readonly onChange: (code: CountryCode) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme(lang);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
+  const options = countryOptions(lang, query, value);
+
+  return (
+    <>
+      <ListGroup>
+        <ListRow
+          title={t('profile.producer.country')}
+          value={countryLabel(value, lang)}
+          onPress={() => setOpen(true)}
+          accessibilityLabel={t('profile.producer.countryA11y', { country: countryLabel(value, lang) })}
+        />
+      </ListGroup>
+      <FormSheet
+        visible={open}
+        title={t('profile.producer.country')}
+        onCancel={close}
+        fill
+        header={
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t('profile.producer.countrySearch')}
+            clearLabel={t('search.clearSearch')}
+            autoCorrect={false}
+          />
+        }
+      >
+        {options.length > 0 ? (
+          <ListGroup>
+            {options.map((code) => (
+              <ListRow
+                key={code}
+                title={countryLabel(code, lang)}
+                chevron={false}
+                selected={code === value}
+                trailing={code === value ? <CheckGlyph size={CHECK_SIZE} color={theme.text.primary} /> : undefined}
+                onPress={() => {
+                  onChange(code);
+                  close();
+                }}
+              />
+            ))}
+          </ListGroup>
+        ) : (
+          <Text variant="callout" tone="secondary" align="center">
+            {t('profile.producer.countryNone')}
+          </Text>
+        )}
+      </FormSheet>
+    </>
+  );
+}
+
+export function PortfolioLinksInputs({
+  links,
+  onChange,
+  formErrors,
+}: {
+  readonly links: readonly string[];
+  readonly onChange: (next: string[]) => void;
+  readonly formErrors: FormErrors<ProducerEditField>;
+}) {
+  const { t } = useTranslation();
+  const error = formErrors.errorFor('portfolioLinks');
+  return (
+    <View ref={formErrors.fieldRef('portfolioLinks')} collapsable={false}>
+      <Stack gap={3}>
+        <Stack gap={1}>
+          <Text variant="subhead" weight="600" accessibilityRole="header">
+            {t('profile.producer.portfolio')}
+          </Text>
+          <Text variant="footnote" tone="secondary">
+            {t('profile.producer.portfolioHelper', { max: PRODUCER_PORTFOLIO_LINKS_MAX })}
+          </Text>
+        </Stack>
+        {links.map((link, index) => (
+          <Input
+            // The boxes have no ids; the index is their identity.
+            key={index}
+            accessibilityLabel={t('profile.producer.portfolioLinkA11y', { n: index + 1 })}
+            value={link}
+            onChangeText={(v) => onChange(links.map((l, i) => (i === index ? v : l)))}
+            onBlur={() => formErrors.blur('portfolioLinks')}
+            placeholder="https://…"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            maxLength={PRODUCER_WEBSITE_MAX_LENGTH}
+            trailing={
+              <Button
+                label={t('profile.producer.portfolioRemove')}
+                accessibilityLabel={t('profile.producer.portfolioRemoveA11y', { n: index + 1 })}
+                variant="ghost"
+                size="sm"
+                onPress={() => onChange(links.filter((_, i) => i !== index))}
+              />
+            }
+          />
+        ))}
+        {error ? <FieldError message={error} ref={formErrors.errorRef('portfolioLinks')} /> : null}
+        {canAddPortfolioLink(links) ? (
+          <Button
+            label={t('profile.producer.portfolioAdd')}
+            variant="secondary"
+            size="md"
+            onPress={() => onChange([...links, ''])}
+          />
+        ) : null}
+      </Stack>
+    </View>
+  );
+}
+
+/** The sign-in phone, read-only. */
+export function ProducerPhoneRow({ phone }: { readonly phone: string }) {
+  const { t } = useTranslation();
+  return (
+    <ListGroup footer={t('profile.producer.phoneFooter')}>
+      <ListRow kind="fact" title={t('profile.producer.phone')} value={ltrIsolate(phone)} />
+    </ListGroup>
+  );
+}
+
+
+/** "vimeo.com/nile" for "https://vimeo.com/nile". */
+function shownLink(url: string): string {
+  return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+}
+
+/** The company page's country and portfolio links (what the server sends). */
+export function ProducerPresenceFacts({
+  country,
+  portfolioLinks,
+}: {
+  readonly country?: string;
+  readonly portfolioLinks?: readonly string[];
+}) {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const links = portfolioLinks ?? [];
+  return (
+    <>
+      {country ? (
+        <ListGroup>
+          <ListRow kind="fact" title={t('profile.producer.country')} value={countryLabel(country, lang)} />
+        </ListGroup>
+      ) : null}
+      {links.length > 0 ? (
+        <ListGroup header={t('profile.producer.portfolio')}>
+          {links.map((url) => (
+            <ListRow
+              key={url}
+              title={ltrIsolate(shownLink(url))}
+              accessibilityLabel={t('profile.producer.portfolioOpenA11y', { link: shownLink(url) })}
+              onPress={() => void Linking.openURL(url).catch(() => undefined)}
+            />
+          ))}
+        </ListGroup>
+      ) : null}
+    </>
+  );
+}

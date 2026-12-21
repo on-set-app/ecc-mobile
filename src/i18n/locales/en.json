@@ -595,7 +595,20 @@
       "groupLocked": {
         "COMPANY": "A company account can't become an independent professional account here, because the verification documents are different.",
         "INDIVIDUAL": "An independent professional account can't become a company account here, because the verification documents are different."
-      }
+      },
+      "country": "Country",
+      "countryA11y": "Country: {{country}}",
+      "countrySearch": "Search countries",
+      "countryNone": "No country matches that.",
+      "portfolio": "Portfolio links",
+      "portfolioHelper": "Up to {{max}} https links to your work.",
+      "portfolioLinkA11y": "Portfolio link {{n}}",
+      "portfolioRemove": "Remove",
+      "portfolioRemoveA11y": "Remove portfolio link {{n}}",
+      "portfolioAdd": "Add a link",
+      "phone": "Phone",
+      "phoneFooter": "Your sign-in number. Talents never see it.",
+      "portfolioOpenA11y": "Open {{link}}"
     },
     "errors": {
       "title": "Something went wrong",
@@ -1252,7 +1265,7 @@
     "errors": {
       "companyName": "Name must be at least 2 characters.",
       "location": "Select a governorate and city.",
-      "website": "Enter a valid URL (include https://).",
+      "website": "Enter an https link, like https://yourcompany.com.",
       "submit": "Couldn't create your profile. Try again.",
       "contactName": "Enter the contact person's name (2 to 80 characters).",
       "jobTitle": "Enter their job title (2 to 80 characters).",
@@ -1260,7 +1273,8 @@
       "socialLinks": "Fix the links marked above.",
       "accountType": "Choose an account type.",
       "accountTypeInvalid": "That account type isn't available any more. Choose another one.",
-      "logoUpload": "Your profile is saved, but the logo didn't upload. Add it from Edit profile."
+      "logoUpload": "Your profile is saved, but the logo didn't upload. Add it from Edit profile.",
+      "portfolioLinks": "Each link needs to be an https link, like https://vimeo.com/yourwork."
     },
     "profile": {
       "title": "Tell us about you",
