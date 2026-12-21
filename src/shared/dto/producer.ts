@@ -155,8 +155,8 @@ export const PRODUCER_PLACE_MAX_LENGTH = 80;
 export const DEFAULT_PRODUCER_COUNTRY = 'EG';
 
 // Control, bidi and invisible characters, which the server strips from a
-// free-text place.
-const PLACE_STRIPPED = /[\p{Cc}\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/gu;
+// free-text place: every control (Cc) and format (Cf) character.
+const PLACE_STRIPPED = /[\p{Cc}\p{Cf}]/gu;
 
 /** A free-text governorate or city as the server stores it: stripped and trimmed. */
 export function cleanProducerPlace(value: string): string {

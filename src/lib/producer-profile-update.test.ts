@@ -11,7 +11,8 @@ import {
   editPlaceIsFreeText,
   editPlaceIssues,
   editRequiresContactPerson,
-  filledPortfolioLinks,
+  issuesAtPortfolioBoxes,
+  portfolioLinksToSend,
   producerEditDraftOf,
   withEditCountry,
   withEditGroup,
@@ -238,7 +239,7 @@ describe('B3b: website, country and portfolio links', () => {
   it('room for up to five links', () => {
     expect(canAddPortfolioLink(['a', 'b', 'c', 'd'])).toBe(true);
     expect(canAddPortfolioLink(['a', 'b', 'c', 'd', 'e'])).toBe(false);
-    expect(filledPortfolioLinks([' a ', '', '  '])).toEqual(['a']);
+    expect(portfolioLinksToSend([' a ', '', '  ']).links).toEqual(['a']);
   });
 });
 
@@ -300,8 +301,49 @@ describe('B3b: governorate and city by country', () => {
     expect(roundTrip).toMatchObject({ country: 'SA', governorate: 'Dubai', city: 'Al Quoz' });
   });
 
+  it('moving away from EG names an untouched listed governorate in the UI language', () => {
+    const eg = producerEditDraftOf(IN_EG);
+    const labels = { governorate: (key: string) => (key === 'Cairo' ? 'القاهرة' : key), city: (v: string) => (v === 'Zamalek' ? 'الزمالك' : v) };
+    expect(withEditCountry(eg, eg, 'AE', labels)).toMatchObject({ governorate: 'القاهرة', city: 'الزمالك' });
+    // Text the producer typed is never rewritten.
+    const typed = { ...eg, country: 'AE', governorate: 'Dubai' };
+    expect(withEditCountry(typed, eg, 'SA', labels)).toMatchObject({ governorate: 'Dubai' });
+  });
+
   it('a country change within the same rule changes nothing else', () => {
     const abroad = producerEditDraftOf(ABROAD);
     expect(withEditCountry(abroad, abroad, 'SA')).toEqual({ ...abroad, country: 'SA' });
+  });
+});
+
+describe('B3b: a refused portfolio link lands under its own box', () => {
+  it('the sent list leaves out empty boxes and repeats, and remembers each box', () => {
+    expect(
+      portfolioLinksToSend(['', ' https://a.example/x ', 'http://a.example/x', 'https://b.example', 'https://b.example']),
+    ).toEqual({ links: ['https://a.example/x', 'https://b.example'], boxOf: [1, 3] });
+  });
+
+  it('a server error at portfolioLinks.0 shows under box 1 when box 0 is empty', () => {
+    const issues = issuesAtPortfolioBoxes([{ path: ['portfolioLinks', 0], message: 'phone' }], ['', 'https://x.example/a']);
+    expect(issues).toEqual([{ path: ['portfolioLinks', 1], message: 'phone' }]);
+    // A string index from the wire too; other paths stay as they are.
+    expect(
+      issuesAtPortfolioBoxes(
+        [
+          { path: ['portfolioLinks', '1'], message: 'x' },
+          { path: ['website'], message: 'y' },
+        ],
+        ['', 'https://a.example', '', 'https://b.example'],
+      ).map((issue) => issue.path),
+    ).toEqual([['portfolioLinks', 3], ['website']]);
+  });
+
+  it("the client schema's issues map the same way", () => {
+    const original = producerEditDraftOf({ ...PROFILE, country: 'EG', portfolioLinks: [] });
+    const draft = { ...original, portfolioLinks: ['', '  ', 'ftp://x.example'] };
+    const parsed = UpdateProducerProfileInput.safeParse(buildProducerUpdate(draft, original, { mode: 'current', taxonomy: SEED }));
+    expect(parsed.success).toBe(false);
+    const paths = issuesAtPortfolioBoxes(parsed.error?.issues ?? [], draft.portfolioLinks).map((issue) => issue.path.join('.'));
+    expect(paths).toEqual(['portfolioLinks.2']);
   });
 });

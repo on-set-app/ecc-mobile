@@ -28,9 +28,11 @@ import {
   issuesToFieldErrors,
   orphanMessage,
   serverErrorToFormErrors,
+  zodIssuesOf,
   type CodeCopy,
   type FieldErrorMap,
 } from '@/src/lib/form-errors';
+import { cityLabel, governorateLabel } from '@/src/lib/location-labels';
 import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
@@ -50,6 +52,7 @@ import {
   editPlaceIsFreeText,
   editPlaceIssues,
   editRequiresContactPerson,
+  issuesAtPortfolioBoxes,
   producerEditDraftOf,
   withEditCountry,
   withEditGroup,
@@ -134,6 +137,17 @@ const BASE_ALIASES: Readonly<Record<string, ProducerEditField>> = {
  */
 function producerEditAliases(freeTextPlace: boolean): Readonly<Record<string, ProducerEditField>> {
   return freeTextPlace ? BASE_ALIASES : { ...BASE_ALIASES, city: 'location', governorate: 'location' };
+}
+
+/** A server refusal with its `portfolioLinks.<i>` issues moved to the boxes they came from. */
+function withIssuesAtPortfolioBoxes(err: ApiError, boxes: readonly string[]) {
+  const issues = zodIssuesOf(err.params);
+  if (!issues) return err;
+  return {
+    status: err.status,
+    code: err.code,
+    params: { ...err.params, issues: issuesAtPortfolioBoxes(issues, boxes) },
+  };
 }
 
 /** The fields that hold a link: a refusal of a valid https link there is the phone rule. */
@@ -241,7 +255,7 @@ function ProducerProfileEditScreen() {
     if (patch && !patch.success) {
       Object.assign(
         out,
-        issuesToFieldErrors(patch.error.issues, t, {
+        issuesToFieldErrors(issuesAtPortfolioBoxes(patch.error.issues, form.portfolioLinks), t, {
           fields: PRODUCER_EDIT_FIELDS,
           aliases,
         }).fields,
@@ -320,7 +334,7 @@ function ProducerProfileEditScreen() {
     if (!form) return;
     if (!formErrors.validate()) return;
     if (patch && !patch.success) {
-      const { orphans } = issuesToFieldErrors(patch.error.issues, t, {
+      const { orphans } = issuesToFieldErrors(issuesAtPortfolioBoxes(patch.error.issues, form.portfolioLinks), t, {
         fields: PRODUCER_EDIT_FIELDS,
         aliases,
       });
@@ -328,6 +342,8 @@ function ProducerProfileEditScreen() {
       return;
     }
     if (!patch || !patch.success) return; // tsc narrowing
+    // The boxes as sent: a refusal at portfolioLinks.<i> is mapped back to them.
+    const sentBoxes = form.portfolioLinks;
     setSaving(true);
     try {
       await updateProducerProfile(patch.data);
@@ -346,7 +362,7 @@ function ProducerProfileEditScreen() {
       }
       const mapped =
         err instanceof ApiError
-          ? serverErrorToFormErrors(err, t, {
+          ? serverErrorToFormErrors(withIssuesAtPortfolioBoxes(err, sentBoxes), t, {
               fields: PRODUCER_EDIT_FIELDS,
               aliases,
               codes: PRODUCER_EDIT_CODES,
@@ -501,7 +517,14 @@ function ProducerProfileEditScreen() {
                 <CountryField
                   value={form.country}
                   onChange={(country) =>
-                    setForm((p) => (p && original ? withEditCountry(p, original, country) : p))
+                    setForm((p) =>
+                      p && original
+                        ? withEditCountry(p, original, country, {
+                            governorate: (key) => governorateLabel(key, lang),
+                            city: (value) => cityLabel(value, lang),
+                          })
+                        : p,
+                    )
                   }
                 />
               </>

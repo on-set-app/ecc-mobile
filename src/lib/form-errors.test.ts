@@ -19,6 +19,7 @@ import {
   submitBlockers,
   visibleFieldErrors,
   withMessageLines,
+  withoutListRow,
   zodIssuesOf,
   type FieldErrorMap,
 } from './form-errors';
@@ -324,5 +325,31 @@ describe('planReveal', () => {
       isOnScreen: () => false,
     });
     expect(plan).toEqual({ target: null, message: 'Pick a city', announcement: '2 fields need attention' });
+  });
+});
+
+describe('withoutListRow', () => {
+  type L = 'l0' | 'l1' | 'l2';
+  const ROWS: readonly L[] = ['l0', 'l1', 'l2'];
+
+  it("drops the removed row's errors and moves the later rows' up", () => {
+    let state = applyServerErrors(
+      emptyFormErrors<L>(),
+      { fields: { l0: 'Bad zero', l2: 'Bad two' }, message: null },
+      { l0: 'a', l1: 'b', l2: 'c' },
+    );
+    state = revealField(state, 'l2', { l2: 'Client two' });
+    const next = withoutListRow(state, ROWS, 0);
+    expect(next.server).toEqual({ l1: 'Bad two' });
+    expect(next.serverValues).toEqual({ l0: 'b', l1: 'c' });
+    expect(next.revealed).toEqual(['l1']);
+    // The moved error still stands on its link, now in row 1.
+    expect(visibleFieldErrors(next, {}, ROWS, { l0: 'b', l1: 'c', l2: '' })).toEqual({ l1: 'Bad two' });
+  });
+
+  it('rows before the removed one keep theirs; out of range changes nothing', () => {
+    const state = applyServerErrors(emptyFormErrors<L>(), { fields: { l0: 'Bad zero', l1: 'Bad one' }, message: null });
+    expect(withoutListRow(state, ROWS, 1).server).toEqual({ l0: 'Bad zero' });
+    expect(withoutListRow(state, ROWS, 5)).toBe(state);
   });
 });

@@ -129,6 +129,8 @@ export function PortfolioLinksInputs({
   }
   const boxKeys = current.keys;
   const remove = (index: number) => {
+    // The removed box's error goes; the later boxes' errors move up with them.
+    formErrors.removeListRow(PORTFOLIO_LINK_FIELDS, index);
     setBoxes({ keys: boxKeys.filter((_, i) => i !== index), next: current.next });
     onChange(links.filter((_, i) => i !== index));
   };

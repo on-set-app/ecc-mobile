@@ -201,14 +201,52 @@ export function buildProducerUpdate(
   if (draft.country !== null) {
     // Only a country the producer picked: an unknown stored code stays as it is.
     if (draft.country !== original.country) body.country = draft.country;
-    body.portfolioLinks = filledPortfolioLinks(draft.portfolioLinks);
+    body.portfolioLinks = portfolioLinksToSend(draft.portfolioLinks).links;
   }
   return withoutUndefined(body);
 }
 
-/** The typed portfolio links, trimmed, empty boxes left out. */
-export function filledPortfolioLinks(links: readonly string[]): string[] {
-  return links.map((link) => link.trim()).filter((link) => link.length > 0);
+/**
+ * The portfolio list as sent, and the box each sent link came from: empty
+ * boxes left out, http upgraded to https and repeats dropped (the first box
+ * wins), as the schema and the server do. A refusal at
+ * `portfolioLinks.<i>` names a sent index; `boxOf[i]` is its box.
+ */
+export function portfolioLinksToSend(boxes: readonly string[]): {
+  readonly links: string[];
+  readonly boxOf: number[];
+} {
+  const links: string[] = [];
+  const boxOf: number[] = [];
+  const seen = new Set<string>();
+  boxes.forEach((box, index) => {
+    const trimmed = box.trim();
+    if (trimmed.length === 0) return;
+    const normalised = /^http:\/\//i.test(trimmed) ? `https://${trimmed.slice('http://'.length)}` : trimmed;
+    if (seen.has(normalised)) return;
+    seen.add(normalised);
+    links.push(trimmed);
+    boxOf.push(index);
+  });
+  return { links, boxOf };
+}
+
+/**
+ * Issues (the shared schema's or the server's) with each `portfolioLinks.<i>`
+ * path moved to the box that link came from; other issues as they are.
+ */
+export function issuesAtPortfolioBoxes<T extends { readonly path: readonly PropertyKey[] }>(
+  issues: readonly T[],
+  boxes: readonly string[],
+): T[] {
+  const { boxOf } = portfolioLinksToSend(boxes);
+  return issues.map((issue) => {
+    const [head, index, ...rest] = issue.path;
+    // A server issue's index can arrive as a number or a numeric string.
+    const sent = typeof index === 'number' ? index : typeof index === 'string' && /^\d+$/.test(index) ? Number(index) : -1;
+    if (head !== 'portfolioLinks' || boxOf[sent] === undefined) return issue;
+    return { ...issue, path: [head, boxOf[sent], ...rest] };
+  });
 }
 
 /** Room for another portfolio link box. */
@@ -235,16 +273,25 @@ export function editPlaceIsFreeText(draft: Pick<ProducerEditDraft, 'country'>): 
   return editCountry(draft) !== DEFAULT_PRODUCER_COUNTRY;
 }
 
+/** How a listed governorate and city read as text in the UI language. */
+export interface PlaceLabels {
+  readonly governorate: (key: string) => string;
+  readonly city: (value: string) => string;
+}
+
 /**
  * A country pick. Into EG: a listed governorate stays (the draft's, else the
  * stored one with its city); any other is cleared, so the picker asks for
  * one. Out of EG: the values stay (the stored ones if the draft was
- * cleared), now as text.
+ * cleared), now as text; a governorate still a listed key, untouched, reads
+ * as its name in the UI language (with its city), and whatever the text
+ * fields end up holding is sent.
  */
 export function withEditCountry(
   draft: ProducerEditDraft,
   original: ProducerEditDraft,
   country: string,
+  labels?: PlaceLabels,
 ): ProducerEditDraft {
   const next = { ...draft, country };
   if (editPlaceIsFreeText(next) === editPlaceIsFreeText(draft)) return next;
@@ -255,9 +302,12 @@ export function withEditCountry(
     }
     return { ...next, governorate: '', city: '' };
   }
-  return draft.governorate.trim().length > 0
-    ? next
-    : { ...next, governorate: original.governorate, city: original.city };
+  const kept =
+    draft.governorate.trim().length > 0
+      ? next
+      : { ...next, governorate: original.governorate, city: original.city };
+  if (labels === undefined || !isEgyptGovernorate(kept.governorate)) return kept;
+  return { ...kept, governorate: labels.governorate(kept.governorate), city: labels.city(kept.city) };
 }
 
 export type PlaceIssue = 'governorateMissing' | 'cityMissing' | 'governorateLength' | 'cityLength';

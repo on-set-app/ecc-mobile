@@ -1,4 +1,5 @@
 import {
+  cleanProducerPlace,
   CreateProducerProfileInput,
   isHttpsUrlWithHost,
   PRODUCER_EDITABLE_SOCIAL_PLATFORMS,
@@ -161,5 +162,12 @@ describe('governorate and city by country (B3b)', () => {
 
   it('update without a country leaves the rule to the server', () => {
     expect(UpdateProducerProfileInput.safeParse({ governorate: 'Dubai' }).success).toBe(true);
+  });
+});
+
+describe('cleanProducerPlace', () => {
+  it('strips every control and format character, then trims', () => {
+    expect(cleanProducerPlace(' \u200eDubai\u2066\u00ad\u0007 ')).toBe('Dubai');
+    expect(cleanProducerPlace('\u202e\u200b')).toBe('');
   });
 });
