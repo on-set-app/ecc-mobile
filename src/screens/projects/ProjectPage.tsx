@@ -2,15 +2,17 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { Button, EnterView, ScreenHeader, Stack, Text } from '@/src/design/components';
+import { Button, EnterView, ScreenHeader, Stack, Text, type ScreenHeaderProps } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 
 // =============================================================================
-// ProjectPage — the frame of a pushed producer project screen (UI/UX step
-// 4a): the canvas, the safe area, the screen enter, and the header drawn in
-// the page (DESIGN.md, Navigation rules): the round Back leading (or Cancel,
-// on step 1 of a flow), the compact title, round buttons trailing. The body fills the rest; a screen with a
+// ProjectPage — the frame of a pushed producer screen (UI/UX step 4a; the
+// project screens, then the applicants board, applicant, compare, booking
+// and saved talent in step 4b): the canvas, the safe area, the screen
+// enter, and the header drawn in the page (DESIGN.md, Navigation rules): the
+// round Back leading (or Cancel, on step 1 of a flow), the compact title
+// (a menu button with `titleMenu`), round buttons trailing. The body fills the rest; a screen with a
 // BottomBar (which pads the home indicator itself) or a FloatingActionBar
 // (whose content padding includes it) passes it as `bottomBar`, so the frame
 // leaves the bottom edge to it.
@@ -26,6 +28,8 @@ export interface ProjectPageProps {
   backKind?: 'back' | 'cancel';
   /** Round buttons at the header's trailing end. */
   actions?: ReactNode;
+  /** The title opens a menu (the board's role switcher). */
+  titleMenu?: ScreenHeaderProps['titleMenu'];
   /** The screen's BottomBar or FloatingActionBar: the last child of the root view. */
   bottomBar?: ReactNode;
   /** Modals the screen owns, drawn after everything else. */
@@ -38,6 +42,7 @@ export function ProjectPage({
   onBack,
   backKind,
   actions,
+  titleMenu,
   bottomBar,
   overlays,
   children,
@@ -52,6 +57,7 @@ export function ProjectPage({
             onBack={onBack}
             backKind={backKind}
             actions={actions}
+            titleMenu={titleMenu}
             style={{ paddingHorizontal: space[4], paddingTop: space[2] }}
           />
           <View style={{ flex: 1 }}>{children}</View>

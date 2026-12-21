@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { space } from '../tokens';
+import { ChevronDownGlyph } from '../icons/glyphs';
+import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { HeaderTextButton } from './HeaderTextButton';
 import { RoundButton } from './RoundButton';
@@ -20,6 +21,10 @@ import { Text } from './Text';
 //
 //   <ScreenHeader title={t('tabs.today')} actions={<RoundButton …/>} />
 //   <ScreenHeader title={t('settings.title')} onBack={() => router.back()} />
+//
+// `titleMenu` makes the title a button with a down chevron that opens a menu
+// of what the screen shows (the applicants board's role switcher); it keeps
+// the header role and 44 pt height.
 // =============================================================================
 
 const BACK_GLYPH = 22;
@@ -35,8 +40,12 @@ export interface ScreenHeaderProps {
   backKind?: 'back' | 'cancel';
   /** Round buttons at the trailing end (RoundButton). */
   actions?: ReactNode;
+  /** The title opens a menu (a down chevron follows it). */
+  titleMenu?: { onPress: () => void; accessibilityHint: string };
   style?: StyleProp<ViewStyle>;
 }
+
+const TITLE_CHEVRON = 18;
 
 export function BackGlyph({ color }: { color: string }) {
   return (
@@ -51,6 +60,7 @@ export function ScreenHeader({
   onBack,
   backKind = 'back',
   actions,
+  titleMenu,
   style,
 }: ScreenHeaderProps) {
   const { t } = useTranslation();
@@ -76,13 +86,42 @@ export function ScreenHeader({
           {({ color }) => <BackGlyph color={color} />}
         </RoundButton>
       ) : null}
-      <Text
-        variant={compact ? 'title3' : 'largeTitle'}
-        accessibilityRole="header"
-        style={{ flex: 1, color: theme.text.primary }}
-      >
-        {title}
-      </Text>
+      {titleMenu ? (
+        <View style={{ flex: 1, alignItems: 'flex-start' }}>
+          <Pressable
+            onPress={titleMenu.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={title}
+            accessibilityHint={titleMenu.accessibilityHint}
+            style={({ pressed }) => ({
+              minHeight: MIN_TOUCH_TARGET,
+              maxWidth: '100%',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space[1],
+              backgroundColor: pressed ? theme.pressedFill : 'transparent',
+              borderRadius: radius.sm,
+            })}
+          >
+            <Text
+              variant={compact ? 'title3' : 'largeTitle'}
+              uiDirection
+              style={{ flexShrink: 1, color: theme.text.primary }}
+            >
+              {title}
+            </Text>
+            <ChevronDownGlyph size={TITLE_CHEVRON} color={theme.text.primary} />
+          </Pressable>
+        </View>
+      ) : (
+        <Text
+          variant={compact ? 'title3' : 'largeTitle'}
+          accessibilityRole="header"
+          style={{ flex: 1, color: theme.text.primary }}
+        >
+          {title}
+        </Text>
+      )}
       {actions ? <View style={{ flexDirection: 'row', gap: space[1] }}>{actions}</View> : null}
     </View>
   );
