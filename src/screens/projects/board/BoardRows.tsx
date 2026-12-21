@@ -21,6 +21,7 @@ import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import {
   claimsSwipe,
   swipeAction,
+  swipeTravel,
   SwipeActions,
   type SwipeAction,
 } from '@/src/lib/project-board';
@@ -248,7 +249,8 @@ function SelectMark({ selected }: { selected: boolean }) {
 // toward its end), the end half Not this time. A shortlist slides the row
 // away before it leaves the list; Not this time springs back and asks first.
 // Reduce Motion: no slide out or spring, the row just settles. A row that
-// cannot decide (rejects false) leaves the end half blank and springs back.
+// cannot decide (rejects false) leaves the end half blank; a drag that way
+// rubber-bands to a fifth of the row (swipeTravel) and springs back.
 // -----------------------------------------------------------------------------
 
 function SwipeRow({
@@ -358,7 +360,7 @@ function SwipeRow({
           return claimsSwipe(dx, dy);
         }}
         onResponderGrant={() => onActive?.(true)}
-        onResponderMove={(e) => translateX.setValue(deltaOf(e).dx)}
+        onResponderMove={(e) => translateX.setValue(swipeTravel(deltaOf(e).dx, isRtl, width.current, rejects))}
         onResponderRelease={release}
         onResponderTerminationRequest={() => false}
         onResponderTerminate={() => {
