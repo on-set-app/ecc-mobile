@@ -76,6 +76,9 @@ export const CreateUploadUrlInput = z
     // replacing an occupied slot supersedes the old asset, so it is
     // net-zero and must not be refused at the cap (review finding).
     shotType: z.enum(ShotTypeValues).optional(),
+    // Delta 2: see RegisterMediaInput.addToSlot. A full slot is refused
+    // here already (409 MEDIA_SLOT_FULL), before any bytes move.
+    addToSlot: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.purpose !== 'THUMBNAIL') return;
@@ -127,6 +130,12 @@ export const RegisterMediaInput = z
     // Talent profile phase (B1): register a VIDEO as the introduction
     // video. Never auto-made the showreel. IMAGE → 400 VALIDATION_FAILED.
     isIntro: z.boolean().optional(),
+    // Delta 2: a DIGITALS photo with addToSlot true ADDS (up to 4, then 409
+    // MEDIA_SLOT_FULL); without it, it replaces the first digital (the
+    // pre-phase behaviour). NATURAL always adds (up to 6). Ignored on other
+    // shot types and on videos. To replace one cell: relabel, or delete
+    // and add.
+    addToSlot: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.kind !== 'VIDEO' && data.isIntro) {

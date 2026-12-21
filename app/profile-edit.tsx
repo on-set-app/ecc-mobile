@@ -47,6 +47,7 @@ import {
   type FieldErrorMap,
 } from '@/src/lib/form-errors';
 import { numericInput } from '@/src/lib/numeric-input';
+import { knowsProfilePhase } from '@/src/lib/profile-view-model';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { skillPicksForSave } from '@/src/lib/skill-picks';
@@ -215,6 +216,9 @@ function ProfileEditScreen() {
   // the talent answers "which kind of modeling?" — so it can be removed.
   const typesServer = useTalentTypesServer();
   const [heldCategories, setHeldCategories] = useState<TalentCategory[]>([]);
+  // Whether the server knows the talent profile phase (4 digitals, natural
+  // photos); the gallery offers only what it can keep.
+  const [profilePhase, setProfilePhase] = useState(false);
   const categoryOptions = offeredCategories(typesServer, heldCategories);
   const categoryCap = categoryPickCap(categoryOptions);
   const toast = useToast();
@@ -232,6 +236,7 @@ function ProfileEditScreen() {
         setPristine(JSON.stringify(initial));
         setExternalCredits(profile.externalCredits);
         setHeldCategories(profile.categories);
+        setProfilePhase(knowsProfilePhase(profile));
         setLoadError(null);
       })
       .catch(async (err: unknown) => {
@@ -500,6 +505,7 @@ function ProfileEditScreen() {
                 initiallyOpen={section === 'gallery'}
               >
                 <GalleryManager
+                  phase={profilePhase}
                   onCoverChanged={(url) =>
                     setForm((p) => (p ? { ...p, photoUrl: url } : p))
                   }

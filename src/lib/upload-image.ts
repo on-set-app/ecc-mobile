@@ -37,6 +37,8 @@ export interface UploadImageInput {
   readonly shotType?: ShotType;
   /** Self-declared capture date (ISO datetime) — forwarded to register. */
   readonly capturedAt?: string;
+  /** Delta 2: add a DIGITALS / NATURAL cell (see UploadAssetInput). */
+  readonly addToSlot?: boolean;
 }
 
 export async function uploadImageOptimized(
@@ -53,6 +55,7 @@ export async function uploadImageOptimized(
     ...(thumbKey !== null ? { thumbKey } : {}),
     ...(input.shotType !== undefined ? { shotType: input.shotType } : {}),
     ...(input.capturedAt !== undefined ? { capturedAt: input.capturedAt } : {}),
+    ...(input.addToSlot !== undefined ? { addToSlot: input.addToSlot } : {}),
   });
 }
 

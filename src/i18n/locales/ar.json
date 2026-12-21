@@ -685,7 +685,6 @@
       "slots": "استخدمت {{used}} من {{max}} خانة. أول صور وفيديوهات هي اللي بتظهر في ملفك",
       "cover": "الغلاف",
       "setCover": "خلّيها صورة الغلاف",
-      "replace": "استبدال {{slot}}",
       "moveEarlier": "تقديم",
       "moveLater": "تأخير",
       "delete": "إزالة",
@@ -719,7 +718,17 @@
         "introInvalidKind": "الفيديو بس هو اللي ينفع يبقى فيديو التعريف.",
         "shotTypeInvalidKind": "نوع اللقطة للصور بس، مش للفيديوهات.",
         "slotFullNoMax": "ده أقصى عدد صور للنوع ده. امسح صورة الأول."
-      }
+      },
+      "addShort": "إضافة",
+      "addShot": "ضيف صورة: {{slot}}",
+      "slotFilledA11y": "صورة: {{slot}}",
+      "photoMenuHint": "بيفتح الحاجات اللي تقدر تعملها بيها.",
+      "groupCount": "{{n}} من {{max}}",
+      "replacePhoto": "غيّر الصورة",
+      "changeShot": "غيّر نوع اللقطة",
+      "shotMenuTitle": "نوع اللقطة",
+      "shotFull": "{{slot}} (مليانة)",
+      "relabelFailed": "معرفناش نغيّر نوع اللقطة. جرّب تاني."
     },
     "social": {
       "openA11y": "فتح حساب {{platform}}",
@@ -1059,7 +1068,8 @@
     "intro": {
       "title": "فيديو التعريف",
       "meet": "اتعرّف على {{name}}",
-      "playHint": "بيشغّل الفيديو على الشاشة كلها."
+      "playHint": "بيشغّل الفيديو على الشاشة كلها.",
+      "badge": "تعريف"
     },
     "lookChanges": {
       "none": "مش موافق على أي تغيير في الشكل."

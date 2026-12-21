@@ -669,7 +669,6 @@
       "slots": "{{used}} of {{max}} slots used · first items show on your profile",
       "cover": "Cover",
       "setCover": "Set as cover photo",
-      "replace": "Replace {{slot}}",
       "moveEarlier": "Move earlier",
       "moveLater": "Move later",
       "delete": "Remove",
@@ -699,7 +698,17 @@
         "introInvalidKind": "Only a video can be your introduction video.",
         "shotTypeInvalidKind": "Only photos take a shot type, not videos.",
         "slotFullNoMax": "That's the most photos of this type. Remove one first."
-      }
+      },
+      "addShort": "Add",
+      "addShot": "Add a photo: {{slot}}",
+      "slotFilledA11y": "{{slot}} photo",
+      "photoMenuHint": "Opens what you can do with it.",
+      "groupCount": "{{n}} of {{max}}",
+      "replacePhoto": "Replace photo",
+      "changeShot": "Change shot type",
+      "shotMenuTitle": "Shot type",
+      "shotFull": "{{slot}} (full)",
+      "relabelFailed": "Couldn't change the shot type. Try again."
     },
     "social": {
       "openA11y": "Open {{platform}} profile",
@@ -1013,7 +1022,8 @@
     "intro": {
       "title": "Introduction video",
       "meet": "Meet {{name}}",
-      "playHint": "Plays the video full screen."
+      "playHint": "Plays the video full screen.",
+      "badge": "Intro"
     },
     "lookChanges": {
       "none": "You don't accept any look changes."
