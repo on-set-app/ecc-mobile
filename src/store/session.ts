@@ -191,10 +191,11 @@ export async function setSessionPlan(userId: string, view: PlanView): Promise<vo
   if (state.status !== 'signed-in' || state.pair.user.id !== userId) return;
   const pair = pairWithPlan(state.pair, view);
   if (pair === state.pair) return;
-  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
-  if (state.status !== 'signed-in' || state.pair.user.id !== userId) return;
+  // State first, from the pair as it is now, then that pair is saved: a
+  // token refresh racing this never has its tokens overwritten.
   state = { ...state, pair };
   emit();
+  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
 }
 
 /** A confirmed 404 from the current account must also correct the gate. */

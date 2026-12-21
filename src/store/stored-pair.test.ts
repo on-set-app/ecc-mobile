@@ -85,3 +85,21 @@ describe('pairWithPlan', () => {
     expect(pairWithPlan(pro, { plan: 'PRO', planChangedAt: null })).toBe(pro);
   });
 });
+
+describe('mergeIncomingPair and the plan', () => {
+  const stored = { ...GOOD, user: { ...GOOD.user, plan: 'PRO', planChangedAt: '2026-12-21T10:00:00.000Z' } } as TokenPair;
+
+  test('keeps the stored plan when the server sends none', () => {
+    const next = mergeIncomingPair(stored, { ...GOOD, accessToken: 'new' } as TokenPair);
+    expect(next.accessToken).toBe('new');
+    expect(next.user.plan).toBe('PRO');
+    expect(next.user.planChangedAt).toBe('2026-12-21T10:00:00.000Z');
+  });
+
+  test('takes the server plan when it sends one, and never carries a plan to another account', () => {
+    const incoming = { ...GOOD, user: { ...GOOD.user, plan: 'FREE', planChangedAt: null } } as TokenPair;
+    expect(mergeIncomingPair(stored, incoming).user.plan).toBe('FREE');
+    const other = { ...GOOD, user: { ...GOOD.user, id: 'u2' } } as TokenPair;
+    expect(mergeIncomingPair(stored, other).user.plan).toBeUndefined();
+  });
+});
