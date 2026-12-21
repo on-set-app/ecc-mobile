@@ -390,6 +390,10 @@ describe('rows', () => {
     expect(voiceSampleOf(profile({ voiceSample: sample }))).toBe(sample);
     expect(tabSections('OVERVIEW', 'producer', profile({ voiceSample: sample }))).toContain('voiceSample');
     expect(tabSections('OVERVIEW', 'producer', profile())).not.toContain('voiceSample');
+    // The owner on a server with the voice sample gets the section empty, to add one.
+    expect(tabSections('OVERVIEW', 'owner', profile({ inseamCm: null }))).toContain('voiceSample');
+    expect(tabSections('OVERVIEW', 'owner', profile())).not.toContain('voiceSample');
+    expect(tabSections('OVERVIEW', 'producer', profile({ inseamCm: null }))).not.toContain('voiceSample');
   });
 
   test('measurements (B3b): inseam, shoulders and top size once the server sends them', () => {

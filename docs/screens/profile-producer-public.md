@@ -13,7 +13,7 @@ Company identity + about + Productions panel (verified work history). Replaced t
 - Header row: back ("Back", `safeBack` → `/(tabs)/explore`) + "⋯" report button (a11y "Report this profile").
 - Identity block: 120pt Avatar (initials — no photo field), company name (display) + "Verified" success Tag, `RatingStars` (avg + count, sm) only when `ratingCount > 0`, meta line "City · Member since {{year}}".
 - "ABOUT" card: localized company type ("Production studio" / "Casting agency" / "Freelance producer" / "Brand / advertiser") + accent website line if set.
-- UX phase B3b: a Country fact row and the portfolio links (each row opens the link) when the server sends them.
+- UX phase B3b: a Country fact row (an unknown code shows as the code) and the portfolio links when the server sends them. Only an https link opens; anything else shows as plain text.
 - **ProductionsPanel**: verified productions list with total ("{{count}} through ECC"; empty copy "New on ECC — no productions yet.").
 - Owns **ReportSheet** (`subjectType: 'PRODUCER_PROFILE'`).
 

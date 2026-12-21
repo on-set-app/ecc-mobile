@@ -26,6 +26,7 @@ import { isReadinessItemKey, type ReadinessItemKey } from '../shared/taxonomy/pr
 import { isTypedPhotoSlot, type TypedPhotoSlot } from './freshness';
 import { LOCATION_PRECISION } from './profile-visibility';
 import { modelKinds, profileTabs, ProfileTabs, type ProfileScreenTab } from './profile-tabs';
+import { knowsProfileExtras } from './value-lists';
 
 // =============================================================================
 // Talent profile view model (talent profile phase, M2) — what the profile
@@ -898,7 +899,8 @@ export function tabSections(
       add(ProfileSections.Skills, owner || hasSkills(input));
       add(ProfileSections.Showreel, actingHere && showreelOf(input) !== null);
       add(ProfileSections.Videos, otherVideos(input).length > 0);
-      add(ProfileSections.VoiceSample, voiceSampleOf(input) !== null);
+      // The owner on a server with the voice sample gets it empty, to add one.
+      add(ProfileSections.VoiceSample, voiceSampleOf(input) !== null || (owner && knowsProfileExtras(input)));
       add(ProfileSections.Manage, owner);
       add(ProfileSections.Languages, !owner && (input.languages.length > 0 || input.dialects.length > 0));
       add(ProfileSections.Look, !owner && lookRows(input).length > 0);

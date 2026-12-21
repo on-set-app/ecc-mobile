@@ -38,6 +38,7 @@ Six small modal sheets (slide-from-bottom, registered in `app/_layout.tsx`, each
 - Work status (shown once the server has the profile phase): Open to work, Limited availability, Not available, as ticked rows. Limited and Not available show "Available from" (a day from tomorrow to 366 days ahead, Cairo) with "Remove the date"; empty means "until I change it".
 - Where you can work: All Egypt, My governorate only, Selected governorates; the last lists the 27 governorates as ticked rows, at least one required.
 - Old values open as their new reading (`src/shared/enums/value-mapping.ts`: BUSY until D → Not available from D + 1, NOT_LOOKING → Not available, INTERNATIONAL → All Egypt).
+- Save sends only what changed from how the editor opened: an untouched INTERNATIONAL is not rewritten, an unknown stored status stays unset (no row ticked) until one is picked, and a server without the profile phase never gets a status. Governorate keys this build does not know are kept and sent back.
 - A server before B3a (`knowsValueLists`: no `travelGovernorates`) is not offered Limited or Selected governorates and is sent the old values: Not available from F → `BUSY` until F − 1, with no day → `NOT_LOOKING`. Rules and the body in `src/lib/availability-form.ts` (tested).
 
 ## Intro video — `/profile-intro-video` (`IntroVideoEditor.tsx`)

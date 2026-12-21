@@ -24,7 +24,7 @@ import {
   type ProfileViewInput,
 } from '@/src/lib/profile-view-model';
 import { displaySkill, skillLevelLabel } from '@/src/lib/skill-labels';
-import { valueLabelKey } from '@/src/lib/value-lists';
+import { knowsProfileExtras, valueLabelKey } from '@/src/lib/value-lists';
 import { TRUST_LADDER_MAX } from '@/src/shared/constants/trust';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { languageLabel } from '@/src/shared/taxonomy/languages';
@@ -211,12 +211,15 @@ export function OverviewTab({
         );
       }
       case ProfileSections.VoiceSample: {
-        const sample = voiceSampleOf(input);
-        return sample ? (
+        return (
           <ProfileSection key={section} title={t('profile.sections.voiceSample')}>
-            <VoiceSampleCard asset={sample} onRemoved={owner ? onChanged : undefined} />
+            <VoiceSampleCard
+              asset={voiceSampleOf(input)}
+              canManage={owner && knowsProfileExtras(input)}
+              onChanged={onChanged}
+            />
           </ProfileSection>
-        ) : null;
+        );
       }
       case ProfileSections.Videos: {
         const title = t('profile.sections.videos');
