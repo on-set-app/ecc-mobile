@@ -35,9 +35,9 @@ export const INBOX_TABS: readonly InboxTab[] = [InboxTabs.All, InboxTabs.Unread,
 /**
  * What a tab and a search ask the server for.
  *
- * All and Unread list open threads, like the unread count in the title.
- * Pinned and a search also reach closed threads (`state=all`): a pin stays
- * when a thread closes, and a search is how an old conversation is found.
+ * All, Pinned and a search list closed threads too (`state=all`), so an old
+ * conversation stays reachable and reads "Closed". Unread lists open threads
+ * only, like the unread count in the title, with or without a search.
  */
 export function inboxQuery(
   tab: InboxTab,
@@ -49,7 +49,7 @@ export function inboxQuery(
   if (tab === InboxTabs.Unread) query.unread = true;
   if (tab === InboxTabs.Pinned) query.pinned = true;
   if (q) query.q = q;
-  if (tab === InboxTabs.Pinned || q) query.state = 'all';
+  if (tab !== InboxTabs.Unread) query.state = 'all';
   if (page.cursor) query.cursor = page.cursor;
   return query;
 }
@@ -84,20 +84,49 @@ function belongsIn(thread: ThreadView, tab: InboxTab): boolean {
 }
 
 /**
- * Put one thread's new state into the list: replaced in place, dropped when
- * it no longer belongs in the tab, added back when it does again, and the
- * list kept in the server's order. Used for the optimistic pin, for the
- * server's answer and for the rollback (the thread as it was).
+ * Put one thread's new state into the list: dropped when it no longer
+ * belongs in the tab, otherwise placed in the server's order. An unpinned
+ * thread that sorts past the last loaded row while more pages remain is left
+ * out: a later page brings it in its place (its cursor carries the position),
+ * so it never lands in the middle of the whole list.
  */
-export function upsertThread(items: readonly ThreadView[], next: ThreadView, tab: InboxTab): ThreadView[] {
+export function upsertThread(
+  items: readonly ThreadView[],
+  next: ThreadView,
+  tab: InboxTab,
+  hasMore: boolean,
+): ThreadView[] {
   const rest = items.filter((item) => item.id !== next.id);
-  const merged = belongsIn(next, tab) ? [...rest, next] : rest;
-  return merged.sort(compareInbox);
+  if (!belongsIn(next, tab)) return rest;
+  const lastLoaded = rest[rest.length - 1];
+  if (hasMore && !isPinned(next) && lastLoaded && compareInbox(next, lastLoaded) > 0) return rest;
+  return [...rest, next].sort(compareInbox);
 }
 
-/** The thread as it looks the moment the person pins or unpins it. */
-export function withPin<T extends ThreadView>(thread: T, pinned: boolean, nowIso: string): T {
-  return { ...thread, pinned, pinnedAt: pinned ? (thread.pinned ? thread.pinnedAt ?? nowIso : nowIso) : null };
+/** The two fields a pin changes. */
+export type PinFields = Pick<ThreadView, 'pinned' | 'pinnedAt'>;
+
+/** The pin fields the moment the person pins or unpins (a repeat pin keeps its time). */
+export function pinFields(thread: PinFields, pinned: boolean, nowIso: string): PinFields {
+  return { pinned, pinnedAt: pinned ? (thread.pinned ? thread.pinnedAt ?? nowIso : nowIso) : null };
+}
+
+/**
+ * Set only the pin fields of a thread in the list, on the row as it is now
+ * (`fallback` when the row left the list, e.g. unpinned in the Pinned tab).
+ * Used for the optimistic pin, the server's answer and the rollback, so none
+ * of them undoes a later change to the row (a mark all as read, a second
+ * toggle).
+ */
+export function applyPinFields(
+  items: readonly ThreadView[],
+  fallback: ThreadView,
+  fields: PinFields,
+  tab: InboxTab,
+  hasMore: boolean,
+): ThreadView[] {
+  const current = items.find((item) => item.id === fallback.id) ?? fallback;
+  return upsertThread(items, { ...current, pinned: fields.pinned, pinnedAt: fields.pinnedAt }, tab, hasMore);
 }
 
 /** Mark all as read: every count is 0, and the Unread tab empties. */
@@ -142,16 +171,29 @@ export function inboxEmptyCopy(tab: InboxTab, search: string, isProducer: boolea
   };
 }
 
+export const PageFailures = {
+  /** Start the list again from page 1, quietly. */
+  Restart: 'restart',
+  /** Stop paging this list (a second stale cursor): no more requests. */
+  Stop: 'stop',
+  /** Keep the cursor but don't ask again until a refresh or a retry. */
+  Retry: 'retry',
+} as const;
+export type PageFailure = (typeof PageFailures)[keyof typeof PageFailures];
+
 /**
- * A page request refused because its cursor went stale (400
+ * What a failed page request means. A cursor refused as stale (400
  * VALIDATION_FAILED "Invalid pagination cursor": the B2 server reads a
- * position out of it). The inbox then starts again from page 1, quietly,
- * once per list, so a server that keeps refusing cannot loop.
+ * position out of it) restarts the list from page 1, once per list; a
+ * second refusal stops paging so a server that keeps refusing cannot loop.
+ * Any other failure waits for a retry, so scrolling never fires the same
+ * failing request again and again.
  */
-export function shouldRestartInbox(
+export function inboxPageFailure(
   err: unknown,
   cursor: string | null | undefined,
   alreadyRestarted: boolean,
-): boolean {
-  return !alreadyRestarted && isStaleSearchCursor(err, cursor);
+): PageFailure {
+  if (!isStaleSearchCursor(err, cursor)) return PageFailures.Retry;
+  return alreadyRestarted ? PageFailures.Stop : PageFailures.Restart;
 }

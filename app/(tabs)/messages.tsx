@@ -1,20 +1,19 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
+  FlatList,
+  type ListRenderItemInfo,
   Pressable,
   RefreshControl,
-  ScrollView,
   View,
 } from 'react-native';
 
 import {
   Avatar,
   Button,
-  ListGroup,
+  ListGroupCell,
   RoundButton,
   ScreenHeader,
   ScreenShell,
@@ -35,18 +34,20 @@ import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import {
+  applyPinFields,
   INBOX_TABS,
   inboxEmptyCopy,
+  inboxPageFailure,
   inboxQuery,
   type InboxTab,
   InboxTabs,
   isPinned,
   markAllRead,
   markAllReadToastKey,
-  shouldRestartInbox,
+  PageFailures,
+  type PinFields,
+  pinFields,
   threadSearchParam,
-  upsertThread,
-  withPin,
 } from '@/src/lib/inbox';
 import {
   listThreads,
@@ -69,25 +70,33 @@ import { useSession } from '@/src/store/session';
 // UX B2: the large title with a round "Mark all as read" button, the unread
 // count under it, a search over people, projects and messages (debounced,
 // sent as the server's `q`), the tabs All / Unread / Pinned, then the threads
-// as one grouped list (veiled card, never glass per row). Pinned threads lead
-// (the server orders them) and carry a pin mark. A long press, or the screen
-// reader's actions, pins and unpins a row, optimistically.
+// as one grouped card drawn a row at a time (ListGroupCell: the veil, never
+// glass per row), so the list stays virtualized. Pinned threads lead (the
+// server orders them) and carry a pin mark. A long press, or the screen
+// reader's action, pins and unpins a row, optimistically.
 //
 // The header stays mounted through loading and error states, so a failed
 // search never takes the field or the tabs away, and the field keeps focus.
-// Only the newest request may paint (request sequence, as discover.tsx).
+//
+// Only the newest request may paint (request sequence, as discover.tsx). A
+// change made here (a pin, mark all as read) bumps the sequence too, so a
+// list or page answer already in flight can't bring back what it changed;
+// the list is then read again.
 // =============================================================================
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
-/** Ask for the next page this far (pt) before the end of the list. */
-const LOAD_MORE_DISTANCE = 240;
-const SCROLL_EVENT_THROTTLE_MS = 100;
+const END_REACHED_THRESHOLD = 0.4;
+const INITIAL_NUM_TO_RENDER = 8;
+const WINDOW_SIZE = 7;
 
 const AVATAR_SIZE = 52;
 const COUNT_BADGE_SIZE = 20;
 const PIN_MARK_SIZE = 15;
 const HEADER_GLYPH_SIZE = 22;
+/** The row's side padding; the separator starts at the text after the avatar. */
+const ROW_PADDING = space[4];
+const SEPARATOR_INSET = ROW_PADDING + AVATAR_SIZE + space[3];
 
 // One status per row, said as the first word of its context line. Pending is
 // the default state of a conversation, so it says nothing; Booked and Closed
@@ -136,6 +145,9 @@ export default function MessagesTab() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  // The page cursor whose request failed: not asked again until a retry or
+  // a refresh, so scrolling can't fire the same failing request repeatedly.
+  const [failedCursor, setFailedCursor] = useState<string | null>(null);
   const [tab, setTab] = useState<InboxTab>(InboxTabs.All);
   const [searchText, setSearchText] = useState('');
   const search = useDebouncedValue(searchText, SEARCH_DEBOUNCE_MS);
@@ -147,22 +159,35 @@ export default function MessagesTab() {
   const loadedKeyRef = useRef<string | null>(null);
   // Only the newest request may paint (responses can land out of order).
   const requestSeqRef = useRef(0);
+  // List and page requests in flight.
+  const inFlightRef = useRef(0);
   // The request (by requestSeqRef) that already restarted after a stale
-  // cursor: a second refusal falls back to the silent page failure.
+  // cursor: a second refusal stops paging.
   const restartedSeqRef = useRef(-1);
-  // Synchronous in-flight guard for pagination (state is a stale closure
-  // inside onScroll).
+  // Synchronous in-flight guard for pagination.
   const loadingMoreRef = useRef(false);
-  // The current list, for answers that land after the person moved on.
+  const failedCursorRef = useRef<string | null>(null);
+  // The latest values, for the stable callbacks the memoized rows and the
+  // list's onEndReached hold.
+  const loadRef = useRef(load);
   const keyRef = useRef(key);
   const tabRef = useRef(tab);
+  const searchRef = useRef(search);
   useEffect(() => {
+    loadRef.current = load;
     keyRef.current = key;
     tabRef.current = tab;
-  }, [key, tab]);
+    searchRef.current = search;
+  }, [load, key, tab, search]);
+
+  const rememberFailedCursor = useCallback((cursor: string | null) => {
+    failedCursorRef.current = cursor;
+    setFailedCursor(cursor);
+  }, []);
 
   const refresh = useCallback(async () => {
     const seq = ++requestSeqRef.current;
+    inFlightRef.current += 1;
     try {
       const result = await listThreads(inboxQuery(tab, search, { limit: PAGE_SIZE }));
       if (seq !== requestSeqRef.current) return;
@@ -173,6 +198,7 @@ export default function MessagesTab() {
         nextCursor: result.nextCursor,
       });
       loadedKeyRef.current = key;
+      rememberFailedCursor(null);
     } catch (err) {
       if (seq !== requestSeqRef.current) return;
       // A refresh of the list already on screen fails quietly (pull to
@@ -184,8 +210,24 @@ export default function MessagesTab() {
           message: apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadInbox' }),
         });
       }
+    } finally {
+      inFlightRef.current -= 1;
     }
-  }, [key, search, t, tab]);
+  }, [key, rememberFailedCursor, search, t, tab]);
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
+
+  /**
+   * A change made here: drop every list or page answer still in flight (it
+   * would bring back what the change replaced). True when one was dropped,
+   * so the caller reads the list again once the change has landed.
+   */
+  const supersedeRequests = useCallback((): boolean => {
+    requestSeqRef.current += 1;
+    return inFlightRef.current > 0;
+  }, []);
 
   // Runs on focus and whenever `refresh` changes identity (the tab or the
   // search changed): exactly one request each time. The current rows stay
@@ -207,15 +249,25 @@ export default function MessagesTab() {
     setRefreshing(false);
   };
 
+  // The next page. Stable (reads the latest state through refs) so the list
+  // keeps one onEndReached; it also fires when the first page doesn't fill
+  // the screen.
   const loadMore = useCallback(async () => {
-    if (load.status !== 'ready' || !load.nextCursor) return;
+    const current = loadRef.current;
+    if (current.status !== 'ready' || !current.nextCursor) return;
+    // Never send the old list's cursor with a new tab or search.
+    if (loadedKeyRef.current !== keyRef.current) return;
     if (loadingMoreRef.current) return;
+    const cursor = current.nextCursor;
+    if (failedCursorRef.current === cursor) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
-    const cursor = load.nextCursor;
     const seqAtStart = requestSeqRef.current;
+    inFlightRef.current += 1;
     try {
-      const result = await listThreads(inboxQuery(tab, search, { limit: PAGE_SIZE, cursor }));
+      const result = await listThreads(
+        inboxQuery(tabRef.current, searchRef.current, { limit: PAGE_SIZE, cursor }),
+      );
       if (seqAtStart !== requestSeqRef.current) return;
       setLoad((prev) => {
         if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
@@ -230,59 +282,68 @@ export default function MessagesTab() {
         };
       });
     } catch (err) {
-      // A cursor the server no longer reads (400 "Invalid pagination
-      // cursor") restarts this list from page 1, quietly, once.
-      if (
-        seqAtStart === requestSeqRef.current &&
-        shouldRestartInbox(err, cursor, restartedSeqRef.current === seqAtStart)
-      ) {
+      if (seqAtStart !== requestSeqRef.current) return;
+      const failure = inboxPageFailure(err, cursor, restartedSeqRef.current === seqAtStart);
+      if (failure === PageFailures.Restart) {
+        // A cursor the server no longer reads: page 1 again, quietly, once.
         setLoad((prev) => (prev.status === 'ready' ? { ...prev, nextCursor: null } : prev));
-        void refresh();
+        void refreshRef.current();
         restartedSeqRef.current = requestSeqRef.current;
+      } else if (failure === PageFailures.Stop) {
+        setLoad((prev) => (prev.status === 'ready' ? { ...prev, nextCursor: null } : prev));
+      } else {
+        rememberFailedCursor(cursor);
       }
-      // Otherwise silent: pull to refresh recovers.
     } finally {
+      inFlightRef.current -= 1;
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load, refresh, search, tab]);
+  }, [rememberFailedCursor]);
 
-  const onScroll = useCallback(
-    ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
-      const distanceFromEnd = contentSize.height - (layoutMeasurement.height + contentOffset.y);
-      if (distanceFromEnd < LOAD_MORE_DISTANCE) void loadMore();
-    },
-    [loadMore],
-  );
+  const retryPage = () => {
+    rememberFailedCursor(null);
+    void loadMore();
+  };
 
-  // Pin / unpin: the row moves at once; the server's answer replaces it, and
-  // a failure puts it back as it was, with a toast.
+  // Pin / unpin: the row moves at once; only its pin fields change, from
+  // the server's answer or back as they were (with a toast) on failure, so
+  // neither undoes a later change to the row.
   const togglePin = useCallback(
     async (thread: ThreadView) => {
       const pin = !isPinned(thread);
+      const before: PinFields = { pinned: thread.pinned, pinnedAt: thread.pinnedAt };
+      const dropped = supersedeRequests();
       const keyAtStart = keyRef.current;
-      const apply = (next: ThreadView) =>
+      const apply = (fields: PinFields) =>
         setLoad((prev) =>
           prev.status === 'ready' && keyRef.current === keyAtStart
-            ? { ...prev, items: upsertThread(prev.items, next, tabRef.current) }
+            ? {
+                ...prev,
+                items: applyPinFields(prev.items, thread, fields, tabRef.current, prev.nextCursor !== null),
+              }
             : prev,
         );
-      apply(withPin(thread, pin, new Date().toISOString()));
+      apply(pinFields(thread, pin, new Date().toISOString()));
       try {
         const answer = pin ? await pinThread(thread.id) : await unpinThread(thread.id);
-        apply(answer);
-        toast.showSuccess(t(pin ? 'messaging.pin.done' : 'messaging.pin.undone'));
+        apply({ pinned: answer.pinned, pinnedAt: answer.pinnedAt });
       } catch (err) {
-        apply(thread);
+        apply(before);
         toast.showError(
           apiErrorCopy(err, t, {
             fallbackKey: pin ? 'messaging.pin.errors.pin' : 'messaging.pin.errors.unpin',
           }),
         );
       }
+      if (dropped) void refreshRef.current();
     },
-    [t, toast],
+    [supersedeRequests, t, toast],
+  );
+
+  const openThread = useCallback(
+    (id: string) => router.push({ pathname: '/threads/[id]', params: { id } } as never),
+    [router],
   );
 
   const openRowMenu = useCallback(
@@ -305,11 +366,18 @@ export default function MessagesTab() {
   const onMarkAllRead = async () => {
     if (markingAll) return;
     setMarkingAll(true);
+    const dropped = supersedeRequests();
     try {
       const { count } = await markAllThreadsRead();
       setLoad((prev) =>
         prev.status === 'ready'
-          ? { ...prev, items: markAllRead(prev.items, tabRef.current), totalUnreadCount: 0 }
+          ? {
+              ...prev,
+              items: markAllRead(prev.items, tabRef.current),
+              totalUnreadCount: 0,
+              // The Unread tab is empty now; its next page would be too.
+              nextCursor: tabRef.current === InboxTabs.Unread ? null : prev.nextCursor,
+            }
           : prev,
       );
       const message = t(markAllReadToastKey(count));
@@ -317,8 +385,12 @@ export default function MessagesTab() {
       else toast.showInfo(message);
       // The thread half of the app-icon badge is gone now.
       void syncAppBadge();
+      // Read the list again, quietly; this also drops anything started
+      // while the request was out.
+      void refreshRef.current();
     } catch (err) {
       toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.markAllRead' }));
+      if (dropped) void refreshRef.current();
     } finally {
       setMarkingAll(false);
     }
@@ -327,6 +399,22 @@ export default function MessagesTab() {
   const onTabChange = (next: InboxTab) => {
     if (next !== tab) setTab(next);
   };
+
+  const itemCount = load.status === 'ready' ? load.items.length : 0;
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<ThreadView>) => (
+      <ListGroupCell first={index === 0} last={index === itemCount - 1} separatorInset={SEPARATOR_INSET}>
+        <ThreadRow
+          thread={item}
+          lang={lang}
+          onOpen={openThread}
+          onMenu={openRowMenu}
+          onTogglePin={togglePin}
+        />
+      </ListGroupCell>
+    ),
+    [itemCount, lang, openRowMenu, openThread, togglePin],
+  );
 
   const header = (
     <View
@@ -423,11 +511,15 @@ export default function MessagesTab() {
 
   const empty = inboxEmptyCopy(tab, search, isProducer);
   const query = threadSearchParam(search) ?? '';
+  const pageFailed = failedCursor !== null && failedCursor === load.nextCursor;
 
   return (
     <ScreenShell underTabBar>
       {header}
-      <ScrollView
+      <FlatList
+        data={load.items}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
@@ -439,10 +531,11 @@ export default function MessagesTab() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
-        onScroll={onScroll}
-        scrollEventThrottle={SCROLL_EVENT_THROTTLE_MS}
-      >
-        {load.items.length === 0 ? (
+        onEndReached={() => void loadMore()}
+        onEndReachedThreshold={END_REACHED_THRESHOLD}
+        initialNumToRender={INITIAL_NUM_TO_RENDER}
+        windowSize={WINDOW_SIZE}
+        ListEmptyComponent={
           <View
             style={{
               flex: 1,
@@ -462,56 +555,48 @@ export default function MessagesTab() {
               </Text>
             </Stack>
           </View>
-        ) : (
-          <ListGroup>
-            {load.items.map((item) => (
-              <ThreadRow
-                key={item.id}
-                thread={item}
-                lang={lang}
-                onPress={() =>
-                  router.push({ pathname: '/threads/[id]', params: { id: item.id } } as never)
-                }
-                onLongPress={() => openRowMenu(item)}
-                onTogglePin={() => void togglePin(item)}
-              />
-            ))}
-          </ListGroup>
-        )}
-        {loadingMore ? (
-          <View style={{ paddingVertical: space[4], marginTop: space[2] }}>
-            <ActivityIndicator color={theme.text.secondary} />
-          </View>
-        ) : null}
-      </ScrollView>
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={{ paddingVertical: space[4], marginTop: space[2] }}>
+              <ActivityIndicator color={theme.text.secondary} />
+            </View>
+          ) : pageFailed ? (
+            <View style={{ alignItems: 'center', paddingVertical: space[3] }}>
+              <Button variant="ghost" size="sm" label={t('common.retry')} onPress={retryPage} />
+            </View>
+          ) : undefined
+        }
+      />
     </ScreenShell>
   );
 }
 
 // =============================================================================
-// ThreadRow — one row of the inbox's grouped list.
+// ThreadRow — one row of the inbox's grouped card (inside a ListGroupCell).
 // -----------------------------------------------------------------------------
 // Avatar leading (with the verified check beside the name, never a tag), name
 // on the first line, then "Role · Project" and the last message, two lines at
 // most. One status per row: a booked conversation says "Booked" and a closed
 // one "Closed" at the start of its context line; pending says nothing.
 // Trailing: the stamp, then the pin mark and the unread count. Unread: a
-// semibold name and the tally count. The group card draws the veil and the
-// separators; the row draws only its pressed fill.
+// semibold name and the tally count. The cell draws the veil and the
+// separator; the row draws only its pressed fill. Memoized: the callbacks it
+// gets are stable and take the thread.
 // =============================================================================
 
-function ThreadRow({
+const ThreadRow = memo(function ThreadRow({
   thread,
   lang,
-  onPress,
-  onLongPress,
+  onOpen,
+  onMenu,
   onTogglePin,
 }: {
   thread: ThreadView;
   lang: 'en' | 'ar';
-  onPress: () => void;
-  onLongPress: () => void;
-  onTogglePin: () => void;
+  onOpen: (id: string) => void;
+  onMenu: (thread: ThreadView) => void;
+  onTogglePin: (thread: ThreadView) => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
@@ -531,8 +616,8 @@ function ThreadRow({
 
   return (
     <Pressable
-      onPress={onPress}
-      onLongPress={onLongPress}
+      onPress={() => onOpen(thread.id)}
+      onLongPress={() => onMenu(thread)}
       accessibilityRole="button"
       accessibilityLabel={[
         t('messaging.openThreadA11y', { name: isolate(thread.counterparty.displayName) }),
@@ -546,14 +631,14 @@ function ThreadRow({
         .join(', ')}
       accessibilityActions={[{ name: TOGGLE_PIN_ACTION, label: pinLabel }]}
       onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === TOGGLE_PIN_ACTION) onTogglePin();
+        if (e.nativeEvent.actionName === TOGGLE_PIN_ACTION) onTogglePin(thread);
       }}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'flex-start',
         gap: space[3],
         minHeight: size.row,
-        paddingHorizontal: space[3] + 2,
+        paddingHorizontal: ROW_PADDING,
         paddingVertical: space[3],
         backgroundColor: pressed ? theme.pressedFill : undefined,
       })}
@@ -563,7 +648,7 @@ function ThreadRow({
         name={thread.counterparty.displayName}
         size={AVATAR_SIZE}
       />
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: space[1] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
           <Text
             variant="rowTitle"
@@ -587,7 +672,7 @@ function ThreadRow({
           </Text>
         ) : null}
       </View>
-      <View style={{ alignItems: 'flex-end', gap: space[2], paddingTop: 2 }}>
+      <View style={{ alignItems: 'flex-end', gap: space[2], paddingTop: space[1] }}>
         {stampText ? (
           <Text variant="footnote" tone={isUnread ? 'primary' : 'tertiary'} tabular numberOfLines={1}>
             {stampText}
@@ -595,8 +680,9 @@ function ThreadRow({
         ) : null}
         {pinned || isUnread ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+            {/* Decorative: the row's label already says "Pinned". */}
             {pinned ? (
-              <View accessible accessibilityRole="image" accessibilityLabel={t('messaging.pin.mark')}>
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <PushPinGlyph size={PIN_MARK_SIZE} color={theme.accentText} filled />
               </View>
             ) : null}
@@ -605,7 +691,7 @@ function ThreadRow({
                 style={{
                   minWidth: COUNT_BADGE_SIZE,
                   height: COUNT_BADGE_SIZE,
-                  paddingHorizontal: 6,
+                  paddingHorizontal: space[1],
                   borderRadius: radius.pill,
                   backgroundColor: theme.tally,
                   alignItems: 'center',
@@ -622,4 +708,4 @@ function ThreadRow({
       </View>
     </Pressable>
   );
-}
+});

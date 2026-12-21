@@ -2460,8 +2460,6 @@
       "pin": "Pin conversation",
       "unpin": "Unpin",
       "mark": "Pinned",
-      "done": "Conversation pinned",
-      "undone": "Conversation unpinned",
       "errors": {
         "pin": "Couldn't pin the conversation.",
         "unpin": "Couldn't unpin the conversation."
@@ -2541,7 +2539,7 @@
     "reply": {
       "action": "Reply",
       "toThem": "Replying to {{name}}",
-      "toYou": "Replying to yourself",
+      "toYou": "Replying to your message",
       "cancel": "Cancel reply",
       "quoteA11y": "In reply to: {{excerpt}}",
       "errors": {

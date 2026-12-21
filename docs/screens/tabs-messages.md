@@ -14,12 +14,12 @@ One inbox for every conversation the person can see: find one by name, project o
 - `SearchField`: "Search people, projects or messages" (max 100 characters, a clear button). Debounced 300 ms, sent as the server's `q`.
 - `Segment`: All / Unread / Pinned.
 - `NotificationsOffTip` (C2) while notifications are off.
-- The threads as one `ListGroup` (a veiled card; no glass per row) in a scroll view that pages on scroll. `ThreadRow`:
+- The threads in a virtualized `FlatList` (`onEndReached`, `initialNumToRender` 8, `windowSize` 7), drawn as one grouped card a row at a time: each row sits in a `ListGroupCell` (the card's veil, `ownGlass={false}`; the first cell rounds the top, the last the bottom, the inner edges have no rim and a hairline starting at the text separates rows). `ThreadRow` is memoized and gets stable callbacks:
   - `Avatar` (52), the other side's name (semibold when unread) and the verified mark.
   - Context line: the one status word ("Booked", "Closed"; pending says nothing), role · project.
   - Last message, two lines.
-  - Trailing: the stamp, then the pin mark (gold push pin, spoken "Pinned") and the tally count when unread.
-- Footer spinner while a page loads.
+  - Trailing: the stamp, then the pin mark (gold push pin; decorative, the row's label says "Pinned") and the tally count when unread.
+- Footer: a spinner while a page loads; "Try again" after a page failed.
 
 ## States
 - Loading (first load): spinner under the header.
@@ -35,14 +35,18 @@ One inbox for every conversation the person can see: find one by name, project o
 - List: `GET /threads/me` via `listThreads(inboxQuery(tab, search, page))`:
   - All → no filter; Unread → `unread=true`; Pinned → `pinned=true`.
   - A search adds `q` (trimmed, at most 100).
-  - Pinned and a search also send `state=all`, so a pinned or searched-for closed thread is found. All and Unread list open threads, like the unread count.
+  - All and Pinned (with or without a search) send `state=all`, so closed conversations stay reachable and read "Closed". Unread lists open threads only, with or without a search, like the unread count.
 - Tap a row → `/threads/[id]`.
-- Long press a row → a menu with "Pin conversation" / "Unpin". The screen reader gets the same as a row action. The row moves at once (`upsertThread` + `withPin`); the server's `ThreadView` replaces it; a failure puts it back and shows a toast. Pinned also from the chat's options sheet.
-- Mark all as read → `POST /threads/mark-all-read`. Every count goes to 0 (the Unread tab empties), the app-icon badge is re-synced (`syncAppBadge`), and a toast says "All caught up", or "Nothing unread. You're up to date." when `count` is 0.
+- Long press a row → a menu with "Pin conversation" / "Unpin". The screen reader gets the same as a row action. The row moves at once; only its pin fields change (`applyPinFields`): from the server's answer, or back as they were on failure, with an error toast (no toast on success). So neither undoes a later change to the row. Pinned also from the chat's options sheet.
+- Mark all as read → `POST /threads/mark-all-read`. Every count goes to 0 (the Unread tab empties and stops paging), the app-icon badge is re-synced (`syncAppBadge`), a toast says "All caught up", or "Nothing unread. You're up to date." when `count` is 0, and the list is read again quietly.
 
 ## Notes
-- Order is the server's: pinned first (newest pin first), then the newest message. The client keeps it after a local pin (`compareInbox`).
-- Only the newest request paints (request sequence, as in discover). Pages: in-flight ref lock, dedupe by id, a page is dropped if a newer list replaced the one it belongs to.
-- The cursor is opaque. A page refused as a stale cursor (400 `VALIDATION_FAILED` "Invalid pagination cursor") restarts the list from page 1, quietly, once per list (`shouldRestartInbox`, reusing `isStaleSearchCursor`).
+- Order is the server's: pinned first (newest pin first), then the newest message. The client keeps it after a local pin (`compareInbox`). An unpinned row that sorts past the last loaded row while more pages remain leaves the list; a later page brings it in its place.
+- Only the newest request paints (request sequence, as in discover). A pin or mark all as read bumps the sequence too, so a list or page answer already in flight can't bring back what it changed; the list is then read again.
+- Pages: in-flight ref lock, dedupe by id, a page is dropped if a newer list replaced the one it belongs to, and a page is never asked for with the old list's cursor after the tab or search changed. `onEndReached` also fires when the first page doesn't fill the screen.
+- The cursor is opaque (`inboxPageFailure`):
+  - A page refused as a stale cursor (400 `VALIDATION_FAILED` "Invalid pagination cursor") restarts the list from page 1, quietly, once per list (reusing `isStaleSearchCursor`).
+  - A second refusal stops paging.
+  - Any other failure keeps the cursor but isn't asked again until "Try again" or a refresh.
 - `totalUnreadCount` covers all open threads whatever the filter; every response, pages included, refreshes it.
 - No "You:" prefix on the preview: `ThreadView` carries no sender for the last message.

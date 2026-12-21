@@ -1,15 +1,16 @@
 import type { ThreadView } from '../shared/dto/messaging';
 import {
+  applyPinFields,
   compareInbox,
   inboxEmptyCopy,
   inboxQuery,
   InboxTabs,
   markAllRead,
+  inboxPageFailure,
   markAllReadToastKey,
-  shouldRestartInbox,
+  pinFields,
   threadSearchParam,
   upsertThread,
-  withPin,
 } from './inbox';
 
 function thread(id: string, over: Partial<ThreadView> = {}): ThreadView {
@@ -61,23 +62,29 @@ describe('inboxQuery', () => {
   const page = { limit: 20 };
 
   it('maps All, Unread and Pinned to no filter, unread=true and pinned=true', () => {
-    expect(inboxQuery(InboxTabs.All, '', page)).toEqual({ limit: 20 });
+    expect(inboxQuery(InboxTabs.All, '', page)).toEqual({ limit: 20, state: 'all' });
     expect(inboxQuery(InboxTabs.Unread, '', page)).toEqual({ limit: 20, unread: true });
     expect(inboxQuery(InboxTabs.Pinned, '', page)).toEqual({ limit: 20, pinned: true, state: 'all' });
   });
 
-  it('sends a trimmed search, which also reaches closed threads', () => {
-    expect(inboxQuery(InboxTabs.Unread, '  giza ', page)).toEqual({
+  it('reaches closed threads everywhere but Unread, which stays open-only', () => {
+    expect(inboxQuery(InboxTabs.All, '  giza ', page)).toEqual({ limit: 20, q: 'giza', state: 'all' });
+    expect(inboxQuery(InboxTabs.Pinned, 'giza', page)).toEqual({
       limit: 20,
-      unread: true,
+      pinned: true,
       q: 'giza',
       state: 'all',
     });
-    expect(inboxQuery(InboxTabs.All, '   ', page)).toEqual({ limit: 20 });
+    expect(inboxQuery(InboxTabs.Unread, '  giza ', page)).toEqual({ limit: 20, unread: true, q: 'giza' });
+    expect(inboxQuery(InboxTabs.All, '   ', page)).toEqual({ limit: 20, state: 'all' });
   });
 
   it('passes the page cursor through', () => {
-    expect(inboxQuery(InboxTabs.All, '', { limit: 20, cursor: 'c1' })).toEqual({ limit: 20, cursor: 'c1' });
+    expect(inboxQuery(InboxTabs.Unread, '', { limit: 20, cursor: 'c1' })).toEqual({
+      limit: 20,
+      unread: true,
+      cursor: 'c1',
+    });
   });
 });
 
@@ -102,29 +109,50 @@ describe('optimistic pin', () => {
   ];
 
   it('moves a pinned thread to the top and keeps an earlier pin time', () => {
-    const next = upsertThread(list, withPin(list[1], true, now), InboxTabs.All);
+    const next = applyPinFields(list, list[1], pinFields(list[1], true, now), InboxTabs.All, false);
     expect(ids(next)).toEqual(['b', 'a']);
     expect(next[0]).toMatchObject({ pinned: true, pinnedAt: now });
-    const again = withPin(next[0], true, '2026-12-22T00:00:00.000Z');
-    expect(again.pinnedAt).toBe(now);
+    expect(pinFields(next[0], true, '2026-12-22T00:00:00.000Z').pinnedAt).toBe(now);
+    expect(pinFields(next[0], false, now)).toEqual({ pinned: false, pinnedAt: null });
   });
 
   it('drops an unpinned thread from the Pinned tab and rolls it back on error', () => {
     const pinned = [thread('p', { pinned: true, pinnedAt: now })];
-    const unpinned = upsertThread(pinned, withPin(pinned[0], false, now), InboxTabs.Pinned);
+    const unpinned = applyPinFields(pinned, pinned[0], pinFields(pinned[0], false, now), InboxTabs.Pinned, false);
     expect(unpinned).toEqual([]);
-    const rolledBack = upsertThread(unpinned, pinned[0], InboxTabs.Pinned);
+    const rolledBack = applyPinFields(unpinned, pinned[0], pinned[0], InboxTabs.Pinned, false);
     expect(rolledBack).toEqual(pinned);
   });
 
-  it('takes the server answer in place of the optimistic thread', () => {
-    const optimistic = upsertThread(list, withPin(list[1], true, now), InboxTabs.All);
-    const server = { ...optimistic[0], pinnedAt: '2026-12-21T12:00:01.000Z' };
-    expect(upsertThread(optimistic, server, InboxTabs.All)[0].pinnedAt).toBe('2026-12-21T12:00:01.000Z');
+  it('rolls back only the pin, keeping a later change to the row', () => {
+    const before = list[1];
+    const optimistic = applyPinFields(list, before, pinFields(before, true, now), InboxTabs.All, false);
+    // A mark all as read lands while the pin is in flight.
+    const read = optimistic.map((item) => ({ ...item, unreadCount: 0 }));
+    const marked = read.map((item) => (item.id === 'b' ? { ...item, lastMessageBody: 'newer' } : item));
+    const rolledBack = applyPinFields(marked, before, before, InboxTabs.All, false);
+    expect(ids(rolledBack)).toEqual(['a', 'b']);
+    expect(rolledBack[1]).toMatchObject({ pinned: false, pinnedAt: null, lastMessageBody: 'newer' });
   });
 
   it('does not add a thread the Unread tab would not list', () => {
-    expect(upsertThread([], thread('x'), InboxTabs.Unread)).toEqual([]);
+    expect(upsertThread([], thread('x'), InboxTabs.Unread, false)).toEqual([]);
+  });
+
+  it('leaves an unpinned thread older than the loaded window to a later page', () => {
+    const old = thread('old', { pinned: true, pinnedAt: now, lastMessageAt: '2026-11-01T00:00:00.000Z' });
+    const loaded = [old, ...list];
+    const unpinned = pinFields(old, false, now);
+    expect(ids(applyPinFields(loaded, old, unpinned, InboxTabs.All, true))).toEqual(['a', 'b']);
+    // With every page loaded it takes its place at the end.
+    expect(ids(applyPinFields(loaded, old, unpinned, InboxTabs.All, false))).toEqual(['a', 'b', 'old']);
+    // Inside the window it is sorted into place.
+    const recent = thread('r', { pinned: true, pinnedAt: now, lastMessageAt: '2026-12-21T09:30:00.000Z' });
+    expect(ids(applyPinFields([recent, ...list], recent, pinFields(recent, false, now), InboxTabs.All, true))).toEqual([
+      'a',
+      'r',
+      'b',
+    ]);
   });
 });
 
@@ -157,17 +185,17 @@ describe('inboxEmptyCopy', () => {
   });
 });
 
-describe('shouldRestartInbox', () => {
+describe('inboxPageFailure', () => {
   const stale = { status: 400, code: 'VALIDATION_FAILED' };
 
-  it('restarts once after a refused page cursor', () => {
-    expect(shouldRestartInbox(stale, 'c1', false)).toBe(true);
-    expect(shouldRestartInbox(stale, 'c1', true)).toBe(false);
+  it('restarts once after a refused page cursor, then stops paging', () => {
+    expect(inboxPageFailure(stale, 'c1', false)).toBe('restart');
+    expect(inboxPageFailure(stale, 'c1', true)).toBe('stop');
   });
 
-  it('ignores first pages and other failures', () => {
-    expect(shouldRestartInbox(stale, null, false)).toBe(false);
-    expect(shouldRestartInbox({ status: 500, code: 'INTERNAL' }, 'c1', false)).toBe(false);
-    expect(shouldRestartInbox(new Error('offline'), 'c1', false)).toBe(false);
+  it('waits for a retry after any other failure', () => {
+    expect(inboxPageFailure({ status: 500, code: 'INTERNAL' }, 'c1', false)).toBe('retry');
+    expect(inboxPageFailure(new Error('offline'), 'c1', true)).toBe('retry');
+    expect(inboxPageFailure(stale, null, false)).toBe('retry');
   });
 });
