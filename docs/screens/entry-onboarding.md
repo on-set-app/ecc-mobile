@@ -1,28 +1,25 @@
-# App Onboarding (intro slides)
+# Welcome (three slides)
 
-**Route:** `/onboarding` · **File:** `app/onboarding.tsx`
-**Who sees it:** Signed-out users who have never completed onboarding (`session.onboarded === false`)
-
-## Purpose
-Three-slide marketing intro to the platform (talent, producers, Arabic-first) before pushing the user into role selection and auth.
-
-## Entry points
-- Redirect from `app/index.tsx` when session is `signed-out` and `onboarded` is false.
+**Route:** `/welcome` · **File:** `app/welcome.tsx`
+**Who sees it:** every signed-out session (the root gate sends it here; a sign-out lands here too)
+**Replaces:** `/intro` (merged into Welcome, B1 2026-12-21) and the old Welcome page (logo, Join as talent / producer, Sign in).
 
 ## UI structure
-- Top row: language toggle ("العربية" / EN) left, "Skip" right.
-- Horizontal paged FlatList of 3 slides, each: a Between takes `PageIllustration` (production-papers / comp-card / self-tape, 168pt) + eyebrow ("For talent" / "For producers" / "Arabic-first") + display title + body. Titles/bodies animate on scroll (reanimated).
-- Bottom: animated progress dots, primary CTA "Get started" (full-width, lg), text link "Have an account? Sign in".
-
-## States
-- No loading/error states — fully local. Slide index tracked via viewability; dots stretch to the active slide.
+- Three full-screen photos (`assets/images/intro/`), each with a live headline and one line, drifting slowly through `MotionBackdrop` (still under Reduce Motion):
+  1. "Some have a project" — Get discovered for your talent, wherever you are in Egypt.
+  2. "Some are what's missing" — Explore film, advertising, modeling and creative projects across Egypt.
+  3. "Time to meet, ON-SET" — Connect directly with emerging talent and build your next project.
+- Top: the language button (start), Skip (end; hidden on the last slide, where Get started says the same).
+- Bottom: the page dots (tap = next slide; VoiceOver reads "Slide 2 of 3"), Continue (Get started on the last slide), Sign in.
 
 ## Actions & navigation out
-- "Get started" → advances to next slide; on the last slide → `markOnboarded()` then `router.replace('/role-splash')`.
-- "Skip" and "Have an account? Sign in" → same: `markOnboarded()` + replace `/role-splash`.
-- Language toggle → `i18n.changeLanguage` + `applyRtlAndMaybeReload` (may reload the JS bundle when direction flips).
-- No API calls.
+- Continue → next slide. Get started and Skip → Create account (`/auth/signup`). Sign in → `/auth/signin`.
+- Skip, Get started and Sign in mark the slides seen on this device (`src/lib/intro.ts`).
+
+## States
+- The first signed-out launch opens on slide 1; after the slides were seen, or after a sign-out in this launch, Welcome opens on the last slide (`welcomeOpeningSlide`, `src/lib/intro-gate.ts`).
+- A signed-in session that deep-links here goes to the root gate (`useSignedOutScreenGuard`).
 
 ## Notes
-- RTL: FlatList is `inverted` when language isn't `en`; dots row flips direction when Arabic is active but `I18nManager.isRTL` hasn't flipped yet.
-- Flipping locale can reload the whole JS bundle so the new layout direction takes effect (see `src/i18n/index.ts`).
+- The pager is left to right in both languages; in Arabic slide 1 is the rightmost page (`src/lib/intro-slides.ts`). No `I18nManager`.
+- Text over the photos sits on the shared scrim (`src/design/intro-scrim.ts`), checked for contrast in light and dark.
