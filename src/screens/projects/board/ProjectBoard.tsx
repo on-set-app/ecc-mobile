@@ -98,15 +98,15 @@ import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows'
 // Content: the facts line "Project · dates · place", then one segmented
 // control, scrolling sideways when the five do not fit:
 //
-//   New N · Shortlist N · Offers N · Booked N · Not this time N
+//   New N · Shortlist N · Offers N · Booked N · Rejected N
 //                                                  (src/lib/project-board.ts)
 //
 // New and Shortlist list applications (to_review / shortlist folders, the
 // people with an offer out left out of Shortlist); Offers and Booked list the
 // project's bookings for the role (ISSUED; ACCEPTED and COMPLETED). Booked is
 // the one place a project's bookings appear: it replaces the old Bookings
-// tab, one project at a time. Not this time (REJECTED and WITHDRAWN) is the
-// fifth segment. A hint line under each list says what to do; on the
+// tab, one project at a time. Rejected (the Not this time folder: REJECTED
+// and WITHDRAWN) is the fifth segment. A hint line under each list says what to do; on the
 // Shortlist, Casting actions compares the people on it.
 //
 // New rows swipe: toward the end edge to shortlist, toward the start for Not
@@ -150,7 +150,7 @@ const BOOKINGS_CAP = BOOKINGS_PAGE_SIZE * BOOKINGS_MAX_PAGES;
 /** Scroll clearance for the Select-mode toolbar (48 action + 2×8 + hairline). */
 const TOOLBAR_CLEARANCE = 72;
 const MORE_ICON_SIZE = 22;
-/** The board's segments: the four stages, then Not this time. */
+/** The board's segments: the four stages, then Rejected (Not this time). */
 type BoardTab = BoardSegment | typeof NOT_THIS_TIME_VIEW;
 
 const SEGMENT_LABEL_KEYS: Record<BoardSegment, string> = {
@@ -951,8 +951,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     {
       value: NOT_THIS_TIME_VIEW,
       label: funnel
-        ? t('applications.producer.notThisTimeCount', { count: funnel.rejected })
-        : t('applications.folderNo'),
+        ? `${t('projects.board.segments.rejected')} ${funnel.rejected}`
+        : t('projects.board.segments.rejected'),
     },
   ];
 
@@ -1018,7 +1018,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           }}
         />
 
-        {/* One control row: the four stages and Not this time. It scrolls
+        {/* One control row: the four stages and Rejected. It scrolls
             sideways rather than cut a label at large text sizes. */}
         <ScrollView
           horizontal

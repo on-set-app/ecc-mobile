@@ -24,7 +24,7 @@ import {
 //                bookings appear (the producer Bookings tab is retired)
 //
 // "Not this time" (REJECTED + WITHDRAWN) is the fifth view, the last segment
-// on the board (UI/UX step 4b); the project's cancelled and declined
+// on the board, labelled Rejected (UI/UX step 4b); the project's cancelled and declined
 // bookings stay one tap away in "…" (read-only, a sixth). Everything here is pure so the
 // mapping, the counts and the swipe rules are unit-tested.
 // =============================================================================
