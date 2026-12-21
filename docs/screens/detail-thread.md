@@ -45,4 +45,4 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
 ## Notes
 - "Is this my bubble?" is `message.fromId === session user id`, never a name comparison.
 - A polled SYSTEM line starting `booking.` refetches the thread so a fresh offer becomes the card without reopening.
-- Only arriving bubbles animate (fade and rise; still with Reduce Motion). A long press gives a selection haptic.
+- Only arriving bubbles animate (fade and rise), and only with motion allowed (`useMotionAllowed`: Reduce Motion off and the Motion effects switch on). A long press gives a selection haptic.

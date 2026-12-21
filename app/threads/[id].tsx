@@ -15,7 +15,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -44,6 +43,7 @@ import {
 import { ReplyGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { applicationStatusTone } from '@/src/design/status-tones';
+import { useMotionAllowed } from '@/hooks/use-motion-effects';
 import { useTheme } from '@/src/design/theme';
 import {
   fontFamilyFor,
@@ -1186,7 +1186,8 @@ function ThreadContextBar({
 // SYSTEM events (applied, shortlisted, booked) read as centred footnote text,
 // not pills; the day separator above carries their date.
 //
-// New bubbles fade and rise in (Reduce Motion: they simply appear).
+// New bubbles fade and rise in (Reduce Motion or Motion effects off: they
+// simply appear).
 // Initial-render bubbles skip the animation (tracked by `animateOnMount`).
 //
 // UX B2: a reply draws its quote above its text (the excerpt on the chip
@@ -1222,18 +1223,20 @@ function MessageBubble({
   onReply?: () => void;
 }) {
   const { t } = useTranslation();
-  const reduceMotion = useReducedMotion();
+  // Reduce Motion and the in-app Motion effects switch both still it.
+  const motionAllowed = useMotionAllowed();
   // Only bubbles added after first paint animate; the history never
   // "rains in" when the screen mounts.
-  const progress = useSharedValue(animateOnMount && !reduceMotion ? 0 : 1);
+  const arrives = animateOnMount && motionAllowed;
+  const progress = useSharedValue(arrives ? 0 : 1);
   useEffect(() => {
-    if (animateOnMount && !reduceMotion) {
+    if (arrives) {
       progress.value = withTiming(1, {
         duration: BUBBLE_ARRIVAL_DURATION,
         easing: Easing.bezier(...motion.easing.emphasized),
       });
     }
-  }, [animateOnMount, progress, reduceMotion]);
+  }, [arrives, progress]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
