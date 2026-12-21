@@ -510,7 +510,6 @@
   },
   "profile": {
     "header": {
-      "title": "الملف",
       "recommended": "{{n}}% موصى به",
       "projects_zero": "مفيش مشاريع",
       "projects_one": "{{count}} مشروع",
@@ -644,19 +643,34 @@
       "location": "الإقامة",
       "travel": "السفر",
       "travelYes": "متاح للسفر",
-      "dialects": "اللهجات"
+      "dialects": "اللهجات",
+      "heightCm": "الطول / سم",
+      "ratingValue": "{{avg}} ★",
+      "reviews_zero": "مفيش تقييمات",
+      "reviews_one": "تقييم واحد",
+      "reviews_two": "تقييمين",
+      "reviews_few": "{{count}} تقييمات",
+      "reviews_many": "{{count}} تقييم",
+      "reviews_other": "{{count}} تقييم",
+      "heightA11y": "الطول {{n}} سم",
+      "ageA11y": "السن {{n}}",
+      "ratingA11y": "التقييم {{avg}} من 5، {{reviews}}"
     },
     "sections": {
       "about": "نبذة",
       "craft": "المهارات الفنية",
-      "details": "التفاصيل",
       "skills": "المهارات",
-      "languages": "اللغات",
-      "photos": "الصور",
-      "links": "الروابط"
+      "videos": "فيديوهات",
+      "links": "الروابط",
+      "manage": "إدارة البروفايل",
+      "reviews": "التقييمات والأعمال",
+      "lookChanges": "تغييرات في الشكل أوافق عليها",
+      "modelKinds": "بتعمل موديلنج لإيه",
+      "modelKindsViewer": "بيعمل موديلنج لإيه",
+      "digitals": "ديجيتالز",
+      "measurements": "المقاسات"
     },
     "gallery": {
-      "showAll": "عرض الكل ({{count}})",
       "photoTileA11y": "عرض الصورة",
       "videoTileA11y": "تشغيل الفيديو",
       "closeViewerA11y": "اقفل عرض الصور والفيديو",
@@ -740,7 +754,8 @@
       "empty": "لسه مفيش أعمال. أول حجز عن طريق ON-SET هيظهر هنا.",
       "showAll": "عرض الكل ({{count}})",
       "showAllA11y": "عرض كل الأعمال",
-      "viewProducer": "عرض {{company}}"
+      "viewProducer": "عرض {{company}}",
+      "onSetTag": "ON-SET"
     },
     "productions": {
       "title": "الإنتاجات",
@@ -766,19 +781,17 @@
       "label": "الشوريل",
       "set": "خليه الشوريل",
       "badge": "شوريل",
-      "setFailed": "معرفناش نخليه الشوريل."
+      "setFailed": "معرفناش نخليه الشوريل.",
+      "uploaded": "اترفع {{month}}",
+      "playHint": "بيشغّل الشوريل على الشاشة كلها."
     },
     "spec": {
       "height": "الطول",
-      "weight": "الوزن",
-      "skinTone": "لون البشرة",
-      "eyeColor": "لون العين",
-      "hairColor": "لون الشعر",
-      "hairType": "نوع الشعر",
-      "clothing": "الملابس",
-      "shoeSize": "مقاس الحذاء",
+      "clothing": "اللبس",
+      "shoeSize": "مقاس الجزمة",
       "cm": "{{n}} سم",
-      "kg": "{{n}} كجم"
+      "kg": "{{n}} كجم",
+      "shoeEu": "{{n}} EU"
     },
     "external": {
       "title": "أعمال خارجية",
@@ -880,7 +893,82 @@
       },
       "generic": "كمّل ملفك — الملفات المكتملة بتظهر الأول"
     },
-    "redactedOnSave": "اتحفظ. خبّينا أرقام التليفون أو الإيميلات أو الحسابات اللي كتبتها، المنتجين بيشوفوا بيانات التواصل بس بعد ما الحجز يتقبل."
+    "redactedOnSave": "اتحفظ. خبّينا أرقام التليفون أو الإيميلات أو الحسابات اللي كتبتها، المنتجين بيشوفوا بيانات التواصل بس بعد ما الحجز يتقبل.",
+    "myProfile": "البروفايل بتاعي",
+    "nameAge": "{{name}}، {{age}}",
+    "photosFrom": "الصور من {{month}}",
+    "editProfile": "تعديل البروفايل",
+    "previewProfile": "شوف البروفايل زي المنتج",
+    "previewHint": "بيوريك البروفايل بتاعك بالشكل اللي المنتجين بيشوفوه بيه.",
+    "previewBanner": "ده شكل البروفايل بتاعك عند المنتجين.",
+    "completeTitle": "كمّل البروفايل",
+    "editSectionA11y": "تعديل {{section}}",
+    "hero": {
+      "counterA11y": "صورة {{current}} من {{total}}",
+      "previous": "الصورة اللي قبلها",
+      "next": "الصورة اللي بعدها",
+      "editPhotos": "تعديل الصور",
+      "addPhotos": "ضيف صور",
+      "openHint": "بيفتح الصورة على الشاشة كلها."
+    },
+    "tabs": {
+      "overview": "نظرة عامة",
+      "acting": "تمثيل",
+      "commercial": "إعلانات",
+      "modeling": "موديلنج"
+    },
+    "manage": {
+      "languages": "اللغات واللهجات",
+      "look": "الشكل والمقاسات",
+      "availability": "الإتاحة والسفر",
+      "availabilityEmpty": "قول تقدر تسافر لحد فين",
+      "workTypes": "أنواع الشغل"
+    },
+    "look": {
+      "weight": "الوزن",
+      "clothingShoe": "اللبس · الجزمة",
+      "hair": "الشعر",
+      "eyesSkin": "العينين · البشرة",
+      "shoeShort": "جزمة {{n}}"
+    },
+    "availability": {
+      "passport": "باسبور",
+      "yes": "أيوه",
+      "no": "لأ"
+    },
+    "reviews": {
+      "rating_zero": "{{avg}} ★",
+      "rating_one": "{{avg}} ★ من منتج واحد",
+      "rating_two": "{{avg}} ★ من منتجين",
+      "rating_few": "{{avg}} ★ من {{count}} منتجين",
+      "rating_many": "{{avg}} ★ من {{count}} منتج",
+      "rating_other": "{{avg}} ★ من {{count}} منتج",
+      "onSetCredits_zero": "مفيش شغل على ON-SET",
+      "onSetCredits_one": "شغلانة واحدة على ON-SET",
+      "onSetCredits_two": "شغلانتين على ON-SET",
+      "onSetCredits_few": "{{count}} شغلانات على ON-SET",
+      "onSetCredits_many": "{{count}} شغلانة على ON-SET",
+      "onSetCredits_other": "{{count}} شغلانة على ON-SET"
+    },
+    "empty": {
+      "about": "عرّف المنتجين بنفسك في كام سطر.",
+      "skills": "ضيف اللي بتعرف تعمله: رياضة، رقص، لهجة.",
+      "showreel": "ضيف شوريل قصير فيه أحسن مشاهدك.",
+      "credits": "شغلك على ON-SET بيظهر هنا لما الحجز يخلص. وتقدر تضيف شغل من برّه التطبيق كمان.",
+      "lookChanges": "قول إيه التغييرات في شكلك اللي توافق عليها عشان دور."
+    },
+    "add": {
+      "lookChanges": "ضيف تغييرات الشكل"
+    },
+    "modeling": {
+      "digitalsHint": "حيطة سادة، من غير ميكب ولا فلتر.",
+      "digitalsTaken": "متصورة {{month}}.",
+      "digitalA11y": "صورة ديجيتالز، بتفتح على الشاشة كلها"
+    },
+    "measure": {
+      "add": "ضيف",
+      "addA11y": "ضيف {{field}}"
+    }
   },
   "notifPrimer": {
     "titleTalent": "اعرف أول ما يردوا",
@@ -2495,9 +2583,9 @@
   },
   "invitations": {
     "sectionTitle": "دعوات",
-    "inviteCta": "ادعُ للتقديم",
+    "inviteCta": "ادعوه لمشروع",
     "inviteCtaA11y": "ادعُ الموهبة دي تقدّم على دور من أدوارك",
-    "sheetTitle": "دعوة للتقديم",
+    "sheetTitle": "ادعوه لمشروع",
     "sheetSubtitle": "اختار الدور اللي عايز {{name}} يقدّم عليه.",
     "closeA11y": "قفل شاشة الدعوة",
     "noteLabel": "ملاحظة (اختياري)",
@@ -2556,7 +2644,6 @@
     "retry": "جرّب تاني"
   },
   "share": {
-    "openA11y": "شارك الملف الشخصي ده",
     "ownProfileCta": "شارك ملفي الشخصي",
     "ownProfileA11y": "شارك رابط ملفك الشخصي",
     "talentMessage": "شوف {{name}} على ON-SET: {{url}}",

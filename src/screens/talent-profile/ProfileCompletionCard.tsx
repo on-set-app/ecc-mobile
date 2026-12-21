@@ -1,25 +1,25 @@
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { Pressable, View } from 'react-native';
 
-import { ListGroup, ListRow } from '@/src/design/components';
+import { DisclosureChevron, ProgressBar, Text } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
+import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { freshnessState, oldestTypedSlotAgeMonths } from '@/src/lib/freshness';
 import { VERIFY_IDENTITY_ROUTE } from '@/src/lib/verification-routes';
 import { TRUST_LADDER_MAX } from '@/src/shared/constants/trust';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 // =============================================================================
-// ProfileProgressRow — the owner's ONE progress row (HIG audit #15).
-// -----------------------------------------------------------------------------
-// The profile used to carry three progress messages at once ("3 of 4 checks
-// done", "missing your appearance details / 96% complete", "photos up to
-// date"), and the percentage read as done while the sentence said it wasn't.
-// Now one row says the single next thing to do, as a verb ("Add your
-// appearance details"); the checks count stays under the name, where it
-// opens the Trust checks sheet (P-12). Priority:
+// ProfileCompletionCard — the owner's ONE "Complete your profile" card
+// (ProfileOverview board; HIG audit #15: one progress message, not three).
+// The completeness percentage with its bar, and the single next thing to do
+// as a verb ("Add your appearance details"), which opens where it is done.
+// Priority of the next step:
 //   1. a missing comp-card item (server missingItems, highest weight first)
 //   2. stale photos (freshness state 1–3, client-side from typed slots)
 //   3. the ID check, when it isn't done
-// Nothing left to do → no row.
+// Nothing left to do → no card.
 // =============================================================================
 
 export type ProgressNext =
@@ -40,7 +40,9 @@ export function nextProfileStep(profile: TalentPublicView): ProgressNext {
   return null;
 }
 
-export function ProfileProgressRow({
+const BAR_HEIGHT = 6;
+
+export function ProfileCompletionCard({
   profile,
   onCompleteProfile,
 }: {
@@ -48,11 +50,12 @@ export function ProfileProgressRow({
   readonly onCompleteProfile: () => void;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const router = useRouter();
   const next = nextProfileStep(profile);
   if (next === null) return null;
 
-  const title =
+  const step =
     next.kind === 'missing'
       ? next.key !== undefined
         ? t([`profile.next.${next.key}`, 'profile.next.generic'])
@@ -66,10 +69,51 @@ export function ProfileProgressRow({
       : next.kind === 'stale'
         ? () => router.push('/reminders' as never)
         : () => router.push(VERIFY_IDENTITY_ROUTE as never);
+  const title = t('profile.completeTitle');
+  const percent = `${profile.completeness}%`;
 
   return (
-    <ListGroup>
-      <ListRow title={title} onPress={onPress} />
-    </ListGroup>
+    <View
+      style={{
+        backgroundColor: theme.surface,
+        borderRadius: radius.lg,
+        paddingHorizontal: space[4],
+        paddingTop: space[4],
+        paddingBottom: space[1],
+        gap: space[2],
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[3] }}>
+        <Text variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
+          {title}
+        </Text>
+        <Text variant="headline" tone="accent" tabular>
+          {percent}
+        </Text>
+      </View>
+      <ProgressBar
+        value={profile.completeness}
+        max={100}
+        height={BAR_HEIGHT}
+        accessibilityLabel={title}
+      />
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={step}
+        style={({ pressed }) => ({
+          minHeight: MIN_TOUCH_TARGET,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Text variant="subhead" tone="secondary" style={{ flex: 1 }}>
+          {step}
+        </Text>
+        <DisclosureChevron />
+      </Pressable>
+    </View>
   );
 }

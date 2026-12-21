@@ -3,7 +3,7 @@ import { ListGroup, ListRow, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { formatDayYear } from '@/src/lib/date-format';
 import { cityLabel } from '@/src/lib/location-labels';
-import { Section } from '@/src/screens/talent-profile/ProfileSections';
+import { Section } from '@/src/screens/talent-profile/Section';
 import type { ProductionView } from '@/src/shared/dto/credits';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 

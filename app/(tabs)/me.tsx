@@ -41,6 +41,7 @@ import {
 } from '@/src/lib/share-profile';
 import { visibilityTitleKey } from '@/src/lib/profile-visibility';
 import { INVITE_FRIENDS_ROUTE } from '@/src/lib/referral-routes';
+import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import {
   parseVerificationChecks,
@@ -58,7 +59,13 @@ import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { useInviteFriendsRow } from '@/src/screens/referral/useInviteFriendsRow';
 import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVerificationRow';
+import {
+  PREVIEW_ON,
+  PREVIEW_PARAM,
+  TALENT_PROFILE_ROUTE,
+} from '@/src/screens/talent-profile/profile-routes';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
+import type { CreditView } from '@/src/shared/dto/credits';
 import type {
   ProducerLifetimeStats,
   ProducerOwnView,
@@ -70,12 +77,13 @@ import { useProducerAccountTypes } from '@/src/store/producer-account-types';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
-// Profile tab (talent, P-01) and Account tab (producer, R-25).
+// Profile tab (talent) and Account tab (producer, R-25).
 // -----------------------------------------------------------------------------
-// Tab roots: a large title ("Profile" / "Account") at the top of the scroll
-// with the bar items trailing on the same row — plain "Edit" text and the
-// settings glyph. No sticky primary button, no floating gear over a photo.
-// Sign out lives in Settings, one tap away.
+// The talent's tab is the shared TalentProfileView in owner mode ("My
+// profile" with the round Settings button, talent profile phase M2). The
+// producer's Account tab, and both tabs while loading or failed, keep a large
+// title with the bar items trailing on the same row: plain "Edit" text and
+// the settings glyph. Sign out lives in Settings, one tap away.
 // =============================================================================
 
 type TalentLoad =
@@ -140,25 +148,44 @@ function TitleRow({ title, onEdit }: { title: string; onEdit: () => void }) {
 }
 
 // =============================================================================
-// Talent — P-01 My profile (comp card)
+// Talent — My profile (talent profile phase, M2)
 // =============================================================================
+type OwnCredits = { items: CreditView[]; total: number };
+
 function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
   const tabBar = useTabBarInset();
   const router = useRouter();
   const [load, setLoad] = useState<TalentLoad>({ status: 'loading' });
+  const [credits, setCredits] = useState<OwnCredits | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
   const inviteRow = useInviteFriendsRow();
   // Stale-while-revalidate: once fresh data rendered, a failed refetch keeps
   // it on screen instead of flipping to an error state.
   const hasLoadedRef = useRef(false);
+  // Only the newest credits request may write (a slow older reply is dropped).
+  const creditsSeqRef = useRef(0);
 
   const load_ = useCallback(async () => {
     try {
       const profile = await getOwnTalentProfile();
       setLoad({ status: 'ready', profile });
       hasLoadedRef.current = true;
+      // The ON-SET credits come with the public read of the same profile.
+      // Every talent shows them: on the Acting tab, or on Overview when the
+      // talent has no Acting tab (and the Reviews & credits count). Quiet:
+      // until they arrive the credits section waits instead of saying
+      // "nothing yet"; a failure keeps what is shown (or settles on none).
+      const seq = ++creditsSeqRef.current;
+      void getTalentPublicProfile(profile.id)
+        .then((data) => {
+          if (seq === creditsSeqRef.current) setCredits({ items: data.credits, total: data.creditsTotal });
+        })
+        .catch(() => {
+          // Keep what is on screen; on a first load, settle on "none".
+          if (seq === creditsSeqRef.current) setCredits((prev) => prev ?? { items: [], total: 0 });
+        });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await signOutToWelcome(router);
@@ -185,11 +212,9 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
     setRefreshing(false);
   }, [load_]);
 
-  const onEdit = () => router.push('/profile-edit' as never);
-
   if (load.status !== 'ready') {
     return (
-      <TabStateShell title={t('profile.header.title')} onEdit={onEdit}>
+      <TabStateShell title={t('profile.myProfile')} onEdit={() => router.push('/profile-edit' as never)}>
         {load.status === 'loading' ? (
           <CenteredLoader color={theme.text.secondary} />
         ) : (
@@ -220,13 +245,17 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
     <TalentProfileView
       profile={profile}
       mode="owner"
+      credits={credits}
       // Room for the floating tab bar (iOS, Android); 0 on web.
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
-      titleRow={<TitleRow title={t('profile.header.title')} onEdit={onEdit} />}
-      // The server-driven completeness row routes to the complete-profile hub.
-      onCompleteProfile={() => router.push('/profile-complete' as never)}
-      onTrustPress={() => router.push('/trust-checks' as never)}
+      // The producer layout of this same profile, with no actions.
+      onPreview={() =>
+        router.push({
+          pathname: TALENT_PROFILE_ROUTE,
+          params: { id: profile.id, [PREVIEW_PARAM]: PREVIEW_ON },
+        } as never)
+      }
       ownerSlot={
         // P-10: who can see the profile, with the current choice trailing
         // (absent on a server that does not send it yet). Sprint 10: the

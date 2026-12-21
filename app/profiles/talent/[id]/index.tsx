@@ -1,15 +1,15 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { Stack as RouterStack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Line } from 'react-native-svg';
+import { ActivityIndicator, View } from 'react-native';
 
-import { Button, NativeHeader, Text } from '@/src/design/components';
+import {
+  FloatingActionBar,
+  NativeHeader,
+  useFloatingActionBarInset,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { CheckGlyph } from '@/src/design/icons/glyphs';
-import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
-import { MoreIcon } from '@/src/design/icons/MoreIcon';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getInviteRoles } from '@/src/lib/invitation-client';
@@ -20,46 +20,56 @@ import {
   profileLoadErrorKind,
   type ProfileLoadError,
 } from '@/src/lib/profile-load-error';
-import { withAuthRoute } from '@/src/lib/route-guard';
 import {
-  buildTalentProfileUrl,
-  IS_PUBLIC_PROFILE_WEB_LIVE,
-  shareTalentProfile,
-} from '@/src/lib/share-profile';
+  asProducerSees,
+  ProfileModes,
+  withoutProducerHiddenFields,
+  type OwnAgePrivacy,
+} from '@/src/lib/profile-view-model';
+import { withAuthRoute } from '@/src/lib/route-guard';
+import { safeBack } from '@/src/lib/safe-back';
+import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { InviteToApplySheet } from '@/src/screens/InviteToApplySheet';
 import { ReportSheet } from '@/src/screens/ReportSheet';
 import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
+import { PREVIEW_ON } from '@/src/screens/talent-profile/profile-routes';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
 import type { TalentPublicProfile } from '@/src/shared/dto/credits';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
-import { isolate } from '@/src/lib/bidi';
 
 // =============================================================================
 // Public talent profile screen (P-08) — the canonical "view a talent" surface.
-// Renders the shared comp-card TalentProfileView; this file owns only
-// load/error/refresh state plus the viewer affordances in the native bar
-// (share, "…" → report) and — for producers — Invite to apply, the one
-// committing action, in a bottom bar (DESIGN.md: two bars never stack).
+// Renders the shared TalentProfileView in the producer layout (talent profile
+// phase, M2: ProducerHero / ProducerOverview boards); this file owns the
+// load/error/refresh state, the round "more" (→ report) and — for producers —
+// "Invite to project", the one committing action, as the amber primary of
+// the floating action bar.
 // For a producer the producer's open roles (GET /invitations/roles) load
 // beside the profile and never block it: a failure leaves the button up
 // (the sheet retries), a 404 hides it, and only a successful load where
 // every role is already applied to or invited to shows a quiet "Applied".
+// Save (saved talent) and Share (shareUrl) join the bar when the backend
+// sends them; nothing stands in for them before.
+//
+// `?preview=1` is the owner's "Preview profile": the same layout over what a
+// producer would be sent (asProducerSees), with no actions at all.
 // =============================================================================
 
 type Load =
   | { status: 'loading' }
   | { status: 'error'; kind: ProfileLoadError; message: string; retryable: boolean }
-  | { status: 'ready'; data: TalentPublicProfile };
+  | { status: 'ready'; data: TalentPublicProfile; own?: OwnAgePrivacy };
 
 function TalentPublicProfileScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, preview } = useLocalSearchParams<{ id: string; preview?: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
   const session = useSession();
-  const insets = useSafeAreaInsets();
+  const barInset = useFloatingActionBarInset();
+  const isPreview = preview === PREVIEW_ON;
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -79,7 +89,7 @@ function TalentPublicProfileScreen() {
   // Invite is a producer-seat action. Producers have no talent profile of
   // their own, so the role check alone also guarantees "not own profile".
   const isProducerViewer =
-    session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
+    !isPreview && session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
 
   // The invite roles: on every profile refresh, when the sheet opens, and
   // after a send or a refusal. Never touches the profile's own state.
@@ -113,8 +123,17 @@ function TalentPublicProfileScreen() {
     if (!id) return;
     void reloadInviteRoles();
     try {
-      const data = await getTalentPublicProfile(id);
-      setLoad({ status: 'ready', data });
+      // The preview takes the age switches from the owner's own profile
+      // (/talents/me): the public read is not the place they are sent.
+      const [data, own] = await Promise.all([
+        getTalentPublicProfile(id),
+        isPreview ? getOwnTalentProfile() : Promise.resolve(undefined),
+      ]);
+      setLoad({
+        status: 'ready',
+        data,
+        own: own ? { hideAge: own.hideAge, ageAlwaysHidden: own.ageAlwaysHidden } : undefined,
+      });
       hasLoadedRef.current = true;
     } catch (err) {
       if (!hasLoadedRef.current) {
@@ -129,7 +148,7 @@ function TalentPublicProfileScreen() {
         });
       }
     }
-  }, [id, reloadInviteRoles, t]);
+  }, [id, isPreview, reloadInviteRoles, t]);
 
   const onRetry = () => {
     setLoad({ status: 'loading' });
@@ -148,32 +167,24 @@ function TalentPublicProfileScreen() {
     setRefreshing(false);
   };
 
-  const onShare = useCallback(() => {
-    if (load.status !== 'ready' || !id) return;
-    void shareTalentProfile(
-      t('share.talentMessage', {
-        defaultValue: 'Check out {{name}} on ON-SET: {{url}}',
-        name: isolate(load.data.displayName),
-        // Readable slug URL when the row is backfilled (on-set.app/p/{slug});
-        // id URL otherwise — same rule as the own-profile tab.
-        url: buildTalentProfileUrl(id, load.data.slug),
-      }),
-    );
-  }, [id, load, t]);
+  // Loading and error states keep the native back bar; the loaded profile
+  // draws its own round back button over the hero.
+  const header = <NativeHeader />;
 
-  const header = (
-    <NativeHeader
-      right={
-        load.status === 'ready'
-          ? () => (
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                {IS_PUBLIC_PROFILE_WEB_LIVE ? <ShareButton onPress={onShare} /> : null}
-                <ReportButton onPress={() => setReportOpen(true)} />
-              </View>
-            )
-          : undefined
-      }
-    />
+  // Never render what a producer must not see, even from an older server;
+  // the preview also applies the talent's own privacy choices. The preview
+  // is projected ON THE DEVICE: the owner's own fetch returns everything, so
+  // asProducerSees mirrors the server's producer projection (age, governorate
+  // city, owner-only fields). If the server ever adds a preview endpoint,
+  // load that instead and drop the projection here.
+  const shown = useMemo(
+    () =>
+      load.status !== 'ready'
+        ? null
+        : isPreview
+          ? asProducerSees(load.data, load.own)
+          : withoutProducerHiddenFields(load.data),
+    [load, isPreview],
   );
 
   if (load.status === 'loading') {
@@ -213,57 +224,47 @@ function TalentPublicProfileScreen() {
     );
   }
 
-  // Bottom bar height: the button plus the bar's own padding.
-  const barHeight = size.controlLg + space[3] * 2;
+  if (!shown) return null;
+
   const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
   const showInviteBar = inviteBar !== 'none';
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {header}
+      {/* The native bar of the loading state goes; the round back replaces it. */}
+      <RouterStack.Screen options={{ headerShown: false }} />
       <TalentProfileView
-        profile={load.data}
-        mode="viewer"
+        profile={shown}
+        mode={isPreview ? ProfileModes.Preview : ProfileModes.Producer}
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
-        bottomInset={showInviteBar ? barHeight + insets.bottom : 0}
-        onTrustPress={() =>
-          router.push({ pathname: '/trust-checks', params: { id: load.data.id } } as never)
-        }
+        onBack={() => safeBack(router, isPreview ? '/(tabs)/me' : '/(tabs)/explore')}
+        onMore={isPreview ? undefined : () => setReportOpen(true)}
+        bottomInset={showInviteBar ? barInset.contentPadding : 0}
+        scrollIndicatorInsets={showInviteBar ? barInset.scrollIndicatorInsets : undefined}
         refreshing={refreshing}
         onRefresh={() => void onRefresh()}
       />
-      {/* Invite is the producer's one committing action here: a bottom bar
-          over the scroll, keeping the bottom safe area. */}
+      {/* Invite is the producer's one committing action: the amber primary
+          of the floating bar. "Applied" once every open role is taken. */}
       {showInviteBar ? (
-        <View
-          style={{
-            position: 'absolute',
-            start: 0,
-            end: 0,
-            bottom: 0,
-            paddingHorizontal: space[4],
-            paddingTop: space[3],
-            paddingBottom: insets.bottom + space[3],
-            backgroundColor: theme.bg,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: theme.border,
-          }}
-        >
-          {inviteBar === 'applied' ? (
-            <AllTakenState />
-          ) : (
-            <Button
-              label={t('invitations.inviteCta')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              onPress={() => setInviteOpen(true)}
-              accessibilityLabel={t('invitations.inviteCtaA11y')}
-            />
-          )}
-        </View>
+        <FloatingActionBar
+          primary={
+            inviteBar === 'applied'
+              ? {
+                  label: t('invitations.allTaken'),
+                  accessibilityLabel: t('invitations.allTakenA11y'),
+                  done: true,
+                  onPress: () => undefined,
+                }
+              : {
+                  label: t('invitations.inviteCta'),
+                  accessibilityHint: t('invitations.inviteCtaA11y'),
+                  onPress: () => setInviteOpen(true),
+                }
+          }
+        />
       ) : null}
-      {id ? (
+      {id && !isPreview ? (
         <ReportSheet
           visible={reportOpen}
           subjectType="TALENT_PROFILE"
@@ -282,93 +283,6 @@ function TalentPublicProfileScreen() {
           onClose={() => setInviteOpen(false)}
         />
       ) : null}
-    </View>
-  );
-}
-
-/** Bar glyph button: ink on the canvas, a full touch target. */
-const barButtonStyle = {
-  width: MIN_TOUCH_TARGET,
-  height: MIN_TOUCH_TARGET,
-  alignItems: 'center',
-  justifyContent: 'center',
-} as const;
-
-/** Overflow ("…") — opens Report. */
-function ReportButton({ onPress }: { onPress: () => void }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={t('report.openA11y')}
-      style={({ pressed }) => [barButtonStyle, { opacity: pressed ? 0.6 : 1 }]}
-    >
-      <MoreIcon size={22} color={theme.text.primary} />
-    </Pressable>
-  );
-}
-
-/** Share glyph button beside "…". */
-function ShareButton({ onPress }: { onPress: () => void }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={t('share.openA11y')}
-      style={({ pressed }) => [barButtonStyle, { opacity: pressed ? 0.6 : 1 }]}
-    >
-      <ShareGlyph color={theme.text.primary} />
-    </Pressable>
-  );
-}
-
-// Standard "share node" glyph (three dots joined by two struts) drawn
-// inline like the filter sheet's ✕ — src/design/icons has no share icon
-// yet and a one-off doesn't justify a new design-system entry.
-function ShareGlyph({ color }: { color: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Circle cx={18} cy={5} r={3} stroke={color} strokeWidth={2} />
-      <Circle cx={6} cy={12} r={3} stroke={color} strokeWidth={2} />
-      <Circle cx={18} cy={19} r={3} stroke={color} strokeWidth={2} />
-      <Line x1={8.6} y1={10.5} x2={15.4} y2={6.6} stroke={color} strokeWidth={2} />
-      <Line x1={8.6} y1={13.5} x2={15.4} y2={17.4} stroke={color} strokeWidth={2} />
-    </Svg>
-  );
-}
-
-const ALL_TAKEN_GLYPH_SIZE = 16;
-
-/**
- * In place of "Invite to apply" once every open role is applied to or
- * invited to: the button's footprint, not a button. Says why to VoiceOver.
- */
-function AllTakenState() {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  return (
-    <View
-      accessible
-      accessibilityLabel={t('invitations.allTakenA11y')}
-      style={{
-        minHeight: size.controlLg,
-        borderRadius: radius.button,
-        backgroundColor: theme.chip,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: space[2],
-        paddingHorizontal: space[5],
-      }}
-    >
-      <CheckGlyph size={ALL_TAKEN_GLYPH_SIZE} color={theme.text.secondary} />
-      <Text variant="headline" tone="secondary">
-        {t('invitations.allTaken')}
-      </Text>
     </View>
   );
 }
