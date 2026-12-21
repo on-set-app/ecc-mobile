@@ -66,6 +66,7 @@ import {
 } from '@/src/lib/project-board';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
 import { isClosable } from '@/src/lib/project-segments';
+import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { isMinorApplicant } from '@/src/lib/role-fit';
 import { skillMatchTags } from '@/src/lib/skill-match';
 import { bookingDates } from '@/src/screens/booking/booking-facts';
@@ -205,6 +206,10 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   }
 
   const castingOpen = projectAcceptsCastingActions(project);
+  // UX phase B6: what the caller's permission on the project allows. Row
+  // triage (swipe, long press) both shortlists and decides, so it needs both.
+  const can = (action: Parameters<typeof projectAllows>[1]) => projectAllows(project, action);
+  const canTriageRows = castingOpen && can('APPLICANT_SHORTLIST') && can('APPLICANT_DECIDE');
   const projectActions = useProjectActions({
     onChanged: async () => {
       setProject(await getProject(id));
@@ -452,6 +457,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         // A block closed it: "This application is closed.", then re-read so
         // the closed row leaves the board.
         if (isApplicationClosedError(err)) void refreshApps(view, sort);
+        // The caller's permission changed under them: re-read the project.
+        if (isProjectTeamRefusal(err)) void refreshProject();
         toast.showServerError(
           apiErrorCopy(err, t, {
             fallbackKey:
@@ -465,7 +472,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         void settleTriage();
       }
     },
-    [apps, counts, refreshApps, settleTriage, sort, t, toast, view],
+    [apps, counts, refreshApps, refreshProject, settleTriage, sort, t, toast, view],
   );
 
   // Not this time is final and tells the talent, so it asks first.
@@ -656,38 +663,51 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         },
       });
     }
-    if (live) {
+    if (live && can('PROJECT_EDIT')) {
       actions.push({
         label: t('projects.board.menu.schedule'),
         variant: 'secondary',
         onPress: () => go('/projects/[id]/logistics', { mode: 'edit' }),
       });
     }
-    actions.push({
-      label: t('clientLinks.row.title'),
-      variant: 'secondary',
-      onPress: () => go('/projects/[id]/client-links'),
-    });
-    if (live) {
+    if (can('CLIENT_LINK_MANAGE')) {
+      actions.push({
+        label: t('clientLinks.row.title'),
+        variant: 'secondary',
+        onPress: () => go('/projects/[id]/client-links'),
+      });
+    }
+    if (live && can('PROJECT_EDIT')) {
       actions.push(
         {
           label: t('projects.overview.editDetails'),
           variant: 'secondary',
           onPress: () => router.push({ pathname: '/projects/new', params: { id } } as never),
         },
-        {
-          label: t('projects.overview.editRoles'),
-          variant: 'secondary',
-          onPress: () => go('/projects/[id]/roles'),
-        },
+        ...(can('ROLE_EDIT')
+          ? [
+              {
+                label: t('projects.overview.editRoles'),
+                variant: 'secondary' as const,
+                onPress: () => go('/projects/[id]/roles'),
+              },
+            ]
+          : []),
       );
     }
-    actions.push({
-      label: t('projects.board.menu.details'),
-      variant: 'secondary',
-      onPress: () => go('/projects/[id]/details'),
-    });
-    if (isClosable(project)) {
+    actions.push(
+      {
+        label: t('projects.board.menu.details'),
+        variant: 'secondary',
+        onPress: () => go('/projects/[id]/details'),
+      },
+      {
+        label: t('projectTeam.title'),
+        variant: 'secondary',
+        onPress: () => go('/projects/[id]/team'),
+      },
+    );
+    if (isClosable(project) && can('PROJECT_CLOSE')) {
       actions.push({
         label: t('projects.close.cta'),
         variant: 'destructive',
@@ -743,7 +763,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         t(`applications.trust.${tag.kind}Skills`, { hits: tag.hits, total: tag.total }),
       ),
     ]);
-    const canTriage = view === BoardSegments.New && app.status === ApplicationStatuses.SUBMITTED && castingOpen;
+    const canTriage = view === BoardSegments.New && app.status === ApplicationStatuses.SUBMITTED && canTriageRows;
     return (
       <PersonRow
         key={app.id}
@@ -840,7 +860,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     .filter(Boolean)
     .join(' · ');
   const hintKey = BOARD_HINT_KEYS[view];
-  const showHint = hintKey !== null && (view !== BoardSegments.New || castingOpen);
+  // Each hint names an action ("Swipe right to shortlist", "Tap a person to
+  // make an offer"): it shows only to whoever may take it.
+  const showHint =
+    hintKey !== null &&
+    (view === BoardSegments.New ? canTriageRows : view !== BoardSegments.Shortlist || can('OFFER_SEND'));
 
   const bookingRows =
     folder === null && view !== CLOSED_OFFERS_VIEW && scoped
@@ -1029,7 +1053,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           bottomInset={insets.bottom}
           busy={bulkBusy}
           compareEnabled={compareEnabled}
-          rejectEnabled={rejectableIds.length > 0}
+          rejectEnabled={rejectableIds.length > 0 && can('APPLICANT_DECIDE')}
           onCompare={openCompare}
           onReject={openBulkReject}
         />
