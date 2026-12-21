@@ -257,7 +257,9 @@ export function messagePlacement(
   if (message.kind !== 'USER') return { onViewerSide: false, teammateName: null };
   if (myUserId !== null && message.fromId === myUserId) return { onViewerSide: true, teammateName: null };
   if (message.fromSide === viewerSide) {
-    return { onViewerSide: true, teammateName: message.fromDisplayName?.trim() || null };
+    // With no user id to tell the viewer from a teammate, name nobody.
+    const teammateName = myUserId === null ? null : message.fromDisplayName?.trim() || null;
+    return { onViewerSide: true, teammateName };
   }
   return { onViewerSide: false, teammateName: null };
 }

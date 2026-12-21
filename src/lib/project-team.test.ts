@@ -203,6 +203,13 @@ describe('messagePlacement', () => {
     });
   });
 
+  it('names nobody on the viewer side while the user id is unknown', () => {
+    expect(messagePlacement({ ...base, fromId: 'me', fromSide: 'PRODUCER' }, 'PRODUCER', null)).toEqual({
+      onViewerSide: true,
+      teammateName: null,
+    });
+  });
+
   it("keeps the other side's message, and SYSTEM lines, off the viewer's side", () => {
     expect(messagePlacement({ ...base, fromId: 'talent', fromSide: 'TALENT' }, 'PRODUCER', 'me').onViewerSide).toBe(
       false,

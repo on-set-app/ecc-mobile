@@ -125,8 +125,9 @@ type BookingBusyAction = 'accept' | 'decline' | 'cancel' | 'complete' | null;
 // message.fromId === the session user's id — never by comparing display
 // names. A teammate's message (UX phase B6: fromSide is the viewer's side,
 // fromId someone else's) sits on the viewer's side too, with their company
-// name over it (src/lib/project-team.ts messagePlacement). Every bubble carries its clock time; a separator marks each local
-// calendar day. The send button is the screen's one amber fill.
+// name over it (src/lib/project-team.ts messagePlacement). Every bubble
+// carries its clock time; a separator marks each local calendar day. The
+// send button is the screen's one amber fill.
 //
 // Sanitization footnote: when a sent message returns a sanitization
 // report, render a one-line caption below that bubble explaining what
@@ -478,9 +479,10 @@ function ThreadDetailScreen() {
   // ON-SET Phase 9 — inputs to the quick bar, both read off messages we
   // already have rather than a new request.
   //
-  // "Has the viewer written anything" is what retires the canned openers —
-  // the same fromId test MessageBubble uses to decide alignment.
-  const viewerHasSpoken = messages.some(isMine);
+  // "Has the viewer's side written anything" is what retires the canned
+  // openers: a teammate's message counts too (UX phase B6), the same test
+  // MessageBubble uses to decide alignment.
+  const viewerHasSpoken = messages.some((m) => messagePlacement(m, viewerRole, myUserId).onViewerSide);
   // ON-SET Phase 2: archived threads are read-only — the composer gives
   // way to a single lock bar. `conversationStatus` is the canonical
   // signal; state/closedAt keep pre-Phase-2 closed threads locked too
@@ -1083,7 +1085,12 @@ function MessageBubble({
       ]}
     >
       {placement.teammateName ? (
-        <Text variant="footnote" tone="secondary" numberOfLines={1} style={{ maxWidth: '78%', paddingHorizontal: space[1] }}>
+        <Text
+          variant="footnote"
+          tone="secondary"
+          numberOfLines={1}
+          style={{ maxWidth: '78%', paddingHorizontal: space[1] }}
+        >
           {isolate(placement.teammateName)}
         </Text>
       ) : null}
