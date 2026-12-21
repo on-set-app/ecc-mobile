@@ -945,7 +945,9 @@ export const TalentPublicView = z.object({
   availableFrom: z.string().nullable().optional(),
   travelGovernorates: z.array(z.string()).optional(),
   build: z.enum(BodyBuildValues).nullable().optional(),
-  // B3b: the chest / waist / hips rule (owner, admins, verified producers).
+  // B3b: inseam and shoulders keep the chest / waist / hips rule (owner,
+  // admins, verified producers); topSize follows clothingSize (every
+  // audience that reads the profile gets the stored value).
   inseamCm: z.number().int().nullable().optional(),
   shouldersCm: z.number().int().nullable().optional(),
   topSize: z.enum(ClothingSizeValues).nullable().optional(),

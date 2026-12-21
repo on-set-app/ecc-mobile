@@ -93,6 +93,10 @@ export function lookPartLabel(t: TFunction, part: LookPart): string {
       return t(valueLabelKey('eyeColor', part.value), { defaultValue: part.value });
     case 'clothingSize':
       return t(valueLabelKey('clothingSize', part.value), { defaultValue: part.value });
+    case 'topSize':
+      return t('profile.look.topShort', {
+        size: t(valueLabelKey('clothingSize', part.value), { defaultValue: part.value }),
+      });
     case 'shoeSizeEu':
       return t('profile.spec.shoeEu', { n: part.value });
     default:

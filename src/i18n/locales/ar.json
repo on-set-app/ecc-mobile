@@ -967,7 +967,8 @@
       "clothingShoe": "اللبس · الجزمة",
       "hair": "الشعر",
       "eyesSkin": "العينين · البشرة",
-      "shoeShort": "جزمة {{n}}"
+      "shoeShort": "جزمة {{n}}",
+      "topShort": "تيشيرت {{size}}"
     },
     "availability": {
       "passport": "باسبور",

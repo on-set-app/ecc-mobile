@@ -447,6 +447,7 @@ export type LookPart =
   | { readonly field: 'weightKg'; readonly value: number }
   | { readonly field: 'build'; readonly value: NonNullable<TalentPublicView['build']> }
   | { readonly field: 'clothingSize'; readonly value: NonNullable<TalentPublicView['clothingSize']> }
+  | { readonly field: 'topSize'; readonly value: NonNullable<TalentPublicView['topSize']> }
   | { readonly field: 'shoeSizeEu'; readonly value: number }
   | { readonly field: 'hairColor'; readonly value: NonNullable<TalentPublicView['hairColor']> }
   | { readonly field: 'hairTexture'; readonly value: NonNullable<TalentPublicView['hairTexture']> }
@@ -460,7 +461,11 @@ export interface LookRow {
   readonly parts: readonly LookPart[];
 }
 
-/** "Look & sizes" for producers: Weight · Build · Clothing · Shoe · Hair · Eyes · Skin. */
+/**
+ * "Look & sizes" for producers: Weight · Build · Clothing · Top · Shoe · Hair
+ * · Eyes · Skin. The top size (B3b) follows the clothing size: every
+ * audience reads it, whatever the producer's verification.
+ */
 export function lookRows(input: ProfileViewInput): LookRow[] {
   const rows: { key: LookRowKey; parts: (LookPart | null)[] }[] = [
     {
@@ -474,6 +479,7 @@ export function lookRows(input: ProfileViewInput): LookRow[] {
       key: 'clothingShoe',
       parts: [
         input.clothingSize !== null ? { field: 'clothingSize', value: input.clothingSize } : null,
+        input.topSize != null ? { field: 'topSize', value: input.topSize } : null,
         input.shoeSizeEu !== null ? { field: 'shoeSizeEu', value: input.shoeSizeEu } : null,
       ],
     },
@@ -550,9 +556,10 @@ const BODY_MEASUREMENTS: readonly {
 /**
  * Modeling "Measurements": Height, Chest, Waist, Hips, Inseam, Shoulders,
  * Clothing, Top size, Shoe. The owner sees every row, an empty one with an
- * "Add"; a producer sees filled rows only. The body measurements and the
- * top size are there once the server sends their keys (a producer it does
- * not show them to gets null, so no row).
+ * "Add"; a producer sees filled rows only. The rows are there once the
+ * server sends their keys. Inseam and shoulders keep the chest / waist /
+ * hips rule (a producer the server does not show them to gets null, so no
+ * row); the top size follows the clothing size and reaches every producer.
  */
 export function measurementRows(input: ProfileViewInput, mode: ProfileMode): MeasurementRow[] {
   const rows: MeasurementRow[] = [{ key: 'height', cm: input.heightCm }];

@@ -929,7 +929,8 @@
       "clothingShoe": "Clothing · Shoe",
       "hair": "Hair",
       "eyesSkin": "Eyes · Skin",
-      "shoeShort": "Shoe {{n}}"
+      "shoeShort": "Shoe {{n}}",
+      "topShort": "Top {{size}}"
     },
     "availability": {
       "passport": "Passport",

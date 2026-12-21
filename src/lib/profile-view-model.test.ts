@@ -351,6 +351,16 @@ describe('rows', () => {
       },
     ]);
     expect(lookRows(profile())).toEqual([]);
+    // B3b: the top size sits with the clothing size, for every producer.
+    expect(lookRows(profile({ clothingSize: 'M', topSize: 'L' }))).toEqual([
+      {
+        key: 'clothingShoe',
+        parts: [
+          { field: 'clothingSize', value: 'M' },
+          { field: 'topSize', value: 'L' },
+        ],
+      },
+    ]);
     expect(lookRows(profile({ weightKg: 74, build: 'ATHLETIC' }))).toEqual([
       {
         key: 'weight',
