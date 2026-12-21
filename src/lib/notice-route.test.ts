@@ -241,6 +241,21 @@ describe('TALENT_UNAVAILABLE', () => {
   });
 });
 
+// UX phase B6: the team notices open screens this build has, from their
+// actionRoute alone.
+describe('project team notices', () => {
+  it('PROJECT_TEAM_INVITE opens the invitations', () => {
+    expect(existsSync(join(APP, 'project-invites.tsx'))).toBe(true);
+    expect(bellRowRoute({ type: 'PROJECT_TEAM_INVITE', actionRoute: '/project-invites' })).toBe('/project-invites');
+    expect(pushTapRoute({ type: 'PROJECT_TEAM_INVITE', actionRoute: '/project-invites' })).toBe('/project-invites');
+  });
+
+  it('PROJECT_TEAM_JOINED opens the project team', () => {
+    expect(existsSync(join(APP, 'projects', '[id]', 'team.tsx'))).toBe(true);
+    expect(bellRowRoute({ type: 'PROJECT_TEAM_JOINED', actionRoute: '/projects/p1/team' })).toBe('/projects/p1/team');
+  });
+});
+
 // ecc-backend #33: some notices carry a User id as subjectId. A notice is
 // routed by actionRoute (or a known type) only, so a User id can never be
 // turned into a profile route.
