@@ -337,6 +337,10 @@ function RootStack() {
       <Stack.Screen name="profile-complete" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="reminders" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="settings" options={{ animation: forwardAnimation }} />
+      {/* Plans (FREE / PRO, no charge): the list, the confirmation, and the end. */}
+      <Stack.Screen name="plan/index" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="plan/confirm" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="plan/updated" options={{ animation: 'fade', gestureEnabled: false }} />
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
       <Stack.Screen name="invite-friends" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="i/[code]" options={{ animation: 'none' }} />

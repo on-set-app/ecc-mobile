@@ -11,7 +11,8 @@ import { clearFunnel } from './funnel';
 import { clearTalentOnboarding, hydrateTalentOnboarding } from './onboarding';
 import { clearPrelaunchRole } from './prelaunchRole';
 import { clearProducerOnboarding, hydrateProducerOnboarding } from './producer-onboarding';
-import { mergeIncomingPair, parseStoredPair } from './stored-pair';
+import type { PlanView } from '../shared/dto/plan';
+import { mergeIncomingPair, pairWithPlan, parseStoredPair } from './stored-pair';
 
 const TOKEN_KEY = 'ecc.session.v1';
 const ONBOARDED_KEY = 'ecc.onboarded.v1';
@@ -177,6 +178,21 @@ export async function setSessionFullName(fullName: string | null): Promise<void>
   if (state.status !== 'signed-in') return;
   const pair: TokenPair = { ...state.pair, user: { ...state.pair.user, fullName } };
   await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
+  state = { ...state, pair };
+  emit();
+}
+
+/**
+ * Record the account's plan in the stored session (contract B4), after
+ * GET or PUT /v1/me/plan answered. Ignored for another account than the one
+ * signed in when the request was sent.
+ */
+export async function setSessionPlan(userId: string, view: PlanView): Promise<void> {
+  if (state.status !== 'signed-in' || state.pair.user.id !== userId) return;
+  const pair = pairWithPlan(state.pair, view);
+  if (pair === state.pair) return;
+  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
+  if (state.status !== 'signed-in' || state.pair.user.id !== userId) return;
   state = { ...state, pair };
   emit();
 }

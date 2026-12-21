@@ -3605,5 +3605,37 @@
       "REPORT": "For a report",
       "PLAN_CHANGE": "For a plan change"
     }
+  },
+  "plan": {
+    "title": "Plan",
+    "lead": "You're on {{plan}}. Plans are free: no payment is taken and nothing is ever charged.",
+    "chooseTitle": "Choose a plan",
+    "current": "Current plan",
+    "choose": "Switch to {{plan}}",
+    "plans": {
+      "FREE": {
+        "name": "Free",
+        "body": "Everything in ON-SET, as it is today."
+      },
+      "PRO": {
+        "name": "Pro",
+        "body": "Everything in Free. Pro adds nothing extra yet, and it's free too."
+      }
+    },
+    "confirm": {
+      "title": "Confirm plan",
+      "planLabel": "Plan",
+      "chargeLabel": "Charge",
+      "chargeValue": "Nothing, it's free",
+      "footer": "No payment is taken, and you can switch back any time."
+    },
+    "errors": {
+      "save": "Couldn't change your plan. Try again."
+    },
+    "updated": {
+      "title": "Plan updated",
+      "body": "You're on {{plan}} now. Nothing was charged.",
+      "done": "Back to settings"
+    }
   }
 }

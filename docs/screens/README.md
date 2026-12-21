@@ -107,10 +107,15 @@ flowchart TD
 | [edit-producer-profile](edit-producer-profile.md) | `/producer-profile-edit` | producer |
 | [verify-producer](verify-producer.md) | `/verify-producer` | producer |
 
+### Settings: plan
+| Doc | Route | Audience |
+|---|---|---|
+| [account-plan](account-plan.md) | `/plan`, `/plan/confirm`, `/plan/updated` | both roles |
+
 ## Shared surfaces (not routes, but user-visible)
 
 Bottom sheets and overlays owned by screens above, documented inside them:
-ReportSheet (public profiles), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), BookConfirmSheet (application detail), ReasonSheet (booking detail), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
+ReportSheet (public profiles), ConsentTicks (the stored ticks on apply, project review, both offer sheets, the report sheet and the plan confirmation), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), BookConfirmSheet (application detail), ReasonSheet (booking detail), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
 
 ## Conventions that apply everywhere
 

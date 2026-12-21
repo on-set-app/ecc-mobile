@@ -1,4 +1,5 @@
 import type { TokenPair } from '../shared/dto/auth';
+import type { PlanView } from '../shared/dto/plan';
 
 /**
  * Read the session saved on the device, or null when it is unusable.
@@ -51,4 +52,14 @@ export function mergeIncomingPair(previous: TokenPair | null, incoming: TokenPai
   if (!previous || previous.user.id !== incoming.user.id) return incoming;
   if (hasName(incoming.user.fullName) || !hasName(previous.user.fullName)) return incoming;
   return { ...incoming, user: { ...incoming.user, fullName: previous.user.fullName } };
+}
+
+/**
+ * The stored pair with the account's plan as GET / PUT /v1/me/plan answered
+ * it (contract B4). The next token response carries the plan too, so this
+ * only keeps the session current between them.
+ */
+export function pairWithPlan(pair: TokenPair, view: PlanView): TokenPair {
+  if (pair.user.plan === view.plan && pair.user.planChangedAt === view.planChangedAt) return pair;
+  return { ...pair, user: { ...pair.user, plan: view.plan, planChangedAt: view.planChangedAt } };
 }
