@@ -4,7 +4,6 @@ import {
   CreateProjectInviteInput,
   MyProjectInviteListResult,
   ProjectTeamView,
-  UpdateProjectMemberInput,
 } from './project-team';
 
 // The team payloads as contract B6 §4 shows them, and the older shapes the
@@ -87,11 +86,6 @@ describe('invite input', () => {
     expect(CreateProjectInviteInput.safeParse({ email: 'a@b.co', permission: 'OWNER' }).success).toBe(false);
     const long = `${'a'.repeat(250)}@b.co`;
     expect(CreateProjectInviteInput.safeParse({ email: long, permission: 'VIEWER' }).success).toBe(false);
-  });
-
-  it('changes a member to one of the three member permissions only', () => {
-    expect(UpdateProjectMemberInput.safeParse({ permission: 'REVIEWER' }).success).toBe(true);
-    expect(UpdateProjectMemberInput.safeParse({ permission: 'OWNER' }).success).toBe(false);
   });
 });
 

@@ -588,8 +588,6 @@ export const NotificationTypes = {
   ReferralSeatEarned: 'REFERRAL_SEAT_EARNED',
   TalentUnavailable: 'TALENT_UNAVAILABLE',
   ProducerBookingCancelled: 'PRODUCER_BOOKING_CANCELLED',
-  ProjectTeamInvite: 'PROJECT_TEAM_INVITE',
-  ProjectTeamJoined: 'PROJECT_TEAM_JOINED',
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority. Mirror backend shared/enums ----
@@ -923,31 +921,6 @@ export const ProjectActionValues = [
   'TEAM_LEAVE',
 ] as const;
 export type ProjectAction = (typeof ProjectActionValues)[number];
-
-export const ProjectActions = {
-  ProjectView: 'PROJECT_VIEW',
-  ApplicationsMarkSeen: 'APPLICATIONS_MARK_SEEN',
-  ProjectEdit: 'PROJECT_EDIT',
-  ProjectSubmit: 'PROJECT_SUBMIT',
-  ProjectClose: 'PROJECT_CLOSE',
-  ProjectDelete: 'PROJECT_DELETE',
-  RoleEdit: 'ROLE_EDIT',
-  ApplicantView: 'APPLICANT_VIEW',
-  ApplicantShortlist: 'APPLICANT_SHORTLIST',
-  ApplicantDecide: 'APPLICANT_DECIDE',
-  NoteView: 'NOTE_VIEW',
-  NoteWrite: 'NOTE_WRITE',
-  NoteDeleteAny: 'NOTE_DELETE_ANY',
-  BookingView: 'BOOKING_VIEW',
-  OfferSend: 'OFFER_SEND',
-  BookingManage: 'BOOKING_MANAGE',
-  TalentInvite: 'TALENT_INVITE',
-  ClientLinkManage: 'CLIENT_LINK_MANAGE',
-  Message: 'MESSAGE',
-  TeamView: 'TEAM_VIEW',
-  TeamManage: 'TEAM_MANAGE',
-  TeamLeave: 'TEAM_LEAVE',
-} as const satisfies Record<string, ProjectAction>;
 
 /** Which side wrote a message (MessageView.fromSide). */
 export const MessageSideValues = ['TALENT', 'PRODUCER'] as const;

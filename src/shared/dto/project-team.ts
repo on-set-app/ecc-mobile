@@ -51,7 +51,7 @@ export const ProjectTeamOwnerView = z.object({
   logoUrl: z.string().nullable(),
   permission: z.literal('OWNER'),
 });
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port\'s schema + type pair
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type ProjectTeamOwnerView = z.infer<typeof ProjectTeamOwnerView>;
 
 export const ProjectTeamMemberView = z.object({
@@ -63,7 +63,7 @@ export const ProjectTeamMemberView = z.object({
   /** The owner's view only; absent for members. */
   email: z.string().optional(),
 });
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port\'s schema + type pair
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type ProjectTeamMemberView = z.infer<typeof ProjectTeamMemberView>;
 
 export const ProjectInviteView = z.object({
@@ -78,7 +78,7 @@ export const ProjectInviteView = z.object({
   respondedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
 });
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port\'s schema + type pair
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type ProjectInviteView = z.infer<typeof ProjectInviteView>;
 
 export const ProjectTeamView = z.object({
@@ -91,21 +91,15 @@ export const ProjectTeamView = z.object({
   /** The owner's view only (PENDING, EXPIRED and DECLINED, newest first, ≤ 50); null for members. */
   invites: z.array(ProjectInviteView).nullable(),
 });
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port\'s schema + type pair
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type ProjectTeamView = z.infer<typeof ProjectTeamView>;
 
 export const CreateProjectInviteInput = z.object({
   email: z.string().trim().toLowerCase().email().max(PROJECT_INVITE_EMAIL_MAX_LENGTH),
   permission: z.enum(ProjectMemberPermissionValues),
 });
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port\'s schema + type pair
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type CreateProjectInviteInput = z.infer<typeof CreateProjectInviteInput>;
-
-export const UpdateProjectMemberInput = z.object({
-  permission: z.enum(ProjectMemberPermissionValues),
-});
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port\'s schema + type pair
-export type UpdateProjectMemberInput = z.infer<typeof UpdateProjectMemberInput>;
 
 /** One pending, unexpired invite to the caller's email. */
 export const MyProjectInviteView = z.object({
@@ -119,7 +113,7 @@ export const MyProjectInviteView = z.object({
   invitedAt: z.string().datetime(),
   expiresAt: z.string().datetime(),
 });
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port\'s schema + type pair
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type MyProjectInviteView = z.infer<typeof MyProjectInviteView>;
 
 export const MyProjectInviteListResult = z.object({
@@ -127,5 +121,5 @@ export const MyProjectInviteListResult = z.object({
   emailVerified: z.boolean(),
   items: z.array(MyProjectInviteView),
 });
-// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port\'s schema + type pair
+// eslint-disable-next-line @typescript-eslint/no-redeclare -- the port's schema + type pair
 export type MyProjectInviteListResult = z.infer<typeof MyProjectInviteListResult>;
