@@ -3,6 +3,7 @@ import en from '../i18n/locales/en.json';
 
 import {
   VOICE_SAMPLE_PROBLEM_COPY,
+  checkVoiceSampleDuration,
   checkVoiceSampleFile,
   voiceSampleContentType,
   voiceSampleUploadProblem,
@@ -25,10 +26,24 @@ describe('voiceSampleContentType', () => {
     expect(voiceSampleContentType({ name: 'a', mimeType: 'AUDIO/MPEG' })).toBe('audio/mpeg');
   });
 
-  test('refuses any other type, whatever the extension', () => {
+  test('maps the aliases Android pickers report to the canonical type', () => {
+    expect(voiceSampleContentType({ name: 'a', mimeType: 'audio/mp3' })).toBe('audio/mpeg');
+    expect(voiceSampleContentType({ name: 'a', mimeType: 'audio/x-mp3' })).toBe('audio/mpeg');
+    expect(voiceSampleContentType({ name: 'a', mimeType: 'audio/m4a' })).toBe('audio/x-m4a');
+    expect(voiceSampleContentType({ name: 'a', mimeType: 'audio/x-aac' })).toBe('audio/aac');
+    expect(voiceSampleContentType({ name: 'a', mimeType: 'audio/aacp' })).toBe('audio/aac');
+  });
+
+  test('another audio type falls back to the extension', () => {
+    expect(voiceSampleContentType({ name: 'a.mp3', mimeType: 'audio/ogg' })).toBe('audio/mpeg');
+    expect(voiceSampleContentType({ name: 'a.m4a', mimeType: 'audio/mp4a-latm' })).toBe('audio/x-m4a');
     expect(voiceSampleContentType({ name: 'a.wav', mimeType: 'audio/wav' })).toBeNull();
-    expect(voiceSampleContentType({ name: 'a.mp3', mimeType: 'audio/ogg' })).toBeNull();
+    expect(voiceSampleContentType({ name: 'a', mimeType: 'audio/ogg' })).toBeNull();
+  });
+
+  test('a type that is not audio is refused, whatever the extension', () => {
     expect(voiceSampleContentType({ name: 'a.mp4', mimeType: 'video/mp4' })).toBeNull();
+    expect(voiceSampleContentType({ name: 'a.mp3', mimeType: 'image/png' })).toBeNull();
   });
 
   test('reads the extension when the picker gives no type or a generic one', () => {
@@ -43,23 +58,39 @@ describe('voiceSampleContentType', () => {
 describe('checkVoiceSampleFile', () => {
   const file = { name: 'take.m4a', mimeType: 'audio/x-m4a', size: 2 * MB };
 
-  test('a file within every limit goes, with its content type', () => {
-    expect(checkVoiceSampleFile(file, 59_000)).toEqual({ ok: true, contentType: 'audio/x-m4a' });
-    expect(checkVoiceSampleFile({ ...file, size: 10 * MB }, 60_000)).toMatchObject({ ok: true });
+  test('a file within the type and size limits goes, with its content type', () => {
+    expect(checkVoiceSampleFile(file)).toEqual({ ok: true, contentType: 'audio/x-m4a' });
+    expect(checkVoiceSampleFile({ ...file, size: 10 * MB })).toMatchObject({ ok: true });
   });
 
-  test('refuses the type, the size and the length', () => {
-    expect(checkVoiceSampleFile({ ...file, mimeType: 'audio/wav', name: 'a.wav' }, null)).toEqual({
+  test('refuses the type and the size', () => {
+    expect(checkVoiceSampleFile({ ...file, mimeType: 'audio/wav', name: 'a.wav' })).toEqual({
       ok: false,
       problem: 'type',
     });
-    expect(checkVoiceSampleFile({ ...file, size: 10 * MB + 1 }, null)).toEqual({ ok: false, problem: 'size' });
-    expect(checkVoiceSampleFile(file, 60_001)).toEqual({ ok: false, problem: 'duration' });
-    expect(checkVoiceSampleFile({ ...file, size: 0 }, null)).toEqual({ ok: false, problem: 'empty' });
+    expect(checkVoiceSampleFile({ ...file, size: 10 * MB + 1 })).toEqual({ ok: false, problem: 'size' });
+    expect(checkVoiceSampleFile({ ...file, size: 0 })).toEqual({ ok: false, problem: 'empty' });
   });
 
-  test('an unknown size or length is left to the server', () => {
-    expect(checkVoiceSampleFile({ ...file, size: null }, null)).toMatchObject({ ok: true });
+  test('an unknown size is left to the server', () => {
+    expect(checkVoiceSampleFile({ ...file, size: null })).toMatchObject({ ok: true });
+  });
+});
+
+describe('checkVoiceSampleDuration', () => {
+  test('whole milliseconds, up to 60 s', () => {
+    expect(checkVoiceSampleDuration(42_000.9)).toEqual({ ok: true, durationMs: 42_000 });
+    expect(checkVoiceSampleDuration(60_000)).toEqual({ ok: true, durationMs: 60_000 });
+  });
+
+  test('a little over 60 s is the player rounding: taken, sent as 60 000', () => {
+    expect(checkVoiceSampleDuration(60_250.7)).toEqual({ ok: true, durationMs: 60_000 });
+    expect(checkVoiceSampleDuration(60_251)).toEqual({ ok: false, problem: 'duration' });
+  });
+
+  test('an unread length is left to the server and not sent', () => {
+    expect(checkVoiceSampleDuration(null)).toEqual({ ok: true, durationMs: null });
+    expect(checkVoiceSampleDuration(Number.NaN)).toEqual({ ok: true, durationMs: null });
   });
 });
 

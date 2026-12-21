@@ -1,6 +1,6 @@
 import { useEvent, useEventListener } from 'expo';
 import { useVideoPlayer } from 'expo-video';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -162,6 +162,15 @@ function SamplePlayer({ asset }: { readonly asset: MediaAssetView }) {
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   // Which asset the player holds; null until the first tap or after an error.
   const loadedId = useRef<string | null>(null);
+  // useVideoPlayer releases the player on unmount; a load still in flight
+  // must not touch it after that.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // Once it has played to the end, the next tap plays it from the start.
   const [ended, setEnded] = useState(false);
   useEventListener(player, 'playToEnd', () => setEnded(true));
@@ -179,8 +188,15 @@ function SamplePlayer({ asset }: { readonly asset: MediaAssetView }) {
     if (loadedId.current !== asset.id) {
       loadedId.current = asset.id;
       setEnded(false);
-      await player.replaceAsync({ uri: asset.url });
-      player.play();
+      try {
+        await player.replaceAsync({ uri: asset.url });
+        if (!mounted.current) return;
+        player.play();
+      } catch {
+        if (!mounted.current) return;
+        loadedId.current = null;
+        toast.showError(t('profile.voiceSample.playFailed'));
+      }
     } else if (ended) {
       setEnded(false);
       player.replay();
