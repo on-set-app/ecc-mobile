@@ -1,6 +1,6 @@
 import {
   ListThreadsQuery,
-  MarkAllThreadsReadResult,
+  MarkAllThreadsReadResultSchema,
   MessageView,
   SendMessageInput,
   ThreadView,
@@ -76,6 +76,6 @@ describe('messaging DTOs (UX B2)', () => {
   });
 
   it('parses the mark-all-read answer', () => {
-    expect(MarkAllThreadsReadResult.parse({ count: 0 })).toEqual({ count: 0 });
+    expect(MarkAllThreadsReadResultSchema.parse({ count: 0 })).toEqual({ count: 0 });
   });
 });

@@ -47,23 +47,6 @@ export type SendMessageInput = z.infer<typeof SendMessageInput>;
 export const MarkThreadReadInput = z.object({}).strict();
 export type MarkThreadReadInput = z.infer<typeof MarkThreadReadInput>;
 
-/**
- * `POST /v1/threads/:id/pin` — pin the thread for the caller's side only
- * (the other side never sees it). Idempotent: a repeat keeps the original
- * pinnedAt. `DELETE /v1/threads/:id/pin` unpins, also idempotent. Both
- * answer the caller's ThreadView.
- */
-export const PinThreadInput = z.object({}).strict();
-export type PinThreadInput = z.infer<typeof PinThreadInput>;
-
-/**
- * `POST /v1/threads/mark-all-read` — mark every thread the caller can list
- * (open and closed) as read on the caller's side. Answers
- * MarkAllThreadsReadResult.
- */
-export const MarkAllThreadsReadInput = z.object({}).strict();
-export type MarkAllThreadsReadInput = z.infer<typeof MarkAllThreadsReadInput>;
-
 // ---------------------------------------------------------------------------
 // List queries
 // ---------------------------------------------------------------------------
@@ -212,7 +195,7 @@ export type ThreadListResult = z.infer<typeof ThreadListResult>;
  * "…" as the 100th. `kind` is always USER today (SYSTEM lines cannot be
  * replied to).
  */
-export const MessageQuote = z.object({
+export const MessageQuoteSchema = z.object({
   id: z.string(),
   kind: z.enum(MessageKindValues),
   // Sender user id; null if the account row is gone.
@@ -220,7 +203,7 @@ export const MessageQuote = z.object({
   fromSide: z.enum(['TALENT', 'PRODUCER']).nullable(),
   excerpt: z.string(),
 });
-export type MessageQuote = z.infer<typeof MessageQuote>;
+export type MessageQuote = z.infer<typeof MessageQuoteSchema>;
 
 /**
  * Single message row. Sender preview is intentionally compact — the
@@ -254,7 +237,7 @@ export const MessageView = z.object({
   createdAt: z.string().datetime(),
   // UX B2: the quoted message when this one is a reply, null otherwise.
   // Optional so an older backend still parses.
-  replyTo: MessageQuote.nullable().optional(),
+  replyTo: MessageQuoteSchema.nullable().optional(),
 });
 export type MessageView = z.infer<typeof MessageView>;
 
@@ -266,13 +249,17 @@ export const MessageListResult = z.object({
 });
 export type MessageListResult = z.infer<typeof MessageListResult>;
 
-/** Response shape for `POST /v1/threads/mark-all-read`. */
-export const MarkAllThreadsReadResult = z.object({
+/**
+ * Response shape for `POST /v1/threads/mark-all-read` (body none or `{}`):
+ * every thread the caller can list, open and closed, is now read on the
+ * caller's side.
+ */
+export const MarkAllThreadsReadResultSchema = z.object({
   // Threads that had something unread for the caller and are now read;
   // 0 when nothing was unread.
   count: z.number().int().min(0),
 });
-export type MarkAllThreadsReadResult = z.infer<typeof MarkAllThreadsReadResult>;
+export type MarkAllThreadsReadResult = z.infer<typeof MarkAllThreadsReadResultSchema>;
 
 // ---------------------------------------------------------------------------
 // Reply refusals

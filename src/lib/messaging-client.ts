@@ -90,7 +90,10 @@ export function markThreadRead(threadId: string): Promise<ThreadView> {
   );
 }
 
-/** Pin a thread for the caller's side. Idempotent; answers the ThreadView. */
+/**
+ * Pin a thread for the caller's side only (the other side never sees it).
+ * Idempotent: a repeat keeps the original pinnedAt. Answers the ThreadView.
+ */
 export function pinThread(threadId: string): Promise<ThreadView> {
   return apiRequest<ThreadView>(
     `/threads/${encodeURIComponent(threadId)}/pin`,
