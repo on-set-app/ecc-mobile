@@ -7,7 +7,7 @@
 >
 > **The applicants board** draws its header in the page: round Back, the role as a title that opens the role menu (more than one role), and a round "…". Under the facts, one scrolling row of five segments: New, Shortlist, Offers, Booked and Rejected (the Not this time folder: rejected and withdrawn). Cancelled and declined offers stay in "…". On the Shortlist, a **Casting actions** section offers "Compare shortlisted talent" (2–4 of one role; otherwise it starts select mode). Select mode swaps the title for the count and Done, and the select toolbar becomes the bottom bar. Swipe actions, bulk actions and notes are unchanged.
 >
-> **An archived draft's applicants stay reachable.** It opens on its details (its next step is to submit again or finish), and its Roles list opens the board (`board=1`, `hasApplicantsBoard`). The board says the project is archived and that shortlisting and offers wait until it is live again; the applicant screen disables Shortlist with the same reason (`projectAcceptsCastingActions` is false for an archived draft).
+> **An archived draft's applicants stay reachable.** It opens on its details (its next step is to submit again or finish), and its Roles list opens the board (`board=1`, `hasApplicantsBoard`). The board says the project is archived and that shortlisting and offers wait until it is live again; the applicant screen disables Shortlist and Make an offer with the same reason (`projectAcceptsCastingActions` is false for an archived draft). Its board's "…" leaves out client links, and Project details goes back to the details it came from. The Rejected count moves with a Not this time swipe, like New and Shortlist.
 
 ## Purpose
 Read view and DRAFT re-entry hub for one project (UI/UX step 4a).

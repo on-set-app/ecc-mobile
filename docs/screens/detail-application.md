@@ -27,4 +27,4 @@ One applicant against one role: their media, the deciding facts and the cover no
 - Shortlist / Remove from shortlist / Not this time (asks first) / Send offer (`issueBooking`) as before; Message → the thread; View offer / Open booking → `/bookings/:id`; View full profile → the talent profile; notes → the private notes screen.
 
 ## Notes
-- Shortlisting waits while the project is closed or archived; the closing note says which.
+- Shortlisting waits while the project is closed or archived; Make an offer waits while it is archived. The closing note says which.
