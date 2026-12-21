@@ -84,7 +84,7 @@ import { ApplicationStatuses, BookingStatuses, ProjectStatuses } from '@/src/sha
 import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
 
 // =============================================================================
-// Project board (simplification step 4, design canvas "ProjectBoard").
+// Project board (simplification step 4).
 // -----------------------------------------------------------------------------
 // The project page of a live or closed project, and an archived draft's
 // applicants (opened from its details): its applicants, one role at a time
@@ -658,15 +658,23 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         onPress: () => go('/projects/[id]/logistics', { mode: 'edit' }),
       });
     }
-    actions.push({
-      label: t('clientLinks.row.title'),
-      variant: 'secondary',
-      onPress: () => go('/projects/[id]/client-links'),
-    });
+    // An archived draft's board is opened from its details: client links
+    // stay with live and closed calls (as on the details), and Project
+    // details goes back there rather than stacking another copy.
+    const archived = isArchivedDraft(project);
+    if (!archived) {
+      actions.push({
+        label: t('clientLinks.row.title'),
+        variant: 'secondary',
+        onPress: () => go('/projects/[id]/client-links'),
+      });
+    }
     actions.push({
       label: t('projects.board.menu.details'),
       variant: 'secondary',
-      onPress: () => go('/projects/[id]/details'),
+      onPress: archived
+        ? () => safeBack(router, `/projects/${project.id}/details`)
+        : () => go('/projects/[id]/details'),
     });
     // Editing, finishing and archiving the project live in its settings
     // (UI/UX step 4a); a finished project has none of them.
