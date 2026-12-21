@@ -5,16 +5,18 @@ import {
   AUTH_FORM_ERROR_KEYS,
   emailIssueKey,
   forgotPasswordResult,
-  forgotPasswordStep,
   cleanFullName,
   fullNameIssue,
   newPasswordIssueKey,
   parsedEmail,
   resetErrorPlacement,
+  resetFormIssues,
   signInErrorMessageKey,
   signInFormIssues,
   signUpErrorPlacement,
   signUpFormIssues,
+  signUpTicksIssueKey,
+  weakPasswordKey,
 } from './password-auth';
 
 const err = (status: number, code?: string, params?: Record<string, unknown>) => ({ status, code, params });
@@ -86,28 +88,42 @@ describe('form issues', () => {
 describe('sign-up refusals', () => {
   it('puts EMAIL_IN_USE under the email and WEAK_PASSWORD under the password', () => {
     expect(signUpErrorPlacement(err(409, 'EMAIL_IN_USE'))).toEqual({
-      kind: 'form',
       fields: { email: AUTH_FORM_ERROR_KEYS.emailInUse },
       messageKey: null,
       offerSignIn: true,
     });
     expect(signUpErrorPlacement(err(400, 'WEAK_PASSWORD'))).toEqual({
-      kind: 'form',
       fields: { password: AUTH_FORM_ERROR_KEYS.weakPassword },
       messageKey: null,
     });
   });
 
-  it('hands a refused referral code to the referral field', () => {
-    expect(signUpErrorPlacement(err(400, 'REFERRAL_CODE_REQUIRED'))).toEqual({
-      kind: 'referral',
-      failure: { kind: 'required' },
-    });
+  it('says anything else once, above the button', () => {
+    expect(signUpErrorPlacement(err(0))).toEqual({ fields: {}, messageKey: 'auth.errors.network' });
+    expect(signUpErrorPlacement(err(500))).toEqual({ fields: {}, messageKey: 'auth.errors.generic' });
+  });
+});
+
+describe('WEAK_PASSWORD params.reason', () => {
+  it.each([
+    ['TOO_SHORT', AUTH_FORM_ERROR_KEYS.passwordShort],
+    ['TOO_LONG', AUTH_FORM_ERROR_KEYS.passwordLong],
+    ['BLANK', AUTH_FORM_ERROR_KEYS.passwordRequired],
+    ['SOMETHING_NEW', AUTH_FORM_ERROR_KEYS.weakPassword],
+  ])('%s → %s', (reason, key) => {
+    expect(weakPasswordKey(err(400, 'WEAK_PASSWORD', { reason }))).toBe(key);
   });
 
-  it('says anything else once, above the button', () => {
-    expect(signUpErrorPlacement(err(0))).toEqual({ kind: 'form', fields: {}, messageKey: 'auth.errors.network' });
-    expect(signUpErrorPlacement(err(500))).toEqual({ kind: 'form', fields: {}, messageKey: 'auth.errors.generic' });
+  it('falls back to the general rule without params', () => {
+    expect(weakPasswordKey(err(400, 'WEAK_PASSWORD'))).toBe(AUTH_FORM_ERROR_KEYS.weakPassword);
+  });
+});
+
+describe('the sign-up ticks', () => {
+  it('needs both Terms and 18 or older', () => {
+    expect(signUpTicksIssueKey({ terms: true, adult: true })).toBeNull();
+    expect(signUpTicksIssueKey({ terms: true, adult: false })).toBe(AUTH_FORM_ERROR_KEYS.ticksRequired);
+    expect(signUpTicksIssueKey({ terms: false, adult: true })).toBe(AUTH_FORM_ERROR_KEYS.ticksRequired);
   });
 });
 
@@ -129,32 +145,20 @@ describe('sign-in refusals', () => {
   });
 });
 
-describe('Forgot password?', () => {
-  it('uses the typed address', () => {
-    expect(forgotPasswordStep(' Mona@Example.com ')).toEqual({ kind: 'send', email: 'mona@example.com' });
+describe('Forgot password (a 6-digit code by email)', () => {
+  it('goes on to the code screen whether or not the address has an account', () => {
+    expect(forgotPasswordResult(null)).toEqual({ kind: 'sent' });
+    expect(forgotPasswordResult(err(404, 'ACCOUNT_NOT_FOUND'))).toEqual({ kind: 'sent' });
   });
 
-  it('asks for an address when none is typed, and for a valid one', () => {
-    expect(forgotPasswordStep('')).toEqual({ kind: 'askEmail', fieldKey: AUTH_FORM_ERROR_KEYS.askEmailForReset });
-    expect(forgotPasswordStep('mona@')).toEqual({ kind: 'askEmail', fieldKey: AUTH_FORM_ERROR_KEYS.emailInvalid });
+  it('stays when no email can be on its way', () => {
+    expect(forgotPasswordResult(err(0))).toEqual({ kind: 'error', key: 'auth.errors.network' });
+    expect(forgotPasswordResult(err(429))).toEqual({ kind: 'error', key: 'auth.errors.tooMany' });
+    expect(forgotPasswordResult(err(503))).toEqual({ kind: 'error', key: 'auth.errors.generic' });
   });
 
-  it('answers neutrally, whether or not the address has an account', () => {
-    expect(forgotPasswordResult(null)).toEqual({ tone: 'notice', key: AUTH_FORM_ERROR_KEYS.resetLinkSent });
-    expect(forgotPasswordResult(err(404, 'ACCOUNT_NOT_FOUND'))).toEqual({
-      tone: 'notice',
-      key: AUTH_FORM_ERROR_KEYS.resetLinkSent,
-    });
-  });
-
-  it('says so when no email can be on its way', () => {
-    expect(forgotPasswordResult(err(0))).toEqual({ tone: 'error', key: 'auth.errors.network' });
-    expect(forgotPasswordResult(err(429))).toEqual({ tone: 'error', key: 'auth.errors.tooMany' });
-    expect(forgotPasswordResult(err(503))).toEqual({ tone: 'error', key: 'auth.errors.generic' });
-  });
-
-  it('never takes a busy server (503 AUTH_BUSY) for a sent link', () => {
-    expect(forgotPasswordResult(err(503, 'AUTH_BUSY'))).toEqual({ tone: 'error', key: 'auth.errors.busy' });
+  it('never takes a busy server (503 AUTH_BUSY) for a sent code', () => {
+    expect(forgotPasswordResult(err(503, 'AUTH_BUSY'))).toEqual({ kind: 'error', key: 'auth.errors.busy' });
   });
 });
 
@@ -162,7 +166,7 @@ describe('503 AUTH_BUSY on the password endpoints', () => {
   const busy = err(503, 'AUTH_BUSY');
 
   it('is a form message to retry on sign-up, sign-in and reset', () => {
-    expect(signUpErrorPlacement(busy)).toEqual({ kind: 'form', fields: {}, messageKey: 'auth.errors.busy' });
+    expect(signUpErrorPlacement(busy)).toEqual({ fields: {}, messageKey: 'auth.errors.busy' });
     expect(signInErrorMessageKey(busy)).toBe('auth.errors.busy');
     expect(resetErrorPlacement(busy)).toEqual({ kind: 'message', key: 'auth.errors.busy' });
   });
@@ -173,27 +177,39 @@ describe('503 AUTH_BUSY on the password endpoints', () => {
   });
 });
 
-describe('Set a new password refusals (all 400, confirmed)', () => {
-  it('puts WEAK_PASSWORD under the field', () => {
+describe('Reset password', () => {
+  it('checks the code and the new password before sending', () => {
+    expect(resetFormIssues({ code: '', password: '' })).toEqual({
+      code: 'auth.code.errors.required',
+      password: AUTH_FORM_ERROR_KEYS.passwordRequired,
+    });
+    expect(resetFormIssues({ code: '12 34', password: '12345678' })).toEqual({ code: 'auth.code.errors.incomplete' });
+    expect(resetFormIssues({ code: '١٢٣ ٤٥٦', password: '12345678' })).toEqual({});
+  });
+
+  it('puts WEAK_PASSWORD under the password, by its reason', () => {
     expect(resetErrorPlacement(err(400, 'WEAK_PASSWORD'))).toEqual({
       kind: 'field',
       field: 'password',
       key: AUTH_FORM_ERROR_KEYS.weakPassword,
     });
-  });
-
-  it('offers a new link for an expired or used one', () => {
-    expect(resetErrorPlacement(err(400, 'RESET_TOKEN_EXPIRED'))).toEqual({
-      kind: 'link',
-      key: AUTH_FORM_ERROR_KEYS.resetExpired,
-    });
-    expect(resetErrorPlacement(err(400, 'RESET_TOKEN_INVALID'))).toEqual({
-      kind: 'link',
-      key: AUTH_FORM_ERROR_KEYS.resetInvalid,
+    expect(resetErrorPlacement(err(400, 'WEAK_PASSWORD', { reason: 'TOO_SHORT' }))).toEqual({
+      kind: 'field',
+      field: 'password',
+      key: AUTH_FORM_ERROR_KEYS.passwordShort,
     });
   });
 
-  it('says anything else as a message', () => {
+  it('puts RESET_CODE_INVALID under the code (with Send a new code)', () => {
+    expect(resetErrorPlacement(err(400, 'RESET_CODE_INVALID'))).toEqual({
+      kind: 'code',
+      key: AUTH_FORM_ERROR_KEYS.resetCodeInvalid,
+    });
+  });
+
+  it('says ACCOUNT_LOCKED, the 429 limit and anything else as a message', () => {
+    expect(resetErrorPlacement(err(403, 'ACCOUNT_LOCKED'))).toEqual({ kind: 'message', key: 'auth.errors.locked' });
+    expect(resetErrorPlacement(err(429))).toEqual({ kind: 'message', key: 'auth.errors.tooMany' });
     expect(resetErrorPlacement(err(0))).toEqual({ kind: 'message', key: 'auth.errors.network' });
   });
 });

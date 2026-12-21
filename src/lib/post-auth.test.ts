@@ -3,21 +3,21 @@ import en from '../i18n/locales/en.json';
 import type { TokenPair } from '../shared/dto/auth';
 import { Roles } from '../shared/enums';
 
-import { AUTH_NOTICES, AUTH_ROUTES, JOIN_ROLES, LEGACY_AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from './auth-routes';
+import { AUTH_NOTICES, AUTH_ROUTES, LEGACY_AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from './auth-routes';
 import {
   AUTH_NOTICE_COPY,
   POST_AUTH_DESTINATIONS,
+  SIGNED_IN_STEPS,
   accountHasNoName,
   nameStepVariant,
   pairForStorage,
   postAuthCleanup,
   PROVIDER_NOT_CONFIGURED_KEY,
   authNoticeFromParam,
-  joinRoleParam,
   legacyAuthRedirect,
   nameSaveOutcome,
   postAuthDestination,
-  signupRoleFromParam,
+  signedInStep,
   socialAuthOutcome,
 } from './post-auth';
 
@@ -128,25 +128,44 @@ describe('which name step to draw', () => {
   });
 });
 
-describe('the role param', () => {
-  it('reads talent and producer, and nothing else', () => {
-    expect(signupRoleFromParam(JOIN_ROLES.Talent)).toBe(Roles.TALENT);
-    expect(signupRoleFromParam(JOIN_ROLES.Producer)).toBe(Roles.PRODUCER);
-    for (const value of [undefined, '', 'TALENT', 'admin', ['talent']]) {
-      expect(signupRoleFromParam(value)).toBeNull();
-    }
+describe('the steps after sign-up', () => {
+  const user = (over: Record<string, unknown> = {}) => ({
+    fullName: 'Mona Zaki',
+    roleConfirmed: true,
+    emailVerified: true,
+    ...over,
   });
 
-  it('round-trips', () => {
-    expect(signupRoleFromParam(joinRoleParam(Roles.TALENT))).toBe(Roles.TALENT);
-    expect(signupRoleFromParam(joinRoleParam(Roles.PRODUCER))).toBe(Roles.PRODUCER);
+  it('asks for the name first, then the account type', () => {
+    expect(signedInStep({ user: user({ fullName: null, roleConfirmed: false }), verifyOffered: true })).toBe(
+      SIGNED_IN_STEPS.Name,
+    );
+    expect(signedInStep({ user: user({ roleConfirmed: false, emailVerified: false }), verifyOffered: true })).toBe(
+      SIGNED_IN_STEPS.AccountType,
+    );
+  });
+
+  it('offers Verify email after the type, only after a password sign-up that is still unverified', () => {
+    expect(signedInStep({ user: user({ emailVerified: false }), verifyOffered: true })).toBe(
+      SIGNED_IN_STEPS.VerifyEmail,
+    );
+    expect(signedInStep({ user: user({ emailVerified: false }), verifyOffered: false })).toBe(
+      SIGNED_IN_STEPS.Profile,
+    );
+    expect(signedInStep({ user: user({ emailVerified: true }), verifyOffered: true })).toBe(SIGNED_IN_STEPS.Profile);
+  });
+
+  it('reads an absent emailVerified (a stored session, an older server) as verified', () => {
+    expect(signedInStep({ user: user({ emailVerified: undefined }), verifyOffered: true })).toBe(
+      SIGNED_IN_STEPS.Profile,
+    );
   });
 });
 
 describe('notices', () => {
   it('only reads the ones the screen shows', () => {
     expect(authNoticeFromParam('noAccount', [AUTH_NOTICES.NoAccount])).toBe(AUTH_NOTICES.NoAccount);
-    expect(authNoticeFromParam('passwordReset', [AUTH_NOTICES.NoAccount])).toBeNull();
+    expect(authNoticeFromParam('resetLinkRetired', [AUTH_NOTICES.NoAccount])).toBeNull();
     expect(authNoticeFromParam(undefined, [AUTH_NOTICES.NoAccount])).toBeNull();
   });
 
@@ -158,7 +177,7 @@ describe('notices', () => {
 });
 
 describe('Apple / Google refusals', () => {
-  it('sends a sign-in with no account to Welcome', () => {
+  it('sends a sign-in with no account to Create account', () => {
     expect(socialAuthOutcome(err(404, 'ACCOUNT_NOT_FOUND'))).toEqual({ kind: 'noAccount' });
   });
 
@@ -174,13 +193,6 @@ describe('Apple / Google refusals', () => {
     expect(
       authNoticeFromParam(AUTH_NOTICES.SocialEmailUnverified, [AUTH_NOTICES.SocialEmailUnverified]),
     ).toBe(AUTH_NOTICES.SocialEmailUnverified);
-  });
-
-  it('hands a refused referral code to the field', () => {
-    expect(socialAuthOutcome(err(400, 'REFERRAL_CODE_INVALID', { reason: 'EXPIRED' }))).toEqual({
-      kind: 'referral',
-      failure: { kind: 'invalid', reason: 'EXPIRED', pausedMessage: null },
-    });
   });
 
   it('says a provider the server has not set up yet plainly, pointing to email', () => {

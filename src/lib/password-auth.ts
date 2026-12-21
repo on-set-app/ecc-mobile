@@ -13,12 +13,13 @@ import {
   authErrorCopyKey,
   authErrorStatus,
   isAuthError,
+  weakPasswordReason,
 } from './auth-error-codes';
-import { referralFailureFromError, type ReferralFailure } from './referral-signup';
+import { oneTimeCodeIssueKey } from './one-time-code';
 
 // =============================================================================
-// Email + password forms (2026-12-17): Sign up with email, Sign in, Set a new
-// password. The pure half: what each field says, and where each server
+// Email + password forms (2026-12-17; B1 2026-12-21): Create account, Sign
+// in, Forgot password and Reset password (a 6-digit code). The pure half: what each field says, and where each server
 // answer is shown (under a field, or as the one form message). No React, no
 // network, so jest reaches every branch.
 //   * The password rule (AUTH-CONTRACT.md): 8 to 128 characters, counted as
@@ -29,7 +30,14 @@ import { referralFailureFromError, type ReferralFailure } from './referral-signu
 export const EMAIL_PASSWORD_FIELDS = ['email', 'password'] as const;
 export type EmailPasswordField = (typeof EMAIL_PASSWORD_FIELDS)[number];
 
-export const RESET_PASSWORD_FIELDS = ['password'] as const;
+/** Create account, top to bottom (the ticks are checked apart: signUpTicksIssueKey). */
+export const SIGN_UP_FIELDS = ['fullName', 'email', 'password'] as const;
+export type SignUpField = (typeof SIGN_UP_FIELDS)[number];
+
+export const FORGOT_PASSWORD_FIELDS = ['email'] as const;
+export type ForgotPasswordField = (typeof FORGOT_PASSWORD_FIELDS)[number];
+
+export const RESET_PASSWORD_FIELDS = ['code', 'password'] as const;
 export type ResetPasswordField = (typeof RESET_PASSWORD_FIELDS)[number];
 
 export const AUTH_FORM_ERROR_KEYS = {
@@ -41,10 +49,8 @@ export const AUTH_FORM_ERROR_KEYS = {
   emailInUse: 'auth.form.errors.emailInUse',
   weakPassword: 'auth.form.errors.weakPassword',
   invalidCredentials: 'auth.signIn.errors.invalidCredentials',
-  askEmailForReset: 'auth.forgot.askEmail',
-  resetLinkSent: 'auth.forgot.sent',
-  resetExpired: 'auth.reset.errors.expired',
-  resetInvalid: 'auth.reset.errors.invalid',
+  ticksRequired: 'auth.signUp.errors.ticks',
+  resetCodeInvalid: 'auth.reset.errors.codeInvalid',
 } as const;
 
 /** The address as the server will key it, or null when it is not one. */
@@ -107,14 +113,24 @@ function compact<F extends string>(entries: [F, string | null][]): FieldIssueKey
   return out;
 }
 
-export function signUpFormIssues(input: {
-  email: string;
-  password: string;
-}): FieldIssueKeys<EmailPasswordField> {
-  return compact<EmailPasswordField>([
+/**
+ * Create account's email and password. The name's line takes params, so the
+ * screen adds it from fullNameIssue.
+ */
+export function signUpFormIssues(input: { email: string; password: string }): FieldIssueKeys<SignUpField> {
+  return compact<SignUpField>([
     ['email', emailIssueKey(input.email)],
     ['password', newPasswordIssueKey(input.password)],
   ]);
+}
+
+/**
+ * The two ticks on Create account, Terms and "I am 18 or older": both are
+ * required (the prototype's sign-up tick is a required box), for the email
+ * form and for Apple / Google alike. Null once both are ticked.
+ */
+export function signUpTicksIssueKey(input: { terms: boolean; adult: boolean }): string | null {
+  return input.terms && input.adult ? null : AUTH_FORM_ERROR_KEYS.ticksRequired;
 }
 
 export function signInFormIssues(input: {
@@ -133,32 +149,39 @@ export interface AuthErrorPlacement<F extends string> {
   messageKey: string | null;
 }
 
-export type SignUpErrorPlacement =
-  /** `offerSignIn`: the address has an account; offer Sign in with it filled in. */
-  | ({ kind: 'form'; offerSignIn?: true } & AuthErrorPlacement<EmailPasswordField>)
-  /** The referral code was refused: the join screen's field says why. */
-  | { kind: 'referral'; failure: ReferralFailure };
+/**
+ * WEAK_PASSWORD's line, by `params.reason` (B1: TOO_SHORT, TOO_LONG, BLANK);
+ * the general rule when the server sent no reason this build knows.
+ */
+export function weakPasswordKey(error: unknown): string {
+  switch (weakPasswordReason(error)) {
+    case 'TOO_SHORT':
+      return AUTH_FORM_ERROR_KEYS.passwordShort;
+    case 'TOO_LONG':
+      return AUTH_FORM_ERROR_KEYS.passwordLong;
+    case 'BLANK':
+      return AUTH_FORM_ERROR_KEYS.passwordRequired;
+    default:
+      return AUTH_FORM_ERROR_KEYS.weakPassword;
+  }
+}
 
-/** POST /auth/password/signup refused. */
-export function signUpErrorPlacement(error: unknown): SignUpErrorPlacement {
+/**
+ * POST /auth/password/signup refused. `offerSignIn`: the address has an
+ * account; offer Sign in with it filled in. The sign-up carries no referral
+ * code any more (B1: it goes with the account type), so no referral refusal
+ * can come back here.
+ */
+export function signUpErrorPlacement(
+  error: unknown,
+): AuthErrorPlacement<SignUpField> & { offerSignIn?: true } {
   if (isAuthError(error, AUTH_ERROR_CODES.EmailInUse)) {
-    return {
-      kind: 'form',
-      fields: { email: AUTH_FORM_ERROR_KEYS.emailInUse },
-      messageKey: null,
-      offerSignIn: true,
-    };
+    return { fields: { email: AUTH_FORM_ERROR_KEYS.emailInUse }, messageKey: null, offerSignIn: true };
   }
   if (isAuthError(error, AUTH_ERROR_CODES.WeakPassword)) {
-    return {
-      kind: 'form',
-      fields: { password: AUTH_FORM_ERROR_KEYS.weakPassword },
-      messageKey: null,
-    };
+    return { fields: { password: weakPasswordKey(error) }, messageKey: null };
   }
-  const failure = referralFailureFromError(error);
-  if (failure) return { kind: 'referral', failure };
-  return { kind: 'form', fields: {}, messageKey: authErrorCopyKey(error) };
+  return { fields: {}, messageKey: authErrorCopyKey(error) };
 }
 
 /**
@@ -172,56 +195,48 @@ export function signInErrorMessageKey(error: unknown): string {
   return authErrorCopyKey(error);
 }
 
-export type ForgotPasswordStep =
-  | { kind: 'send'; email: string }
-  /** No usable address typed: say so under the email field. */
-  | { kind: 'askEmail'; fieldKey: string };
-
-/** "Forgot password?" uses the address typed above it, or asks for one. */
-export function forgotPasswordStep(rawEmail: string): ForgotPasswordStep {
-  const email = parsedEmail(rawEmail);
-  if (email) return { kind: 'send', email };
-  const issue = emailIssueKey(rawEmail);
-  return {
-    kind: 'askEmail',
-    fieldKey: issue === AUTH_FORM_ERROR_KEYS.emailInvalid ? issue : AUTH_FORM_ERROR_KEYS.askEmailForReset,
-  };
-}
-
 /**
- * What follows POST /auth/password/forgot. The line is neutral whether or not
- * the address has an account; only a request that never got an answer (or
- * was throttled) says something else, since no email can be on its way.
+ * What follows POST /auth/password/forgot (B1: it emails a 6-digit code).
+ * The answer is 204 whether or not the address has an account, so anything
+ * the server answered goes on to the code screen; only a request that never
+ * got an answer, was throttled or found the server busy stays, since no
+ * email can be on its way.
  */
-export function forgotPasswordResult(
-  error: unknown,
-): { tone: 'notice'; key: string } | { tone: 'error'; key: string } {
-  if (error === null || error === undefined) {
-    return { tone: 'notice', key: AUTH_FORM_ERROR_KEYS.resetLinkSent };
-  }
+export function forgotPasswordResult(error: unknown): { kind: 'sent' } | { kind: 'error'; key: string } {
+  if (error === null || error === undefined) return { kind: 'sent' };
   const status = authErrorStatus(error);
   if (status === null || status === 429 || status >= 500) {
-    return { tone: 'error', key: authErrorCopyKey(error) };
+    return { kind: 'error', key: authErrorCopyKey(error) };
   }
-  return { tone: 'notice', key: AUTH_FORM_ERROR_KEYS.resetLinkSent };
+  return { kind: 'sent' };
+}
+
+/** Reset password's fields before sending: the code (6 digits), the new password. */
+export function resetFormIssues(input: { code: string; password: string }): FieldIssueKeys<ResetPasswordField> {
+  return compact<ResetPasswordField>([
+    ['code', oneTimeCodeIssueKey(input.code)],
+    ['password', newPasswordIssueKey(input.password)],
+  ]);
 }
 
 export type ResetErrorPlacement =
   | { kind: 'field'; field: ResetPasswordField; key: string }
-  /** The link itself is no good: a new one is asked for from Sign in. */
-  | { kind: 'link'; key: string }
+  /** RESET_CODE_INVALID: under the code, with "Send a new code". */
+  | { kind: 'code'; key: string }
   | { kind: 'message'; key: string };
 
-/** POST /auth/password/reset refused (confirmed: every error is a 400). */
+/**
+ * POST /auth/password/reset refused (B1). WEAK_PASSWORD is checked first and
+ * spends no try, so the code stays usable; every code failure is one answer,
+ * RESET_CODE_INVALID. ACCOUNT_LOCKED, AUTH_BUSY and the 429 limit are the
+ * general lines.
+ */
 export function resetErrorPlacement(error: unknown): ResetErrorPlacement {
   if (isAuthError(error, AUTH_ERROR_CODES.WeakPassword)) {
-    return { kind: 'field', field: 'password', key: AUTH_FORM_ERROR_KEYS.weakPassword };
+    return { kind: 'field', field: 'password', key: weakPasswordKey(error) };
   }
-  if (isAuthError(error, AUTH_ERROR_CODES.ResetTokenExpired)) {
-    return { kind: 'link', key: AUTH_FORM_ERROR_KEYS.resetExpired };
-  }
-  if (isAuthError(error, AUTH_ERROR_CODES.ResetTokenInvalid)) {
-    return { kind: 'link', key: AUTH_FORM_ERROR_KEYS.resetInvalid };
+  if (isAuthError(error, AUTH_ERROR_CODES.ResetCodeInvalid)) {
+    return { kind: 'code', key: AUTH_FORM_ERROR_KEYS.resetCodeInvalid };
   }
   return { kind: 'message', key: authErrorCopyKey(error) };
 }

@@ -5,15 +5,11 @@ import { AUTH_ERROR_CODES, authErrorCopyKey, authErrorStatus, isAuthError } from
 import {
   AUTH_NOTICES,
   AUTH_ROUTES,
-  JOIN_ROLES,
   LEGACY_AUTH_ROUTES,
   LEGACY_SIGN_IN_INTENT,
   SIGNED_OUT_ENTRY_ROUTE,
   type AuthNotice,
-  type JoinRole,
 } from './auth-routes';
-import { referralFailureFromError, type ReferralFailure } from './referral-signup';
-import type { SignupRole } from './signup-flow';
 
 // =============================================================================
 // After a sign-up or sign-in answers (2026-12-17): where the user goes, and
@@ -80,9 +76,9 @@ export function pairForStorage(pair: TokenPair, destination: PostAuthDestination
 
 /**
  * What a fresh session clears on the device. The invite link's code and the
- * sign-up draft (which holds the referral field) stay while the role is not
- * confirmed: /role sends them (the safety net). Once confirmed they belong to
- * nobody.
+ * sign-up draft (which holds the referral field) stay while the type is not
+ * chosen: Choose your account sends the code with Talent (B1). Once
+ * confirmed they belong to nobody.
  */
 export function postAuthCleanup(user: Pick<TokenPair['user'], 'role' | 'roleConfirmed'>): {
   clearPendingInvite: boolean;
@@ -108,15 +104,36 @@ export function nameStepVariant(
   return 'neutral';
 }
 
-/** The join and email sign-up screens' `role` param, or null for anything else. */
-export function signupRoleFromParam(value: unknown): SignupRole | null {
-  if (value === JOIN_ROLES.Talent) return Roles.TALENT;
-  if (value === JOIN_ROLES.Producer) return Roles.PRODUCER;
-  return null;
-}
+/** Where the root gate (app/index.tsx) sends a signed-in session, before its profile. */
+export const SIGNED_IN_STEPS = {
+  /** No name yet (an Apple / Google sign-up without one, or a name not saved). */
+  Name: 'name',
+  /** B1: no type yet (`roleConfirmed: false`): Choose your account. */
+  AccountType: 'accountType',
+  /** B1: a password sign-up on this device, address not verified yet. */
+  VerifyEmail: 'verifyEmail',
+  /** The profile setup or home, as before. */
+  Profile: 'profile',
+} as const;
 
-export function joinRoleParam(role: SignupRole): JoinRole {
-  return role === Roles.PRODUCER ? JOIN_ROLES.Producer : JOIN_ROLES.Talent;
+export type SignedInStep = (typeof SIGNED_IN_STEPS)[keyof typeof SIGNED_IN_STEPS];
+
+/**
+ * The order after sign-up: the name, the account type, then — only after a
+ * password sign-up on this device that is still unverified — Verify email
+ * (it can be skipped: the server refuses an unverified account nothing),
+ * then the existing profile setup. An absent `emailVerified` (stored
+ * sessions, older servers) reads as verified.
+ */
+export function signedInStep(input: {
+  user: Pick<TokenPair['user'], 'fullName' | 'roleConfirmed' | 'emailVerified'>;
+  /** Verify email is still offered to this account (src/store/email-verify-offer.ts). */
+  verifyOffered: boolean;
+}): SignedInStep {
+  if (accountHasNoName(input.user)) return SIGNED_IN_STEPS.Name;
+  if (!input.user.roleConfirmed) return SIGNED_IN_STEPS.AccountType;
+  if (input.verifyOffered && input.user.emailVerified === false) return SIGNED_IN_STEPS.VerifyEmail;
+  return SIGNED_IN_STEPS.Profile;
 }
 
 /** A `notice` param the screen knows, or null. */
@@ -127,20 +144,16 @@ export function authNoticeFromParam(value: unknown, allowed: readonly AuthNotice
 }
 
 export const AUTH_NOTICE_COPY: Record<AuthNotice, { key: string; tone: 'notice' | 'danger' }> = {
-  [AUTH_NOTICES.NoAccount]: { key: 'auth.welcome.noAccount', tone: 'notice' },
-  [AUTH_NOTICES.PasswordReset]: { key: 'auth.notices.passwordReset', tone: 'notice' },
-  [AUTH_NOTICES.ResetLinkInvalid]: { key: 'auth.notices.resetLinkInvalid', tone: 'danger' },
-  [AUTH_NOTICES.ResetLinkIncomplete]: { key: 'auth.notices.resetLinkIncomplete', tone: 'danger' },
+  [AUTH_NOTICES.NoAccount]: { key: 'auth.notices.noAccount', tone: 'notice' },
+  [AUTH_NOTICES.ResetLinkRetired]: { key: 'auth.notices.resetLinkRetired', tone: 'notice' },
   [AUTH_NOTICES.SocialEmailUnverified]: { key: 'auth.notices.socialEmailUnverified', tone: 'notice' },
 };
 
 export type SocialAuthOutcome =
-  /** Sign-in with no account: Welcome, saying so. */
+  /** Sign-in with no account: Create account, saying so. */
   | { kind: 'noAccount' }
   /** The provider has not verified the email: Sign in (email + password), saying so. */
   | { kind: 'emailUnverified' }
-  /** The talent's referral code was refused: the join screen's field says why. */
-  | { kind: 'referral'; failure: ReferralFailure }
   /** Anything else: the form message. */
   | { kind: 'message'; key: string };
 
@@ -154,8 +167,6 @@ export function socialAuthOutcome(error: unknown): SocialAuthOutcome {
   if (isAuthError(error, AUTH_ERROR_CODES.AuthProviderNotConfigured)) {
     return { kind: 'message', key: PROVIDER_NOT_CONFIGURED_KEY };
   }
-  const failure = referralFailureFromError(error);
-  if (failure) return { kind: 'referral', failure };
   return { kind: 'message', key: authErrorCopyKey(error) };
 }
 
@@ -182,8 +193,7 @@ export function nameSaveOutcome(error: unknown): 'continue' | 'invalid' | 'retry
 
 /**
  * Where a retired route sends an old link or a flow left half-way in the
- * previous build: a sign-in to Sign in, everything else to Welcome (whose
- * Join buttons replace the account-type step). An address an old link
+ * previous build: a sign-in to Sign in, everything else to Welcome. An address an old link
  * carried is kept for the Sign in email field.
  */
 export function legacyAuthRedirect(input: {
