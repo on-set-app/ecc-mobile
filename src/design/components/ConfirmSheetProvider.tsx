@@ -1,4 +1,4 @@
-import { MaterialSurface } from '@/components/ui/chrome-material';
+import { MaterialSurface, useRimWidth } from '@/components/ui/chrome-material';
 import {
   createContext,
   useCallback,
@@ -51,8 +51,10 @@ import { Text } from './Text';
 // dismisses first, then runs its onPress — same contract as Alert.alert.
 // =============================================================================
 
-/** The menu cards clip their rows (pressed fills) to the card's corners. */
-const menuClip = { borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' } as const;
+/** The menu cards clip their rows (pressed fills) to the card's inner corners. */
+function menuClip(rimWidth: number) {
+  return { borderRadius: radius.lg - rimWidth, borderCurve: 'continuous', overflow: 'hidden' } as const;
+}
 
 export interface ConfirmSheetAction {
   label: string;
@@ -100,6 +102,7 @@ export function useConfirmSheet(): ConfirmSheetApi {
 
 export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
   const theme = useTheme();
+  const rimWidth = useRimWidth();
   const [options, setOptions] = useState<ConfirmSheetOptions | null>(null);
   // An action's onPress must run after the sheet has left the tree —
   // Alert.alert semantics; some handlers immediately present another sheet.
@@ -244,7 +247,7 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                 ) : null}
                 {/* Clipped on an inner view, so the card's shadow is not cut off on iOS. */}
                 <MaterialSurface tone="card" cornerRadius={radius.lg}>
-                  <View style={menuClip}>
+                  <View style={menuClip(rimWidth)}>
                   {(options.actions ?? []).map((action, index) => (
                     <View key={`${index}-${action.label}`}>
                       {index > 0 ? (
@@ -264,7 +267,7 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                 </MaterialSurface>
                 {options.cancelLabel ? (
                   <MaterialSurface tone="card" cornerRadius={radius.lg}>
-                    <View style={menuClip}>
+                    <View style={menuClip(rimWidth)}>
                       <ListRow title={options.cancelLabel} chevron={false} onPress={dismiss} />
                     </View>
                   </MaterialSurface>

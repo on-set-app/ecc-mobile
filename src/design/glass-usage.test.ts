@@ -65,6 +65,7 @@ const MATERIAL_DECISION = 'src/lib/material.ts';
 const SETTINGS_PROVIDER = 'hooks/use-accessibility-settings.tsx';
 /** Parts repeated per row: they must not own glass (or only on request). */
 const PER_ROW_PARTS = [
+  'src/design/components/Button.tsx',
   'src/design/components/Chip.tsx',
   'src/design/components/ListGroup.tsx',
   'src/design/components/Surface.tsx',

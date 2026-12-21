@@ -2,7 +2,7 @@ import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { MaterialSurface } from '@/components/ui/chrome-material';
+import { MaterialSurface, useRimWidth } from '@/components/ui/chrome-material';
 import { IconSymbol, type IconSymbolName } from '@/components/ui/icon-symbol';
 
 import { mirrorForDirection } from '../../i18n/direction';
@@ -39,6 +39,7 @@ interface ListGroupProps {
 
 export function ListGroup({ header, footer, children, style }: ListGroupProps) {
   const theme = useTheme();
+  const rimWidth = useRimWidth();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View style={[{ gap: space[2] }, style]}>
@@ -50,7 +51,7 @@ export function ListGroup({ header, footer, children, style }: ListGroupProps) {
       {/* Repeated per screen and per list: never owns glass. The clip is on
           an inner view so the solid twin's shadow is not cut off on iOS. */}
       <MaterialSurface tone="card" shadow="card" ownGlass={false} cornerRadius={radius.lg}>
-        <View style={{ borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' }}>
+        <View style={{ borderRadius: radius.lg - rimWidth, borderCurve: 'continuous', overflow: 'hidden' }}>
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>
             {i > 0 ? (

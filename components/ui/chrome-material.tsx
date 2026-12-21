@@ -150,6 +150,26 @@ export interface MaterialSurfaceProps extends Omit<ViewProps, 'style' | 'childre
 }
 
 /**
+ * The width of a surface's rim: a hairline, or the full-point control
+ * outline under Increase Contrast. An inner view that clips to the surface's
+ * corners uses `cornerRadius - useRimWidth()`, so it meets the rim exactly.
+ */
+export function useRimWidth(): number {
+  return useAccessibilitySettings().increaseContrast ? size.outlineStrong : StyleSheet.hairlineWidth;
+}
+
+/**
+ * The rim of a surface lifted off the canvas (not on glass). The large
+ * neutral tones' light edge is white, which vanishes on the light canvas, so
+ * they take the `border` hairline; the others keep their own edge.
+ */
+function restingEdge(theme: Theme, tone: GlassTone): string {
+  return tone === 'card' || tone === 'control' || tone === 'bar' || tone === 'sheet'
+    ? theme.border
+    : theme.glass[tone].edge;
+}
+
+/**
  * A glass surface in its material. Children sit on top and know they are on
  * glass, so a surface inside it draws only its veil.
  */
@@ -168,7 +188,9 @@ export function MaterialSurface({
 }: MaterialSurfaceProps) {
   const theme = useTheme();
   const kind = useMaterialKind(ownGlass);
+  const onGlass = use(InsideGlassContext);
   const { increaseContrast } = useAccessibilitySettings();
+  const rimWidth = useRimWidth();
   const rtl = useIsRtl();
   const spec = theme.glass[tone];
   const solid = kind === MaterialKinds.Solid;
@@ -176,12 +198,17 @@ export function MaterialSurface({
     corners === 'top'
       ? { borderTopStartRadius: cornerRadius, borderTopEndRadius: cornerRadius, borderCurve: 'continuous' }
       : { borderRadius: cornerRadius, borderCurve: 'continuous' };
+  // Lifted off the canvas: anything not drawn on glass (the solid twin, or a
+  // veil with no glass under it) carries the tone's shadow and a resting rim,
+  // so a veiled card is as defined as its solid twin. Glass casts its own.
+  const lifted = kind !== MaterialKinds.Glass && !onGlass;
   // Under Increase Contrast every rim is the control outline, a full point.
+  // On glass the rim is the tone's light edge; lifted, it is the resting edge.
   const rim: ViewStyle = rimless
     ? {}
     : increaseContrast
-      ? { borderWidth: size.outlineStrong, borderColor: theme.borderControl }
-      : { borderWidth: StyleSheet.hairlineWidth, borderColor: spec.edge };
+      ? { borderWidth: rimWidth, borderColor: theme.borderControl }
+      : { borderWidth: rimWidth, borderColor: lifted ? restingEdge(theme, tone) : spec.edge };
   // An opaque fill for the solid twin, a pressed surface or a selected one.
   const flatFill = pressed ? theme.pressedFill : (fill ?? (solid ? spec.solid : undefined));
   const ends = gradientEnds(rtl);
@@ -196,7 +223,7 @@ export function MaterialSurface({
         shape,
         rim,
         solid ? { backgroundColor: flatFill } : null,
-        solid && shadow ? shadowStyle(theme, shadow) : null,
+        lifted && shadow ? shadowStyle(theme, shadow) : null,
         style,
       ]}
     >
