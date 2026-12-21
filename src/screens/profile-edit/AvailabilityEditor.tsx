@@ -48,7 +48,7 @@ export function AvailabilityEditor() {
   const profile = editor.load.status === 'ready' ? editor.load.profile : null;
   const knowsNewLists = profile !== null && knowsValueLists(profile);
   const knowsStatus = profile !== null && knowsProfilePhase(profile);
-  const window = availableFromWindow();
+  const fromWindow = availableFromWindow();
 
   const errorText = {
     availableFrom: errors.availableFrom ? t('profile.editors.availability.errors.window') : undefined,
@@ -56,8 +56,8 @@ export function AvailabilityEditor() {
   };
 
   const onSave = () => {
-    if (editor.draft === null) return;
-    const checked = checkAvailability(editor.draft, knowsNewLists);
+    if (editor.draft === null || profile === null) return;
+    const checked = checkAvailability(editor.draft, availabilityDraft(profile), { knowsNewLists, knowsStatus });
     if (!checked.ok) {
       setErrors(checked.errors);
       announceFirstError([
@@ -96,7 +96,7 @@ export function AvailabilityEditor() {
                   />
                 ))}
               </ListGroup>
-              {takesAvailableFrom(draft.status) ? (
+              {draft.status !== null && takesAvailableFrom(draft.status) ? (
                 <Stack gap={2}>
                   <DateField
                     label={t('profile.editors.availability.fromLabel')}
@@ -107,8 +107,8 @@ export function AvailabilityEditor() {
                       editor.setDraft((prev) => ({ ...prev, availableFrom: iso.slice(0, CALENDAR_DAY_LENGTH) }));
                       setErrors((prev) => ({ ...prev, availableFrom: undefined }));
                     }}
-                    minDate={dayToDate(window.min)}
-                    maxDate={dayToDate(window.max)}
+                    minDate={dayToDate(fromWindow.min)}
+                    maxDate={dayToDate(fromWindow.max)}
                   />
                   {draft.availableFrom !== null ? (
                     <Button
