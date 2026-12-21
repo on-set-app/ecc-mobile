@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Avatar, ListGroup, ListRow, Text } from '@/src/design/components';
+import { Avatar, ListGroup, ListRow, Section, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { radius } from '@/src/design/tokens';
 import { isolate } from '@/src/lib/bidi';
 import { todayCalendarDay } from '@/src/lib/calendar-days';
 import { cityLabel } from '@/src/lib/location-labels';
@@ -68,10 +68,7 @@ export function NeedsYou({ rows, capped = false, onOpen }: NeedsYouProps) {
   const lang: Lang = i18n.language === 'en' ? 'en' : 'ar';
   if (rows.length === 0) return null;
   return (
-    <View style={{ gap: space[3] }}>
-      <Text variant="title3" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
-        {t('projects.needsYou.title')}
-      </Text>
+    <Section title={t('projects.needsYou.title')}>
       <ListGroup>
         {rows.map((row) => {
           switch (row.kind) {
@@ -113,7 +110,7 @@ export function NeedsYou({ rows, capped = false, onOpen }: NeedsYouProps) {
           }
         })}
       </ListGroup>
-    </View>
+    </Section>
   );
 }
 
