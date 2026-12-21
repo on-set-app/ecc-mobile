@@ -450,6 +450,17 @@ function SearchScreen() {
           />
         </View>
 
+        {/* The talent's applications and invitations live one step in
+            (My applications), now that the bar has four tabs. */}
+        <View style={{ flexDirection: 'row' }}>
+          <Button
+            label={t('applications.myTitle')}
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push('/my-applications' as never)}
+          />
+        </View>
+
         <View
           style={{
             flexDirection: 'row',

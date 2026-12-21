@@ -14,8 +14,8 @@ import { homeHrefForRole } from './route-access';
 // pure and tested; app/tapes/* and app/tape-requests/* only render it.
 // =============================================================================
 
-/** The talent's applications list (the Applications tab). */
-export const TALENT_APPLICATIONS_ROUTE = '/(tabs)/applications';
+/** The talent's applications list (My applications, reached from Roles). */
+export const TALENT_APPLICATIONS_ROUTE = '/my-applications';
 
 /**
  * Where a retired tape link goes, by the signed-in role. A producer has no

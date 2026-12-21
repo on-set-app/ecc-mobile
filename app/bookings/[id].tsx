@@ -121,12 +121,12 @@ function BookingDetailScreen() {
     session.status === 'signed-in' ? session.pair.user.role : 'TALENT';
   // Cold-start fallback for Back. The producer Bookings tab is retired
   // (production round 1), so a producer lands on Projects — where the
-  // booking's role and applicants live — and a talent on Applications,
+  // booking's role and applicants live — and a talent on My applications,
   // which lists their BOOKED applications.
   // Producers read the 409 codes in their own words (send, cancel, rate).
   const errorAudience = apiErrorAudienceFor(role);
   const backFallback =
-    role === 'PRODUCER' ? '/(tabs)/projects' : '/(tabs)/applications';
+    role === 'PRODUCER' ? '/(tabs)/projects' : '/my-applications';
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);

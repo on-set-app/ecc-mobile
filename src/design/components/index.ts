@@ -23,6 +23,7 @@ export {
   type DateRangeFieldProps,
 } from './DateField';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
+export { EnterView } from './EnterView';
 export {
   FloatingActionBar,
   useFloatingActionBarInset,
@@ -35,8 +36,10 @@ export {
 export { FieldError, FieldFootnote, FormMessage } from './FormErrors';
 export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';
+export { Hero, type HeroProps } from './Hero';
 export { Input } from './Input';
-export { DisclosureChevron, ListGroup, ListRow, type ListRowProps } from './ListGroup';
+export { DisclosureChevron, IconBox, ListGroup, ListRow, type ListRowProps } from './ListGroup';
+export { MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
 export { NativeHeader, type HeaderAction } from './NativeHeader';
 export {
   KeyboardAvoider,
@@ -61,11 +64,15 @@ export {
 export { ProjectStatusBadge } from './ProjectStatusBadge';
 export { RatingInput } from './RatingInput';
 export { RatingStars } from './RatingStars';
+export { usePressFeedback, useRipple, type PressFeedback, type RippleHandle } from './Ripple';
 export { RoundButton, type ChromeIconState, type RoundButtonProps } from './RoundButton';
 /** zIndex and elevation for chrome floating above scroll content (top rows, StatusBarBackdrop). */
 export { FLOATING_CHROME_LAYER } from '../../lib/floating-chrome';
+export { BackGlyph, ScreenHeader, type ScreenHeaderProps } from './ScreenHeader';
 export { ScreenShell } from './ScreenShell';
+export { Section, type SectionProps } from './Section';
 export { SheetHeader } from './SheetHeader';
+export { SheetPanel } from './SheetPanel';
 export { SearchField, type SearchFieldProps } from './SearchField';
 export { SendButton } from './SendButton';
 export { Segment } from './Segment';
@@ -77,8 +84,10 @@ export {
 export { StatusBarBackdrop } from './StatusBarBackdrop';
 export { Stack } from './Stack';
 export { Surface } from './Surface';
+export { TabBar, type TabBarItem } from './TabBar';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';
 export { Text } from './Text';
+export { Tile, type TileProps } from './Tile';
 export { Toast, type ToastAction, type ToastSeverity } from './Toast';
 export {
   ConfirmSheetProvider,

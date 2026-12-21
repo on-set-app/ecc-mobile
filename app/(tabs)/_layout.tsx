@@ -2,104 +2,69 @@ import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useEffect } from 'react';
-import {
-  type ColorValue,
-  Platform,
-  StyleSheet,
-  Text as RNText,
-  useWindowDimensions,
-} from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HapticTab } from '@/components/haptic-tab';
-import { TabBarBackground, useTabBarBackgroundKind } from '@/components/ui/tab-bar-background';
-import { TabBarIcon } from '@/components/ui/tab-bar-icon';
+import { TabBar, type TabBarItem } from '@/src/design/components/TabBar';
 import { useToastBottomBar } from '@/src/design/components/ToastProvider';
-import { useTheme } from '@/src/design/theme';
-import { fontFamilyFor, shadowFloat, typography } from '@/src/design/tokens';
 import { useRouteGuard } from '@/src/lib/route-guard';
 import {
-  DOCKED_TAB_BAR_HEIGHT,
-  DOCKED_TAB_BAR_PADDING_VERTICAL,
   floatingTabBarFrame,
-  tabBarChrome,
+  PRODUCER_TAB_ROUTES,
+  TabBarLabelsByRole,
+  TALENT_TAB_ROUTES,
   tabBarFloats,
-  TabBarLabelKeys,
-  TabBarOutlines,
 } from '@/src/lib/tab-bar-layout';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
-// Caption 12 is the tab-label style (DS). The navigator's own label box was
-// sized to the font size, which clipped Plex Arabic marks, so the label is
-// our own element with an explicit line box.
-const TAB_LABEL = typography.scale.caption;
-const TAB_ICON_SIZE = 24;
-
 // =============================================================================
-// Tab shell — ON-SET 2 information architecture (pilot v5):
-//   Talent:   Today · Roles · Applications · Messages · Profile
+// Tab shell — the information architecture:
+//   Talent:   Today · Roles · Messages · Profile
 //   Producer: Projects · Talent · Messages · Account
-// (simplification step 4: the producer Bookings tab is retired; a project's
-// bookings live on its board's Booked segment, app/projects/[id])
+// The talent's applications list is My applications (app/my-applications),
+// reached from Roles; /(tabs)/applications redirects there.
 //
-// Ink does the selecting: the active tab is ink (label + filled symbol), the
-// rest secondary (label + outline symbol). No amber in the bar; amber is
-// reserved for the one primary action on the screen. Selecting a tab plays
-// one short effect on its symbol (docs/design/motion-guideline.md).
+// The bar is our own TabBar (src/design/components/TabBar.tsx): a floating
+// glass capsule with a lens that slides to the selected tab, on its solid twin
+// wherever glass is not drawn (DESIGN.md, Materials). Geometry is
+// src/lib/tab-bar-layout.ts (tested). It floats over the screens on iOS and
+// Android, so every tab screen leaves room with useTabBarInset(); web docks it.
 //
-// Shape (src/lib/tab-bar-layout.ts, tested): on iOS and Android the bar is a
-// floating capsule, inset the same on both sides (one number, so
-// LTR and RTL match) and lifted onto the safe-area line above the home
-// indicator. It floats over the screens so content scrolls beneath it; every
-// tab screen leaves room with useTabBarInset(). Web keeps the docked bar.
-// Background: Liquid Glass on iOS 26+, system blur on older iOS, the opaque
-// `surface` with a `borderControl` outline and a soft shadow on Android and
-// under Reduce Transparency.
+// Every route stays REGISTERED: the bar draws only its role's tabs, so the
+// others stay reachable and every stored Notification.actionRoute keeps
+// resolving (/(tabs)/applications, /(tabs)/bookings and /(tabs)/index are
+// redirects).
 //
-// Every route stays REGISTERED. A tab that is not in a role's bar is hidden
-// with tabBarItemStyle.display, never unmounted, so every stored
-// Notification.actionRoute keeps resolving (/(tabs)/bookings, now a
-// redirect for both roles, and /(tabs)/index).
-//
-// Why not NativeTabs: in this expo-router version a `hidden` native tab
-// cannot be navigated to at all, which would break those stored routes and
-// the role-dependent bars; Android would also get the docked Material bar,
-// not this capsule. The full list and what would unblock it: DESIGN.md,
-// Materials. Glass here is chrome only (src/design/glass-usage.test.ts).
+// Why not NativeTabs: in this expo-router version a hidden native tab cannot
+// be navigated to at all, which would break those stored routes and the
+// role-dependent bars, and the native bar has no lens.
 // =============================================================================
 
 export default function TabLayout() {
-  const theme = useTheme();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const session = useSession();
   // Q2.5 (T-11): the tab shell is the widest authed surface in the app, so
-  // the guard sits on the layout rather than on five screens.
+  // the guard sits on the layout rather than on every screen.
   const access = useRouteGuard();
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
-  const locale = i18n.language === 'en' ? 'en' : 'ar';
-  const backgroundKind = useTabBarBackgroundKind();
-  const floats = tabBarFloats(Platform.OS);
   const frame = floatingTabBarFrame({
     windowWidth,
     safeAreaBottom: insets.bottom,
     safeAreaLeft: insets.left,
     safeAreaRight: insets.right,
   });
-  const chrome = tabBarChrome({ platform: Platform.OS, kind: backgroundKind });
-  const outlineWidth = chrome.outline === TabBarOutlines.None ? 0 : StyleSheet.hairlineWidth;
-  const outlineColor =
-    chrome.outline === TabBarOutlines.Control ? theme.borderControl : theme.border;
 
   // The toast host sits above the floating capsule on the tab screens, through
   // the same registry BottomBar uses. Not while a pushed screen or modal
   // covers the tabs (the layout is then unfocused in the root stack).
   const reportBottomBar = useToastBottomBar();
   const tabsFocused = useIsFocused();
-  const toastClearance = floats && tabsFocused ? frame.bottom + frame.height : null;
+  const toastClearance =
+    tabBarFloats(Platform.OS) && tabsFocused ? frame.bottom + frame.height : null;
   useEffect(() => {
     reportBottomBar(toastClearance);
     return () => reportBottomBar(null);
@@ -107,208 +72,40 @@ export default function TabLayout() {
 
   if (access.kind !== 'allow') return null;
 
-  const talentOnly = isProducer ? { display: 'none' as const } : undefined;
-  const producerOnly = isProducer ? undefined : { display: 'none' as const };
-  const never = { display: 'none' as const };
-
-  // Caption 12 in the bar. `text` replaces the route title where the bar
-  // shows a shorter word (Applications → Apps); the title stays the item's
-  // accessibility label. Every bar label is width-checked at 360 pt in
-  // src/lib/tab-bar-layout.test.ts.
-  const barLabel = (text?: string) =>
-    function TabLabel({ color, children }: { color: ColorValue; children: string }) {
-      return (
-        <RNText
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          maxFontSizeMultiplier={1.3}
-          style={{
-            color,
-            fontSize: TAB_LABEL.size,
-            lineHeight: locale === 'en' ? TAB_LABEL.lineHeight : TAB_LABEL.arLineHeight,
-            // The navigator sizes the label box to the font size; an explicit
-            // min height keeps Arabic marks and descenders inside it.
-            minHeight: locale === 'en' ? TAB_LABEL.lineHeight : TAB_LABEL.arLineHeight,
-            fontFamily: fontFamilyFor(locale, '500'),
-            textAlign: 'center',
-          }}
-        >
-          {text ?? children}
-        </RNText>
-      );
-    };
+  const item = (route: TabBarItem['route'], key: string): TabBarItem => ({
+    route,
+    label: t(key),
+    accessibilityLabel: t(key),
+  });
+  const role = isProducer ? 'producer' : 'talent';
+  const routes = isProducer ? PRODUCER_TAB_ROUTES : TALENT_TAB_ROUTES;
+  const items: readonly TabBarItem[] = routes.map((route, i) =>
+    item(route, TabBarLabelsByRole[role][i]),
+  );
 
   return (
     <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: theme.text.primary,
-        tabBarInactiveTintColor: theme.text.secondary,
-        headerShown: false,
-        tabBarButton: HapticTab,
-        tabBarShowLabel: true,
-        tabBarLabel: barLabel(),
-        // tabBarHideOnKeyboard stays off: the navigator slides a hidden bar
-        // down by its height plus the safe area only, so the floating capsule
-        // would stay visible by its lift. Enabling it needs the slide distance
-        // to include frame.bottom.
-        // The capsule's fill: glass / blur on iOS, solid surface elsewhere.
-        tabBarBackground: floats
-          ? () => <TabBarBackground kind={backgroundKind} cornerRadius={frame.cornerRadius} />
-          : undefined,
-        // Height is explicit so a 24 pt symbol plus a 12/16 label fit. The
-        // navigator adds the safe area as padding by default; the capsule
-        // sits above it instead, so every padding is set here.
-        tabBarStyle: floats
-          ? {
-              position: 'absolute' as const,
-              start: frame.sideInset,
-              end: frame.sideInset,
-              bottom: frame.bottom,
-              height: frame.height,
-              paddingTop: frame.paddingVertical,
-              paddingBottom: frame.paddingVertical,
-              paddingHorizontal: frame.paddingHorizontal,
-              borderRadius: frame.cornerRadius,
-              borderCurve: 'continuous' as const,
-              overflow: chrome.clipBar ? ('hidden' as const) : ('visible' as const),
-              // An outline all round, not the docked bar's top hairline.
-              borderWidth: outlineWidth,
-              borderTopWidth: outlineWidth,
-              borderColor: outlineColor,
-              ...(chrome.shadow
-                ? {
-                    // Floating chrome: the solid capsule lifts off white cards.
-                    // The fill is on the bar itself so Android has an outline
-                    // to cast the elevation shadow from.
-                    backgroundColor: theme.surface,
-                    shadowColor: theme.shadow.md,
-                    shadowOpacity: 1,
-                    // The solid capsule's lift (floating chrome, as the toast).
-                    shadowRadius: shadowFloat.radius,
-                    shadowOffset: shadowFloat.offset,
-                    elevation: shadowFloat.elevation,
-                  }
-                : { backgroundColor: 'transparent', elevation: 0 }),
-            }
-          : {
-              backgroundColor: theme.bg,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: theme.border,
-              height: DOCKED_TAB_BAR_HEIGHT + insets.bottom,
-              paddingTop: DOCKED_TAB_BAR_PADDING_VERTICAL,
-              paddingBottom: insets.bottom + DOCKED_TAB_BAR_PADDING_VERTICAL,
-            },
-      }}
+      screenOptions={{ headerShown: false }}
+      tabBar={(props) => <TabBar {...props} items={items} />}
     >
-      {/* Order = bar order (RN flips it under RTL). */}
-      <Tabs.Screen
-        name="hub"
-        options={{
-          title: t('tabs.today'),
-          tabBarAccessibilityLabel: t('tabs.today'),
-          tabBarLabel: barLabel(t(TabBarLabelKeys.hub)),
-          tabBarItemStyle: talentOnly,
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon route="hub" focused={focused} color={color} size={TAB_ICON_SIZE} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="projects"
-        options={{
-          title: t('tabs.projects'),
-          tabBarAccessibilityLabel: t('tabs.projects'),
-          tabBarLabel: barLabel(t(TabBarLabelKeys.projects)),
-          tabBarItemStyle: producerOnly,
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon route="projects" focused={focused} color={color} size={TAB_ICON_SIZE} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="hub" options={{ title: t('tabs.today') }} />
+      <Tabs.Screen name="projects" options={{ title: t('tabs.projects') }} />
       {/* Talent "Roles". The ROUTE stays `explore`: stored notification
           routes point at /(tabs)/explore. */}
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: t('tabs.roles'),
-          tabBarAccessibilityLabel: t('tabs.roles'),
-          tabBarLabel: barLabel(t(TabBarLabelKeys.explore)),
-          tabBarItemStyle: talentOnly,
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon route="explore" focused={focused} color={color} size={TAB_ICON_SIZE} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="explore" options={{ title: t('tabs.roles') }} />
       {/* Producer "Talent" (talent search). Route stays `discover`. */}
-      <Tabs.Screen
-        name="discover"
-        options={{
-          title: t('tabs.talent'),
-          tabBarAccessibilityLabel: t('tabs.talent'),
-          tabBarLabel: barLabel(t(TabBarLabelKeys.discover)),
-          tabBarItemStyle: producerOnly,
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon route="discover" focused={focused} color={color} size={TAB_ICON_SIZE} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="applications"
-        options={{
-          title: t('tabs.applicationsTab'),
-          tabBarAccessibilityLabel: t('tabs.applicationsTab'),
-          tabBarLabel: barLabel(t(TabBarLabelKeys.applications)),
-          tabBarItemStyle: talentOnly,
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon route="applications" focused={focused} color={color} size={TAB_ICON_SIZE} />
-          ),
-        }}
-      />
-      {/* The retired producer Bookings tab: a redirect (to Projects for
-          producers, Applications for talent) kept so stored routes resolve.
-          Registered, never shown in the bar. */}
-      <Tabs.Screen
-        name="bookings"
-        options={{
-          title: t('tabs.projects'),
-          tabBarItemStyle: never,
-        }}
-      />
-      <Tabs.Screen
-        name="messages"
-        options={{
-          title: t('tabs.messagesTab'),
-          tabBarAccessibilityLabel: t('tabs.messagesTab'),
-          tabBarLabel: barLabel(t(TabBarLabelKeys.messages)),
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon route="messages" focused={focused} color={color} size={TAB_ICON_SIZE} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="discover" options={{ title: t('tabs.talent') }} />
+      <Tabs.Screen name="messages" options={{ title: t('tabs.messagesTab') }} />
       {/* Me lives at /me so a reload or deep link keeps you there — `/` is
           the root gate (app/index.tsx). */}
       <Tabs.Screen
         name="me"
-        options={{
-          title: isProducer ? t('tabs.account') : t('tabs.profileTab'),
-          tabBarAccessibilityLabel: isProducer ? t('tabs.account') : t('tabs.profileTab'),
-          tabBarLabel: barLabel(
-            t(isProducer ? TabBarLabelKeys.meProducer : TabBarLabelKeys.meTalent),
-          ),
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon route="me" focused={focused} color={color} size={TAB_ICON_SIZE} />
-          ),
-        }}
+        options={{ title: isProducer ? t('tabs.account') : t('tabs.profileTab') }}
       />
-      {/* Alias for Me (redirects); registered, never shown in the bar. */}
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: t('tabs.profileTab'),
-          tabBarItemStyle: never,
-        }}
-      />
+      {/* Redirects, registered so stored routes resolve; never in the bar. */}
+      <Tabs.Screen name="applications" options={{ title: t('applications.myTitle') }} />
+      <Tabs.Screen name="bookings" options={{ title: t('tabs.projects') }} />
+      <Tabs.Screen name="index" options={{ title: t('tabs.profileTab') }} />
     </Tabs>
   );
 }

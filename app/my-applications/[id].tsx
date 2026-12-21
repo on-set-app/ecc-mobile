@@ -134,7 +134,7 @@ function MyApplicationScreen() {
     }, [refresh]),
   );
 
-  const goBack = () => safeBack(router, '/(tabs)/applications');
+  const goBack = () => safeBack(router, '/my-applications');
 
   if (load.status !== 'ready') {
     return (

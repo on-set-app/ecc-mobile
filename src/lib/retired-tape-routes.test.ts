@@ -28,7 +28,7 @@ const APP = join(__dirname, '..', '..', 'app');
 
 describe('retiredTapeLanding', () => {
   it('opens the talent applications list for a talent', () => {
-    expect(TALENT_APPLICATIONS_ROUTE).toBe('/(tabs)/applications');
+    expect(TALENT_APPLICATIONS_ROUTE).toBe('/my-applications');
     expect(retiredTapeLanding(Roles.TALENT)).toBe(TALENT_APPLICATIONS_ROUTE);
   });
 

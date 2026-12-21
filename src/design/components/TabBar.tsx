@@ -1,0 +1,265 @@
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BottomTabBarHeightCallbackContext, type BottomTabBarProps } from 'expo-router/js-tabs';
+import { use, useEffect, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+
+import { MaterialSurface, useMaterialKind } from '@/components/ui/chrome-material';
+import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useIsRtl } from '@/src/i18n/layout-direction-context';
+import { isTabSelected } from '@/src/lib/icon-motion';
+import { MaterialKinds } from '@/src/lib/material';
+import {
+  FLOATING_TAB_BAR_HEIGHT,
+  floatingTabBarFrame,
+  lensIndex,
+  lensOffset,
+  TAB_BAR_PADDING,
+  tabBarFloats,
+} from '@/src/lib/tab-bar-layout';
+import { tabIconName, type TabIconRoute } from '@/src/lib/tab-icons';
+
+import { useTheme } from '../theme';
+import { motion, space } from '../tokens';
+import { AnimatedIcon } from './AnimatedIcon';
+import { Text } from './Text';
+
+// =============================================================================
+// TabBar — the floating glass capsule with the sliding lens (DESIGN.md,
+// Navigation). The app's own `tabBar` for the tab navigator, so the lens can
+// move between items.
+// -----------------------------------------------------------------------------
+// The capsule is a MaterialSurface (`bar` tone: glass on iOS 26+, its solid
+// twin elsewhere). The selected tab sits on the lens, a warm highlight one
+// item wide that glides from tab to tab with the glass spring; with motion
+// not allowed (Reduce Motion, or Motion effects off) it jumps. Ink selects
+// too: the selected item's symbol fills and its label and symbol take the
+// lens ink, so the selection never rests on the lens colour alone.
+//
+// Geometry is src/lib/tab-bar-layout.ts (tested). On iOS and Android the bar
+// floats over the screens; on web it docks in the layout flow. The measured
+// height goes to the navigator, which hands it to every screen through
+// useTabBarInset().
+// =============================================================================
+
+export interface TabBarItem {
+  /** The tab's route name under app/(tabs). */
+  readonly route: TabIconRoute;
+  /** The short bar label. */
+  readonly label: string;
+  /** The full name, read by screen readers (often the same as the label). */
+  readonly accessibilityLabel: string;
+}
+
+const ICON_SIZE = 25;
+const ITEM_RADIUS = 28;
+const [x1, y1, x2, y2] = motion.easing.spring;
+const LENS_EASING = Easing.bezier(x1, y1, x2, y2);
+
+export function TabBar({
+  state,
+  emitter,
+  navigateToTab,
+  insets,
+  items,
+}: BottomTabBarProps & { items: readonly TabBarItem[] }) {
+  const theme = useTheme();
+  const rtl = useIsRtl();
+  const motionAllowed = useMotionAllowed();
+  const onHeightChange = use(BottomTabBarHeightCallbackContext);
+  const [contentWidth, setContentWidth] = useState(0);
+  const floats = tabBarFloats(Platform.OS);
+  const { width: windowWidth } = useWindowDimensions();
+
+  const frame = floatingTabBarFrame({
+    windowWidth,
+    safeAreaBottom: insets.bottom,
+    safeAreaLeft: insets.left,
+    safeAreaRight: insets.right,
+  });
+  const focusedRoute = state.routes[state.index]?.name;
+  const focusedKey = state.routes[state.index]?.key;
+  const selected = lensIndex(
+    items.map((item) => item.route),
+    focusedRoute,
+  );
+  const itemWidth = items.length > 0 ? contentWidth / items.length : 0;
+  const target = lensOffset({ index: selected, itemWidth, rtl });
+
+  const offset = useSharedValue(target);
+  useEffect(() => {
+    offset.value = motionAllowed
+      ? withTiming(target, { duration: motion.duration.lens, easing: LENS_EASING })
+      : target;
+  }, [offset, target, motionAllowed]);
+  const lensStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    onHeightChange?.(e.nativeEvent.layout.height);
+  };
+  const onRowLayout = (e: LayoutChangeEvent) => {
+    setContentWidth(e.nativeEvent.layout.width);
+  };
+
+  return (
+    <View
+      onLayout={onLayout}
+      style={
+        floats
+          ? {
+              position: 'absolute',
+              start: frame.sideInset,
+              end: frame.sideInset,
+              bottom: frame.bottom,
+            }
+          : {
+              backgroundColor: theme.bg,
+              paddingTop: space[2],
+              paddingBottom: Math.max(insets.bottom, space[3]),
+              paddingHorizontal: frame.sideInset,
+            }
+      }
+    >
+      <MaterialSurface
+        tone="bar"
+        shadow="bar"
+        cornerRadius={frame.cornerRadius}
+        role="tablist"
+        style={styles.capsule}
+      >
+        <View onLayout={onRowLayout} style={styles.row}>
+          {selected >= 0 && itemWidth > 0 ? (
+            <Lens width={itemWidth} style={lensStyle} />
+          ) : null}
+          {items.map((item) => {
+            const route = state.routes.find((r) => r.name === item.route);
+            if (!route) return null;
+            // The tab navigator's own state, not screen focus: a screen pushed
+            // over the tabs must not read as a fresh selection.
+            const focused = isTabSelected({ focusedRouteKey: focusedKey, routeKey: route.key });
+            const onPress = () => {
+              const event = emitter.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+            };
+            const onLongPress = () => {
+              emitter.emit({ type: 'tabLongPress', target: route.key });
+            };
+            const ink = focused ? theme.lens.ink : theme.text.secondary;
+            return (
+              <Pressable
+                key={route.key}
+                role="tab"
+                accessibilityRole="tab"
+                accessibilityState={{ selected: focused }}
+                accessibilityLabel={item.accessibilityLabel}
+                onPressIn={() => {
+                  if (process.env.EXPO_OS === 'ios') {
+                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }
+                }}
+                onPress={onPress}
+                onLongPress={onLongPress}
+                style={styles.item}
+              >
+                <AnimatedIcon
+                  trigger={focused}
+                  symbol={{ name: tabIconName(item.route, focused), size: ICON_SIZE, color: ink }}
+                />
+                <Text
+                  variant="tabLabel"
+                  weight={focused ? '700' : '500'}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  maxFontSizeMultiplier={1.3}
+                  style={[styles.label, { color: ink }]}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </MaterialSurface>
+    </View>
+  );
+}
+
+/** The selected tab's highlight. Gradient over glass, flat on the solid twin. */
+function Lens({ width, style }: { width: number; style: ReturnType<typeof useAnimatedStyle> }) {
+  const theme = useTheme();
+  const rtl = useIsRtl();
+  const solid = useMaterialKind() === MaterialKinds.Solid;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.lens,
+        {
+          width,
+          borderColor: theme.lens.edge,
+          backgroundColor: solid ? theme.lens.solid : undefined,
+        },
+        style,
+      ]}
+    >
+      {solid ? null : (
+        <LinearGradient
+          colors={[theme.lens.start, theme.lens.end]}
+          start={{ x: rtl ? 1 : 0, y: 0 }}
+          end={{ x: rtl ? 0 : 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  capsule: {
+    padding: TAB_BAR_PADDING,
+  },
+  row: {
+    flexDirection: 'row',
+    minHeight: FLOATING_TAB_BAR_HEIGHT - 2 * TAB_BAR_PADDING,
+  },
+  lens: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    start: 0,
+    borderRadius: ITEM_RADIUS,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  item: {
+    flex: 1,
+    minHeight: FLOATING_TAB_BAR_HEIGHT - 2 * TAB_BAR_PADDING,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+    paddingHorizontal: 2,
+    borderRadius: ITEM_RADIUS,
+  },
+  label: {
+    textAlign: 'center',
+  },
+});

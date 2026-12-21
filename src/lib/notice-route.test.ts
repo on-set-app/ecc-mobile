@@ -1,4 +1,10 @@
-import { bellRowRoute, noticeRoute, pushTapRoute, RETIRED_CALENDAR_ROUTE } from './notice-route';
+import {
+  bellRowRoute,
+  noticeRoute,
+  pushTapRoute,
+  RETIRED_APPLICATIONS_TAB_ROUTE,
+  RETIRED_CALENDAR_ROUTE,
+} from './notice-route';
 import { INVITE_FRIENDS_ROUTE } from './referral-routes';
 import { RETIRED_TAPES_ROUTE } from './retired-tape-routes';
 import {
@@ -92,6 +98,30 @@ describe('noticeRoute', () => {
 
     it('leaves routes that merely start with the same letters alone', () => {
       expect(noticeRoute('/calendar-sync')).toBe('/calendar-sync');
+    });
+  });
+
+  // The talent bar lost its Applications tab (Today · Roles · Messages ·
+  // Profile): the list is a pushed screen now, reached from Roles.
+  describe('the retired Applications tab route', () => {
+    it('opens My applications, a screen that exists', () => {
+      expect(RETIRED_APPLICATIONS_TAB_ROUTE).toBe('/(tabs)/applications');
+      expect(existsSync(join(APP, 'my-applications', 'index.tsx'))).toBe(true);
+      expect(noticeRoute('/(tabs)/applications')).toBe('/my-applications');
+      expect(bellRowRoute({ actionRoute: '/(tabs)/applications' })).toBe('/my-applications');
+    });
+
+    it('keeps the segment an invitations notice asks for', () => {
+      expect(noticeRoute('/(tabs)/applications?segment=invitations')).toBe(
+        '/my-applications?segment=invitations',
+      );
+      expect(pushTapRoute({ actionRoute: '/(tabs)/applications?segment=invitations' })).toBe(
+        '/my-applications?segment=invitations',
+      );
+    });
+
+    it('leaves the old route itself answering, for links that skip this fold', () => {
+      expect(existsSync(join(APP, '(tabs)', 'applications.tsx'))).toBe(true);
     });
   });
 

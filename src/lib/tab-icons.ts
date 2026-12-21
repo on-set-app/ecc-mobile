@@ -22,7 +22,6 @@ export const TAB_ICONS = {
   projects: { outline: 'film', filled: 'film.fill' },
   explore: { outline: 'magnifyingglass', filled: 'magnifyingglass' },
   discover: { outline: 'magnifyingglass', filled: 'magnifyingglass' },
-  applications: { outline: 'folder', filled: 'folder.fill' },
   messages: { outline: 'bubble.left', filled: 'bubble.left.fill' },
   me: { outline: 'person.crop.circle', filled: 'person.crop.circle.fill' },
 } as const satisfies Record<string, TabIconPair>;
