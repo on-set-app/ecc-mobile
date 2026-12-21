@@ -11,7 +11,7 @@ Choose the account's plan, FREE (every account's default) or PRO (contract B4). 
 - Settings → **Plan** row (its value is the current plan's name).
 
 ## UI structure
-- **Plan:** in-page header with Back; one line: "You're on {{plan}}. Plans are free: no payment is taken and nothing is ever charged." Then the section **Choose a plan** with a card per plan (name, what it says); the current one carries the gold "Current plan" tag, the other one "Switch to {{plan}}".
+- **Plan:** in-page header with Back; one line: "You're on {{plan}}. Plans are free: nothing is charged." Then the section **Choose a plan** with a card per plan (name, what it says); the current one carries the gold "Current plan" tag, the other one "Switch to {{plan}}".
 - **Confirm plan:** in-page header with Back; two fact rows ("Plan", "Charge: Nothing, it's free") with the footer "No payment is taken, and you can switch back any time."; the stored tick "I confirm my plan selection." (`ConsentTicks`); the floating dock's "Switch to {{plan}}", which waits for the tick.
 - **Plan updated:** centred crew-pass art, "Plan updated", "You're on {{plan}} now. Nothing was charged.", and "Back to settings".
 

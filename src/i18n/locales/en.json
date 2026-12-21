@@ -3603,7 +3603,7 @@
   },
   "plan": {
     "title": "Plan",
-    "lead": "You're on {{plan}}. Plans are free: no payment is taken and nothing is ever charged.",
+    "lead": "You're on {{plan}}. Plans are free: nothing is charged.",
     "chooseTitle": "Choose a plan",
     "current": "Current plan",
     "choose": "Switch to {{plan}}",
@@ -3614,7 +3614,7 @@
       },
       "PRO": {
         "name": "Pro",
-        "body": "Everything in Free. Pro adds nothing extra yet, and it's free too."
+        "body": "The same as Free."
       }
     },
     "confirm": {
