@@ -96,9 +96,12 @@ export function ProjectPageState({
           <Text variant="title3" align="center">
             {errorTitle}
           </Text>
-          <Text variant="callout" tone="secondary" align="center">
-            {error}
-          </Text>
+          {/* The fallback copy is often the title itself: say it once. */}
+          {error !== errorTitle ? (
+            <Text variant="callout" tone="secondary" align="center">
+              {error}
+            </Text>
+          ) : null}
           {onRetry && retryLabel ? (
             <Button label={retryLabel} variant="secondary" size="md" onPress={onRetry} />
           ) : null}
