@@ -2804,10 +2804,6 @@
     "language": "Language",
     "languageArabic": "العربية",
     "languageEnglish": "English",
-    "theme": "Appearance",
-    "themeSystem": "System",
-    "themeLight": "Light",
-    "themeDark": "Dark",
     "motionEffects": "Motion effects",
     "motionEffectsOn": "On",
     "motionEffectsOnGlass": "On · Liquid Glass",
@@ -2815,7 +2811,6 @@
     "motionEffectsSystem": "Reduced by your device's Reduce Motion setting",
     "motionEffectsEnabled": "Motion effects enabled",
     "motionEffectsDisabled": "Reduced motion enabled",
-    "account": "Account",
     "signOut": "Sign out",
     "deleteAccount": "Delete my account",
     "deleteConfirmTitle": "Delete your account?",
@@ -2823,16 +2818,31 @@
     "deleteConfirmCta": "Delete account",
     "deleteDone": "Your account is locked. Contact support if you want it back.",
     "notifications": "Notifications",
-    "notificationTiers": "How notifications work",
-    "legal": "Legal",
-    "terms": "Terms of Service",
-    "privacy": "Privacy Policy",
     "errors": {
       "delete": "Couldn't delete your account. Try again.",
       "suspended": "Your account is suspended, so it can't be deleted from the app. Contact ON-SET support at {{email}}.",
       "suspendedTitle": "Your account is suspended"
     },
-    "supportEmail": "support@on-set.app"
+    "profileAccount": "Profile / account",
+    "profileAccountHint": "Edit account information",
+    "on": "On",
+    "off": "Off",
+    "languageHint": "Switches the app to {{language}}",
+    "darkMode": "Dark mode",
+    "matchDevice": "Match device",
+    "matchDeviceHint": "Light or dark, as your phone is set",
+    "privacySecurity": "Privacy & security",
+    "privacySecurityHint": "Control profile visibility",
+    "privacySecurityHintProducer": "Safety and reporting",
+    "verification": "Identity verification",
+    "verificationHint": "Confirm your identity",
+    "verified": "Verified",
+    "notVerified": "Not verified",
+    "support": "Help & support",
+    "supportHint": "FAQs and contact",
+    "termsPrivacy": "Terms & privacy",
+    "termsPrivacyHint": "Platform rules",
+    "signOutHint": "End session"
   },
   "reminders": {
     "title": "Keep your profile current",
@@ -3374,7 +3384,6 @@
   "visibility": {
     "title": "Share & visibility",
     "rowTitle": "Visibility",
-    "settingsGroup": "Privacy",
     "groupHeader": "Who can see your profile",
     "footer": "Producers you blocked never see your profile, whatever you choose.",
     "shareFooter": "The link opens your comp card without signing up.",
@@ -3607,5 +3616,9 @@
     "visibilityHint": "Who can find and open your profile",
     "blockedHint": "Producers you blocked",
     "safety": "Safety"
+  },
+  "signOutPage": {
+    "question": "Sign out of ON-SET?",
+    "body": "You can sign in again at any time."
   }
 }

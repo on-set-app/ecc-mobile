@@ -2977,10 +2977,6 @@
     "language": "اللغة",
     "languageArabic": "العربية",
     "languageEnglish": "English",
-    "theme": "المظهر",
-    "themeSystem": "تلقائي",
-    "themeLight": "فاتح",
-    "themeDark": "داكن",
     "motionEffects": "تأثيرات الحركة",
     "motionEffectsOn": "مفعّلة",
     "motionEffectsOnGlass": "مفعّلة · زجاج سايل",
@@ -2988,24 +2984,38 @@
     "motionEffectsSystem": "مخفّفة عشان إعداد تقليل الحركة في جهازك",
     "motionEffectsEnabled": "تأثيرات الحركة اشتغلت",
     "motionEffectsDisabled": "الحركة المخفّفة اشتغلت",
-    "account": "الحساب",
-    "signOut": "تسجيل خروج",
+    "signOut": "تسجيل الخروج",
     "deleteAccount": "حذف حسابي",
     "deleteConfirmTitle": "حذف حسابك؟",
     "deleteConfirmBody": "حسابك هيتقفل ومحدش هيشوفه. التقديمات والعروض والمحادثات المفتوحة هتتقفل. لو غيّرت رأيك، دعم ON-SET يقدر يرجّعه.",
     "deleteConfirmCta": "احذف الحساب",
     "deleteDone": "حسابك اتقفل. كلّم الدعم لو عايز ترجّعه.",
     "notifications": "الإشعارات",
-    "notificationTiers": "الإشعارات بتشتغل إزاي",
-    "legal": "الشروط والخصوصية",
-    "terms": "شروط الخدمة",
-    "privacy": "سياسة الخصوصية",
     "errors": {
       "delete": "معرفناش نحذف حسابك. جرّب تاني.",
       "suspended": "حسابك موقوف، فماينفعش تحذفه من التطبيق. كلّم دعم ON-SET على {{email}}.",
       "suspendedTitle": "حسابك موقوف"
     },
-    "supportEmail": "support@on-set.app"
+    "profileAccount": "الملف والحساب",
+    "profileAccountHint": "تعديل بيانات الحساب",
+    "on": "مفعّل",
+    "off": "متوقف",
+    "languageHint": "بيغيّر لغة التطبيق لـ{{language}}",
+    "darkMode": "الوضع الداكن",
+    "matchDevice": "زي إعداد الجهاز",
+    "matchDeviceHint": "فاتح أو داكن حسب إعداد موبايلك",
+    "privacySecurity": "الخصوصية والأمان",
+    "privacySecurityHint": "تحكم في ظهور ملفك",
+    "privacySecurityHintProducer": "الأمان والإبلاغ",
+    "verification": "التحقق من الهوية",
+    "verificationHint": "تأكيد هويتك",
+    "verified": "موثّق",
+    "notVerified": "مش موثّق",
+    "support": "المساعدة والدعم",
+    "supportHint": "أسئلة شائعة وتواصل",
+    "termsPrivacy": "الشروط والخصوصية",
+    "termsPrivacyHint": "قواعد المنصة",
+    "signOutHint": "إنهاء الجلسة"
   },
   "reminders": {
     "title": "حدّث بياناتك",
@@ -3602,7 +3612,6 @@
   "visibility": {
     "title": "المشاركة والظهور",
     "rowTitle": "الظهور",
-    "settingsGroup": "الخصوصية",
     "groupHeader": "مين يقدر يشوف ملفك",
     "footer": "المنتجين اللي حظرتهم عمرهم ما هيشوفوا ملفك، أياً كان اختيارك.",
     "shareFooter": "الرابط بيفتح كارت الكاستينج بتاعك من غير تسجيل.",
@@ -3871,5 +3880,9 @@
     "visibilityHint": "مين يقدر يلاقي ملفك ويفتحه",
     "blockedHint": "المنتجين اللي عملتلهم بلوك",
     "safety": "الأمان"
+  },
+  "signOutPage": {
+    "question": "تسجيل الخروج؟",
+    "body": "يمكنك تسجيل الدخول مرة أخرى في أي وقت."
   }
 }

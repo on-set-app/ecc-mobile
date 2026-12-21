@@ -1,63 +1,81 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
 
 import {
   ListGroup,
   ListRow,
-  NativeHeader,
-  useGlassAllowed,
-  Segment,
-  Stack,
-  Text,
   useConfirmSheet,
+  useGlassAllowed,
   useToast,
 } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useMotionEffectsSwitch } from '@/hooks/use-motion-effects';
 import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
 import { useTheme, useThemePreference } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { verificationStateMeta } from '@/src/design/verification-state';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import {
+  appearanceSwitches,
+  preferenceForDarkMode,
+  preferenceForMatchDevice,
+} from '@/src/lib/appearance-switches';
 import { motionEffectsState, MotionEffectsStates } from '@/src/lib/motion';
-import { TipPlacements } from '@/src/lib/notification-tip';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { THEME_PREFERENCES } from '@/src/lib/theme-preference';
+import { safeBack } from '@/src/lib/safe-back';
 import { signOutToWelcome } from '@/src/lib/sign-out';
-import { TIP_BUTTON_KEY } from '@/src/screens/notifications/NotificationsOffTip';
-import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
-import { useNotificationsOffTip } from '@/src/screens/notifications/use-notifications-off-tip';
+import { SUPPORT_EMAIL } from '@/src/lib/support-mail';
 import { usePushPermission } from '@/src/lib/use-push-permission';
+import type { VerificationSummaryState } from '@/src/lib/verification-checks';
+import { VERIFY_IDENTITY_ROUTE, VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
+import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
+import { SettingsPage } from '@/src/screens/settings/SettingsPage';
+import { useVerificationState } from '@/src/screens/settings/use-verification-state';
 import { Roles } from '@/src/shared/enums';
 import { setMotionEffects } from '@/src/store/motion-effects';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
-// Settings screen — Sprint 10.
-// -----------------------------------------------------------------------------
-// Three sections:
-//   Language   — ar/en segment. Applies at once, layout direction included
-//                (no reload, no confirm; see src/i18n/index.ts) and persists.
-//                The backend locale sync (PATCH /v1/me/locale) rides the
-//                app/_layout.tsx effect that fires on i18n.language change.
-//   Appearance — System/Light/Dark segment bound to the theme-preference
-//                context (src/design/theme.ts). Applies instantly, persists
-//                via AsyncStorage (src/lib/theme-preference.ts).
-//   Motion     — the Motion effects switch (src/store/motion-effects.ts):
-//                off, backgrounds stand still and there is no ripple, enter
-//                animation or gliding lens. The system Reduce Motion setting
-//                does the same whatever the switch says; the subtitle says so.
-//   Account    — sign out (same flow as the profile tab) and delete account
-//                (confirm alert → DELETE /v1/me → toast + sign out).
+// Settings — one list of rows, each with its icon box and a second line that
+// says where it stands, in this order:
+//   Profile / account     — the profile editor for the role.
+//   Notifications         — On / Off on this device; opens the notification
+//                           page (the device permission, how alerts arrive).
+//   Language              — the current language; a tap switches to the
+//                           other one at once, layout direction included (no
+//                           reload; src/i18n/index.ts). The backend locale
+//                           sync rides the app/_layout.tsx effect on
+//                           i18n.language.
+//   Dark mode             — a switch that pins dark or light; Match device
+//                           follows the phone (src/lib/appearance-switches).
+//                           Applies at once, persists (theme-preference.ts).
+//   Motion effects        — the switch (src/store/motion-effects.ts): off,
+//                           backgrounds stand still and there is no ripple,
+//                           enter animation or gliding lens. The system
+//                           Reduce Motion setting does the same whatever the
+//                           switch says; the second line says which applies.
+//   Privacy & security    — /privacy (visibility and blocks for talent,
+//                           safety for both).
+//   Identity verification — the account's state; opens its status page.
+//   Help & support, Terms & privacy, Sign out (asks first, on /sign-out).
+// Then, alone and red: Delete my account (confirm sheet → DELETE /v1/me →
+// toast + sign out).
 // =============================================================================
 
 /** Backend account resource — DELETE removes the signed-in user. */
 const ME_PATH = '/me';
 /** Server error code for a suspended account trying to delete itself. */
 const ACCOUNT_SUSPENDED_CODE = 'ACCOUNT_SUSPENDED';
+
+/** The verification row's second line: Verified / Not verified, else the state in words. */
+function verificationLineKey(state: VerificationSummaryState | null): string {
+  if (state === null) return 'settings.verificationHint';
+  if (state === 'approved') return 'settings.verified';
+  if (state === 'notSubmitted') return 'settings.notVerified';
+  return verificationStateMeta(state).labelKey;
+}
 
 function SettingsScreen() {
   const { t, i18n } = useTranslation();
@@ -69,19 +87,19 @@ function SettingsScreen() {
   const { preference, setPreference } = useThemePreference();
   const [deleting, setDeleting] = useState(false);
   const session = useSession();
-  const isTalent = session.status === 'signed-in' && session.pair.user.role === Roles.TALENT;
-  // C2: the OS permission as a status row. Off is tappable and does the
-  // most direct thing the OS still allows (see notification-tip.ts).
+  const role = session.status === 'signed-in' ? session.pair.user.role : null;
+  const isProducer = role === Roles.PRODUCER;
   const pushPermission = usePushPermission();
-  const pushTip = useNotificationsOffTip(TipPlacements.Settings);
+  const verification = useVerificationState(
+    role === Roles.PRODUCER ? 'producer' : role === Roles.TALENT ? 'talent' : null,
+  );
 
-  // ---------------------------------------------------------------------------
-  // Language
-  // ---------------------------------------------------------------------------
-  const onLanguageSelect = (next: AppLocale) => {
-    if (next === lang) return;
-    void setAppLocale(next);
-  };
+  // Two languages, so the row switches to the other one.
+  const otherLocale: AppLocale = lang === 'en' ? 'ar' : 'en';
+  const languageName = (locale: AppLocale) =>
+    t(locale === 'en' ? 'settings.languageEnglish' : 'settings.languageArabic');
+
+  const appearance = appearanceSwitches(preference, theme.scheme);
 
   // ---------------------------------------------------------------------------
   // Motion effects
@@ -107,13 +125,8 @@ function SettingsScreen() {
   };
 
   // ---------------------------------------------------------------------------
-  // Account
+  // Delete account
   // ---------------------------------------------------------------------------
-  const onSignOut = async () => {
-    // Same flow as the profile tab (app/(tabs)/me.tsx).
-    await signOutToWelcome(router);
-  };
-
   const deleteAccount = async () => {
     if (deleting) return;
     setDeleting(true);
@@ -128,14 +141,12 @@ function SettingsScreen() {
       if (err instanceof ApiError && err.code === ACCOUNT_SUSPENDED_CODE) {
         confirmSheet.show({
           title: t('settings.errors.suspendedTitle'),
-          message: t('settings.errors.suspended', { email: t('settings.supportEmail') }),
+          message: t('settings.errors.suspended', { email: SUPPORT_EMAIL }),
           actions: [{ label: t('common.ok'), variant: 'primary', onPress: () => undefined }],
         });
         return;
       }
-      toast.showError(
-        apiErrorCopy(err, t, { fallbackKey: 'settings.errors.delete' }),
-      );
+      toast.showError(apiErrorCopy(err, t, { fallbackKey: 'settings.errors.delete' }));
     } finally {
       setDeleting(false);
     }
@@ -156,110 +167,103 @@ function SettingsScreen() {
     });
   };
 
+  const go = (href: string) => router.push(href as never);
+  // Unknown where the permission API is missing (Expo Go, web): no second line.
+  const notificationsLine =
+    pushPermission === null
+      ? undefined
+      : t(pushPermission.status === 'granted' ? 'settings.on' : 'settings.off');
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={t('settings.title')} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingHorizontal: space[4],
-          paddingTop: space[4],
-          paddingBottom: space[16],
-          gap: space[8],
-        }}
-      >
-        {/* Language and appearance are views of one setting each: segmented
-            controls (HIG), each under a plain footnote header. */}
-        <WithPageIllustration kind="mixer">
-          <Stack gap={2}>
-            <SectionHeader label={t('settings.language')} />
-            <Segment<AppLocale>
-              value={lang}
-              onChange={onLanguageSelect}
-              options={[
-                { value: 'ar', label: t('settings.languageArabic') },
-                { value: 'en', label: t('settings.languageEnglish') },
-              ]}
-            />
-          </Stack>
-        </WithPageIllustration>
-
-        <Stack gap={2}>
-          <SectionHeader label={t('settings.theme')} />
-          <Segment
-            value={preference}
-            onChange={setPreference}
-            options={[
-              { value: THEME_PREFERENCES.SYSTEM, label: t('settings.themeSystem') },
-              { value: THEME_PREFERENCES.LIGHT, label: t('settings.themeLight') },
-              { value: THEME_PREFERENCES.DARK, label: t('settings.themeDark') },
-            ]}
-          />
-        </Stack>
-
+    <SettingsPage title={t('settings.title')} onBack={() => safeBack(router, '/(tabs)')}>
+      <WithPageIllustration kind="mixer">
         <ListGroup>
+          <ListRow
+            icon="person.fill"
+            title={t('settings.profileAccount')}
+            subtitle={t('settings.profileAccountHint')}
+            onPress={() => go(isProducer ? '/producer-profile-edit' : '/profile-edit')}
+          />
+          <ListRow
+            icon="bell"
+            title={t('settings.notifications')}
+            subtitle={notificationsLine}
+            onPress={() => go('/notification-tiers')}
+          />
+          <ListRow
+            icon="globe"
+            title={t('settings.language')}
+            subtitle={languageName(lang)}
+            chevron={false}
+            accessibilityHint={t('settings.languageHint', { language: languageName(otherLocale) })}
+            onPress={() => void setAppLocale(otherLocale)}
+          />
           <PrivacySwitchRow
+            icon="moon"
+            title={t('settings.darkMode')}
+            hint={t(appearance.dark ? 'settings.on' : 'settings.off')}
+            value={appearance.dark}
+            onValueChange={(next) => setPreference(preferenceForDarkMode(next))}
+          />
+          <PrivacySwitchRow
+            icon="circle.lefthalf.filled"
+            title={t('settings.matchDevice')}
+            hint={t('settings.matchDeviceHint')}
+            value={appearance.matchDevice}
+            onValueChange={(next) => setPreference(preferenceForMatchDevice(next, theme.scheme))}
+          />
+          <PrivacySwitchRow
+            icon="sparkles"
             title={t('settings.motionEffects')}
             hint={motionSubtitle}
             value={motionEffects}
             onValueChange={onMotionEffectsChange}
           />
-        </ListGroup>
-
-        {/* Notifications — informational only. See notification-tiers.tsx
-            for why there are no toggles here. */}
-        <ListGroup header={t('settings.notifications')}>
-          {pushTip.decision.show ? (
-            <ListRow
-              title={t('notifTip.settingsRow')}
-              value={t('notifTip.statusOff')}
-              accessibilityHint={t(TIP_BUTTON_KEY[pushTip.decision.button])}
-              disabled={pushTip.busy}
-              onPress={pushTip.onAction}
-            />
-          ) : pushPermission?.status === 'granted' ? (
-            <ListRow title={t('notifTip.settingsRow')} value={t('notifTip.statusOn')} />
-          ) : null}
-          <ListRow title={t('settings.notificationTiers')} onPress={() => router.push('/notification-tiers')} />
-        </ListGroup>
-
-        {/* Privacy (talent): who can see the profile (P-10) and the block
-            list (N-07). Producers have neither setting. */}
-        {isTalent ? (
-          <ListGroup header={t('visibility.settingsGroup')}>
-            <ListRow title={t('visibility.title')} onPress={() => router.push('/share-visibility' as never)} />
-            <ListRow title={t('blockedList.title')} onPress={() => router.push('/blocked-accounts' as never)} />
-          </ListGroup>
-        ) : null}
-
-        {/* Legal — the documents the user agreed to at signup. */}
-        <ListGroup header={t('settings.legal')}>
-          <ListRow title={t('settings.terms')} onPress={() => router.push('/legal?tab=terms' as never)} />
-          <ListRow title={t('settings.privacy')} onPress={() => router.push('/legal?tab=privacy' as never)} />
-        </ListGroup>
-
-        {/* Account. Sign out is not destructive; only Delete is red, with no
-            chevron because it opens a confirmation, not a screen. */}
-        <ListGroup header={t('settings.account')}>
-          <ListRow title={t('settings.signOut')} chevron={false} onPress={() => void onSignOut()} />
           <ListRow
-            title={t('settings.deleteAccount')}
-            tone="danger"
-            chevron={false}
-            onPress={onDeleteAccount}
-            disabled={deleting}
+            icon="lock"
+            title={t('settings.privacySecurity')}
+            subtitle={t(isProducer ? 'settings.privacySecurityHintProducer' : 'settings.privacySecurityHint')}
+            onPress={() => go('/privacy')}
+          />
+          <ListRow
+            icon="checkmark.seal.fill"
+            title={t('settings.verification')}
+            subtitle={t(verificationLineKey(verification))}
+            onPress={() => go(isProducer ? VERIFY_PRODUCER_ROUTE : VERIFY_IDENTITY_ROUTE)}
+          />
+          {/* UI/UX step 7: the Subscription row goes here. */}
+          <ListRow
+            icon="questionmark.circle"
+            title={t('settings.support')}
+            subtitle={t('settings.supportHint')}
+            onPress={() => go('/support')}
+          />
+          <ListRow
+            icon="doc.text"
+            title={t('settings.termsPrivacy')}
+            subtitle={t('settings.termsPrivacyHint')}
+            onPress={() => go('/legal?tab=terms')}
+          />
+          <ListRow
+            icon="rectangle.portrait.and.arrow.right"
+            title={t('settings.signOut')}
+            subtitle={t('settings.signOutHint')}
+            onPress={() => go('/sign-out')}
           />
         </ListGroup>
-      </ScrollView>
-    </View>
-  );
-}
+      </WithPageIllustration>
 
-function SectionHeader({ label }: { label: string }) {
-  return (
-    <Text variant="footnote" tone="secondary" accessibilityRole="header" style={{ paddingHorizontal: space[4] }}>
-      {label}
-    </Text>
+      {/* Alone and red, with no chevron: it opens a confirmation, not a page. */}
+      <ListGroup>
+        <ListRow
+          title={t('settings.deleteAccount')}
+          tone="danger"
+          chevron={false}
+          onPress={onDeleteAccount}
+          disabled={deleting}
+        />
+      </ListGroup>
+    </SettingsPage>
   );
 }
 

@@ -337,6 +337,11 @@ function RootStack() {
       <Stack.Screen name="profile-complete" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="reminders" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="settings" options={{ animation: forwardAnimation }} />
+      {/* One step in from Settings: privacy and safety, help, a concern, sign out. */}
+      <Stack.Screen name="privacy" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="support" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="report" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="sign-out" options={{ animation: forwardAnimation }} />
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
       <Stack.Screen name="invite-friends" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="i/[code]" options={{ animation: 'none' }} />

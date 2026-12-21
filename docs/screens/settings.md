@@ -1,0 +1,71 @@
+# Settings and the pages one step in
+
+All of these use the same frame, `SettingsPage` (`src/screens/settings/SettingsPage.tsx`): the canvas with the screen enter (`ScreenShell`), the header drawn in the page (round Back leading, compact title, optional round buttons trailing), and a scrolling body kept above the keyboard. The native bar stays hidden; Back uses `safeBack` so a cold deep link still lands somewhere.
+
+## Settings
+
+**Route:** `/settings` · **File:** `app/settings.tsx` · **Who:** any signed-in user. **Entry:** the settings round button on the Profile / Account tab.
+
+One list of rows, each with its icon box and a second line saying where it stands:
+
+| Row | Second line | Does |
+|---|---|---|
+| Profile / account | Edit account information | `/profile-edit` (talent) or `/producer-profile-edit` (producer) |
+| Notifications | On / Off (the device permission; none where the API is missing) | `/notification-tiers` |
+| Language | the current language | switches to the other language at once (layout direction included); the hint names the target |
+| Dark mode (switch) | On / Off | pins dark or light |
+| Match device (switch) | Light or dark, as your phone is set | on = follow the phone; off pins what is showing (`src/lib/appearance-switches.ts`) |
+| Motion effects (switch) | On (· Liquid Glass where glass is drawn), Reduced · still backgrounds, or reduced by the device's Reduce Motion | `src/store/motion-effects.ts`, with a toast |
+| Privacy & security | Control profile visibility (talent) / Safety and reporting (producer) | `/privacy` |
+| Identity verification | Verified / Not verified / the check's state, read on focus (`use-verification-state.ts`) | `/verify-identity` (talent) or `/verify-producer` (producer) |
+| Help & support | FAQs and contact | `/support` |
+| Terms & privacy | Platform rules | `/legal?tab=terms` |
+| Sign out | End session | `/sign-out` |
+
+Then, alone and red with no chevron: **Delete my account** → confirm sheet → `DELETE /v1/me` → toast and sign out. A suspended account gets a sheet pointing to support (`ACCOUNT_SUSPENDED`).
+
+Switch rows (`PrivacySwitchRow` with an icon) put the label and the hint on the switch itself, so VoiceOver and TalkBack read it as a switch with its state.
+
+## Notifications (preferences)
+
+**Route:** `/notification-tiers` · **File:** `app/notification-tiers.tsx`
+
+- This device's permission as a row: On, or Off and tappable — it does the most direct thing the OS still allows (our primer, the OS prompt, or the system Settings page; `src/lib/notification-tip.ts`).
+- The three tiers (Time-sensitive, Updates, Quiet), read-only, with the footer pointing at the bell and the phone's settings. No per-tier switches, on purpose (see the file header).
+
+## Privacy & security
+
+**Route:** `/privacy` · **File:** `app/privacy.tsx`
+
+- Talent: Profile visibility (`/share-visibility`) and Blocked accounts (`/blocked-accounts`). Producers have neither.
+- Safety (both roles): Report a concern (`/report`).
+
+## Help & support
+
+**Route:** `/support` · **File:** `app/support.tsx`
+
+- Questions as rows (How do applications work?, How do payments work?); a tap opens the answer in a read-only sheet with Done.
+- Report a concern (`/report`).
+- Contact support: Subject and Message, then Submit request, which opens the person's email app with both filled in, addressed to support (`src/lib/support-mail.ts`). With no email app, a sheet gives the address with Copy address. What was typed stays in the fields.
+
+## Report a concern
+
+**Route:** `/report` · **File:** `app/report.tsx`
+
+- Reason chips (radio group): Suspicious casting, Harassment or inappropriate contact, Misleading profile, Privacy concern, Other; then Describe the concern.
+- Submit report (enabled once both are filled) opens the email app, addressed to support, the subject naming the reason. Sending confirms good faith, said in one sentence under the action.
+- A concern about one profile, project or message is reported from that screen (the report sheet and `POST /reports`); the page says so.
+
+## Sign out
+
+**Route:** `/sign-out` · **File:** `app/sign-out.tsx`
+
+- One lone card: "Sign out of ON-SET?" / "You can sign in again at any time."
+- Sign out (red) → `signOutToWelcome` (undo-window deletes flushed, stack reset to the signed-out entry). Cancel goes back.
+
+## Terms & privacy
+
+**Route:** `/legal` (modal) · **File:** `app/legal.tsx`
+
+- Read-only modal with Done; title "Terms & privacy"; the sticky Terms / Privacy Policy segment.
+- The Terms tab opens with the Platform principles card, then the last-updated date, the section index and the document.

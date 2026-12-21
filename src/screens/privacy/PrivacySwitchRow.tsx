@@ -1,14 +1,15 @@
 import { Switch, View } from 'react-native';
 
-import { Text } from '@/src/design/components';
+import type { IconSymbolName } from '@/components/ui/icon-symbol';
+import { IconBox, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
 
 // =============================================================================
-// A switch row for the P-10 "What producers see" group: title, one line on
-// what it does, the platform switch. Not a ListRow: its accessible wrapper
-// would hide the switch from VoiceOver, so the switch itself carries the
-// label and the hint.
+// A switch row for the P-10 "What producers see" group and the Settings
+// switches: an optional icon box, title, one line on what it does, the
+// platform switch. Not a ListRow: its accessible wrapper would hide the
+// switch from VoiceOver, so the switch itself carries the label and the hint.
 // =============================================================================
 
 interface PrivacySwitchRowProps {
@@ -16,10 +17,12 @@ interface PrivacySwitchRowProps {
   hint: string;
   value: boolean;
   disabled?: boolean;
+  /** A leading icon box, as on the other rows of a Settings list. */
+  icon?: IconSymbolName;
   onValueChange: (next: boolean) => void;
 }
 
-export function PrivacySwitchRow({ title, hint, value, disabled = false, onValueChange }: PrivacySwitchRowProps) {
+export function PrivacySwitchRow({ title, hint, value, disabled = false, icon, onValueChange }: PrivacySwitchRowProps) {
   const theme = useTheme();
   return (
     <View
@@ -28,10 +31,12 @@ export function PrivacySwitchRow({ title, hint, value, disabled = false, onValue
         flexDirection: 'row',
         alignItems: 'center',
         gap: space[3],
-        paddingHorizontal: space[4],
+        // With an icon box it lines up with the ListRows around it.
+        paddingHorizontal: icon ? space[3] + 2 : space[4],
         paddingVertical: space[3],
       }}
     >
+      {icon ? <IconBox name={icon} /> : null}
       <View style={{ flex: 1, gap: 2 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <Text variant="rowTitle">{title}</Text>
         <Text variant="subhead" tone="secondary">
@@ -45,6 +50,7 @@ export function PrivacySwitchRow({ title, hint, value, disabled = false, onValue
         trackColor={{ false: theme.chip, true: theme.text.primary }}
         thumbColor={theme.surface}
         ios_backgroundColor={theme.chip}
+        accessibilityRole="switch"
         accessibilityLabel={title}
         accessibilityHint={hint}
       />
