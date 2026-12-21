@@ -14,18 +14,20 @@ The "contract" view for one booking: frozen terms, counterparty, lifecycle actio
 - The producer Bookings tab is retired ([tabs-bookings](tabs-bookings.md)).
 
 ## UI structure
-- Header: back chevron + "Back" (`safeBack`; with no history a producer lands on `/(tabs)/projects`, a talent on `/(tabs)/applications`).
-- Status hero: role title (display), project title eyebrow, `BookingStatusBadge`.
-- Counterparty card: Avatar + "TALENT"/"PRODUCER" eyebrow + name (producer sees talent w/ photo; talent sees producer company name, no photo).
-- "Contract terms" card: Pay (EGP currency for PAID, else pay-status label), Issued date, Accepted/Completed dates when present.
-- Conditional cards: "Note from producer", "Decline reason", "Cancellation reason".
-- **RatingSection** (COMPLETED + ratings fetched): "Ratings" eyebrow; if no own rating → "Rate your experience" form (star `RatingInput` + optional comment + "Submit rating", disabled below min score); else "Your rating" read-only block. Counterparty block: their stars+comment if revealed, or "They've rated — submit yours to reveal their review." hint.
-- Sticky **BookingActionBar** (role × status):
-  - Talent + ISSUED → [Accept (primary)] [Decline (ghost)].
-  - Talent + ACCEPTED → banner "Booking confirmed. Waiting for the producer to mark it complete after the shoot."
-  - Producer + ISSUED → [Cancel booking (ghost)]; Producer + ACCEPTED → [Mark complete (primary)] [Cancel booking].
-  - DECLINED/CANCELLED/COMPLETED → terminal banners ("Booking was declined." / "Booking was cancelled." / "Booking complete.").
-- Owns **ReasonSheet**: modal for decline (talent) / cancel (producer) with "Optional reason" input; scrim dismiss blocked while busy; reason cleared on close/confirm.
+Detail shape from the UI pass (RoleDetail board). The navigation bar is hidden; the edge swipe still goes back, and Android hardware back with no history takes the same fallback as the round Back. A solid strip sits behind the status bar (`StatusBarBackdrop`), and the round buttons come first in screen-reader order.
+- **Round Back** (`DetailTopBar`, chrome kit `RoundButton`, mirrored in RTL) floats top-leading (`safeBack`; with no history a producer lands on `/(tabs)/projects`, a talent on `/(tabs)/applications`). The producer's **round "…"** floats top-trailing while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
+- The "booked" illustration (ACCEPTED), then the headline sentence saying where the booking stands.
+- **The ticket** (`BookingOfferCard`, static, no status pill): the lead card with the head word (Offer / Booking) and reference, the role title, project · producer, the facts (shoot dates, fee, where), the producer's note and any decline / cancel / block reason.
+- The schedule check (`ConflictNotice`) on the talent's read of an ISSUED offer.
+- **Decline** (talent, ISSUED): a solid secondary button in the page; destructive with a text label, so not in the floating bar.
+- "You can mark it complete after <date>" under the ticket while Mark complete waits for the shoot to end.
+- One inset group: the other side (avatar, name, Talent / Producer), then each step with its date (issued, accepted, declined, cancelled, completed).
+- Paid-on-time attestation (talent, COMPLETED + PAID), **RatingSection** (COMPLETED), and the footnotes (closed note, waiting for completion, paid directly).
+- **FloatingActionBar** with the one amber primary (`bookingDetailActions` in `src/lib/detail-layout.ts`):
+  - Talent + ISSUED → "Accept offer" (opens the Accept confirmation sheet; loading while busy).
+  - Producer + ACCEPTED → "Mark complete" (confirm sheet; disabled until the day after the last shoot day).
+  - Every other state, a closed booking, and an admin reader: no bar.
+- Owns the Accept confirmation sheet and the reason sheet (decline / cancel).
 
 ## States
 - Loading spinner; error block ("Couldn't load booking." + Back).
@@ -40,6 +42,6 @@ The "contract" view for one booking: frozen terms, counterparty, lifecycle actio
 - Submit rating: `POST /bookings/:id/rating`; `RATING_ALREADY_EXISTS` → warning "You've already rated this booking." + refetch; `NOT_ELIGIBLE` → warning; else server error toast.
 
 ## Notes
-- ADMIN role falls through the producer branch check and renders no action bar (returns null).
+- An ADMIN reader gets no actions (no bar, no "…", no Decline).
 - A comment in the file records that the old review CTA / recent-reviews card was removed in the Credits/Productions refactor — profiles carry work history instead.
 - Dates via `toLocaleDateString` (`ar-EG`/`en-GB`).

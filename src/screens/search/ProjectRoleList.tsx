@@ -37,7 +37,7 @@ export function ProjectRoleList({
   const theme = useTheme(lang);
   return (
     <View style={{ gap: space[2], paddingTop: space[2] }}>
-      <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
+      <Text variant="title3" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
         {count === null
           ? t('roles.project.rolesTitleNoCount')
           : t('roles.project.rolesTitle', { count })}

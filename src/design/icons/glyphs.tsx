@@ -67,6 +67,18 @@ export function AlertGlyph({ size = 14, color }: GlyphProps) {
 }
 
 /**
+ * The back chevron for a round back button. Points to the leading edge in a
+ * left-to-right layout; the button mirrors it in right-to-left.
+ */
+export function BackChevronGlyph({ size = 22, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M15 18l-6-6 6-6" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/**
  * A chevron pointing to the leading edge in left-to-right ("back",
  * "previous"). Mirror it in right-to-left (RoundButton `mirrored`); flip
  * `toEnd` for "next".

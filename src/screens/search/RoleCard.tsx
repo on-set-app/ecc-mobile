@@ -198,21 +198,16 @@ export function VerifiedMark({ label, size = VERIFIED_MARK_SIZE }: { label: stri
 /**
  * Bookmark toggle. Saved = ink fill (selection is ink, never amber). The
  * glyph springs once when a press saves the role (outline → filled is the
- * state swap; docs/design/motion-guideline.md). `animated={false}` keeps it
- * still where it sits in a native header bar item, which must stay a plain
- * view (a React view animating inside an iOS bar item is the risk the
- * round-4 brief warns about).
+ * state swap; docs/design/motion-guideline.md).
  */
 export function BookmarkButton({
   saved,
   label,
   onPress,
-  animated = true,
 }: {
   saved: boolean;
   label: string;
   onPress: () => void;
-  animated?: boolean;
 }) {
   const theme = useTheme();
   const ink = saved ? theme.text.primary : theme.text.secondary;
@@ -247,7 +242,7 @@ export function BookmarkButton({
         justifyContent: 'center',
       }}
     >
-      {animated ? <AnimatedIcon trigger={selectMotion.trigger}>{glyph}</AnimatedIcon> : glyph}
+      <AnimatedIcon trigger={selectMotion.trigger}>{glyph}</AnimatedIcon>
     </Pressable>
   );
 }

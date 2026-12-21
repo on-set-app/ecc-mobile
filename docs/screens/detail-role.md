@@ -12,27 +12,25 @@ Shows a single open role with its parent project context so a talent can decide 
 - Invitation "View role" flows and notification actionRoutes that point at `/roles/:id`.
 
 ## UI structure
-- Header row: back chevron + "Back" (falls back to `/(tabs)/explore` via `safeBack`).
-- Hero: project title as uppercase eyebrow, role title (display), meta caption (category · gender · age range · pay — "EGP N" for PAID, otherwise pay-status label).
-- Solid Surface card with the role description.
-- Sticky bottom area (absolute), three branches:
-  1. Already applied (`myApplicationStatus !== null`) → "You applied" card with status Tag.
-  2. Not applied → full-width primary "Apply for this role" CTA opening the ApplySheet.
-  3. (Closed branch renders nothing — see Notes.)
-- Owns **ApplySheet**: bottom modal (GlassSurface) with Cancel / "Apply" title, subtitle "Add a quick note (optional)…", "Note (optional)" multiline input capped at 500 chars with live counter, "Submit application" CTA (label flips to "Submitting…").
+Layout from the RoleDetail board (UI pass). The navigation bar is hidden; the edge swipe still goes back, and Android hardware back with no history takes the same fallback as the round Back. A solid strip sits behind the status bar (`StatusBarBackdrop`), and the round buttons come first in screen-reader order.
+- **Round Back** (`DetailTopBar`, chrome kit `RoundButton`, mirrored in RTL) floats top-leading over the scroll view; it falls back to `/(tabs)/explore` via `safeBack`. No share or "…": the screen has no share link or overflow action.
+- **Lead card** (solid `SectionCard`): project type tag, role title (title1), the project name as a link to the talent project page (`/roles/project/[id]`, `from=role`), the producer row (`ProducerTrustRow`: logo or initials, name, green check when verified, rating / "N% paid on time" from the producer's public profile, else "Verified by ON-SET" / "Not verified yet"; opens the producer profile), then the facts row: **Pay** (amount or pay status), **Shoot dates** (a contiguous run as its span, separate days with gaps listed one by one, caption "N days"; `shootFact` in `src/lib/detail-layout.ts`; the cells stack at accessibility text sizes), **Where** (city/governorate label; no address before a booking).
+- **Match card** (only when there is something to say, `roleMatchNote`): "Strong match" (accent) / "Good match" while the talent can apply, and "Apply by <date>" while the deadline is ahead.
+- Ended / closed: a card with the reason ("The dates on this role have passed…", "The apply-by date for this role has passed.").
+- Withdraw: a danger row in the page while the application is SUBMITTED / SHORTLISTED and the applications list passed `applicationId`.
+- **About the role** (description in a card) and **Who they want** (`RoleRequirements`: looking for, height & weight, casting count, schedule when the server sent one).
+- Footnotes: the paid-on-time disclaimer (when a percentage shows) and "Free to apply. The street address…" (open) or the address note.
+- **FloatingActionBar**: Save (bookmark toggle, `selected`, optimistic `saveRole` / `unsaveRole`) and the one amber primary "Apply for this role" (hint "Free to apply"). Applied → inert "You applied · <status>" (`done`); shoot over → disabled "This shoot has already happened"; deadline passed → disabled "Applications have closed" (`roleDetailActions`). Scroll content is padded with `useFloatingActionBarInset()` and `useDetailTopInset()`.
+- Owns **ApplySheet**: bottom modal with Cancel / title, the role context, the schedule conflict notice, the optional note (500 chars, counter) and the send button.
 
 ## States
-- Loading: centered spinner.
+- Loading: centered spinner under the round Back.
 - Error (only if never loaded): "Role unavailable" + message + Back button. Since the discovery endpoint filters to PUBLISHED + open, a 404 means closed/withdrawn.
 - Once loaded, focus-refresh errors are swallowed (`hasLoadedRef`) — the last good data stays.
 
 ## Actions & navigation out
-- Load: `GET /discover/roles/:id` (`getOpenRole`) on every focus.
-- Submit apply: `POST /roles/:id/applications` (`applyToRole`, note + empty `selectedMediaIds`) → on success `router.replace('/(tabs)/applications')`.
-- Error toasts: `APPLICATION_EXISTS` → "You've already applied to this role."; `APPLICATION_NOT_ALLOWED` → "This role isn't accepting applications right now."; else server/generic message.
+- Load: `GET /discover/roles/:id` (`getOpenRole`) on every focus; then the producer's public profile and the talent's own profile (best-effort).
+- Apply: the fit check (gender / age / height / weight) asks first when the role's brief does not match; then the ApplySheet. `intent=apply` (from the project page) starts this once per visit.
+- Submit apply: `POST /roles/:id/applications` (`applyToRole`) → toast → `router.replace('/(tabs)/applications')`. `PRODUCER_BLOCKED` → error toast with a "Blocked accounts" action; `ROLE_NOT_OPEN` closes the sheet and re-reads.
+- Withdraw: confirm sheet → `withdrawApplication` → back to the applications list.
 - Back → `safeBack` to `/(tabs)/explore`.
-
-## Notes
-- `isOpen` is hardcoded `true` (documented defensive branch): any role fetched here is open by server contract, so the "closed → no CTA" branch is currently unreachable.
-- Note counter uses logical alignment: `align` flips left/right by language (RTL-aware).
-- Extra 72pt scroll padding so content never hides behind the sticky CTA.
