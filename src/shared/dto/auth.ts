@@ -241,8 +241,11 @@ export type VerifyEmailResult = z.infer<typeof VerifyEmailResult>;
 
 // =============================================================================
 // Account type after sign-up (B1). POST /auth/account-type → TokenPair (a
-// fresh session; every other refresh token is revoked): use it at once.
-// Set once: the same type again is 200 (no second referral seat), another
+// fresh session): use it at once. Other refresh tokens are revoked only when
+// the call writes something (the type, a referral seat); a repeat that writes
+// nothing just issues the new pair. Set once: the same type again is 200 (no
+// second referral seat; a TALENT with no redemption and no profile who sends
+// a referralCode takes the seat then), another
 // type is 409 ACCOUNT_TYPE_ALREADY_SET `params { type }`. GUARDIAN is 403
 // ACCOUNT_TYPE_UNAVAILABLE until the guardian flow opens. Talent only: the
 // referral refusals (REFERRAL_CODE_REQUIRED, REFERRAL_CODE_INVALID

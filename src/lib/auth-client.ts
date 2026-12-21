@@ -120,9 +120,11 @@ export async function verifyEmail(input: VerifyEmailBody): Promise<VerifyEmailRe
  * B1: the account type, once, after sign-up. A talent's call carries the
  * referral code (typed on Create account, or kept from an invite link) and
  * this install's id (self-referral flag, referral contract §4); a
- * producer's is the type alone. The answer is a fresh session (every other
- * refresh token revoked): stored at once, since the old access token still
- * says "no type". A confirmed type ends the invite link's job.
+ * producer's is the type alone. The answer is a fresh session, stored at
+ * once, since the old access token still says "no type". The server revokes
+ * other refresh tokens only when the call writes something (the type, a
+ * referral seat); a repeat that writes nothing just issues the new pair.
+ * A confirmed type ends the invite link's job.
  */
 export async function chooseAccountType(input: AccountTypeBody): Promise<TokenPair> {
   const deviceId = input.type === 'TALENT' ? await getDeviceId() : null;
