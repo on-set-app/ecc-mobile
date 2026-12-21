@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
   Avatar,
@@ -125,10 +125,11 @@ export function ProjectTeamScreen() {
     }
   }, [id, t]);
 
-  // The load error is said aloud too (iOS has no live regions).
+  // The load error is said aloud: a live region on Android, an
+  // announcement on iOS (which has no live regions), never both.
   const loadError = load.status === 'error' ? load.message : null;
   useEffect(() => {
-    if (loadError) AccessibilityInfo.announceForAccessibility(loadError);
+    if (loadError && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(loadError);
   }, [loadError]);
 
   useFocusEffect(
@@ -157,8 +158,11 @@ export function ProjectTeamScreen() {
     }
   };
 
-  const updateTeam = (next: (team: ProjectTeamView) => ProjectTeamView) =>
+  // A write's result is newer than any read still in flight: drop those.
+  const updateTeam = (next: (team: ProjectTeamView) => ProjectTeamView) => {
+    readSeq.current += 1;
     setLoad((prev) => (prev.status === 'ready' ? { status: 'ready', team: next(prev.team) } : prev));
+  };
 
   const permissionLabel = (permission: ProjectPermission) => t(`projectTeam.permission.${permission}`);
 

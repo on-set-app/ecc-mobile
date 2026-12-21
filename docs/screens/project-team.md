@@ -25,5 +25,5 @@ Who works on the project and as what. The owner invites producers as **Editor**,
 
 ## Notes
 - What shows follows `myPermission` and `projectPermissionAllows` (`TEAM_MANAGE`, `TEAM_LEAVE`). A refusal because the caller's standing changed (`PROJECT_PERMISSION_DENIED`, `PROJECT_OWNER_UNAVAILABLE`), an invitation already answered or a 404 is toasted and the team is read again (`teamWriteNeedsRefresh`).
-- Only the latest team read lands (a request counter drops late ones). A link with no id shows the load error, not a spinner; the load error is a live region and is announced.
+- Only the latest team read lands: a request counter drops late ones, and every applied write bumps it, so a read started before the write can't undo it. A link with no id shows the load error, not a spinner; the load error is a live region on Android and announced on iOS.
 - Pure logic and tests: `src/lib/project-team.ts`; client: `src/lib/project-team-client.ts`; matrix: `src/shared/constants/project-team.ts`.
