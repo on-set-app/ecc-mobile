@@ -340,8 +340,9 @@ function RootStack() {
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
       <Stack.Screen name="invite-friends" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="i/[code]" options={{ animation: 'none' }} />
-      {/* Talent: My applications (reached from Roles) and one application's status (T-11). */}
+      {/* Talent: My applications and Invitations (reached from Roles and Today), and one application's status. */}
       <Stack.Screen name="my-applications/index" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="invitations" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="my-applications/[id]" options={{ animation: forwardAnimation }} />
       {/* Retired self-tape links: redirects to Applications, no screen of their own. */}
       <Stack.Screen name="tapes/index" options={{ animation: 'none' }} />

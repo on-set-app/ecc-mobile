@@ -1283,7 +1283,6 @@
     "account": "Account"
   },
   "explore": {
-    "title": "Open castings",
     "subtitle": "Roles open right now. Tap any to see details and apply.",
     "empty": "No open roles right now. Check back soon.",
     "emptyHint": "New casting calls land here as producers publish them.",
@@ -1985,8 +1984,6 @@
     "myEmpty": "You haven't applied to any roles yet.",
     "myEmptyHint": "Browse projects to find your next casting.",
     "segmentApplications": "Applications",
-    "segmentInvitations": "Invitations",
-    "segmentApplied": "Applied",
     "sectionInProgress": "In progress",
     "sectionClosed": "Closed",
     "invitationsEmpty": "No invitations right now.",
@@ -2143,8 +2140,13 @@
       }
     },
     "segment": {
-      "all": "All"
-    }
+      "all": "All",
+      "submitted": "Submitted",
+      "offers": "Offers"
+    },
+    "segmentEmpty": "No applications in this state.",
+    "segmentEmptyHint": "Choose All to see every application.",
+    "showMore": "Show more"
   },
   "applicantNotes": {
     "title": "Notes · {{name}}",
