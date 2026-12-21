@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
-import { opensOnBoard } from '@/src/lib/project-board';
+import { BOARD_PARAM_ON, hasApplicantsBoard, opensOnBoard } from '@/src/lib/project-board';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProjectBoard } from '@/src/screens/projects/board/ProjectBoard';
@@ -22,7 +22,10 @@ import type { ProjectView } from '@/src/shared/dto/project';
 //
 // Params: `roleId` (the role to open on; empty = all roles) and `segment`
 // (new | shortlist | offers | booked | no), set by the Needs you rows and by
-// the old /projects/[id]/applications route, which redirects here.
+// the old /projects/[id]/applications route, which redirects here. `board=1`
+// opens an archived draft's applicants (its Roles list sends it): archived
+// from live, its applications keep their state, but it opens on its details,
+// where its next step (submit again, or finish) is.
 // =============================================================================
 
 type Load =
@@ -33,7 +36,7 @@ type Load =
 function ProjectScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, board } = useLocalSearchParams<{ id: string; board?: string }>();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -55,7 +58,9 @@ function ProjectScreen() {
   }, [id, t, attempt]);
 
   if (load.status === 'ready') {
-    return opensOnBoard(load.project) ? (
+    const onBoard =
+      opensOnBoard(load.project) || (board === BOARD_PARAM_ON && hasApplicantsBoard(load.project));
+    return onBoard ? (
       <ProjectBoard initialProject={load.project} />
     ) : (
       <ProjectOverview initialProject={load.project} />

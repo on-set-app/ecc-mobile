@@ -30,6 +30,7 @@ import { listClientLinks } from '@/src/lib/client-link-client';
 import { projectRowSubtitle } from '@/src/lib/client-links';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getProject, getProjectStats } from '@/src/lib/project-client';
+import { BOARD_PARAM_ON } from '@/src/lib/project-board';
 import { hasProjectSettings, isArchivedDraft, projectStatusKey } from '@/src/lib/project-lifecycle';
 import {
   hasProjectLocation,
@@ -52,7 +53,9 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // applicants board (app/projects/[id], src/screens/projects/board); this view
 // is then "Project details" in the board's "…" menu (app/projects/[id]/
 // details). Drafts (archived ones too), projects in review or needing
-// changes, and live projects without roles open here.
+// changes, and live projects without roles open here. An archived draft's
+// Roles open its applicants board (UI/UX step 4b): archived from live, it
+// keeps its applicants, and only its landing is here.
 //
 // The page header: Back, "Project details", and a round "…" that opens
 // Project settings (edit, roles, finish, archive, delete a draft). The
@@ -133,18 +136,21 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
     }, [refresh]),
   );
 
-  // The project board (app/projects/[id]) owns the applicants. This screen
-  // is pushed from the board's "…" menu, so a role row goes back to the
-  // board on that role rather than stacking a second board.
+  // The project board (app/projects/[id]) owns the applicants. A live or
+  // closed project's details are pushed from the board's "…" menu, so a
+  // role row goes back to the board on that role rather than stacking a
+  // second board. An archived draft opens here; its board is pushed.
   const openApplicants = useCallback(
     (roleId?: string) => {
-      if (!id) return;
-      router.dismissTo({
-        pathname: '/projects/[id]',
-        params: { id, roleId: roleId ?? '' },
-      } as never);
+      if (!id || load.status !== 'ready') return;
+      const target = { pathname: '/projects/[id]', params: { id, roleId: roleId ?? '' } };
+      if (isArchivedDraft(load.project)) {
+        router.push({ ...target, params: { ...target.params, board: BOARD_PARAM_ON } } as never);
+      } else {
+        router.dismissTo(target as never);
+      }
     },
-    [id, router],
+    [id, load, router],
   );
 
   const barInset = useFloatingActionBarInset();
@@ -217,8 +223,11 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
     dateRange ?? t('projects.detail.tbd'),
     hasLocation ? locationText : t('projects.detail.noLocation'),
   ].join(' · ');
-  // Applicants exist only once the call has been live.
-  const hasFunnel = project.status === 'PUBLISHED' || project.status === 'CLOSED';
+  // Applicants exist only once the call has been live; an archived draft
+  // keeps its own (its roles open its board). Client links are for a live
+  // or closed call.
+  const isLiveOrClosed = project.status === 'PUBLISHED' || project.status === 'CLOSED';
+  const hasFunnel = isLiveOrClosed || archived;
   const roleStats = new Map<string, RoleStats>((stats?.roles ?? []).map((r) => [r.roleId, r]));
   const onDraftContinue = () => {
     if (draftComplete) go('/projects/[id]/review');
@@ -419,7 +428,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
 
         {/* UI/UX step 8: the "Project team" row goes first in this list
             (and shows the section on its own). */}
-        {hasSettings || hasFunnel ? (
+        {hasSettings || isLiveOrClosed ? (
           <Section title={t('projects.detail.manage')}>
             <ListGroup>
               {hasSettings ? (
@@ -431,7 +440,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
                 />
               ) : null}
               {/* R-18: a shortlist only exists once the call has been live. */}
-              {hasFunnel ? (
+              {isLiveOrClosed ? (
                 <ListRow
                   icon="link"
                   title={t('clientLinks.row.title')}

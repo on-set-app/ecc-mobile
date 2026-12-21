@@ -50,4 +50,9 @@ describe('projectAcceptsCastingActions', () => {
     expect(projectAcceptsCastingActions({ status: 'PUBLISHED' })).toBe(true);
     expect(projectAcceptsCastingActions(null)).toBe(true);
   });
+
+  it('waits on an archived draft', () => {
+    expect(projectAcceptsCastingActions({ status: 'DRAFT', archivedAt: '2026-12-20T10:00:00.000Z' })).toBe(false);
+    expect(projectAcceptsCastingActions({ status: 'DRAFT', archivedAt: null })).toBe(true);
+  });
 });

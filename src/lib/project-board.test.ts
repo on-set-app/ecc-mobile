@@ -15,6 +15,7 @@ import {
   countsAfterTriage,
   folderForView,
   issuedApplicationIds,
+  hasApplicantsBoard,
   opensOnBoard,
   parseBoardView,
   scopeBookings,
@@ -233,6 +234,22 @@ describe('opensOnBoard', () => {
     expect(opensOnBoard({ status: 'PENDING_REVIEW', roles: [role] })).toBe(false);
     expect(opensOnBoard({ status: 'REJECTED', roles: [role] })).toBe(false);
     expect(opensOnBoard({ status: 'PUBLISHED', roles: [] })).toBe(false);
+  });
+});
+
+describe('hasApplicantsBoard', () => {
+  const role = { id: 'r1' } as never;
+
+  it('shows the board for live, closed and archived projects with roles', () => {
+    expect(hasApplicantsBoard({ status: 'PUBLISHED', roles: [role] })).toBe(true);
+    expect(hasApplicantsBoard({ status: 'CLOSED', roles: [role] })).toBe(true);
+    expect(hasApplicantsBoard({ status: 'DRAFT', archivedAt: '2026-12-20T10:00:00.000Z', roles: [role] })).toBe(true);
+  });
+
+  it('has none for a draft never archived, or without roles', () => {
+    expect(hasApplicantsBoard({ status: 'DRAFT', archivedAt: null, roles: [role] })).toBe(false);
+    expect(hasApplicantsBoard({ status: 'DRAFT', roles: [role] })).toBe(false);
+    expect(hasApplicantsBoard({ status: 'DRAFT', archivedAt: '2026-12-20T10:00:00.000Z', roles: [] })).toBe(false);
   });
 });
 

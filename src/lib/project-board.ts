@@ -1,4 +1,5 @@
 import type { BookingView } from '../shared/dto/booking';
+import { isArchivedDraft } from './project-lifecycle';
 import { BOARD_SWIPE, claimsSwipe } from './swipe';
 import type { FunnelCounts, ProjectView } from '../shared/dto/project';
 import {
@@ -22,9 +23,9 @@ import {
 //   Booked     — ACCEPTED and COMPLETED bookings: the only place a project's
 //                bookings appear (the producer Bookings tab is retired)
 //
-// "Not this time" (REJECTED + WITHDRAWN) stays one tap away in "…", as a
-// fifth view without a segment, and so do the project's cancelled and
-// declined bookings (read-only, a sixth). Everything here is pure so the
+// "Not this time" (REJECTED + WITHDRAWN) is the fifth view, the last segment
+// on the board (UI/UX step 4b); the project's cancelled and declined
+// bookings stay one tap away in "…" (read-only, a sixth). Everything here is pure so the
 // mapping, the counts and the swipe rules are unit-tested.
 // =============================================================================
 
@@ -39,6 +40,21 @@ export function opensOnBoard(project: Pick<ProjectView, 'status' | 'roles'>): bo
   return hadCall && project.roles.length > 0;
 }
 
+/**
+ * Whether a project has applicants to show on the board: a live or closed
+ * one, and an archived draft (archived from live, its applications keep
+ * their state). An archived draft still opens on its details, where its
+ * next step is; its Roles list opens the board with BOARD_PARAM_ON.
+ */
+export function hasApplicantsBoard(
+  project: Pick<ProjectView, 'status' | 'roles'> & { readonly archivedAt?: string | null },
+): boolean {
+  return opensOnBoard(project) || (isArchivedDraft(project) && project.roles.length > 0);
+}
+
+/** The `board` route param that opens an archived draft on its board. */
+export const BOARD_PARAM_ON = '1';
+
 export const BOARD_SEGMENTS = ['new', 'shortlist', 'offers', 'booked'] as const;
 export type BoardSegment = (typeof BOARD_SEGMENTS)[number];
 
@@ -49,7 +65,7 @@ export const BoardSegments = {
   Booked: 'booked',
 } as const satisfies Record<string, BoardSegment>;
 
-/** The Not this time folder: reached from "…", never a segment. */
+/** The Not this time folder: the board's last segment. */
 export const NOT_THIS_TIME_VIEW = 'no';
 /** Cancelled and declined bookings: reached from "…", read-only. */
 export const CLOSED_OFFERS_VIEW = 'closed';
