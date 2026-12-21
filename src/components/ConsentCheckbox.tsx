@@ -1,10 +1,8 @@
 import { Pressable, View } from 'react-native';
 
-import { AnimatedIcon, Text, useSelectIconTrigger } from '@/src/design/components';
+import { Text, TickMark, useTickMotion } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
-
-import { CheckGlyph } from './AccountTypeCard';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 
 // =============================================================================
 // ConsentCheckbox — "I agree to the Terms of Service and the Privacy
@@ -14,11 +12,10 @@ import { CheckGlyph } from './AccountTypeCard';
 // The box is its own 44 pt control, named with the whole sentence; tapping
 // the sentence ticks it too. The two links are separate controls, so a
 // screen reader reaches box, Terms and Privacy one by one. Same box as
-// ChecklistField: ink fill with a canvas tick, control outline when empty.
-// The box springs once when a press ticks it (docs/design/motion-guideline.md).
+// ChecklistField and TickBox (TickMark): ink fill with a canvas tick, control
+// outline when empty. The box springs once when a press ticks it, while
+// motion is allowed (docs/design/motion-guideline.md).
 // =============================================================================
-
-const BOX_SIZE = 22;
 
 interface Props {
   checked: boolean;
@@ -49,7 +46,7 @@ export function ConsentCheckbox({
   const theme = useTheme();
   const sentence = `${lead}${termsLabel}${joiner}${privacyLabel}${tail}`;
   const linkStyle = { color: theme.text.primary } as const;
-  const selectMotion = useSelectIconTrigger(checked);
+  const selectMotion = useTickMotion(checked);
   const toggle = () => {
     selectMotion.arm();
     onToggle();
@@ -71,21 +68,7 @@ export function ConsentCheckbox({
           justifyContent: 'center',
         }}
       >
-        <AnimatedIcon
-          trigger={selectMotion.trigger}
-          style={{
-            width: BOX_SIZE,
-            height: BOX_SIZE,
-            borderRadius: radius.xs,
-            borderWidth: checked ? 0 : 1.5,
-            borderColor: theme.borderControl,
-            backgroundColor: checked ? theme.text.primary : 'transparent',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {checked ? <CheckGlyph color={theme.bg} size={14} /> : null}
-        </AnimatedIcon>
+        <TickMark checked={checked} trigger={selectMotion.trigger} />
       </Pressable>
       <View style={{ flex: 1, minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}>
         {/* Links are ink semibold, never underlined, never amber text. */}

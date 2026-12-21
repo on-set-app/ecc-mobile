@@ -21,7 +21,7 @@
 ## Layout rules
 
 - **Lead with the answer.** A detail screen puts the deciding facts in one line under the title. Secondary facts follow as fact rows: label leading, value trailing.
-- **Shared parts:** `Section` (a titled block with an optional trailing text action), `ListGroup` and `ListRow` (rows 63 high, with an optional leading `IconBox`; fact rows 44), `Tile` (a glass card with a photo, for a role or a project), `Hero` (the large photo with its chips, counter, paging and action), `Chip`, `Tag`, `Segment` (segmented tabs with a raised thumb), `SearchField`, `Button`, `RoundButton`.
+- **Shared parts:** `Section` (a titled block with an optional trailing text action), `ListGroup` and `ListRow` (rows 63 high, with an optional leading `IconBox`; fact rows 44), `Tile` (a glass card with a photo, for a role or a project), `Hero` (the large photo with its chips, counter, paging and action), `Chip`, `Tag`, `Segment` (segmented tabs with a raised thumb), `SearchField`, `Button`, `RoundButton`, `TickBox` (a tick box row: the box leading, its sentence beside it, the whole row one checkbox at least 48 high; never glass).
 - **No spec-sheet grids** of icon, label and value cells. **No hero-metric blocks**; counts go into a sentence. **No small label above a heading.**
 - Spacing: 16 screen margin, 12 inside a section, 24 between groups, 32 between sections.
 - Corners (`radius`): icon box 13, media inside a tile 14, field 16, search 18, tile 20, segmented track 22, card 23, button and hero 25, sheet 30, tab bar 35, pills for chips and tags.
@@ -62,7 +62,9 @@
 ## Copy and consent
 
 - Every string is in `en.json` and `ar.json` (Egyptian Arabic, Latin digits). The locale parity test holds both files to the same keys.
-- Consent is a sentence under the action, not a checkbox gate, unless the law requires an explicit tick.
+- Consent is a sentence under the action, not a checkbox gate, unless the law or the product requires an explicit tick.
+- **Stored ticks.** Apply, submitting a project, sending an offer, filing a report and confirming a plan each ask for their ticks (`ConsentTicks`, one `TickBox` per tick) right above the action, and the action's button waits for them. A tick is stored by the server with the version of its wording; the wording lives in the locale files per kind and version (`consents.ticks.<KIND>.<version>`), so a new wording is a new version beside the old one, never an edit of it.
+- **Plans cost nothing.** FREE and PRO are chosen in the app; no price, payment, receipt or trial is shown anywhere, and every plan screen says that nothing is charged.
 
 ## Colour and type
 
