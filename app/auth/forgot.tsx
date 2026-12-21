@@ -16,6 +16,7 @@ import {
   type ForgotPasswordField,
 } from '@/src/lib/password-auth';
 import { AUTH_NOTICE_COPY, authNoticeFromParam } from '@/src/lib/post-auth';
+import { CODE_SEND_KEYS, codeSendAllowedAt, noteCodeSent, resendSecondsLeft } from '@/src/lib/resend-cooldown';
 import { safeBack } from '@/src/lib/safe-back';
 import { LOGIN_EMAIL_MAX_LENGTH } from '@/src/shared/dto/auth';
 import { AuthScreen } from '@/src/screens/auth/AuthScreen';
@@ -59,6 +60,15 @@ export default function ForgotPasswordScreen() {
     if (inFlight.current || !form.validate()) return;
     const address = parsedEmail(email);
     if (!address) return;
+    const cooldownKey = CODE_SEND_KEYS.reset(address);
+    const goToReset = () =>
+      router.push({ pathname: AUTH_ROUTES.ResetPassword, params: { email: address } } as never);
+    // A code went to this address moments ago: the server would send
+    // nothing new (its 30 s cooldown), so go on to it without asking again.
+    if (resendSecondsLeft(codeSendAllowedAt(cooldownKey), Date.now()) > 0) {
+      goToReset();
+      return;
+    }
     inFlight.current = true;
     setSending(true);
     form.setMessage(null);
@@ -76,7 +86,8 @@ export default function ForgotPasswordScreen() {
       form.setMessage(t(result.key));
       return;
     }
-    router.push({ pathname: AUTH_ROUTES.ResetPassword, params: { email: address } } as never);
+    noteCodeSent(cooldownKey, Date.now());
+    goToReset();
   }
 
   return (

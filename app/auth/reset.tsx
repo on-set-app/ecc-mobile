@@ -9,6 +9,7 @@ import { useFormErrors } from '@/src/design/use-form-errors';
 import { forgotPassword, resetPassword } from '@/src/lib/auth-client';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
 import { normalizeOneTimeCode } from '@/src/lib/one-time-code';
+import { CODE_SEND_KEYS } from '@/src/lib/resend-cooldown';
 import {
   RESET_PASSWORD_FIELDS,
   forgotPasswordResult,
@@ -55,8 +56,8 @@ function ResetPasswordForm({ email }: { email: string }) {
   const router = useRouter();
   const { finish, hasPending, retryPending } = useAuthFinish();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  // Forgot password sent the first code just now.
-  const cooldown = useResendCooldown(true);
+  // Forgot password sent the first code (and started this countdown).
+  const cooldown = useResendCooldown(CODE_SEND_KEYS.reset(email));
 
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -169,6 +170,7 @@ function ResetPasswordForm({ email }: { email: string }) {
               setSentAgain(false);
             }}
             onBlur={() => form.blur('code')}
+            onSubmitEditing={() => form.focus('password')}
             returnKeyType="next"
             readOnly={submitting}
             helper={sentAgain ? t('auth.code.sentAgain') : undefined}

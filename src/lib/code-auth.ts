@@ -23,6 +23,8 @@ export type VerifySendOutcome =
   | { kind: 'alreadyVerified' }
   /** 429 OTP_RESEND_COOLDOWN: a code went out moments ago; wait this long. */
   | { kind: 'cooldown'; seconds: number }
+  /** 429 OTP_TOO_MANY_ATTEMPTS with retryAfterSeconds: the send limit; no new code until then. */
+  | { kind: 'limited'; seconds: number }
   | { kind: 'message'; key: string };
 
 /** POST /auth/email/verify/send answered (null: 204, sent). */
@@ -32,6 +34,8 @@ export function verifySendOutcome(error: unknown): VerifySendOutcome {
   if (isAuthError(error, AUTH_ERROR_CODES.OtpResendCooldown)) {
     return { kind: 'cooldown', seconds: retryAfterSeconds(error) ?? RESEND_COOLDOWN_SECONDS };
   }
+  const limit = isAuthError(error, AUTH_ERROR_CODES.OtpTooManyAttempts) ? retryAfterSeconds(error) : null;
+  if (limit !== null) return { kind: 'limited', seconds: limit };
   return { kind: 'message', key: authErrorCopyKey(error) };
 }
 

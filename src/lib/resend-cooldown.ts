@@ -18,3 +18,43 @@ export function resendAllowedAt(sentAt: number, seconds: number = RESEND_COOLDOW
 export function resendSecondsLeft(allowedAt: number, now: number): number {
   return Math.max(0, Math.ceil((allowedAt - now) / 1000));
 }
+
+// -----------------------------------------------------------------------------
+// Each countdown is kept by what the code is for, outside the screens, so it
+// outlives them: Forgot password and Reset password share the reset code's
+// (a second Forgot within 30 s goes on without claiming a new code was
+// sent), and Verify email does not send again on arrival while its wait
+// runs. Memory only: after a restart the server's own cooldown still holds.
+// -----------------------------------------------------------------------------
+
+export const CODE_SEND_KEYS = {
+  reset: (email: string) => `reset:${email}`,
+  verifyEmail: (userId: string) => `verify:${userId}`,
+} as const;
+
+const allowedAtByKey = new Map<string, number>();
+
+/** A code for `key` was sent at `sentAt` (ms); or the server said to wait `seconds`. */
+export function noteCodeSent(key: string, sentAt: number, seconds?: number): number {
+  const allowedAt = resendAllowedAt(sentAt, seconds);
+  allowedAtByKey.set(key, allowedAt);
+  return allowedAt;
+}
+
+/** When the next code for `key` may be asked for (ms; 0 when nothing was sent). */
+export function codeSendAllowedAt(key: string): number {
+  return allowedAtByKey.get(key) ?? 0;
+}
+
+export function resetCodeSendCooldownsForTests(): void {
+  allowedAtByKey.clear();
+}
+
+/**
+ * The line for a wait the server set (429 with `retryAfterSeconds`): in
+ * seconds under two minutes, else in whole minutes, rounded up.
+ */
+export function waitCopy(seconds: number): { key: string; params: Record<string, number> } {
+  if (seconds < 120) return { key: 'auth.code.waitSeconds', params: { seconds: Math.max(1, Math.ceil(seconds)) } };
+  return { key: 'auth.code.waitMinutes', params: { minutes: Math.ceil(seconds / 60) } };
+}

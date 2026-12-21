@@ -45,11 +45,15 @@ describe('sending the verification code', () => {
     expect(verifySendOutcome(err(429, 'OTP_RESEND_COOLDOWN'))).toEqual({ kind: 'cooldown', seconds: 30 });
   });
 
-  it('says the 429 limit and anything else as the general lines', () => {
+  it("waits out the send limit (429 OTP_TOO_MANY_ATTEMPTS with retryAfterSeconds) for the server's time", () => {
     expect(verifySendOutcome(err(429, 'OTP_TOO_MANY_ATTEMPTS', { retryAfterSeconds: 3600 }))).toEqual({
-      kind: 'message',
-      key: 'auth.errors.tooMany',
+      kind: 'limited',
+      seconds: 3600,
     });
+  });
+
+  it('says anything else as the general lines', () => {
+    expect(verifySendOutcome(err(429, 'OTP_TOO_MANY_ATTEMPTS'))).toEqual({ kind: 'message', key: 'auth.errors.tooMany' });
     expect(verifySendOutcome(err(0))).toEqual({ kind: 'message', key: 'auth.errors.network' });
     expect(verifySendOutcome(err(502))).toEqual({ kind: 'message', key: 'auth.errors.generic' });
   });

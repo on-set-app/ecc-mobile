@@ -9,6 +9,7 @@ import { useFormErrors } from '@/src/design/use-form-errors';
 import { getMe, sendEmailVerification, verifyEmail } from '@/src/lib/auth-client';
 import { verifyCheckPlacement, verifySendOutcome } from '@/src/lib/code-auth';
 import { normalizeOneTimeCode, oneTimeCodeIssueKey } from '@/src/lib/one-time-code';
+import { CODE_SEND_KEYS, waitCopy } from '@/src/lib/resend-cooldown';
 import { SIGNED_IN_GATE_HREF } from '@/src/lib/route-access';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { AuthScreen } from '@/src/screens/auth/AuthScreen';
@@ -26,7 +27,10 @@ import { setSessionUser, useSession } from '@/src/store/session';
 // account); the gate sends the account here until it verifies or skips.
 //   * On arrival the server emails a 6-digit code (POST
 //     /auth/email/verify/send). "Send a new code" waits 30 s after each send
-//     (the server's OTP_RESEND_COOLDOWN says how long when it refuses).
+//     (the server's OTP_RESEND_COOLDOWN says how long when it refuses); the
+//     send limit (OTP_TOO_MANY_ATTEMPTS with retryAfterSeconds) says how long
+//     to wait and holds the button that long. No send on arrival while a
+//     wait runs.
 //   * Verify: POST /auth/email/verify; the answer may carry a new session,
 //     stored at once (auth-client). Wrong, expired and used-up codes are
 //     said under the code; the last two offer a new one.
@@ -42,8 +46,9 @@ function VerifyEmailScreen() {
   const router = useRouter();
   const session = useSession();
   const email = session.status === 'signed-in' ? session.pair.user.email : null;
+  const userId = session.status === 'signed-in' ? session.pair.user.id : '';
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const cooldown = useResendCooldown(false);
+  const cooldown = useResendCooldown(CODE_SEND_KEYS.verifyEmail(userId));
 
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -90,7 +95,12 @@ function VerifyEmailScreen() {
       form.setMessage(t(outcome.key));
       return;
     }
-    cooldown.start(outcome.kind === 'cooldown' ? outcome.seconds : undefined);
+    cooldown.start(outcome.kind === 'sent' ? undefined : outcome.seconds);
+    if (outcome.kind === 'limited') {
+      const wait = waitCopy(outcome.seconds);
+      form.setMessage(t(wait.key, wait.params));
+      return;
+    }
     if (again) {
       setOfferResend(false);
       setCode('');
@@ -101,8 +111,10 @@ function VerifyEmailScreen() {
   useEffect(() => {
     if (sentOnce.current) return;
     sentOnce.current = true;
+    // Once, on arrival, unless a wait from an earlier send still runs (the
+    // screen was reopened, or the send limit was hit): then the button's.
+    if (cooldown.secondsLeft > 0) return;
     void send(false);
-    // Once, on arrival: later sends are the button's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
