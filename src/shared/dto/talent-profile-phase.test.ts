@@ -497,5 +497,9 @@ describe('B2 booking allergies', () => {
     expect(BookingView.shape.talentAllergies.safeParse(undefined).success).toBe(true);
     expect(BookingView.shape.talentAllergies.safeParse(null).success).toBe(true);
     expect(BookingView.shape.talentAllergies.safeParse('Peanuts').success).toBe(true);
+    // B3b: the producer's phone, the talent's side, optional and nullable too.
+    expect(BookingView.shape.producerPhone.safeParse(undefined).success).toBe(true);
+    expect(BookingView.shape.producerPhone.safeParse(null).success).toBe(true);
+    expect(BookingView.shape.producerPhone.safeParse('+201001234567').success).toBe(true);
   });
 });

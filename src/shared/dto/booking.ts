@@ -220,6 +220,16 @@ export const BookingView = z.object({
    * otherwise (and from older servers). Never shown anywhere else.
    */
   talentAllergies: z.string().nullable().optional(),
+  /**
+   * UX phase B3b: the project owner's account phone, the talent's side of
+   * talentAllergies. On the booked talent's reads (GET /bookings/me and
+   * /bookings/me/:id) it is the phone while the booking is ACCEPTED and the
+   * talent has not blocked the producer, else null (also when the account
+   * has no phone). Absent everywhere else (the producer's reads, write
+   * responses, the thread offer card) and from older servers. Shown by the
+   * talent booking screens (a later step); nothing reads it yet.
+   */
+  producerPhone: z.string().nullable().optional(),
 });
 export type BookingView = z.infer<typeof BookingView>;
 
