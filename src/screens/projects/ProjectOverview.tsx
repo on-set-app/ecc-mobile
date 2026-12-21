@@ -30,7 +30,7 @@ import { listClientLinks } from '@/src/lib/client-link-client';
 import { projectRowSubtitle } from '@/src/lib/client-links';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getProject, getProjectStats } from '@/src/lib/project-client';
-import { isArchivedDraft, projectStatusKey } from '@/src/lib/project-lifecycle';
+import { hasProjectSettings, isArchivedDraft, projectStatusKey } from '@/src/lib/project-lifecycle';
 import {
   hasProjectLocation,
   projectSubmitBlockers,
@@ -169,6 +169,8 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const go = (pathname: string, params: Record<string, string> = {}) =>
     router.push({ pathname, params: { id: project.id, ...params } } as never);
   const openSettings = () => go('/projects/[id]/settings');
+  // In review or finished, settings has nothing to offer: no way in.
+  const hasSettings = hasProjectSettings(project);
 
   // Decision 6: a draft may have no location yet; locationLabel takes
   // either half as null and renders what is there.
@@ -230,9 +232,11 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
       title={title}
       onBack={onBack}
       actions={
-        <RoundButton accessibilityLabel={t('projects.settings.title')} onPress={openSettings}>
-          {({ color }) => <MoreIcon size={22} color={color} />}
-        </RoundButton>
+        hasSettings ? (
+          <RoundButton accessibilityLabel={t('projects.settings.title')} onPress={openSettings}>
+            {({ color }) => <MoreIcon size={22} color={color} />}
+          </RoundButton>
+        ) : undefined
       }
       bottomBar={
         // A draft's one committing action: the next missing step, or
@@ -414,26 +418,31 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
           />
         </ListGroup>
 
-        <Section title={t('projects.detail.manage')}>
-          <ListGroup>
-            {/* UI/UX step 8: the "Project team" row goes first here. */}
-            <ListRow
-              icon="gearshape"
-              title={t('projects.settings.title')}
-              subtitle={t('projects.detail.settingsSubtitle')}
-              onPress={openSettings}
-            />
-            {/* R-18: a shortlist only exists once the call has been live. */}
-            {hasFunnel ? (
-              <ListRow
-                icon="link"
-                title={t('clientLinks.row.title')}
-                subtitle={projectRowSubtitle(clientLinks, t)}
-                onPress={() => go('/projects/[id]/client-links')}
-              />
-            ) : null}
-          </ListGroup>
-        </Section>
+        {/* UI/UX step 8: the "Project team" row goes first in this list
+            (and shows the section on its own). */}
+        {hasSettings || hasFunnel ? (
+          <Section title={t('projects.detail.manage')}>
+            <ListGroup>
+              {hasSettings ? (
+                <ListRow
+                  icon="gearshape"
+                  title={t('projects.settings.title')}
+                  subtitle={t('projects.detail.settingsSubtitle')}
+                  onPress={openSettings}
+                />
+              ) : null}
+              {/* R-18: a shortlist only exists once the call has been live. */}
+              {hasFunnel ? (
+                <ListRow
+                  icon="link"
+                  title={t('clientLinks.row.title')}
+                  subtitle={projectRowSubtitle(clientLinks, t)}
+                  onPress={() => go('/projects/[id]/client-links')}
+                />
+              ) : null}
+            </ListGroup>
+          </Section>
+        ) : null}
       </ScrollView>
     </ProjectPage>
   );

@@ -11,10 +11,10 @@ import {
   canArchive,
   canFinish,
   isArchivedDraft,
+  isDeletableDraft,
   projectStatusKey,
 } from '@/src/lib/project-lifecycle';
 import { roleAddBlock } from '@/src/lib/role-add-window';
-import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
@@ -99,8 +99,7 @@ function ProjectSettingsScreen() {
   const rolesEditable = live || (isDraft && !project.rolesFrozen);
   const canAddRole = rolesEditable && roleAddBlock(project) === null;
   const hasRoles = project.roles.length > 0;
-  const deletable =
-    (isDraft || project.status === ProjectStatuses.REJECTED) && !firstPublishedAtOf(project);
+  const deletable = isDeletableDraft(project);
   const finishable = canFinish(project);
   const archivable = canArchive(project);
   const statusKey = projectStatusKey(project);

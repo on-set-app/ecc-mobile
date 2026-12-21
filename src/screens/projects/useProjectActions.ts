@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useConfirmSheet, useToast } from '@/src/design/components';
 import { ApiError } from '@/src/lib/api';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import {
@@ -11,8 +12,8 @@ import {
   unnamedBlockerCount,
   type CloseBlockers,
 } from '@/src/lib/close-blockers';
-import { archiveProject, closeProject, deleteProject } from '@/src/lib/project-client';
-import { lifecycleRefusal } from '@/src/lib/project-lifecycle';
+import { archiveProject, closeProject, deleteProject, getProject } from '@/src/lib/project-client';
+import { invalidTransitionMoved, lifecycleRefusal } from '@/src/lib/project-lifecycle';
 import type { ProjectSegment } from '@/src/lib/project-segments';
 import { deleteDraftErrorKey } from '@/src/lib/project-submit-check';
 import type { ProjectView } from '@/src/shared/dto/project';
@@ -24,8 +25,10 @@ import type { ProjectView } from '@/src/shared/dto/project';
 // Finish and Archive ask first, and name the live bookings in the way BEFORE
 // asking (a pre-check of the producer's bookings; the server's 409
 // PROJECT_HAS_LIVE_BOOKINGS stays the authority and is named the same way).
-// A state the server will not move from (409 PROJECT_INVALID_TRANSITION:
-// the project changed meanwhile) is a toast and a refresh. Done, the
+// A state the server will not move from (409 PROJECT_INVALID_TRANSITION) is
+// re-read: if the project moved meanwhile the toast says so, and if it is
+// where it was, that it cannot be finished or archived yet; then a refresh.
+// A 404 (gone, or a server without the route) is localized copy. Done, the
 // producer lands on the Projects shelf the project moved to.
 // =============================================================================
 
@@ -45,6 +48,12 @@ const COPY: Record<LifecycleAction, 'projects.close' | 'projects.archive'> = {
   archive: 'projects.archive',
 };
 
+/** Said when the server refuses and the project is still where it was. */
+const NOT_YET: Record<LifecycleAction, string> = {
+  finish: 'projects.lifecycle.cannotFinishYet',
+  archive: 'projects.lifecycle.cannotArchiveYet',
+};
+
 export interface ProjectActions {
   /** A request is in flight: disable the rows that start one. */
   busy: boolean;
@@ -59,6 +68,9 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
   const confirmSheet = useConfirmSheet();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  // Synchronous guard: a second tap during the bookings pre-check (before
+  // `busy` re-renders the rows) must not start a second flow.
+  const startedRef = useRef(false);
 
   const toShelf = useCallback(
     (segment: ProjectSegment) =>
@@ -130,6 +142,9 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
     async (action: LifecycleAction, project: ProjectView) => {
       // QA 2026-11-02: name the live bookings BEFORE asking "are you sure?".
       // A failed pre-check falls through to the confirm.
+      if (startedRef.current) return;
+      startedRef.current = true;
+      setBusy(true);
       try {
         const active = await listProducerBookings({
           folder: 'active',
@@ -143,6 +158,9 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
         }
       } catch {
         // Fall through to the confirm.
+      } finally {
+        startedRef.current = false;
+        setBusy(false);
       }
       const copy = COPY[action];
       confirmSheet.show({
@@ -164,12 +182,22 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
                 if (refusal.kind === 'live-bookings') showBlocked(action, refusal.blockers);
                 else if (refusal.kind === 'live-bookings-unnamed') showBlocked(action, null);
                 else if (refusal.kind === 'invalid-transition') {
-                  // It moved meanwhile (a live edit, a submit, another
-                  // device): say so, then show where it is now.
-                  toast.showError(t('projects.lifecycle.invalidTransition'));
+                  // Re-read: it moved meanwhile (a live edit, a submit,
+                  // another device), or it is where it was and the server
+                  // will not take this from there yet. Then show it.
+                  const now = await getProject(project.id).catch(() => null);
+                  toast.showError(
+                    t(
+                      invalidTransitionMoved(project.status, now?.status ?? null)
+                        ? 'projects.lifecycle.invalidTransition'
+                        : NOT_YET[action],
+                    ),
+                  );
                   await onChanged();
+                } else if (refusal.kind === 'not-found') {
+                  toast.showError(t('projects.lifecycle.notFound'));
                 } else {
-                  toast.showError(err instanceof ApiError ? err.message : t('common.errorGeneric'));
+                  toast.showError(apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }));
                 }
               } finally {
                 setBusy(false);

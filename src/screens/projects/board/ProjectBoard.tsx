@@ -65,6 +65,7 @@ import {
   type SwipeAction,
 } from '@/src/lib/project-board';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
+import { hasProjectSettings } from '@/src/lib/project-lifecycle';
 import { isMinorApplicant } from '@/src/lib/role-fit';
 import { skillMatchTags } from '@/src/lib/skill-match';
 import { bookingDates } from '@/src/screens/booking/booking-facts';
@@ -661,20 +662,20 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       variant: 'secondary',
       onPress: () => go('/projects/[id]/client-links'),
     });
-    actions.push(
-      {
-        label: t('projects.board.menu.details'),
-        variant: 'secondary',
-        onPress: () => go('/projects/[id]/details'),
-      },
-      // Editing, finishing and archiving the project live in its settings
-      // (UI/UX step 4a).
-      {
+    actions.push({
+      label: t('projects.board.menu.details'),
+      variant: 'secondary',
+      onPress: () => go('/projects/[id]/details'),
+    });
+    // Editing, finishing and archiving the project live in its settings
+    // (UI/UX step 4a); a finished project has none of them.
+    if (hasProjectSettings(project)) {
+      actions.push({
         label: t('projects.settings.title'),
         variant: 'secondary',
         onPress: () => go('/projects/[id]/settings'),
-      },
-    );
+      });
+    }
     confirmSheet.show({
       presentation: 'menu',
       title: project.title,

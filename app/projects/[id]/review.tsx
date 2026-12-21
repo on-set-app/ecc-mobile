@@ -41,7 +41,7 @@ import {
 } from '@/src/lib/project-submit-check';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { lookSummaryParts } from '@/src/lib/role-look';
-import { firstPublishedAtOf } from '@/src/lib/role-removal';
+import { isDeletableDraft } from '@/src/lib/project-lifecycle';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
@@ -143,7 +143,7 @@ function ReviewScreen() {
     isEditing: false,
     enabled: loaded !== null,
     deletableProjectId:
-      loaded && loaded.status === 'DRAFT' && !firstPublishedAtOf(loaded) ? loaded.id : null,
+      loaded && loaded.status === 'DRAFT' && isDeletableDraft(loaded) ? loaded.id : null,
   });
 
   const refresh = useCallback(async () => {
