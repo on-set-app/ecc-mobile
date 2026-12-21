@@ -23,6 +23,15 @@ import { Text } from './Text';
 //     <ListRow title="Location" value="Giza" onPress={openMap} />
 //   </ListGroup>
 //
+// A long, paged list (an inbox) draws the same card one row at a time with
+// ListGroupCell inside a FlatList, so the rows stay virtualized:
+//
+//   renderItem={({ item, index }) => (
+//     <ListGroupCell first={index === 0} last={index === items.length - 1} separatorInset={76}>
+//       <Row … />
+//     </ListGroupCell>
+//   )}
+//
 // Header: footnote, secondary, sentence case (never small caps).
 // Footer: footnote, secondary — the one place for a helper sentence.
 // Row: min 63 high, row title 15 bold, subtitle 13 muted, chevron when it
@@ -251,5 +260,60 @@ export function DisclosureChevron() {
         <Path d="M1 1l6 6-6 6" stroke={theme.text.tertiary} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </View>
+  );
+}
+
+export interface ListGroupCellProps {
+  /** The first row: rounds the top corners and draws no separator. */
+  first: boolean;
+  /** The last row: rounds the bottom corners. */
+  last: boolean;
+  /** Where the separator above the row starts (the row's text). Defaults to the ListGroup inset. */
+  separatorInset?: number;
+  children: ReactNode;
+}
+
+/**
+ * One row of a ListGroup card, drawn on its own (DESIGN.md, Materials: never
+ * glass per row). The card's veil and its outer rim are split across the
+ * cells: the first rounds the top, the last the bottom, the inner edges have
+ * no rim, and a hairline separates neighbours. No shadow, which would fall
+ * across the neighbouring cells; the rim lifts the card.
+ */
+export function ListGroupCell({ first, last, separatorInset = space[4], children }: ListGroupCellProps) {
+  const theme = useTheme();
+  const rimWidth = useRimWidth();
+  const corners = first && last ? 'all' : first ? 'top' : last ? 'bottom' : 'none';
+  const inner = radius.lg - rimWidth;
+  return (
+    <MaterialSurface
+      tone="card"
+      ownGlass={false}
+      cornerRadius={radius.lg}
+      corners={corners}
+      openEdges={{ top: !first, bottom: !last }}
+    >
+      <View
+        style={{
+          borderTopStartRadius: first ? inner : 0,
+          borderTopEndRadius: first ? inner : 0,
+          borderBottomStartRadius: last ? inner : 0,
+          borderBottomEndRadius: last ? inner : 0,
+          borderCurve: 'continuous',
+          overflow: 'hidden',
+        }}
+      >
+        {first ? null : (
+          <View
+            style={{
+              height: StyleSheet.hairlineWidth,
+              backgroundColor: theme.border,
+              marginStart: separatorInset,
+            }}
+          />
+        )}
+        {children}
+      </View>
+    </MaterialSurface>
   );
 }

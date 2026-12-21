@@ -137,8 +137,17 @@ export interface MaterialSurfaceProps extends Omit<ViewProps, 'style' | 'childre
   shadow?: ShadowName;
   /** Draw no rim (a surface laid flush inside another). */
   rimless?: boolean;
-  /** `top`: round the top corners only (a sheet rising from the bottom edge). */
-  corners?: 'all' | 'top';
+  /**
+   * `top`: round the top corners only (a sheet rising from the bottom edge).
+   * `bottom` / `none`: the last and middle cells of a group drawn one row at
+   * a time (ListGroupCell).
+   */
+  corners?: 'all' | 'top' | 'bottom' | 'none';
+  /**
+   * Edges with no rim, where the surface continues into the next cell of a
+   * group drawn one row at a time.
+   */
+  openEdges?: { top?: boolean; bottom?: boolean };
   /**
    * Whether this surface may mount its own glass view. Parts repeated per
    * row (cards, tiles, list groups, chips, tags) pass false and draw the
@@ -181,6 +190,7 @@ export function MaterialSurface({
   shadow,
   rimless = false,
   corners = 'all',
+  openEdges,
   ownGlass = true,
   style,
   children,
@@ -197,7 +207,11 @@ export function MaterialSurface({
   const shape: ViewStyle =
     corners === 'top'
       ? { borderTopStartRadius: cornerRadius, borderTopEndRadius: cornerRadius, borderCurve: 'continuous' }
-      : { borderRadius: cornerRadius, borderCurve: 'continuous' };
+      : corners === 'bottom'
+        ? { borderBottomStartRadius: cornerRadius, borderBottomEndRadius: cornerRadius, borderCurve: 'continuous' }
+        : corners === 'none'
+          ? {}
+          : { borderRadius: cornerRadius, borderCurve: 'continuous' };
   // Lifted off the canvas: anything not drawn on glass (the solid twin, or a
   // veil with no glass under it) carries the tone's shadow and a resting rim,
   // so a veiled card is as defined as its solid twin. Glass casts its own.
@@ -206,9 +220,12 @@ export function MaterialSurface({
   // On glass the rim is the tone's light edge; lifted, it is the resting edge.
   const rim: ViewStyle = rimless
     ? {}
-    : increaseContrast
-      ? { borderWidth: rimWidth, borderColor: theme.borderControl }
-      : { borderWidth: rimWidth, borderColor: lifted ? restingEdge(theme, tone) : spec.edge };
+    : {
+        borderWidth: rimWidth,
+        borderColor: increaseContrast ? theme.borderControl : lifted ? restingEdge(theme, tone) : spec.edge,
+        ...(openEdges?.top ? { borderTopWidth: 0 } : null),
+        ...(openEdges?.bottom ? { borderBottomWidth: 0 } : null),
+      };
   // An opaque fill for the solid twin, a pressed surface or a selected one.
   const flatFill = pressed ? theme.pressedFill : (fill ?? (solid ? spec.solid : undefined));
   const ends = gradientEnds(rtl);
