@@ -10,12 +10,10 @@ import {
   NO_TAB_BAR_INSET,
   PRODUCER_TAB_ROUTES,
   TAB_BAR_PADDING,
-  TAB_ITEM_LABEL_INSET,
   TALENT_TAB_ROUTES,
   tabBarFloats,
   tabBarInset,
   TabBarLabelsByRole,
-  tabItemSize,
 } from './tab-bar-layout';
 
 const PHONE = { windowWidth: 393, safeAreaBottom: 34, safeAreaLeft: 0, safeAreaRight: 0 };
@@ -103,22 +101,24 @@ function localeString(locale: 'en' | 'ar', key: string): unknown {
   );
 }
 
-describe('tabItemSize', () => {
-  it('splits the content box (inside the padding) evenly across the tabs', () => {
-    const frame = floatingTabBarFrame({ ...PHONE, windowWidth: 360 });
-    const item = tabItemSize({ frame, windowWidth: 360, visibleTabs: 4 });
-    // 360 − 2×16 gutter − 2×5 padding = 318; ÷ 4 = 79.5.
-    expect(item.width).toBeCloseTo(79.5, 5);
-    expect(item.labelWidth).toBeCloseTo(79.5 - 2 * TAB_ITEM_LABEL_INSET, 5);
-    expect(item.height).toBe(56);
-  });
+/**
+ * One tab's room for its label: the capsule's content box (inside the
+ * padding) split evenly, less TabBar's 2 pt item inset on each side.
+ */
+function labelWidth(windowWidth: number, tabs: number): number {
+  const frame = floatingTabBarFrame({ ...PHONE, windowWidth });
+  const content = windowWidth - 2 * frame.sideInset - 2 * frame.paddingHorizontal;
+  return content / tabs - 2 * 2;
+}
 
-  it('keeps four tabs at or above the touch target from 320 pt up', () => {
+describe('tab items', () => {
+  it('are at or above the touch target with four tabs from 320 pt up', () => {
     for (const windowWidth of [320, ...PHONE_WIDTHS]) {
-      const frame = floatingTabBarFrame({ ...PHONE, windowWidth, safeAreaBottom: 0 });
-      const item = tabItemSize({ frame, windowWidth, visibleTabs: 4 });
-      expect(item.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
-      expect(item.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+      const frame = floatingTabBarFrame({ ...PHONE, windowWidth });
+      expect((windowWidth - 2 * frame.sideInset - 2 * frame.paddingHorizontal) / 4).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET,
+      );
+      expect(frame.height - 2 * frame.paddingVertical).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
     }
   });
 
@@ -133,10 +133,9 @@ describe('tabItemSize', () => {
           expect(localeString(locale, key)).toBe(measured.text);
         }
         for (const windowWidth of PHONE_WIDTHS) {
-          const frame = floatingTabBarFrame({ ...PHONE, windowWidth });
-          const { labelWidth } = tabItemSize({ frame, windowWidth, visibleTabs: keys.length });
+          const room = labelWidth(windowWidth, keys.length);
           for (const key of keys) {
-            const fits = MEASURED_LABELS[locale][key].width <= labelWidth;
+            const fits = MEASURED_LABELS[locale][key].width <= room;
             expect({ key, windowWidth, fits }).toEqual({ key, windowWidth, fits: true });
           }
         }

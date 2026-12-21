@@ -26,6 +26,31 @@
 - Spacing: 16 screen margin, 12 inside a section, 24 between groups, 32 between sections.
 - Corners (`radius`): icon box 13, media inside a tile 14, field 16, search 18, tile 20, segmented track 22, card 23, button and hero 25, sheet 30, tab bar 35, pills for chips and tags.
 
+### Using the display parts
+
+```tsx
+// A titled block with a trailing text action.
+<Section title={title} action={<Button variant="ghost" size="sm" label={seeAll} onPress={openAll} />}>
+  …tiles…
+</Section>
+
+// A role or project in a two-column grid (never owns glass in a grid).
+<Tile title={role.title} subtitle={`${category} · ${city}`} meta={status} image={{ uri: poster }} onPress={open} />
+
+// The large photo at the top of a profile or a role: chip, counter, paging, one action.
+<Hero
+  source={{ uri }}
+  accessibilityLabel={name}
+  label={shotLabel}
+  counter={{ text: '1/4', accessibilityLabel: photoOf }}
+  paging={{ index, total, onPrevious, onNext, previousLabel, nextLabel }}
+  action={<OverlayPill … />}
+/>
+
+// A still-or-drifting photo behind a welcome or empty screen (still with motion off).
+<MotionBackdrop source={{ uri: reel }} stillSource={{ uri: still }} />
+```
+
 ## Noise budget
 
 - **Say each thing once per screen.** A status, a date or a fee appears on the most specific element only.
@@ -53,10 +78,13 @@ Glass is drawn on the surfaces people touch: cards, tiles, chips, segments, the 
 
 - **One component.** Every glass surface is a `MaterialSurface` (`components/ui/chrome-material.tsx`) with a **tone** from `color.glass`: `card`, `control`, `chip`, `chipAccent`, `chipSuccess`, `button`, `bar`, `sheet`. The gold primary is an `AccentSurface`. Screens use the shared parts, never the material directly.
 - **The decision** (`materialKind` in `src/lib/material.ts`, tested): **Glass** (Liquid Glass via `expo-glass-effect` under the tone's veil) on iOS 26+ with transparency allowed; **Veil** (the veil alone) for a surface inside another glass surface, because glass never sits on glass; **Solid** everywhere else.
+- **Glass per row: never.** A glass view is costly, so only floating and single parts own one: the tab bar, the dock, round buttons, overlay chips, sheets, the search field, segmented controls and buttons. Parts repeated per row in a list — cards (`Surface`), `Tile`, `ListGroup`, `Chip`, `Tag` — draw the veil alone where glass is allowed (`ownGlass={false}`), and the solid twin elsewhere. A single card standing alone may ask for glass (`glass` on `Surface` or `Tile`); never inside a list.
+- **Settings are read once.** Reduce Motion, Reduce Transparency and Increase Contrast are read at the root (`AccessibilitySettingsProvider`) and passed down by context, never subscribed per surface.
+- **One tree.** A surface keeps the same view structure in every material (layers it does not draw are nulls), so turning a setting on never remounts what it holds; `EnterView` likewise is always the same animated view.
 - **Every glass surface has a solid twin:** the tone's opaque `solid` fill, its rim and its shadow (`shadows`). It is used under **Reduce Transparency**, under **Increase Contrast** (every rim becomes the full-point `borderControl` outline and the gold gradient goes flat), on **iOS before 26** and on **Android** and web. Layout, colour and type are the same in both materials.
 - **Readable with glass clear, tinted or off (iOS 27).** Text never leans on the glass: each tone's veil is opaque enough that its inks keep AA over a pure black and a pure white backdrop with the glass fully clear. `scripts/check-contrast.ts` checks every stop of every veil that way, the solid twins, the lens ink and the gold gradient.
 - **Pressed without motion.** A pressed surface swaps to `pressedFill` (`accentPressed` for the primary). The ripple and the press scale are extra.
-- **Guard:** `src/design/glass-usage.test.ts` fails when a glass or blur view is used outside the material file, when anything but the shared design components imports the material, when the material stops reading the live settings or drawing its solid twin and veil, or when another file names the Glass kind.
+- **Guard:** `src/design/glass-usage.test.ts` fails when a glass or blur view is used outside the material file, when anything but the shared design components imports the material, when the material stops reading the settings provider or drawing its solid twin and veil in one tree, when a per-row part may own glass, or when another file names the Glass kind.
 
 ### Why the tab bar is not `NativeTabs`
 
@@ -67,7 +95,7 @@ The system tab bar has no lens, makes hidden tabs unreachable (`NativeTabs.Trigg
 Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
 
 - It runs only when the system **Reduce Motion** setting is off **and** the in-app **Motion effects** switch (Settings) is on (`motionAllowed`, `src/lib/motion.ts`; the switch is `src/store/motion-effects.ts`, persisted, on by default). Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
-- The Settings subtitle says which applies: on, reduced by the switch, or reduced by the device.
+- The Settings subtitle says which applies: on (naming Liquid Glass only where glass is really drawn), reduced by the switch, or reduced by the device.
 - Feedback that does not move (the pressed fill, haptics) stays either way.
 
 ## House rules

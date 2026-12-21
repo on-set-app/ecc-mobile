@@ -195,6 +195,8 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
   { label: `text.primary on segmentThumb (${sc})`, fg: color.text.primary[sc], bg: color.segmentThumb[sc], level: 'normal' as const },
   // Pressed neutral chrome (glass and solid) swaps to the pressed fill.
   { label: `text.primary on pressedFill (${sc})`, fg: color.text.primary[sc], bg: color.pressedFill[sc], level: 'normal' as const },
+  { label: `accentText on pressedFill (${sc})`, fg: color.accentText[sc], bg: color.pressedFill[sc], level: 'normal' as const },
+  { label: `successInk on pressedFill (${sc})`, fg: color.successInk[sc], bg: color.pressedFill[sc], level: 'normal' as const },
   { label: `slatePaper on slateInk (${sc})`, fg: color.slatePaper, bg: color.slateInk, level: 'normal' as const },
 ]);
 

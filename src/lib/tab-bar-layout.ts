@@ -39,8 +39,6 @@ const MIN_BOTTOM_GAP = space[3];
  * tabs. Past this the tabs drift too far apart to read as one control.
  */
 export const FLOATING_TAB_BAR_MAX_WIDTH = FLOATING_CHROME_MAX_WIDTH;
-/** Room between a tab item's edge and its label. */
-export const TAB_ITEM_LABEL_INSET = 2;
 
 export interface FloatingTabBarFrame {
   readonly height: number;
@@ -79,34 +77,6 @@ export function floatingTabBarFrame(input: {
     cornerRadius: Math.min(radius.bar, FLOATING_TAB_BAR_HEIGHT / 2),
     paddingVertical: BAR_PADDING_VERTICAL,
     paddingHorizontal: BAR_PADDING_HORIZONTAL,
-  };
-}
-
-export interface TabItemSize {
-  /** One item's box: the hit area. */
-  readonly width: number;
-  readonly height: number;
-  /** Room for the label inside the item. */
-  readonly labelWidth: number;
-}
-
-/**
- * The bar lays the visible items out with flex: 1 across the capsule's
- * content box (inside the padding); the lens is one item wide.
- */
-export function tabItemSize(input: {
-  frame: FloatingTabBarFrame;
-  windowWidth: number;
-  visibleTabs: number;
-}): TabItemSize {
-  const { frame } = input;
-  const tabs = Math.max(1, Math.floor(input.visibleTabs));
-  const content = finiteOrZero(input.windowWidth) - 2 * frame.sideInset - 2 * frame.paddingHorizontal;
-  const width = Math.max(0, content) / tabs;
-  return {
-    width,
-    height: frame.height - 2 * frame.paddingVertical,
-    labelWidth: Math.max(0, width - 2 * TAB_ITEM_LABEL_INSET),
   };
 }
 

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BottomTabBarHeightCallbackContext, type BottomTabBarProps } from 'expo-router/js-tabs';
-import { use, useEffect, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -100,11 +100,17 @@ export function TabBar({
   const target = lensOffset({ index: selected, itemWidth, rtl });
 
   const offset = useSharedValue(target);
+  // Glide only when the selection moves. The first layout (width 0 to the
+  // real width), a rotation or a direction change snaps the lens in place.
+  const glideFrom = useRef<number | null>(null);
   useEffect(() => {
-    offset.value = motionAllowed
+    const from = glideFrom.current;
+    const glides = motionAllowed && from !== null && from >= 0 && selected >= 0 && from !== selected;
+    glideFrom.current = itemWidth > 0 ? selected : null;
+    offset.value = glides
       ? withTiming(target, { duration: motion.duration.lens, easing: LENS_EASING })
       : target;
-  }, [offset, target, motionAllowed]);
+  }, [offset, target, selected, itemWidth, motionAllowed]);
   const lensStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
 
   const onLayout = (e: LayoutChangeEvent) => {
