@@ -1,4 +1,5 @@
-import { glassAllowed, materialKind, MaterialKinds, putsChildrenOnGlass } from './material';
+import { color } from '../design/tokens';
+import { glassAllowed, materialKind, MaterialKinds, putsChildrenOnGlass, veilMidpoint } from './material';
 
 const BOOLS = [true, false] as const;
 
@@ -71,5 +72,24 @@ describe('parts repeated per row', () => {
   it('stay on the solid twin where glass is not allowed', () => {
     expect(materialKind({ ...IOS_GLASS, reduceTransparency: true }, false, false)).toBe(MaterialKinds.Solid);
     expect(materialKind({ ...IOS_GLASS, platform: 'android' }, false, false)).toBe(MaterialKinds.Solid);
+  });
+});
+
+describe('veilMidpoint', () => {
+  it('is the flat colour halfway along the veil', () => {
+    expect(veilMidpoint(['rgba(255, 255, 255, 0.95)', 'rgba(250, 248, 244, 0.93)'])).toBe('rgba(253, 252, 250, 0.94)');
+    expect(veilMidpoint(['rgba(53, 52, 49, 0.94)', 'rgba(34, 33, 31, 0.92)'])).toBe('rgba(44, 43, 40, 0.93)');
+  });
+
+  it('returns the start stop for anything but rgba()', () => {
+    expect(veilMidpoint(['#FFFFFF', 'rgba(0, 0, 0, 0.5)'])).toBe('#FFFFFF');
+  });
+
+  it('reads every token veil', () => {
+    for (const tone of Object.values(color.glass)) {
+      for (const scheme of ['light', 'dark'] as const) {
+        expect(veilMidpoint([tone.veil[0][scheme], tone.veil[1][scheme]])).toMatch(/^rgba\(/);
+      }
+    }
   });
 });

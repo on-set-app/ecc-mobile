@@ -22,6 +22,7 @@ import {
   putsChildrenOnGlass,
   type MaterialKind,
   type MaterialSettings,
+  veilMidpoint,
 } from '@/src/lib/material';
 
 // =============================================================================
@@ -149,6 +150,12 @@ export interface MaterialSurfaceProps extends Omit<ViewProps, 'style' | 'childre
    */
   openEdges?: { top?: boolean; bottom?: boolean };
   /**
+   * Draw the veil as one flat colour (its midpoint) instead of the diagonal
+   * gradient: for a card drawn one row at a time, where a gradient per row
+   * would stripe the card at every separator.
+   */
+  flatVeil?: boolean;
+  /**
    * Whether this surface may mount its own glass view. Parts repeated per
    * row (cards, tiles, list groups, chips, tags) pass false and draw the
    * veil alone where glass is allowed (src/lib/material.ts).
@@ -191,6 +198,7 @@ export function MaterialSurface({
   rimless = false,
   corners = 'all',
   openEdges,
+  flatVeil = false,
   ownGlass = true,
   style,
   children,
@@ -254,10 +262,10 @@ export function MaterialSurface({
           colorScheme={theme.scheme}
         />
       ) : null}
-      {solid ? null : flatFill ? (
+      {solid ? null : flatFill || flatVeil ? (
         <View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, shape, { backgroundColor: flatFill }]}
+          style={[StyleSheet.absoluteFill, shape, { backgroundColor: flatFill ?? veilMidpoint(spec.veil) }]}
         />
       ) : (
         <LinearGradient

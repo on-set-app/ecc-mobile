@@ -277,8 +277,10 @@ export interface ListGroupCellProps {
  * One row of a ListGroup card, drawn on its own (DESIGN.md, Materials: never
  * glass per row). The card's veil and its outer rim are split across the
  * cells: the first rounds the top, the last the bottom, the inner edges have
- * no rim, and a hairline separates neighbours. No shadow, which would fall
- * across the neighbouring cells; the rim lifts the card.
+ * no rim, and a hairline separates neighbours. The veil is one flat colour
+ * (its midpoint): a diagonal gradient per row would restart at every row
+ * and stripe the card at each separator. No shadow, which would fall across
+ * the neighbouring cells; the rim lifts the card.
  */
 export function ListGroupCell({ first, last, separatorInset = space[4], children }: ListGroupCellProps) {
   const theme = useTheme();
@@ -292,6 +294,7 @@ export function ListGroupCell({ first, last, separatorInset = space[4], children
       cornerRadius={radius.lg}
       corners={corners}
       openEdges={{ top: !first, bottom: !last }}
+      flatVeil
     >
       <View
         style={{
