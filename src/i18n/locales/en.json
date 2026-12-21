@@ -2938,7 +2938,8 @@
       "suspended": "Your account is suspended, so it can't be deleted from the app. Contact ON-SET support at {{email}}.",
       "suspendedTitle": "Your account is suspended"
     },
-    "supportEmail": "support@on-set.app"
+    "supportEmail": "support@on-set.app",
+    "deleteConfirmProducer": "Closing your account also removes your project teams and your memberships on other producers' projects, and turns off the client links you made. Memberships don't come back if the account is restored."
   },
   "reminders": {
     "title": "Keep your profile current",
