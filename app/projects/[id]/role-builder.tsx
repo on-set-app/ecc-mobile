@@ -16,15 +16,14 @@ import {
   Input,
   ListGroup,
   ListRow,
+  Section,
   SheetHeader,
   Segment,
-  Stack,
   Text,
   useConfirmSheet,
   useToast,
   withScreenConfirmSheet,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
@@ -61,10 +60,9 @@ import {
   RoleSkillPicker,
   type RoleSkillSlot,
 } from '@/src/screens/projects/RoleSkillPicker';
-import { FieldBlock, RangeField, SectionTitle } from '@/src/screens/projects/RoleFormFields';
+import { FieldBlock, RangeField } from '@/src/screens/projects/RoleFormFields';
 import type { AddRoleInput, UpdateRoleInput } from '@/src/shared/dto/project';
 import {
-  ProjectStatuses,
   RoleGenderValues,
   RolePayStatusValues,
   type Dialect,
@@ -83,8 +81,8 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 //   /projects/[id]/role-builder                      → create
 //   /projects/[id]/role-builder?roleId=<id>          → edit
 //
-// Five eyebrow-grouped sections: basics / specs / skills+dialects / pay /
-// description. payAmountEgp Input only mounts when payStatus === 'PAID'
+// Five titled sections (Section), in the prototype's "roleCreate" order:
+// basics / specs / skills+dialects / description / pay. payAmountEgp Input only mounts when payStatus === 'PAID'
 // (the conditional render is the source of truth — no animation needed
 // for Sprint 2; the explicit-null patch on submit guarantees the merged
 // invariant is never violated).
@@ -168,9 +166,6 @@ function RoleBuilderScreen() {
   // nine and rely on the backend deploying set 3 first.
   const [heldCategory, setHeldCategory] = useState<TalentCategory | null>(null);
   const isLive = projectStatus === 'PUBLISHED';
-  // The sheet is part of the composer (wizard step 3) only on a draft; the
-  // costume art marks the wizard, so a live call's role sheet goes without.
-  const inWizard = projectStatus === ProjectStatuses.DRAFT;
 
   // Load existing role on edit mode (find within the project's roles array).
   const seedFromServer = useCallback(async () => {
@@ -452,10 +447,7 @@ function RoleBuilderScreen() {
           />
 
           {/* Basics ---------------------------------------------------- */}
-          <Stack gap={4}>
-            <WithPageIllustration kind="costume-tag" visible={inWizard}>
-              <SectionTitle label={t('projects.role.section.basics')} />
-            </WithPageIllustration>
+          <Section title={t('projects.role.section.basics')}>
             {isLive ? (
               <Text variant="footnote" tone="secondary">
                 {t('projects.role.liveEdit.note')}
@@ -498,11 +490,10 @@ function RoleBuilderScreen() {
               onBlur={() => formErrors.blur('headcount')}
               error={formErrors.errorFor('headcount')}
             />
-          </Stack>
+          </Section>
 
           {/* Who ------------------------------------------------------- */}
-          <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.specs')} />
+          <Section title={t('projects.role.section.specs')}>
             {/* Men or women: two views of one answer, so a segmented
                 control (pilot R-07). Unset until the producer picks. */}
             <FieldBlock
@@ -562,11 +553,10 @@ function RoleBuilderScreen() {
               onChangeMin={(v) => setField('weightMin', digitsOnly(v))}
               onChangeMax={(v) => setField('weightMax', digitsOnly(v))}
             />
-          </Stack>
+          </Section>
 
           {/* Skills + dialects ----------------------------------------- */}
-          <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.skillsDialects')} />
+          <Section title={t('projects.role.section.skillsDialects')}>
             {/* Skills are facts, not chips (HIG audit S14): one row per slot
                 with the chosen skills as its subtitle; the picker sheet does
                 the adding and removing. */}
@@ -611,11 +601,25 @@ function RoleBuilderScreen() {
                 max={ROLE_MAX_DIALECTS}
               />
             </View>
-          </Stack>
+          </Section>
+
+          {/* Description ----------------------------------------------- */}
+          <Section title={t('projects.role.section.description')}>
+            <Input
+              accessibilityLabel={t('projects.role.descriptionLabel')}
+              placeholder={t('projects.role.descriptionPlaceholder')}
+              value={form.description}
+              onChangeText={(v) => setField('description', v.slice(0, 5000))}
+              multiline
+              style={{ minHeight: 120 }}
+              ref={formErrors.inputRef('description')}
+              onBlur={() => formErrors.blur('description')}
+              error={formErrors.errorFor('description')}
+            />
+          </Section>
 
           {/* Pay ------------------------------------------------------- */}
-          <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.pay')} />
+          <Section title={t('projects.role.section.pay')}>
             <FieldBlock
               error={formErrors.errorFor('payStatus')}
               fieldRef={formErrors.fieldRef('payStatus')}
@@ -646,23 +650,7 @@ function RoleBuilderScreen() {
                 error={formErrors.errorFor('payAmountEgp')}
               />
             ) : null}
-          </Stack>
-
-          {/* Description ----------------------------------------------- */}
-          <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.description')} />
-            <Input
-              accessibilityLabel={t('projects.role.descriptionLabel')}
-              placeholder={t('projects.role.descriptionPlaceholder')}
-              value={form.description}
-              onChangeText={(v) => setField('description', v.slice(0, 5000))}
-              multiline
-              style={{ minHeight: 120 }}
-              ref={formErrors.inputRef('description')}
-              onBlur={() => formErrors.blur('description')}
-              error={formErrors.errorFor('description')}
-            />
-          </Stack>
+          </Section>
         </ScrollView>
       </KeyboardAvoidingView>
 

@@ -163,9 +163,9 @@ export const ROLE_FORM_FIELDS = [
   'requiredSkills',
   'preferredSkills',
   'dialects',
+  'description',
   'payStatus',
   'payAmountEgp',
-  'description',
 ] as const satisfies readonly (keyof RoleFormState)[];
 
 export type RoleFormField = (typeof ROLE_FORM_FIELDS)[number];

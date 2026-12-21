@@ -5,19 +5,10 @@ import { View, type HostInstance, type TextInputInstance } from 'react-native';
 import { FieldFootnote, Input, Stack, Text } from '@/src/design/components';
 
 // =============================================================================
-// Role builder form pieces — the section heading, the label anatomy for a
-// non-text field, and the min–max pair age, height and weight share
+// Role builder form pieces — the label anatomy for a non-text field, and the
+// min–max pair age, height and weight share
 // (production round 2, decision 14: the look uses the same two boxes as age).
 // =============================================================================
-
-/** A section heading: headline, sentence case, no eyebrow (DESIGN.md). */
-export function SectionTitle({ label }: { label: string }) {
-  return (
-    <Text variant="headline" accessibilityRole="header">
-      {label}
-    </Text>
-  );
-}
 
 /**
  * A min–max pair (age, height, weight): two numeric boxes side by side under
