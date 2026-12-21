@@ -1,5 +1,6 @@
 import {
   CreateProducerProfileInput,
+  isHttpsUrlWithHost,
   PRODUCER_EDITABLE_SOCIAL_PLATFORMS,
   ProducerOwnView,
   UpdateProducerProfileInput,
@@ -113,3 +114,26 @@ const OWN_VIEW = {
   city: 'Cairo',
   memberSince: '2026-01-01T00:00:00.000Z',
 };
+
+describe('isHttpsUrlWithHost', () => {
+  it('takes the https scheme in any case, with a dotted host', () => {
+    expect(isHttpsUrlWithHost('HTTPS://Studio.com')).toBe(true);
+    expect(isHttpsUrlWithHost('https://studio.com')).toBe(true);
+    expect(isHttpsUrlWithHost('https://vimeo.com/nile?x=1#top')).toBe(true);
+    expect(isHttpsUrlWithHost('https://studio.com:8443/reel')).toBe(true);
+    expect(isHttpsUrlWithHost('https://استوديو.مصر')).toBe(true);
+  });
+
+  it('refuses whitespace, userinfo, a host with no dot and other schemes', () => {
+    expect(isHttpsUrlWithHost('https://my studio.com')).toBe(false);
+    expect(isHttpsUrlWithHost('https://studio.com/a b')).toBe(false);
+    expect(isHttpsUrlWithHost('https://user@studio.com')).toBe(false);
+    expect(isHttpsUrlWithHost('https://user:pw@studio.com')).toBe(false);
+    expect(isHttpsUrlWithHost('https://localhost')).toBe(false);
+    expect(isHttpsUrlWithHost('https://.studio.com')).toBe(false);
+    expect(isHttpsUrlWithHost('https://studio.')).toBe(false);
+    expect(isHttpsUrlWithHost('http://studio.com')).toBe(false);
+    expect(isHttpsUrlWithHost('ftp://studio.com')).toBe(false);
+    expect(isHttpsUrlWithHost('studio.com')).toBe(false);
+  });
+});

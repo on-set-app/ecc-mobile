@@ -77,15 +77,17 @@ export const ProducerSocialLinksInput = SocialLinksInput.superRefine((links, ctx
 export const PRODUCER_WEBSITE_MAX_LENGTH = 300;
 export const PRODUCER_PORTFOLIO_LINKS_MAX = 5;
 
+// The https scheme in any case, no whitespace anywhere, no userinfo
+// (user@), and a dotted host with an optional port. A regex rather than
+// URL: React Native's URL parses differently from Node's, and this rule
+// must give the same answer in the app and in the tests.
+const HTTPS_URL = /^https:\/\/([^\s/?#@]+)(?:[/?#]\S*)?$/i;
+const HOST_WITH_PORT = /^([^\s.:]+(?:\.[^\s.:]+)+)(?::\d{1,5})?$/u;
+
 /** An https URL with a host (a dotted name), what the website rule takes. */
 export function isHttpsUrlWithHost(value: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return false;
-  }
-  return url.protocol === 'https:' && url.hostname.includes('.') && !url.hostname.startsWith('.');
+  const match = HTTPS_URL.exec(value);
+  return match !== null && HOST_WITH_PORT.test(match[1]);
 }
 
 /**
