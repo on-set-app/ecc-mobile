@@ -1,0 +1,92 @@
+import type { ReactNode } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+
+import { Button, EnterView, ScreenHeader, Stack, Text } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
+import { space } from '@/src/design/tokens';
+
+// =============================================================================
+// ProjectPage — the frame of a pushed producer project screen (UI/UX step
+// 4a): the canvas, the safe area, the screen enter, and the header drawn in
+// the page (DESIGN.md, Navigation rules): the round Back leading, the compact
+// title, round buttons trailing. The body fills the rest; a screen with a
+// BottomBar (which pads the home indicator itself) or a FloatingActionBar
+// (whose content padding includes it) passes it as `bottomBar`, so the frame
+// leaves the bottom edge to it.
+// =============================================================================
+
+const EDGES_WITH_BAR: readonly Edge[] = ['top', 'left', 'right'];
+const EDGES_ALONE: readonly Edge[] = ['top', 'left', 'right', 'bottom'];
+
+export interface ProjectPageProps {
+  title: string;
+  onBack: () => void;
+  /** Round buttons at the header's trailing end. */
+  actions?: ReactNode;
+  /** The screen's BottomBar or FloatingActionBar: the last child of the root view. */
+  bottomBar?: ReactNode;
+  children: ReactNode;
+}
+
+export function ProjectPage({ title, onBack, actions, bottomBar, children }: ProjectPageProps) {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <SafeAreaView style={{ flex: 1 }} edges={bottomBar ? EDGES_WITH_BAR : EDGES_ALONE}>
+        <EnterView style={{ flex: 1 }}>
+          <ScreenHeader
+            title={title}
+            onBack={onBack}
+            actions={actions}
+            style={{ paddingHorizontal: space[4], paddingTop: space[2] }}
+          />
+          <View style={{ flex: 1 }}>{children}</View>
+        </EnterView>
+      </SafeAreaView>
+      {bottomBar}
+    </View>
+  );
+}
+
+/** The body while a project loads, or when it could not be read. */
+export function ProjectPageState({
+  error,
+  onRetry,
+  onBack,
+  retryLabel,
+  backLabel,
+  errorTitle,
+}: {
+  /** Null while loading. */
+  error: string | null;
+  onRetry?: () => void;
+  onBack?: () => void;
+  retryLabel?: string;
+  backLabel?: string;
+  errorTitle: string;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
+      {error === null ? (
+        <ActivityIndicator color={theme.text.secondary} />
+      ) : (
+        <Stack gap={3} style={{ alignItems: 'center' }}>
+          <Text variant="title3" align="center">
+            {errorTitle}
+          </Text>
+          <Text variant="callout" tone="secondary" align="center">
+            {error}
+          </Text>
+          {onRetry && retryLabel ? (
+            <Button label={retryLabel} variant="secondary" size="md" onPress={onRetry} />
+          ) : null}
+          {onBack && backLabel ? (
+            <Button label={backLabel} variant="ghost" size="md" onPress={onBack} />
+          ) : null}
+        </Stack>
+      )}
+    </View>
+  );
+}

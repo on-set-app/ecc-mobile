@@ -8,27 +8,48 @@ import { isolate } from '@/src/lib/bidi';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import {
   blockersFromBookings,
-  parseCloseBlockers,
   unnamedBlockerCount,
   type CloseBlockers,
 } from '@/src/lib/close-blockers';
-import { closeProject, deleteProject } from '@/src/lib/project-client';
+import { archiveProject, closeProject, deleteProject } from '@/src/lib/project-client';
+import { lifecycleRefusal } from '@/src/lib/project-lifecycle';
+import type { ProjectSegment } from '@/src/lib/project-segments';
 import { deleteDraftErrorKey } from '@/src/lib/project-submit-check';
 import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
-// The project actions that are more than a link: wrap up (close) and delete a
-// never-published draft. Shared by the project board's "…" menu and the
-// project details screen, so both ask, refuse and name blockers the same way.
+// The project actions that are more than a link, as Project settings offers
+// them: Finish (close), Archive (UX B3b) and delete a never-published draft.
+// -----------------------------------------------------------------------------
+// Finish and Archive ask first, and name the live bookings in the way BEFORE
+// asking (a pre-check of the producer's bookings; the server's 409
+// PROJECT_HAS_LIVE_BOOKINGS stays the authority and is named the same way).
+// A state the server will not move from (409 PROJECT_INVALID_TRANSITION:
+// the project changed meanwhile) is a toast and a refresh. Done, the
+// producer lands on the Projects shelf the project moved to.
 // =============================================================================
 
 /** One page of live bookings is enough to name the blockers (server max 50). */
 const CLOSE_PRECHECK_LIMIT = 50;
 
+type LifecycleAction = 'finish' | 'archive';
+
+/** Where each action moves the project on the Projects tab. */
+const SHELF_AFTER: Record<LifecycleAction, ProjectSegment> = {
+  finish: 'finished',
+  archive: 'drafts',
+};
+
+const COPY: Record<LifecycleAction, 'projects.close' | 'projects.archive'> = {
+  finish: 'projects.close',
+  archive: 'projects.archive',
+};
+
 export interface ProjectActions {
-  /** A request is in flight: disable the menu that started it. */
+  /** A request is in flight: disable the rows that start one. */
   busy: boolean;
-  close: (project: ProjectView) => Promise<void>;
+  finish: (project: ProjectView) => Promise<void>;
+  archive: (project: ProjectView) => Promise<void>;
   deleteDraft: (project: ProjectView) => void;
 }
 
@@ -39,8 +60,14 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
+  const toShelf = useCallback(
+    (segment: ProjectSegment) =>
+      router.dismissTo({ pathname: '/(tabs)/projects', params: { segment } } as never),
+    [router],
+  );
+
   // Q2.7 (P-24): the way out of a draft. Confirmed (nothing is recoverable),
-  // then leaves; the Projects tab refetches on focus.
+  // then leaves for the Drafts shelf, which refetches on focus.
   const deleteDraft = useCallback(
     (project: ProjectView) => {
       confirmSheet.show({
@@ -56,10 +83,10 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
                 try {
                   await deleteProject(project.id);
                   toast.showSuccess(t('projects.detail.deleteDraft.done'));
-                  router.replace('/(tabs)/projects' as never);
+                  toShelf('drafts');
                 } catch (err) {
                   // Went live between load and tap, or was ever published /
-                  // holds applications: each says Close instead.
+                  // holds applications: each says Finish instead.
                   toast.showError(t(deleteDraftErrorKey(err instanceof ApiError ? err : null)));
                   setBusy(false);
                 }
@@ -70,36 +97,39 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
         cancelLabel: t('common.cancel'),
       });
     },
-    [confirmSheet, router, t, toast],
+    [confirmSheet, t, toShelf, toast],
   );
 
-  // Wrap up is a two-step: confirm, then handle the server's refusal by
-  // NAMING the bookings in the way. A bare "couldn't close" would leave the
+  // Name the bookings in the way: a bare "couldn't finish" would leave the
   // producer guessing which of a dozen bookings to deal with.
-  const showCloseBlocked = useCallback(
-    (blockers: CloseBlockers) => {
-      const extra = unnamedBlockerCount(blockers);
-      const lines = blockers.named.map((b) =>
-        t('projects.close.blockerLine', {
-          talent: isolate(b.talentDisplayName),
-          role: isolate(b.roleTitle),
-        }),
-      );
+  const showBlocked = useCallback(
+    (action: LifecycleAction, blockers: CloseBlockers | null) => {
+      const lines = blockers
+        ? blockers.named.map((b) =>
+            t('projects.close.blockerLine', {
+              talent: isolate(b.talentDisplayName),
+              role: isolate(b.roleTitle),
+            }),
+          )
+        : [];
+      const extra = blockers ? unnamedBlockerCount(blockers) : 0;
       if (extra > 0) lines.push(t('projects.close.blockerMore', { count: extra }));
+      const body = t(`${COPY[action]}.blockedBody`);
       confirmSheet.show({
-        title: t('projects.close.blockedTitle', { count: blockers.total }),
-        message: `${t('projects.close.blockedBody')}\n\n${lines.join('\n')}`,
+        title: blockers
+          ? t('projects.close.blockedTitle', { count: blockers.total })
+          : t('projects.lifecycle.blockedTitle'),
+        message: lines.length > 0 ? `${body}\n\n${lines.join('\n')}` : body,
         actions: [{ label: t('common.ok'), variant: 'secondary' }],
       });
     },
     [confirmSheet, t],
   );
 
-  const close = useCallback(
-    async (project: ProjectView) => {
+  const run = useCallback(
+    async (action: LifecycleAction, project: ProjectView) => {
       // QA 2026-11-02: name the live bookings BEFORE asking "are you sure?".
-      // A failed pre-check falls through to the confirm; the server's 409
-      // still names the blockers then.
+      // A failed pre-check falls through to the confirm.
       try {
         const active = await listProducerBookings({
           folder: 'active',
@@ -108,30 +138,37 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
         });
         const blockers = blockersFromBookings(active.items);
         if (blockers) {
-          showCloseBlocked(blockers);
+          showBlocked(action, blockers);
           return;
         }
       } catch {
         // Fall through to the confirm.
       }
+      const copy = COPY[action];
       confirmSheet.show({
-        title: t('projects.close.confirmTitle'),
-        message: t('projects.close.confirmBody', { title: isolate(project.title) }),
+        title: t(`${copy}.confirmTitle`),
+        message: t(`${copy}.confirmBody`, { title: isolate(project.title) }),
         cancelLabel: t('common.cancel'),
         actions: [
           {
-            label: t('projects.close.confirmCta'),
+            label: t(`${copy}.confirmCta`),
             variant: 'destructive',
             onPress: async () => {
               setBusy(true);
               try {
-                await closeProject(project.id);
-                await onChanged();
-                toast.showSuccess(t('projects.close.done'));
+                await (action === 'archive' ? archiveProject(project.id) : closeProject(project.id));
+                toast.showSuccess(t(`${copy}.done`));
+                toShelf(SHELF_AFTER[action]);
               } catch (err) {
-                const blockers = parseCloseBlockers(err);
-                if (blockers) showCloseBlocked(blockers);
-                else {
+                const refusal = lifecycleRefusal(err);
+                if (refusal.kind === 'live-bookings') showBlocked(action, refusal.blockers);
+                else if (refusal.kind === 'live-bookings-unnamed') showBlocked(action, null);
+                else if (refusal.kind === 'invalid-transition') {
+                  // It moved meanwhile (a live edit, a submit, another
+                  // device): say so, then show where it is now.
+                  toast.showError(t('projects.lifecycle.invalidTransition'));
+                  await onChanged();
+                } else {
                   toast.showError(err instanceof ApiError ? err.message : t('common.errorGeneric'));
                 }
               } finally {
@@ -142,8 +179,11 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
         ],
       });
     },
-    [confirmSheet, onChanged, showCloseBlocked, t, toast],
+    [confirmSheet, onChanged, showBlocked, t, toShelf, toast],
   );
 
-  return { busy, close, deleteDraft };
+  const finish = useCallback((project: ProjectView) => run('finish', project), [run]);
+  const archive = useCallback((project: ProjectView) => run('archive', project), [run]);
+
+  return { busy, finish, archive, deleteDraft };
 }

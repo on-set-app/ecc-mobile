@@ -76,6 +76,13 @@ const MAPPING = {
   'sparkles': 'auto-awesome',
   'heart': 'favorite',
   'person.2': 'people',
+  // Project settings rows (UI/UX step 4a).
+  'plus': 'add',
+  'gearshape': 'settings',
+  'checkmark.circle': 'check-circle-outline',
+  'archivebox': 'archive',
+  'trash': 'delete-outline',
+  'link': 'link',
 } satisfies IconMapping;
 
 /**

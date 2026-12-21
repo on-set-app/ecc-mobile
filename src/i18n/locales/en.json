@@ -1484,7 +1484,8 @@
       "PENDING_REVIEW": "In review",
       "PUBLISHED": "Live",
       "CLOSED": "Closed",
-      "REJECTED": "Action needed"
+      "REJECTED": "Action needed",
+      "ARCHIVED": "Archived"
     },
     "submitted": {
       "title": "Sent for review",
@@ -1875,7 +1876,12 @@
           "generic": "Couldn't delete the draft. Try again.",
           "notDeletable": "This project was published before or has applications, so it can't be deleted. Close it instead."
         }
-      }
+      },
+      "title": "Project details",
+      "archivedBody": "Archived: talent can't see it. Submit it for review to publish it again.",
+      "briefLabel": "Project brief",
+      "manage": "Manage project",
+      "settingsSubtitle": "Edit, finish or archive"
     },
     "review": {
       "title": "Review & submit",
@@ -1927,15 +1933,15 @@
       "finished": "Projects you wrap show up here."
     },
     "close": {
-      "cta": "Wrap up",
+      "cta": "Finish project",
       "working": "Wrapping…",
-      "confirmTitle": "Wrap up this project?",
+      "confirmTitle": "Finish this project?",
       "confirmBody": "“{{title}}” moves to Finished. Its roles stop taking applications.",
-      "confirmCta": "Wrap up",
-      "done": "Project wrapped.",
+      "confirmCta": "Finish",
+      "done": "Project finished.",
       "blockedTitle_one": "1 booking is still live",
       "blockedTitle_other": "{{count}} bookings are still live",
-      "blockedBody": "Cancel or complete these before wrapping up — talent has these days held for you.",
+      "blockedBody": "Cancel or complete these before finishing — talent has these days held for you.",
       "blockerLine": "· {{talent}} — {{role}}",
       "blockerMore_one": "· and 1 more",
       "blockerMore_other": "· and {{count}} more"
@@ -1976,6 +1982,48 @@
         "rejected": "Fix verification",
         "expired": "Renew verification"
       }
+    },
+    "createSection": "Create a project",
+    "settings": {
+      "title": "Project settings",
+      "project": "Project",
+      "status": "Status",
+      "actions": "Actions",
+      "edit": {
+        "title": "Edit project",
+        "subtitle": "Change project information"
+      },
+      "schedule": {
+        "title": "Dates and location",
+        "subtitle": "Shoot dates, deadline and address"
+      },
+      "addRole": {
+        "title": "Add a role",
+        "subtitle": "Create another casting role"
+      },
+      "roles": {
+        "title": "Edit roles"
+      },
+      "statusHeader": "Project status",
+      "finish": {
+        "title": "Finish project",
+        "subtitle": "Move to Finished"
+      },
+      "archive": {
+        "title": "Archive project",
+        "subtitle": "Move to Drafts and stop discovery"
+      }
+    },
+    "archive": {
+      "confirmTitle": "Archive this project?",
+      "confirmBody": "“{{title}}” moves to Drafts and stops showing to talent. Applications and chats stay as they are. Submit it for review to publish it again.",
+      "confirmCta": "Archive",
+      "done": "Project archived.",
+      "blockedBody": "Cancel or complete these before archiving — talent has these days held for you."
+    },
+    "lifecycle": {
+      "blockedTitle": "Bookings are still live",
+      "invalidTransition": "This project changed in the meantime. Here's where it is now."
     }
   },
   "applications": {

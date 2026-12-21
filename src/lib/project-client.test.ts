@@ -1,10 +1,11 @@
-// project-client reaches for ./api (expo-constants) at import time; the
-// request each call makes is what is under test, so a stub is enough.
-jest.mock('./api', () => ({ apiRequest: jest.fn() }));
-
 import { ProjectView } from '../shared/dto/project';
 import { apiRequest } from './api';
 import { archiveProject, closeProject } from './project-client';
+
+// project-client reaches for ./api (expo-constants) at import time; the
+// request each call makes is what is under test, so a stub is enough
+// (babel-jest hoists this above the imports).
+jest.mock('./api', () => ({ apiRequest: jest.fn() }));
 
 const mockApiRequest = apiRequest as jest.MockedFunction<typeof apiRequest>;
 
