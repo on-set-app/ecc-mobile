@@ -10,7 +10,8 @@
   2. "Some are what's missing" — Explore film, advertising, modeling and creative projects across Egypt.
   3. "Time to meet, ON-SET" — Connect directly with emerging talent and build your next project.
 - Top: the language button (start), Skip (end; hidden on the last slide, where Get started says the same).
-- Bottom: the page dots (tap = next slide; VoiceOver reads "Slide 2 of 3"), Continue (Get started on the last slide), Sign in.
+- Bottom: the page dots, Continue (Get started on the last slide), Sign in.
+- The dots: a tap pages on. For a screen reader they are one adjustable control, "Welcome slides, slide 2 of 3": swipe up or down (increment / decrement) to move between slides. It stays enabled on the last slide so a screen reader can move back.
 
 ## Actions & navigation out
 - Continue → next slide. Get started and Skip → Create account (`/auth/signup`). Sign in → `/auth/signin`.
