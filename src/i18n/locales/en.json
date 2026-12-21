@@ -1462,7 +1462,7 @@
       "new": "New project",
       "logistics": "Dates & location",
       "roles": "Roles",
-      "review": "Review"
+      "review": "Review project"
     },
     "overview": {
       "closesOn": "Applications close {{date}}",
@@ -1911,7 +1911,9 @@
       "noDeadline": "No deadline yet",
       "deadlineFixHint": "Opens Dates & location to set the application deadline.",
       "noAddress": "Not set yet",
-      "locationFixHint": "Opens Dates & location to pick the governorate and city."
+      "locationFixHint": "Opens Dates & location to pick the governorate and city.",
+      "editDetails": "Edit details",
+      "beforePublishing": "Before publishing"
     },
     "reopen": {
       "label": "Applications closed",

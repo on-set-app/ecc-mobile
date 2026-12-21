@@ -1,15 +1,9 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  ScrollView,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { AccessibilityInfo, ScrollView, View, type ScrollViewInstance } from 'react-native';
 
+import { useMotionAllowed } from '@/hooks/use-motion-effects';
 import {
   BottomBar,
   Button,
@@ -17,16 +11,15 @@ import {
   FormMessage,
   ListGroup,
   ListRow,
-  NativeHeader,
   ProjectTypeTile,
+  Section,
   Stack,
+  Surface,
   Text,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { PageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { usePayLabel } from '@/src/design/components/PayBadge';
-import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { FIELDS_NEED_ATTENTION_KEY } from '@/src/lib/form-errors';
@@ -54,6 +47,7 @@ import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { GoLiveNote, useProjectGoLiveNote } from '@/src/screens/projects/GoLiveNote';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { VerifyBanner } from '@/src/screens/projects/VerifyBanner';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
@@ -89,8 +83,14 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // what happens next and leads home or to the (now PENDING_REVIEW) project.
 //
 // Round 4: projects are text-first. The cover photo upload that round 2
-// (decision 3) put on this step is gone; the Type row carries the project-type
-// tile instead. A cover saved before stays on the server untouched.
+// (decision 3) put on this step is gone; the project-type tile leads the
+// summary instead. A cover saved before stays on the server untouched.
+//
+// UI/UX step 4a (prototype "projectReview"): the page header, the project
+// as one card (tile, title, type, brief), Dates and location, Roles, then
+// "Before publishing" (the go-live note), and the bottom bar: the form
+// message, Submit, and "Edit details" under it. UI/UX step 7 adds its
+// consent tick to the bar, at the marked spot above Submit.
 // =============================================================================
 
 type Load =
@@ -102,7 +102,6 @@ function ReviewScreen() {
   const { t, i18n } = useTranslation();
   const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
@@ -131,7 +130,7 @@ function ReviewScreen() {
   // sent, or the server found a blocker this step had not), said once above
   // Submit instead of in a toast. Cleared by the next Submit.
   const [formMessage, setFormMessage] = useState<string | null>(null);
-  const reduceMotion = useReducedMotion();
+  const motionAllowed = useMotionAllowed();
   const hasLoadedRef = useRef(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
@@ -174,10 +173,10 @@ function ReviewScreen() {
   /** Bring a section into view; say what is wrong there. */
   const revealSection = useCallback(
     (section: ReviewSection, announcement: string) => {
-      scrollRef.current?.scrollTo({ y: sectionY.current[section], animated: !reduceMotion });
+      scrollRef.current?.scrollTo({ y: sectionY.current[section], animated: motionAllowed });
       AccessibilityInfo.announceForAccessibility(announcement);
     },
-    [reduceMotion],
+    [motionAllowed],
   );
 
   const revealDeadlineBlocker = useCallback(
@@ -275,31 +274,19 @@ function ReviewScreen() {
     toast,
   ]);
 
+  const title = t('projects.navTitles.review');
+  const onBack = () => safeBack(router, '/(tabs)/projects');
+
   if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('projects.navTitles.review')} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
-          {load.status === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} />
-          ) : (
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="title3" align="center">
-                {t('projects.errors.title')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button
-                label={t('common.back')}
-                variant="secondary"
-                size="md"
-                onPress={() => safeBack(router, '/(tabs)/projects')}
-              />
-            </Stack>
-          )}
-        </View>
-      </View>
+      <ProjectPage title={title} onBack={onBack}>
+        <ProjectPageState
+          error={load.status === 'error' ? load.message : null}
+          errorTitle={t('projects.errors.title')}
+          backLabel={t('common.back')}
+          onBack={onBack}
+        />
+      </ProjectPage>
     );
   }
 
@@ -334,13 +321,41 @@ function ReviewScreen() {
   const openLogistics = () =>
     router.dismissTo({ pathname: '/projects/[id]/logistics', params: { id: project.id } } as never);
 
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={t('projects.navTitles.review')} />
+  const typeDisplay = describeType(project);
 
+  return (
+    <ProjectPage
+      title={title}
+      onBack={onBack}
+      bottomBar={
+        // The step's one committing action, in the bottom bar.
+        <BottomBar style={{ gap: space[2] }}>
+          <FormMessage message={formMessage} />
+          {/* UI/UX step 7: the consent tick goes here, above Submit. */}
+          <Button
+            label={submitting ? t('projects.review.submitting') : t('projects.review.submitCta')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={submitting}
+            disabled={!canSubmit}
+            onPress={onSubmit}
+          />
+          <Button
+            label={t('projects.review.editDetails')}
+            variant="ghost"
+            size="md"
+            fullWidth
+            disabled={submitting}
+            onPress={() =>
+              router.push({ pathname: '/projects/new', params: { id: project.id } } as never)
+            }
+          />
+        </BottomBar>
+      }
+    >
       <ScrollView
         ref={scrollRef}
-        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
@@ -350,84 +365,85 @@ function ReviewScreen() {
       >
         <WizardSteps current={PROJECT_WIZARD_STEPS.REVIEW} />
 
-        {/* The open slate holds the hero slot (decision 11): this step has
-            no title of its own, and projects carry no cover photo. */}
-        <PageIllustration kind="slate-open" />
-        <ListGroup header={t('projects.review.sectionIdentity')}>
-          <ListRow kind="fact" title={t('projects.new.titleLabel')} value={project.title} />
-          <ListRow
-            kind="fact"
-            leading={<ProjectTypeTile type={describeType(project).tileType} size="sm" />}
-            title={t('projects.new.typeLabel')}
-            value={describeType(project).label}
-          />
-        </ListGroup>
-        {project.description ? (
-          <Text variant="body" style={{ paddingHorizontal: space[4] }}>
-            {project.description}
-          </Text>
-        ) : null}
+        {/* The project as one card, as the talent will meet it: the type
+            tile (decorative: the line under the title names the type), the
+            title, and the brief. A lone card: it may own glass. */}
+        <Surface glass>
+          <Stack gap={3}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+              <ProjectTypeTile type={typeDisplay.tileType} size="md" />
+              <Stack gap={1} style={{ flex: 1 }}>
+                <Text variant="title2" uiDirection>
+                  {project.title}
+                </Text>
+                <Text variant="subhead" tone="secondary">
+                  {typeDisplay.label}
+                </Text>
+              </Stack>
+            </View>
+            {project.description ? <Text variant="body">{project.description}</Text> : null}
+          </Stack>
+        </Surface>
 
         <View
           onLayout={(e) => {
             sectionY.current[REVIEW_SECTIONS.LOGISTICS] = e.nativeEvent.layout.y;
           }}
         >
-          <ListGroup
-            header={t('projects.review.sectionLogistics')}
-            footer={t('projects.logistics.addressHint')}
-          >
-            <ListRow
-              kind="fact"
-              title={t('projects.detail.shootDatesLabel')}
-              value={dateRange ?? t('projects.detail.tbd')}
-            />
-            {hasLocation ? (
-              <ListRow kind="fact" title={t('projects.logistics.locationHeader')} value={locationText} />
-            ) : (
+          <Section title={t('projects.review.sectionLogistics')}>
+            <ListGroup footer={t('projects.logistics.addressHint')}>
               <ListRow
                 kind="fact"
-                title={t('projects.logistics.locationHeader')}
-                onPress={openLogistics}
-                chevron
-                trailing={
-                  <Text variant="callout" tone="danger" align="end">
-                    {t('projects.detail.noLocation')}
-                  </Text>
-                }
-                accessibilityLabel={`${t('projects.logistics.locationHeader')}, ${t('projects.detail.noLocation')}`}
-                accessibilityHint={t('projects.review.locationFixHint')}
+                title={t('projects.detail.shootDatesLabel')}
+                value={dateRange ?? t('projects.detail.tbd')}
               />
-            )}
-            {deadlineBlocker ? (
+              {hasLocation ? (
+                <ListRow kind="fact" title={t('projects.logistics.locationHeader')} value={locationText} />
+              ) : (
+                <ListRow
+                  kind="fact"
+                  title={t('projects.logistics.locationHeader')}
+                  onPress={openLogistics}
+                  chevron
+                  trailing={
+                    <Text variant="callout" tone="danger" align="end">
+                      {t('projects.detail.noLocation')}
+                    </Text>
+                  }
+                  accessibilityLabel={`${t('projects.logistics.locationHeader')}, ${t('projects.detail.noLocation')}`}
+                  accessibilityHint={t('projects.review.locationFixHint')}
+                />
+              )}
+              {deadlineBlocker ? (
+                <ListRow
+                  kind="fact"
+                  title={t('projects.logistics.applyDeadlineLabel')}
+                  onPress={openLogistics}
+                  chevron
+                  trailing={
+                    <Text variant="callout" tone="danger" align="end">
+                      {deadlineText}
+                    </Text>
+                  }
+                  accessibilityLabel={`${t('projects.logistics.applyDeadlineLabel')}, ${deadlineText}`}
+                  accessibilityHint={t('projects.review.deadlineFixHint')}
+                />
+              ) : (
+                <ListRow
+                  kind="fact"
+                  title={t('projects.logistics.applyDeadlineLabel')}
+                  value={deadlineText}
+                />
+              )}
+              {/* Private: shown to the producer here, to talent only once a
+                  booking is accepted (the footer says so, once). */}
               <ListRow
                 kind="fact"
-                title={t('projects.logistics.applyDeadlineLabel')}
-                onPress={openLogistics}
-                chevron
-                trailing={
-                  <Text variant="callout" tone="danger" align="end">
-                    {deadlineText}
-                  </Text>
-                }
-                accessibilityLabel={`${t('projects.logistics.applyDeadlineLabel')}, ${deadlineText}`}
-                accessibilityHint={t('projects.review.deadlineFixHint')}
+                title={t('projects.logistics.addressLabel')}
+                value={project.addressLine ?? t('projects.review.noAddress')}
               />
-            ) : (
-              <ListRow
-                kind="fact"
-                title={t('projects.logistics.applyDeadlineLabel')}
-                value={deadlineText}
-              />
-            )}
-            {/* Private: shown to the producer here, to talent only once a
-                booking is accepted (the footer says so, once). */}
-            <ListRow
-              kind="fact"
-              title={t('projects.logistics.addressLabel')}
-              value={project.addressLine ?? t('projects.review.noAddress')}
-            />
-          </ListGroup>
+            </ListGroup>
+          </Section>
         </View>
         {/* Round 4 (F): each blocker in words with the error mark, under
             the section it belongs to. */}
@@ -453,11 +469,13 @@ function ReviewScreen() {
               <FieldError message={t(SUBMIT_BLOCKER_COPY[PROJECT_SUBMIT_BLOCKERS.ROLES])} />
             </View>
           ) : (
-            <ListGroup header={t('projects.review.sectionRoles', { count: project.roles.length })}>
-              {project.roles.map((role) => (
-                <RoleSummary key={role.id} role={role} />
-              ))}
-            </ListGroup>
+            <Section title={t('projects.review.sectionRoles', { count: project.roles.length })}>
+              <ListGroup>
+                {project.roles.map((role) => (
+                  <RoleSummary key={role.id} role={role} />
+                ))}
+              </ListGroup>
+            </Section>
           )}
         </View>
 
@@ -466,26 +484,16 @@ function ReviewScreen() {
         {/* Round 4 set 2: on a server with the verification summary Submit
             is not refused; the project just won't go live until the
             verification is approved, and the note says so. */}
-        {goLive.note ? <GoLiveNote note={goLive.note} /> : null}
-        {goLive.legacyBanner && verified === false ? (
-          <VerifyBanner onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)} />
+        {goLive.note || (goLive.legacyBanner && verified === false) ? (
+          <Section title={t('projects.review.beforePublishing')}>
+            {goLive.note ? <GoLiveNote note={goLive.note} /> : null}
+            {goLive.legacyBanner && verified === false ? (
+              <VerifyBanner onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)} />
+            ) : null}
+          </Section>
         ) : null}
       </ScrollView>
-
-      {/* The step's one committing action, in the bottom bar. */}
-      <BottomBar>
-        <FormMessage message={formMessage} />
-        <Button
-          label={submitting ? t('projects.review.submitting') : t('projects.review.submitCta')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          loading={submitting}
-          disabled={!canSubmit}
-          onPress={onSubmit}
-        />
-      </BottomBar>
-    </View>
+    </ProjectPage>
   );
 }
 
