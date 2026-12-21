@@ -5,13 +5,19 @@ import { referralFailureFromError, type ReferralFailure } from './referral-signu
 // =============================================================================
 // The referral safety net at talent profile creation (docs/referral/CONTRACT.md
 // §4) — the pure half. With the switch on, POST /v1/talents/me answers
-// REFERRAL_CODE_REQUIRED (or _INVALID) for a talent whose role is confirmed
+// REFERRAL_CODE_REQUIRED (or _INVALID) for a talent whose type is confirmed
 // but who has no profile and no redemption (an account that confirmed its
-// role on an older build, or before the switch). The wizard's basics step
-// then shows the Referral code field; its code is redeemed through
-// POST /v1/auth/account-type with type TALENT (B1: this app no longer calls
-// POST /auth/role; the same type again is accepted), and the profile is
-// created again.
+// type on an older build, or before the switch). The wizard's basics step
+// then shows the Referral code field; its code is sent with
+// POST /v1/auth/account-type {type: TALENT, referralCode}, and the profile
+// is created again.
+//
+// The server redeems the code on a same-type call for a talent with no
+// redemption yet (one seat; the usual referral refusals). The call answers
+// a new session, which chooseAccountType stores at once. A code is sent at
+// most once per screen: if the profile create still refuses afterwards, its
+// refusal is shown under the field and Continue does not send that code
+// again, so nothing loops.
 // =============================================================================
 
 export type ProfileCreateOutcome<T> =
@@ -22,32 +28,37 @@ export type ProfileCreateOutcome<T> =
 /** A POST /talents/me refusal the Referral code field answers, or null. */
 export function profileReferralFailure(value: unknown): ReferralFailure | null {
   const failure = referralFailureFromError(value);
-  // EMAIL_NOT_ALLOWED is a role-call refusal; at profile create it is not the field's.
+  // EMAIL_NOT_ALLOWED is a type-call refusal; at profile create it is not the field's.
   return failure && failure.kind !== 'emailNotAllowed' ? failure : null;
 }
 
 /**
- * With a code (the field is shown): redeem it through POST /auth/account-type, then
- * create the profile. Without one: create the profile. A referral refusal
+ * With a code (the field is shown) not sent before: send it with
+ * POST /auth/account-type TALENT, then create the profile. A code already
+ * sent (`sentCodes`) goes straight to the profile create. A referral refusal
  * from either call comes back as `referralRefused`; any other failure is
  * thrown for the screen (a 409 there is still "the profile exists").
- * The type call is idempotent for a user who already redeemed, so a retry
- * after a failed create simply calls it again.
  */
 export async function createProfileWithReferral<T>(input: {
   /** The field's normalised code once the field is shown; else undefined. */
   referralCode: string | undefined;
+  /** Codes the type call already took on this screen. */
+  sentCodes: ReadonlySet<string>;
   chooseAccountType: (body: AccountTypeBody) => Promise<unknown>;
+  /** Called once the type call has taken a code. */
+  onCodeSent: (code: string) => void;
   createProfile: () => Promise<T>;
 }): Promise<ProfileCreateOutcome<T>> {
-  if (input.referralCode) {
+  const code = input.referralCode;
+  if (code && !input.sentCodes.has(code)) {
     try {
-      await input.chooseAccountType({ type: 'TALENT', referralCode: input.referralCode });
+      await input.chooseAccountType({ type: 'TALENT', referralCode: code });
     } catch (err) {
       const failure = referralFailureFromError(err);
       if (failure) return { kind: 'referralRefused', failure };
       throw err;
     }
+    input.onCodeSent(code);
   }
   try {
     return { kind: 'created', profile: await input.createProfile() };
@@ -57,4 +68,3 @@ export async function createProfileWithReferral<T>(input: {
     throw err;
   }
 }
-

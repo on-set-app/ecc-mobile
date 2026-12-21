@@ -17,8 +17,12 @@ const PROFILE = { id: 't1' };
 function deps(overrides: {
   chooseAccountType?: jest.Mock<Promise<unknown>, [AccountTypeBody]>;
   createProfile?: jest.Mock<Promise<typeof PROFILE>, []>;
+  sentCodes?: Set<string>;
 } = {}) {
+  const sentCodes = overrides.sentCodes ?? new Set<string>();
   return {
+    sentCodes,
+    onCodeSent: jest.fn((code: string) => sentCodes.add(code)),
     chooseAccountType: overrides.chooseAccountType ?? jest.fn<Promise<unknown>, [AccountTypeBody]>(async () => ({})),
     createProfile: overrides.createProfile ?? jest.fn<Promise<typeof PROFILE>, []>(async () => PROFILE),
   };
@@ -122,8 +126,26 @@ describe('creating the talent profile with the referral safety net', () => {
     });
   });
 
-  it('asks again when the profile create still refuses after the type call', async () => {
+  it.each([
+    [REFERRAL_ERROR_CODES.ReferralCodeRequired, {}, { kind: 'required' }],
+    [REFERRAL_ERROR_CODES.ReferralCodeInvalid, { reason: 'EXPIRED' }, { kind: 'invalid', reason: 'EXPIRED', pausedMessage: null }],
+  ])('shows %s from the profile create after the type call, under the field', async (code, params, failure) => {
     const d = deps({
+      createProfile: jest.fn<Promise<typeof PROFILE>, []>(async () => {
+        throw apiError(code, params);
+      }),
+    });
+    await expect(createProfileWithReferral({ referralCode: '7KQ4M2XA', ...d })).resolves.toEqual({
+      kind: 'referralRefused',
+      failure,
+    });
+    expect(d.chooseAccountType).toHaveBeenCalledTimes(1);
+    expect(d.onCodeSent).toHaveBeenCalledWith('7KQ4M2XA');
+  });
+
+  it('never sends the same code twice: the next Continue goes straight to the profile', async () => {
+    const d = deps({
+      sentCodes: new Set(['7KQ4M2XA']),
       createProfile: jest.fn<Promise<typeof PROFILE>, []>(async () => {
         throw apiError(REFERRAL_ERROR_CODES.ReferralCodeRequired);
       }),
@@ -132,6 +154,13 @@ describe('creating the talent profile with the referral safety net', () => {
       kind: 'referralRefused',
       failure: { kind: 'required' },
     });
+    expect(d.chooseAccountType).not.toHaveBeenCalled();
+  });
+
+  it('sends a different code once', async () => {
+    const d = deps({ sentCodes: new Set(['7KQ4M2XA']) });
+    await createProfileWithReferral({ referralCode: 'AUCTHEATRE', ...d });
+    expect(d.chooseAccountType).toHaveBeenCalledWith({ type: 'TALENT', referralCode: 'AUCTHEATRE' });
   });
 
   it('rethrows any other type-call failure without creating the profile', async () => {
@@ -143,6 +172,7 @@ describe('creating the talent profile with the referral safety net', () => {
     });
     await expect(createProfileWithReferral({ referralCode: '7KQ4M2XA', ...d })).rejects.toBe(offline);
     expect(d.createProfile).not.toHaveBeenCalled();
+    expect(d.onCodeSent).not.toHaveBeenCalled();
   });
 
   it('rethrows any other profile-create failure (409 stays the screen\'s)', async () => {
