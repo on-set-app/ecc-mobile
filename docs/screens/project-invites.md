@@ -13,6 +13,6 @@
 - Empty: "No invitations right now". Unverified sign-in email (`emailVerified: false`): how to verify it, since invitations go to that address.
 
 ## Actions
-- Accept → `POST /project-invites/:id/accept`, toast, replace with `/projects/[id]`. `PROJECT_MEMBER_EXISTS` (joined elsewhere) says "You're already on this project." and opens it too.
+- Accept → `POST /project-invites/:id/accept`, toast, replace with `/projects/[id]`. `PROJECT_MEMBER_EXISTS` (joined elsewhere) says "You're already on this project." and opens it too. The invitation is left as the server has it, so it can show here again until the server stops listing it.
 - Decline → asked first → `POST /project-invites/:id/decline`.
 - A refused answer (expired, already answered, no producer profile) is toasted and the list read again.
