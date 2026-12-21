@@ -80,15 +80,17 @@ export async function setSession(incoming: TokenPair): Promise<void> {
   const previous = state;
   // A name saved only on this device outlives the server's null (stored-pair.ts).
   const pair = mergeIncomingPair(previous.status === 'signed-in' ? previous.pair : null, incoming);
-  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
-  await AsyncStorage.setItem(ONBOARDED_KEY, '1');
   const sameUser = previous.status === 'signed-in' && previous.pair.user.id === pair.user.id;
   if (!sameUser) await hydrateOnboarding(pair.user.id);
+  // Memory first, then the same pair is saved: a write that started
+  // earlier (setSessionPlan, an older refresh) can never be saved after it.
   state = {
     status: 'signed-in', pair, onboarded: true,
     profileStatus: sameUser ? previous.profileStatus : 'loading',
   };
   emit();
+  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
+  await AsyncStorage.setItem(ONBOARDED_KEY, '1');
   // Token rotation must not launch a second probe or overwrite its result.
   if (!sameUser) void probeProfile();
 }
