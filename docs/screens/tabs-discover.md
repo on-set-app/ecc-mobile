@@ -11,10 +11,10 @@ Producer-side talent browse: cursor-paginated list of talent profiles sorted by 
 - Deep-link: a signed-in non-producer is redirected to `/` via `router.replace`
 
 ## UI structure
-- Header: large title "Talent" with a bookmark bar item (`BarGlyphButton`, no selected state) at the row's end (label "Saved talent") that pushes [Saved talent](producer-saved-talent.md) (`/saved-talent`); shown in every state (loading, locked, error, list). Then the name search field and the Filters chip row.
-- Applied-filter chip row (each chip labeled "X ×"; tap removes that filter)
+- Page header (`ScreenHeader`, UI/UX step 4b): large title "Talent", a round bookmark (label "Saved talent", no selected state) that pushes [Saved talent](producer-saved-talent.md) (`/saved-talent`), shown in every state, and with results a round Filters button (its label counts the applied filters). Then the name search field.
+- Applied-filter chip row, only with filters applied (each chip labeled "X ×"; tap removes that filter)
 - `FlatList` of `TalentRowCard` rows: `Avatar` (56, photo or initials), display name + "Verified" tag, rating line "★ 4.5 (12)" (hidden until first rating), meta line (up to 2 categories · age bucket · city/governorate · height), last-active line ("Active today" / "Active this week" / "Active this month" / "Inactive"), drill-in chevron
-- Owns `TalentSearchFilterSheet` modal (category, gender, governorate, age min/max, open-to-travel)
+- Owns `TalentSearchFilterSheet`, "Filter talent": Cancel and Apply in the sheet header, titled groups for Talent type, Gender, Age (from / to) and Location (governorate), the Open to travel switch with its hint, and Reset filters. A marked place in the sheet waits for the look and level criteria (eyes, hair, build, sizes, experience level), which are not built yet.
 
 ## States
 - Loading/idle: centered spinner
@@ -26,8 +26,8 @@ Producer-side talent browse: cursor-paginated list of talent profiles sorted by 
 ## Actions & navigation out
 - Refresh / paginate / filter → `searchTalent({ ...filters, cursor?, limit: 20 })` → `GET /v1/talents` (PRODUCER-gated)
 - Tap row → `/profiles/talent/[id]`
-- Bookmark in the title row → `/saved-talent`
-- "Filter" → opens filter sheet; Apply resets list and refetches (previous results discarded)
+- Round bookmark → `/saved-talent`
+- Round Filters → opens the filter sheet; Apply resets list and refetches (previous results discarded)
 
 ## Notes
 - Loading state is driven by `hasLoadedRef` (not `load.status`) in the focus effect to avoid a double-fetch re-fire loop on retry.

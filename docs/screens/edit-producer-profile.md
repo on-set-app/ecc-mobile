@@ -7,10 +7,11 @@
 Editor for the producer profile: company archetype, name, location, and website, saved via a single PATCH.
 
 ## Entry points
-- `router.push('/producer-profile-edit')` from the producer Account tab (`app/(tabs)/me.tsx`, `onEdit`).
+- `router.push('/producer-profile-edit')` from the producer Account tab's Company profile row (`app/(tabs)/me.tsx`).
 
 ## UI structure
-- Top bar: "Cancel" left, centered title "Edit profile".
+- Sheet header: Cancel leading, "Company profile" centred, Save trailing.
+- Order (UI/UX step 4b): the logo, the name, the account group and type, the website; then the contact person (organisations), the year founded, the location, and the about and social links. A marked place waits for country, portfolio links and the read-only phone.
 - Two collapsible `ExpandableCard`s:
   - Role — OptionRows for the four company types (studio / agency / freelance / brand); summary shows current type.
   - Profile — name input (label "Your professional name" for freelance, else "Company name"), Governorate chips, City chips, "Website or link" input; summary joins name · city, governorate · website.

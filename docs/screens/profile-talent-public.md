@@ -30,13 +30,15 @@ The owner gets an empty state wherever the producer would get nothing. Its actio
 ## Producer action bar
 - Primary: amber "Invite to project". It opens `InviteToApplySheet`.
 - When the talent already applied or was invited to every open role, it becomes an inert "Applied", with a fuller screen-reader label.
-- Secondary: a bookmark Save toggle (`saveTalent` / `unsaveTalent`, `POST`/`DELETE /talents/:id/save`). It reads `saved` from the profile, flips optimistically and writes one request at a time (`src/lib/single-flight-sync.ts`); a failure puts back the last value the server confirmed, with a toast (e.g. `SAVED_TALENT_LIMIT` → "You've saved as many talent as you can…"). A fresh profile read while nothing is in flight wins, so unsaving from the Saved list shows on return. Its label is always "Save <name>"; the selected state says whether the talent is saved. Shown whenever the server sends `saved`: beside Invite, or alone (no primary) when there is no invite action. There is no Share. The scroll is padded with `useFloatingActionBarInset`.
+- Secondary: a bookmark Save toggle (`saveTalent` / `unsaveTalent`, `POST`/`DELETE /talents/:id/save`). It reads `saved` from the profile, flips optimistically and writes one request at a time (`src/lib/single-flight-sync.ts`); a failure puts back the last value the server confirmed, with a toast (e.g. `SAVED_TALENT_LIMIT` → "You've saved as many talent as you can…"). A fresh profile read while nothing is in flight wins, so unsaving from the Saved list shows on return. Its label is always "Save <name>"; the selected state says whether the talent is saved. Shown whenever the server sends `saved`: beside Invite, or alone (no primary) when there is no invite action.
+- Secondary: Share (UI/UX step 4b), the system share sheet with the talent's public link. Shown only when the link opens for anyone: the no-signup web profile is live (`IS_PUBLIC_PROFILE_WEB_LIVE`) and the profile is public (`canShareProfileLink`). The producer's read does not carry `visibility` yet, so Share stays hidden for now.
+- `InviteToApplySheet` ("Invite to apply"): one line names who the role is for, each project is a titled group of its open roles, roles already applied to or invited to show as taken, and the footnote says the talent decides whether to apply. The scroll is padded with `useFloatingActionBarInset`.
 
 ## Privacy
 The producer layout never renders bloodType, maritalStatus, educationLevel or allergies: `withoutProducerHiddenFields` removes the keys, even if an older server sends them. `readiness`, `sectionsSavedAt` and `saved` are owner/viewer state: preview drops them and derives `tabReady` from readiness. Preview also applies the brand rule (`recentBrandsAsProducerSees`): months outside the window go, and the brand name shows only when `showBrand` is true (otherwise just the category). Preview keeps chest/waist/hips, as a verified producer would see them.
 
 ## States
-- Loading and error keep the native header (back bar). The ready state hides it and draws its own round buttons.
+- Loading and error draw the page header (round Back, "Talent profile"). The ready state draws its own round buttons over the hero.
 - Pull to refresh. After the first load, a failed focus refresh keeps the rendered data.
 
 ## Data
