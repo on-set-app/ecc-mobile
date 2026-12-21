@@ -5,7 +5,6 @@ import { DisclosureChevron, ProgressBar, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import {
-  READINESS_EDIT_TARGET,
   type ProfileEditHandler,
   type ReadinessCard,
 } from '@/src/lib/profile-view-model';
@@ -38,7 +37,7 @@ export function ProfileReadinessCard({
       ? t(`profile.readiness.items.${next}`)
       : null;
   // No editor for the next item yet: the hint is plain text, no chevron.
-  const openNext = !card.ready && next !== null ? onEdit(READINESS_EDIT_TARGET[next]) : undefined;
+  const openNext = !card.ready && card.nextTarget !== null ? onEdit(card.nextTarget) : undefined;
 
   return (
     <View
