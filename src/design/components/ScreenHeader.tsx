@@ -23,8 +23,10 @@ import { Text } from './Text';
 //   <ScreenHeader title={t('settings.title')} onBack={() => router.back()} />
 //
 // `titleMenu` makes the title a button with a down chevron that opens a menu
-// of what the screen shows (the applicants board's role switcher); it keeps
-// the header role and 44 pt height.
+// of what the screen shows (the applicants board's role switcher), at least
+// 44 pt tall. A button cannot also be a header, so a visually hidden header
+// with the same title sits just before it: the screen reader's headings
+// rotor still finds the screen's title, then the button reads as one.
 // =============================================================================
 
 const BACK_GLYPH = 22;
@@ -46,6 +48,16 @@ export interface ScreenHeaderProps {
 }
 
 const TITLE_CHEVRON = 18;
+
+const HIDDEN_HEADER = {
+  position: 'absolute',
+  top: 0,
+  start: 0,
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  color: 'transparent',
+} as const;
 
 export function BackGlyph({ color }: { color: string }) {
   return (
@@ -88,6 +100,11 @@ export function ScreenHeader({
       ) : null}
       {titleMenu ? (
         <View style={{ flex: 1, alignItems: 'flex-start' }}>
+          {/* Visually hidden, not hidden from assistive tech: a 1 pt clip
+              with clear text (zero opacity can drop it from the tree). */}
+          <Text accessibilityRole="header" numberOfLines={1} style={HIDDEN_HEADER}>
+            {title}
+          </Text>
           <Pressable
             onPress={titleMenu.onPress}
             accessibilityRole="button"
@@ -106,6 +123,7 @@ export function ScreenHeader({
             <Text
               variant={compact ? 'title3' : 'largeTitle'}
               uiDirection
+              numberOfLines={2}
               style={{ flexShrink: 1, color: theme.text.primary }}
             >
               {title}
