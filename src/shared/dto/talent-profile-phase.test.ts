@@ -169,7 +169,7 @@ describe('B1 write: not open to', () => {
     expect(ok({ notOpenTo: ['Swimwear'] })).toBe(false);
   });
 
-  test('dedupes before the cap, so repeats of all six chips still pass', () => {
+  test('repeats of all six chips dedupe to the six', () => {
     const repeated = [...NOT_OPEN_TO_CHIPS, ...NOT_OPEN_TO_CHIPS];
     const parsed = UpdateTalentProfileInput.parse({ notOpenTo: repeated });
     expect(parsed.notOpenTo).toEqual([...NOT_OPEN_TO_CHIPS]);

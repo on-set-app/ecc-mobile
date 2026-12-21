@@ -11,7 +11,7 @@ import type {
   ProfileAvailability,
 } from '@/src/lib/profile-view-model';
 import { LOOK_KEY } from '@/src/screens/profile-complete/labels';
-import type { BrandCategory, TalentCategory } from '@/src/shared/enums';
+import type { TalentCategory } from '@/src/shared/enums';
 import {
   LOOK_CHANGE_CHIP_LABELS_EN,
   LOOK_CHANGE_CHIPS,
@@ -48,9 +48,11 @@ export function yearMonthLabel(month: string, lang: DateLang): string {
   return formatMonthYear(`${month}-01T00:00:00.000Z`, lang);
 }
 
-/** A brand category in the reader's language (the shared taxonomy's labels). */
-/** A brand category's label; an unknown one reads as OTHER. */
-export function brandCategoryLabel(category: BrandCategory, lang: DateLang): string {
+/**
+ * A brand category in the reader's language (the shared taxonomy's labels).
+ * Takes any string: a category a newer server adds reads as Other.
+ */
+export function brandCategoryLabel(category: string, lang: DateLang): string {
   return brandCategoryLabelFor(category, lang);
 }
 
@@ -74,8 +76,8 @@ export function availabilityLabel(t: TFunction, availability: ProfileAvailabilit
           })
         : t('profile.availability.status.BUSY');
     default:
-      // A status a newer server adds: its own words, not a crash.
-      return String(availability.status);
+      // Unreachable: availabilityOf hides a status this build doesn't know.
+      return '';
   }
 }
 

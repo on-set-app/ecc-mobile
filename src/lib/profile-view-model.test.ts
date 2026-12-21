@@ -11,6 +11,7 @@ import {
   availabilityPatch,
   availabilityRows,
   availabilityTone,
+  canAddDigitals,
   choiceFields,
   COVER_ONLY_PHOTO_ID,
   digitalsCapacity,
@@ -388,8 +389,12 @@ describe('digitals', () => {
     expect(digitalsTiles(one, 'preview').map((t) => t.kind)).toEqual(['photo']);
   });
 
-  test('with room for four, the owner gets one "Add" tile after the photos', () => {
-    expect(digitalsTiles(one, 'owner', 4).map((t) => t.kind)).toEqual(['photo', 'add']);
+  test('with room for four, "Add" shows only while the gallery can add one (its single slot is empty)', () => {
+    expect(digitalsTiles(profile(), 'owner', 4)).toEqual([{ kind: 'add' }]);
+    // The gallery would only replace this one: no "Add" that leads nowhere.
+    expect(digitalsTiles(one, 'owner', 4).map((t) => t.kind)).toEqual(['photo']);
+    expect(canAddDigitals(profile())).toBe(true);
+    expect(canAddDigitals(one)).toBe(false);
   });
 });
 
@@ -569,13 +574,13 @@ describe('profile phase: availability', () => {
     });
   });
 
-  test('a status a newer server adds is neutral, not a crash', () => {
+  test('a status a newer server adds: neutral tone, and no pill', () => {
     const unknown = 'ON_VACATION' as unknown as 'OPEN';
     expect(availabilityTone(unknown)).toBe('neutral');
-    expect(availabilityOf(phaseProfile({ availabilityStatus: unknown }))).toEqual({
-      status: 'ON_VACATION',
-      busyUntil: null,
-    });
+    // No raw enum on screen: an unknown status hides the pill and the row.
+    const newer = phaseProfile({ availabilityStatus: unknown });
+    expect(availabilityOf(newer)).toBeNull();
+    expect(availabilityRows(newer).some((row) => row.key === 'status')).toBe(false);
   });
 
   test('the status sync: fields, equality and a patch that never sends a lone busyUntil', () => {
@@ -678,14 +683,36 @@ describe('profile phase: readiness', () => {
   const p = phaseProfile({ categories: ['ACTOR', 'COMMERCIAL_TALENT'], readiness });
 
   test('the owner card: n of 4 and the next item', () => {
-    expect(readinessCard(p, 'ACTING', 'owner')).toEqual({ tab: 'ACTING', done: 3, total: 4, ready: false, next: 'training' });
+    expect(readinessCard(p, 'ACTING', 'owner')).toEqual({
+      tab: 'ACTING',
+      done: 3,
+      total: 4,
+      ready: false,
+      next: 'training',
+      nextTarget: 'training',
+    });
     expect(readinessCard(p, 'COMMERCIAL', 'owner')).toEqual({
       tab: 'COMMERCIAL',
       done: 4,
       total: 4,
       ready: true,
       next: null,
+      nextTarget: null,
     });
+  });
+
+  test('"Add 4 digitals" leads nowhere once the gallery\'s one slot is taken (until M3)', () => {
+    const modeling = (digitals: number) =>
+      phaseProfile({
+        categories: ['FASHION_MODEL'],
+        media: Array.from({ length: digitals }, (_, i) => media(`d${i}`, { shotType: 'DIGITALS' })),
+        readiness: [
+          { tab: 'MODELING', ready: false, done: 2, total: 4, items: [{ key: 'digitals', done: false }] },
+        ],
+      });
+    expect(readinessCard(modeling(0), 'MODELING', 'owner')).toMatchObject({ next: 'digitals', nextTarget: 'digitals' });
+    expect(readinessCard(modeling(1), 'MODELING', 'owner')).toMatchObject({ next: 'digitals', nextTarget: null });
+    expect(digitalsTiles(modeling(2), 'owner').map((t) => t.kind)).toEqual(['photo', 'photo']);
   });
 
   test('never for producers, the preview, Overview or a tab without a checklist', () => {
@@ -848,7 +875,8 @@ describe('profile phase: modeling', () => {
     expect(digitalsCapacity(profile())).toBe(1);
     expect(digitalsCapacity(phaseProfile())).toBe(4);
     const three = phaseProfile({ media: ['a', 'b', 'c'].map((id) => media(id, { shotType: 'DIGITALS' })) });
-    expect(digitalsTiles(three, 'owner').map((t) => t.kind)).toEqual(['photo', 'photo', 'photo', 'add']);
+    // No "Add" past the gallery's one slot until M3's editor.
+    expect(digitalsTiles(three, 'owner').map((t) => t.kind)).toEqual(['photo', 'photo', 'photo']);
     const four = phaseProfile({ media: ['a', 'b', 'c', 'd'].map((id) => media(id, { shotType: 'DIGITALS' })) });
     expect(digitalsTiles(four, 'owner').map((t) => t.kind)).toEqual(['photo', 'photo', 'photo', 'photo']);
   });

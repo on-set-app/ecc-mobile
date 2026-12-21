@@ -269,12 +269,9 @@ export const TalentProfilePhaseFields = {
   playingAgeMax: z.number().int().min(PLAYING_AGE_MIN).max(PLAYING_AGE_MAX).nullish(),
   training: z.array(TrainingInput).max(TRAINING_MAX).optional(),
   recentBrands: z.array(RecentBrandInput).max(RECENT_BRANDS_MAX).optional(),
-  // Duplicates collapse first, so a repeated chip never trips the cap.
-  notOpenTo: z
-    .array(z.enum(NOT_OPEN_TO_CHIPS))
-    .transform(dedupe)
-    .pipe(z.array(z.enum(NOT_OPEN_TO_CHIPS)).max(NOT_OPEN_TO_CHIPS.length))
-    .optional(),
+  // Deduped; the distinct chips are a closed set of six, so that is the
+  // most a list can hold and there is no separate length cap.
+  notOpenTo: z.array(z.enum(NOT_OPEN_TO_CHIPS)).transform(dedupe).optional(),
   chestCm: bodyMeasurementCm,
   waistCm: bodyMeasurementCm,
   hipsCm: bodyMeasurementCm,
@@ -334,8 +331,10 @@ export function isBusyUntilDay(day: string, now: Date = new Date()): boolean {
 
 /**
  * How far ahead of the device clock the shared schema also accepts a day or
- * month (delta 1): the server re-checks the exact Cairo day, so a device a
- * little behind never blocks a value the server takes.
+ * month. Mirrors the backend's "the shared schema is lenient by +3h" (delta
+ * 1), applied here on top of the exact Cairo day/month: a value valid now or
+ * three hours from now passes, and the server re-checks the exact Cairo day.
+ * The exact semantics are still being confirmed with the backend.
  */
 export const PLATFORM_DAY_LENIENCY_MS = 3 * 60 * 60 * 1000;
 

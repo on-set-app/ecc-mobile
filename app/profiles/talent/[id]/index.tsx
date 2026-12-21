@@ -103,13 +103,17 @@ function TalentPublicProfileScreen() {
   useEffect(() => {
     copyRef.current = { t, toast };
   }, [t, toast]);
-  useEffect(
-    () => () => {
+  // A refresh that lands after the screen went away must not start a sync
+  // nobody disposes.
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       saveSyncRef.current?.sync.dispose();
       saveSyncRef.current = null;
-    },
-    [],
-  );
+    };
+  }, []);
 
   // Invite is a producer-seat action. Producers have no talent profile of
   // their own, so the role check alone also guarantees "not own profile".
@@ -151,8 +155,9 @@ function TalentPublicProfileScreen() {
     }
   }, [id, isProducerViewer]);
 
-  /** The Save sync for this talent, started from the server's `saved`. */
-  const saveSyncFor = useCallback((talentId: string, saved: boolean): SingleFlightSync<boolean> => {
+  /** The Save sync for this talent, started from the server's `saved` (none once unmounted). */
+  const saveSyncFor = useCallback((talentId: string, saved: boolean): SingleFlightSync<boolean> | null => {
+    if (!mountedRef.current) return null;
     const current = saveSyncRef.current;
     if (current && current.id === talentId) return current.sync;
     current?.sync.dispose();
@@ -186,15 +191,17 @@ function TalentPublicProfileScreen() {
     try {
       // The preview takes the age switches from the owner's own profile
       // (/talents/me): the public read is not the place they are sent.
+      // Writes started after this point win over the read (see observe).
+      const current = saveSyncRef.current;
+      const startedAt = current && current.id === id ? current.sync.generation : 0;
       const [fresh, own] = await Promise.all([
         getTalentPublicProfile(id),
         isPreview ? getOwnTalentProfile() : Promise.resolve(undefined),
       ]);
-      // A Save write in flight wins over this read; otherwise the read wins.
-      const data =
-        isProducerViewer && fresh.saved !== undefined
-          ? { ...fresh, saved: saveSyncFor(id, fresh.saved).observe(fresh.saved) }
-          : fresh;
+      // A Save write in flight, or started since the read was sent, wins
+      // over the read; otherwise the read wins.
+      const sync = isProducerViewer && fresh.saved !== undefined ? saveSyncFor(id, fresh.saved) : null;
+      const data = sync && fresh.saved !== undefined ? { ...fresh, saved: sync.observe(fresh.saved, startedAt) } : fresh;
       setLoad({
         status: 'ready',
         data,
@@ -294,7 +301,7 @@ function TalentPublicProfileScreen() {
 
   const toggleSave = () => {
     if (!id || saved === undefined) return;
-    saveSyncFor(id, saved).set(!saved);
+    saveSyncFor(id, saved)?.set(!saved);
   };
   const secondary: FloatingActionSecondary[] =
     saved === undefined
@@ -302,9 +309,8 @@ function TalentPublicProfileScreen() {
       : [
           {
             key: 'save',
-            accessibilityLabel: t(saved ? 'talentSaved.unsaveA11y' : 'talentSaved.saveA11y', {
-              name: load.data.displayName,
-            }),
+            // One fixed label; the selected state says whether it is saved.
+            accessibilityLabel: t('talentSaved.saveA11y', { name: load.data.displayName }),
             selected: saved,
             icon: ({ color, selected }) => <BookmarkGlyph size={22} color={color} filled={selected} />,
             onPress: toggleSave,

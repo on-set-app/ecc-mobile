@@ -107,18 +107,23 @@ describe('single-flight optimistic sync', () => {
     expect(sync.confirmed).toBe(false);
   });
 
-  test('replies cannot arrive out of order: the second request waits for the first', async () => {
-    const { sync, requests } = harness(false);
+  test('a read sent before a write cannot overwrite the write once it lands', async () => {
+    const { sync, requests, shown } = harness(false);
+    // The focus GET starts...
+    const readStartedAt = sync.generation;
+    // ...a Save runs and settles...
     sync.set(true);
-    sync.set(false);
-    // The first reply is slow; nothing else has been sent meanwhile.
-    expect(requests).toHaveLength(1);
     requests[0].reply.resolve({ saved: true });
     await flush();
-    requests[1].reply.resolve({ saved: false });
-    await flush();
+    expect(sync.inFlight).toBe(false);
+    // ...then the slow GET lands with the old value.
+    expect(sync.observe(false, readStartedAt)).toBe(true);
+    expect(sync.confirmed).toBe(true);
+    expect(sync.wanted).toBe(true);
+    expect(shown.at(-1)).toBe(true);
+    // A read started after the write is taken.
+    expect(sync.observe(false, sync.generation)).toBe(false);
     expect(sync.confirmed).toBe(false);
-    expect(sync.wanted).toBe(false);
   });
 
   test('a server that settles elsewhere wins over the value sent', async () => {
@@ -159,7 +164,7 @@ describe('single-flight optimistic sync', () => {
     expect(sync.wanted).toBe(false);
   });
 
-  test('after dispose, replies are dropped', async () => {
+  test('after dispose, replies are dropped and taps send nothing', async () => {
     const onReply = jest.fn();
     const { sync, requests, shown } = harness(false, { onReply });
     sync.set(true);
@@ -168,6 +173,22 @@ describe('single-flight optimistic sync', () => {
     await flush();
     expect(onReply).not.toHaveBeenCalled();
     expect(shown).toEqual([true]);
+    sync.set(false);
+    sync.set(true);
+    await flush();
+    expect(requests).toHaveLength(1);
+    expect(shown).toEqual([true]);
+  });
+
+  test('no failure toast when the user had already gone back to the confirmed value', async () => {
+    const { sync, requests, failures, shown } = harness(false);
+    sync.set(true);
+    sync.set(false);
+    requests[0].reply.reject(new Error('offline'));
+    await flush();
+    expect(failures).toEqual([]);
+    expect(shown.at(-1)).toBe(false);
+    expect(requests).toHaveLength(1);
   });
 
   test('a custom equality compares structured values', async () => {
