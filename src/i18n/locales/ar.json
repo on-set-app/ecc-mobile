@@ -619,7 +619,7 @@
       "portfolioRemoveA11y": "شيل رابط الأعمال {{n}}",
       "portfolioAdd": "ضيف رابط",
       "phone": "الموبايل",
-      "phoneFooter": "رقم الدخول بتاعك. المواهب عمرهم ما بيشوفوه.",
+      "phoneFooter": "رقم الدخول بتاعك. إنت بس اللي بتشوفه هنا.",
       "portfolioOpenA11y": "افتح {{link}}"
     },
     "errors": {
@@ -3821,8 +3821,8 @@
     "gender": {
       "FEMALE": "أنثى",
       "MALE": "ذكر",
-      "NON_BINARY": "نون باينري",
-      "PREFER_NOT_TO_SAY": "مش حابب أقول"
+      "NON_BINARY": "غير ثنائي",
+      "PREFER_NOT_TO_SAY": "أفضّل ماقولش"
     },
     "availability": {
       "OPEN": "متاح للشغل",
@@ -3869,18 +3869,6 @@
       "L": "L",
       "XL": "XL",
       "XXL": "XXL"
-    },
-    "criteria": {
-      "eyeColor": "العينين",
-      "hairColor": "الشعر",
-      "build": "الجسم",
-      "clothingSize": "مقاس اللبس",
-      "experienceLevel": "الخبرة",
-      "licenceLevel": "رخصة السواقة",
-      "stuntLevel": "تأهيل الأكشن",
-      "professionalLevel": "المستوى المهني",
-      "languageLevel": "مستوى اللغة",
-      "accentLevel": "أداء اللهجة"
     }
   }
 }

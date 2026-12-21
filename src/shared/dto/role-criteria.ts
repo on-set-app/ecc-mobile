@@ -27,7 +27,7 @@ export const LEVEL_CRITERIA_SCALES = {
 
 export type LevelCriterion = keyof typeof LEVEL_CRITERIA_SCALES;
 
-/** The level fields, in the prototype's filter order. */
+/** The level fields, in the order the role filters list them. */
 export const LEVEL_CRITERIA = [
   'experienceLevel',
   'licenceLevel',
@@ -37,7 +37,7 @@ export const LEVEL_CRITERIA = [
   'accentLevel',
 ] as const satisfies readonly LevelCriterion[];
 
-/** The look fields, in the prototype's filter order. */
+/** The look fields, in the order the role filters list them. */
 export const LOOK_CRITERIA = ['eyeColor', 'hairColor', 'build', 'clothingSize'] as const;
 export type LookCriterion = (typeof LOOK_CRITERIA)[number];
 

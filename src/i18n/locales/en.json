@@ -607,7 +607,7 @@
       "portfolioRemoveA11y": "Remove portfolio link {{n}}",
       "portfolioAdd": "Add a link",
       "phone": "Phone",
-      "phoneFooter": "Your sign-in number. Talents never see it.",
+      "phoneFooter": "Your sign-in number. Only you see it here.",
       "portfolioOpenA11y": "Open {{link}}"
     },
     "errors": {
@@ -3605,18 +3605,6 @@
       "L": "L",
       "XL": "XL",
       "XXL": "XXL"
-    },
-    "criteria": {
-      "eyeColor": "Eyes",
-      "hairColor": "Hair",
-      "build": "Build",
-      "clothingSize": "Wardrobe size",
-      "experienceLevel": "Experience",
-      "licenceLevel": "Driving licence",
-      "stuntLevel": "Stunt qualification",
-      "professionalLevel": "Professional level",
-      "languageLevel": "Language level",
-      "accentLevel": "Accent performance"
     }
   }
 }

@@ -1,4 +1,3 @@
-import type { RoleCriterion } from '../shared/dto/role-criteria';
 import {
   AvailabilityStatusValues,
   BodyBuildValues,
@@ -16,7 +15,6 @@ import {
 // the role criteria and the talent search filters of later steps.
 //
 //   values.<list>.<VALUE>   the label of each value (en.json / ar.json)
-//   values.criteria.<name>  the label of each role criterion / filter
 //
 // Old values never reach a label: read them through the coercers in
 // src/shared/enums/value-mapping.ts first. Level rungs are data, labelled by
@@ -40,11 +38,6 @@ export type ValueOf<L extends ValueList> = (typeof VALUE_LISTS)[L][number];
 /** The i18n key of a value's label. */
 export function valueLabelKey<L extends ValueList>(list: L, value: ValueOf<L>): string {
   return `values.${list}.${value}`;
-}
-
-/** The i18n key of a role criterion's (and search filter's) label. */
-export function criterionLabelKey(criterion: RoleCriterion): string {
-  return `values.criteria.${criterion}`;
 }
 
 /**

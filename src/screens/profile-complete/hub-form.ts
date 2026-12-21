@@ -30,15 +30,16 @@ import {
 // Complete-profile hub form model (ON-SET Phase 4).
 // -----------------------------------------------------------------------------
 // Up to 22 counted fields — G1: bio + Instagram + TikTok + Other profile (4);
-// G2: 13 selects/texts (+ build) + up to 4 toggles. fears / lookChanges chips
-// and tattooLocation render but are NOT counted (prototype parity). Travel
-// moved to the availability editor (UX phase B3a).
+// G2: 14 selects/texts + up to 4 toggles. fears / lookChanges chips and
+// tattooLocation render but are NOT counted (prototype parity).
 //
-// Some rows only render for some talents (union membership is actors-only;
-// build needs a server that knows the B3a lists),
+// Some rows only render for some talents (union membership is actors-only),
 // so the denominator is DERIVED from the same applicability predicate the
 // screen renders from — never a fixed 22. Otherwise a MODEL fills every
 // visible field and reads "21 of 22" forever (review finding).
+//
+// UX phase B3a: travel moved to the availability editor, and build takes its
+// place among the 14, only where the server knows the B3a lists (13 otherwise).
 //
 // Toggles are tri-state `boolean | null`: null = never answered (server NULL
 // and untouched locally). A toggle counts once it is explicitly true OR

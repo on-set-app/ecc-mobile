@@ -32,7 +32,7 @@ import {
 const TODAY = '2026-12-21';
 
 describe('the value lists', () => {
-  test('match the prototype and keep the old values apart', () => {
+  test('list the values in picker order and keep the old values apart', () => {
     expect(GenderValues).toEqual(['MALE', 'FEMALE', 'OTHER']);
     expect(GenderIdentityValues).toEqual(['FEMALE', 'MALE', 'NON_BINARY', 'PREFER_NOT_TO_SAY']);
     expect([...StoredGenderValues].sort()).toEqual(

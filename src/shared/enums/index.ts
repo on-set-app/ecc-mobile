@@ -15,7 +15,7 @@ export const Roles = {
 export const GenderValues = ['MALE', 'FEMALE', 'OTHER'] as const;
 export type Gender = (typeof GenderValues)[number];
 
-/** B3a: the talent's own answer, in the prototype's order (Female, Male, Non-binary, Prefer not to say). */
+/** B3a: the talent's own answer, in the order the pickers show it (Female, Male, Non-binary, Prefer not to say). */
 export const GenderIdentityValues = ['FEMALE', 'MALE', 'NON_BINARY', 'PREFER_NOT_TO_SAY'] as const;
 export type GenderIdentity = (typeof GenderIdentityValues)[number];
 
@@ -825,7 +825,7 @@ export type BrandCategory = (typeof BrandCategoryValues)[number];
 // --- ON-SET Phase 2: comp-card attribute enums. Mirror backend ----------
 // Wire identifiers only — display strings live in i18n.
 /**
- * B3a, in the prototype's order. SELECTED_GOVERNORATES goes with a
+ * B3a, in the order the editor shows it. SELECTED_GOVERNORATES goes with a
  * non-empty `travelGovernorates`. INTERNATIONAL is the old value (read as
  * ALL_EGYPT: ./value-mapping.ts).
  */
@@ -846,7 +846,7 @@ export type TravelReadinessInput = (typeof TravelReadinessInputValues)[number];
 export const ClothingSizeValues = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 export type ClothingSize = (typeof ClothingSizeValues)[number];
 
-/** B3a added DARK_BROWN and BALD; in the prototype's order. */
+/** B3a added DARK_BROWN and BALD; in the order the pickers show it. */
 export const HairColorValues = ['BLACK', 'DARK_BROWN', 'BROWN', 'BLONDE', 'RED', 'GREY', 'BALD'] as const;
 export type HairColor = (typeof HairColorValues)[number];
 

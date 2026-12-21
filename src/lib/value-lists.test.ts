@@ -1,10 +1,8 @@
 import ar from '../i18n/locales/ar.json';
 import en from '../i18n/locales/en.json';
-import { ROLE_CRITERIA } from '../shared/dto/role-criteria';
 
 import {
   VALUE_LISTS,
-  criterionLabelKey,
   knowsProfileExtras,
   knowsValueLists,
   offeredValues,
@@ -38,14 +36,6 @@ describe('value list labels', () => {
     const values = (en as unknown as { values: Record<string, Record<string, string>> }).values;
     for (const list of LISTS) {
       expect(Object.keys(values[list] ?? {}).sort()).toEqual([...VALUE_LISTS[list]].sort());
-    }
-  });
-
-  it('names every role criterion in English and Arabic', () => {
-    for (const criterion of ROLE_CRITERIA) {
-      const key = criterionLabelKey(criterion);
-      expect(lookup(en as Tree, key)).toEqual(expect.any(String));
-      expect(lookup(ar as Tree, key)).toEqual(expect.any(String));
     }
   });
 });
