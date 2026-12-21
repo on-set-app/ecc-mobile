@@ -2430,7 +2430,8 @@
       "today": "Today",
       "week": "This week",
       "earlier": "Earlier"
-    }
+    },
+    "markedRead": "Notifications marked read"
   },
   "messaging": {
     "title": "Messages",

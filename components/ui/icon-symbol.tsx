@@ -76,6 +76,17 @@ const MAPPING = {
   'sparkles': 'auto-awesome',
   'heart': 'favorite',
   'person.2': 'people',
+  // Settings, privacy, support and notification rows (UI/UX step 6b).
+  'bell': 'notifications-none',
+  'moon': 'dark-mode',
+  'circle.lefthalf.filled': 'contrast',
+  'lock': 'lock-outline',
+  'eye': 'visibility',
+  'hand.raised': 'block',
+  'flag': 'outlined-flag',
+  'doc.text': 'description',
+  'questionmark.circle': 'help-outline',
+  'rectangle.portrait.and.arrow.right': 'logout',
 } satisfies IconMapping;
 
 /**

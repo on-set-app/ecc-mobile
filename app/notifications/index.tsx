@@ -1,34 +1,32 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, View } from 'react-native';
 
 import {
-  Button,
-  NativeHeader,
+  IconBox,
+  ListGroup,
+  RoundButton,
   Stack,
   Text,
   useToast,
 } from '@/src/design/components';
+import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
-import { radius, size, space } from '@/src/design/tokens';
+import { size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
 import { bellRowRoute } from '@/src/lib/notice-route';
+import { noticeIcon } from '@/src/lib/notice-icon';
 import { calendarDaysAgo } from '@/src/lib/chat-time';
 import { withAuthRoute } from '@/src/lib/route-guard';
+import { safeBack } from '@/src/lib/safe-back';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
+import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 import {
   listNotifications,
   markAllNotificationsAsRead,
@@ -46,9 +44,11 @@ import { useSession } from '@/src/store/session';
 // (/applications/:id, /bookings/:id, etc.). The read flip is optimistic so
 // the unread dot disappears immediately.
 //
-// ON-SET 2: native header with "Mark all read" in its trailing slot (only
-// while something is unread). Rows are an inset grouped list under Today /
-// This week / Earlier; unread = semibold title + tally dot.
+// The header is drawn in the page: round Back leading, and a round "Mark
+// all read" button trailing while something is unread. Rows are grouped
+// lists under Today / This week / Earlier, each row with the icon box of
+// what it is about (src/lib/notice-icon.ts); unread = semibold title + tally
+// dot.
 // =============================================================================
 
 type Load =
@@ -142,6 +142,7 @@ function NotificationsScreen() {
         ),
         unreadCount: 0,
       });
+      toast.showSuccess(t('notifications.markedRead'));
     } catch (err) {
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'notifications.errors.markAllFailed' }),
@@ -150,136 +151,61 @@ function NotificationsScreen() {
   };
 
   const unread = load.status === 'ready' ? load.unreadCount : 0;
-  const markAllAction = {
-    label: t('notifications.markAllRead', { defaultValue: 'Read all' }),
-    onPress: () => void onMarkAllRead(),
-  };
+  const onBack = () => safeBack(router, '/(tabs)');
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* "Read all" sits in the native bar's trailing slot, so the
-          title stays centred whatever the label's length. */}
-      <NativeHeader
-        title={t('notifications.title', { defaultValue: 'Notifications' })}
-        rightAction={unread > 0 ? markAllAction : undefined}
-      />
-
-      {load.status === 'loading' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      ) : load.status === 'error' ? (
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[6],
-          }}
-        >
-          <Stack gap={3} style={{ alignItems: 'center' }}>
-            <Text variant="headline" align="center">
-              {t('notifications.errors.load', {
-                defaultValue: 'Could not load notifications.',
-              })}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('explore.retry')}
-              variant="secondary"
-              onPress={() => {
-                setLoad({ status: 'loading' });
-                void refresh();
-              }}
-            />
-          </Stack>
-        </View>
-      ) : (
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[2],
-            paddingBottom: space[16],
-            flexGrow: 1,
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.text.secondary}
-            />
-          }
-        >
-          {/* C2: while notifications are off, say so above the feed. */}
-          <NotificationsOffTip placement={TipPlacements.Inbox} style={{ marginBottom: space[4] }} />
-          {load.items.length === 0 ? (
-            <View
-              style={{
-                flex: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingHorizontal: space[6],
-                paddingVertical: space[16],
-              }}
-            >
-              <Stack gap={2} style={{ alignItems: 'center' }}>
-                <StateIllustration kind="quiet-on-set" />
-                <Text variant="headline" align="center">
-                  {t('notifications.empty', {
-                    defaultValue: 'No notifications yet',
-                  })}
-                </Text>
-                <Text variant="callout" tone="secondary" align="center">
-                  {isProducer
-                    ? t('notifications.emptyHintProducer', {
-                        defaultValue:
-                          'Updates on your projects, applicants and bookings will show up here.',
-                      })
-                    : t('notifications.emptyHint', {
-                        defaultValue:
-                          'Updates on your applications and bookings will show up here.',
-                      })}
-                </Text>
-              </Stack>
-            </View>
-          ) : (
-            <Stack gap={6}>
-              {groupByAge(load.items).map((group) => (
-                <Stack key={group.key} gap={2}>
-                  <Text
-                    variant="headline"
-                    accessibilityRole="header"
-                    style={{ paddingHorizontal: space[1] }}
-                  >
-                    {t(`notifications.group.${group.key}`)}
-                  </Text>
-                  <View
-                    style={{
-                      backgroundColor: theme.surface,
-                      borderRadius: radius.lg,
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {group.items.map((n, i) => (
-                      <NotificationRow
-                        key={n.id}
-                        n={n}
-                        lang={lang}
-                        first={i === 0}
-                        onPress={() => onRowPress(n)}
-                      />
-                    ))}
-                  </View>
-                </Stack>
-              ))}
-            </Stack>
-          )}
-        </ScrollView>
-      )}
-    </View>
+    <SettingsPage
+      title={t('notifications.title')}
+      onBack={onBack}
+      actions={
+        unread > 0 ? (
+          <RoundButton accessibilityLabel={t('notifications.markAllRead')} onPress={() => void onMarkAllRead()}>
+            {({ color }) => <CheckGlyph size={20} color={color} />}
+          </RoundButton>
+        ) : undefined
+      }
+      state={
+        load.status === 'loading' ? (
+          <SettingsPageState message={null} />
+        ) : load.status === 'error' ? (
+          <SettingsPageState
+            message={load.message}
+            retryLabel={t('common.retry')}
+            onRetry={() => {
+              setLoad({ status: 'loading' });
+              void refresh();
+            }}
+          />
+        ) : undefined
+      }
+      scrollProps={{
+        refreshControl: (
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
+        ),
+      }}
+    >
+      {/* C2: while notifications are off, say so above the feed. */}
+      <NotificationsOffTip placement={TipPlacements.Inbox} />
+      {load.status === 'ready' && load.items.length === 0 ? (
+        <Stack gap={2} style={{ alignItems: 'center', paddingVertical: space[12], paddingHorizontal: space[2] }}>
+          <StateIllustration kind="quiet-on-set" />
+          <Text variant="headline" align="center">
+            {t('notifications.empty')}
+          </Text>
+          <Text variant="callout" tone="secondary" align="center">
+            {t(isProducer ? 'notifications.emptyHintProducer' : 'notifications.emptyHint')}
+          </Text>
+        </Stack>
+      ) : load.status === 'ready' ? (
+        groupByAge(load.items).map((group) => (
+          <ListGroup key={group.key} header={t(`notifications.group.${group.key}`)}>
+            {group.items.map((n) => (
+              <NotificationRow key={n.id} n={n} lang={lang} onPress={() => void onRowPress(n)} />
+            ))}
+          </ListGroup>
+        ))
+      ) : null}
+    </SettingsPage>
   );
 }
 
@@ -305,19 +231,18 @@ function groupByAge(items: NotificationView[]): { key: AgeGroupKey; items: Notif
 }
 
 // =============================================================================
-// NotificationRow — one row of a grouped list. Unread rows set the title in
+// NotificationRow — one row of a grouped list: the icon box, title and body,
+// the time and the unread dot trailing. Unread rows set the title in
 // semibold and carry the tally dot under the time (tally red is reserved for
 // unread badges); the label tells screen readers what the dot shows.
 // =============================================================================
 function NotificationRow({
   n,
   lang,
-  first,
   onPress,
 }: {
   n: NotificationView;
   lang: 'en' | 'ar';
-  first: boolean;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
@@ -329,31 +254,25 @@ function NotificationRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[
-        isUnread ? t('notifications.unreadA11y', { defaultValue: 'Unread' }) : null,
-        n.title,
-        n.body,
-        stampText,
-      ]
+      accessibilityLabel={[isUnread ? t('notifications.unreadA11y') : null, n.title, n.body, stampText]
         .filter(Boolean)
         .join('. ')}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'flex-start',
         gap: space[3],
-        paddingHorizontal: space[4],
-        paddingVertical: space[3],
+        paddingHorizontal: space[3] + 2,
+        paddingVertical: space[3] + 1,
         minHeight: size.row,
         backgroundColor: pressed ? theme.pressedFill : 'transparent',
-        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-        borderTopColor: theme.border,
       })}
     >
+      <IconBox name={noticeIcon(n.type)} />
       <View style={{ flex: 1, gap: 2 }}>
         {/* The server writes these lines in the account's language; isolate
             them so a line in the other script keeps its punctuation on its
             own end instead of the paragraph's. */}
-        <Text variant="callout" weight={isUnread ? '600' : '400'} uiDirection>
+        <Text variant="rowTitle" weight={isUnread ? '600' : '400'} uiDirection>
           {isolate(n.title)}
         </Text>
         <Text variant="subhead" tone="secondary" numberOfLines={2} uiDirection>
