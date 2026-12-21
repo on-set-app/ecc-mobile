@@ -59,6 +59,7 @@ import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { isOutsideRange, rangeFit } from '@/src/lib/role-look';
 import { getProject, listOwnProjects } from '@/src/lib/project-client';
+import { isProjectTeamRefusal, projectAllows, projectPermissionOf } from '@/src/lib/project-team';
 import type { OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { PagerChevron, VerifiedCheck } from '@/src/screens/casting/CastingBits';
 import { FormSheet } from '@/src/screens/casting/FormSheet';
@@ -141,6 +142,9 @@ function ProducerApplicationDetailScreen() {
   const [context, setContext] = useState<{ project: ProjectView; role: RoleView } | null>(
     null,
   );
+  // Bumped to read the project again when the server says the caller's
+  // permission on it changed (UX phase B6): its myPermission gates the bar.
+  const [contextRead, setContextRead] = useState(0);
   // The talent's public gallery, used to turn selectedMediaIds into files
   // until the application payload carries its own signed attachments.
   const [gallery, setGallery] = useState<MediaAssetView[] | null>(null);
@@ -215,7 +219,7 @@ function ProducerApplicationDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [roleId]);
+  }, [roleId, contextRead]);
 
   useEffect(() => {
     if (!offerBookingId) return;
@@ -334,6 +338,7 @@ function ProducerApplicationDetailScreen() {
     } catch (err) {
       // A block closed it: "This application is closed.", then re-read.
       if (isApplicationClosedError(err)) void refresh();
+      if (isProjectTeamRefusal(err)) setContextRead((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.shortlistFailed',
@@ -362,6 +367,7 @@ function ProducerApplicationDetailScreen() {
       toast.showInfo(t('applications.unshortlistSuccess'));
     } catch (err) {
       if (isApplicationClosedError(err)) void refresh();
+      if (isProjectTeamRefusal(err)) setContextRead((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.unshortlistFailed',
@@ -402,6 +408,7 @@ function ProducerApplicationDetailScreen() {
       toast.showInfo(t('applications.rejectSuccess'));
     } catch (err) {
       if (isApplicationClosedError(err)) void refresh();
+      if (isProjectTeamRefusal(err)) setContextRead((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.rejectFailed',
@@ -427,6 +434,10 @@ function ProducerApplicationDetailScreen() {
         params: { id: booking.id },
       } as never);
     } catch (err) {
+      if (isProjectTeamRefusal(err)) {
+        setBookSheetOpen(false);
+        setContextRead((n) => n + 1);
+      }
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'bookings.errors.issueFailed',
@@ -502,13 +513,22 @@ function ProducerApplicationDetailScreen() {
   const attachmentsLoading =
     app.selectedMediaIds.length > 0 && attachmentsOf(app) === null && gallery === null;
 
+  // UX phase B6: the caller's permission on the project. Until the project
+  // is read everything is offered and the server decides.
+  const can = (action: Parameters<typeof projectAllows>[1]) => projectAllows(context?.project, action);
   const isLive = app.status === 'SUBMITTED' || app.status === 'SHORTLISTED';
+  // "…" holds Remove from shortlist and Not this time: both decide.
+  const showMore = isLive && can('APPLICANT_DECIDE');
   // Null when the server predates notes: then the row is left out.
   const notesSubtitle = notes && notes.id === id ? noteCountLabel(notes.count, t) : null;
   const openNotes = () =>
     router.push({
       pathname: '/applications/[id]/notes',
-      params: { id: app.id, name: firstName(talent.displayName) },
+      params: {
+        id: app.id,
+        name: firstName(talent.displayName),
+        ...(context ? { permission: projectPermissionOf(context.project) } : {}),
+      },
     } as never);
   const openProfile = () =>
     // ApplicationTalentPreview.id is the TalentProfile id (ecc-backend #33).
@@ -557,7 +577,7 @@ function ProducerApplicationDetailScreen() {
 
   // One primary in the bottom bar; none once the application is closed.
   const primary =
-    app.status === 'SUBMITTED'
+    app.status === 'SUBMITTED' && can('APPLICANT_SHORTLIST')
       ? {
           label: t('applications.shortlistCta'),
           onPress: () => void onShortlist(),
@@ -569,7 +589,7 @@ function ProducerApplicationDetailScreen() {
             onPress: openBooking,
             disabled: busy,
           }
-        : app.status === 'SHORTLISTED'
+        : app.status === 'SHORTLISTED' && can('OFFER_SEND')
           ? {
               label: t('applications.producer.makeOfferCta'),
               onPress: () => setBookSheetOpen(true),
@@ -634,13 +654,13 @@ function ProducerApplicationDetailScreen() {
       <NativeHeader
         title={talent.displayName}
         right={
-          position || isLive
+          position || showMore
             ? () => (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   {position ? (
                     <ApplicantPager position={position} busy={busy} onGo={goTo} />
                   ) : null}
-                  {isLive ? (
+                  {showMore ? (
                     <Pressable
                       onPress={openMoreMenu}
                       disabled={busy}
