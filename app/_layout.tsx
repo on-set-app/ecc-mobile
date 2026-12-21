@@ -171,10 +171,12 @@ function RootLayoutInner() {
 
   // B1: any call answered 403 ACCOUNT_TYPE_REQUIRED means the account has
   // no type yet: the session says so, and the root gate opens Choose your
-  // account (src/lib/account-type-required.ts).
+  // account (src/lib/account-type-required.ts). A refusal made with an
+  // older token (the type was chosen since), or one that finds the session
+  // typeless already, changes nothing and moves nobody.
   useEffect(() => {
-    setAccountTypeRequiredHandler(async () => {
-      await markAccountTypeRequired();
+    setAccountTypeRequiredHandler(async (refusedAccessToken) => {
+      if (!(await markAccountTypeRequired(refusedAccessToken))) return;
       if (router.canDismiss()) router.dismissAll();
       router.replace(SIGNED_IN_GATE_HREF as never);
     });

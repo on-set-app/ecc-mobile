@@ -12,7 +12,8 @@ import { AUTH_ERROR_CODES } from './auth-error-codes';
 
 const ACCOUNT_TYPE_REQUIRED_STATUS = 403;
 
-type Handler = () => Promise<void> | void;
+/** Gets the access token the refused request carried (null: none). */
+type Handler = (refusedAccessToken: string | null) => Promise<void> | void;
 
 let handler: Handler | null = null;
 let running: Promise<void> | null = null;
@@ -32,12 +33,12 @@ export function isAccountTypeRequired(status: number, code: string | undefined):
  * ACCOUNT_TYPE_REQUIRED, once while one run is in flight (a screen's
  * parallel loads all answer it). The refusal is still thrown to the caller.
  */
-export function reportRefusal(status: number, code: string | undefined): void {
+export function reportRefusal(status: number, code: string | undefined, accessToken: string | null = null): void {
   if (!isAccountTypeRequired(status, code) || !handler || running) return;
   const run = handler;
   running = (async () => {
     try {
-      await run();
+      await run(accessToken);
     } catch {
       // The next refusal tries again.
     } finally {

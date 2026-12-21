@@ -23,6 +23,14 @@ describe('403 ACCOUNT_TYPE_REQUIRED from any call', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it('passes the access token the refused request carried', async () => {
+    const handler = jest.fn();
+    setAccountTypeRequiredHandler(handler);
+    reportRefusal(403, 'ACCOUNT_TYPE_REQUIRED', 'token-1');
+    await flush();
+    expect(handler).toHaveBeenCalledWith('token-1');
+  });
+
   it('runs it once for a burst of parallel refusals, again after', async () => {
     let release: () => void = () => undefined;
     const handler = jest.fn(() => new Promise<void>((resolve) => (release = resolve)));
