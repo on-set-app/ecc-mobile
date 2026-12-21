@@ -295,6 +295,13 @@ function RootStack() {
       <Stack.Screen name="talent-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-work-types" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-playing-age" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-training" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-brands" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-not-open-to" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-measurements" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-intro-video" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       {/* Verification: the status pages are pushed; the producer form is a sheet over its page. */}
       <Stack.Screen name="verify-producer/index" options={{ animation: forwardAnimation }} />

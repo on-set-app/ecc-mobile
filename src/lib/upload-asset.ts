@@ -38,6 +38,12 @@ export interface UploadAssetInput {
   readonly shotType?: ShotType;
   /** Self-declared capture date (ISO datetime); backend rejects future dates. */
   readonly capturedAt?: string;
+  /**
+   * Delta 2: fill a new DIGITALS / NATURAL cell instead of replacing the
+   * first digital. Sent to the presign too, so a full slot is refused
+   * (409 MEDIA_SLOT_FULL) before any bytes move.
+   */
+  readonly addToSlot?: boolean;
 }
 
 export class UploadError extends Error {
@@ -82,6 +88,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<MediaAssetVi
       // from the gallery cap — but only if it knows which slot this is.
       // Without this a talent at 15/15 is refused before the upload starts.
       ...(input.shotType !== undefined ? { shotType: input.shotType } : {}),
+      ...(input.addToSlot !== undefined ? { addToSlot: input.addToSlot } : {}),
     });
   } catch (err) {
     throw new UploadError(asMessage(err) ?? 'Failed to get upload URL.', 'sign', err);
@@ -113,6 +120,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<MediaAssetVi
       ...(input.thumbKey !== undefined ? { thumbKey: input.thumbKey } : {}),
       ...(input.shotType !== undefined ? { shotType: input.shotType } : {}),
       ...(input.capturedAt !== undefined ? { capturedAt: input.capturedAt } : {}),
+      ...(input.addToSlot !== undefined ? { addToSlot: input.addToSlot } : {}),
     });
   } catch (err) {
     throw new UploadError(asMessage(err) ?? 'Failed to register asset.', 'register', err);

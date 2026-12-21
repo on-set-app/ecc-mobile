@@ -133,8 +133,8 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto, onEdi
       case ProfileSections.Measurements: {
         const title = t('profile.sections.measurements');
         return (
-          // The section's Edit opens the sizes (the hub also holds the look); chest,
-          // waist and hips get their own editor in M3.
+          // The section's Edit opens the sizes (the hub also holds the look); an
+          // empty chest, waist or hips row opens their own sheet.
           <ProfileSection key={section} title={title} edit={edit(title, ProfileEditTargets.Sizes)}>
             <ListGroup>
               {measurementRows(input, mode).map((row) => {

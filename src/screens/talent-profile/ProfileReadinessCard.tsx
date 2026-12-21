@@ -36,7 +36,7 @@ export function ProfileReadinessCard({
     : next !== null
       ? t(`profile.readiness.items.${next}`)
       : null;
-  // No editor for the next item yet: the hint is plain text, no chevron.
+  // Every item has an editor; once the tab is ready the hint is plain text.
   const openNext = !card.ready && card.nextTarget !== null ? onEdit(card.nextTarget) : undefined;
 
   return (

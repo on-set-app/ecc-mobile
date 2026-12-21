@@ -37,6 +37,7 @@ import {
   PROFILE_EDIT_ROUTE,
   PROFILE_GALLERY_ROUTE,
   PROFILE_HUB_ROUTE,
+  PROFILE_WORK_TYPES_ROUTE,
   TALENT_CREDITS_ROUTE,
   TRUST_CHECKS_ROUTE,
 } from './profile-routes';
@@ -362,7 +363,7 @@ function ManageRows({
       <ListRow
         title={t('profile.manage.workTypes')}
         subtitle={types.length > 0 ? joinList(types, lang) : t('profile.next.categories')}
-        onPress={go(PROFILE_EDIT_ROUTE)}
+        onPress={go(PROFILE_WORK_TYPES_ROUTE)}
       />
     </ListGroup>
   );

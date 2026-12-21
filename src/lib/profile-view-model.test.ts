@@ -11,7 +11,6 @@ import {
   availabilityPatch,
   availabilityRows,
   availabilityTone,
-  canAddDigitals,
   choiceFields,
   COVER_ONLY_PHOTO_ID,
   digitalsCapacity,
@@ -389,12 +388,9 @@ describe('digitals', () => {
     expect(digitalsTiles(one, 'preview').map((t) => t.kind)).toEqual(['photo']);
   });
 
-  test('with room for four, "Add" shows only while the gallery can add one (its single slot is empty)', () => {
+  test('with room for four, the owner gets "Add" until there are four', () => {
     expect(digitalsTiles(profile(), 'owner', 4)).toEqual([{ kind: 'add' }]);
-    // The gallery would only replace this one: no "Add" that leads nowhere.
-    expect(digitalsTiles(one, 'owner', 4).map((t) => t.kind)).toEqual(['photo']);
-    expect(canAddDigitals(profile())).toBe(true);
-    expect(canAddDigitals(one)).toBe(false);
+    expect(digitalsTiles(one, 'owner', 4).map((t) => t.kind)).toEqual(['photo', 'add']);
   });
 });
 
@@ -701,7 +697,7 @@ describe('profile phase: readiness', () => {
     });
   });
 
-  test('"Add 4 digitals" leads nowhere once the gallery\'s one slot is taken (until M3)', () => {
+  test('"Add 4 digitals" leads to the gallery until there are four', () => {
     const modeling = (digitals: number) =>
       phaseProfile({
         categories: ['FASHION_MODEL'],
@@ -711,8 +707,8 @@ describe('profile phase: readiness', () => {
         ],
       });
     expect(readinessCard(modeling(0), 'MODELING', 'owner')).toMatchObject({ next: 'digitals', nextTarget: 'digitals' });
-    expect(readinessCard(modeling(1), 'MODELING', 'owner')).toMatchObject({ next: 'digitals', nextTarget: null });
-    expect(digitalsTiles(modeling(2), 'owner').map((t) => t.kind)).toEqual(['photo', 'photo']);
+    expect(readinessCard(modeling(1), 'MODELING', 'owner')).toMatchObject({ next: 'digitals', nextTarget: 'digitals' });
+    expect(digitalsTiles(modeling(2), 'owner').map((t) => t.kind)).toEqual(['photo', 'photo', 'add']);
   });
 
   test('never for producers, the preview, Overview or a tab without a checklist', () => {
@@ -875,8 +871,7 @@ describe('profile phase: modeling', () => {
     expect(digitalsCapacity(profile())).toBe(1);
     expect(digitalsCapacity(phaseProfile())).toBe(4);
     const three = phaseProfile({ media: ['a', 'b', 'c'].map((id) => media(id, { shotType: 'DIGITALS' })) });
-    // No "Add" past the gallery's one slot until M3's editor.
-    expect(digitalsTiles(three, 'owner').map((t) => t.kind)).toEqual(['photo', 'photo', 'photo']);
+    expect(digitalsTiles(three, 'owner').map((t) => t.kind)).toEqual(['photo', 'photo', 'photo', 'add']);
     const four = phaseProfile({ media: ['a', 'b', 'c', 'd'].map((id) => media(id, { shotType: 'DIGITALS' })) });
     expect(digitalsTiles(four, 'owner').map((t) => t.kind)).toEqual(['photo', 'photo', 'photo', 'photo']);
   });

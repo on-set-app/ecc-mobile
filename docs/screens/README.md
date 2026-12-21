@@ -43,6 +43,8 @@ flowchart TD
 
     Msgs --> Thread
     Prof -->|edit| EditT[edit-talent-profile]
+    Prof -->|work types| WorkT[profile-work-types]
+    Prof -->|edit a field| FieldEd[profile-field-editors]
     Prof -->|edit| EditP[edit-producer-profile]
     Prof -->|verify| VerP[verify-producer]
     Explore --> Notif[notifications] -->|deep link| AppDetail & Bkg & Role & Thread
@@ -100,6 +102,8 @@ flowchart TD
 | [profile-talent-credits](profile-talent-credits.md) | `/profiles/talent/[id]/credits` | both |
 | [profile-producer-public](profile-producer-public.md) | `/profiles/producer/[id]` | both |
 | [edit-talent-profile](edit-talent-profile.md) | `/profile-edit` | talent |
+| [profile-work-types](profile-work-types.md) | `/profile-work-types` | talent |
+| [profile-field-editors](profile-field-editors.md) | `/profile-playing-age`, `/profile-training`, `/profile-brands`, `/profile-not-open-to`, `/profile-measurements`, `/profile-intro-video` | talent |
 | [edit-producer-profile](edit-producer-profile.md) | `/producer-profile-edit` | producer |
 | [verify-producer](verify-producer.md) | `/verify-producer` | producer |
 

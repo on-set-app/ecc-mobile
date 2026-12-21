@@ -559,20 +559,8 @@ export type DigitalsTile =
   | { readonly kind: 'add' };
 
 /**
- * How many digitals today's gallery editor can hold: its DIGITALS slot is
- * one photo that a new upload replaces. M3 brings the 4-photo editor; until
- * then the profile only offers "Add" while the gallery can really add one.
- */
-export const GALLERY_DIGITALS_CAPACITY = LEGACY_DIGITALS_CAPACITY;
-
-/** Whether "Add digitals" can lead anywhere today (no false promise of 4). */
-export function canAddDigitals(input: Pick<ProfileViewInput, 'media'>): boolean {
-  return photosOfShot(input, 'DIGITALS').length < GALLERY_DIGITALS_CAPACITY;
-}
-
-/**
  * Digitals, 2 across (up to 4 from the server). The owner gets one dashed
- * "Add" tile while the grid is not full and the gallery can add one.
+ * "Add" tile while the grid is not full.
  */
 export function digitalsTiles(
   input: Pick<ProfileViewInput, 'media' | 'availabilityStatus'>,
@@ -582,7 +570,7 @@ export function digitalsTiles(
   const photos: DigitalsTile[] = photosOfShot(input, 'DIGITALS')
     .slice(0, capacity)
     .map((photo) => ({ kind: 'photo', photo }));
-  if (mode === ProfileModes.Owner && photos.length < capacity && canAddDigitals(input)) {
+  if (mode === ProfileModes.Owner && photos.length < capacity) {
     return [...photos, { kind: 'add' }];
   }
   return photos;
@@ -735,11 +723,7 @@ export interface ReadinessCard {
   readonly ready: boolean;
   /** The first item still to do, in checklist order; null when ready (or unknown). */
   readonly next: ReadinessItemKey | null;
-  /**
-   * Where the next item's hint leads, or null when nothing today can do it
-   * (digitals past the gallery's one slot). The screen may still have no
-   * editor for the target (ProfileEditHandler).
-   */
+  /** Where the next item's hint leads; null when ready (or unknown). */
   readonly nextTarget: ProfileEditTarget | null;
 }
 
@@ -748,7 +732,7 @@ export interface ReadinessCard {
  * Producers never see it (their tabReady is for ranking only).
  */
 export function readinessCard(
-  input: Pick<ProfileViewInput, 'readiness' | 'media'>,
+  input: Pick<ProfileViewInput, 'readiness'>,
   tab: ProfileScreenTab,
   mode: ProfileMode,
 ): ReadinessCard | null {
@@ -759,8 +743,7 @@ export function readinessCard(
     ? undefined
     : entry.items.find((item) => !item.done && isReadinessItemKey(item.key));
   const next = pending !== undefined && isReadinessItemKey(pending.key) ? pending.key : null;
-  const nextTarget =
-    next === null || (next === 'digitals' && !canAddDigitals(input)) ? null : READINESS_EDIT_TARGET[next];
+  const nextTarget = next === null ? null : READINESS_EDIT_TARGET[next];
   return {
     tab,
     done: Math.min(entry.done, entry.total),
@@ -776,9 +759,8 @@ export function readinessCard(
 // -----------------------------------------------------------------------------
 
 /**
- * What an owner's "Edit" / "Add" opens. The screen maps each to a route
- * (src/screens/talent-profile/profile-routes.ts); the editors for the
- * profile phase's fields (M3) replace those routes, not these names.
+ * What an owner's "Edit" / "Add" opens. The screen maps each to its editor's
+ * route (src/lib/profile-edit-routes.ts).
  */
 export const ProfileEditTargets = {
   IntroVideo: 'introVideo',
@@ -801,9 +783,9 @@ export type ProfileEditTarget = (typeof ProfileEditTargets)[keyof typeof Profile
 
 /**
  * The owner's way into an editor: the press handler for a target, or
- * undefined while no editor can change that field yet (M3 builds them).
- * With undefined, the profile shows the empty-state line with no button,
- * and a readiness hint that is plain text.
+ * undefined on a screen with no editors (producer, preview). With
+ * undefined, the profile shows the empty-state line with no button, and a
+ * readiness hint that is plain text.
  */
 export type ProfileEditHandler = (target: ProfileEditTarget) => (() => void) | undefined;
 

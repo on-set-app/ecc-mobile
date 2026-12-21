@@ -404,7 +404,6 @@
     "categories": {
       "title": "What do you do?",
       "subtitle": "Pick up to {{max}} categories.",
-      "limit": "Max {{max}} selected",
       "options": {
         "ACTOR": "Actor",
         "MODEL": "Modeling (any type)",
@@ -492,7 +491,6 @@
     "craft": {
       "title": "What do you do?",
       "subtitle": "Categories help producers find you. Skills are optional.",
-      "categoriesLabel": "Categories",
       "skillsLabel": "Skills",
       "height": "Height (cm)",
       "heightPlaceholder": "e.g. 172",
@@ -610,7 +608,6 @@
       "save": "Couldn't save your changes.",
       "validation": "Please review the highlighted fields.",
       "retry": "Try again",
-      "categoriesRequired": "Pick at least one category",
       "socialInvalid": "{{platform}}: enter a handle or a valid link.",
       "heightRange": "Height must be between {{min}} and {{max}} cm",
       "companyNameRequired": "Add your company / freelance name",
@@ -669,7 +666,6 @@
       "slots": "{{used}} of {{max}} slots used · first items show on your profile",
       "cover": "Cover",
       "setCover": "Set as cover photo",
-      "replace": "Replace {{slot}}",
       "moveEarlier": "Move earlier",
       "moveLater": "Move later",
       "delete": "Remove",
@@ -699,7 +695,20 @@
         "introInvalidKind": "Only a video can be your introduction video.",
         "shotTypeInvalidKind": "Only photos take a shot type, not videos.",
         "slotFullNoMax": "That's the most photos of this type. Remove one first."
-      }
+      },
+      "addShort": "Add",
+      "addShot": "Add a photo: {{slot}}",
+      "slotFilledA11y": "{{slot}} photo",
+      "photoMenuHint": "Opens what you can do with it.",
+      "groupCount": "{{n}} of {{max}}",
+      "replacePhoto": "Replace photo",
+      "changeShot": "Change shot type",
+      "shotMenuTitle": "Shot type",
+      "shotFull": "{{slot}} (full)",
+      "relabelFailed": "Couldn't change the shot type. Try again.",
+      "waitForUpload": "Wait for the photo that's uploading to finish.",
+      "introToShowreelTitle": "Make your intro video the showreel?",
+      "introToShowreelBody": "It stops being your introduction video. You can pick another one anytime."
     },
     "social": {
       "openA11y": "Open {{platform}} profile",
@@ -723,7 +732,7 @@
       "bio": "Bio",
       "bioEmpty": "Add a short bio",
       "craft": "Craft",
-      "craftSummary": "{{cats}} categories · {{skills}} skills",
+      "craftSummary": "Skills: {{skills}}",
       "role": "Role",
       "profile": "Profile",
       "photoAdd": "Tap to add a headshot",
@@ -1013,10 +1022,115 @@
     "intro": {
       "title": "Introduction video",
       "meet": "Meet {{name}}",
-      "playHint": "Plays the video full screen."
+      "playHint": "Plays the video full screen.",
+      "badge": "Intro"
     },
     "lookChanges": {
       "none": "You don't accept any look changes."
+    },
+    "editors": {
+      "errors": {
+        "tooLong": "Keep it under {{max}} characters."
+      },
+      "entry": {
+        "editHint": "Opens it to edit.",
+        "remove": "Remove",
+        "removeA11y": "Remove {{title}}",
+        "add": "Add to list",
+        "update": "Update",
+        "limit": "You've added the most this list takes: {{max}}."
+      },
+      "playingAge": {
+        "intro": "The ages you can play on screen. Roles match on them, not only on your real age.",
+        "min": "Youngest age you can play",
+        "max": "Oldest age you can play",
+        "helper": "From {{min}} to {{max}}.",
+        "clear": "Clear both ages",
+        "errors": {
+          "pair": "Fill in both ages, or leave both empty.",
+          "order": "This can't be more than the oldest age.",
+          "range": "Use an age from {{min}} to {{max}}."
+        }
+      },
+      "measurements": {
+        "intro": "In centimetres. Fashion clients filter on them. Leave any you'd rather not share empty.",
+        "helper": "From {{min}} to {{max}} cm.",
+        "errors": {
+          "range": "Use a number from {{min}} to {{max}} cm."
+        }
+      },
+      "notOpenTo": {
+        "intro": "Pick anything you won't do for a role. Producers see it before they send you a role. Pick nothing if you're open to all of it.",
+        "count": "Not open to: {{n}}"
+      },
+      "training": {
+        "none": "No training added. Save like this to say you have none.",
+        "editTitle": "Edit training",
+        "title": "What you studied",
+        "titlePlaceholder": "Acting workshop",
+        "place": "Where",
+        "year": "Year",
+        "errors": {
+          "title": "Say what you studied.",
+          "year": "Use a year from {{min}} to {{max}}."
+        }
+      },
+      "recentBrands": {
+        "none": "Nothing added. Save like this to say you had no brand work in the last 12 months.",
+        "editTitle": "Edit brand",
+        "category": "Category",
+        "month": "Month",
+        "pickMonth": "Pick a month",
+        "monthHint": "Opens the last 12 months to pick from.",
+        "brand": "Brand name",
+        "showBrand": "Show the brand name",
+        "showBrandHint": "Off: producers see only the category and month.",
+        "brandShown": "{{brand}}, shown",
+        "brandHidden": "{{brand}}, hidden",
+        "errors": {
+          "required": "Pick a category.",
+          "month": "Pick a month."
+        }
+      },
+      "introVideo": {
+        "intro": "Pick a video from your gallery. It plays first on your profile.",
+        "empty": "You have no videos yet. Add one in your gallery, then come back to pick it.",
+        "openGallery": "Open gallery",
+        "none": "No introduction video",
+        "video": "Video, {{duration}}",
+        "added": "Added {{month}}",
+        "showreelNote": "Your showreel now. Picking it makes it your intro instead.",
+        "saveFailed": "Couldn't change your introduction video. Try again.",
+        "fromShowreelTitle": "Use your showreel as the intro?",
+        "fromShowreelBody": "It stops being your showreel, so your Acting checklist will ask for a showreel again.",
+        "fromShowreelConfirm": "Use as intro"
+      },
+      "workTypes": {
+        "intro": "Each work type adds a tab that producers see. Finish its checklist to rank first for those roles.",
+        "untabbed": "You can pick these and they show on your profile line. Their own tabs come later.",
+        "ready": "Ready",
+        "done": "Done",
+        "toDo": "To do",
+        "checklistAfterSave": "Save to see this tab's checklist.",
+        "errors": {
+          "needKind": "Pick at least one kind.",
+          "empty": "Pick at least one work type."
+        },
+        "items": {
+          "playing_age": "Playing age",
+          "showreel": "Showreel",
+          "credit": "One credit",
+          "training": "Training",
+          "natural_photos": "Three natural photos",
+          "look_changes": "Look changes you accept",
+          "recent_brands": "Recent brands, or none",
+          "not_open_to": "What you're not open to",
+          "model_kind": "What you model",
+          "sizes": "Clothing and shoe size",
+          "digitals": "Four digitals",
+          "measurements": "Chest, waist and hips"
+        }
+      }
     }
   },
   "notifPrimer": {
