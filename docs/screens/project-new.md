@@ -1,32 +1,24 @@
-# New project (wizard step 1 — Identity)
+# New project (wizard step 1) and Edit project
 
-**Route:** `/projects/new` · **File:** `app/projects/new.tsx`
-**Who sees it:** Signed-in producer starting a new project.
+**Route:** `/projects/new` (`?id=` edits a saved project) · **File:** `app/projects/new.tsx`
+**Who sees it:** Signed-in producer.
 
 ## Purpose
-Step 1 of the 4-step producer wizard: captures identity (title, type, description, location), saves a DRAFT, and hands off to Logistics.
+Step 1 of the producer wizard (UI/UX step 4a, prototype "projectCreate"): title, type and project brief; saves a DRAFT. With `?id=` it is the edit form for those fields.
 
 ## Entry points
-- "New project" CTA on the producer Projects tab.
+- "+" and New project on the Projects tab; Edit project in Project settings; the Project step on a draft's page; Edit details on Review.
 
 ## UI structure
-- Header: "Cancel" (abandons the wizard; `safeBack` → `/(tabs)/projects`) + "Step 1 of {{total}}" caption + `ProgressBar` (1/`PROJECT_WIZARD_STEPS_TOTAL`).
-- Scroll form: title "Tell us about your project" + subtitle "You can refine this anytime before submitting.".
-  - "Project title" Input (max 120).
-  - "Project type" Chip row (Film / TV / Commercial / Social / Event / Music video / Web).
-  - "Description" multiline Input (max 5000).
-  - "Governorate" Chip row — 4 popular (Cairo, Giza, Alexandria, Qalyubia) + "Show all" chip expanding to all `EgyptGovernorates`.
-  - "City" Chip row (major cities for the picked governorate; picking a governorate resets city).
-- Footer: full-width primary "Save draft & continue".
-
-## States
-- No load state (pure create form). Submitting spinner on the CTA.
-- Validation: all issues collected at once and shown as a toast stack — missing type ("Pick a project type."), missing governorate/city ("Pick a governorate and city."), plus Zod issues from `CreateProjectInput` via `formatZodIssues`.
+- Page header (`ProjectPage`): round Back, "New project" or "Edit project".
+- New: the step bar (`WizardSteps`). Edit: one line saying the rest of the call stays as it is.
+- Project title, Project type (`ProjectTypePicker`, the admin-managed list), Project brief (max 5000).
+- Bottom bar: the form message, primary "Next: dates and location" (new) or "Save changes" (edit), and on a new project "Save as draft" under it.
 
 ## Actions & navigation out
-- Submit: `POST /projects` (`createProject`) → `router.replace('/projects/[id]/logistics')` with the created id. The detail screen is no longer the wizard exit; it's the read view / DRAFT re-entry hub.
-- Failure: server-error toast or generic "Couldn't save the draft. Try again."
+- New: `POST /projects`, then Dates & location (`router.replace`), or with Save as draft a toast and the project page.
+- Edit: `PATCH /projects/:id`; a live call whose reviewed fields change asks first and says it went back to review. Back to wherever the edit came from.
+- Errors go under their field (type refusals re-read the type list); a not-editable refusal is the form message.
 
 ## Notes
-- Header action is deliberately "Cancel", not "Back" (abandons an unsaved wizard).
-- This screen always creates — re-entry/editing identity is handled elsewhere (per comments, a dedicated edit-identity flow was deferred).
+- Back on a new project with something typed asks "Discard this project?" (`useWizardLeaveGuard`).

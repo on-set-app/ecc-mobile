@@ -1,30 +1,21 @@
-# Project review & submit (wizard step 4)
+# Review project (wizard step 4)
 
 **Route:** `/projects/[id]/review` · **File:** `app/projects/[id]/review.tsx`
-**Who sees it:** The owning producer with a complete DRAFT.
+**Who sees it:** The owning producer with a DRAFT.
 
 ## Purpose
-Read-only confirmation of the whole project (identity / logistics / roles), then a single CTA submits it to moderation.
+Read-only confirmation of the whole project, then Submit for review (UI/UX step 4a, prototype "projectReview").
 
 ## Entry points
-- "Review & submit" footer on `/projects/[id]/roles`; "Submit for review" on the `/projects/[id]` DRAFT checklist (only when all steps complete).
+- Continue on `/projects/[id]/roles`; the floating dock on a complete draft's page.
 
 ## UI structure
-- Header: back ("Back", `safeBack` → `/(tabs)/projects`) + "Step {{REVIEW}} of {{total}}" + ProgressBar.
-- Title "Review & submit" + subtitle "Make sure everything looks right before sending to our moderators."
-- **Project** section: title (h2), type caption, description.
-- **Dates & location** section: key-value rows "Shoot dates" (range or "TBD") and "Location".
-- **Roles ({{count}})** section: per-role summary (title, meta: category · headcount ("{{count}} people") · gender · pay, 3-line description) separated by hairlines; zero roles renders the danger caption "Add at least one role before submitting."
-- CTA: full-width primary "Submit for review" (label flips to "Submitting…"), disabled when no roles or submitting.
-
-## States
-- Loading spinner; error (first load only) + Back; focus refetch keeps last good data.
+- Page header: round Back, "Review project"; the step bar.
+- The project as one card: type tile, title, type, brief.
+- **Dates & location** section: shoot dates, location, application deadline (a missing or invalid one is a danger row leading back to Dates & location), private address; blockers in words under it.
+- **Roles** section, or the missing-role line.
+- **Before publishing**: the go-live note (verification), or the legacy verify banner.
+- Bottom bar: the form message, the marked spot for the consent tick (UI/UX step 7), primary "Submit for review", and "Edit details" → `/projects/new?id=`.
 
 ## Actions & navigation out
-- Load: `GET /projects/:id` on focus.
-- Submit: `POST /projects/:id/submit` (`submitProject`) → `router.replace('/projects/[id]')` where the detail screen picks up PENDING_REVIEW.
-- Error-code mapping to toasts: `PRODUCER_NOT_VERIFIED` → "Your producer account isn't verified yet."; `PROJECT_INVALID_TRANSITION` → "This project has already been submitted."; `PROJECT_REQUIRES_ROLE` → "Add at least one role before submitting."; else server/generic message.
-
-## Notes
-- Shoot dates being unset does NOT block submit here (only ≥1 role gates the CTA), even though the detail checklist requires dates before showing its submit shortcut.
-- Same UTC-safe date formatting + RTL range arrow as the detail screen.
+- `POST /projects/:id/submit` → `/projects/[id]/submitted`. Blockers scroll to their section (animated only when motion is allowed) and are announced.
