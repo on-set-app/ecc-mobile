@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { UserRoleValues } from '../enums';
 import { SafeNameField } from './name';
-import { AccountPlan } from './plan';
+import { AccountPlanField } from './plan';
 import { REFERRAL_CODE_INPUT_MAX_LENGTH, REFERRAL_DEVICE_ID_MAX_LENGTH } from './referral';
 import { EgyptPhone } from './phone';
 
@@ -193,7 +193,7 @@ export const TokenPair = z.object({
     // The account's plan (contract B4): FREE or PRO, and when it last
     // changed (null if never). Optional: admin sign-in, older servers and
     // sessions stored by earlier builds have neither; read as FREE.
-    plan: AccountPlan.optional(),
+    plan: AccountPlanField.optional(),
     planChangedAt: z.string().nullable().optional(),
   }),
   // True only when THIS call created the account: password/signup,

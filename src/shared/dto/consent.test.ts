@@ -10,8 +10,8 @@ import {
 import { TokenPair } from './auth';
 import { CreateApplicationInput } from './application';
 import { IssueBookingInput } from './booking';
-import { ConsentsInput, MyConsentPageEnvelope, MyConsentView } from './consent';
-import { PlanView, SetPlanInput } from './plan';
+import { ConsentsInput, MyConsentPageEnvelope, MyConsentViewSchema } from './consent';
+import { PlanViewSchema, SetPlanInput } from './plan';
 import { SubmitProjectInput } from './project';
 import { CreateReportInput } from './report';
 
@@ -78,8 +78,8 @@ describe('GET /v1/me/consents', () => {
       acceptedAt: '2026-12-21T10:00:00.000Z',
       context: { type: 'CHILD_PROFILE', id: 'c1' },
     };
-    expect(MyConsentView.safeParse(row).success).toBe(true);
-    expect(MyConsentView.safeParse({ ...row, kind: 'TERMS', context: null }).success).toBe(true);
+    expect(MyConsentViewSchema.safeParse(row).success).toBe(true);
+    expect(MyConsentViewSchema.safeParse({ ...row, kind: 'TERMS', context: null }).success).toBe(true);
   });
 
   it('reads the page envelope with a null cursor on the last page', () => {
@@ -90,9 +90,9 @@ describe('GET /v1/me/consents', () => {
 
 describe('plans', () => {
   it('reads the plan view', () => {
-    expect(PlanView.safeParse({ plan: 'FREE', planChangedAt: null }).success).toBe(true);
-    expect(PlanView.safeParse({ plan: 'PRO', planChangedAt: '2026-12-21T10:00:00.000Z' }).success).toBe(true);
-    expect(PlanView.safeParse({ plan: 'TRIAL', planChangedAt: null }).success).toBe(false);
+    expect(PlanViewSchema.safeParse({ plan: 'FREE', planChangedAt: null }).success).toBe(true);
+    expect(PlanViewSchema.safeParse({ plan: 'PRO', planChangedAt: '2026-12-21T10:00:00.000Z' }).success).toBe(true);
+    expect(PlanViewSchema.safeParse({ plan: 'TRIAL', planChangedAt: null }).success).toBe(false);
   });
 
   it('keeps plan and planChangedAt optional on the token pair user', () => {

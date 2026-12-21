@@ -42,7 +42,7 @@ export type WithConsents = z.infer<typeof WithConsentsInput>;
  * (sign-up tick, guardian consent), and an unknown one must still parse so
  * the app can show it generically.
  */
-export const MyConsentView = z.object({
+export const MyConsentViewSchema = z.object({
   id: z.string(),
   kind: z.string().min(1).max(CONSENT_KIND_MAX_LENGTH),
   version: z.string(),
@@ -50,7 +50,7 @@ export const MyConsentView = z.object({
   acceptedAt: z.string(),
   context: z.object({ type: z.string(), id: z.string() }).nullable(),
 });
-export type MyConsentView = z.infer<typeof MyConsentView>;
+export type MyConsentView = z.infer<typeof MyConsentViewSchema>;
 
 /**
  * GET /v1/me/consents?cursor&limit (limit 1 to 50, default 20): newest
