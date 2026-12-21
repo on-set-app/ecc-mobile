@@ -29,7 +29,8 @@ Full talent preview + cover note for a single application; the producer drives t
 - Load: `GET /applications/:id` on focus.
 - Shortlist: `POST /applications/:id/shortlist` → toast "Talent shortlisted."
 - Reject: `POST /applications/:id/reject` → info toast "Application rejected." (no confirm sheet).
-- Book confirm: `POST /applications/:id/book` (`issueBooking`, optional note) → toast "Booking offered. Waiting for the talent." → `router.replace('/bookings/:id')`.
+- Make an offer sheet: the offer waits for the stored tick "I understand ON-SET does not handle payments or contracts." (`ConsentTicks`, cleared when the sheet closes).
+- Book confirm: `POST /applications/:id/book` (`issueBooking`, optional note, `consents` OFFER_NO_PAYMENTS_OR_CONTRACTS) → toast "Booking offered. Waiting for the talent." → `router.replace('/bookings/:id')`.
 - "View profile" → `/profiles/talent/:id`; "Open booking" → `/bookings/:id`.
 
 ## Notes

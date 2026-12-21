@@ -5,7 +5,9 @@ import { View } from 'react-native';
 import { Chip, Input, Stack, Text, useToast } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
 import { submitReport } from '@/src/lib/report-client';
+import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
 import { FormSheet } from '@/src/screens/booking/FormSheet';
 import {
   ReportReasonValues,
@@ -17,10 +19,11 @@ import {
 // ReportSheet — form sheet for submitting a safety report.
 // -----------------------------------------------------------------------------
 // Modal grammar: Cancel leading, Send trailing (enabled once a reason is
-// picked). Reason chips are a picker, so chips are right here; selection is
-// ink. Optional notes (anti-leakage runs server-side; the field's helper
-// nudges the user to keep contact info off the report). Submit is idempotent
-// on the backend so an accidental double tap is safe.
+// picked and the good-faith tick, contract B5, is ticked). Reason chips are
+// a picker, so chips are right here; selection is ink. Optional notes
+// (anti-leakage runs server-side; the field's helper nudges the user to keep
+// contact info off the report). Submit is idempotent on the backend so an
+// accidental double tap is safe.
 // =============================================================================
 
 export interface ReportSheetProps {
@@ -44,11 +47,14 @@ export function ReportSheet({
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
+  // Contract B5: "submitted in good faith"; Send waits for it.
+  const goodFaith = useConsentTicks(CONSENT_TICKS_FOR.report);
 
   const reset = () => {
     setReason(null);
     setNotes('');
     setBusy(false);
+    goodFaith.reset();
   };
 
   const handleClose = () => {
@@ -57,7 +63,7 @@ export function ReportSheet({
   };
 
   const handleSubmit = async () => {
-    if (!reason || busy) return;
+    if (!reason || busy || !goodFaith.complete) return;
     setBusy(true);
     try {
       await submitReport({
@@ -65,6 +71,7 @@ export function ReportSheet({
         subjectId,
         reason,
         notes: notes.trim() || undefined,
+        consents: goodFaith.consents(),
       });
       toast.showSuccess(
         t('report.success', {
@@ -91,7 +98,7 @@ export function ReportSheet({
       verb={{
         label: t('report.submit', { defaultValue: 'Send' }),
         onPress: () => void handleSubmit(),
-        disabled: !reason,
+        disabled: !reason || !goodFaith.complete,
       }}
     >
       {subjectLabel ? (
@@ -135,6 +142,8 @@ export function ReportSheet({
         numberOfLines={4}
         editable={!busy}
       />
+
+      <ConsentTicks ticks={goodFaith} disabled={busy} />
     </FormSheet>
   );
 }

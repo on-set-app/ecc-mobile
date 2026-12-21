@@ -67,6 +67,8 @@ import {
 } from '@/src/lib/role-apply-gate';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
+import { ConsentTicks, useConsentTicks, type ConsentTicksState } from '@/src/screens/consents/ConsentTicks';
 import { DetailSection, FactsRow, SectionCard } from '@/src/screens/detail/DetailCards';
 import { DetailTopBar, useDetailTopInset } from '@/src/screens/detail/DetailTopBar';
 import { ProducerTrustRow } from '@/src/screens/detail/ProducerTrustRow';
@@ -147,6 +149,8 @@ function RoleDetailScreen() {
   const [saving, setSaving] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [note, setNote] = useState('');
+  // Contract B5: the two apply ticks; Send waits for both.
+  const applyTicks = useConsentTicks(CONSENT_TICKS_FOR.apply);
   const [submitting, setSubmitting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   // Q1 (T-20): the talent's own facts, so the app can say "this role asked
@@ -358,16 +362,18 @@ function RoleDetailScreen() {
   ]);
 
   const onSubmit = async () => {
-    if (!id || submitting) return;
+    if (!id || submitting || !applyTicks.complete) return;
     setSubmitting(true);
     try {
       const sentNote = note.trim() || undefined;
       const application = await applyToRole(id, {
         note: sentNote,
         selectedMediaIds: [],
+        consents: applyTicks.consents(),
       });
       setSheetOpen(false);
       setNote('');
+      applyTicks.reset();
       // T-20: applying used to drop the talent on /applications with no
       // acknowledgement at all, which reads as a screen that lost the tap.
       // A note whose contact details were hidden says so (QA 2026-11-02).
@@ -678,8 +684,12 @@ function RoleDetailScreen() {
 
       <ApplySheet
         visible={sheetOpen}
-        onClose={() => setSheetOpen(false)}
+        onClose={() => {
+          setSheetOpen(false);
+          applyTicks.reset();
+        }}
         note={note}
+        ticks={applyTicks}
         onNoteChange={setNote}
         submitting={submitting}
         onSubmit={onSubmit}
@@ -715,6 +725,7 @@ function ApplySheet({
   onSubmit,
   conflict,
   context,
+  ticks,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -724,6 +735,7 @@ function ApplySheet({
   onSubmit: () => void;
   conflict: ConflictInfo | null;
   context: string;
+  ticks: ConsentTicksState;
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -830,13 +842,15 @@ function ApplySheet({
                     </Text>
                   </View>
                 </Stack>
+                <ConsentTicks ticks={ticks} disabled={submitting} />
                 <Button
                   label={submitting ? t('applications.submitting') : t('roles.apply.send')}
                   variant="primary"
                   size="lg"
                   fullWidth
                   loading={submitting}
-                  disabled={submitting}
+                  disabled={submitting || !ticks.complete}
+                  accessibilityHint={ticks.complete ? undefined : t('consents.tickToContinue')}
                   onPress={onSubmit}
                 />
               </Stack>
