@@ -56,7 +56,6 @@ function VerifyEmailScreen() {
   const [offerResend, setOfferResend] = useState(false);
   const [sentAgain, setSentAgain] = useState(false);
   const inFlight = useRef(false);
-  const sentOnce = useRef(false);
 
   const errors = useLocalizedIssues<VerifyField>({ code: oneTimeCodeIssueKey(code) ?? undefined });
   const form = useFormErrors<VerifyField>({ order: FIELDS, errors, values: { code }, scrollRef });
@@ -108,13 +107,15 @@ function VerifyEmailScreen() {
     }
   }
 
+  // Once, on arrival, unless a wait from an earlier send still runs (the
+  // screen was reopened, or the send limit was hit): then the button's.
+  // Started after the first render (the cleanup cancels it, so a remount
+  // sends once).
+  const waitingOnArrival = useRef(cooldown.secondsLeft > 0);
   useEffect(() => {
-    if (sentOnce.current) return;
-    sentOnce.current = true;
-    // Once, on arrival, unless a wait from an earlier send still runs (the
-    // screen was reopened, or the send limit was hit): then the button's.
-    if (cooldown.secondsLeft > 0) return;
-    void send(false);
+    if (waitingOnArrival.current) return;
+    const handle = setTimeout(() => void send(false), 0);
+    return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
