@@ -3604,6 +3604,15 @@
       "BOOKING": "For an offer",
       "REPORT": "For a report",
       "PLAN_CHANGE": "For a plan change"
+    },
+    "list": {
+      "title": "Your agreements",
+      "footer": "Every agreement you've given, newest first.",
+      "empty": "No agreements yet.",
+      "more": "Show more",
+      "errors": {
+        "load": "Couldn't load your agreements. Try again."
+      }
     }
   },
   "plan": {

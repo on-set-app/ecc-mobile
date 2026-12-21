@@ -53,6 +53,7 @@ import { useSession } from '@/src/store/session';
 //                animation or gliding lens. The system Reduce Motion setting
 //                does the same whatever the switch says; the subtitle says so.
 //   Plan       — FREE or PRO (contract B4), opens /plan. No charge.
+//   Legal      — Terms, Privacy, and Your agreements (the stored ticks).
 //   Account    — sign out (same flow as the profile tab) and delete account
 //                (confirm alert → DELETE /v1/me → toast + sign out).
 // =============================================================================
@@ -245,10 +246,12 @@ function SettingsScreen() {
           />
         </ListGroup>
 
-        {/* Legal — the documents the user agreed to at signup. */}
+        {/* Legal — the documents the user agreed to at signup, and every
+            tick given since (contract B5, read-only). */}
         <ListGroup header={t('settings.legal')}>
           <ListRow title={t('settings.terms')} onPress={() => router.push('/legal?tab=terms' as never)} />
           <ListRow title={t('settings.privacy')} onPress={() => router.push('/legal?tab=privacy' as never)} />
+          <ListRow title={t('consents.list.title')} onPress={() => router.push('/agreements' as never)} />
         </ListGroup>
 
         {/* Account. Sign out is not destructive; only Delete is red, with no

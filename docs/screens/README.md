@@ -107,10 +107,11 @@ flowchart TD
 | [edit-producer-profile](edit-producer-profile.md) | `/producer-profile-edit` | producer |
 | [verify-producer](verify-producer.md) | `/verify-producer` | producer |
 
-### Settings: plan
+### Settings: plan and agreements
 | Doc | Route | Audience |
 |---|---|---|
 | [account-plan](account-plan.md) | `/plan`, `/plan/confirm`, `/plan/updated` | both roles |
+| [account-agreements](account-agreements.md) | `/agreements` | both roles |
 
 ## Shared surfaces (not routes, but user-visible)
 
