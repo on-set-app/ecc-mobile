@@ -118,6 +118,7 @@ export function ProjectRow({ project, showStatus, counters, onPress }: ProjectRo
               ) : null}
             </View>
             <DisclosureChevron />
+            {press.layer}
           </Surface>
         )}
       </Pressable>
