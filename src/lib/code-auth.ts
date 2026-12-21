@@ -67,7 +67,7 @@ export function verifyCheckPlacement(error: unknown): VerifyCheckPlacement {
 // -----------------------------------------------------------------------------
 
 /**
- * The three types, in the prototype's order. Parent / guardian is shown but
+ * The three types, in the order they are offered. Parent / guardian is shown but
  * not open yet (the server answers 403 ACCOUNT_TYPE_UNAVAILABLE until the
  * guardian flow ships behind its switch), so it is drawn disabled with
  * "Coming soon" and never sent.

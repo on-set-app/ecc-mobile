@@ -37,13 +37,16 @@ import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 // Apple / Google, an "or" divider, then full name, email, password (8–128,
 // Show / Hide), the Referral code (optional; pre-filled from an invite
 // link), and two ticks: "I agree to the Terms and the Privacy Policy" and
-// "I am 18 or older". Both ticks are required (the prototype's sign-up tick
-// is a required box) for the email form and for Apple / Google alike; every
+// "I am 18 or older". Both ticks are required, for the email form and for
+// Apple / Google alike (no account is made without them); every
 // sign-up sends them as `consent` with `ageConfirmationVersion`. Under them:
 // a parent or guardian makes a child's account. Create account, then "Already
 // have an account? Sign in".
 //   * No type here: B1 asks it next (Choose your account), and the referral
-//     code waits in the sign-up draft to go with Talent.
+//     code waits in the sign-up draft to go with Talent. It is not checked
+//     on submit: the sign-up does not carry it, so an invalid code is caught
+//     on Choose your account, where the field shows the refusal (B1 contract
+//     §3.3).
 //   * POST /auth/password/signup, then the name is saved (PATCH /me) and the
 //     root gate opens Choose your account, then Verify email.
 //   * EMAIL_IN_USE under the email, with "Sign in with this email";

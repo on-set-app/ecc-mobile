@@ -126,8 +126,8 @@ export function signUpFormIssues(input: { email: string; password: string }): Fi
 
 /**
  * The two ticks on Create account, Terms and "I am 18 or older": both are
- * required (the prototype's sign-up tick is a required box), for the email
- * form and for Apple / Google alike. Null once both are ticked.
+ * required: no account is made without them, for the email form and for
+ * Apple / Google alike. Null once both are ticked.
  */
 export function signUpTicksIssueKey(input: { terms: boolean; adult: boolean }): string | null {
   return input.terms && input.adult ? null : AUTH_FORM_ERROR_KEYS.ticksRequired;
