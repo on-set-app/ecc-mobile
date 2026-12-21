@@ -85,6 +85,7 @@ const MAPPING = {
   // UI/UX step 4b: the docks' Not this time and Share.
   'xmark': 'close',
   'square.and.arrow.up': 'ios-share',
+  'line.3.horizontal.decrease': 'filter-list',
 } satisfies IconMapping;
 
 /**

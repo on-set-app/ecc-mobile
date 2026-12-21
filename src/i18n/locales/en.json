@@ -2612,17 +2612,12 @@
       "older": "Inactive"
     },
     "filters": {
-      "cta": "Filter",
-      "openA11y": "Open filters",
+      "openA11y": "Filters",
       "removeA11y": "Remove filter {{label}}",
-      "title": "Filters",
-      "subtitle": "Narrow your talent pool.",
-      "category": "Category",
+      "category": "Talent type",
       "gender": "Gender",
-      "governorate": "Governorate",
-      "age": "Age range",
-      "ageMin": "Min",
-      "ageMax": "Max",
+      "governorate": "Location",
+      "age": "Age",
       "ageRangeInvalid": "Max must be ≥ Min",
       "ageFrom": "Age from",
       "ageTo": "to",
@@ -2632,10 +2627,9 @@
       "openToTravel": "Open to travel",
       "openToTravelHint": "Only talents willing to travel for shoots.",
       "apply": "Apply",
-      "clear": "Clear",
-      "reset": "Reset",
-      "showResults": "Show results",
-      "closeA11y": "Close filters"
+      "closeA11y": "Close filters",
+      "openCountA11y": "Filters, {{count}} applied",
+      "sheetTitle": "Filter talent"
     },
     "search": {
       "placeholder": "Search by name",

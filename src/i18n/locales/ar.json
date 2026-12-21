@@ -2761,17 +2761,12 @@
       "older": "غير نشط"
     },
     "filters": {
-      "cta": "تصفية",
-      "openA11y": "فتح الفلاتر",
+      "openA11y": "الفلاتر",
       "removeA11y": "إزالة الفلتر {{label}}",
-      "title": "الفلاتر",
-      "subtitle": "حدّد مواصفات المواهب اللي بتدوّر عليها.",
-      "category": "التخصص",
+      "category": "نوع الموهبة",
       "gender": "النوع",
-      "governorate": "المحافظة",
+      "governorate": "الموقع",
       "age": "السن",
-      "ageMin": "أقل سن",
-      "ageMax": "أكبر سن",
       "ageRangeInvalid": "أكبر سن ماينفعش يكون أقل من أصغر سن",
       "ageFrom": "السن من",
       "ageTo": "لحد",
@@ -2781,10 +2776,9 @@
       "openToTravel": "مستعد للسفر",
       "openToTravelHint": "المواهب اللي يناسبها السفر للتصوير بس.",
       "apply": "تطبيق",
-      "clear": "مسح",
-      "reset": "إعادة ضبط",
-      "showResults": "عرض النتائج",
-      "closeA11y": "إغلاق الفلاتر"
+      "closeA11y": "إغلاق الفلاتر",
+      "openCountA11y": "الفلاتر، {{count}} متطبّقة",
+      "sheetTitle": "تصفية المواهب"
     },
     "search": {
       "placeholder": "دوّر بالاسم",
