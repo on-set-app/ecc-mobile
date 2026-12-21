@@ -137,7 +137,9 @@ export default function DiscoverScreen() {
   // is subject to stale closures, so we keep the lock in a ref.
   const loadingMoreRef = useRef(false);
 
-  const refresh = useCallback(async () => {
+  // `quiet`: a restart the user didn't ask for (a stale page cursor) fails
+  // silently like any page failure, without the search-failed toast.
+  const refresh = useCallback(async (options: { quiet?: boolean } = {}) => {
     const seq = ++requestSeqRef.current;
     try {
       const result = await searchTalent({ ...filters, q: nameQuery, limit: PAGE_SIZE });
@@ -166,6 +168,7 @@ export default function DiscoverScreen() {
         setLoad({ status: 'error', message });
         return;
       }
+      if (options.quiet) return;
       // The grid still shows the previous results; say this search failed
       // rather than let them pass for its answer. The field stays put.
       toast.showError(t('discover.errors.search'));
@@ -235,8 +238,11 @@ export default function DiscoverScreen() {
         restartedSeqRef.current !== seqAtStart &&
         isStaleSearchCursor(err, cursor)
       ) {
-        restartedSeqRef.current = seqAtStart + 1;
-        void refresh();
+        // Drop the refused cursor so onEndReached can't ask for it again
+        // while page 1 loads.
+        setLoad((prev) => (prev.status === 'ready' ? { ...prev, nextCursor: null } : prev));
+        void refresh({ quiet: true });
+        restartedSeqRef.current = requestSeqRef.current;
       }
       // Otherwise silent: the user can pull to refresh to recover.
     } finally {
