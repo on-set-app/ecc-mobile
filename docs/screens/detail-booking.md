@@ -11,23 +11,32 @@ The "contract" view for one booking: frozen terms, counterparty, lifecycle actio
 - The Projects tab's "Needs you" rows: a shoot coming up, and a booking to mark complete.
 - On `/applications/[id]`: "View offer" while an offer is out (SHORTLISTED with an ISSUED booking), "Open booking" once BOOKED.
 - `router.replace` after issuing a booking, and notification actionRoutes.
+- Talent: Today's offer card and next-shoot row, the next step on application details (View offer / View booking), notification routes.
 - The producer Bookings tab is retired ([tabs-bookings](tabs-bookings.md)).
 
-## UI structure
-Detail shape from the UI pass (RoleDetail board). The navigation bar is hidden; the edge swipe still goes back, and Android hardware back with no history takes the same fallback as the round Back. A solid strip sits behind the status bar (`StatusBarBackdrop`), and the round buttons come first in screen-reader order.
-- **Round Back** (`DetailTopBar`, chrome kit `RoundButton`, mirrored in RTL) floats top-leading (`safeBack`; with no history a producer lands on `/(tabs)/projects`, a talent on `/my-applications`). The producer's **round "…"** floats top-trailing while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
+## UI structure — talent
+The talent's side is drawn by `TalentBookingBody` (`src/screens/booking/TalentBookingBody.tsx`) under a header in the page: round Back (`safeBack`; with no history `/my-applications`) and "Offer details" (ISSUED, DECLINED, CANCELLED) or "Shoot details" (ACCEPTED, COMPLETED).
+- **Lead card**: the status `Tag` (the offer in accent), "role · project", the producer (with the verified mark), and the headline sentence saying where it stands.
+- The schedule check (`ConflictNotice`) on an open offer; a clash never blocks Accept.
+- **Fact rows**: Shoot / Date, Where (the street address once accepted), Role (booked), Proposed rate / Pay, Contact (booked), and **Call the producer** with the producer's phone while the talent's own read carries `producerPhone` (ACCEPTED, no block). Tapping it opens `tel:` (a toast if the phone app cannot open); its label reads the name and number.
+- The producer's note; on an open offer, the line that ON-SET does not handle payments, contracts or negotiations.
+- Discuss terms (offer) / Message producer (booked): the chat, found through the application the booking came from; left out when there is none. Decline offer (destructive) on an open offer.
+- Paid-on-time attestation (COMPLETED + PAID); **Review your experience** (a row to `/bookings/[id]/review`) once COMPLETED, not closed, and not yet rated; the ratings read-only once given; the history (issued, accepted…) with dates; the closed / waiting-for-completion footnotes.
+- **FloatingActionBar**: "Accept offer" on an open offer → the Accept confirmation sheet.
+
+## Booked and review (talent)
+- `/bookings/[id]/accepted` (`app/bookings/[id]/accepted.tsx`): after accepting, the "booked" art, "You're booked.", a line on agreeing the commercial terms directly, "View shoot details" (back to the booking, which re-reads it: accept's own response does not carry the phone) and My applications. No swipe back.
+- `/bookings/[id]/review` (`app/bookings/[id]/review.tsx`): "Review your experience": the shoot, the stars ("Rating"), "Your review" (optional), the line that reviews are about professionalism and the experience, not appearance, and Submit review.
+
+## UI structure — producer
+Detail shape from the UI pass. The navigation bar is hidden; the edge swipe still goes back, and Android hardware back with no history takes the same fallback as the round Back. A solid strip sits behind the status bar (`StatusBarBackdrop`), and the round buttons come first in screen-reader order.
+- **Round Back** (`DetailTopBar`) floats top-leading (`safeBack`; with no history `/(tabs)/projects`). The **round "…"** floats top-trailing while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
 - The "booked" illustration (ACCEPTED), then the headline sentence saying where the booking stands.
-- **The ticket** (`BookingOfferCard`, static, no status pill): the lead card with the head word (Offer / Booking) and reference, the role title, project · producer, the facts (shoot dates, fee, where), the producer's note and any decline / cancel / block reason.
-- The schedule check (`ConflictNotice`) on the talent's read of an ISSUED offer.
-- **Decline** (talent, ISSUED): a solid secondary button in the page; destructive with a text label, so not in the floating bar.
-- "You can mark it complete after <date>" under the ticket while Mark complete waits for the shoot to end.
-- One inset group: the other side (avatar, name, Talent / Producer), then each step with its date (issued, accepted, declined, cancelled, completed).
-- Paid-on-time attestation (talent, COMPLETED + PAID), **RatingSection** (COMPLETED), and the footnotes (closed note, waiting for completion, paid directly).
-- **FloatingActionBar** with the one amber primary (`bookingDetailActions` in `src/lib/detail-layout.ts`):
-  - Talent + ISSUED → "Accept offer" (opens the Accept confirmation sheet; loading while busy).
-  - Producer + ACCEPTED → "Mark complete" (confirm sheet; disabled until the day after the last shoot day).
-  - Every other state, a closed booking, and an admin reader: no bar.
-- Owns the Accept confirmation sheet and the reason sheet (decline / cancel).
+- **The ticket** (`BookingOfferCard`, static, no status pill): the head word (Offer / Booking) and reference, the role title, project · producer, the facts (shoot dates, fee, where), the producer's note and any decline / cancel / block reason.
+- "You can mark it complete after <date>" while Mark complete waits for the shoot to end.
+- One inset group: the talent (avatar, name), then each step with its date.
+- **RatingSection** (COMPLETED) and the closed footnote.
+- **FloatingActionBar**: "Mark complete" on ACCEPTED (confirm sheet; disabled until the day after the last shoot day). Every other state, a closed booking, and an admin reader: no bar.
 
 ## States
 - Loading spinner; error block ("Couldn't load booking." + Back).
@@ -35,11 +44,12 @@ Detail shape from the UI pass (RoleDetail board). The navigation bar is hidden; 
 
 ## Actions & navigation out
 - Load: producer → `GET /bookings/:id`; talent → `GET /bookings/me/:id`. Ratings: `GET /bookings/:id/ratings` when COMPLETED.
-- Accept: `POST /bookings/:id/accept` → "Booking accepted."
+- Accept: `POST /bookings/:id/accept` → `/bookings/[id]/accepted`; the booking re-reads on focus.
 - Decline: `POST /bookings/:id/decline` (optional reason) → "Booking declined."
+- Talent's chat: the application from `application-cache` (or `GET /applications/me`), for its `threadId`.
 - Cancel: `POST /bookings/:id/cancel` (optional reason) → "Booking cancelled."
 - Complete: `POST /bookings/:id/complete` → "Booking marked complete." then rating fetch.
-- Submit rating: `POST /bookings/:id/rating`; `RATING_ALREADY_EXISTS` → warning "You've already rated this booking." + refetch; `NOT_ELIGIBLE` → warning; else server error toast.
+- Submit rating (producer in the page, talent on the review screen): `POST /bookings/:id/rating`; `RATING_ALREADY_EXISTS` → warning "You've already rated this booking." (the talent goes back); `NOT_ELIGIBLE` → warning; else server error toast (a closed booking sends the talent back).
 
 ## Notes
 - An ADMIN reader gets no actions (no bar, no "…", no Decline).

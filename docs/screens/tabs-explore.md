@@ -1,37 +1,32 @@
-# Explore (open castings feed)
+# Roles (talent)
 
 **Route:** `/(tabs)/explore` · **File:** `app/(tabs)/explore.tsx`
-**Who sees it:** signed-in talent (tab hidden for producers)
+**Who sees it:** signed-in talent (the "Roles" tab).
 
 ## Purpose
-Talent's open-role discovery feed: all open roles on PUBLISHED projects, newest first. Tap a role to see detail and apply.
+Find open roles, and keep an eye on the ones the talent was invited to or applied to.
 
 ## Entry points
-- "Explore" tab (talent tab bar)
-- Empty-state CTA on My applications (`router.replace('/(tabs)/explore')`)
+- The "Roles" tab; Today's "See all"; "Browse roles" on empty states.
 
 ## UI structure
-- Header: "Open castings" (display) + subtitle "Roles open right now. Tap any to see details and apply." + `NotificationBell`
-- Cursor-paginated `FlatList` of `DiscoverRoleCard` rows. Each card:
-  - Uppercase project caption (project type · "City, Governorate")
-  - Producer row: initials `Avatar` (28), company name, "Verified" tag if verified, drill-in chevron — tappable, drills to producer public profile
-  - Role title, meta line (category · gender · age range "min–max")
-  - Tags row: gold pay pill (formatted EGP amount when PAID with amount, else pay-status label) + shoot-window tag (localized dates, RTL-aware range separator)
-- Footer spinner while paginating
+- **Tab root header** (`ScreenHeader`, large title "Roles"), with two round glass buttons: Saved roles (bookmark; the count is in its label) → `/saved`, and Filters (filters glyph, accent while filters are on; the count is in its label) → the filter sheet.
+- `SearchField`: "Search roles, projects…" (debounced; applied from 2 characters).
+- `Segment`: All / Invited / Applied.
+- Two quiet links: My applications → `/my-applications`, Invitations → `/invitations`.
+- **All**: Best match / Newest chips and "Save search" (with a search or filters on); then the open roles as **tiles in two columns** (`RoleTile` on `Tile`): the cover (or the project type's art), "role · project", "talent type · city", and one meta line: closed / ended, else the talent's application status, else the fee with a near deadline ("2 days left") or the match tier, else "Open role". The bookmark sits in the tile's corner.
+- **Invited** / **Applied** (`RolesSegmentList`): the pending invitations (`InvitationCard`) and the newest applications (`ApplicationRows`), narrowed by the search text.
+
+## Filter sheet ("Filter roles")
+`RoleFilterSheet` on the shared `FormSheet`: Cancel, "Apply filters". Sections: type of talent, pay, project type, governorate, gender; "Clear filters" at the end. A marked place in the file waits for the appearance and level criteria (eyes, hair, build, size, levels); they are not built yet.
 
 ## States
-- Loading/idle: centered spinner
-- Error (first load only): "Couldn't load castings." + message + "Try again" button
-- Empty: "No open roles right now. Check back soon." + hint + "Refresh" button
-- Refreshing: pull-to-refresh; a failed refresh after first success is silent (keeps data)
+- Feed: spinner; error with Retry; empty: "No open roles…" or, with a search / filters, the no-results line with Clear and Save search.
+- Best match ranks within a bounded window; a footnote says so at the end of the list.
+- Invited / Applied: spinner; error with Retry; empty lines.
 
 ## Actions & navigation out
-- Refresh / paginate → `listOpenRoles({ cursor?, limit: 20 })` (discovery-client)
-- Tap card → `/roles/[id]` with `projectId` param
-- Tap producer row → `/profiles/producer/[id]`
-- Bell → notifications (via `NotificationBell` component)
-
-## Notes
-- Refetches on every focus (`useFocusEffect`).
-- Pagination: `PAGE_SIZE 20`, `onEndReachedThreshold 0.4`, in-flight lock in a ref (stale-closure guard), appended pages dedupe by id and are dropped if a refresh replaced the cursor mid-flight. Pagination errors are silent.
-- Empty-state "Refresh" resets `hasLoadedRef` so a failing refetch surfaces the error state instead of hanging.
+- `listOpenRoles({ sort, q, filters, cursor, limit: 20 })` on focus; pull to refresh; paginate on end reached (ref-locked, deduped by id).
+- Bookmark → `saveRole` / `unsaveRole` (optimistic); saved count from `listSavedRoles`.
+- Invited → `listMyInvitations({ limit: 50 })` (PENDING only); Applied → `listOwnApplications({ limit: 50 })`.
+- Tile → `/roles/[id]`; invitation View role → `/roles/[id]`; application row → `/my-applications/[id]`.
