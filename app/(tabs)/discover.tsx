@@ -35,6 +35,7 @@ import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { searchRowReel, talentGridCardWidth, talentGridColumns } from '@/src/lib/talent-card';
 import { searchTalent } from '@/src/lib/talent-client';
+import { isStaleSearchCursor } from '@/src/lib/talent-search-cursor';
 import { PROFILE_LOAD_ERROR_CODES } from '@/src/lib/profile-load-error';
 import { talentNameQuery } from '@/src/lib/talent-name-query';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
@@ -129,6 +130,9 @@ export default function DiscoverScreen() {
   const hasLoadedRef = useRef(false);
   // Only the newest search may paint (responses can land out of order).
   const requestSeqRef = useRef(0);
+  // The search (by requestSeqRef) that already restarted after a stale
+  // cursor: a second refusal falls back to the silent failure below.
+  const restartedSeqRef = useRef(-1);
   // Synchronous in-flight guard for pagination — useState read in onScroll
   // is subject to stale closures, so we keep the lock in a ref.
   const loadingMoreRef = useRef(false);
@@ -223,13 +227,23 @@ export default function DiscoverScreen() {
           nextCursor: result.nextCursor,
         };
       });
-    } catch {
-      // Silent — user can pull-to-refresh to recover.
+    } catch (err) {
+      // A cursor from before ready-first ranking is refused once: start
+      // this search again from page 1, quietly, once per search.
+      if (
+        seqAtStart === requestSeqRef.current &&
+        restartedSeqRef.current !== seqAtStart &&
+        isStaleSearchCursor(err, cursor)
+      ) {
+        restartedSeqRef.current = seqAtStart + 1;
+        void refresh();
+      }
+      // Otherwise silent: the user can pull to refresh to recover.
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load, filters, nameQuery]);
+  }, [load, filters, nameQuery, refresh]);
 
   // When the user applies new filters, reset hasLoadedRef + load and
   // refetch. Don't keep the previous list — filter changes invalidate it.
