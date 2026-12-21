@@ -5,6 +5,7 @@ import {
   isProjectTeamRefusal,
   messagePlacement,
   noteAuthorLabel,
+  noteIsPrivate,
   notesHaveTeammates,
   projectAllows,
   projectPermissionOf,
@@ -183,6 +184,12 @@ describe('team notes', () => {
     expect(noteAuthorLabel({ mine: true }, true, t)).toBe('t:applicantNotes.byYou');
     expect(noteAuthorLabel({ mine: false, authorName: 'Studio Two' }, true, t)).toBe('Studio Two');
     expect(noteAuthorLabel({ mine: false, authorName: null }, true, t)).toBeNull();
+  });
+
+  it('marks only a note from before teams as private; an older server sends team notes', () => {
+    expect(noteIsPrivate({ teamVisible: false })).toBe(true);
+    expect(noteIsPrivate({ teamVisible: true })).toBe(false);
+    expect(noteIsPrivate({})).toBe(false);
   });
 });
 

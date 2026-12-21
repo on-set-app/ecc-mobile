@@ -2152,7 +2152,7 @@
     "privateLabel": "Private",
     "fieldLabel": "New note",
     "placeholder": "What stood out?",
-    "helper": "Your project team sees these notes. The talent never does.",
+    "helper": "New notes are seen by the project team. The talent never sees them.",
     "add": "Add",
     "added": "Note added",
     "deleted": "Note deleted",
@@ -2171,7 +2171,8 @@
       "limit": "This applicant has as many notes as they can hold. Delete one to add another."
     },
     "byYou": "You",
-    "readOnly": "Your role on this project lets you read notes, not write them."
+    "readOnly": "Your role on this project lets you read notes, not write them.",
+    "privateMark": "Only visible to this account"
   },
   "projectTeam": {
     "title": "Project team",

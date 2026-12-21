@@ -213,6 +213,14 @@ export function canDeleteNote(note: Pick<ApplicationNoteView, 'mine'>, permissio
   return projectPermissionAllows(permission, note.mine === false ? 'NOTE_DELETE_ANY' : 'NOTE_WRITE');
 }
 
+/**
+ * A note from before teams, which only its author sees. An absent
+ * `teamVisible` (an older server) reads as a team note.
+ */
+export function noteIsPrivate(note: Pick<ApplicationNoteView, 'teamVisible'>): boolean {
+  return note.teamVisible === false;
+}
+
 /** Authors are named only once a teammate has written on the applicant. */
 export function notesHaveTeammates(notes: readonly Pick<ApplicationNoteView, 'mine'>[]): boolean {
   return notes.some((note) => note.mine === false);

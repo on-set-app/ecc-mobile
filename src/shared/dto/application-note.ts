@@ -4,7 +4,9 @@ import { z } from 'zod';
 // Application notes (ON-SET 2, R-16) — mirrored from the backend.
 // -----------------------------------------------------------------------------
 // The project team's notes on one applicant (UX phase B6: the owner and every
-// member read them all; before that they were the producer's own). Never in a
+// member read them all; notes from before teams stay their author's own).
+// Lists and ApplicationView.noteCount are per reader: two members can see
+// different counts on the same applicant. Never in a
 // talent-facing payload, event or notification. Not the talent's cover note
 // (ApplicationView.note).
 //
@@ -40,6 +42,12 @@ export const ApplicationNoteView = z.object({
   authorName: z.string().nullable().optional(),
   /** Written by the caller. */
   mine: z.boolean().optional(),
+  /**
+   * False on a note from before teams: only its author sees it (always with
+   * mine: true). Absent (an older server) or true: the team sees it. No
+   * note can be made private or shared later.
+   */
+  teamVisible: z.boolean().optional(),
 });
 export type ApplicationNoteView = z.infer<typeof ApplicationNoteView>;
 

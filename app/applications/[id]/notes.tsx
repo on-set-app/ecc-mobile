@@ -24,6 +24,7 @@ import {
 } from '@/src/lib/application-note-client';
 import {
   canAddNote,
+  noteDeleteWasGone,
   noteTimeLabel,
   sortNotesNewestFirst,
   trimmedNote,
@@ -39,6 +40,7 @@ import {
   canDeleteNote,
   isProjectTeamRefusal,
   noteAuthorLabel,
+  noteIsPrivate,
   notesHaveTeammates,
   projectPermissionOf,
 } from '@/src/lib/project-team';
@@ -79,8 +81,6 @@ type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready' };
-
-const NOT_FOUND_STATUS = 404;
 
 function ApplicantNotesSheet() {
   const { id, name, projectId } = useLocalSearchParams<{
@@ -191,8 +191,8 @@ function ApplicantNotesSheet() {
             deleteApplicationNote(id, created.id)
               .then(() => adjustServerCount(-1))
               .catch((err: unknown) => {
-                if (err instanceof ApiError && err.status === NOT_FOUND_STATUS) return;
-                toast.showError(t('applicantNotes.errors.delete'));
+                if (noteDeleteWasGone(err)) adjustServerCount(-1);
+                else toast.showError(t('applicantNotes.errors.delete'));
               });
           },
         },
@@ -226,8 +226,12 @@ function ApplicantNotesSheet() {
         await deleteApplicationNote(id, note.id);
         adjustServerCount(-1);
       } catch (err) {
-        // Already gone on the server: the list is right as it is.
-        if (err instanceof ApiError && err.status === NOT_FOUND_STATUS) return;
+        // Gone for this reader (deleted, or one they can't see): the list is
+        // right as it is, and the count drops with it. No error.
+        if (noteDeleteWasGone(err)) {
+          adjustServerCount(-1);
+          return;
+        }
         putBack(note);
         toast.showError(t('applicantNotes.errors.delete'));
       }
@@ -338,6 +342,7 @@ function ApplicantNotesSheet() {
                     onDelete={
                       permission !== null && canDeleteNote(note, permission) ? () => onDelete(note) : undefined
                     }
+                    privateToAuthor={noteIsPrivate(note)}
                   />
                 ))}
               </ListGroup>

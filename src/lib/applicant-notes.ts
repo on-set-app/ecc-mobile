@@ -13,6 +13,17 @@ import {
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
+const NOT_FOUND_STATUS = 404;
+
+/**
+ * A delete answered 404: the note is already gone, or (UX phase B6) it is
+ * one the caller can't see. Either way it is gone for this reader: drop it
+ * and say nothing.
+ */
+export function noteDeleteWasGone(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { status?: unknown }).status === NOT_FOUND_STATUS;
+}
+
 /** A note this new reads "Just now" rather than a clock time. */
 export const NOTE_JUST_NOW_MS = 60 * 1000;
 /** Notes newer than this many days show a weekday instead of a date. */

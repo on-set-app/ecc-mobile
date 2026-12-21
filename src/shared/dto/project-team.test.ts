@@ -123,6 +123,9 @@ describe('changed views stay readable from an older server', () => {
     expect(ApplicationNoteView.safeParse(note).success).toBe(true);
     const authored = ApplicationNoteView.parse({ ...note, authorUserId: 'u2', authorName: null, mine: false });
     expect(authored.mine).toBe(false);
+    expect(ApplicationNoteView.parse(note).teamVisible).toBeUndefined();
+    expect(ApplicationNoteView.parse({ ...note, mine: true, teamVisible: false }).teamVisible).toBe(false);
+    expect(ApplicationNoteView.safeParse({ ...note, teamVisible: 'no' }).success).toBe(false);
   });
 
   const message = {
