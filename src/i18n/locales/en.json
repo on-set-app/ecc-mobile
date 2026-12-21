@@ -2309,7 +2309,6 @@
     "noteLabel": "Optional note (shoot date, pickup info)",
     "issuedSuccess": "Booking offered. Waiting for the talent.",
     "acceptCta": "Accept",
-    "acceptSuccess": "Booking accepted.",
     "declineCta": "Decline",
     "declineSuccess": "Booking declined.",
     "declineSheetTitle": "Decline this booking?",
@@ -2338,7 +2337,7 @@
     "issuedAtLabel": "Issued",
     "acceptedAtLabel": "Accepted",
     "completedAtLabel": "Completed",
-    "noteFromProducer": "Note from producer",
+    "noteFromProducer": "Note from the producer",
     "declineReasonLabel": "Decline reason",
     "cancellationReasonLabel": "Cancellation reason",
     "shootDatesLabel": "Shoot dates",
@@ -2375,7 +2374,6 @@
     "timelineLabel": "Timeline",
     "declinedAtLabel": "Declined",
     "cancelledAtLabel": "Cancelled",
-    "paidDirectly": "Paid directly by the producer, not through ON-SET.",
     "headline": {
       "talent": {
         "ISSUED": "{{name}} is offering you this role.",
@@ -2397,6 +2395,25 @@
       "cancelled": "This booking was cancelled.",
       "talentNote": "You blocked this producer, so this booking is read only.",
       "producerNote": "This booking is closed."
+    },
+    "offerTitle": "Offer details",
+    "shootTitle": "Shoot details",
+    "shootLabel": "Shoot",
+    "dateLabel": "Date",
+    "roleLabel": "Role",
+    "rateLabel": "Proposed rate",
+    "contactLabel": "Contact",
+    "callProducer": "Call the producer",
+    "callA11y": "Call {{name}}, {{phone}}",
+    "callHint": "Opens your phone app",
+    "callFailed": "Couldn't open your phone app.",
+    "offerNote": "ON-SET does not handle payments, contracts or negotiations between talent and producer. Confirm the dates and agree the pay and usage terms directly.",
+    "discussTerms": "Discuss terms",
+    "declineOffer": "Decline offer",
+    "accepted": {
+      "title": "You're booked.",
+      "body": "The producer can now share the shoot plan. Agree all the commercial terms directly.",
+      "viewShoot": "View shoot details"
     }
   },
   "rating": {
@@ -3587,5 +3604,13 @@
   },
   "roleTile": {
     "open": "Open role"
+  },
+  "review": {
+    "title": "Review your experience",
+    "rowSubtitle": "Rate working with this producer",
+    "rating": "Rating",
+    "yourReview": "Your review",
+    "note": "Reviews are about professionalism and the experience, not anyone's appearance.",
+    "submit": "Submit review"
   }
 }

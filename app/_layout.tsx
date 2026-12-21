@@ -317,6 +317,9 @@ function RootStack() {
       <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="client-links/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="bookings/[id]" options={{ animation: forwardAnimation }} />
+      {/* Talent: booked after accepting an offer, and reviewing a completed shoot. */}
+      <Stack.Screen name="bookings/[id]/accepted" options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="bookings/[id]/review" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="threads/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen
         name="profiles/talent/[id]/index"

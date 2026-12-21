@@ -2458,7 +2458,6 @@
     "noteLabel": "ملاحظة اختيارية (ميعاد التصوير، تفاصيل التوصيلة)",
     "issuedSuccess": "عرض الحجز اتبعت. لسه مستني الرد.",
     "acceptCta": "قبول",
-    "acceptSuccess": "قبلت الحجز.",
     "declineCta": "اعتذر",
     "declineSuccess": "اعتذرت عن الحجز.",
     "declineSheetTitle": "تعتذر عن الحجز ده؟",
@@ -2487,7 +2486,7 @@
     "issuedAtLabel": "اتبعت",
     "acceptedAtLabel": "اتقبل",
     "completedAtLabel": "خلص",
-    "noteFromProducer": "ملاحظة من المنتج",
+    "noteFromProducer": "رسالة من المنتج",
     "declineReasonLabel": "سبب الاعتذار",
     "cancellationReasonLabel": "سبب الإلغاء",
     "shootDatesLabel": "مواعيد التصوير",
@@ -2524,7 +2523,6 @@
     "timelineLabel": "المراحل",
     "declinedAtLabel": "الاعتذار",
     "cancelledAtLabel": "الإلغاء",
-    "paidDirectly": "الأجر بيتدفع من المنتج مباشرةً، مش عن طريق ON-SET.",
     "headline": {
       "talent": {
         "ISSUED": "عندك عرض من {{name}} للدور ده.",
@@ -2546,6 +2544,25 @@
       "cancelled": "الحجز ده اتلغى.",
       "talentNote": "حظرت المنتج ده، فالحجز ده للعرض بس.",
       "producerNote": "الحجز ده مقفول."
+    },
+    "offerTitle": "تفاصيل العرض",
+    "shootTitle": "تفاصيل التصوير",
+    "shootLabel": "التصوير",
+    "dateLabel": "التاريخ",
+    "roleLabel": "الدور",
+    "rateLabel": "الأجر المقترح",
+    "contactLabel": "التواصل",
+    "callProducer": "كلّم المنتج",
+    "callA11y": "اتصل بـ {{name}}، {{phone}}",
+    "callHint": "بيفتح تطبيق الاتصال",
+    "callFailed": "مقدرناش نفتح تطبيق الاتصال.",
+    "offerNote": "ON-SET مش بيتدخل في الفلوس أو العقود أو التفاوض بين الموهبة والمنتج. أكّد المواعيد واتفق على الأجر وشروط الاستخدام معاه مباشرةً.",
+    "discussTerms": "مناقشة الشروط",
+    "declineOffer": "رفض العرض",
+    "accepted": {
+      "title": "تم تأكيد حجزك",
+      "body": "المنتج يقدر دلوقتي يشاركك خطة التصوير. اتفق على كل الشروط المادية معاه مباشرةً.",
+      "viewShoot": "عرض تفاصيل التصوير"
     }
   },
   "rating": {
@@ -3851,5 +3868,13 @@
   },
   "roleTile": {
     "open": "دور متاح"
+  },
+  "review": {
+    "title": "قيّم تجربتك",
+    "rowSubtitle": "قيّم شغلك مع المنتج ده",
+    "rating": "التقييم",
+    "yourReview": "رأيك",
+    "note": "التقييم عن الالتزام والتجربة، مش عن شكل حد.",
+    "submit": "إرسال التقييم"
   }
 }

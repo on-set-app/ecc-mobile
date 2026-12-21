@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
@@ -13,6 +13,7 @@ import {
   ListRow,
   RatingInput,
   RatingStars,
+  ScreenHeader,
   Stack,
   Surface,
   Text,
@@ -29,7 +30,6 @@ import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { bookingClosedNoteKey, bookingHeadlineKey, isBookingClosed } from '@/src/lib/booking-closed';
 import { isBookingClosedError, parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
-import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
 import { bookingDetailActions } from '@/src/lib/detail-layout';
@@ -50,9 +50,10 @@ import {
 } from '@/src/lib/rating-client';
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
-import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
+import { TalentBookingBody, talentBookingTitleKey } from '@/src/screens/booking/TalentBookingBody';
+import { DetailShell } from '@/src/screens/detail/DetailShell';
 import { DetailMoreButton, DetailTopBar, useDetailTopInset } from '@/src/screens/detail/DetailTopBar';
-import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
+import { findOwnApplication, recallApplication } from '@/src/screens/my-application/application-cache';
 import type { BookingView } from '@/src/shared/dto/booking';
 import {
   RATING_COMMENT_MAX_LENGTH,
@@ -83,12 +84,17 @@ import { useSession } from '@/src/store/session';
 // Reasons (for decline / cancel) are collected via a small modal sheet
 // matching the apply / book confirm sheet pattern.
 //
-// Layout (UI pass, RoleDetail board shape): round Back, and the producer's
-// round "…" (Cancel), float on top; the ticket is the lead card with the
-// facts; the one committing action (Accept offer, Mark complete) is the
-// amber primary in the floating action bar. Decline is destructive and has
-// a text label, so it stays a solid button in the page
+// The producer's layout: round Back and the round "…" (Cancel) float on
+// top; the ticket is the lead card with the facts; Mark complete is the
+// amber primary in the floating action bar. For the talent, Accept offer is
+// that primary and Decline offer a destructive button in the page
 // (bookingDetailActions in src/lib/detail-layout.ts).
+//
+// The talent's side is drawn by TalentBookingBody under "Offer details" or
+// "Shoot details" in the page. Accepting confirms in a sheet, then shows
+// the booked screen (bookings/[id]/accepted); coming back re-reads the
+// booking, which brings the producer's phone (accept's own response does
+// not carry it). A completed shoot is reviewed on bookings/[id]/review.
 //
 // Simplification step 2: a booking with `closed: true` (a block stands
 // between the two sides) has no actions at all: no bar, no "…", no
@@ -134,6 +140,9 @@ function BookingDetailScreen() {
   // T-21: Accept opens the confirmation sheet; the sheet's button accepts.
   const [acceptOpen, setAcceptOpen] = useState(false);
   const [ratings, setRatings] = useState<BookingRatingsView | null>(null);
+  // Talent: the chat with the producer, from the application the booking
+  // came from (the booking itself does not carry it). Best-effort.
+  const [fetchedThreadId, setFetchedThreadId] = useState<string | null>(null);
   // The status the page first loaded with: the "booked" art plays its
   // entrance only when the booking is accepted while the page is open. Once
   // the art has been shown the page has seen the acceptance, so the art
@@ -175,6 +184,24 @@ function BookingDetailScreen() {
     }, [refresh]),
   );
 
+  const applicationId =
+    role !== 'PRODUCER' && load.status === 'ready' ? load.booking.applicationId : null;
+  const cachedApplication = applicationId ? recallApplication(applicationId) : null;
+  const threadId = cachedApplication?.threadId ?? fetchedThreadId;
+  const needsApplication = applicationId !== null && cachedApplication === null;
+  useEffect(() => {
+    if (!needsApplication || !applicationId) return;
+    let live = true;
+    findOwnApplication(applicationId)
+      .then((app) => {
+        if (live) setFetchedThreadId(app?.threadId ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [applicationId, needsApplication]);
+
   // A block closed the booking while it was open here: drop any sheet and
   // re-read, so the actions go. The toast comes from apiErrorCopy.
   const refreshIfClosed = (err: unknown) => {
@@ -192,7 +219,8 @@ function BookingDetailScreen() {
       const updated = await acceptBooking(id);
       setLoad({ status: 'ready', booking: updated });
       setAcceptOpen(false);
-      toast.showSuccess(t('bookings.acceptSuccess'));
+      // The booked screen; coming back re-reads the booking on focus.
+      router.push({ pathname: '/bookings/[id]/accepted', params: { id } } as never);
     } catch (err) {
       refreshIfClosed(err);
       toast.showServerError(
@@ -433,6 +461,54 @@ function BookingDetailScreen() {
     { key: 'completed', label: t('bookings.completedAtLabel'), at: booking.completedAt },
   ].filter((row): row is { key: string; label: string; at: string } => row.at != null);
 
+  if (viewer === 'TALENT') {
+    return (
+      <DetailShell dock={primary ? <FloatingActionBar primary={primary} /> : null}>
+        <ScrollView
+          scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
+          contentContainerStyle={{
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: primary ? barInset.contentPadding : space[16],
+            gap: space[4],
+          }}
+        >
+          <ScreenHeader title={t(talentBookingTitleKey(booking.status))} onBack={goBack} />
+          <TalentBookingBody
+            booking={booking}
+            ratings={ratings}
+            closed={closed}
+            busy={busy}
+            threadId={threadId}
+            canDecline={actions.decline}
+            onDecline={() => setReasonMode('decline')}
+            onBookingChanged={(updated) => setLoad({ status: 'ready', booking: updated })}
+            onClosed={() => void refresh()}
+            onReview={() => router.push({ pathname: '/bookings/[id]/review', params: { id: booking.id } } as never)}
+            onMessage={(thread) => router.push({ pathname: '/threads/[id]', params: { id: thread } } as never)}
+          />
+        </ScrollView>
+        {!closed && booking.status === 'ISSUED' ? (
+          <AcceptOfferSheet
+            visible={acceptOpen}
+            booking={booking}
+            busy={busy}
+            onCancel={() => setAcceptOpen(false)}
+            onAccept={() => void onAccept()}
+          />
+        ) : null}
+        <BookingReasonSheet
+          mode={closed ? null : reasonMode}
+          busy={busy}
+          onClose={() => setReasonMode(null)}
+          onConfirm={(reason) => {
+            if (reasonMode === 'decline') void onDeclineConfirm(reason);
+          }}
+        />
+      </DetailShell>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <DetailTopBar
@@ -475,34 +551,6 @@ function BookingDetailScreen() {
             showBlockNote={false}
           />
 
-          {/* Q2.3 (P-07, P-33, T-22): the schedule check, at full size
-              because this screen is where the talent commits. The server
-              only computes `conflict` on the talent's read of an ISSUED
-              offer — everywhere else it is null BY DESIGN, not because the
-              check failed. `shouldShowScheduleCheck` gates the render so an
-              ACCEPTED/COMPLETED/CANCELLED booking (or a producer's read)
-              never shows the misleading "this project has not published
-              its shoot dates yet" notice for a project that plainly has.
-              Since the Calendar went (round 4 set 2) the field is null here
-              too, and the notice draws nothing for null.
-              Accept stays enabled either way — a clash is information, not
-              a veto. */}
-          {shouldShowScheduleCheck(booking.status, role) ? (
-            <ConflictNotice conflict={booking.conflict} showClear />
-          ) : null}
-
-          {/* Decline: destructive with a text label, so a solid button in
-              the page; Accept is the amber primary in the floating bar. */}
-          {actions.decline ? (
-            <Button
-              label={t('offerCard.decline')}
-              variant="secondary"
-              size="lg"
-              fullWidth
-              disabled={busy}
-              onPress={() => setReasonMode('decline')}
-            />
-          ) : null}
           {completeAfter ? (
             <Text variant="footnote" tone="secondary" align="center">
               {t('bookings.completeAfterShoot', { date: formatDayYear(completeAfter, lang) })}
@@ -530,16 +578,6 @@ function BookingDetailScreen() {
           ))}
         </ListGroup>
 
-        {/* Paid-on-time attestation — talent side, COMPLETED + PAID only.
-            The card renders nothing when it doesn't apply. */}
-        {viewer === 'TALENT' ? (
-          <PaidAttestationCard
-            booking={booking}
-            onAnswered={(updated) => setLoad({ status: 'ready', booking: updated })}
-            onClosed={() => void refresh()}
-          />
-        ) : null}
-
         {/* Ratings — Sprint 10 marketplace trust. Double-blind per-booking
             ratings on COMPLETED bookings only; see rating-client.ts. */}
         {booking.status === 'COMPLETED' && ratings && (!closed || ratings.mine || ratings.counterparty) ? (
@@ -557,16 +595,6 @@ function BookingDetailScreen() {
             {t(closedNoteKey)}
           </Text>
         ) : null}
-        {!closed && viewer === 'TALENT' && booking.status === 'ACCEPTED' ? (
-          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t('bookings.talentWaitingComplete')}
-          </Text>
-        ) : null}
-        {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
-          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t('bookings.paidDirectly')}
-          </Text>
-        ) : null}
 
         {/* Phase 3 of Credits/Productions refactor: the review CTA +
             "2 most-recent reviews" highlight card lived here. Both are
@@ -579,22 +607,11 @@ function BookingDetailScreen() {
 
       {primary ? <FloatingActionBar primary={primary} /> : null}
 
-      {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
-        <AcceptOfferSheet
-          visible={acceptOpen}
-          booking={booking}
-          busy={busy}
-          onCancel={() => setAcceptOpen(false)}
-          onAccept={() => void onAccept()}
-        />
-      ) : null}
-
       <BookingReasonSheet
         mode={closed ? null : reasonMode}
         busy={busy}
         onClose={() => setReasonMode(null)}
         onConfirm={(reason) => {
-          if (reasonMode === 'decline') void onDeclineConfirm(reason);
           if (reasonMode === 'cancel') void onCancelConfirm(reason);
         }}
       />

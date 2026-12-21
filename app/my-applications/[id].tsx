@@ -23,7 +23,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolateLines } from '@/src/lib/isolate-lines';
-import { listOwnApplications, withdrawApplication } from '@/src/lib/application-client';
+import { withdrawApplication } from '@/src/lib/application-client';
 import {
   buildApplicationTimeline,
   TIMELINE_STEPS,
@@ -34,7 +34,7 @@ import { shootFact, shootFactLine } from '@/src/lib/detail-layout';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
-import { recallApplication, rememberApplications } from '@/src/screens/my-application/application-cache';
+import { findOwnApplication, recallApplication } from '@/src/screens/my-application/application-cache';
 import { StatusTimeline } from '@/src/screens/my-application/StatusTimeline';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { BookingStatus } from '@/src/shared/enums';
@@ -57,9 +57,6 @@ import type { BookingStatus } from '@/src/shared/enums';
 // from application-cache).
 // =============================================================================
 
-const PAGE_SIZE = 50;
-const MAX_PAGES = 10;
-
 interface Detail {
   app: ApplicationView;
   booking: BookingStatus | null;
@@ -69,19 +66,6 @@ type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; detail: Detail };
-
-async function findOwnApplication(id: string): Promise<ApplicationView | null> {
-  let cursor: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = await listOwnApplications({ cursor, limit: PAGE_SIZE });
-    rememberApplications(result.items);
-    const hit = result.items.find((item) => item.id === id);
-    if (hit) return hit;
-    if (!result.nextCursor) return null;
-    cursor = result.nextCursor;
-  }
-  return null;
-}
 
 async function loadDetail(app: ApplicationView): Promise<Detail> {
   const booking = app.activeBookingId

@@ -80,6 +80,9 @@ const MAPPING = {
   'clock': 'schedule',
   'phone': 'phone',
   'checkmark.circle': 'check-circle-outline',
+  'mappin': 'place',
+  'banknote': 'payments',
+  'building.2': 'business',
 } satisfies IconMapping;
 
 /**
