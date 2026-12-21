@@ -16,6 +16,7 @@ import {
 } from '../enums';
 
 import { TalentCategoryField } from './category';
+import { WithConsentsInput, type WithConsents } from './consent';
 import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
 import { EgyptGovernorates } from '../taxonomy/egypt';
 
@@ -608,3 +609,9 @@ export const MarkApplicationsSeenResult = z.object({
   marked: z.number().int(),
 });
 export type MarkApplicationsSeenResult = z.infer<typeof MarkApplicationsSeenResult>;
+
+// POST /v1/projects/:id/submit (DRAFT → review). It took no body before;
+// contract B5 adds an optional JSON body with the PROJECT_LEGITIMATE_CASTING
+// tick. No body, or `{}`, is still accepted.
+export const SubmitProjectInput = WithConsentsInput;
+export type SubmitProjectBody = WithConsents;

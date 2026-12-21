@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { ConsentsInput } from './consent';
+
 // =============================================================================
 // Reports + safety queue DTOs (mirror of ecc-backend/src/shared/dto/report.ts).
 // Keep in lockstep with the backend.
@@ -35,6 +37,8 @@ export const CreateReportInput = z.object({
   subjectId: z.string().trim().min(1).max(64),
   reason: z.enum(ReportReasonValues),
   notes: z.string().trim().max(1000).optional(),
+  // Contract B5: REPORT_GOOD_FAITH, sent only when ticked.
+  consents: ConsentsInput.optional(),
 });
 export type CreateReportInput = z.infer<typeof CreateReportInput>;
 
