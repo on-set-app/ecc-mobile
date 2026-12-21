@@ -187,18 +187,20 @@ function ProjectsList() {
       // Counts are decoration on a list that must render without them. The
       // list is awaited; the stats settle alongside and a failure there
       // leaves the cards countless rather than taking the screen down.
-      void listMyProjectInvites()
-        .then((result) => setProjectInvites(result.items.length))
-        .catch(() => undefined);
-      const [projects, statRows, profile, verifications, summary] = await Promise.all([
+      const [projects, statRows, profile, verifications, summary, inviteCount] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
         getOwnProducerProfile().catch(() => null),
         listOwnVerifications().catch(() => null),
         // Null = a server without the summary (404): the set-1 rules below.
         loadProducerVerificationSummary().catch((): SummaryRead => SUMMARY_FAILED),
+        // Project invitations (B6): a failed read shows no row.
+        listMyProjectInvites()
+          .then((result) => result.items.length)
+          .catch(() => 0),
       ]);
       setLoad({ status: 'ready', projects });
+      setProjectInvites(inviteCount);
       if (statRows) setStats(indexStats(statRows));
       // "Needs you" needs the projects (live ones only) and the stats. Read
       // after the list paints, into its held slot; each row settles on its
@@ -337,6 +339,7 @@ function ProjectsList() {
             title={t('projectInvites.row', { count: projectInvites })}
             subtitle={t('projectInvites.rowSubtitle')}
             leading={<PersonGlyph size={20} color={theme.text.primary} />}
+            chevron
             onPress={() => router.push('/project-invites' as never)}
           />
         </ListGroup>
