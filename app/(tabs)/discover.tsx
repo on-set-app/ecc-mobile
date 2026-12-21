@@ -28,6 +28,7 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
+import { BookmarkGlyph } from '@/src/design/icons/glyphs';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -46,6 +47,7 @@ import {
 } from '@/src/screens/TalentSearchFilterSheet';
 import type { TalentSearchRow } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
+import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { TalentCard } from '@/src/screens/search/TalentCard';
 import { useSession } from '@/src/store/session';
 
@@ -55,6 +57,7 @@ import { useSession } from '@/src/store/session';
 // row (Filters + the applied filters), then a two-column headshot grid.
 // Round 4 E2: the grid uses "Talent card — A" (src/screens/search/
 // TalentCard.tsx) and drops to one column at accessibility text sizes.
+// Talent profile phase (M4): a bookmark in the title row opens Saved talent.
 // -----------------------------------------------------------------------------
 // Producer-only tab. Calls GET /v1/talents (PRODUCER-gated) which returns a
 // cursor-paginated list of compact TalentSearchRow shapes sorted by
@@ -84,6 +87,8 @@ const WINDOW_SIZE = 7;
 /** Side gutter and the gap between grid columns. */
 const GRID_GUTTER = space[4];
 const GRID_GAP = space[3];
+/** The Saved talent bookmark in the title row (the Roles tab's bookmark size). */
+const BOOKMARK_GLYPH_SIZE = 22;
 
 type Load =
   | { status: 'idle' }
@@ -560,20 +565,37 @@ function FilterChips({
 
 // =============================================================================
 
-/** Tab-root large title. No bell: it lives on Projects only. */
+/**
+ * Tab-root large title. No bell: it lives on Projects only. The bookmark at
+ * the row's end opens Saved talent (app/saved-talent.tsx), where the talent's
+ * Roles tab keeps its Saved; it shows in every state, since a producer can
+ * save from any profile they open, not only from this grid.
+ */
 function LargeTitle({ inset = true }: { inset?: boolean }) {
   const { t } = useTranslation();
+  const router = useRouter();
+  const theme = useTheme();
   return (
-    <Text
-      variant="largeTitle"
-      accessibilityRole="header"
+    <View
       style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
         paddingHorizontal: inset ? space[4] : 0,
         paddingTop: space[2],
       }}
     >
-      {t('discover.title', { defaultValue: 'Talent' })}
-    </Text>
+      <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
+        {t('discover.title', { defaultValue: 'Talent' })}
+      </Text>
+      {/* A bar item that opens a screen, not a toggle: no selected state. */}
+      <BarGlyphButton
+        accessibilityLabel={t('talentSaved.list.title')}
+        onPress={() => router.push('/saved-talent' as never)}
+      >
+        <BookmarkGlyph size={BOOKMARK_GLYPH_SIZE} color={theme.text.secondary} />
+      </BarGlyphButton>
+    </View>
   );
 }
 

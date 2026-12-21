@@ -3430,10 +3430,19 @@
   },
   "talentSaved": {
     "errors": {
+      "load": "Couldn't load your saved talent. Try again.",
       "limit": "You've saved as many talent as you can. Remove some to save more.",
       "save": "Couldn't save this talent. Try again.",
       "unsave": "Couldn't remove this talent from your saved list. Try again."
     },
-    "saveA11y": "Save {{name}}"
+    "saveA11y": "Save {{name}}",
+    "list": {
+      "title": "Saved talent",
+      "emptyTitle": "No saved talent yet",
+      "emptyBody": "Tap the bookmark on a profile to keep it here.",
+      "browse": "Browse talent",
+      "remove": "Remove from saved",
+      "removed": "Removed {{name}} from saved"
+    }
   }
 }

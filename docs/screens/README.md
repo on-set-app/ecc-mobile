@@ -24,6 +24,7 @@ flowchart TD
     Explore -->|open role| Role[detail-role]
     Role -->|apply| Apps
     Discover -->|open talent| TPub[profile-talent-public]
+    Discover -->|bookmark| SavedT[producer-saved-talent] -->|open talent| TPub
     TPub -->|invite to apply| Apps
 
     Projs -->|Needs you| Board
@@ -79,6 +80,7 @@ flowchart TD
 | [detail-booking](detail-booking.md) | `/bookings/[id]` | both (role-aware) |
 | [detail-thread](detail-thread.md) | `/threads/[id]` | both participants |
 | [notifications](notifications.md) | `/notifications` | both roles |
+| [producer-saved-talent](producer-saved-talent.md) | `/saved-talent` | producer |
 
 ### Producer project pipeline
 | Doc | Route |
