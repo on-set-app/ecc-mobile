@@ -60,6 +60,8 @@ export interface ReferralField {
   code: string;
   /** Whether the user has typed in (or pasted into) the field. */
   edited: () => boolean;
+  /** The draft and invite link have been read: `code` holds what they pre-fill. */
+  ready: boolean;
 }
 
 export function useReferralField(options: {
@@ -177,6 +179,7 @@ export function useReferralField(options: {
     applyFailure,
     code,
     edited: () => edited.current,
+    ready: hydrated,
   };
 }
 

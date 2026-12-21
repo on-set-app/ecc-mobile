@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { Button, FormMessage, HeaderTextButton, OptionRow, Stack, Tag, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
@@ -45,6 +46,13 @@ export default function ChooseAccountTypeScreen() {
     persistToDraft: true,
   });
 
+  // VoiceOver does not read a new message by itself (use-form-errors does
+  // the same); Android's live regions do.
+  function say(line: string | null) {
+    setMessage(line);
+    if (line && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
+  }
+
   async function readTypeAgain() {
     const refreshToken = getRefreshToken();
     if (!refreshToken) return;
@@ -53,7 +61,7 @@ export default function ChooseAccountTypeScreen() {
   }
 
   async function onContinue() {
-    if (!selected || inFlight.current) return;
+    if (!selected || !referral.ready || inFlight.current) return;
     if (referral.visible && !referral.validateForSubmit()) return;
     inFlight.current = true;
     setSubmitting(true);
@@ -68,9 +76,11 @@ export default function ChooseAccountTypeScreen() {
           await readTypeAgain();
         } else if (outcome.kind === 'referral') {
           const note = referral.applyFailure(outcome.failure);
-          if (note.tone === 'form') setMessage('key' in note ? t(note.key, note.params) : note.text);
+          const line = 'key' in note ? t(note.key, note.params) : note.text;
+          if (note.tone === 'form') say(line);
+          else if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
         } else {
-          setMessage(t(outcome.key));
+          say(t(outcome.key));
         }
         return;
       }
@@ -79,7 +89,7 @@ export default function ChooseAccountTypeScreen() {
       if (selected === 'PRODUCER') await clearFunnel();
       router.replace('/');
     } catch {
-      setMessage(t(AUTH_FINISH_ERROR_KEY));
+      say(t(AUTH_FINISH_ERROR_KEY));
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -96,7 +106,9 @@ export default function ChooseAccountTypeScreen() {
           variant="primary"
           size="lg"
           fullWidth
-          disabled={!selected}
+          // Until the referral field has read the sign-up draft, a talent's
+          // code would be missing from the call.
+          disabled={!selected || !referral.ready}
           loading={submitting}
           onPress={() => void onContinue()}
         />
