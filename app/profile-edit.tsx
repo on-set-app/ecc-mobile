@@ -54,6 +54,7 @@ import { skillPicksForSave } from '@/src/lib/skill-picks';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
+import { knowsValueLists, offeredValues, valueLabelKey } from '@/src/lib/value-lists';
 import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
 import { EditSection, FieldLabel } from '@/src/screens/profile-edit/EditSection';
 import { ExternalCreditsEditor } from '@/src/screens/profile-edit/ExternalCreditsEditor';
@@ -79,7 +80,8 @@ import {
   DIALECT_LABEL_FAMILIES,
   DialectChecklist,
 } from '@/src/screens/dialects/DialectChecklist';
-import { GenderValues, type Gender } from '@/src/shared/enums';
+import type { GenderIdentity } from '@/src/shared/enums';
+import { genderOf, viewGenderIdentity } from '@/src/shared/enums/value-mapping';
 import {
   canonicalLanguage,
   languageLabel,
@@ -112,8 +114,12 @@ interface FormState {
   governorate: string;
   weightKg: string;
   languages: string[];
-  /** Null until known — the own-profile read may not carry it yet. */
-  gender: Gender | null;
+  /**
+   * Null until known — the own-profile read may not carry it yet. The B3a
+   * identity (Female, Male, Non-binary, Prefer not to say); an old OTHER
+   * reads as Prefer not to say (value-mapping.ts).
+   */
+  gender: GenderIdentity | null;
   /** Tracked locally so AvatarPicker reflects newly uploaded photos
    * before the next /talents/me fetch lands. */
   photoUrl: string | null;
@@ -140,7 +146,7 @@ function fromProfile(p: TalentPublicView): FormState {
     languages: [
       ...new Set(p.languages.map((l) => canonicalLanguage(l) ?? l)),
     ],
-    gender: p.gender ?? null,
+    gender: viewGenderIdentity(p),
     photoUrl: p.primaryPhotoUrl,
     socialRaw,
   };
@@ -205,6 +211,9 @@ function ProfileEditScreen() {
   // Whether the server knows the talent profile phase (4 digitals, natural
   // photos); the gallery offers only what it can keep.
   const [profilePhase, setProfilePhase] = useState(false);
+  // Whether the server knows the B3a lists: then the identity goes with
+  // the gender key, and Non-binary is offered.
+  const [newValueLists, setNewValueLists] = useState(false);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -220,6 +229,7 @@ function ProfileEditScreen() {
         setPristine(JSON.stringify(initial));
         setExternalCredits(profile.externalCredits);
         setProfilePhase(knowsProfilePhase(profile));
+        setNewValueLists(knowsValueLists(profile));
         setLoadError(null);
       })
       .catch(async (err: unknown) => {
@@ -279,12 +289,16 @@ function ProfileEditScreen() {
       weightKg: Number.isFinite(weight) ? weight : undefined,
       languages: form.languages,
       // Only sent once chosen: an unknown gender must not be written blank.
-      ...(form.gender ? { gender: form.gender } : {}),
+      // The gender key carries MALE, FEMALE or OTHER; the identity goes too
+      // where the server stores it.
+      ...(form.gender
+        ? { gender: genderOf(form.gender), ...(newValueLists ? { genderIdentity: form.gender } : {}) }
+        : {}),
       // Full-array replace — clearing every row clears the icon row.
       socialLinks: toSocialLinks(form.socialRaw),
     };
     return UpdateTalentProfileInput.safeParse(raw);
-  }, [form, skillIndex, skillLevels]);
+  }, [form, newValueLists, skillIndex, skillLevels]);
 
   // Round 4 (F): what is wrong right now, under the field it is about —
   // checked when a field is left, all at once on Save (which stays
@@ -532,10 +546,10 @@ function ProfileEditScreen() {
                   <Stack gap={2}>
                     <FieldLabel>{t('wizard.basics.gender')}</FieldLabel>
                     <View style={styles.chipWrap}>
-                      {GenderValues.map((g) => (
+                      {offeredValues('gender', newValueLists).map((g) => (
                         <Chip
                           key={g}
-                          label={t(`wizard.basics.genderOptions.${g}`)}
+                          label={t(valueLabelKey('gender', g))}
                           selected={form.gender === g}
                           size="sm"
                           onPress={() => setForm((p) => (p ? { ...p, gender: g } : p))}

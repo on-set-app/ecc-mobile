@@ -387,12 +387,7 @@
       "dob": "Date of birth",
       "dobPlaceholder": "YYYY-MM-DD",
       "dobHelper": "Format: 1998-03-24. Used to compute age buckets.",
-      "gender": "Gender",
-      "genderOptions": {
-        "MALE": "Male",
-        "FEMALE": "Female",
-        "OTHER": "Other"
-      }
+      "gender": "Gender"
     },
     "location": {
       "title": "Where are you based?",

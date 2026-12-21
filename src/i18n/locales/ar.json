@@ -395,12 +395,7 @@
       "dob": "تاريخ الميلاد",
       "dobPlaceholder": "YYYY-MM-DD",
       "dobHelper": "اكتب التاريخ بالشكل ده: 1998-03-24. بنستخدمه عشان نحدد فئتك العمرية.",
-      "gender": "النوع",
-      "genderOptions": {
-        "MALE": "ذكر",
-        "FEMALE": "أنثى",
-        "OTHER": "غير ذلك"
-      }
+      "gender": "النوع"
     },
     "location": {
       "title": "مكان إقامتك فين؟",
