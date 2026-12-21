@@ -180,3 +180,15 @@ export function BookmarkGlyph({ size = 14, color, filled = false }: GlyphProps &
     </Svg>
   );
 }
+
+/** Filters: three lines, each with its stop (the header's round Filters button). */
+export function FilterGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M4 6h16M4 12h16M4 18h16" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Circle cx={9} cy={6} r={2.2} fill={color} />
+      <Circle cx={15} cy={12} r={2.2} fill={color} />
+      <Circle cx={8} cy={18} r={2.2} fill={color} />
+    </Svg>
+  );
+}

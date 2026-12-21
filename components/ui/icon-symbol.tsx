@@ -76,6 +76,10 @@ const MAPPING = {
   'sparkles': 'auto-awesome',
   'heart': 'favorite',
   'person.2': 'people',
+  // Talent screens: the row icons of Up next, the timeline and the shoot.
+  'clock': 'schedule',
+  'phone': 'phone',
+  'checkmark.circle': 'check-circle-outline',
 } satisfies IconMapping;
 
 /**
