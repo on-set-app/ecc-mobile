@@ -57,7 +57,6 @@ export type MyConsentView = z.infer<typeof MyConsentViewSchema>;
  * first, nextCursor null on the last page. The items are read one by one
  * (src/lib/my-consents.ts), so one malformed row never hides the rest.
  */
-export const MY_CONSENTS_PAGE_LIMIT_MAX = 50;
 export const MyConsentPageEnvelope = z.object({
   items: z.array(z.unknown()),
   nextCursor: z.string().nullable(),

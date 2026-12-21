@@ -5,7 +5,6 @@ import {
   ConsentTickKindValues,
   currentConsentVersion,
   isConsentKind,
-  isConsentTickKind,
 } from '../constants/consents';
 import { TokenPair } from './auth';
 import { CreateApplicationInput } from './application';
@@ -25,10 +24,10 @@ describe('consent constants', () => {
     }
   });
 
-  it('counts every tick kind as a stored kind, and Terms / Privacy as stored but not ticks', () => {
+  it('counts every tick kind and Terms / Privacy as stored kinds, and nothing else', () => {
     for (const kind of ConsentTickKindValues) expect(isConsentKind(kind)).toBe(true);
     expect(isConsentKind('TERMS')).toBe(true);
-    expect(isConsentTickKind('TERMS')).toBe(false);
+    expect(ConsentTickKindValues as readonly string[]).not.toContain('TERMS');
     expect(isConsentKind('SIGNUP_AGE_CONFIRMATION')).toBe(false);
     expect(ConsentKindValues).toHaveLength(8);
   });

@@ -66,10 +66,6 @@ export function isConsentKind(value: string): value is ConsentKind {
   return (ConsentKindValues as readonly string[]).includes(value);
 }
 
-export function isConsentTickKind(value: string): value is ConsentTickKind {
-  return (ConsentTickKindValues as readonly string[]).includes(value);
-}
-
 /** What a stored tick was given for (`context.type`); null for Terms / Privacy. */
 export const ConsentContextTypeValues = [
   'APPLICATION',
