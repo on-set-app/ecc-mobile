@@ -65,7 +65,7 @@ import {
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
-import { useAccountPlan } from '@/src/screens/plan/use-account-plan';
+import { useSessionPlan } from '@/src/screens/plan/use-account-plan';
 import { planCopyKeys } from '@/src/lib/plan';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { useInviteFriendsRow } from '@/src/screens/referral/useInviteFriendsRow';
@@ -376,8 +376,9 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   const [checks, setChecks] = useState<VerificationCheckRow[]>([]);
   const [summary, setSummary] = useState<ProducerVerificationSummary | null>(null);
   const [stats, setStats] = useState<ProducerLifetimeStats | null>(null);
-  // FREE or PRO (contract B4), from the session; nothing is charged.
-  const plan = useAccountPlan();
+  // FREE or PRO (contract B4), as the session holds it: no request here;
+  // Plan and Settings check it with the server.
+  const plan = useSessionPlan();
   const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {

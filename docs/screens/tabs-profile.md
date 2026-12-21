@@ -20,7 +20,7 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 - `HeroBlock`: brass-initials avatar, company name, meta "company type · City, Governorate", inline verified dot
 - `VerificationCard` (hidden when verified): unverified → "Verify your account" CTA; PENDING → "Under review — usually within 2 working days."; REJECTED → "Try again with a different reference." + rejection reason
 - "Show details" / "Hide details" toggle → Website + Status detail rows
-- Last: a **Plan** row (the current plan, FREE or PRO, from the session) → `/plan` (see `account-plan.md`). The old "ON-SET Pro" preview card with a price and features is gone: plans cost nothing.
+- Last: a **Plan** row (the current plan, FREE or PRO, from the session, no request on focus) → `/plan` (see `account-plan.md`). The old "ON-SET Pro" preview card with a price and features is gone: plans cost nothing.
 - "Edit profile" (primary) · "Sign out" link
 
 ## States
