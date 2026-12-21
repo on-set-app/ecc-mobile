@@ -91,6 +91,9 @@ type RefreshResult = { kind: 'refreshed' } | { kind: 'refused'; refreshToken: st
 
 let pendingRefresh: Promise<RefreshResult> | null = null;
 
+/** The answers that mean the refresh token itself was refused. */
+const REFRESH_REFUSED_STATUSES = new Set([400, 401, 403]);
+
 /**
  * One POST /auth/refresh at a time. The new pair is kept only while the
  * session still holds the refresh token it was made with (a sign-out or a
@@ -107,7 +110,10 @@ async function refreshOnce(): Promise<RefreshResult> {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ refreshToken }),
       });
-      if (!res.ok) return { kind: 'refused', refreshToken };
+      // Only a refusal of the token itself ends the session; a busy server,
+      // a 5xx or the 429 limit says nothing about the token.
+      if (REFRESH_REFUSED_STATUSES.has(res.status)) return { kind: 'refused', refreshToken };
+      if (!res.ok) return { kind: 'none' };
       const pair = (await res.json()) as TokenPair;
       return (await setRefreshedSession(pair, refreshToken)) ? { kind: 'refreshed' } : { kind: 'none' };
     } catch {
@@ -117,6 +123,15 @@ async function refreshOnce(): Promise<RefreshResult> {
     }
   })();
   return pendingRefresh;
+}
+
+/**
+ * Swap the stored refresh token for a new pair now, through the same single
+ * refresh every 401 uses, so one refresh token is never sent twice at once.
+ * True when the session holds the new pair.
+ */
+export async function refreshSessionNow(): Promise<boolean> {
+  return (await refreshOnce()).kind === 'refreshed';
 }
 
 /**

@@ -2,7 +2,7 @@
 // and signs out only when the refused refresh token is still the stored one.
 // (jest.mock calls below are hoisted above these imports by babel-jest.)
 import { clearSession, getAccessToken, getRefreshToken, setRefreshedSession } from '../store/session';
-import { apiRequest } from './api';
+import { apiRequest, refreshSessionNow } from './api';
 
 // api.ts reads React Native's __DEV__ at import time; its first import sets it.
 jest.mock('./api-base-url', () => {
@@ -86,5 +86,43 @@ describe('apiRequest on a 401', () => {
     fetchMock.mockResolvedValue(response(401));
     await expect(apiRequest('/me')).rejects.toMatchObject({ status: 401 });
     expect(mockClear).not.toHaveBeenCalled();
+  });
+});
+
+describe('a refresh that says nothing about the token', () => {
+  it.each([
+    ['a 5xx', 500],
+    ['a busy server (503 AUTH_BUSY)', 503],
+    ['the 429 limit', 429],
+  ])('keeps the session on %s', async (_label, status) => {
+    mockAccess.mockReturnValue('old');
+    mockRefresh.mockReturnValue('r1');
+    fetchMock
+      .mockResolvedValueOnce(response(401))
+      .mockResolvedValueOnce(response(status, { code: 'AUTH_BUSY' }));
+    await expect(apiRequest('/me')).rejects.toMatchObject({ status: 401 });
+    expect(mockClear).not.toHaveBeenCalled();
+  });
+
+  it.each([400, 401, 403])('signs out on a %i refusal of the stored refresh token', async (status) => {
+    mockAccess.mockReturnValue('old');
+    mockRefresh.mockReturnValue('r1');
+    fetchMock.mockResolvedValueOnce(response(401)).mockResolvedValueOnce(response(status));
+    await expect(apiRequest('/me')).rejects.toMatchObject({ status: 401 });
+    expect(mockClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('refreshSessionNow', () => {
+  it('shares one refresh between parallel callers', async () => {
+    mockRefresh.mockReturnValue('r1');
+    mockSetRefreshed.mockResolvedValue(true);
+    let answer: (value: unknown) => void = () => undefined;
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const first = refreshSessionNow();
+    const second = refreshSessionNow();
+    answer(response(200, { accessToken: 'new', refreshToken: 'r2' }));
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
