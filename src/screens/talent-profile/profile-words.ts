@@ -86,13 +86,13 @@ export function lookPartLabel(t: TFunction, part: LookPart): string {
     case 'weightKg':
       return t('profile.spec.kg', { n: part.value });
     case 'build':
-      return t(valueLabelKey('build', part.value));
+      return t(valueLabelKey('build', part.value), { defaultValue: part.value });
     case 'hairColor':
-      return t(valueLabelKey('hairColor', part.value));
+      return t(valueLabelKey('hairColor', part.value), { defaultValue: part.value });
     case 'eyeColor':
-      return t(valueLabelKey('eyeColor', part.value));
+      return t(valueLabelKey('eyeColor', part.value), { defaultValue: part.value });
     case 'clothingSize':
-      return t(valueLabelKey('clothingSize', part.value));
+      return t(valueLabelKey('clothingSize', part.value), { defaultValue: part.value });
     case 'shoeSizeEu':
       return t('profile.spec.shoeEu', { n: part.value });
     default:
@@ -165,7 +165,7 @@ export function measurementValue(t: TFunction, row: MeasurementRow): string | nu
   switch (row.key) {
     case 'clothing':
     case 'topSize':
-      return row.size !== null ? t(valueLabelKey('clothingSize', row.size)) : null;
+      return row.size !== null ? t(valueLabelKey('clothingSize', row.size), { defaultValue: row.size }) : null;
     case 'shoe':
       return row.eu !== null ? t('profile.spec.shoeEu', { n: row.eu }) : null;
     default:

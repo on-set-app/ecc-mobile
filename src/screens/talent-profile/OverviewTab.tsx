@@ -340,7 +340,7 @@ function ManageRows({
   const look = [
     profile.heightCm !== null ? t('profile.spec.cm', { n: profile.heightCm }) : null,
     profile.weightKg !== null ? t('profile.spec.kg', { n: profile.weightKg }) : null,
-    profile.clothingSize !== null ? t(valueLabelKey('clothingSize', profile.clothingSize)) : null,
+    profile.clothingSize !== null ? t(valueLabelKey('clothingSize', profile.clothingSize), { defaultValue: profile.clothingSize }) : null,
     profile.shoeSizeEu !== null ? t('profile.look.shoeShort', { n: profile.shoeSizeEu }) : null,
   ].filter((part): part is string => part !== null);
   // Status and travel, as the availability editor sets them.
