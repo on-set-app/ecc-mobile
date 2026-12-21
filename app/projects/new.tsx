@@ -76,7 +76,7 @@ import {
 // Steps 2-3 (Logistics + Roles) and step 4 (Review/Submit) ship in
 // Sprints 2 and 3 respectively.
 //
-// UI/UX step 4a (prototype "projectCreate"): the page header (Back, the
+// UI/UX step 4a: the page header (Cancel on step 1, Back when editing; the
 // title), the shared WizardSteps bar, the fields, and the one primary action
 // in the bottom bar with "Save as draft" under it: a new project can be saved
 // and left on its project page instead of walking on to Dates & location.
@@ -121,7 +121,8 @@ function NewProjectScreen() {
   const editingId = typeof id === 'string' && id.length > 0 ? id : null;
 
   const [form, setForm] = useState<FormState>(INITIAL);
-  const [submitting, setSubmitting] = useState(false);
+  // Which button's request is in flight: that one spins, the other waits.
+  const [submitting, setSubmitting] = useState<AfterCreate | null>(null);
   // Only an edit has anything to wait for; a fresh project renders at once.
   const [prefilling, setPrefilling] = useState(editingId !== null);
   // Whether this project was live when the form opened — the difference
@@ -200,9 +201,9 @@ function NewProjectScreen() {
   const onSubmit = async (after: AfterCreate = 'continue') => {
     if (!formErrors.validate() || !form.type) return;
     // The body depends on the server (§3.7): wait for a recent check.
-    setSubmitting(true);
+    setSubmitting(after);
     const { support } = await ensureProjectTypesFresh();
-    setSubmitting(false);
+    setSubmitting(null);
     const body = saveBody(support);
     if (body === SAVE_BODY_TYPE_UNSAYABLE) {
       // A type this server cannot be told (a new key, and no list there).
@@ -256,7 +257,7 @@ function NewProjectScreen() {
   };
 
   const save = async (body: SaveBody, after: AfterCreate) => {
-    setSubmitting(true);
+    setSubmitting(after);
     try {
       if (editingId && body.kind === 'update') {
         const updated = await updateProject(editingId, body.data);
@@ -317,12 +318,12 @@ function NewProjectScreen() {
       if (mapped) formErrors.showServerErrors(mapped);
       else toast.showError(t('projects.new.errors.generic'));
     } finally {
-      setSubmitting(false);
+      setSubmitting(null);
     }
   };
 
-  // Back abandons the composer (step 1) or the edit. The leave guard asks
-  // first when typed input would be lost.
+  // Cancel abandons the composer (step 1 of the flow), Back the edit. The
+  // leave guard asks first when typed input would be lost.
   const onBack = () =>
     safeBack(router, editingId ? `/projects/${editingId}` : '/(tabs)/projects');
 
@@ -330,6 +331,7 @@ function NewProjectScreen() {
     <ProjectPage
       title={editingId ? t('projects.new.editTitle') : t('projects.navTitles.new')}
       onBack={onBack}
+      backKind={editingId ? 'back' : 'cancel'}
       bottomBar={
         <BottomBar>
           <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
@@ -338,8 +340,8 @@ function NewProjectScreen() {
             variant="primary"
             size="lg"
             fullWidth
-            loading={submitting}
-            disabled={prefilling}
+            loading={submitting === 'continue'}
+            disabled={prefilling || submitting === 'draft'}
             onPress={() => void onSubmit('continue')}
           />
           {editingId ? null : (
@@ -348,7 +350,8 @@ function NewProjectScreen() {
               variant="ghost"
               size="md"
               fullWidth
-              disabled={submitting}
+              loading={submitting === 'draft'}
+              disabled={submitting === 'continue'}
               onPress={() => void onSubmit('draft')}
             />
           )}

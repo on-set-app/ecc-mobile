@@ -422,30 +422,30 @@ function LogisticsScreen() {
       title={navTitle}
       onBack={onBack}
       bottomBar={
-        <>
-          <BottomBar>
-            <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
-            <Button
-              label={
-                isEditMode
-                  ? t('projects.logistics.saveChanges')
-                  : t('projects.logistics.saveAndContinue')
-              }
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={submitting}
-              onPress={onSubmit}
-            />
-          </BottomBar>
-          <LocationPickerModal
-            visible={pickerOpen}
-            initialPin={pin}
-            governorate={place?.governorate ?? null}
-            onCancel={() => setPickerOpen(false)}
-            onConfirm={onPinPicked}
+        <BottomBar>
+          <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+          <Button
+            label={
+              isEditMode
+                ? t('projects.logistics.saveChanges')
+                : t('projects.logistics.saveAndContinue')
+            }
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={submitting}
+            onPress={onSubmit}
           />
-        </>
+        </BottomBar>
+      }
+      overlays={
+        <LocationPickerModal
+          visible={pickerOpen}
+          initialPin={pin}
+          governorate={place?.governorate ?? null}
+          onCancel={() => setPickerOpen(false)}
+          onConfirm={onPinPicked}
+        />
       }
     >
       <KeyboardAvoider>

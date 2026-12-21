@@ -9,8 +9,8 @@ import { space } from '@/src/design/tokens';
 // =============================================================================
 // ProjectPage — the frame of a pushed producer project screen (UI/UX step
 // 4a): the canvas, the safe area, the screen enter, and the header drawn in
-// the page (DESIGN.md, Navigation rules): the round Back leading, the compact
-// title, round buttons trailing. The body fills the rest; a screen with a
+// the page (DESIGN.md, Navigation rules): the round Back leading (or Cancel,
+// on step 1 of a flow), the compact title, round buttons trailing. The body fills the rest; a screen with a
 // BottomBar (which pads the home indicator itself) or a FloatingActionBar
 // (whose content padding includes it) passes it as `bottomBar`, so the frame
 // leaves the bottom edge to it.
@@ -22,14 +22,26 @@ const EDGES_ALONE: readonly Edge[] = ['top', 'left', 'right', 'bottom'];
 export interface ProjectPageProps {
   title: string;
   onBack: () => void;
+  /** 'cancel' on step 1 of a multi-step flow (DESIGN.md, Modal grammar). */
+  backKind?: 'back' | 'cancel';
   /** Round buttons at the header's trailing end. */
   actions?: ReactNode;
   /** The screen's BottomBar or FloatingActionBar: the last child of the root view. */
   bottomBar?: ReactNode;
+  /** Modals the screen owns, drawn after everything else. */
+  overlays?: ReactNode;
   children: ReactNode;
 }
 
-export function ProjectPage({ title, onBack, actions, bottomBar, children }: ProjectPageProps) {
+export function ProjectPage({
+  title,
+  onBack,
+  backKind,
+  actions,
+  bottomBar,
+  overlays,
+  children,
+}: ProjectPageProps) {
   const theme = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -38,6 +50,7 @@ export function ProjectPage({ title, onBack, actions, bottomBar, children }: Pro
           <ScreenHeader
             title={title}
             onBack={onBack}
+            backKind={backKind}
             actions={actions}
             style={{ paddingHorizontal: space[4], paddingTop: space[2] }}
           />
@@ -45,6 +58,7 @@ export function ProjectPage({ title, onBack, actions, bottomBar, children }: Pro
         </EnterView>
       </SafeAreaView>
       {bottomBar}
+      {overlays}
     </View>
   );
 }
