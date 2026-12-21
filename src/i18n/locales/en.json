@@ -3561,5 +3561,51 @@
       "remove": "Remove from saved",
       "removed": "Removed {{name}} from saved"
     }
+  },
+  "support": {
+    "faq": {
+      "applications": {
+        "question": "How do applications work?",
+        "hint": "Apply, shortlist, offer and booking",
+        "answer": "Applications are project-based. Producers review your profile, shortlist the people who fit, and may send you an offer to book you."
+      },
+      "payments": {
+        "question": "How do payments work?",
+        "hint": "Direct agreement outside the app",
+        "answer": "ON-SET doesn't handle payments or contracts. Talent and producers agree pay and usage directly."
+      }
+    },
+    "reportHint": "Safety and support",
+    "contact": "Contact support",
+    "subject": "Subject",
+    "message": "Message",
+    "submit": "Submit request",
+    "mailNote": "It opens in your email app, addressed to {{email}}.",
+    "noMailTitle": "No email app found",
+    "noMailBody": "Write to us at {{email}}.",
+    "copyEmail": "Copy address",
+    "emailCopied": "Address copied"
+  },
+  "concern": {
+    "title": "Report a concern",
+    "hint": "Report harassment or suspicious casting",
+    "reasonLabel": "Reason",
+    "reasons": {
+      "suspiciousCasting": "Suspicious casting",
+      "harassment": "Harassment or inappropriate contact",
+      "misleadingProfile": "Misleading profile",
+      "privacy": "Privacy concern",
+      "other": "Other"
+    },
+    "detailsLabel": "Describe the concern",
+    "submit": "Submit report",
+    "goodFaith": "By sending, you confirm this report is made in good faith.",
+    "fromScreenNote": "About a profile, a project or a message? Report it from that screen, so our team sees exactly what you mean."
+  },
+  "privacyPage": {
+    "visibility": "Profile visibility",
+    "visibilityHint": "Who can find and open your profile",
+    "blockedHint": "Producers you blocked",
+    "safety": "Safety"
   }
 }
