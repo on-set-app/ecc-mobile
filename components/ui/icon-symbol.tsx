@@ -83,6 +83,7 @@ const MAPPING = {
   'mappin': 'place',
   'banknote': 'payments',
   'building.2': 'business',
+  'number': 'tag',
 } satisfies IconMapping;
 
 /**

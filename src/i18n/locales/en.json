@@ -2414,7 +2414,8 @@
       "title": "You're booked.",
       "body": "The producer can now share the shoot plan. Agree all the commercial terms directly.",
       "viewShoot": "View shoot details"
-    }
+    },
+    "referenceLabel": "Reference"
   },
   "rating": {
     "sectionLabel": "Ratings",

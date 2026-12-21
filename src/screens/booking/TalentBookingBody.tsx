@@ -16,9 +16,10 @@ import { bookingStatusTone } from '@/src/design/status-tones';
 import { space } from '@/src/design/tokens';
 import { isolate, ltrIsolate } from '@/src/lib/bidi';
 import { bookingClosedNoteKey, bookingHeadlineKey } from '@/src/lib/booking-closed';
-import { bookingDates, bookingFee, bookingPlace } from '@/src/lib/booking-facts';
+import { bookingDates, bookingFee, bookingPlace, bookingReference } from '@/src/lib/booking-facts';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { formatDayYear } from '@/src/lib/date-format';
+import { spokenPhone, telLink } from '@/src/lib/phone-input';
 import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import { VerifiedMark } from '@/src/screens/search/RoleCard';
@@ -36,12 +37,13 @@ import { BookingStatuses, Roles, type BookingStatus } from '@/src/shared/enums';
 // offer. Accept offer is the amber primary in the page's floating bar.
 //
 // A booking (ACCEPTED, COMPLETED): the booked tag, then the shoot as rows
-// (date, where, role, contact) and the producer's phone, a call button, only
+// (date, where, role, contact, the reference) and the producer's phone, a call button, only
 // while the server sends it (accepted, no block). Then Message producer, the
 // paid-on-time question, the ratings, and "Review your experience" once the
 // shoot is complete and the talent has not reviewed it yet.
 //
-// Declined or cancelled offers keep the lead card and the terms, read-only.
+// Declined or cancelled offers keep the lead card and the terms, read-only,
+// with the decline or cancellation reason under them.
 // =============================================================================
 
 const VERIFIED_MARK_SIZE = 14;
@@ -103,9 +105,7 @@ export function TalentBookingBody({
   const phone = booked && !closed ? booking.producerPhone ?? null : null;
 
   const call = (number: string) => {
-    Linking.openURL(`tel:${number.replace(/[^\d+]/g, '')}`).catch(() =>
-      toast.showError(t('bookings.callFailed')),
-    );
+    Linking.openURL(telLink(number)).catch(() => toast.showError(t('bookings.callFailed')));
   };
 
   const history = [
@@ -165,13 +165,23 @@ export function TalentBookingBody({
         {booked && producerName ? (
           <ListRow kind="fact" icon="building.2" title={t('bookings.contactLabel')} value={producerName} />
         ) : null}
+        <ListRow
+          kind="fact"
+          icon="number"
+          title={t('bookings.referenceLabel')}
+          value={bookingReference(booking.id)}
+        />
         {phone ? (
           <ListRow
             icon="phone"
             title={t('bookings.callProducer')}
             value={ltrIsolate(phone)}
             onPress={() => call(phone)}
-            accessibilityLabel={t('bookings.callA11y', { name: producerName, phone })}
+            accessibilityLabel={
+              producerName
+                ? t('bookings.callA11y', { name: producerName, phone: spokenPhone(phone) })
+                : `${t('bookings.callProducer')}, ${spokenPhone(phone)}`
+            }
             accessibilityHint={t('bookings.callHint')}
           />
         ) : null}
@@ -183,6 +193,23 @@ export function TalentBookingBody({
             <Text variant="callout">{isolate(booking.note)}</Text>
           </Surface>
         </Section>
+      ) : null}
+
+      {/* Why it ended: the talent's own decline reason, the producer's
+          cancellation reason. Their words keep their own direction. */}
+      {booking.declineReason || booking.cancellationReason ? (
+        <View style={{ gap: space[1], paddingHorizontal: space[1] }}>
+          {booking.declineReason ? (
+            <Text variant="footnote" tone="secondary">
+              {t('offerCard.declineReason', { reason: isolate(booking.declineReason) })}
+            </Text>
+          ) : null}
+          {booking.cancellationReason ? (
+            <Text variant="footnote" tone="secondary">
+              {t('offerCard.cancelReason', { reason: isolate(booking.cancellationReason) })}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
 
       {offer && !closed ? (

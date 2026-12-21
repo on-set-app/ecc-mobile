@@ -102,6 +102,13 @@ import { useSession } from '@/src/store/session';
 // BOOKING_CLOSED says "This booking is closed." and re-reads the booking.
 // =============================================================================
 
+/** The statuses where the talent's booking offers the chat. */
+const CHAT_STATUSES: ReadonlySet<BookingView['status']> = new Set([
+  BookingStatuses.ISSUED,
+  BookingStatuses.ACCEPTED,
+  BookingStatuses.COMPLETED,
+]);
+
 type Load =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -184,13 +191,20 @@ function BookingDetailScreen() {
     }, [refresh]),
   );
 
+  // Only while the chat button can show: an open offer or a booking, not
+  // a declined, cancelled or closed one. A cached application without a
+  // thread yet (read before the shortlist) is read again.
+  const chatShown =
+    load.status === 'ready' &&
+    !isBookingClosed(load.booking) &&
+    CHAT_STATUSES.has(load.booking.status);
   const applicationId =
-    role !== 'PRODUCER' && load.status === 'ready' ? load.booking.applicationId : null;
-  const cachedApplication = applicationId ? recallApplication(applicationId) : null;
-  const threadId = cachedApplication?.threadId ?? fetchedThreadId;
-  const needsApplication = applicationId !== null && cachedApplication === null;
+    role !== 'PRODUCER' && chatShown && load.status === 'ready' ? load.booking.applicationId : null;
+  const cachedThreadId = applicationId ? (recallApplication(applicationId)?.threadId ?? null) : null;
+  const threadId = cachedThreadId ?? fetchedThreadId;
+  const needsLookup = applicationId !== null && cachedThreadId === null;
   useEffect(() => {
-    if (!needsApplication || !applicationId) return;
+    if (!needsLookup || !applicationId) return;
     let live = true;
     findOwnApplication(applicationId)
       .then((app) => {
@@ -200,7 +214,7 @@ function BookingDetailScreen() {
     return () => {
       live = false;
     };
-  }, [applicationId, needsApplication]);
+  }, [applicationId, needsLookup]);
 
   // A block closed the booking while it was open here: drop any sheet and
   // re-read, so the actions go. The toast comes from apiErrorCopy.
