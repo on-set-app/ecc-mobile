@@ -108,6 +108,11 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
  * fact the screen does not know (no cell with a dash). The shoot cell says
  * the day count under the dates when the window has an end.
  */
+/** The shoot fact as one row value: "12–14 Jan · 3 days" (the count when known). */
+export function shootFactLine(fact: ShootFact, t: Translate): string {
+  return fact.days !== null ? `${fact.span} · ${t('roles.shootDaysCount', { count: fact.days })}` : fact.span;
+}
+
 export function detailFactCells(
   input: { pay: string | null; shoot: ShootFact | null; place: string | null },
   t: Translate,

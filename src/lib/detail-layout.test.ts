@@ -6,6 +6,7 @@ import {
   roleDetailActions,
   roleMatchNote,
   shootFact,
+  shootFactLine,
   WITHDRAWABLE_APPLICATION_STATUSES,
 } from './detail-layout';
 
@@ -276,5 +277,14 @@ describe('bookingDetailActions', () => {
         });
       }
     }
+  });
+});
+
+describe('shootFactLine', () => {
+  const t = (key: string, opts?: Record<string, unknown>): string =>
+    key === 'roles.shootDaysCount' ? `${String(opts?.count)} days` : key;
+  it('adds the day count when it is known', () => {
+    expect(shootFactLine({ span: '12–14 Jan', days: 3 }, t)).toBe('12–14 Jan · 3 days');
+    expect(shootFactLine({ span: 'From 12 Jan', days: null }, t)).toBe('From 12 Jan');
   });
 });

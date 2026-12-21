@@ -3169,9 +3169,7 @@
     }
   },
   "myApplication": {
-    "title": "الطلب",
-    "timelineA11y": "مراحل الطلب",
-    "upcomingA11y": "لسه",
+    "title": "تفاصيل الطلب",
     "steps": {
       "offer": "عرض",
       "seen": "اتشاف"
@@ -3192,7 +3190,10 @@
       "viewBooking": "شوف الحجز"
     },
     "notFound": "مش لاقيين الطلب ده.",
-    "messageProducer": "ابعت رسالة للمنتج"
+    "messageProducer": "مراسلة المنتج",
+    "timeline": "مراحل الطلب",
+    "notYet": "لسه",
+    "currentA11y": "المرحلة الحالية"
   },
   "verifyIdentity": {
     "title": "وثّق هويتك",

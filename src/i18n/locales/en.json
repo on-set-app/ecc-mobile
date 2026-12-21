@@ -2993,9 +2993,7 @@
     }
   },
   "myApplication": {
-    "title": "Application",
-    "timelineA11y": "Application timeline",
-    "upcomingA11y": "not yet",
+    "title": "Application details",
     "steps": {
       "offer": "Offer",
       "seen": "Seen"
@@ -3016,7 +3014,10 @@
       "viewBooking": "View booking"
     },
     "notFound": "We couldn't find this application.",
-    "messageProducer": "Message the producer"
+    "messageProducer": "Message producer",
+    "timeline": "Timeline",
+    "notYet": "Not yet",
+    "currentA11y": "current step"
   },
   "verifyIdentity": {
     "title": "Verify your identity",
