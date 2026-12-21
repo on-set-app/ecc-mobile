@@ -243,8 +243,18 @@ function RoleDetailScreen() {
     });
   };
 
-  const openApply = () =>
+  // One push per visit: a double tap must not stack two apply screens.
+  const applyPushedRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      applyPushedRef.current = false;
+    }, []),
+  );
+  const openApply = () => {
+    if (applyPushedRef.current) return;
+    applyPushedRef.current = true;
     router.push({ pathname: '/roles/[id]/apply', params: { id: id as string } } as never);
+  };
 
   const onApplyPressed = () => {
     if (mismatches.length === 0) {

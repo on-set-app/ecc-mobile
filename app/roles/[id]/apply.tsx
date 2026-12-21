@@ -13,7 +13,7 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { size, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { applyToRole } from '@/src/lib/application-client';
@@ -24,6 +24,7 @@ import {
 } from '@/src/lib/application-error-codes';
 import { getOpenRole } from '@/src/lib/discovery-client';
 import { redactedFields } from '@/src/lib/redaction-notice';
+import { roleApplyState } from '@/src/lib/role-apply-gate';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
@@ -135,6 +136,19 @@ function ApplyScreen() {
               </Text>
               <Button label={t('common.back')} variant="secondary" size="md" onPress={goBack} />
             </View>
+          ) : roleApplyState({
+              myApplicationStatus: load.role.myApplicationStatus,
+              shootEnd: load.role.project.shootEnd,
+              applyDeadline: load.role.project.applyDeadline,
+            }) !== 'open' ? (
+            // Applied already, shoot over or deadline passed (an old link, or
+            // the role changed since the role page was read): nothing to send.
+            <View style={{ gap: space[4], alignItems: 'center', paddingVertical: space[8] }}>
+              <Text variant="callout" tone="secondary" align="center" accessibilityLiveRegion="polite">
+                {t('roles.apply.notOpen')}
+              </Text>
+              <Button label={t('common.back')} variant="secondary" size="md" onPress={goBack} />
+            </View>
           ) : (
             <>
               {/* The role this is for, once. */}
@@ -158,7 +172,7 @@ function ApplyScreen() {
                   onChangeText={(v) => setNote(v.slice(0, NOTE_MAX))}
                   placeholder={t('applications.notePlaceholder')}
                   textAlignVertical="top"
-                  style={{ minHeight: space[16] + space[10] }}
+                  style={{ minHeight: size.textArea }}
                   helper={t('roles.apply.noteHint')}
                 />
                 <Text variant="footnote" tone="secondary" tabular align="end">

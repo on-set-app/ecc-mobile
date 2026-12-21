@@ -2807,7 +2807,8 @@
       "noteHint": "The producer sees this with your headshot.",
       "send": "Submit application",
       "yourApplication": "Your application",
-      "privacyNote": "Your contact details stay private until you choose to share them."
+      "privacyNote": "Your contact details stay private until you choose to share them.",
+      "notOpen": "You can't apply to this role now: you've applied already, or it has closed."
     },
     "applied": {
       "body": "Follow it in My applications. The producer's answer shows there too.",
