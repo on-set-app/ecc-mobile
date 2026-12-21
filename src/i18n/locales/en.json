@@ -2272,7 +2272,8 @@
       "load": "Couldn't load your invitations. Try again.",
       "accept": "Couldn't accept the invitation. Try again.",
       "decline": "Couldn't decline the invitation. Try again."
-    }
+    },
+    "alreadyMember": "You're already on this project."
   },
   "clientLinks": {
     "title": "Client links",

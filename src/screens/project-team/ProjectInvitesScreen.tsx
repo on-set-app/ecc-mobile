@@ -16,13 +16,14 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
+import { ApiError } from '@/src/lib/api';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
 import { projectTeamErrorMessage } from '@/src/lib/project-team';
 import { acceptProjectInvite, declineProjectInvite, listMyProjectInvites } from '@/src/lib/project-team-client';
 import { safeBack } from '@/src/lib/safe-back';
-import type { MyProjectInviteView } from '@/src/shared/dto/project-team';
+import { PROJECT_TEAM_ERROR_CODES, type MyProjectInviteView } from '@/src/shared/dto/project-team';
 
 // =============================================================================
 // Project invitations (UX phase B6) — /project-invites.
@@ -107,10 +108,16 @@ export function ProjectInvitesScreen() {
     void answer(
       invite,
       async () => {
-        const project = await acceptProjectInvite(invite.id);
+        try {
+          const project = await acceptProjectInvite(invite.id);
+          toast.showSuccess(t('projectInvites.joined', { project: isolate(project.title) }));
+        } catch (err) {
+          // Already on the team (joined from another device): open it anyway.
+          if (!(err instanceof ApiError && err.code === PROJECT_TEAM_ERROR_CODES.MemberExists)) throw err;
+          toast.showInfo(t('projectInvites.alreadyMember'));
+        }
         dropInvite(invite.id);
-        toast.showSuccess(t('projectInvites.joined', { project: isolate(project.title) }));
-        router.replace({ pathname: '/projects/[id]', params: { id: project.id } } as never);
+        router.replace({ pathname: '/projects/[id]', params: { id: invite.projectId } } as never);
       },
       'projectInvites.errors.accept',
     );
