@@ -21,7 +21,6 @@ import {
 
 import {
   Button,
-  NativeHeader,
   Stack,
   Text,
   useConfirmSheet,
@@ -36,6 +35,7 @@ import { isolate } from '@/src/lib/bidi';
 import { appDeferredCommits, UNDO_COMMIT_DELAY_MS } from '@/src/lib/deferred-commit';
 import { listSavedTalent } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { safeBack } from '@/src/lib/safe-back';
 import {
   EMPTY_SAVED_TALENT,
   createSavedTalentRemovals,
@@ -48,14 +48,16 @@ import {
 } from '@/src/lib/saved-talent';
 import { unsaveTalent } from '@/src/lib/talent-client';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { SAVED_TALENT_ROW_SEPARATOR_INSET, SavedTalentListRow } from '@/src/screens/saved/SavedTalentListRow';
 import { SAVED_TALENT_PAGE_DEFAULT, type SavedTalentRow } from '@/src/shared/dto/talent';
 
 // =============================================================================
 // Saved talent (talent profile phase, M4) — the talent a producer bookmarked.
 // -----------------------------------------------------------------------------
-// Pushed from the bookmark in the Talent tab's title row (the same place the
-// talent's Roles tab keeps Saved). Newest save first, 20 at a time, more as
+// Pushed from the round bookmark in the Talent tab's header and from the
+// producer account's Saved talent row. The header is drawn in the page
+// (round Back, "Saved talent"). Newest save first, 20 at a time, more as
 // the list nears its end.
 //
 // Reloads replace the list. Pull to refresh reads page one again. Every
@@ -256,33 +258,22 @@ function SavedTalentScreen() {
     [openActions, openProfile, remove],
   );
 
-  const header = <NativeHeader title={t('talentSaved.list.title')} />;
+  const title = t('talentSaved.list.title');
+  const onBack = () => safeBack(router, '/(tabs)/discover');
 
   if (status.kind !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        {header}
-        <View style={styles.center}>
-          {status.kind === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} />
-          ) : (
-            <Stack gap={4} style={{ alignItems: 'center' }}>
-              <Text variant="callout" tone="secondary" align="center">
-                {status.message}
-              </Text>
-              <Button
-                label={t('common.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
-                  setStatus({ kind: 'loading' });
-                  void reload('reset');
-                }}
-              />
-            </Stack>
-          )}
-        </View>
-      </View>
+      <ProjectPage title={title} onBack={onBack}>
+        <ProjectPageState
+          error={status.kind === 'error' ? status.message : null}
+          errorTitle={t('talentSaved.errors.load')}
+          retryLabel={t('common.retry')}
+          onRetry={() => {
+            setStatus({ kind: 'loading' });
+            void reload('reset');
+          }}
+        />
+      </ProjectPage>
     );
   }
 
@@ -306,14 +297,12 @@ function SavedTalentScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {header}
+    <ProjectPage title={title} onBack={onBack}>
       <FlatList
         data={visible}
         keyExtractor={(item) => item.id}
         renderItem={renderRow}
         scrollEnabled={!swipeActive}
-        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={RowSeparator}
         refreshControl={
@@ -347,7 +336,7 @@ function SavedTalentScreen() {
         }
         ListFooterComponent={footer}
       />
-    </View>
+    </ProjectPage>
   );
 }
 
@@ -368,7 +357,6 @@ function RowSeparator() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6] },
   content: { paddingTop: space[2], paddingBottom: space[16] },
   empty: { paddingVertical: space[8], paddingHorizontal: space[4] },
   footerRetry: { alignItems: 'center', paddingVertical: space[4], paddingHorizontal: space[4] },
