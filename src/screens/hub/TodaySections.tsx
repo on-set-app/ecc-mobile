@@ -1,35 +1,35 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Button, ListGroup, ListRow, Text } from '@/src/design/components';
+import type { IconSymbolName } from '@/components/ui/icon-symbol';
+import { Button, ListGroup, ListRow, Section, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
-import type { OfferCardModel, RoleRow, UpNextRow } from '@/src/lib/talent-home';
+import { radius, size, space } from '@/src/design/tokens';
+import { inPairs } from '@/src/lib/role-tile';
+import type { OfferCardModel, UpNextRow } from '@/src/lib/talent-home';
+import { RoleTile, TileGridRow } from '@/src/screens/search/RoleCard';
+import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 // =============================================================================
-// Talent Today's sections (simplification step 5, mockup "TalentToday").
-// -----------------------------------------------------------------------------
-// The offer card, the "Up next" card and "Roles for you". What they say and
-// in which order is decided in src/lib/talent-home.ts; these only draw it.
-// Everything is solid content on the paper ground: no glass on the card, the
-// rows or the amber button (glass is for floating chrome only).
+// Talent Today's sections. What they say and in which order is decided in
+// src/lib/talent-home.ts; these only draw it, with the shared parts:
+//   the offer — a lone card (it may own glass) with the gold status tag, the
+//     role, its terms and the screen's one primary, "View offer";
+//   Up next — a Section of icon rows, ending with My applications;
+//   Roles for you — a Section of role tiles in two columns, "See all".
 // =============================================================================
 
 const SKELETON_HEADER_WIDTH = '30%';
 const SKELETON_HEADER_HEIGHT = 24;
 const SKELETON_ROWS = 2;
 
-function SectionHeader({ title, trailing }: { title: string; trailing?: ReactNode }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-      <Text variant="title3" accessibilityRole="header" style={{ flex: 1 }}>
-        {title}
-      </Text>
-      {trailing}
-    </View>
-  );
-}
+const UP_NEXT_ICONS: Record<UpNextRow['kind'], IconSymbolName> = {
+  shoot: 'calendar',
+  invitations: 'paperplane.fill',
+  deadline: 'clock',
+  profile: 'camera',
+};
 
 // ---------------------------------------------------------------------------
 // Offer card
@@ -37,8 +37,8 @@ function SectionHeader({ title, trailing }: { title: string; trailing?: ReactNod
 
 /**
  * The offer waiting longest for the talent's answer, with the screen's one
- * primary (amber) button. Other offers sit behind "N more offers", which
- * lists them in place: talent have no Bookings tab to send them to.
+ * primary button. Other offers sit behind "N more offers", which lists them
+ * in place: talent have no Bookings tab to send them to.
  */
 export function OfferCard({
   offer,
@@ -48,28 +48,18 @@ export function OfferCard({
   onOpen: (bookingId: string) => void;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const [showOthers, setShowOthers] = useState(false);
 
   return (
     <View style={{ gap: space[3] }}>
-      <View
-        style={{
-          backgroundColor: theme.surface,
-          borderRadius: radius.lg,
-          padding: space[4],
-          gap: space[3],
-        }}
-      >
+      <Surface padding={4} glass>
         <View
           accessible
           accessibilityLabel={[offer.label, offer.title, offer.terms].filter(Boolean).join(', ')}
-          style={{ gap: space[1] }}
+          style={{ gap: space[2], marginBottom: space[4] }}
         >
-          <Text variant="footnote" weight="600" tone="accent">
-            {offer.label}
-          </Text>
-          <Text variant="headline" numberOfLines={2}>
+          <Tag label={offer.label} tone="accent" alignSelf="flex-start" />
+          <Text variant="title2" numberOfLines={2} style={{ marginTop: space[1] }}>
             {offer.title}
           </Text>
           {offer.terms ? (
@@ -89,26 +79,28 @@ export function OfferCard({
         {offer.others.length > 0 ? (
           // One control that stays put ("2 more offers" / "Show less"), so
           // screen-reader focus is never lost when the list opens or closes.
-          <Pressable
-            onPress={() => setShowOthers((open) => !open)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: showOthers }}
-            accessibilityHint={showOthers ? undefined : t('home.offers.moreHint')}
-            style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', alignSelf: 'center' }}
-          >
-            <Text variant="subhead" weight="500" tone="accent">
-              {showOthers
-                ? t('home.offers.less')
-                : t('home.offers.more', { count: offer.others.length })}
-            </Text>
-          </Pressable>
+          <View style={{ alignItems: 'center', marginTop: space[1] }}>
+            <Button
+              label={
+                showOthers
+                  ? t('home.offers.less')
+                  : t('home.offers.more', { count: offer.others.length })
+              }
+              variant="ghost"
+              size="sm"
+              accessibilityState={{ expanded: showOthers }}
+              accessibilityHint={showOthers ? undefined : t('home.offers.moreHint')}
+              onPress={() => setShowOthers((open) => !open)}
+            />
+          </View>
         ) : null}
-      </View>
+      </Surface>
       {showOthers && offer.others.length > 0 ? (
         <ListGroup>
           {offer.others.map((other) => (
             <ListRow
               key={other.bookingId}
+              icon="calendar"
               title={other.title}
               subtitle={other.terms}
               accessibilityHint={t('home.offers.openHint')}
@@ -125,31 +117,42 @@ export function OfferCard({
 // Up next
 // ---------------------------------------------------------------------------
 
-/** "Up next": one row per thing coming, each with a chevron. */
+/**
+ * "Up next": one icon row per thing coming, then My applications, which is
+ * always there (the talent's way to everything they applied to).
+ */
 export function UpNextCard({
   rows,
   onPress,
+  onOpenApplications,
 }: {
   rows: readonly UpNextRow[];
   onPress: (row: UpNextRow) => void;
+  onOpenApplications: () => void;
 }) {
   const { t } = useTranslation();
-  if (rows.length === 0) return null;
   return (
-    <View style={{ gap: space[3] }}>
-      <SectionHeader title={t('home.upNext.title')} />
+    <Section title={t('home.upNext.title')}>
       <ListGroup>
         {rows.map((row) => (
           <ListRow
             key={row.kind}
+            icon={UP_NEXT_ICONS[row.kind]}
             title={row.title}
             subtitle={row.subtitle}
             accessibilityHint={row.kind === 'invitations' ? t('home.upNext.invitesHint') : undefined}
             onPress={() => onPress(row)}
           />
         ))}
+        <ListRow
+          key="applications"
+          icon="folder"
+          title={t('applications.myTitle')}
+          subtitle={t('home.upNext.applicationsSubtitle')}
+          onPress={onOpenApplications}
+        />
       </ListGroup>
-    </View>
+    </Section>
   );
 }
 
@@ -159,48 +162,40 @@ export function UpNextCard({
 
 export function RolesForYou({
   roles,
+  lang,
   onOpen,
   onSeeAll,
 }: {
-  roles: readonly RoleRow[];
+  roles: readonly DiscoverRoleView[];
+  lang: 'en' | 'ar';
   onOpen: (roleId: string) => void;
   onSeeAll: () => void;
 }) {
   const { t } = useTranslation();
   if (roles.length === 0) return null;
   return (
-    <View style={{ gap: space[3] }}>
-      <SectionHeader
-        title={t('home.roles.title')}
-        trailing={
-          <Pressable
-            onPress={onSeeAll}
-            accessibilityRole="link"
-            accessibilityLabel={t('home.roles.seeAllA11y')}
-            style={{
-              minHeight: MIN_TOUCH_TARGET,
-              minWidth: MIN_TOUCH_TARGET,
-              justifyContent: 'center',
-              alignItems: 'flex-end',
-            }}
-          >
-            <Text variant="subhead" weight="500" tone="accent">
-              {t('home.roles.seeAll')}
-            </Text>
-          </Pressable>
-        }
-      />
-      <ListGroup>
-        {roles.map((role) => (
-          <ListRow
-            key={role.roleId}
-            title={role.title}
-            subtitle={role.subtitle || undefined}
-            onPress={() => onOpen(role.roleId)}
-          />
+    <Section
+      title={t('home.roles.title')}
+      action={
+        <Button
+          label={t('home.roles.seeAll')}
+          variant="ghost"
+          size="sm"
+          accessibilityLabel={t('home.roles.seeAllA11y')}
+          onPress={onSeeAll}
+        />
+      }
+    >
+      <View style={{ gap: space[3] }}>
+        {inPairs(roles).map((pair) => (
+          <TileGridRow key={pair[0].id}>
+            {pair.map((role) => (
+              <RoleTile key={role.id} role={role} lang={lang} onPress={() => onOpen(role.id)} />
+            ))}
+          </TileGridRow>
         ))}
-      </ListGroup>
-    </View>
+      </View>
+    </Section>
   );
 }
 
@@ -212,7 +207,10 @@ export function RolesForYou({
 export function RetryLine({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <View style={{ gap: space[3], alignItems: 'center', paddingVertical: space[2] }}>
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ gap: space[3], alignItems: 'center', paddingVertical: space[2] }}
+    >
       {message ? (
         <Text variant="callout" tone="secondary" align="center">
           {message}
@@ -227,7 +225,7 @@ export function RetryLine({ message, onRetry }: { message: string; onRetry: () =
 // Loading
 // ---------------------------------------------------------------------------
 
-/** Placeholders in the shape of Today's first section and the Up next rows. */
+/** Placeholders in the shape of Today's offer card and the Up next rows. */
 export function TodaySkeleton() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -239,8 +237,6 @@ export function TodaySkeleton() {
       accessibilityLabel={t('common.loading')}
       style={{ gap: space[6] }}
     >
-      {/* Row height: the first section may be a card or a row list, and a
-          row-high block keeps the layout from jumping either way. */}
       <View style={[block, { height: size.row }]} />
       <View style={{ gap: space[3] }}>
         <View

@@ -3451,7 +3451,7 @@
     "offers": {
       "label": "عرض · اتبعت {{date}}",
       "roleIn": "{{role}} في {{project}}",
-      "cta": "شوف العرض",
+      "cta": "عرض التفاصيل",
       "openHint": "بيفتح العرض عشان توافق أو تعتذر",
       "fallbackTitle": "عرض حجز",
       "more_zero": "مفيش عروض تانية",
@@ -3464,7 +3464,7 @@
       "less": "اعرض أقل"
     },
     "upNext": {
-      "title": "اللي جاي",
+      "title": "الخطوات الجاية",
       "shoot": "تصوير {{when}}",
       "shootToday": "تصوير النهارده",
       "shootTomorrow": "تصوير بكرة",
@@ -3474,21 +3474,21 @@
       "invites_few": "{{count}} دعوات للتقديم",
       "invites_many": "{{count}} دعوة للتقديم",
       "invites_other": "{{count}} دعوة للتقديم",
-      "invitesWhere": "في طلباتي · {{projects}}",
-      "invitesHint": "بيفتح دعواتك في طلباتي",
+      "invitesHint": "بيفتح دعواتك",
       "deadline": "دور محفوظ بيقفل {{when}}",
       "deadlineToday": "دور محفوظ بيقفل النهارده",
       "deadlineTomorrow": "دور محفوظ بيقفل بكرة",
       "photos_zero": "مفيش صور ناقصة",
       "photos_one": "ضيف صورة لملفك",
-      "photos_two": "ضيف صورتين لملفك",
+      "photos_two": "أضف صورتين لملفك",
       "photos_few": "ضيف {{count}} صور لملفك",
       "photos_many": "ضيف {{count}} صورة لملفك",
-      "photos_other": "ضيف {{count}} صورة لملفك"
+      "photos_other": "ضيف {{count}} صورة لملفك",
+      "applicationsSubtitle": "تابع طلباتك وعروضك"
     },
     "roles": {
-      "title": "أدوار مناسبة لملفك",
-      "seeAll": "شوف الكل",
+      "title": "أدوار مقترحة",
+      "seeAll": "عرض الكل",
       "seeAllA11y": "شوف كل الأدوار"
     }
   },

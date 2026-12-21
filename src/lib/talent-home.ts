@@ -9,7 +9,7 @@ import { isolate } from './bidi';
 import { bookingDates, bookingFee, bookingPlace, shootSpan } from './booking-facts';
 import { daysBetween, toCalendarDay } from './calendar-days';
 import { formatWeekdayDay, joinList, type DateLang } from './date-format';
-import { hasShootEnded, matchTierOf } from './discover-chips';
+import { hasShootEnded } from './discover-chips';
 import { cityLabel } from './location-labels';
 import { shootWindowDays } from './shoot-window';
 
@@ -26,7 +26,7 @@ import { shootWindowDays } from './shoot-window';
 // =============================================================================
 
 /** Rows under "Roles for you". The Roles tab has the rest. */
-export const HOME_ROLE_SUGGESTIONS = 3;
+export const HOME_ROLE_SUGGESTIONS = 4;
 /** One feed page is enough to fill the suggestions after filtering. */
 export const HOME_ROLE_FETCH_LIMIT = 10;
 /**
@@ -190,7 +190,7 @@ function shootRow(shoot: HubNextShoot, lang: DateLang, t: TFunction, now: Date):
   };
 }
 
-/** "2 invitations to apply" / "In Apps · Ramadan series, Music video". */
+/** "2 invitations to apply" / "Ramadan series, Music video". */
 function invitationsRow(
   invitations: readonly HubInvitation[],
   count: number,
@@ -201,7 +201,7 @@ function invitationsRow(
   return {
     kind: 'invitations',
     title: t('home.upNext.invites', { count }),
-    subtitle: t('home.upNext.invitesWhere', { projects: joinList(projects, lang) }),
+    subtitle: joinList(projects, lang),
   };
 }
 
@@ -292,32 +292,6 @@ export function homeRoleSuggestions(
         !hasShootEnded(role.project.shootEnd),
     )
     .slice(0, max);
-}
-
-export interface RoleRow {
-  readonly roleId: string;
-  /** "Mother · Ramadan series" */
-  readonly title: string;
-  /** "Strong match · Cairo"; no match words below the Good tier. */
-  readonly subtitle: string;
-}
-
-export function roleRows(
-  roles: readonly DiscoverRoleView[],
-  lang: DateLang,
-  t: TFunction,
-): RoleRow[] {
-  return roles.map((role) => {
-    const tier = matchTierOf(role.matchPct);
-    const match =
-      tier === 'STRONG' ? t('search.match.strong') : tier === 'GOOD' ? t('search.match.good') : null;
-    const city = role.project.city?.trim();
-    return {
-      roleId: role.id,
-      title: dotted([isolate(role.title), isolate(role.project.title)]),
-      subtitle: dotted([match, city ? cityLabel(city, lang) : null]),
-    };
-  });
 }
 
 // ---------------------------------------------------------------------------

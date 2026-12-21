@@ -1,13 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { RefreshControl, ScrollView } from 'react-native';
 
-import { Button, NotificationBell, Stack, Text } from '@/src/design/components';
+import { Button, NotificationBell, ScreenHeader, ScreenShell, Stack, Text } from '@/src/design/components';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { ApiError } from '@/src/lib/api';
@@ -24,7 +23,6 @@ import {
   HOME_ROLE_FETCH_LIMIT,
   homeRoleSuggestions,
   offerCard,
-  roleRows,
   todayLayout,
   upNextRows,
   type UpNextRow,
@@ -51,19 +49,18 @@ import type { TalentPrompt } from '@/src/shared/enums';
 import { markProfileMissing, useSession } from '@/src/store/session';
 
 // =============================================================================
-// Today: the talent's landing screen (simplification step 5, mockup
-// "TalentToday").
+// Today: the talent's landing screen.
 // -----------------------------------------------------------------------------
-// One ordered list under the large title, in the order of what needs the
-// talent first:
-//   1. the offer waiting longest for an answer: a card with the amber
+// The tab root's header (large title, the round bell trailing), then one
+// ordered list, in the order of what needs the talent first:
+//   1. the offer waiting longest for an answer: a card with the gold
 //      "View offer" button (the screen's one primary action),
-//   2. "Up next": next shoot, invitations to apply (open Apps on its
-//      Invitations segment), the saved role closing soonest, the profile
-//      nudge; rows with nothing to say are left out, an empty card is not
-//      drawn,
+//   2. "Up next": next shoot, invitations to apply (the Invitations
+//      screen), the saved role closing soonest, the profile nudge, then
+//      My applications; rows with nothing to say are left out,
 //   3. one-time profile questions (round 4 set 3), answered in place,
-//   4. "Roles for you" with "See all" (the Roles tab).
+//   4. "Roles for you": four role tiles in two columns, "See all" (the
+//      Roles tab).
 // The ordering and wording live in src/lib/talent-home.ts (tested).
 //
 // `GET /talents/me/hub` answers the shoot, the deadline and the invitations;
@@ -86,12 +83,6 @@ type Load =
       offersFailed: boolean;
       rolesFailed: boolean;
     };
-
-/** Today's invitations row opens My applications on its Invitations segment. */
-const APPS_INVITATIONS = {
-  pathname: '/my-applications',
-  params: { segment: 'invitations' },
-} as const;
 
 function HubScreen() {
   const { t, i18n } = useTranslation();
@@ -206,7 +197,7 @@ function HubScreen() {
           openBooking(row.bookingId);
           return;
         case 'invitations':
-          router.navigate(APPS_INVITATIONS);
+          router.push('/invitations' as never);
           return;
         case 'deadline':
           openRole(row.roleId);
@@ -238,7 +229,6 @@ function HubScreen() {
         : [],
     [hub, profile, lang, t],
   );
-  const roleList = useMemo(() => roleRows(roles, lang, t), [roles, lang, t]);
   const promptCount = profile ? promptsToShow(profile, resolvedPrompts).length : 0;
   const layout =
     load.status === 'ready'
@@ -251,7 +241,7 @@ function HubScreen() {
           {
             offers: offers.length,
             upNext: upNext.length,
-            roles: roleList.length,
+            roles: roles.length,
             prompts: promptCount,
           },
         )
@@ -265,8 +255,7 @@ function HubScreen() {
   const retryInline = () => void fetchHub();
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+    <ScreenShell underTabBar>
         <ScrollView
           scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
           contentContainerStyle={{
@@ -283,14 +272,7 @@ function HubScreen() {
             />
           }
         >
-          {/* Tab root: large title with the bell trailing on the same row.
-              The bell lives on Today only. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-            <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
-              {t('home.title')}
-            </Text>
-            <NotificationBell />
-          </View>
+          <ScreenHeader title={t('home.title')} actions={<NotificationBell />} />
 
           {load.status === 'loading' ? (
             <TodaySkeleton />
@@ -312,7 +294,11 @@ function HubScreen() {
                   onRetry={retryInline}
                 />
               ) : (
-                <UpNextCard rows={upNext} onPress={openUpNext} />
+                <UpNextCard
+                  rows={upNext}
+                  onPress={openUpNext}
+                  onOpenApplications={() => router.push('/my-applications' as never)}
+                />
               )}
 
               {profile ? (
@@ -331,7 +317,7 @@ function HubScreen() {
                 />
               ) : null}
 
-              <RolesForYou roles={roleList} onOpen={openRole} onSeeAll={openRolesTab} />
+              <RolesForYou roles={roles} lang={lang} onOpen={openRole} onSeeAll={openRolesTab} />
 
               {/* Nothing needs the talent: say so once, quietly, with the one
                   place to go next. Never while a read failed: then retry. */}
@@ -341,15 +327,12 @@ function HubScreen() {
                   <Text align="center" variant="callout" tone="secondary">
                     {t('home.allClear')}
                   </Text>
-                  <Pressable
+                  <Button
+                    label={t('home.allClearCta')}
+                    variant="ghost"
+                    size="md"
                     onPress={openRolesTab}
-                    accessibilityRole="button"
-                    style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-                  >
-                    <Text variant="label" tone="accent">
-                      {t('home.allClearCta')}
-                    </Text>
-                  </Pressable>
+                  />
                 </Stack>
               ) : layout.footer === 'retry' ? (
                 <RetryLine message={t('home.partialError')} onRetry={retryInline} />
@@ -357,8 +340,7 @@ function HubScreen() {
             </>
           )}
         </ScrollView>
-      </SafeAreaView>
-    </View>
+    </ScreenShell>
   );
 }
 

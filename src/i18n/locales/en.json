@@ -3266,13 +3266,13 @@
       "shootTomorrow": "Shoot tomorrow",
       "invites_one": "{{count}} invitation to apply",
       "invites_other": "{{count}} invitations to apply",
-      "invitesWhere": "In Apps · {{projects}}",
-      "invitesHint": "Opens your invitations in Apps",
+      "invitesHint": "Opens your invitations",
       "deadline": "Saved role closes {{when}}",
       "deadlineToday": "Saved role closes today",
       "deadlineTomorrow": "Saved role closes tomorrow",
       "photos_one": "Add {{count}} photo to your profile",
-      "photos_other": "Add {{count}} photos to your profile"
+      "photos_other": "Add {{count}} photos to your profile",
+      "applicationsSubtitle": "Track your applications and offers"
     },
     "roles": {
       "title": "Roles for you",
