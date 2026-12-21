@@ -7,8 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
   type ConfirmSheetAction,
+  HeaderTextButton,
   ListGroup,
-  NativeHeader,
+  RoundButton,
+  Section,
   Segment,
   Stack,
   Text,
@@ -26,7 +28,7 @@ import {
   shortlistApplication,
 } from '@/src/lib/application-client';
 import { isApplicationClosedError } from '@/src/lib/application-error-codes';
-import { canCompare, isRejectable, serializeCompareIds } from '@/src/lib/applicant-compare';
+import { canCompare, COMPARE_MIN, isRejectable, serializeCompareIds } from '@/src/lib/applicant-compare';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import {
   applicantRoleHint,
@@ -65,12 +67,13 @@ import {
   type SwipeAction,
 } from '@/src/lib/project-board';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
-import { hasProjectSettings } from '@/src/lib/project-lifecycle';
+import { hasProjectSettings, isArchivedDraft } from '@/src/lib/project-lifecycle';
 import { isMinorApplicant } from '@/src/lib/role-fit';
+import { safeBack } from '@/src/lib/safe-back';
 import { skillMatchTags } from '@/src/lib/skill-match';
 import { bookingDates } from '@/src/screens/booking/booking-facts';
-import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { formatProjectWhen } from '@/src/screens/projects/format-date';
+import { ProjectPage } from '@/src/screens/projects/ProjectPage';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import { formatSentDay, formatShootDay } from '@/src/screens/projects/sent-day';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
@@ -78,27 +81,33 @@ import type { BookingView } from '@/src/shared/dto/booking';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
 import { ApplicationStatuses, BookingStatuses, ProjectStatuses } from '@/src/shared/enums';
 
-import { metaLine, PersonRow, RoleTitle, SelectToolbar, type RowStatus } from './BoardRows';
+import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
 
 // =============================================================================
 // Project board (simplification step 4, design canvas "ProjectBoard").
 // -----------------------------------------------------------------------------
-// The project page of a live or closed project: its applicants, one role at a
-// time. Back says "Projects"; the bar's "…" holds sort, Select, the Not this
-// time folder, and the project's own screens and actions (dates, deadline and
-// address; client links; project details; Project settings, which holds
-// editing, finishing and archiving).
+// The project page of a live or closed project, and an archived draft's
+// applicants (opened from its details): its applicants, one role at a time
+// (UI/UX step 4b layout). The header is drawn in the page: the round
+// Back, the role title as a menu to switch role (or all roles), and a round
+// "…" holding sort, Select, the cancelled and declined offers, and the
+// project's own screens and actions (dates, deadline and address; client
+// links; project details; Project settings, which holds editing, finishing
+// and archiving).
 //
-// Content: the role title as a pull-down to switch role (or all roles), the
-// facts line "Project · dates · place", then one segmented control:
+// Content: the facts line "Project · dates · place", then one segmented
+// control, scrolling sideways when the five do not fit:
 //
-//   New N · Shortlist N · Offers N · Booked N        (src/lib/project-board.ts)
+//   New N · Shortlist N · Offers N · Booked N · Not this time N
+//                                                  (src/lib/project-board.ts)
 //
 // New and Shortlist list applications (to_review / shortlist folders, the
 // people with an offer out left out of Shortlist); Offers and Booked list the
 // project's bookings for the role (ISSUED; ACCEPTED and COMPLETED). Booked is
 // the one place a project's bookings appear: it replaces the old Bookings
-// tab, one project at a time. A hint line under each list says what to do.
+// tab, one project at a time. Not this time (REJECTED and WITHDRAWN) is the
+// fifth segment. A hint line under each list says what to do; on the
+// Shortlist, Casting actions compares the people on it.
 //
 // New rows swipe: toward the end edge to shortlist, toward the start for Not
 // this time (asked first: it is final and tells the talent). Both are
@@ -108,8 +117,9 @@ import { metaLine, PersonRow, RoleTitle, SelectToolbar, type RowStatus } from '.
 // Tapping a person opens the applicant (app/applications/[id]); an Offers or
 // Booked row opens the booking, where an offer is cancelled or a shoot marked
 // complete. "…" also lists the project's cancelled and declined bookings,
-// read-only. Select mode (from "…"): Compare and bulk Not this time, as on
-// the old applicants screen this board folds in.
+// read-only. Select mode (from "…", or Compare on a Shortlist longer than
+// Compare takes): Compare and bulk Not this time, as on the old applicants
+// screen this board folds in. Its title and Done take the header's place.
 //
 // The bookings are read a bounded number of pages per folder: when a read
 // stops short, its segment shows no number and its list says it is capped.
@@ -140,6 +150,8 @@ const BOOKINGS_CAP = BOOKINGS_PAGE_SIZE * BOOKINGS_MAX_PAGES;
 /** Scroll clearance for the Select-mode toolbar (48 action + 2×8 + hairline). */
 const TOOLBAR_CLEARANCE = 72;
 const MORE_ICON_SIZE = 22;
+/** The board's segments: the four stages, then Not this time. */
+type BoardTab = BoardSegment | typeof NOT_THIS_TIME_VIEW;
 
 const SEGMENT_LABEL_KEYS: Record<BoardSegment, string> = {
   new: 'projects.board.segments.new',
@@ -151,7 +163,6 @@ const SEGMENT_LABEL_KEYS: Record<BoardSegment, string> = {
 export function ProjectBoard({ initialProject }: { initialProject: ProjectView }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
@@ -622,25 +633,15 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         onPress: () => setSort(sort === 'TRUST' ? 'NEWEST' : 'TRUST'),
       });
     }
-    // The two folders off the segments: Not this time, and the cancelled and
-    // declined bookings. From either, the way back is New.
-    if (view === NOT_THIS_TIME_VIEW || view === CLOSED_OFFERS_VIEW) {
+    // The one folder off the segments: the cancelled and declined bookings.
+    // From it, the way back is New.
+    if (view === CLOSED_OFFERS_VIEW) {
       actions.push({
         label: t('projects.board.menu.backToNew'),
         variant: 'secondary',
         onPress: () => setView(BoardSegments.New),
       });
-    }
-    if (view !== NOT_THIS_TIME_VIEW) {
-      actions.push({
-        label: funnel
-          ? t('applications.producer.notThisTimeCount', { count: funnel.rejected })
-          : t('applications.folderNo'),
-        variant: 'secondary',
-        onPress: () => setView(NOT_THIS_TIME_VIEW),
-      });
-    }
-    if (view !== CLOSED_OFFERS_VIEW) {
+    } else {
       actions.push({
         label: t('projects.board.menu.closedOffers'),
         variant: 'secondary',
@@ -919,47 +920,94 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       ? t('applications.producer.select.titleCount', { count: selected.length })
       : t('applications.producer.select.titleNone');
 
+  // Casting actions (the Shortlist): Compare takes 2–4 people of one role,
+  // so a longer or mixed list opens Select mode to pick them.
+  const showCastingActions =
+    view === BoardSegments.Shortlist && !selectMode && appItems.length >= COMPARE_MIN;
+  const compareShortlist = () => {
+    if (canCompare(appItems)) {
+      router.push({
+        pathname: '/projects/[id]/compare',
+        params: {
+          id,
+          roleId: appItems[0].roleId,
+          ids: serializeCompareIds(appItems.map((app) => app.id)),
+        },
+      } as never);
+      return;
+    }
+    setSelected([]);
+    setSelectMode(true);
+  };
+
+  const tabs: { value: BoardTab; label: string }[] = [
+    ...BOARD_SEGMENTS.map((segment) => ({
+      value: segment,
+      label:
+        counts[segment] === null
+          ? t(SEGMENT_LABEL_KEYS[segment])
+          : `${t(SEGMENT_LABEL_KEYS[segment])} ${counts[segment]}`,
+    })),
+    {
+      value: NOT_THIS_TIME_VIEW,
+      label: funnel
+        ? t('applications.producer.notThisTimeCount', { count: funnel.rejected })
+        : t('applications.folderNo'),
+    },
+  ];
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader
-        title={selectMode ? selectTitle : ''}
-        rightAction={
-          selectMode
-            ? { label: t('applications.producer.select.done'), onPress: exitSelect, emphasized: true }
-            : undefined
-        }
-        right={
-          selectMode
-            ? undefined
-            : () => (
-                <BarGlyphButton
-                  accessibilityLabel={t('projects.board.moreA11y')}
-                  onPress={openMoreMenu}
-                >
-                  <MoreIcon size={MORE_ICON_SIZE} color={theme.text.primary} />
-                </BarGlyphButton>
-              )
-        }
-      />
+    <ProjectPage
+      // Select mode: its title and Done take the header's place; Back stays.
+      title={selectMode ? selectTitle : roleTitle}
+      onBack={() => safeBack(router, '/(tabs)/projects')}
+      titleMenu={
+        project.roles.length > 1 && !selectMode
+          ? { onPress: openRoleMenu, accessibilityHint: t('applications.producer.switchRoleHint') }
+          : undefined
+      }
+      actions={
+        selectMode ? (
+          <HeaderTextButton label={t('applications.producer.select.done')} onPress={exitSelect} emphasized />
+        ) : (
+          <RoundButton accessibilityLabel={t('projects.board.moreA11y')} onPress={openMoreMenu}>
+            {({ color }) => <MoreIcon size={MORE_ICON_SIZE} color={color} />}
+          </RoundButton>
+        )
+      }
+      bottomBar={
+        selectMode ? (
+          <SelectToolbar
+            bottomInset={insets.bottom}
+            busy={bulkBusy}
+            compareEnabled={compareEnabled}
+            rejectEnabled={rejectableIds.length > 0}
+            onCompare={openCompare}
+            onReject={openBulkReject}
+          />
+        ) : undefined
+      }
+    >
       <ScrollView
         scrollEnabled={!swipeActive}
-        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingTop: space[2],
+          paddingTop: space[1],
           paddingBottom: selectMode ? TOOLBAR_CLEARANCE + insets.bottom : space[16],
           gap: space[4],
         }}
       >
-        <View style={{ gap: space[1] }}>
-          <RoleTitle
-            title={roleTitle}
-            onPress={project.roles.length > 1 && !selectMode ? openRoleMenu : undefined}
-          />
+        <Stack gap={1}>
           <Text variant="subhead" tone="secondary">
             {facts}
           </Text>
-        </View>
+          {/* An archived draft (opened from its details): casting waits. */}
+          {isArchivedDraft(project) ? (
+            <Text variant="subhead" tone="secondary">
+              {t('projects.board.archivedNote')}
+            </Text>
+          ) : null}
+        </Stack>
 
         {/* Only when the deadline sweep closed roles. */}
         <ReopenApplicationsCard
@@ -970,23 +1018,25 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           }}
         />
 
-        {/* One control row: the four stages. Not this time is in "…". */}
-        <Segment<BoardSegment>
-          value={view === NOT_THIS_TIME_VIEW || view === CLOSED_OFFERS_VIEW ? null : view}
-          onChange={setView}
-          widths="content"
-          options={BOARD_SEGMENTS.map((segment) => ({
-            value: segment,
-            label:
-              counts[segment] === null
-                ? t(SEGMENT_LABEL_KEYS[segment])
-                : `${t(SEGMENT_LABEL_KEYS[segment])} ${counts[segment]}`,
-          }))}
-        />
+        {/* One control row: the four stages and Not this time. It scrolls
+            sideways rather than cut a label at large text sizes. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -space[4] }}
+          contentContainerStyle={{ paddingHorizontal: space[4] }}
+        >
+          <Segment<BoardTab>
+            value={view === CLOSED_OFFERS_VIEW ? null : view}
+            onChange={setView}
+            fullWidth={false}
+            options={tabs}
+          />
+        </ScrollView>
 
-        {view === NOT_THIS_TIME_VIEW || view === CLOSED_OFFERS_VIEW ? (
+        {view === CLOSED_OFFERS_VIEW ? (
           <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
-            {view === NOT_THIS_TIME_VIEW ? t('applications.folderNo') : t('projects.board.menu.closedOffers')}
+            {t('projects.board.menu.closedOffers')}
           </Text>
         ) : null}
 
@@ -1003,19 +1053,20 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
             {t(hintKey)}
           </Text>
         ) : null}
-      </ScrollView>
 
-      {selectMode ? (
-        <SelectToolbar
-          bottomInset={insets.bottom}
-          busy={bulkBusy}
-          compareEnabled={compareEnabled}
-          rejectEnabled={rejectableIds.length > 0}
-          onCompare={openCompare}
-          onReject={openBulkReject}
-        />
-      ) : null}
-    </View>
+        {showCastingActions ? (
+          <Section title={t('projects.board.castingActions')}>
+            <Button
+              label={t('projects.board.compareShortlist')}
+              variant="secondary"
+              size="md"
+              fullWidth
+              onPress={compareShortlist}
+            />
+          </Section>
+        ) : null}
+      </ScrollView>
+    </ProjectPage>
   );
 }
 

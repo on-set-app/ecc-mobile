@@ -1539,7 +1539,10 @@
         "closedBody": "Offers the talent declined and bookings that were cancelled show here."
       },
       "bookingsError": "Couldn't load the offers and bookings.",
-      "capped": "Showing the latest {{max}}."
+      "capped": "Showing the latest {{max}}.",
+      "castingActions": "Casting actions",
+      "compareShortlist": "Compare shortlisted talent",
+      "archivedNote": "Archived. Shortlisting and offers wait until it's live again."
     },
     "types": {
       "FILM": "Film",
