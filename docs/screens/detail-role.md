@@ -31,6 +31,6 @@ Layout from the RoleDetail board (UI pass). The navigation bar is hidden; the ed
 ## Actions & navigation out
 - Load: `GET /discover/roles/:id` (`getOpenRole`) on every focus; then the producer's public profile and the talent's own profile (best-effort).
 - Apply: the fit check (gender / age / height / weight) asks first when the role's brief does not match; then the ApplySheet. `intent=apply` (from the project page) starts this once per visit.
-- Submit apply: `POST /roles/:id/applications` (`applyToRole`) → toast → `router.replace('/(tabs)/applications')`. `PRODUCER_BLOCKED` → error toast with a "Blocked accounts" action; `ROLE_NOT_OPEN` closes the sheet and re-reads.
+- Submit apply: `POST /roles/:id/applications` (`applyToRole`) → toast → `router.replace('/my-applications')`. `PRODUCER_BLOCKED` → error toast with a "Blocked accounts" action; `ROLE_NOT_OPEN` closes the sheet and re-reads.
 - Withdraw: confirm sheet → `withdrawApplication` → back to the applications list.
 - Back → `safeBack` to `/(tabs)/explore`.

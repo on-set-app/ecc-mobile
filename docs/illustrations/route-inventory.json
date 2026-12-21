@@ -10,7 +10,7 @@
       "sourceLines": 208
     },
     {
-      "source": "app/(tabs)/applications.tsx",
+      "source": "app/my-applications/index.tsx",
       "asset": "next-scene",
       "disposition": "Applied segment empty; invitations and errors remain distinct",
       "sourceLines": 664

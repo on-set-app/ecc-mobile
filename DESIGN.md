@@ -1,89 +1,85 @@
 # Design
 
-> The visual world is ON-SET 2 "Call Sheet". Full tokens, components and rules live in the design system (https://claude.ai/artifact/1maFof3nZZVrwQTAw1SHRK). This file is the short, binding version every screen is checked against. Mode for all app screens: **Operate** (the user completes a task; precision and restraint over expression).
+> The glass phase (2026-12). Warm paper and ink, one gold accent, frosted glass on the surfaces people touch, and motion that can always be turned off. This file is the short, binding version every screen is checked against; the tokens are `src/design/tokens.ts` and the shared parts are `src/design/components`. Mode for all app screens: **Operate** (the user completes a task; precision and restraint over expression).
 
 ## Foundations, in priority order
 
-1. **The platform owns the structure.** Navigation bar, sheets, alerts, menus, pickers, switches, swipe actions and context menus are the system's own (`expo-router` stack, `@expo/ui`). They are configured, never redrawn. The tab bar is the one exception for now: a JS capsule that follows the system's look (see Materials for why it is not `NativeTabs` yet).
-2. **Content leads; chrome is quiet.** Headshots, posters and showreels are the content. Brand shows in tint, type, the slate and copy, never in custom bars.
-3. **Hierarchy comes from the type ramp and grouping, not from boxes or colour.**
+1. **One system.** Every colour, size, radius, shadow and duration comes from the tokens; every glass surface comes from the material component. No screen draws its own glass, gradient or shadow.
+2. **Content leads.** Headshots, posters and showreels are the content. Glass frames them and never hides them.
+3. **Hierarchy comes from the type ramp and grouping, not from colour.**
+4. **Everything has a still, solid version.** Glass has a solid twin and motion has a still state, so the app reads the same with Reduce Transparency, Increase Contrast, Reduce Motion, on Android and on older iPhones.
 
 ## Navigation rules
 
-- Tab roots: large title, bar items trailing (bell, add, edit). No sticky primary button on a tab root; its actions live in the bar or in the content.
-- Every pushed screen has Back on the leading side and keeps the edge swipe. Opened from a notification, Back returns to the tab root.
-- A pushed screen with one committing action (Apply, Accept offer, View offer) shows it in a bottom bar and **hides the tab bar**. Two bars never stack.
-- Stepping through a list from a detail screen (next or previous applicant) uses up and down chevrons in the bar, the Mail idiom, so it never reads as Back.
-- Sheets for focused sub-tasks: grabber, swipe to dismiss, Cancel leading and the verb trailing.
+- **Tab bars.** Talent: Today · Roles · Messages · Profile. Producer: Projects · Talent · Messages · Account. The bar is our own floating glass capsule (`TabBar`) with a **lens**, a warm highlight one tab wide that glides to the selected tab; the selected tab also fills its symbol and takes the lens ink, so selection never rests on colour alone.
+- The talent's applications and invitations are **My applications** (`/my-applications`), one step in from Roles. The old `/(tabs)/applications` route redirects there (keeping `?segment=invitations`), and stored notification routes are folded to it in `src/lib/notice-route.ts`.
+- Every tab route stays registered; a route not in the role's bar is still reachable, so stored routes keep resolving (`/(tabs)/applications`, `/(tabs)/bookings`, `/(tabs)/index` are redirects).
+- **Headers are drawn in the page** (`ScreenHeader`): a tab root has the large title leading and its round glass buttons trailing (bell, saved, filters, settings); a pushed screen has the round Back button leading, then the compact title. Back reads first for screen readers and keeps the edge swipe. Opened from a notification, Back falls back to a sensible parent (`safeBack`).
+- A pushed screen with one committing action (Apply, Accept offer) shows it in the **floating dock** (`FloatingActionBar`) and hides the tab bar. Two bars never stack.
+- Sheets for focused sub-tasks (`SheetPanel`, `FormSheet`): grabber, swipe to dismiss, Cancel leading and the verb trailing.
 
 ## Layout rules
 
-- **Lead with the answer.** A detail screen puts the deciding facts in one line under the title, for example "EGP 4,000 / day · 12–16 Dec · Cairo". Secondary facts follow as an inset grouped list: label leading, value trailing, hairline separators.
-- **No spec-sheet grids** of icon, label and value cells. The one exception is the offer card, which is a ticket.
-- **No card around every section.** Group with the inset list surface; keep cards for things you tap as a whole (a role, a project, a person).
-- **One status per item**, in a fixed spot (trailing on rows, top of the detail). Verification is a check next to the name; match is plain text.
-- **No hero-metric blocks** (big number plus small label). Counts go into a sentence: "4 of 4 checks · 3 of 4 skills · rated 4.8 by 3".
-- **No small label above a heading**. The heading carries itself. Reference numbers are data, set in mono, never in place of a localised word.
-- Spacing: 16 screen margin, 12 inside a section, 24 between groups, 32 between sections. Rows from 48 high.
+- **Lead with the answer.** A detail screen puts the deciding facts in one line under the title. Secondary facts follow as fact rows: label leading, value trailing.
+- **Shared parts:** `Section` (a titled block with an optional trailing text action), `ListGroup` and `ListRow` (rows 63 high, with an optional leading `IconBox`; fact rows 44), `Tile` (a glass card with a photo, for a role or a project), `Hero` (the large photo with its chips, counter, paging and action), `Chip`, `Tag`, `Segment` (segmented tabs with a raised thumb), `SearchField`, `Button`, `RoundButton`.
+- **No spec-sheet grids** of icon, label and value cells. **No hero-metric blocks**; counts go into a sentence. **No small label above a heading.**
+- Spacing: 16 screen margin, 12 inside a section, 24 between groups, 32 between sections.
+- Corners (`radius`): icon box 13, media inside a tile 14, field 16, search 18, tile 20, segmented track 22, card 23, button and hero 25, sheet 30, tab bar 35, pills for chips and tags.
 
-## Noise budget (from the 2026-11-08 HIG audit)
+## Noise budget
 
-- **Say each thing once per screen.** A status, a date or a fee appears on the most specific element only. No countdown chip next to the real date; use relative wording ("Due tomorrow, 6 PM") only inside 48 hours.
-- **Three status tones only:** neutral (Sent, Seen, Not this time, Closed), accent text (Shortlisted, Offer), green (Booked, Verified). No blue, no green fees, no icons inside status tags.
-- **Boxes only when the user can act** or would lose something. Everything else is a footnote under the thing it explains. Each promise ("Free to apply", "Paid directly", "Contact hidden") appears once per flow, at the moment of decision.
-- **Text buttons are never underlined.** Bar actions are plain text or a glyph; the bell appears only on the home tab, with an unread dot.
-- **Modal grammar:** a form sheet has Cancel leading and the verb trailing in the header. Apply, Accept offer and Make an offer keep one big footer button. A read-only sheet has only Done. A multi-step flow has Cancel on step 1 and Back after that, never Back and X together.
-- **Fact rows and skills are text**: label leading, value trailing, no glyphs. Chips only where they are tappable filters or pickers.
-- **Producer lists:** at most two control rows above the first item. Switch the role from the title menu, and put view, sort and select in "…".
+- **Say each thing once per screen.** A status, a date or a fee appears on the most specific element only.
+- **Three status tones:** neutral, gold (`accentText` on `chipAccent`), green (`successInk` on `chipSuccess`). No icons inside status tags.
+- **Text buttons are never underlined.** They are gold ink (`ghost`).
+- **Modal grammar:** a form sheet has Cancel leading and the verb trailing. A read-only sheet has only Done. A multi-step flow has Cancel on step 1 and Back after that.
+- **Producer lists:** at most two control rows above the first item.
 
 ## Copy and consent
 
-- Consent is a sentence under the action ("By continuing you agree to the Terms and Privacy Policy"), not a checkbox gate, unless the law requires an explicit tick.
-- Helper text sits in the field it explains (for example, "We'll email you a 6-digit code" under Email), not in a separate box.
+- Every string is in `en.json` and `ar.json` (Egyptian Arabic, Latin digits). The locale parity test holds both files to the same keys.
+- Consent is a sentence under the action, not a checkbox gate, unless the law requires an explicit tick.
 
-## Colour, type, shape (unchanged, binding)
+## Colour and type
 
-- Paper and ink grounds, one Slate Amber accent for the single primary action, the current step and the Booked moment. Ink does the selecting. Green only for verified and confirmed. Tally red only for recording and unread badges.
-- IBM Plex Sans and Plex Sans Arabic at the iOS text-style sizes; Plex Condensed for one display line per screen; Plex Mono for slate data only.
-- Concentric corners: lists and cards 16, media 12, buttons 14, pills for chips and segments.
-- The talent profile's hero photo is the one larger corner: `radius.hero` (28). Nothing else uses it.
-- Button variants: `primary` (the one amber fill per screen), `secondary`, `tinted`, `ghost`, `destructive`, `success`, and `outline` (surface fill, `border` hairline, ink label) for the action that sits beside the amber primary, such as Preview profile next to Edit profile.
+- **Grounds:** `bg` (warm paper / warm charcoal), `surface`, `chip`. **Ink:** `text.primary` and one muted ink, `text.secondary` (`text.tertiary` is the same value so nothing drops below AA).
+- **Gold:** `accent` is a fill only; gold as text is `accentText` (a deep amber in light, a pale gold in dark). The primary button is the gold gradient (`accentGradient`) with `accentContrast` ink. One primary per screen.
+- **Green** only for verified, live and booked. **Red** (`danger` on `dangerSoft`) only for destructive actions and errors.
+- **Type:** Inter for Latin script and digits, IBM Plex Sans Arabic for Arabic. `Text` sets each run in its own script's face, so a Latin name inside an Arabic line is Inter and an Arabic name inside an English line is Plex Arabic. Arabic always takes the ramp's `arLineHeight` (at least 1.5× the size, the face's own line box) and no letter spacing, so marks are never clipped; `src/design/type-ramp.test.ts` holds that for every style. Digits are always Latin.
+- Text scales with Dynamic Type; only single-line labels inside a fixed control are capped (`compact`).
 
 ## Materials (glass)
 
-Liquid Glass is the navigation layer, never the content (Apple HIG, iOS 26 and 27). iOS 27 lets people slide glass from clear to fully tinted, so no screen may depend on glass for its look.
+Glass is drawn on the surfaces people touch: cards, tiles, chips, segments, the search field, sheets, buttons, round buttons, the tab bar and the floating dock. The primary button is the gold gradient, not glass.
 
-- **Glass stays on floating chrome only:** controls that float over content. That is the tab bar capsule; the round buttons at the top of a screen (back, settings, more, share); the floating action bar (Save, Share, Invite to project, Apply); the controls laid over photos (arrows, shot label, counter, Edit photos); and the nav-bar items, sheets and menus where iOS draws glass by itself (no code of ours).
-- **Never on content:** cards, rows, the offer card, status tags, buttons inside the page (Edit profile, Preview profile, View offer), chips, segmented controls inside content, text fields, sheet content and long text (Arabic above all). These are solid design-system surfaces: `surface` / `bg` tokens, `border` hairline, the radius tokens.
-- **Never glass on glass**, such as a glass button inside a sheet. Inside the floating action bar the round secondaries are a solid `chip` fill; only the amber primary is tinted glass (glassProminent-style), drawn in one `GlassContainer` with the bar's glass so the two compose as the system's own glass groups do. Kit components never render each other (the guard allows type imports between them only).
-- **Every glass surface has a solid twin.** One rule decides it for all floating chrome (`floatingChromeKind` in `src/lib/floating-chrome.ts`, tested): Liquid Glass (`expo-glass-effect`) on iOS 26+ when transparency is allowed; otherwise the same shape solid, `surface` with a `borderControl` outline (a hairline; a full point, `size.outlineStrong`, under Increase Contrast) and the `shadowFloat` lift (solid `accent` for the primary). It is solid on Android, web, older iOS, and iOS with Reduce Transparency or **Increase Contrast** (`isDarkerSystemColorsEnabled`, `hooks/use-increase-contrast.ts`). The tab bar follows the same rule with one more step: older iOS keeps the system chrome blur (`expo-blur`) behind the capsule (`tabBarBackgroundKind`). Layout, colour and type are identical on iOS and Android; only this material differs.
-- **Readable with glass clear, tinted or off (iOS 27).** Labels on glass use the text tokens (ink, `accentContrast` on the amber tint) over a translucent veil of the solid twin (`chromeVeil`, `chromeVeilAccent`) laid between glass and label. `scripts/check-contrast.ts` checks the veil alone over pure black and pure white photos, so no contrast depends on the glass.
-- **Pressed without motion.** Pressed chrome swaps its fill (`pressedFill`, `accentPressed`; on glass the veil turns into that fill), so there is feedback with Reduce Motion on; the press scale is extra.
-- **The chrome kit** (`src/design/components`), drawn on `components/ui/chrome-material.tsx`, the one place the app draws Liquid Glass:
-  - `RoundButton`: a 48 circle with an icon and a required `accessibilityLabel`; `size="compact"` is the 44 photo arrow in a 48 hit box; `mirrored` flips directional chevrons in RTL.
-  - `FloatingActionBar`: a 76 capsule above the home indicator (or above the tab bar on a tab screen) with up to two round secondaries (`selected` for a toggle such as Save) and one primary (`loading`, `disabled`, and `done` for an inert neutral "Applied"). The primary's label wraps to two lines before it shrinks, and its trailing glyph drops on narrow screens. The bar steps aside while the keyboard is up. Screens pad their scroll content with `useFloatingActionBarInset()`. On a tab screen it sits above the tab bar; a pushed screen with a committing action still hides the tab bar (Navigation rules).
-  - `OverlayChip` (shot label, "1/4" counter) and `OverlayPill` ("Edit photos") over photos.
-  - With no `primary`, `FloatingActionBar` is a compact capsule of its secondaries only, against the trailing edge; pass `useFloatingActionBarInset({ shown })` whether the screen draws a bar at all.
-  - `StatusBarBackdrop`: a solid `bg` strip behind the status bar (not glass) for screens that hide the navigation bar and float round buttons over their content. Render the backdrop and then the floating top row as the **first children of the screen root**, so screen readers reach Back first, and lift both with `FLOATING_CHROME_LAYER` (`zIndex` and `elevation`; Android orders siblings by elevation first).
-- **Guard:** `src/design/glass-usage.test.ts` fails when a glass or blur view is imported outside the chrome material files, or when those files are imported by anything but the tab bar and the chrome kit. Adding a file to either list is a design decision and needs the solid fallback above.
+- **One component.** Every glass surface is a `MaterialSurface` (`components/ui/chrome-material.tsx`) with a **tone** from `color.glass`: `card`, `control`, `chip`, `chipAccent`, `chipSuccess`, `button`, `bar`, `sheet`. The gold primary is an `AccentSurface`. Screens use the shared parts, never the material directly.
+- **The decision** (`materialKind` in `src/lib/material.ts`, tested): **Glass** (Liquid Glass via `expo-glass-effect` under the tone's veil) on iOS 26+ with transparency allowed; **Veil** (the veil alone) for a surface inside another glass surface, because glass never sits on glass; **Solid** everywhere else.
+- **Every glass surface has a solid twin:** the tone's opaque `solid` fill, its rim and its shadow (`shadows`). It is used under **Reduce Transparency**, under **Increase Contrast** (every rim becomes the full-point `borderControl` outline and the gold gradient goes flat), on **iOS before 26** and on **Android** and web. Layout, colour and type are the same in both materials.
+- **Readable with glass clear, tinted or off (iOS 27).** Text never leans on the glass: each tone's veil is opaque enough that its inks keep AA over a pure black and a pure white backdrop with the glass fully clear. `scripts/check-contrast.ts` checks every stop of every veil that way, the solid twins, the lens ink and the gold gradient.
+- **Pressed without motion.** A pressed surface swaps to `pressedFill` (`accentPressed` for the primary). The ripple and the press scale are extra.
+- **Guard:** `src/design/glass-usage.test.ts` fails when a glass or blur view is used outside the material file, when anything but the shared design components imports the material, when the material stops reading the live settings or drawing its solid twin and veil, or when another file names the Glass kind.
 
-### Why the tab bar is not `NativeTabs` yet (re-checked 2026-12, expo-router 58.0.29)
+### Why the tab bar is not `NativeTabs`
 
-The system tab bar would bring glass and shrink-on-scroll for free, but today it would break routes and the two-platform rule:
+The system tab bar has no lens, makes hidden tabs unreachable (`NativeTabs.Trigger hidden` drops the route, which would break the stored routes above and the role-dependent bars), gives Android the docked Material bar instead of the capsule, and takes no label line height (Arabic marks). The JS bar keeps every route registered and draws the same capsule on both platforms.
 
-1. **Hidden tabs are unreachable.** `NativeTabs.Trigger hidden` drops the route from the navigator ("cannot be navigated to in any way"). Stored notification routes and back fallbacks name `/(tabs)/bookings` (the retired-Bookings redirect) and `/(tabs)` (the Me alias), so they would land on not-found.
-2. **Role-dependent bars.** Talent and producer bars differ. With the JS bar every route stays registered and a cross-role link is redirected by its screen; with `NativeTabs` the other role's tabs must be `hidden`, which makes them unreachable (1), and changing the set remounts the navigator and resets its state.
-3. **Labels and icons.** Native labels take font family, size and weight but no line height; our own label element exists because the navigator's box clipped Plex Arabic marks. Icons become SF Symbol / drawable names, so the shared select effect (`TabBarIcon`, motion guideline) goes. Neither can be checked without a device.
-4. **Android diverges.** `NativeTabs` on Android is the docked Material bottom navigation, not the floating capsule, and its height differs per platform and iOS version, so `useTabBarInset` and the toast clearance would need re-measuring on devices.
+## Motion
 
-The tab bar has no badges today (the unread dot is on the home bell), so badges do not block it.
+Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
 
-**What would unblock it:** fold `/(tabs)/bookings` and `/(tabs)` into existing screens in `src/lib/notice-route.ts` (like the retired Calendar and Tapes routes) and point the profile editors' back fallback at `ACCOUNT_TAB_HREF`, then delete both redirect files; give each role its own tab layout, or accept a remount at sign-in, with cross-role links redirected outside the navigator; native label line height (or a device check that Plex Arabic is not clipped); and either accepting the docked Material bar on Android or keeping the JS capsule there. Then switch on an iPhone (iOS 18 and 26+) and an Android phone, with the old bar kept behind one constant.
+- It runs only when the system **Reduce Motion** setting is off **and** the in-app **Motion effects** switch (Settings) is on (`motionAllowed`, `src/lib/motion.ts`; the switch is `src/store/motion-effects.ts`, persisted, on by default). Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
+- The Settings subtitle says which applies: on, reduced by the switch, or reduced by the device.
+- Feedback that does not move (the pressed fill, haptics) stays either way.
 
-## Banned (from Impeccable's quality floor and Expo's native-slop list)
+## House rules
 
-Hand-drawn navigation bars, custom back gestures, web-style centered modals for picking, emoji icons, decorative gradients other than the media scrim, shadows on content in light mode, 1px borders around every container, `TouchableOpacity`, grand entrance animations on routine screens, small labels above headings.
+- Logical sides only: `start` / `end`, never `left` / `right` in layout (a touch point measured from the left edge is the one physical value). No `I18nManager`; the layout direction comes from `LayoutDirectionProvider`.
+- Touch targets at least 44 pt (the shared parts use 48 boxes). Every control has a role, a label and its state.
+- Pure logic lives in `src/lib`, `src/store`, `src/i18n`, `src/shared` or `src/design` with a Jest test.
+
+## Banned
+
+Hand-drawn glass outside the material component, glass on glass, decorative gradients other than the gold primary, the lens and the media scrim, motion that ignores Reduce Motion or the Motion effects switch, `TouchableOpacity`, emoji icons, small labels above headings, web-style centred modals for picking.
 
 ## Verification
 
-Screens are judged on a 393×852 frame in both languages and both themes, then on a simulator (`xcrun simctl io booted screenshot`) with Dark Mode and a large Dynamic Type size before any release.
+Screens are judged on a 393×852 frame in both languages and both themes, then on devices with Dark Mode, a large Dynamic Type size, Reduce Transparency, Increase Contrast and Reduce Motion before any release: an iPhone on iOS 26+, an iPhone on an older iOS, and an Android phone.
