@@ -44,6 +44,12 @@ export const LEGACY_AUTH_ROUTES = {
   Verify: '/auth/verify',
   AccountType: '/auth/account-type',
   Login: '/auth/login',
+  /** The photo slides before B1, now Welcome. */
+  Intro: '/intro',
+  /** Join as talent / producer (2026-12-17 to B1), now Create account. */
+  Join: '/auth/join',
+  /** Sign up with email (2026-12-17 to B1), now Create account. */
+  EmailSignup: '/auth/email-signup',
 } as const;
 
 /** The `intent` param value the old email and code screens carried for Sign in. */

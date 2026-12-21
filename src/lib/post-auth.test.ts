@@ -244,7 +244,13 @@ describe('retired routes', () => {
     });
   });
 
+  it('sends the retired join and email sign-up screens to Create account', () => {
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Join })).toEqual({ pathname: AUTH_ROUTES.SignUp });
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.EmailSignup })).toEqual({ pathname: AUTH_ROUTES.SignUp });
+  });
+
   it('sends everything else to Welcome', () => {
+    expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Intro })).toEqual({ pathname: SIGNED_OUT_ENTRY_ROUTE });
     expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Email })).toEqual({ pathname: SIGNED_OUT_ENTRY_ROUTE });
     expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.Verify, intent: 'signup' })).toEqual({
       pathname: SIGNED_OUT_ENTRY_ROUTE,

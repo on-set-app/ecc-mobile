@@ -193,7 +193,8 @@ export function nameSaveOutcome(error: unknown): 'continue' | 'invalid' | 'retry
 
 /**
  * Where a retired route sends an old link or a flow left half-way in the
- * previous build: a sign-in to Sign in, everything else to Welcome. An address an old link
+ * previous build: a sign-in to Sign in, the retired join and email sign-up
+ * screens to Create account, everything else to Welcome. An address an old link
  * carried is kept for the Sign in email field.
  */
 export function legacyAuthRedirect(input: {
@@ -205,6 +206,9 @@ export function legacyAuthRedirect(input: {
     input.route === LEGACY_AUTH_ROUTES.Login ||
     ((input.route === LEGACY_AUTH_ROUTES.Email || input.route === LEGACY_AUTH_ROUTES.Verify) &&
       input.intent === LEGACY_SIGN_IN_INTENT);
+  if (input.route === LEGACY_AUTH_ROUTES.Join || input.route === LEGACY_AUTH_ROUTES.EmailSignup) {
+    return { pathname: AUTH_ROUTES.SignUp };
+  }
   if (!signIn) return { pathname: SIGNED_OUT_ENTRY_ROUTE };
   const email = typeof input.email === 'string' ? input.email.trim() : '';
   return email
