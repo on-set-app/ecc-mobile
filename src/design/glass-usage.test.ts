@@ -36,9 +36,11 @@ const { join, dirname, relative, sep } = require('path');
 //   1. Only the material file imports a glass module or draws a glass view.
 //   2. Only the shared design components import the material file, so a
 //      screen gets glass by using Card, Chip, Segment… never by hand.
-//   3. The material file reads the live settings, decides through
-//      materialKind, and draws the solid twin and the veil from the tokens.
+//   3. The material file reads the live settings (once, at the root, through
+//      the accessibility settings provider), decides through materialKind,
+//      and draws the solid twin and the veil from the tokens in ONE tree.
 //   4. Only the decision and the material name the Glass kind.
+//   5. Parts repeated per row never mount their own glass view.
 // =============================================================================
 
 const ROOT = join(__dirname, '..', '..');
@@ -60,6 +62,15 @@ const GLASS_COMPONENT =
 
 const MATERIAL = 'components/ui/chrome-material.tsx';
 const MATERIAL_DECISION = 'src/lib/material.ts';
+const SETTINGS_PROVIDER = 'hooks/use-accessibility-settings.tsx';
+/** Parts repeated per row: they must not own glass (or only on request). */
+const PER_ROW_PARTS = [
+  'src/design/components/Chip.tsx',
+  'src/design/components/ListGroup.tsx',
+  'src/design/components/Surface.tsx',
+  'src/design/components/Tag.tsx',
+  'src/design/components/Tile.tsx',
+];
 /** Where the shared parts live: the only importers of the material. */
 const DESIGN_COMPONENTS = 'src/design/components/';
 
@@ -160,9 +171,11 @@ describe('glass goes through the material component', () => {
   // Contrast, on older iOS and on Android; the material reads those live and
   // decides through the tested function.
   test('the material reads the live settings and decides through materialKind', () => {
+    const provider = codeOf(SETTINGS_PROVIDER);
+    expect(provider).toMatch(/\buseReduceTransparency\(\)/);
+    expect(provider).toMatch(/\buseIncreaseContrast\(\)/);
     const code = codeOf(MATERIAL);
-    expect(code).toMatch(/\buseReduceTransparency\(\)/);
-    expect(code).toMatch(/\buseIncreaseContrast\(\)/);
+    expect(code).toMatch(/\buseAccessibilitySettings\(\)/);
     expect(code).toMatch(/\bplatform: Platform\.OS/);
     expect(code).toMatch(/\bisLiquidGlassAvailable\(\)/);
     expect(code).toMatch(/\bmaterialKind\(/);
@@ -176,6 +189,24 @@ describe('glass goes through the material component', () => {
     expect(code).toMatch(/colors=\{spec\.veil\}/);
     // Glass on glass is never drawn: children learn they sit on glass.
     expect(code).toMatch(/<InsideGlassContext value=\{putsChildrenOnGlass\(kind\)\}>/);
+  });
+
+  // Changing material (Reduce Transparency on, a sheet open) must not
+  // remount what the surface holds: one return, layers swapped for nulls.
+  test('the material surface keeps one tree in every material', () => {
+    const code = codeOf(MATERIAL);
+    const start = code.indexOf('export function MaterialSurface(');
+    const end = code.indexOf('export interface AccentSurfaceProps');
+    expect(start).toBeGreaterThan(-1);
+    const body = code.slice(start, end);
+    expect(body.match(/\breturn\b/g)).toHaveLength(1);
+  });
+
+  test.each(PER_ROW_PARTS)('%s never owns glass unless asked', (path) => {
+    const code = codeOf(path);
+    const surfaces = code.match(/<MaterialSurface\b[^>]*>/g) ?? [];
+    expect(surfaces.length).toBeGreaterThan(0);
+    for (const surface of surfaces) expect(surface).toMatch(/\bownGlass=\{(false|glass)\}/);
   });
 
   test('only the decision and the material name the Glass kind', () => {

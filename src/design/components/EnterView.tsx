@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { Easing, withTiming } from 'react-native-reanimated';
 
 import { useMotionAllowed } from '@/hooks/use-motion-effects';
@@ -33,9 +33,9 @@ function screenEnter() {
 
 export function EnterView({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const allowed = useMotionAllowed();
-  if (!allowed) return <View style={style}>{children}</View>;
+  // Always the same view, so turning motion off never remounts the screen.
   return (
-    <Animated.View entering={screenEnter} style={style}>
+    <Animated.View entering={allowed ? screenEnter : undefined} style={style}>
       {children}
     </Animated.View>
   );

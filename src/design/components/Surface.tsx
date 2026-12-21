@@ -12,6 +12,9 @@ import { useTheme } from '../theme';
 //
 //   bordered — a transparent, hairline-outlined slot (an empty slot, a
 //              placeholder). Not glass.
+//   glass    — let this card mount its own glass view. Only for a card that
+//              stands alone on a screen; cards in a list never own glass
+//              (they draw the veil; src/lib/material.ts).
 // =============================================================================
 
 interface Props extends ViewProps {
@@ -20,9 +23,19 @@ interface Props extends ViewProps {
   radiusKey?: keyof typeof radius;
   /** Transparent fill with a hairline outline instead of the card. */
   bordered?: boolean;
+  /** A single card standing alone on a screen may own glass. Never in a list. */
+  glass?: boolean;
 }
 
-export function Surface({ padding = 4, radiusKey, bordered = false, style, children, ...rest }: Props) {
+export function Surface({
+  padding = 4,
+  radiusKey,
+  bordered = false,
+  glass = false,
+  style,
+  children,
+  ...rest
+}: Props) {
   const theme = useTheme();
   const corner = radius[radiusKey ?? 'lg'];
   if (bordered) {
@@ -44,7 +57,14 @@ export function Surface({ padding = 4, radiusKey, bordered = false, style, child
     );
   }
   return (
-    <MaterialSurface {...rest} tone="card" shadow="card" cornerRadius={corner} style={[{ padding: space[padding] }, style]}>
+    <MaterialSurface
+      {...rest}
+      tone="card"
+      shadow="card"
+      ownGlass={glass}
+      cornerRadius={corner}
+      style={[{ padding: space[padding] }, style]}
+    >
       {children}
     </MaterialSurface>
   );

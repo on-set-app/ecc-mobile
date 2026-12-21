@@ -19,11 +19,13 @@ import { useTheme } from '../theme';
 // runs only when motion is allowed (system Reduce Motion off, Motion effects
 // on). The pressed fill is the feedback that never moves.
 //
-//   const ripple = useRipple(radius.button);
-//   <Pressable onPressIn={(e) => { ripple.start(e); … }}>
-//     …label…
-//     {ripple.layer}
-//   </Pressable>
+//   const press = usePressFeedback(radius.button);
+//   <Animated.View style={press.style}>
+//     <Pressable onPressIn={press.onPressIn} onPressOut={press.onPressOut}>
+//       …label…
+//       {press.layer}
+//     </Pressable>
+//   </Animated.View>
 // =============================================================================
 
 /** Starting diameter of a ripple; it grows to this × RIPPLE_GROWTH. */
@@ -69,16 +71,16 @@ function RippleDrop({ drop, colour, onDone }: { drop: Drop; colour: string; onDo
   );
 }
 
-export interface RippleHandle {
+interface RippleHandle {
   /** Call from onPressIn with the press event. */
   readonly start: (event: GestureResponderEvent) => void;
   /** Render as the last child of the pressed surface (it fills and clips to it). */
   readonly layer: ReactNode;
 }
 
-export function useRipple(cornerRadius: number): RippleHandle {
+/** The ripple; `allowed` is whether motion runs (read once by the caller). */
+function useRipple(cornerRadius: number, allowed: boolean): RippleHandle {
   const theme = useTheme();
-  const allowed = useMotionAllowed();
   const [drops, setDrops] = useState<Drop[]>([]);
   const nextId = useRef(0);
 
@@ -128,7 +130,7 @@ export interface PressFeedback {
  */
 export function usePressFeedback(cornerRadius: number, pressScale: number = motion.pressScale): PressFeedback {
   const allowed = useMotionAllowed();
-  const ripple = useRipple(cornerRadius);
+  const ripple = useRipple(cornerRadius, allowed);
   const pressed = useSharedValue(0);
   const style = useAnimatedStyle(() => ({
     transform: [{ scale: allowed ? 1 - pressed.value * (1 - pressScale) : 1 }],

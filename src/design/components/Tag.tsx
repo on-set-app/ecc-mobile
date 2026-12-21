@@ -77,7 +77,7 @@ export function Tag({ label, tone = 'neutral', size = 'sm', alignSelf }: TagProp
   );
   if (palette.glass) {
     return (
-      <MaterialSurface tone={palette.glass} cornerRadius={height / 2} style={box}>
+      <MaterialSurface tone={palette.glass} ownGlass={false} cornerRadius={height / 2} style={box}>
         {text}
       </MaterialSurface>
     );

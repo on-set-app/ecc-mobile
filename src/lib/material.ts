@@ -11,6 +11,12 @@
 // Glass never sits on glass. A surface inside another glass surface (a chip
 // on a card, a round button in the dock) draws only its veil on the glass
 // beneath it: `Veil`. Solid stays solid all the way down.
+//
+// Glass views are costly, so only a surface that OWNS glass mounts one: a
+// floating or single part (the tab bar, the dock, round buttons, sheets, a
+// search field, a segmented control, a button). Parts repeated per row —
+// cards, tiles, list groups, chips, tags — never own glass: where glass is
+// allowed they draw the veil alone, over whatever is beneath them.
 // =============================================================================
 
 export const MaterialKinds = {
@@ -49,11 +55,16 @@ export function glassAllowed(input: MaterialSettings): boolean {
 
 /**
  * The material of one surface. `insideGlass`: the surface sits inside
- * another surface that is drawn on glass.
+ * another surface that is drawn on glass. `ownsGlass`: the surface may mount
+ * its own glass view (false for parts repeated per row in a list).
  */
-export function materialKind(input: MaterialSettings, insideGlass = false): MaterialKind {
+export function materialKind(
+  input: MaterialSettings,
+  insideGlass = false,
+  ownsGlass = true,
+): MaterialKind {
   if (!glassAllowed(input)) return MaterialKinds.Solid;
-  return insideGlass ? MaterialKinds.Veil : MaterialKinds.Glass;
+  return insideGlass || !ownsGlass ? MaterialKinds.Veil : MaterialKinds.Glass;
 }
 
 /** Whether a surface of this kind puts its children on glass. */

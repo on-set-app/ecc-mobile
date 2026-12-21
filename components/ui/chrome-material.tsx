@@ -11,12 +11,12 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { useIncreaseContrast } from '@/hooks/use-increase-contrast';
-import { useReduceTransparency } from '@/hooks/use-reduce-transparency';
+import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
 import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import { useTheme, type Theme } from '@/src/design/theme';
 import { shadows, size, type GlassTone, type ShadowName } from '@/src/design/tokens';
 import {
+  glassAllowed,
   materialKind,
   MaterialKinds,
   putsChildrenOnGlass,
@@ -34,7 +34,9 @@ import {
 // The decision is src/lib/material.ts (tested); this reads the live settings
 // and draws it. Every glass surface in the app is a MaterialSurface with a
 // tone from the tokens (`color.glass`); src/design/glass-usage.test.ts holds
-// that rule.
+// that rule. Parts repeated per row pass `ownGlass={false}` and never mount a
+// glass view. The accessibility settings come from the root provider
+// (hooks/use-accessibility-settings.tsx), read once for the whole app.
 //
 // Text never leans on the glass: the veil under it is opaque enough to keep
 // AA over a black or a white backdrop with glass set to clear (iOS 27;
@@ -67,10 +69,13 @@ function canRenderGlass(): boolean {
 /** Whether the surface being drawn sits inside a surface drawn on glass. */
 const InsideGlassContext = createContext(false);
 
-/** The live inputs of every material decision. */
+/**
+ * The live inputs of every material decision. The accessibility settings
+ * come from the root provider (read once for the whole app), not from a
+ * subscription per surface.
+ */
 export function useMaterialSettings(): MaterialSettings {
-  const reduceTransparency = useReduceTransparency();
-  const increaseContrast = useIncreaseContrast();
+  const { reduceTransparency, increaseContrast } = useAccessibilitySettings();
   return {
     platform: Platform.OS,
     glassAvailable: Platform.OS === 'ios' && canRenderGlass(),
@@ -79,9 +84,14 @@ export function useMaterialSettings(): MaterialSettings {
   };
 }
 
+/** Whether glass is drawn at all here and now (a label that names it says so only then). */
+export function useGlassAllowed(): boolean {
+  return glassAllowed(useMaterialSettings());
+}
+
 /** Glass, veil or solid for a surface drawn here, live. */
-export function useMaterialKind(): MaterialKind {
-  return materialKind(useMaterialSettings(), use(InsideGlassContext));
+export function useMaterialKind(ownsGlass = true): MaterialKind {
+  return materialKind(useMaterialSettings(), use(InsideGlassContext), ownsGlass);
 }
 
 /** React Native shadow props for a named shadow, in the theme's colour. */
@@ -129,6 +139,12 @@ export interface MaterialSurfaceProps extends Omit<ViewProps, 'style' | 'childre
   rimless?: boolean;
   /** `top`: round the top corners only (a sheet rising from the bottom edge). */
   corners?: 'all' | 'top';
+  /**
+   * Whether this surface may mount its own glass view. Parts repeated per
+   * row (cards, tiles, list groups, chips, tags) pass false and draw the
+   * veil alone where glass is allowed (src/lib/material.ts).
+   */
+  ownGlass?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }
@@ -145,15 +161,17 @@ export function MaterialSurface({
   shadow,
   rimless = false,
   corners = 'all',
+  ownGlass = true,
   style,
   children,
   ...rest
 }: MaterialSurfaceProps) {
   const theme = useTheme();
-  const kind = useMaterialKind();
-  const increaseContrast = useIncreaseContrast();
+  const kind = useMaterialKind(ownGlass);
+  const { increaseContrast } = useAccessibilitySettings();
   const rtl = useIsRtl();
   const spec = theme.glass[tone];
+  const solid = kind === MaterialKinds.Solid;
   const shape: ViewStyle =
     corners === 'top'
       ? { borderTopStartRadius: cornerRadius, borderTopEndRadius: cornerRadius, borderCurve: 'continuous' }
@@ -164,42 +182,24 @@ export function MaterialSurface({
     : increaseContrast
       ? { borderWidth: size.outlineStrong, borderColor: theme.borderControl }
       : { borderWidth: StyleSheet.hairlineWidth, borderColor: spec.edge };
-
-  if (kind === MaterialKinds.Solid) {
-    return (
-      <View
-        {...rest}
-        style={[
-          shape,
-          rim,
-          { backgroundColor: pressed ? theme.pressedFill : (fill ?? spec.solid) },
-          shadow ? shadowStyle(theme, shadow) : null,
-          style,
-        ]}
-      >
-        <InsideGlassContext value={false}>{children}</InsideGlassContext>
-      </View>
-    );
-  }
-
+  // An opaque fill for the solid twin, a pressed surface or a selected one.
+  const flatFill = pressed ? theme.pressedFill : (fill ?? (solid ? spec.solid : undefined));
   const ends = gradientEnds(rtl);
-  const veil =
-    pressed || fill ? (
-      <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, shape, { backgroundColor: pressed ? theme.pressedFill : fill }]}
-      />
-    ) : (
-      <LinearGradient
-        pointerEvents="none"
-        colors={spec.veil}
-        start={ends.start}
-        end={ends.end}
-        style={[StyleSheet.absoluteFill, shape]}
-      />
-    );
+
+  // ONE tree in every material, with a null where a layer is not drawn: a
+  // settings change (Reduce Transparency on, an open sheet) swaps layers
+  // without remounting the children, so a focused field keeps its text.
   return (
-    <View {...rest} style={[shape, rim, style]}>
+    <View
+      {...rest}
+      style={[
+        shape,
+        rim,
+        solid ? { backgroundColor: flatFill } : null,
+        solid && shadow ? shadowStyle(theme, shadow) : null,
+        style,
+      ]}
+    >
       {kind === MaterialKinds.Glass ? (
         // Glass is never clipped: it draws its edge highlight from its own
         // corner radius. Its scheme follows the app's theme, not only the OS.
@@ -210,7 +210,20 @@ export function MaterialSurface({
           colorScheme={theme.scheme}
         />
       ) : null}
-      {veil}
+      {solid ? null : flatFill ? (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, shape, { backgroundColor: flatFill }]}
+        />
+      ) : (
+        <LinearGradient
+          pointerEvents="none"
+          colors={spec.veil}
+          start={ends.start}
+          end={ends.end}
+          style={[StyleSheet.absoluteFill, shape]}
+        />
+      )}
       <InsideGlassContext value={putsChildrenOnGlass(kind)}>{children}</InsideGlassContext>
     </View>
   );
@@ -238,7 +251,7 @@ export function AccentSurface({
   children,
 }: AccentSurfaceProps) {
   const theme = useTheme();
-  const increaseContrast = useIncreaseContrast();
+  const { increaseContrast } = useAccessibilitySettings();
   const shape: ViewStyle = { borderRadius: cornerRadius, borderCurve: 'continuous' };
   const flat = increaseContrast || pressed || disabled;
   const fill = disabled ? theme.chip : pressed ? theme.accentPressed : theme.accent;

@@ -51,6 +51,9 @@ import { Text } from './Text';
 // dismisses first, then runs its onPress — same contract as Alert.alert.
 // =============================================================================
 
+/** The menu cards clip their rows (pressed fills) to the card's corners. */
+const menuClip = { borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' } as const;
+
 export interface ConfirmSheetAction {
   label: string;
   variant?: 'primary' | 'secondary' | 'destructive';
@@ -239,7 +242,9 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                     ) : null}
                   </Stack>
                 ) : null}
-                <MaterialSurface tone="card" cornerRadius={radius.lg} style={{ overflow: 'hidden' }}>
+                {/* Clipped on an inner view, so the card's shadow is not cut off on iOS. */}
+                <MaterialSurface tone="card" cornerRadius={radius.lg}>
+                  <View style={menuClip}>
                   {(options.actions ?? []).map((action, index) => (
                     <View key={`${index}-${action.label}`}>
                       {index > 0 ? (
@@ -255,10 +260,13 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                       />
                     </View>
                   ))}
+                  </View>
                 </MaterialSurface>
                 {options.cancelLabel ? (
-                  <MaterialSurface tone="card" cornerRadius={radius.lg} style={{ overflow: 'hidden' }}>
-                    <ListRow title={options.cancelLabel} chevron={false} onPress={dismiss} />
+                  <MaterialSurface tone="card" cornerRadius={radius.lg}>
+                    <View style={menuClip}>
+                      <ListRow title={options.cancelLabel} chevron={false} onPress={dismiss} />
+                    </View>
                   </MaterialSurface>
                 ) : null}
               </Stack>

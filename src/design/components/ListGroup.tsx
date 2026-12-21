@@ -47,7 +47,10 @@ export function ListGroup({ header, footer, children, style }: ListGroupProps) {
           {header}
         </Text>
       ) : null}
-      <MaterialSurface tone="card" shadow="card" cornerRadius={radius.lg} style={{ overflow: 'hidden' }}>
+      {/* Repeated per screen and per list: never owns glass. The clip is on
+          an inner view so the solid twin's shadow is not cut off on iOS. */}
+      <MaterialSurface tone="card" shadow="card" ownGlass={false} cornerRadius={radius.lg}>
+        <View style={{ borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' }}>
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>
             {i > 0 ? (
@@ -62,6 +65,7 @@ export function ListGroup({ header, footer, children, style }: ListGroupProps) {
             {row}
           </Fragment>
         ))}
+        </View>
       </MaterialSurface>
       {footer ? (
         <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>

@@ -6,7 +6,7 @@ import {
   subscribeMotionEffects,
 } from '@/src/store/motion-effects';
 
-import { useReduceMotion } from './use-reduce-motion';
+import { useAccessibilitySettings } from './use-accessibility-settings';
 
 /** The in-app Motion effects switch, live. */
 export function useMotionEffectsSwitch(): boolean {
@@ -18,7 +18,7 @@ export function useMotionEffectsSwitch(): boolean {
  * off and the Motion effects switch is on (src/lib/motion.ts).
  */
 export function useMotionAllowed(): boolean {
-  const reduceMotion = useReduceMotion();
+  const { reduceMotion } = useAccessibilitySettings();
   const motionEffects = useMotionEffectsSwitch();
   return motionAllowed({ reduceMotion, motionEffects });
 }

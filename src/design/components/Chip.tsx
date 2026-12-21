@@ -55,6 +55,7 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
         <Animated.View style={press.style}>
           <MaterialSurface
             tone={selected ? 'chipAccent' : 'chip'}
+            ownGlass={false}
             pressed={pressed}
             fill={disabled ? theme.chip : undefined}
             cornerRadius={height / 2}

@@ -29,10 +29,22 @@ export interface TileProps {
   /** Spoken instead of the joined lines. */
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  /** A single tile standing alone may own glass. Never in a grid or list. */
+  glass?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-export function Tile({ title, subtitle, meta, image, onPress, accessibilityLabel, accessibilityHint, style }: TileProps) {
+export function Tile({
+  title,
+  subtitle,
+  meta,
+  image,
+  onPress,
+  accessibilityLabel,
+  accessibilityHint,
+  glass = false,
+  style,
+}: TileProps) {
   const theme = useTheme();
   const press = usePressFeedback(radius.tile);
   return (
@@ -50,8 +62,9 @@ export function Tile({ title, subtitle, meta, image, onPress, accessibilityLabel
             tone="card"
             shadow="card"
             pressed={pressed}
+            ownGlass={glass}
             cornerRadius={radius.tile}
-            style={{ padding: space[2], gap: space[1], overflow: 'hidden' }}
+            style={{ padding: space[2], gap: space[1] }}
           >
             {image !== undefined ? (
               <Image

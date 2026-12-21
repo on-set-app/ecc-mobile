@@ -24,6 +24,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Side effect: asks the system for Reduce Transparency at app start, so the
 // tab bar's first frame already knows whether to draw glass or the canvas.
 import '@/hooks/use-reduce-transparency';
+import { AccessibilitySettingsProvider } from '@/hooks/use-accessibility-settings';
 import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
@@ -220,6 +221,7 @@ function RootLayoutInner() {
 
   return (
     <SafeAreaProvider>
+    <AccessibilitySettingsProvider>
     <ThemeProvider value={navTheme}>
       <LayoutDirectionProvider>
       <ToastProvider>
@@ -230,6 +232,7 @@ function RootLayoutInner() {
       </LayoutDirectionProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>
+    </AccessibilitySettingsProvider>
     </SafeAreaProvider>
   );
 }

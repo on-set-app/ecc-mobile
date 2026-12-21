@@ -22,6 +22,7 @@ export {
   type DateFieldProps,
   type DateRangeFieldProps,
 } from './DateField';
+export { useGlassAllowed } from '@/components/ui/chrome-material';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
 export { EnterView } from './EnterView';
 export {
@@ -64,7 +65,7 @@ export {
 export { ProjectStatusBadge } from './ProjectStatusBadge';
 export { RatingInput } from './RatingInput';
 export { RatingStars } from './RatingStars';
-export { usePressFeedback, useRipple, type PressFeedback, type RippleHandle } from './Ripple';
+export { usePressFeedback, type PressFeedback } from './Ripple';
 export { RoundButton, type ChromeIconState, type RoundButtonProps } from './RoundButton';
 /** zIndex and elevation for chrome floating above scroll content (top rows, StatusBarBackdrop). */
 export { FLOATING_CHROME_LAYER } from '../../lib/floating-chrome';

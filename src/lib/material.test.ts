@@ -61,3 +61,15 @@ describe('putsChildrenOnGlass', () => {
     expect(putsChildrenOnGlass(MaterialKinds.Solid)).toBe(false);
   });
 });
+
+describe('parts repeated per row', () => {
+  it('never mount their own glass: the veil where glass is allowed', () => {
+    expect(materialKind(IOS_GLASS, false, false)).toBe(MaterialKinds.Veil);
+    expect(materialKind(IOS_GLASS, true, false)).toBe(MaterialKinds.Veil);
+  });
+
+  it('stay on the solid twin where glass is not allowed', () => {
+    expect(materialKind({ ...IOS_GLASS, reduceTransparency: true }, false, false)).toBe(MaterialKinds.Solid);
+    expect(materialKind({ ...IOS_GLASS, platform: 'android' }, false, false)).toBe(MaterialKinds.Solid);
+  });
+});
