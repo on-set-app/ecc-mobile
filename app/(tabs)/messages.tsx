@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -47,6 +47,7 @@ import {
   PageFailures,
   type PinFields,
   pinFields,
+  reloadLimit,
   threadSearchParam,
 } from '@/src/lib/inbox';
 import {
@@ -173,7 +174,9 @@ export default function MessagesTab() {
   const keyRef = useRef(key);
   const tabRef = useRef(tab);
   const searchRef = useRef(search);
-  useEffect(() => {
+  // Before paint, so no tap or onEndReached can read the values of the
+  // render before.
+  useLayoutEffect(() => {
     loadRef.current = load;
     keyRef.current = key;
     tabRef.current = tab;
@@ -185,11 +188,12 @@ export default function MessagesTab() {
     setFailedCursor(cursor);
   }, []);
 
-  const refresh = useCallback(async () => {
+  // Page 1 by default; `limit` reads more at once (see reloadInPlace).
+  const refresh = useCallback(async (limit: number = PAGE_SIZE) => {
     const seq = ++requestSeqRef.current;
     inFlightRef.current += 1;
     try {
-      const result = await listThreads(inboxQuery(tab, search, { limit: PAGE_SIZE }));
+      const result = await listThreads(inboxQuery(tab, search, { limit }));
       if (seq !== requestSeqRef.current) return;
       setLoad({
         status: 'ready',
@@ -215,9 +219,20 @@ export default function MessagesTab() {
     }
   }, [key, rememberFailedCursor, search, t, tab]);
   const refreshRef = useRef(refresh);
-  useEffect(() => {
+  useLayoutEffect(() => {
     refreshRef.current = refresh;
   }, [refresh]);
+
+  /**
+   * Reads the list on screen again after a change of its own dropped an
+   * answer in flight, as deep as it is loaded (up to the server's cap), so
+   * someone far down keeps their rows and their place.
+   */
+  const reloadInPlace = useCallback(() => {
+    const current = loadRef.current;
+    const loaded = current.status === 'ready' ? current.items.length : 0;
+    void refreshRef.current(reloadLimit(loaded, PAGE_SIZE));
+  }, []);
 
   /**
    * A change made here: drop every list or page answer still in flight (it
@@ -336,9 +351,9 @@ export default function MessagesTab() {
           }),
         );
       }
-      if (dropped) void refreshRef.current();
+      if (dropped) reloadInPlace();
     },
-    [supersedeRequests, t, toast],
+    [reloadInPlace, supersedeRequests, t, toast],
   );
 
   const openThread = useCallback(
@@ -385,13 +400,12 @@ export default function MessagesTab() {
       else toast.showInfo(message);
       // The thread half of the app-icon badge is gone now.
       void syncAppBadge();
-      // Read the list again, quietly; this also drops anything started
-      // while the request was out.
-      void refreshRef.current();
     } catch (err) {
       toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.markAllRead' }));
-      if (dropped) void refreshRef.current();
     } finally {
+      // The rows on screen are already right; read again only for an
+      // answer this dropped.
+      if (dropped) reloadInPlace();
       setMarkingAll(false);
     }
   };

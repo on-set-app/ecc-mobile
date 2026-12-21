@@ -56,6 +56,8 @@ const QueryBoolean = z.enum(['true', 'false']).transform((value) => value === 't
 
 /** Longest inbox search the server accepts (after trimming). */
 export const THREAD_SEARCH_MAX_LENGTH = 100;
+/** The most threads one inbox page may ask for. */
+export const THREAD_PAGE_LIMIT_MAX = 50;
 
 export const ListThreadsQuery = z.object({
   // 'open' shows only threads where closedAt IS NULL; 'all' includes
@@ -77,7 +79,7 @@ export const ListThreadsQuery = z.object({
   // id); a malformed or foreign one is 400 VALIDATION_FAILED "Invalid
   // pagination cursor".
   cursor: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
+  limit: z.coerce.number().int().min(1).max(THREAD_PAGE_LIMIT_MAX).default(20),
 });
 export type ListThreadsQuery = z.infer<typeof ListThreadsQuery>;
 

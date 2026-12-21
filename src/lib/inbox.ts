@@ -1,4 +1,9 @@
-import { THREAD_SEARCH_MAX_LENGTH, type ListThreadsQuery, type ThreadView } from '../shared/dto/messaging';
+import {
+  THREAD_PAGE_LIMIT_MAX,
+  THREAD_SEARCH_MAX_LENGTH,
+  type ListThreadsQuery,
+  type ThreadView,
+} from '../shared/dto/messaging';
 import { isStaleSearchCursor } from './talent-search-cursor';
 
 // =============================================================================
@@ -52,6 +57,16 @@ export function inboxQuery(
   if (tab !== InboxTabs.Unread) query.state = 'all';
   if (page.cursor) query.cursor = page.cursor;
   return query;
+}
+
+/**
+ * How many threads to ask for when the list on screen is read again after
+ * a change of its own (a pin, mark all as read): as many as are loaded, so
+ * someone deep in the list keeps their rows and their place; never fewer
+ * than one page, never more than the server allows in one.
+ */
+export function reloadLimit(loaded: number, pageSize: number): number {
+  return Math.min(THREAD_PAGE_LIMIT_MAX, Math.max(pageSize, loaded));
 }
 
 /** True when the thread is pinned by the caller. */

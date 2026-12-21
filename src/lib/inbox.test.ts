@@ -9,6 +9,7 @@ import {
   inboxPageFailure,
   markAllReadToastKey,
   pinFields,
+  reloadLimit,
   threadSearchParam,
   upsertThread,
 } from './inbox';
@@ -85,6 +86,15 @@ describe('inboxQuery', () => {
       unread: true,
       cursor: 'c1',
     });
+  });
+});
+
+describe('reloadLimit', () => {
+  it('reads back as many threads as are loaded, from one page up to the server cap', () => {
+    expect(reloadLimit(0, 20)).toBe(20);
+    expect(reloadLimit(7, 20)).toBe(20);
+    expect(reloadLimit(37, 20)).toBe(37);
+    expect(reloadLimit(100, 20)).toBe(50);
   });
 });
 
