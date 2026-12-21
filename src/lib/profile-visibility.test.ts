@@ -6,6 +6,7 @@ import { ProfileVisibilityValues } from '../shared/enums';
 import {
   canShareProfileLink,
   isAgeLocked,
+  isLegacyHidden,
   privacyPatchOf,
   privacyPrefsOf,
   visibilityBodyKey,
@@ -32,6 +33,20 @@ describe('profile visibility options', () => {
         expect(typeof lookup(dict, visibilityBodyKey(value))).toBe('string');
       }
     }
+  });
+});
+
+describe('the old HIDDEN on a server before B3a', () => {
+  test('only the stored HIDDEN on a server without the new lists', () => {
+    expect(isLegacyHidden({ visibility: 'HIDDEN' }, false)).toBe(true);
+    expect(isLegacyHidden({ visibility: 'HIDDEN' }, true)).toBe(false);
+    expect(isLegacyHidden({ visibility: 'APPLICATIONS_ONLY' }, false)).toBe(false);
+  });
+
+  test('its body says applying is off, in both languages', () => {
+    const key = visibilityBodyKey('HIDDEN', true);
+    expect(key).not.toBe(visibilityBodyKey('HIDDEN'));
+    for (const dict of [en, ar]) expect(typeof lookup(dict, key)).toBe('string');
   });
 });
 

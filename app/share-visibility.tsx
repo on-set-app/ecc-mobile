@@ -20,6 +20,7 @@ import {
   CONTENT_HIDDEN_BY_MODERATION_CODE,
   canShareProfileLink,
   isAgeLocked,
+  isLegacyHidden,
   privacyPatchOf,
   privacyPrefsOf,
   type PrivacyPrefs,
@@ -49,7 +50,9 @@ import { coerceProfileVisibility, legacyProfileVisibility } from '@/src/shared/e
 // puts the check back and says why in a toast. Hidden no longer stops
 // applying, so it saves like the others. A server before B3a is offered
 // Public and Hidden, and Hidden is sent as its APPLICATIONS_ONLY
-// (value-mapping.ts).
+// (value-mapping.ts). Where such a server still stores the old HIDDEN
+// (applying off), the Hidden row says so, and tapping it sends
+// APPLICATIONS_ONLY, which keeps the profile out of search with applying on.
 //
 // What producers see: "Hide my age" and "Show governorate only" switches,
 // saved on toggle the same way (optimistic, put back on failure). A minor's
@@ -76,6 +79,8 @@ function ShareVisibilityScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   // What the check shows (optimistic) and what the server last confirmed.
   const [visibility, setVisibility] = useState<ProfileVisibility | null>(null);
+  // The stored value is the old HIDDEN on a server before B3a (isLegacyHidden).
+  const [legacyHidden, setLegacyHidden] = useState(false);
   const confirmedRef = useRef<ProfileVisibility | null>(null);
   // Only the latest tap's answer may move the check; a refetch never
   // overwrites a save still in flight.
@@ -93,6 +98,7 @@ function ShareVisibilityScreen() {
       if (savesInFlightRef.current === 0) {
         confirmedRef.current = visibilityOf(profile);
         setVisibility(visibilityOf(profile));
+        setLegacyHidden(isLegacyHidden(profile, knowsValueLists(profile)));
         confirmedPrefsRef.current = privacyPrefsOf(profile);
         setPrefs(privacyPrefsOf(profile));
       }
@@ -124,7 +130,10 @@ function ShareVisibilityScreen() {
         const updated = await updateTalentPrivacy({ visibility: sent });
         const saved = coerceProfileVisibility(updated.visibility) ?? next;
         confirmedRef.current = saved;
-        if (requestSeqRef.current === seq) setVisibility(saved);
+        if (requestSeqRef.current === seq) {
+          setVisibility(saved);
+          setLegacyHidden(isLegacyHidden(updated, knowsNewLists));
+        }
       } catch (err) {
         if (requestSeqRef.current === seq) setVisibility(confirmedRef.current);
         toast.showError(
@@ -165,7 +174,7 @@ function ShareVisibilityScreen() {
   );
 
   const onSelect = (next: ProfileVisibility) => {
-    if (next !== visibility) void save(next);
+    if (next !== visibility || (next === 'HIDDEN' && legacyHidden)) void save(next);
   };
 
   if (load.status !== 'ready') {
@@ -210,7 +219,7 @@ function ShareVisibilityScreen() {
             {offeredValues('visibility', knowsNewLists).map((option) => {
               const selected = option === visibility;
               const title = t(visibilityTitleKey(option));
-              const body = t(visibilityBodyKey(option));
+              const body = t(visibilityBodyKey(option, legacyHidden));
               return (
                 <ListRow
                   key={option}

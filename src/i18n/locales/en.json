@@ -3394,6 +3394,9 @@
       },
       "verifiedProducers": {
         "body": "Only producers ON-SET has verified can find you and open your profile."
+      },
+      "legacyHidden": {
+        "body": "Nobody can find you, and you can't apply to new roles."
       }
     },
     "errors": {

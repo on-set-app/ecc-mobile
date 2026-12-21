@@ -35,9 +35,22 @@ export function visibilityTitleKey(visibility: ProfileVisibility): string {
   return valueLabelKey('visibility', visibility);
 }
 
-/** i18n key for a visibility's one-line effect. */
-export function visibilityBodyKey(visibility: ProfileVisibility): string {
+/**
+ * i18n key for a visibility's one-line effect. `legacyHidden`: the stored
+ * value is the old HIDDEN (see isLegacyHidden), which still stops applying.
+ */
+export function visibilityBodyKey(visibility: ProfileVisibility, legacyHidden = false): string {
+  if (visibility === 'HIDDEN' && legacyHidden) return 'visibility.options.legacyHidden.body';
   return `visibility.options.${PROFILE_VISIBILITY_COPY_KEYS[visibility]}.body`;
+}
+
+/**
+ * The stored value is the old HIDDEN on a server before B3a: nobody finds
+ * the talent and applying is off. It reads as Hidden, but picking Hidden
+ * again sends APPLICATIONS_ONLY (the new meaning: applying stays open).
+ */
+export function isLegacyHidden(view: { readonly visibility?: unknown }, knowsNewLists: boolean): boolean {
+  return !knowsNewLists && view.visibility === 'HIDDEN';
 }
 
 /**
