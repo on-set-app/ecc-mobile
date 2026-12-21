@@ -832,5 +832,10 @@ export const TalentPublicView = z.object({
   tabReady: TabReadyMap.optional(),
   // B5, producer viewers only: whether this producer saved the talent.
   saved: z.boolean().optional(),
+  // Producer and admin reads only: true exactly when the anonymous read
+  // (the share link) would open the profile now. It never says why not.
+  // Absent for the owner, other talents and anonymous readers: absent means
+  // not shareable. Read live, so a re-read follows the talent's settings.
+  shareable: z.boolean().optional(),
 });
 export type TalentPublicView = z.infer<typeof TalentPublicView>;

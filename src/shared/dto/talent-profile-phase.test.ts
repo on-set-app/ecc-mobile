@@ -343,6 +343,7 @@ describe('TalentPublicView', () => {
     expect(parsed.availabilityStatus).toBeUndefined();
     expect(parsed.readiness).toBeUndefined();
     expect(parsed.saved).toBeUndefined();
+    expect(parsed.shareable).toBeUndefined();
   });
 
   test('B2: a producer payload without the four private keys parses', () => {
@@ -394,6 +395,12 @@ describe('TalentPublicView', () => {
     expect(parsed.recentBrands?.[0]).toEqual({ category: 'TELECOM', month: '2026-08', brand: null });
     expect(parsed.tabReady).toEqual({ ACTING: true });
     expect(parsed.saved).toBe(true);
+  });
+
+  test('the producer view: shareable, true or false; anything else is refused', () => {
+    expect(TalentPublicView.parse({ ...PROFILE, shareable: true }).shareable).toBe(true);
+    expect(TalentPublicView.parse({ ...PROFILE, shareable: false }).shareable).toBe(false);
+    expect(TalentPublicView.safeParse({ ...PROFILE, shareable: 'yes' }).success).toBe(false);
   });
 
   test('an unknown readiness item key does not fail the profile', () => {

@@ -31,7 +31,7 @@ import {
   type OwnAgePrivacy,
 } from '@/src/lib/profile-view-model';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { canShareProfileLink } from '@/src/lib/profile-visibility';
+import { canProducerShareTalent } from '@/src/lib/profile-visibility';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   buildTalentProfileUrl,
@@ -68,12 +68,11 @@ import { useSession } from '@/src/store/session';
 // profile read while nothing is in flight is the truth, so unsaving from
 // the Saved list and coming back shows it. With no invite action the bar
 // is Save alone (no primary). A server that does not send `saved` gets no
-// Save. Share opens the system share sheet with the talent's public link,
-// and shows only when that link opens for anyone: the no-signup web profile
-// is live (IS_PUBLIC_PROFILE_WEB_LIVE, contract B6) and the profile is
-// public (canShareProfileLink). The producer's read does not carry the
-// visibility yet, so until it does Share stays hidden rather than hand out
-// a link that answers 404.
+// Save. Share opens the system share sheet with the talent's public link
+// (the slug link), and shows only when that link opens for anyone: the
+// no-signup web profile is live (IS_PUBLIC_PROFILE_WEB_LIVE, contract B6)
+// and the server says the profile is `shareable` now
+// (canProducerShareTalent). An absent flag hides Share.
 //
 // `?preview=1` is the owner's "Preview profile": the same layout over what a
 // producer would be sent (asProducerSees), with no actions at all.
@@ -139,7 +138,7 @@ function TalentPublicProfileScreen() {
   const shareable =
     isProducerViewer &&
     load.status === 'ready' &&
-    canShareProfileLink(load.data.visibility ?? null, IS_PUBLIC_PROFILE_WEB_LIVE);
+    canProducerShareTalent(load.data.shareable, IS_PUBLIC_PROFILE_WEB_LIVE);
   const barShown = inviteBar !== 'none' || saved !== undefined || shareable;
   const barInset = useFloatingActionBarInset({ shown: barShown });
 

@@ -5,6 +5,7 @@ import { ProfileVisibilityValues } from '../shared/enums';
 
 import {
   PROFILE_VISIBILITY_OPTIONS,
+  canProducerShareTalent,
   canShareProfileLink,
   isAgeLocked,
   privacyPatchOf,
@@ -63,6 +64,15 @@ describe('canShareProfileLink', () => {
     expect(canShareProfileLink('APPLICATIONS_ONLY', true)).toBe(false);
     expect(canShareProfileLink('HIDDEN', true)).toBe(false);
     expect(canShareProfileLink(null, true)).toBe(false);
+  });
+});
+
+describe('canProducerShareTalent', () => {
+  test('only a profile the server calls shareable, with the web page live', () => {
+    expect(canProducerShareTalent(true, true)).toBe(true);
+    expect(canProducerShareTalent(true, false)).toBe(false);
+    expect(canProducerShareTalent(false, true)).toBe(false);
+    expect(canProducerShareTalent(undefined, true)).toBe(false);
   });
 });
 
