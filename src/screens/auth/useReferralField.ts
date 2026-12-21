@@ -28,8 +28,8 @@ import { getFunnel, patchFunnel } from '@/src/store/funnel';
 import { getPendingInvite } from '@/src/store/referral';
 
 // =============================================================================
-// The Referral code field's state (referral contract §2–§4), shared by the
-// talent's join screen (app/auth/join.tsx) and /role. The decisions are in
+// The Referral code field's state (referral contract §2–§4), shared by
+// Create account (app/auth/signup.tsx) and Choose your account (app/role.tsx). The decisions are in
 // src/lib/referral-signup.ts; this wires them to React, the network and the
 // device:
 //   * GET /public/signup-config once (failure → not required);
@@ -54,9 +54,9 @@ export interface ReferralField {
   paste: () => Promise<void>;
   /** Before Create account: false (and the reason shown) when it can't go. */
   validateForSubmit: () => boolean;
-  /** A refusal from POST /auth/role; reveals the field. */
+  /** A refusal from POST /auth/account-type; reveals the field. */
   applyFailure: (failure: ReferralFailure) => FieldNote;
-  /** The field as POST /auth/role will send it (normalised). */
+  /** The field as POST /auth/account-type will send it (normalised). */
   code: string;
   /** Whether the user has typed in (or pasted into) the field. */
   edited: () => boolean;
@@ -65,7 +65,7 @@ export interface ReferralField {
 export function useReferralField(options: {
   isTalent: boolean;
   lang: AppLanguage;
-  /** Keep the field in the sign-up draft, where Sign up with email reads it. */
+  /** Keep the field in the sign-up draft, where Choose your account reads it. */
   persistToDraft: boolean;
   /** Show the field to a talent even when the server does not require a code. */
   alwaysForTalent?: boolean;
