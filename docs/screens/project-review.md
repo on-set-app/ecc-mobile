@@ -23,8 +23,9 @@ Read-only confirmation of the whole project (identity / logistics / roles), then
 ## Actions & navigation out
 - Load: `GET /projects/:id` on focus.
 - Submit: `POST /projects/:id/submit` (`submitProject`, JSON body `{ consents: [PROJECT_LEGITIMATE_CASTING] }`) → `router.replace('/projects/[id]')` where the detail screen picks up PENDING_REVIEW.
-- Error-code mapping to toasts: `PRODUCER_NOT_VERIFIED` → "Your producer account isn't verified yet."; `PROJECT_INVALID_TRANSITION` → "This project has already been submitted."; `PROJECT_REQUIRES_ROLE` → "Add at least one role before submitting."; `CONSENT_KIND_NOT_ALLOWED` / `CONSENT_VERSION_UNKNOWN` → "…isn't accepted… Update the app and try again."; else server/generic message.
+- Error-code mapping to toasts: `PRODUCER_NOT_VERIFIED` → "Your producer account isn't verified yet."; `PROJECT_INVALID_TRANSITION` → "This project has already been submitted."; `PROJECT_REQUIRES_ROLE` → "Add at least one role before submitting."; else server/generic message.
 
 ## Notes
+- A refused tick (`CONSENT_KIND_NOT_ALLOWED` / `CONSENT_VERSION_UNKNOWN`) is said in the form message above Submit and announced: "…isn't accepted… Update the app and try again."
 - Shoot dates being unset does NOT block submit here (only ≥1 role gates the CTA), even though the detail checklist requires dates before showing its submit shortcut.
 - Same UTC-safe date formatting + RTL range arrow as the detail screen.

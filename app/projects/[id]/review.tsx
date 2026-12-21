@@ -258,7 +258,10 @@ function ReviewScreen() {
           setFormMessage(t('projects.review.errors.alreadySubmitted'));
           AccessibilityInfo.announceForAccessibility(t('projects.review.errors.alreadySubmitted'));
         } else if (isConsentRefusal(err)) {
-          toast.showError(apiErrorCopy(err, t, { fallbackKey: 'projects.review.errors.submit' }));
+          // Said above Submit, next to the tick it is about.
+          const message = apiErrorCopy(err, t, { fallbackKey: 'projects.review.errors.submit' });
+          setFormMessage(message);
+          AccessibilityInfo.announceForAccessibility(message);
         } else {
           toast.showServerError(err.message);
         }
