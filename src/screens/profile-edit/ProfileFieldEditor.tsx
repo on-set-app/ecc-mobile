@@ -143,7 +143,13 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
     });
   };
 
-  const allowDismiss = usePreventRemove(dirty && !saving, askDiscard);
+  // Blocked while saving too: a swipe-down then would pop the sheet, and the
+  // successful save's leave() would pop the profile behind it. During a save
+  // the blocked swipe does nothing; otherwise it asks, and Discard pops once
+  // (leave lifts the block, the blocked action is not repeated).
+  const allowDismiss = usePreventRemove(dirty || saving, () => {
+    if (!inFlight.current) askDiscard();
+  });
   useEffect(() => {
     allowDismissRef.current = allowDismiss;
   }, [allowDismiss]);
@@ -164,17 +170,19 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
     try {
       const result = await write();
       onSaved(result);
+      // Saving stays on: the sheet is leaving (no flicker, no update after unmount).
       leave();
+      return;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
+        allowDismissRef.current();
         await signOutToWelcome(router);
         return;
       }
       toast.showServerError(apiErrorCopy(err, t, { fallbackKey }));
-    } finally {
-      inFlight.current = false;
-      setSaving(false);
     }
+    inFlight.current = false;
+    setSaving(false);
   };
 
   const save = async (patch: ProfilePatch | null, options: SaveOptions = {}) => {

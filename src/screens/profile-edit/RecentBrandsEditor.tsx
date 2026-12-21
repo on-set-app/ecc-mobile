@@ -78,6 +78,19 @@ export function RecentBrandsEditor() {
     // The form opens under the list: bring it into view once it has laid out.
     requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: !reduceMotion }));
   };
+  /** Open another row; changes in the open form are asked about first. */
+  const editRow = (index: number, draft: Parameters<typeof openForm>[1]) => {
+    if (form === null || form.index === index || !entryFormEdited(form.draft, form.start)) {
+      openForm(index, draft);
+      return;
+    }
+    confirmSheet.show({
+      title: t('profile.discard.title'),
+      message: t('profile.discard.body'),
+      actions: [{ label: t('profile.discard.confirm'), variant: 'destructive', onPress: () => openForm(index, draft) }],
+      cancelLabel: t('profile.discard.keepEditing'),
+    });
+  };
 
   const required = t('profile.editors.recentBrands.errors.required');
   const errorText = (field: keyof RecentBrandErrors, errors: RecentBrandErrors): string | undefined => {
@@ -175,7 +188,7 @@ export function RecentBrandsEditor() {
               title: brandCategoryLabel(entry.category, lang),
               subtitle: entryLine(entry),
             }))}
-            onEdit={(index) => openForm(index, recentBrandDraftOf(entries[index]))}
+            onEdit={(index) => editRow(index, recentBrandDraftOf(entries[index]))}
             onRemove={(index) => {
               editor.setDraft((prev) => prev.filter((_, i) => i !== index));
               setForm((prev) => {

@@ -11,7 +11,7 @@ Six small modal sheets (slide-from-bottom, registered in `app/_layout.tsx`, each
 - Save → the shared update schema → `PATCH /talents/me` with that section only → "Profile saved." (or the redaction notice) → back. Errors show under their field and the first one is announced.
 - Lists are always sent as arrays; `[]` means "none" and clears the list (never `null`).
 - Cancel and the swipe-down (`usePreventRemove`) → discard confirm when edited; an open entry form with input counts as an edit.
-- One Save at a time (an in-flight ref): a double tap sends once and pops once.
+- One Save at a time (an in-flight ref): a double tap sends once and pops once. The swipe-down stays blocked while a save runs (it does nothing then), and a successful save leaves with Save still busy, so the sheet pops exactly once.
 - A body the shared schema refuses (it should not happen past the form's own checks) says "Couldn't save your changes." and announces it.
 
 ## Playing age — `/profile-playing-age` (`PlayingAgeEditor.tsx`)
@@ -20,14 +20,14 @@ Six small modal sheets (slide-from-bottom, registered in `app/_layout.tsx`, each
 
 ## Training — `/profile-training` (`TrainingEditor.tsx`)
 - The entries as rows (tap to edit, Remove at the end), an inline form ("What you studied", "Where" optional, "Year" optional) with Cancel and "Add to list" / "Update", and "Add training" while under the cap.
-- An entry left open in the form is applied on Save. The form scrolls into view when it opens. Removing a row above the one being edited keeps the form on that entry. Empty list → `training: []` ("No training added. Save like this to say you have none.").
+- An entry left open in the form is applied on Save. The form scrolls into view when it opens. Removing a row above the one being edited keeps the form on that entry. Tapping another row while the form has changes asks the discard question first. Empty list → `training: []` ("No training added. Save like this to say you have none.").
 
 ## Recent brands — `/profile-brands` (`RecentBrandsEditor.tsx`)
 - Rows "category · month" with the brand and whether it is shown. The form: category chips, a month menu (the last 12 months and the current one, Cairo time, newest first), "Brand name" (optional) and, with a name, "Show the brand name" (off by default: producers see only the category and month).
 - Only entries inside the 12-month window are shown and sent; older ones are dropped (the server drops them too). Sent newest first, at most 10. Empty list → `recentBrands: []`.
 
 ## Not open to — `/profile-not-open-to` (`NotOpenToEditor.tsx`)
-- Chips for each `notOpenTo` value and a live count line ("You're open to everything on the list." when none). Nothing picked → `notOpenTo: []`. A value from a newer server that this build has no chip for is kept and sent back untouched.
+- Chips for each `notOpenTo` value and a live count line ("You're open to everything on the list." when none). Nothing picked → `notOpenTo: []`. A value from a newer server that this build has no chip for is kept and sent back untouched, and is not counted.
 
 ## Measurements — `/profile-measurements` (`MeasurementsEditor.tsx`)
 - Chest, waist and hips in cm, each optional; an empty field sends `null`. Out-of-range values are flagged under the field.

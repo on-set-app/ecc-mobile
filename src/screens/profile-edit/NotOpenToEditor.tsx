@@ -5,7 +5,7 @@ import { Chip, Stack, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { toLocaleChoice } from '@/src/i18n/direction';
 import { notOpenToDraft, notOpenToPatch, toggleNotOpenTo } from '@/src/lib/profile-field-forms';
-import { NOT_OPEN_TO_CHIPS } from '@/src/shared/taxonomy/profile';
+import { isNotOpenToChip, NOT_OPEN_TO_CHIPS } from '@/src/shared/taxonomy/profile';
 import { notOpenToLabel } from '@/src/screens/talent-profile/profile-words';
 
 import { ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
@@ -46,7 +46,10 @@ export function NotOpenToEditor() {
             ))}
           </View>
           <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">
-            {picked.length === 0 ? t('profile.notOpenTo.none') : t('profile.editors.notOpenTo.count', { n: picked.length })}
+            {/* Only the chips shown count; values from a newer server ride along unseen. */}
+            {knownCount(picked) === 0
+              ? t('profile.notOpenTo.none')
+              : t('profile.editors.notOpenTo.count', { n: knownCount(picked) })}
           </Text>
         </Stack>
       )}
@@ -57,3 +60,7 @@ export function NotOpenToEditor() {
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });
+
+function knownCount(picked: readonly string[]): number {
+  return picked.filter(isNotOpenToChip).length;
+}

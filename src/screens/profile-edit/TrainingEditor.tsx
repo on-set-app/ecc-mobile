@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { ScrollViewInstance } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { Button, Input, Stack, Text } from '@/src/design/components';
+import { Button, Input, Stack, Text, useConfirmSheet } from '@/src/design/components';
 import { numericInput } from '@/src/lib/numeric-input';
 import {
   canAddTraining,
@@ -60,6 +60,7 @@ function textsByIndex(entries: readonly { title: string; place?: string | null }
 
 export function TrainingEditor() {
   const { t } = useTranslation();
+  const confirmSheet = useConfirmSheet();
   const [form, setForm] = useState<EntryForm | null>(null);
   const editor = useProfileFieldEditor((profile) => trainingEntries(profile.training), {
     extraDirty: form !== null && entryFormEdited(form.draft, form.start),
@@ -70,6 +71,19 @@ export function TrainingEditor() {
     setForm({ index, draft, start: draft, errors: {} });
     // The form opens under the list: bring it into view once it has laid out.
     requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: !reduceMotion }));
+  };
+  /** Open another row; changes in the open form are asked about first. */
+  const editRow = (index: number, draft: Parameters<typeof openForm>[1]) => {
+    if (form === null || form.index === index || !entryFormEdited(form.draft, form.start)) {
+      openForm(index, draft);
+      return;
+    }
+    confirmSheet.show({
+      title: t('profile.discard.title'),
+      message: t('profile.discard.body'),
+      actions: [{ label: t('profile.discard.confirm'), variant: 'destructive', onPress: () => openForm(index, draft) }],
+      cancelLabel: t('profile.discard.keepEditing'),
+    });
   };
 
   const errorText = (error: TrainingError | undefined): string | undefined => {
@@ -148,7 +162,7 @@ export function TrainingEditor() {
                 .filter(Boolean)
                 .join(' · ') || undefined,
             }))}
-            onEdit={(index) => openForm(index, trainingDraftOf(entries[index]))}
+            onEdit={(index) => editRow(index, trainingDraftOf(entries[index]))}
             onRemove={(index) => {
               editor.setDraft((prev) => prev.filter((_, i) => i !== index));
               setForm((prev) => {
