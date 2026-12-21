@@ -99,6 +99,9 @@ export function ReportSheet({
         label: t('report.submit', { defaultValue: 'Send' }),
         onPress: () => void handleSubmit(),
         disabled: !reason || !goodFaith.complete,
+        // A reason is plainly missing (the chips sit right under the bar);
+        // the tick at the end of the sheet may be out of view.
+        accessibilityHint: reason && !goodFaith.complete ? t('consents.tickToContinue') : undefined,
       }}
     >
       {subjectLabel ? (

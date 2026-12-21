@@ -30,6 +30,8 @@ interface Props {
   /** Request in flight: a spinner in place of the label, same size. */
   busy?: boolean;
   tone?: 'primary' | 'danger';
+  /** What happens, or why it is disabled ("Tick the agreement to continue"). */
+  accessibilityHint?: string;
 }
 
 export function HeaderTextButton({
@@ -40,6 +42,7 @@ export function HeaderTextButton({
   disabled = false,
   busy = false,
   tone = 'primary',
+  accessibilityHint,
 }: Props) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
@@ -52,6 +55,7 @@ export function HeaderTextButton({
       disabled={!look.pressable}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !look.pressable, busy }}
       hitSlop={8}
       style={{

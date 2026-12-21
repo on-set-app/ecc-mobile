@@ -41,6 +41,8 @@ export interface FormSheetVerb {
    */
   busy?: boolean;
   tone?: 'primary' | 'danger';
+  /** Spoken with the verb; say why it is disabled while it is. */
+  accessibilityHint?: string;
 }
 
 export interface FormSheetProps {
@@ -160,6 +162,7 @@ export function FormSheet({
                     disabled={verbState.disabled}
                     busy={verbState.busy}
                     tone={verb.tone}
+                    accessibilityHint={verb.accessibilityHint}
                     prominent
                   />
                 ) : null
