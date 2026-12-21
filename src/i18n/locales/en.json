@@ -789,7 +789,10 @@
       "shoeEu": "{{n}} EU",
       "chest": "Chest",
       "waist": "Waist",
-      "hips": "Hips"
+      "hips": "Hips",
+      "inseam": "Inseam",
+      "shoulders": "Shoulders",
+      "topSize": "Top size"
     },
     "external": {
       "title": "External work",
@@ -923,21 +926,11 @@
       "passport": "Passport",
       "yes": "Yes",
       "no": "No",
-      "status": {
-        "OPEN": "Open to work",
-        "BUSY": "Busy",
-        "busyUntil": "Busy until {{date}}",
-        "NOT_LOOKING": "Not looking"
-      },
       "statusRow": "Status",
-      "menuTitle": "Your work status",
-      "busyChoice": "Busy until…",
-      "busyTitle": "Busy until",
-      "busyUntilLabel": "Last busy day",
-      "busyUntilHelper": "After this day, producers see you as open to work again.",
       "a11y": "Work status: {{status}}",
-      "changeHint": "Opens a menu to change it.",
-      "saveFailed": "Couldn't change your work status. Try again."
+      "changeHint": "Opens your availability to change it.",
+      "limitedFrom": "Limited · open from {{date}}",
+      "notAvailableFrom": "Available from {{date}}"
     },
     "reviews": {
       "rating_one": "{{avg}} ★ from {{count}} producer",
@@ -1129,6 +1122,19 @@
           "sizes": "Clothing and shoe size",
           "digitals": "Four digitals",
           "measurements": "Chest, waist and hips"
+        }
+      },
+      "availability": {
+        "intro": "Producers see this on your profile and when they search.",
+        "statusHeader": "Work status",
+        "fromLabel": "Available from",
+        "fromHelper": "Leave it empty if you're not sure yet.",
+        "clearDate": "Remove the date",
+        "travelHeader": "Where you can work",
+        "governoratesHeader": "Your governorates",
+        "errors": {
+          "window": "Pick a day from tomorrow to a year ahead.",
+          "governorates": "Choose at least one governorate."
         }
       }
     }
@@ -2874,13 +2880,6 @@
         "BROWN": "Brown",
         "DEEP": "Deep"
       },
-      "hairColor": {
-        "BLACK": "Black",
-        "BROWN": "Brown",
-        "BLONDE": "Blonde",
-        "RED": "Red",
-        "GREY": "Grey"
-      },
       "hairTexture": {
         "STRAIGHT": "Straight",
         "WAVY": "Wavy",
@@ -2891,13 +2890,6 @@
         "SHORT": "Short",
         "MEDIUM": "Medium",
         "LONG": "Long"
-      },
-      "eyeColor": {
-        "BROWN": "Brown",
-        "HAZEL": "Hazel",
-        "GREEN": "Green",
-        "BLUE": "Blue",
-        "GREY": "Grey"
       },
       "eyewear": {
         "GLASSES": "Glasses",
@@ -2914,11 +2906,6 @@
         "dyeHair": "Dye hair",
         "shaveBeard": "Shave beard",
         "weightChange": "Gain/lose weight"
-      },
-      "travelReadiness": {
-        "OWN_GOVERNORATE": "My governorate only",
-        "ALL_EGYPT": "All of Egypt",
-        "INTERNATIONAL": "Outside Egypt"
       },
       "maritalStatus": {
         "SINGLE": "Single",
@@ -2940,14 +2927,6 @@
         "AB_NEG": "AB−",
         "O_POS": "O+",
         "O_NEG": "O−"
-      },
-      "clothingSize": {
-        "XS": "XS",
-        "S": "S",
-        "M": "M",
-        "L": "L",
-        "XL": "XL",
-        "XXL": "XXL"
       }
     },
     "field": {
@@ -2964,7 +2943,6 @@
       "eyeColor": "Eye colour",
       "tattooLocation": "Location on body",
       "lookChanges": "Open to changing my look?",
-      "travelReadiness": "Travel readiness",
       "allergies": "Allergies or health limits",
       "eyewear": "Glasses or lenses",
       "fears": "Fears",
@@ -2976,7 +2954,8 @@
       "tattoo": "Tattoo",
       "braces": "Dental braces",
       "union": "Actors' union member",
-      "passport": "Valid passport"
+      "passport": "Valid passport",
+      "build": "Build"
     },
     "errors": {
       "shoeRange": "Shoe size must be between {{min}} and {{max}}"
@@ -3390,22 +3369,14 @@
     },
     "options": {
       "public": {
-        "title": "Public",
         "body": "Producers can find you in search and open your profile."
       },
-      "applicationsOnly": {
-        "title": "Applications only",
-        "body": "You're out of search. Producers see you when you apply to their roles."
-      },
       "hidden": {
-        "title": "Hidden",
-        "body": "Nobody can find you, and you can't apply to new roles."
+        "body": "You're out of search. Producers see you only when you apply to their roles."
+      },
+      "verifiedProducers": {
+        "body": "Only producers ON-SET has verified can find you and open your profile."
       }
-    },
-    "hideConfirm": {
-      "title": "Hide your profile?",
-      "body": "Producers won't find you in search, and you can't apply to new roles until you show your profile again. Applications you already sent stay with the producers.",
-      "cta": "Hide profile"
     },
     "errors": {
       "save": "Couldn't change who can see your profile. Try again.",

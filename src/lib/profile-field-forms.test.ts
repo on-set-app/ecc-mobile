@@ -9,6 +9,7 @@ import {
   EMPTY_TRAINING_DRAFT,
   entryFormEdited,
   entryIndexAfterRemove,
+  measurementFields,
   measurementsDraft,
   notOpenToDraft,
   notOpenToPatch,
@@ -59,23 +60,44 @@ describe('playing age', () => {
 });
 
 describe('measurements', () => {
+  const EMPTY = { chestCm: '', waistCm: '', hipsCm: '', inseamCm: '', shouldersCm: '', topSize: null };
+
   test('the draft shows what is stored', () => {
-    expect(measurementsDraft({ chestCm: 98, waistCm: null })).toEqual({ chestCm: '98', waistCm: '', hipsCm: '' });
+    expect(measurementsDraft({ chestCm: 98, waistCm: null })).toEqual({ ...EMPTY, chestCm: '98' });
+    expect(measurementsDraft({ inseamCm: 82, topSize: 'L' })).toEqual({ ...EMPTY, inseamCm: '82', topSize: 'L' });
   });
 
   test('all three go every time; an empty box erases', () => {
-    expect(checkMeasurements({ chestCm: '98', waistCm: '', hipsCm: '102' })).toEqual({
+    expect(checkMeasurements({ ...EMPTY, chestCm: '98', hipsCm: '102' })).toEqual({
       ok: true,
       patch: { chestCm: 98, waistCm: null, hipsCm: 102 },
     });
   });
 
   test('40 to 200 cm', () => {
-    expect(checkMeasurements({ chestCm: '39', waistCm: '201', hipsCm: '200' })).toEqual({
+    expect(checkMeasurements({ ...EMPTY, chestCm: '39', waistCm: '201', hipsCm: '200' })).toEqual({
       ok: false,
       errors: { chestCm: 'range', waistCm: 'range' },
     });
-    expect(checkMeasurements({ chestCm: '40', waistCm: '', hipsCm: '' })).toMatchObject({ ok: true });
+    expect(checkMeasurements({ ...EMPTY, chestCm: '40' })).toMatchObject({ ok: true });
+  });
+
+  test('B3b: inseam, shoulders and top size only to a server that stores them', () => {
+    const draft = { ...EMPTY, inseamCm: '82', shouldersCm: '45', topSize: 'M' as const };
+    expect(measurementFields(false)).toEqual(['chestCm', 'waistCm', 'hipsCm']);
+    expect(checkMeasurements(draft)).toEqual({ ok: true, patch: { chestCm: null, waistCm: null, hipsCm: null } });
+    expect(checkMeasurements(draft, true)).toEqual({
+      ok: true,
+      patch: { chestCm: null, waistCm: null, hipsCm: null, inseamCm: 82, shouldersCm: 45, topSize: 'M' },
+    });
+  });
+
+  test('B3b ranges: inseam 30 to 130, shoulders 20 to 80', () => {
+    expect(checkMeasurements({ ...EMPTY, inseamCm: '29', shouldersCm: '81' }, true)).toEqual({
+      ok: false,
+      errors: { inseamCm: 'range', shouldersCm: 'range' },
+    });
+    expect(checkMeasurements({ ...EMPTY, inseamCm: '130', shouldersCm: '20' }, true)).toMatchObject({ ok: true });
   });
 });
 

@@ -14,7 +14,6 @@ import {
   photosFromDate,
   shownAge,
   typeLine,
-  type AvailabilityChoice,
   type HeroPhoto,
 } from '@/src/lib/profile-view-model';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -26,7 +25,8 @@ import { categoryLabel } from './profile-words';
 // ProfileIdentity — under the hero: "Omar Hassan, 26" with the green check
 // (an ID check only; DESIGN.md "verification is a check next to the name"),
 // the type line, the place with the work-status pill at its end (Open to
-// work / Busy until… / Not looking; the owner's opens a menu), and "Photos
+// work / Limited availability / Not available, with the available-from day;
+// the owner's opens the availability editor), and "Photos
 // from Nov 2026". A server without the status shows no pill.
 // =============================================================================
 
@@ -35,11 +35,11 @@ const PIN_SIZE = 18;
 interface Props {
   readonly profile: TalentPublicView;
   readonly photos: readonly HeroPhoto[];
-  /** Owner: the pill becomes the status menu and writes the choice. */
-  readonly onChangeAvailability?: (choice: AvailabilityChoice) => void;
+  /** Owner: the pill opens the availability editor. */
+  readonly onEditAvailability?: () => void;
 }
 
-export function ProfileIdentity({ profile, photos, onChangeAvailability }: Props) {
+export function ProfileIdentity({ profile, photos, onEditAvailability }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const theme = useTheme(lang);
@@ -91,7 +91,7 @@ export function ProfileIdentity({ profile, photos, onChangeAvailability }: Props
             </View>
           ) : null}
           {availability !== null ? (
-            <AvailabilityPill availability={availability} onChange={onChangeAvailability} />
+            <AvailabilityPill availability={availability} onPress={onEditAvailability} />
           ) : null}
         </View>
       ) : null}

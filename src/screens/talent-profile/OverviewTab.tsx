@@ -10,7 +10,6 @@ import { isolate } from '@/src/lib/bidi';
 import { formatMonthYear, joinList } from '@/src/lib/date-format';
 import { sortDialects } from '@/src/lib/dialect-sections';
 import {
-  availabilityOf,
   availabilityRows,
   introVideoOf,
   lookRows,
@@ -24,6 +23,7 @@ import {
   type ProfileViewInput,
 } from '@/src/lib/profile-view-model';
 import { displaySkill, skillLevelLabel } from '@/src/lib/skill-labels';
+import { valueLabelKey } from '@/src/lib/value-lists';
 import { TRUST_LADDER_MAX } from '@/src/shared/constants/trust';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { languageLabel } from '@/src/shared/taxonomy/languages';
@@ -34,6 +34,7 @@ import { ActingSection } from './ActingTab';
 import { FeaturedVideoCard } from './FeaturedVideoCard';
 import { EmptyPrompt, InfoPills, ProfileCard, ProfileSection } from './ProfileBlocks';
 import {
+  PROFILE_AVAILABILITY_ROUTE,
   PROFILE_EDIT_ROUTE,
   PROFILE_GALLERY_ROUTE,
   PROFILE_HUB_ROUTE,
@@ -42,7 +43,7 @@ import {
   TRUST_CHECKS_ROUTE,
 } from './profile-routes';
 import { ProfileVideos } from './ProfileVideos';
-import { availabilityLabel, availabilityRowWords, categoryLabel, lookPartLabel } from './profile-words';
+import { availabilityRowWords, categoryLabel, lookPartLabel } from './profile-words';
 import { SocialLinksRow } from './SocialLinksRow';
 
 // =============================================================================
@@ -326,21 +327,13 @@ function ManageRows({
   const look = [
     profile.heightCm !== null ? t('profile.spec.cm', { n: profile.heightCm }) : null,
     profile.weightKg !== null ? t('profile.spec.kg', { n: profile.weightKg }) : null,
-    profile.clothingSize !== null
-      ? t(`hub.opt.clothingSize.${profile.clothingSize}`, { defaultValue: profile.clothingSize })
-      : null,
+    profile.clothingSize !== null ? t(valueLabelKey('clothingSize', profile.clothingSize)) : null,
     profile.shoeSizeEu !== null ? t('profile.look.shoeShort', { n: profile.shoeSizeEu }) : null,
   ].filter((part): part is string => part !== null);
-  const availability = availabilityOf(input);
-  const travel = [
-    availability !== null ? availabilityLabel(t, availability, lang) : null,
-    profile.travelReadiness !== null
-      ? t(`hub.opt.travelReadiness.${profile.travelReadiness}`, { defaultValue: profile.travelReadiness })
-      : profile.openToTravel
-        ? t('profile.stats.travelYes')
-        : null,
-    profile.hasPassport === true ? t('profile.availability.passport') : null,
-  ].filter((part): part is string => part !== null);
+  // Status and travel, as the availability editor sets them.
+  const travel = availabilityRows(input)
+    .filter((row) => row.key !== 'passport')
+    .map((row) => availabilityRowWords(t, row, lang).value);
   const types = typeLineCategories(profile.categories).map((category) => categoryLabel(t, category));
 
   return (
@@ -358,7 +351,7 @@ function ManageRows({
       <ListRow
         title={t('profile.manage.availability')}
         subtitle={travel.length > 0 ? travel.join(PART_SEPARATOR) : t('profile.manage.availabilityEmpty')}
-        onPress={go(PROFILE_HUB_ROUTE)}
+        onPress={go(PROFILE_AVAILABILITY_ROUTE)}
       />
       <ListRow
         title={t('profile.manage.workTypes')}
