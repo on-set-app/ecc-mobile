@@ -21,7 +21,10 @@ import { RadioListRow } from '@/src/screens/casting/CastingBits';
 
 // =============================================================================
 // InviteToApplySheet — producer invites a talent to apply to one of their
-// open roles. ON-SET 2 form sheet (R-22): Cancel / "Invite to apply" / Send.
+// open roles. A form sheet (R-22): Cancel / "Invite to apply" / Send. UI/UX
+// step 4b: one line names who the role is for, each project is a titled
+// group of its roles, and the footnote says the talent decides whether to
+// apply and that a role already applied to or invited to can't be picked.
 //
 // The roles come from GET /invitations/roles (owned by the profile screen,
 // which also uses them for its "Applied" state), grouped by project in
@@ -132,6 +135,9 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
         busy,
       }}
     >
+      <Text variant="callout" tone="secondary">
+        {t('invitations.sheetSubtitle', { name })}
+      </Text>
       <FormMessage message={refusal} />
 
       {roles.status === 'loading' ? (

@@ -1131,7 +1131,9 @@
           "measurements": "Chest, waist and hips"
         }
       }
-    }
+    },
+    "talentProfileTitle": "Talent profile",
+    "shareTalentA11y": "Share {{name}}'s profile"
   },
   "notifPrimer": {
     "titleTalent": "Know the moment they reply",
@@ -2702,8 +2704,8 @@
     "sectionTitle": "Invitations",
     "inviteCta": "Invite to project",
     "inviteCtaA11y": "Invite this talent to apply to one of your roles",
-    "sheetTitle": "Invite to project",
-    "sheetSubtitle": "Pick the role you want {{name}} to apply for.",
+    "sheetTitle": "Invite to apply",
+    "sheetSubtitle": "Choose an open role for {{name}}.",
     "closeA11y": "Close invitation sheet",
     "noteLabel": "Note (optional)",
     "notePlaceholder": "Why they fit — the talent sees this with the invite.",
@@ -2729,7 +2731,7 @@
     },
     "invitedTag": "Invited",
     "roles": {
-      "footnote": "Roles this talent already applied to or was invited to can't be picked.",
+      "footnote": "The talent decides whether to apply. Roles they already applied to or were invited to can't be picked.",
       "applied": "Applied",
       "view": "View",
       "viewA11y": "View the application for {{role}}",
