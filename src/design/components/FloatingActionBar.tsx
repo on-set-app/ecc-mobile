@@ -1,15 +1,10 @@
 import { useIsFocused } from 'expo-router';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View, useWindowDimensions } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChromeSurface, ChromeTones, useFloatingChromeKind } from '@/components/ui/chrome-material';
+import { AccentSurface, MaterialSurface } from '@/components/ui/chrome-material';
 import {
   FLOATING_ACTION_BAR_MAX_SECONDARY,
   floatingActionBarFrame,
@@ -20,28 +15,27 @@ import {
   type FloatingActionBarFrame,
   type FloatingActionPrimaryLayout,
 } from '../../lib/floating-chrome';
-import { motion, space } from '../tokens';
+import { space } from '../tokens';
 import { useTheme } from '../theme';
 import { useTabBarInset } from '../use-tab-bar-inset';
 import type { ChromeIconState } from './RoundButton';
 import { useKeyboardVisible } from './KeyboardAvoider';
+import { usePressFeedback } from './Ripple';
 import { Text } from './Text';
 import { useToastBottomBar } from './ToastProvider';
 
 // =============================================================================
-// FloatingActionBar — the pill that floats at the bottom of a detail screen
+// FloatingActionBar — the floating dock: the pill at the bottom of a detail screen
 // with its one committing action (ProducerHero, RoleDetail boards): up to two
 // round secondaries (Save, Share) and the amber primary (Invite to project,
 // Apply for this role). With no primary it is a compact capsule of the
 // secondaries only, against the trailing edge.
 //
-// Material (DESIGN.md, Materials): the capsule is floating chrome, so Liquid
-// Glass on iOS 26+ and the solid `surface` twin with the float shadow
-// elsewhere. The primary is amber-tinted glass on glass-capable iOS, solid
-// amber otherwise; the capsule groups it with its own glass in one
-// GlassContainer (`groupsGlass`) so the two compose rather than stack. The
-// round secondaries are NOT glass (no glass on glass): a solid `chip` fill
-// in both materials, `pressedFill` while pressed.
+// Material (DESIGN.md, Materials): the capsule is the `bar` glass tone —
+// Liquid Glass on iOS 26+, the solid twin with the bar shadow elsewhere. The
+// round secondaries are the `button` tone, drawn as their veil alone on the
+// capsule's glass (never glass on glass). The primary is the amber gradient
+// (AccentSurface). Each press ripples when motion is allowed.
 //
 // Place it as the last child of the screen's root view (it positions itself,
 // absolutely, above the home indicator, or above the tab bar on a tab
@@ -105,8 +99,6 @@ export interface FloatingActionBarProps {
   secondary?: readonly FloatingActionSecondary[];
 }
 
-const PRESSED_SCALE = 0.97;
-
 /** The frame the bar is drawn in on this screen (tab bar and safe area included). */
 function useFloatingActionBarFrame(): FloatingActionBarFrame {
   const { overlap: tabBarOverlap } = useTabBarInset();
@@ -166,7 +158,6 @@ export function useFloatingActionBarInset(
 const NO_SECONDARY: readonly FloatingActionSecondary[] = [];
 
 export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: FloatingActionBarProps) {
-  const kind = useFloatingChromeKind();
   const frame = useFloatingActionBarFrame();
   const { width: windowWidth } = useWindowDimensions();
   const reportHeight = useToastBottomBar();
@@ -198,9 +189,9 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
   if (!shown) return null;
 
   return (
-    <ChromeSurface
-      kind={kind}
-      groupsGlass
+    <MaterialSurface
+      tone="bar"
+      shadow="bar"
       cornerRadius={frame.cornerRadius}
       style={{
         position: 'absolute',
@@ -221,30 +212,13 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
         <SecondaryButton key={item.key} item={item} size={frame.itemSize} />
       ))}
       {primary ? <PrimaryButton primary={primary} size={frame.itemSize} layout={layout} /> : null}
-    </ChromeSurface>
+    </MaterialSurface>
   );
-}
-
-function usePressScale() {
-  const reduceMotion = useReducedMotion();
-  const pressed = useSharedValue(0);
-  const style = useAnimatedStyle(() => ({
-    transform: [{ scale: reduceMotion ? 1 : 1 - pressed.value * (1 - PRESSED_SCALE) }],
-  }));
-  return {
-    style,
-    onPressIn: () => {
-      pressed.value = withTiming(1, { duration: motion.duration.instant });
-    },
-    onPressOut: () => {
-      pressed.value = withTiming(0, { duration: motion.duration.fast });
-    },
-  };
 }
 
 function SecondaryButton({ item, size }: { item: FloatingActionSecondary; size: number }) {
   const theme = useTheme();
-  const press = usePressScale();
+  const press = usePressFeedback(size / 2);
   const inactive = Boolean(item.disabled);
   const selected = Boolean(item.selected);
   const iconState: FloatingActionIconState = {
@@ -264,17 +238,18 @@ function SecondaryButton({ item, size }: { item: FloatingActionSecondary; size: 
         onPress={item.onPress}
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
-        // Solid fill, never glass: it sits on the bar's own glass.
-        style={({ pressed }) => ({
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: pressed ? theme.pressedFill : theme.chip,
-          alignItems: 'center',
-          justifyContent: 'center',
-        })}
       >
-        {item.icon(iconState)}
+        {({ pressed }) => (
+          <MaterialSurface
+            tone="button"
+            pressed={pressed}
+            cornerRadius={size / 2}
+            style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
+          >
+            {item.icon(iconState)}
+            {press.layer}
+          </MaterialSurface>
+        )}
       </Pressable>
     </Animated.View>
   );
@@ -290,8 +265,7 @@ function PrimaryButton({
   layout: FloatingActionPrimaryLayout;
 }) {
   const theme = useTheme();
-  const kind = useFloatingChromeKind();
-  const press = usePressScale();
+  const press = usePressFeedback(size / 2);
   const { label, onPress, loading = false, disabled = false, done = false, icon } = primary;
   const a11yLabel = primary.accessibilityLabel ?? label;
   const pill = {
@@ -338,13 +312,7 @@ function PrimaryButton({
         onPressOut={press.onPressOut}
       >
         {({ pressed }) => (
-          <ChromeSurface
-            kind={kind}
-            tone={ChromeTones.Accent}
-            pressed={pressed}
-            cornerRadius={size / 2}
-            style={pill}
-          >
+          <AccentSurface pressed={pressed} cornerRadius={size / 2} style={pill}>
             {loading ? (
               <ActivityIndicator size="small" color={ink} />
             ) : (
@@ -353,7 +321,8 @@ function PrimaryButton({
                 {icon && layout.showIcon ? icon({ color: ink }) : null}
               </>
             )}
-          </ChromeSurface>
+            {press.layer}
+          </AccentSurface>
         )}
       </Pressable>
     </Animated.View>
@@ -373,7 +342,7 @@ function PrimaryLabel({
   // as two lines still fit the pill (floatingActionPrimaryLayout, tested).
   return (
     <Text
-      variant="headline"
+      variant="label"
       compact
       numberOfLines={layout.maxLines}
       maxFontSizeMultiplier={layout.maxFontScale}

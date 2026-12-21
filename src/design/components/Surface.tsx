@@ -1,58 +1,51 @@
 import { StyleSheet, View, type ViewProps } from 'react-native';
 
+import { MaterialSurface } from '@/components/ui/chrome-material';
+
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
 
 // =============================================================================
-// Surface — the ON-SET 2 card.
-// -----------------------------------------------------------------------------
-// Cards are flat: a white surface on the paper canvas (charcoal on booth black
-// in dark mode), radius 16, no shadow and no border. Hierarchy comes from the
-// type ramp and grouping, not from boxes (DESIGN.md). Use a card only for
-// something tapped as a whole (a role, a project, a person) or a group of
-// rows; never to frame helper text.
+// Surface — the card (DESIGN.md, Shared parts): the `card` glass tone,
+// radius 23, a faint lift on its solid twin. Use a card for something tapped
+// as a whole (a role, a project, a person) or for a group of rows.
 //
-//   elevated — the card. (v1 name; it no longer casts a shadow.)
-//   outlined — same card. Pass `bordered` for the transparent, hairline-
-//              outlined variant (an empty slot, a placeholder).
+//   bordered — a transparent, hairline-outlined slot (an empty slot, a
+//              placeholder). Not glass.
 // =============================================================================
-
-type SurfaceVariant = 'elevated' | 'outlined';
 
 interface Props extends ViewProps {
   padding?: keyof typeof space;
-  /** Defaults to `lg` (16). Media inside a card uses `md` (12). */
+  /** Defaults to `lg` (23, the card). */
   radiusKey?: keyof typeof radius;
-  /** Transparent fill with a hairline outline instead of the white card. */
+  /** Transparent fill with a hairline outline instead of the card. */
   bordered?: boolean;
-  variant?: SurfaceVariant;
 }
 
-export function Surface({
-  padding = 4,
-  radiusKey,
-  bordered = false,
-  variant: _variant = 'elevated',
-  style,
-  children,
-  ...rest
-}: Props) {
+export function Surface({ padding = 4, radiusKey, bordered = false, style, children, ...rest }: Props) {
   const theme = useTheme();
+  const corner = radius[radiusKey ?? 'lg'];
+  if (bordered) {
+    return (
+      <View
+        {...rest}
+        style={[
+          {
+            borderRadius: corner,
+            padding: space[padding],
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: theme.border,
+          },
+          style,
+        ]}
+      >
+        {children}
+      </View>
+    );
+  }
   return (
-    <View
-      {...rest}
-      style={[
-        {
-          backgroundColor: bordered ? 'transparent' : theme.surface,
-          borderRadius: radius[radiusKey ?? 'lg'],
-          padding: space[padding],
-          borderWidth: bordered ? StyleSheet.hairlineWidth : 0,
-          borderColor: theme.border,
-        },
-        style,
-      ]}
-    >
+    <MaterialSurface {...rest} tone="card" shadow="card" cornerRadius={corner} style={[{ padding: space[padding] }, style]}>
       {children}
-    </View>
+    </MaterialSurface>
   );
 }

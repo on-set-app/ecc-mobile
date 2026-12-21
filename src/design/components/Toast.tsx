@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { motion, radius, shadowFloat, space } from '../tokens';
+import { motion, radius, shadows, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
@@ -105,9 +105,9 @@ export function Toast({
           backgroundColor: palette.bg,
           shadowColor: theme.shadow.md,
           shadowOpacity: 1,
-          shadowRadius: shadowFloat.radius,
-          shadowOffset: shadowFloat.offset,
-          elevation: shadowFloat.elevation,
+          shadowRadius: shadows.float.radius,
+          shadowOffset: shadows.float.offset,
+          elevation: shadows.float.elevation,
         },
         animatedStyle,
       ]}

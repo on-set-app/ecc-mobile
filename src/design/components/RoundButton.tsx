@@ -1,13 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { ChromeSurface, useFloatingChromeKind } from '@/components/ui/chrome-material';
+import { MaterialSurface } from '@/components/ui/chrome-material';
 import {
   roundButtonMetrics,
   RoundButtonSizes,
@@ -15,17 +10,16 @@ import {
 } from '../../lib/floating-chrome';
 import { mirrorForDirection } from '../../i18n/direction';
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
-import { motion } from '../tokens';
 import { useTheme } from '../theme';
+import { usePressFeedback } from './Ripple';
 
 // =============================================================================
-// RoundButton — a circular icon button that floats over content: back,
-// settings, more and share at the top of a screen (48), and the previous /
-// next arrows over a photo (`size="compact"`, a 44 circle in a 48 hit box).
-// Floating chrome (DESIGN.md, Materials): Liquid Glass on iOS 26+, the solid
-// `surface` twin with the float shadow elsewhere. Never inside a sheet, a
-// card or the floating action bar (no glass on glass; the bar draws its own
-// round secondaries).
+// RoundButton — the round glass button of the screen header (back, settings,
+// more, share, filters; a 44 circle in a 48 hit box), and the previous /
+// next arrows over a photo (`size="compact"`, 36 in a 48 box). The `button`
+// glass tone (DESIGN.md, Materials): Liquid Glass on iOS 26+, its veil alone
+// inside other glass, the solid twin elsewhere. Pressed: the pressed fill, a
+// ripple and a slight scale (the last two only with motion allowed).
 //
 // The icon is the child. Pass a function to get the icon colour for the
 // current state (ink, tertiary when disabled). `mirrored` flips a
@@ -51,7 +45,6 @@ export interface RoundButtonProps
 }
 
 const PRESSED_SCALE = 0.94;
-
 export function RoundButton({
   accessibilityLabel,
   children,
@@ -65,16 +58,10 @@ export function RoundButton({
   ...rest
 }: RoundButtonProps) {
   const theme = useTheme();
-  const kind = useFloatingChromeKind();
   const direction = useLayoutDirection();
-  const reduceMotion = useReducedMotion();
-  const pressed = useSharedValue(0);
   const { diameter, hitBox } = roundButtonMetrics(size);
+  const press = usePressFeedback(diameter / 2, PRESSED_SCALE);
   const inactive = Boolean(disabled);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: reduceMotion ? 1 : 1 - pressed.value * (1 - PRESSED_SCALE) }],
-  }));
 
   const iconState: ChromeIconState = {
     color: inactive ? theme.text.tertiary : theme.text.primary,
@@ -88,11 +75,11 @@ export function RoundButton({
       accessibilityState={{ ...accessibilityState, disabled: inactive }}
       disabled={inactive}
       onPressIn={(e) => {
-        pressed.value = withTiming(1, { duration: motion.duration.instant });
+        press.onPressIn(e);
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        pressed.value = withTiming(0, { duration: motion.duration.fast });
+        press.onPressOut();
         onPressOut?.(e);
       }}
       // Caller style positions the button; the hit box always wins.
@@ -102,17 +89,19 @@ export function RoundButton({
       ]}
     >
       {({ pressed: isPressed }) => (
-        <Animated.View style={animatedStyle}>
-          <ChromeSurface
-            kind={kind}
+        <Animated.View style={press.style}>
+          <MaterialSurface
+            tone="button"
             pressed={isPressed}
+            shadow="float"
             cornerRadius={diameter / 2}
             style={{ width: diameter, height: diameter, alignItems: 'center', justifyContent: 'center' }}
           >
             <View style={mirrored ? mirrorForDirection(direction) : undefined}>
               {typeof children === 'function' ? children(iconState) : children}
             </View>
-          </ChromeSurface>
+            {press.layer}
+          </MaterialSurface>
         </Animated.View>
       )}
     </Pressable>

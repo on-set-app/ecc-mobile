@@ -5,10 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formSheetVerbState } from '../sheet-action';
 import { useTheme } from '../theme';
-import { radius, space } from '../tokens';
+import { space } from '../tokens';
 import { HeaderTextButton } from './HeaderTextButton';
 import { KeyboardAvoider, useSheetBottomPadding } from './KeyboardAvoider';
 import { SheetBar } from './SheetBar';
+import { SheetPanel } from './SheetPanel';
 import { Stack } from './Stack';
 import { Text } from './Text';
 
@@ -22,8 +23,8 @@ import { Text } from './Text';
 // filled pill (round 4, E4 — decision 10), red for `tone: 'danger'`, muted
 // when disabled, never hidden. Cancel stays plain text.
 //
-// The sheet sits on the grouped canvas (`theme.bg`) so inset list groups and
-// fields read as surfaces on it, like an iOS form sheet. Every dismiss path
+// The sheet is the `sheet` glass surface (SheetPanel) with its grabber; list
+// groups and fields read as surfaces on it. Every dismiss path
 // (scrim, hardware back, Cancel) is blocked while `busy`, so a sheet cannot
 // vanish mid-request.
 // =============================================================================
@@ -130,18 +131,12 @@ export function FormSheet({
         <KeyboardAvoider
           style={[{ justifyContent: 'flex-end' }, fill ? { paddingTop: insets.top + space[2] } : null]}
         >
-          <View
+          <SheetPanel
             style={{
-              backgroundColor: theme.bg,
-              borderTopLeftRadius: radius.xl,
-              borderTopRightRadius: radius.xl,
               ...(fill ? { height: SHEET_MAX_HEIGHT, flexShrink: 1 } : { maxHeight: SHEET_MAX_HEIGHT }),
               paddingBottom: footer ? 0 : bottomPadding,
             }}
           >
-            <View style={{ alignItems: 'center', paddingTop: space[2] }}>
-              <View style={{ width: 36, height: 5, borderRadius: radius.pill, backgroundColor: theme.border }} />
-            </View>
 
             {/* Header: Cancel leading, title centred, verb trailing. */}
             <SheetBar
@@ -193,7 +188,7 @@ export function FormSheet({
                 {footer}
               </View>
             ) : null}
-          </View>
+          </SheetPanel>
         </KeyboardAvoider>
       </View>
     </Modal>
