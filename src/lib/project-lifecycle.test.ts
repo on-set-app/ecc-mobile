@@ -55,6 +55,10 @@ describe('canFinish', () => {
     expect(canFinish(project('REJECTED', { firstPublishedAt: PUBLISHED_AT }))).toBe(true);
   });
 
+  it('offers it on an archived draft even without firstPublishedAt', () => {
+    expect(canFinish(project('DRAFT', { archivedAt: ARCHIVED_AT }))).toBe(true);
+  });
+
   it('never offers it on a draft that was never published', () => {
     expect(canFinish(project('DRAFT', { firstPublishedAt: null }))).toBe(false);
     expect(canFinish(project('DRAFT'))).toBe(false);

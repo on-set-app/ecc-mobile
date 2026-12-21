@@ -37,11 +37,14 @@ export function canArchive(project: LifecycleFields): boolean {
 
 /**
  * Finish is offered on a live project and on a draft or a project needing
- * changes that was ever published. A CLOSED project is already finished
- * (the server answers 200 unchanged, so there is nothing to offer).
+ * changes that was ever published. An archived draft was published by
+ * definition, so `archivedAt` alone is enough (a server may send it without
+ * `firstPublishedAt`). A CLOSED project is already finished (the server
+ * answers 200 unchanged, so there is nothing to offer).
  */
 export function canFinish(project: LifecycleFields): boolean {
   if (project.status === ProjectStatuses.PUBLISHED) return true;
+  if (isArchivedDraft(project)) return true;
   if (project.status === ProjectStatuses.DRAFT || project.status === ProjectStatuses.REJECTED) {
     return firstPublishedAtOf(project) !== null;
   }
