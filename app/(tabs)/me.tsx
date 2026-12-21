@@ -538,23 +538,25 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
           {/* The company's own facts, private ones included. Country,
               portfolio links and the read-only phone join this group once
               the producer profile carries them. */}
-          <ListGroup>
-            {profile.website ? (
-              <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
-            ) : null}
-            {/* Round 4 set 3: the contact person — the producer's eyes only
-                (and ON-SET's), never on the public page. */}
-            {profile.contactName ? (
-              <ListRow
-                kind="fact"
-                title={t('profile.producer.contactPerson')}
-                value={[profile.contactName, profile.jobTitle]
-                  .filter((part): part is string => Boolean(part))
-                  .map(isolate)
-                  .join(' · ')}
-              />
-            ) : null}
-          </ListGroup>
+          {profile.website || profile.contactName ? (
+            <ListGroup>
+              {profile.website ? (
+                <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
+              ) : null}
+              {/* Round 4 set 3: the contact person — the producer's eyes only
+                  (and ON-SET's), never on the public page. */}
+              {profile.contactName ? (
+                <ListRow
+                  kind="fact"
+                  title={t('profile.producer.contactPerson')}
+                  value={[profile.contactName, profile.jobTitle]
+                    .filter((part): part is string => Boolean(part))
+                    .map(isolate)
+                    .join(' · ')}
+                />
+              ) : null}
+            </ListGroup>
+          ) : null}
 
           <ProducerLifetimeTiles stats={stats} />
           <ProducerPlanCard plan={plan} />
