@@ -171,10 +171,15 @@ function BookingDetailScreen() {
           : await getMyBooking(id);
       setLoad({ status: 'ready', booking });
       if (booking.status === 'COMPLETED') void refreshRatings(id);
-      if (role === 'PRODUCER' && booking.role) {
-        getProject(booking.role.projectId)
-          .then((project) => setMayManage(projectAllows(project, 'BOOKING_MANAGE')))
-          .catch(() => setMayManage(false));
+      if (role === 'PRODUCER') {
+        // No role preview (no project to read): the server decides.
+        if (!booking.role) {
+          setMayManage(true);
+        } else {
+          getProject(booking.role.projectId)
+            .then((project) => setMayManage(projectAllows(project, 'BOOKING_MANAGE')))
+            .catch(() => setMayManage(false));
+        }
       }
     } catch (err) {
       const message =
