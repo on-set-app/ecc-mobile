@@ -161,7 +161,6 @@
     "welcome": {
       "skip": "Skip",
       "skipA11y": "Skip to Create account",
-      "next": "Next slide",
       "pageOf": "Slide {{current}} of {{total}}",
       "getStarted": "Get started",
       "slide1": {
@@ -175,7 +174,8 @@
       "slide3": {
         "title": "Time to meet, ON-SET",
         "body": "Connect directly with emerging talent and build your next project."
-      }
+      },
+      "pager": "Welcome slides"
     },
     "social": {
       "appleBusy": "Continuing with Apple…",

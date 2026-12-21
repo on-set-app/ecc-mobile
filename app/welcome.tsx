@@ -128,8 +128,8 @@ function WelcomeScreen() {
     if (next !== index) setIndex(next);
   };
 
-  const goNext = () => {
-    const next = nextIntroSlideIndex(index, COUNT);
+  const goTo = (next: number) => {
+    if (next < 0 || next >= COUNT || next === index) return;
     listRef.current?.scrollToOffset({
       offset: introPageOffset(next, COUNT, direction, width),
       animated: motionAllowed,
@@ -137,6 +137,7 @@ function WelcomeScreen() {
     // An animated scroll reports its own progress (onScroll); a jump is final.
     if (!motionAllowed) setIndex(next);
   };
+  const goNext = () => goTo(nextIntroSlideIndex(index, COUNT));
 
   // Skip, Get started and Sign in: the slides are done on this device.
   const leave = (href: string) => {
@@ -234,13 +235,25 @@ function WelcomeScreen() {
           paddingBottom: insets.bottom + space[4],
         }}
       >
+        {/* The dots: a tap pages on; for a screen reader one adjustable
+            control ("Welcome slides, slide 2 of 3"), swiped up or down to
+            move between the slides. */}
         <Pressable
+          // Not disabled on the last slide: a screen reader still moves back.
           onPress={goNext}
-          disabled={last}
-          accessibilityRole="button"
-          accessibilityLabel={t('auth.welcome.next')}
-          accessibilityValue={{ text: t('auth.welcome.pageOf', { current: index + 1, total: COUNT }) }}
-          accessibilityState={{ disabled: last }}
+          accessibilityRole="adjustable"
+          accessibilityLabel={t('auth.welcome.pager')}
+          accessibilityValue={{
+            min: 1,
+            max: COUNT,
+            now: index + 1,
+            text: t('auth.welcome.pageOf', { current: index + 1, total: COUNT }),
+          }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === 'increment') goTo(index + 1);
+            if (event.nativeEvent.actionName === 'decrement') goTo(index - 1);
+          }}
           style={{
             alignSelf: 'flex-start',
             minHeight: MIN_TOUCH_TARGET,
