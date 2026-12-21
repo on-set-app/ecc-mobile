@@ -1,14 +1,12 @@
 import { PICKABLE_TALENT_CATEGORIES } from '../shared/enums';
 import { offeredCategories } from './talent-types';
 import {
-  canCheckWorkType,
   checkWorkTypes,
   toggleWorkType,
   toggleWorkTypeKind,
   workTypeChecklist,
   workTypeGroups,
   workTypesDraft,
-  WORK_TYPES_MAX,
 } from './work-types';
 
 const groups = workTypeGroups(PICKABLE_TALENT_CATEGORIES);
@@ -66,14 +64,9 @@ describe('picking', () => {
     expect(toggleWorkTypeKind(draft, 'ACTOR').categories).toEqual(['EXTRA']);
   });
 
-  test('up to three work types', () => {
-    expect(WORK_TYPES_MAX).toBe(3);
+  test('content creator and voice over add no tab', () => {
     const all = workTypesDraft(['ACTOR', 'COMMERCIAL_TALENT', 'BEAUTY_MODEL']);
-    expect(canCheckWorkType(all)).toBe(false);
-    const full = { ...all, tabs: ['ACTING', 'COMMERCIAL', 'MODELING'] as const };
-    // Content creator and voice over are not work types: they never count.
-    expect(toggleWorkTypeKind(full, 'VOICE_OVER').tabs).toHaveLength(3);
-    expect(canCheckWorkType(workTypesDraft(['ACTOR']))).toBe(true);
+    expect(toggleWorkTypeKind(all, 'VOICE_OVER').tabs).toEqual(all.tabs);
   });
 });
 

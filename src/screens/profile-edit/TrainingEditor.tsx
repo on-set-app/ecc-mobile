@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ScrollViewInstance } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { Button, Input, Stack, Text } from '@/src/design/components';
 import { numericInput } from '@/src/lib/numeric-input';
@@ -10,6 +12,8 @@ import {
   trainingDraftOf,
   trainingEntries,
   trainingPatch,
+  entryFormEdited,
+  entryIndexAfterRemove,
   type TrainingDraft,
   type TrainingError,
   type TrainingErrors,
@@ -39,6 +43,8 @@ const YEAR_DIGITS = 4;
 interface EntryForm {
   readonly index: number | null;
   readonly draft: TrainingDraft;
+  /** The draft the form opened with: a change from it is unsaved input. */
+  readonly start: TrainingDraft;
   readonly errors: TrainingErrors;
 }
 
@@ -54,8 +60,17 @@ function textsByIndex(entries: readonly { title: string; place?: string | null }
 
 export function TrainingEditor() {
   const { t } = useTranslation();
-  const editor = useProfileFieldEditor((profile) => trainingEntries(profile.training));
   const [form, setForm] = useState<EntryForm | null>(null);
+  const editor = useProfileFieldEditor((profile) => trainingEntries(profile.training), {
+    extraDirty: form !== null && entryFormEdited(form.draft, form.start),
+  });
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const reduceMotion = useReducedMotion();
+  const openForm = (index: number | null, draft: TrainingDraft) => {
+    setForm({ index, draft, start: draft, errors: {} });
+    // The form opens under the list: bring it into view once it has laid out.
+    requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: !reduceMotion }));
+  };
 
   const errorText = (error: TrainingError | undefined): string | undefined => {
     switch (error) {
@@ -105,7 +120,6 @@ export function TrainingEditor() {
     const sent = withOpenEntry(editor.draft);
     if (sent === null) return;
     const patch = trainingPatch(sent);
-    if (patch === null) return;
     void editor.save(patch, {
       redacted: (saved) => redactedFields(textsByIndex(sent), textsByIndex(saved.training ?? [])).length > 0,
     });
@@ -116,6 +130,7 @@ export function TrainingEditor() {
       title={t('profile.sections.training')}
       editor={editor}
       onSave={onSave}
+      scrollRef={scrollRef}
       intro={t('profile.empty.training')}
     >
       {(entries) => (
@@ -133,10 +148,14 @@ export function TrainingEditor() {
                 .filter(Boolean)
                 .join(' · ') || undefined,
             }))}
-            onEdit={(index) => setForm({ index, draft: trainingDraftOf(entries[index]), errors: {} })}
+            onEdit={(index) => openForm(index, trainingDraftOf(entries[index]))}
             onRemove={(index) => {
               editor.setDraft((prev) => prev.filter((_, i) => i !== index));
-              setForm((prev) => (prev?.index === index ? null : prev));
+              setForm((prev) => {
+                if (prev === null) return prev;
+                const next = entryIndexAfterRemove(prev.index, index);
+                return next === 'closed' ? null : { ...prev, index: next };
+              });
             }}
           />
           {form !== null ? (
@@ -181,7 +200,7 @@ export function TrainingEditor() {
               variant="tinted"
               size="md"
               fullWidth
-              onPress={() => setForm({ index: null, draft: EMPTY_TRAINING_DRAFT, errors: {} })}
+              onPress={() => openForm(null, EMPTY_TRAINING_DRAFT)}
             />
           ) : (
             <Text variant="footnote" tone="secondary">

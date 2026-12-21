@@ -1100,13 +1100,15 @@
         "video": "Video, {{duration}}",
         "added": "Added {{month}}",
         "showreelNote": "Your showreel now. Picking it makes it your intro instead.",
-        "saveFailed": "Couldn't change your introduction video. Try again."
+        "saveFailed": "Couldn't change your introduction video. Try again.",
+        "fromShowreelTitle": "Use your showreel as the intro?",
+        "fromShowreelBody": "It stops being your showreel, so your Acting checklist will ask for a showreel again.",
+        "fromShowreelConfirm": "Use as intro"
       },
       "workTypes": {
-        "intro": "Pick up to {{max}}. Each one adds a tab that producers see. Finish its checklist to rank first for those roles.",
+        "intro": "Each work type adds a tab that producers see. Finish its checklist to rank first for those roles.",
         "untabbed": "You can pick these and they show on your profile line. Their own tabs come later.",
         "ready": "Ready",
-        "maxHint": "You've picked {{max}}. Uncheck one to pick this.",
         "done": "Done",
         "toDo": "To do",
         "checklistAfterSave": "Save to see this tab's checklist.",

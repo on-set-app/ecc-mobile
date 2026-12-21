@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePreventRemove, useRouter } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -8,6 +8,7 @@ import {
   Platform,
   ScrollView,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import { Button, SheetHeader, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
@@ -22,8 +23,9 @@ import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-clien
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 // =============================================================================
-// The talent profile phase's field editors (M3): playing age, training,
-// recent brands, "not open to" and chest / waist / hips. Each is a modal
+// The talent profile phase's field editors (M3): work types, playing age,
+// training, recent brands, "not open to", chest / waist / hips and the intro
+// video. Each is a modal
 // form sheet over the owner's profile, like Edit profile: Cancel leading
 // (asks before throwing edits away), Save trailing (the one amber verb),
 // solid content. The editor loads GET /talents/me, keeps a draft, and Save
@@ -31,53 +33,82 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 // Save stays tappable on an untouched draft: writing a section, even
 // unchanged or empty, stamps sectionsSavedAt, which readiness counts
 // (delta 2, B4).
+// With unsaved edits, Cancel and the swipe-down both ask before discarding
+// (usePreventRemove). One Save at a time: a second tap while the first is in
+// flight does nothing, so the sheet never pops twice.
 // =============================================================================
 
 /** Where Cancel and Save go back to when the stack has no previous screen. */
 const BACK_FALLBACK = '/(tabs)';
 const KEYBOARD_OFFSET_IOS = 12;
 
-type Load =
+type Load<S> =
   | { readonly status: 'loading' }
   | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly profile: TalentPublicView; readonly initial: string };
+  | { readonly status: 'ready'; readonly profile: S; readonly initial: string };
 
 export interface SaveOptions {
   /** Whether the server changed text it was sent (contact-detail redaction). */
   readonly redacted?: (saved: TalentPublicView) => boolean;
 }
 
-export interface ProfileFieldEditorApi<D> {
-  readonly load: Load;
+export interface SubmitOptions {
+  /** The toast when the write fails with nothing more specific. */
+  readonly fallbackKey?: string;
+}
+
+export interface EditorOptions<S> {
+  /** What the editor reads on mount; GET /talents/me by default. */
+  readonly loader?: () => Promise<S>;
+  /** Unsaved input outside the draft (an open entry form) also counts as an edit. */
+  readonly extraDirty?: boolean;
+  /** The line when the load fails with nothing more specific. */
+  readonly loadErrorKey?: string;
+}
+
+export interface ProfileFieldEditorApi<D, S = TalentPublicView> {
+  readonly load: Load<S>;
   readonly draft: D | null;
   readonly setDraft: (update: (prev: D) => D) => void;
   readonly saving: boolean;
-  /** Back, after asking when the draft has changed. */
+  /** Back, after asking when there are unsaved edits. */
   readonly cancel: () => void;
-  /** PATCH /talents/me with the checked body, then back. */
-  readonly save: (patch: ProfilePatch, options?: SaveOptions) => Promise<void>;
+  /**
+   * PATCH /talents/me with the checked body, then back. A null body (the
+   * shared schema refused what the form let through) says the save failed.
+   */
+  readonly save: (patch: ProfilePatch | null, options?: SaveOptions) => Promise<void>;
+  /** Any other write, then back: the toast says "Profile saved." on success. */
+  readonly submit: (write: () => Promise<unknown>, options?: SubmitOptions) => Promise<void>;
 }
 
 /** One editor's load, draft, Cancel and Save. */
-export function useProfileFieldEditor<D>(draftOf: (profile: TalentPublicView) => D): ProfileFieldEditorApi<D> {
+export function useProfileFieldEditor<D, S = TalentPublicView>(
+  draftOf: (source: S) => D,
+  { loader, extraDirty = false, loadErrorKey = 'profile.errors.load' }: EditorOptions<S> = {},
+): ProfileFieldEditorApi<D, S> {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [load, setLoad] = useState<Load<S>>({ status: 'loading' });
   const [draft, setDraftState] = useState<D | null>(null);
   const [saving, setSaving] = useState(false);
-  // Read once on mount; a later draftOf identity must not reload the form.
+  // A double tap lands before `saving` re-renders: this ref holds the second.
+  const inFlight = useRef(false);
+  // Read once on mount; a later draftOf or loader identity must not reload the form.
   const draftOfRef = useRef(draftOf);
+  const loaderRef = useRef(loader ?? (getOwnTalentProfile as unknown as () => Promise<S>));
+  const loadErrorKeyRef = useRef(loadErrorKey);
 
   useEffect(() => {
     let cancelled = false;
-    getOwnTalentProfile()
-      .then((profile) => {
+    loaderRef.current()
+      .then((source) => {
         if (cancelled) return;
-        const initial = draftOfRef.current(profile);
+        const initial = draftOfRef.current(source);
         setDraftState(initial);
-        setLoad({ status: 'ready', profile, initial: JSON.stringify(initial) });
+        setLoad({ status: 'ready', profile: source, initial: JSON.stringify(initial) });
       })
       .catch(async (err: unknown) => {
         if (cancelled) return;
@@ -85,70 +116,116 @@ export function useProfileFieldEditor<D>(draftOf: (profile: TalentPublicView) =>
           await signOutToWelcome(router);
           return;
         }
-        setLoad({ status: 'error', message: apiErrorCopy(err, t, { fallbackKey: 'profile.errors.load' }) });
+        setLoad({ status: 'error', message: apiErrorCopy(err, t, { fallbackKey: loadErrorKeyRef.current }) });
       });
     return () => {
       cancelled = true;
     };
   }, [router, t]);
 
-  const dirty = load.status === 'ready' && draft !== null && JSON.stringify(draft) !== load.initial;
+  const dirty =
+    load.status === 'ready' && draft !== null && (extraDirty || JSON.stringify(draft) !== load.initial);
+  // The swipe-down asks too (usePreventRemove, below); lifted before every
+  // deliberate exit. The hook's release function reaches `leave` via a ref.
+  const allowDismissRef = useRef<() => void>(() => undefined);
 
-  const cancel = () => {
-    if (!dirty) {
-      safeBack(router, BACK_FALLBACK);
-      return;
-    }
+  const leave = () => {
+    allowDismissRef.current();
+    safeBack(router, BACK_FALLBACK);
+  };
+
+  const askDiscard = () => {
     confirmSheet.show({
       title: t('profile.discard.title'),
       message: t('profile.discard.body'),
-      actions: [
-        {
-          label: t('profile.discard.confirm'),
-          variant: 'destructive',
-          onPress: () => safeBack(router, BACK_FALLBACK),
-        },
-      ],
+      actions: [{ label: t('profile.discard.confirm'), variant: 'destructive', onPress: leave }],
       cancelLabel: t('profile.discard.keepEditing'),
     });
   };
 
-  const save = async (patch: ProfilePatch, options: SaveOptions = {}) => {
-    if (saving) return;
+  const allowDismiss = usePreventRemove(dirty && !saving, askDiscard);
+  useEffect(() => {
+    allowDismissRef.current = allowDismiss;
+  }, [allowDismiss]);
+
+  const cancel = () => {
+    if (dirty) askDiscard();
+    else leave();
+  };
+
+  const run = async <R,>(
+    write: () => Promise<R>,
+    onSaved: (result: R) => void,
+    fallbackKey: string,
+  ): Promise<void> => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
     try {
-      const saved = await updateTalentProfile(patch);
-      if (options.redacted?.(saved)) toast.showInfo(t('profile.redactedOnSave'));
-      else toast.showSuccess(t('profile.saveSuccess'));
-      safeBack(router, BACK_FALLBACK);
+      const result = await write();
+      onSaved(result);
+      leave();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await signOutToWelcome(router);
         return;
       }
-      toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'profile.errors.save' }));
+      toast.showServerError(apiErrorCopy(err, t, { fallbackKey }));
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   };
 
+  const save = async (patch: ProfilePatch | null, options: SaveOptions = {}) => {
+    if (patch === null) {
+      const message = t('profile.errors.save');
+      toast.showError(message);
+      AccessibilityInfo.announceForAccessibility(message);
+      return;
+    }
+    await run(
+      () => updateTalentProfile(patch),
+      (saved) => {
+        if (options.redacted?.(saved)) toast.showInfo(t('profile.redactedOnSave'));
+        else toast.showSuccess(t('profile.saveSuccess'));
+      },
+      'profile.errors.save',
+    );
+  };
+
+  const submit = (write: () => Promise<unknown>, { fallbackKey = 'profile.errors.save' }: SubmitOptions = {}) =>
+    run(write, () => toast.showSuccess(t('profile.saveSuccess')), fallbackKey);
+
   const setDraft = (update: (prev: D) => D) => setDraftState((prev) => (prev === null ? prev : update(prev)));
 
-  return { load, draft, setDraft, saving, cancel, save };
+  return { load, draft, setDraft, saving, cancel, save, submit };
 }
 
-interface FrameProps<D> {
+interface FrameProps<D, S> {
   readonly title: string;
-  readonly editor: ProfileFieldEditorApi<D>;
+  readonly editor: ProfileFieldEditorApi<D, S>;
   /** Checks the draft and calls editor.save, or marks what is wrong. */
   readonly onSave: () => void;
   /** One line under the header saying what the section is for. */
   readonly intro?: string;
   readonly children: (draft: D) => ReactNode;
+  /** False hides Save (nothing to save yet, e.g. no videos to pick). */
+  readonly canSave?: boolean;
+  /** The form's scroll view, for an editor that scrolls a field into view. */
+  readonly scrollRef?: RefObject<ScrollViewInstance | null>;
 }
 
 /** The sheet around an editor: header, loading and error states, scrolling form. */
-export function ProfileFieldEditorFrame<D>({ title, editor, onSave, intro, children }: FrameProps<D>) {
+export function ProfileFieldEditorFrame<D, S>({
+  title,
+  editor,
+  onSave,
+  intro,
+  children,
+  canSave = true,
+  scrollRef,
+}: FrameProps<D, S>) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -162,7 +239,7 @@ export function ProfileFieldEditorFrame<D>({ title, editor, onSave, intro, child
         title={title}
         leftAction={cancelAction}
         rightAction={
-          ready
+          ready && canSave
             ? { label: t('profile.saveShort'), emphasized: true, busy: saving, disabled: saving, onPress: onSave }
             : undefined
         }
@@ -197,6 +274,7 @@ export function ProfileFieldEditorFrame<D>({ title, editor, onSave, intro, child
           keyboardVerticalOffset={Platform.OS === 'ios' ? KEYBOARD_OFFSET_IOS : 0}
         >
           <ScrollView
+            ref={scrollRef}
             contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={{ padding: space[4], paddingBottom: space[16] }}
             keyboardShouldPersistTaps="handled"

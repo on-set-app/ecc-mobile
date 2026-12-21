@@ -135,19 +135,27 @@ export function checkMeasurements(draft: MeasurementsDraft): FormCheck<ProfilePa
 // Not open to
 // -----------------------------------------------------------------------------
 
-/** The chips this build knows, from what the profile holds. */
-export function notOpenToDraft(values: readonly string[] | undefined): NotOpenToChip[] {
-  return NOT_OPEN_TO_CHIPS.filter((chip) => (values ?? []).includes(chip));
+/**
+ * What the profile holds: the chips this build knows in chip order, then any
+ * value from a newer server as sent. Unknown values are never shown as chips
+ * and never dropped: Save sends them back untouched (like work types).
+ */
+export function notOpenToDraft(values: readonly string[] | undefined): string[] {
+  const held = values ?? [];
+  return [...NOT_OPEN_TO_CHIPS.filter((chip) => held.includes(chip)), ...held.filter((value) => !isNotOpenToChip(value))];
 }
 
-export function toggleNotOpenTo(picked: readonly NotOpenToChip[], chip: NotOpenToChip): NotOpenToChip[] {
-  const next = picked.includes(chip) ? picked.filter((value) => value !== chip) : [...picked, chip];
-  return NOT_OPEN_TO_CHIPS.filter((value) => next.includes(value));
+export function toggleNotOpenTo(picked: readonly string[], chip: NotOpenToChip): string[] {
+  return notOpenToDraft(picked.includes(chip) ? picked.filter((value) => value !== chip) : [...picked, chip]);
 }
 
-/** [] is the answer "open to all of it"; it still stamps the section. */
+/**
+ * [] is the answer "open to all of it"; it still stamps the section. The
+ * known chips are checked by the shared schema; the full list is sent.
+ */
 export function notOpenToPatch(picked: readonly string[]): ProfilePatch | null {
-  return parsePatch({ notOpenTo: picked.filter(isNotOpenToChip) });
+  const patch = parsePatch({ notOpenTo: picked.filter(isNotOpenToChip) });
+  return patch ? { ...patch, notOpenTo: [...picked] as NotOpenToChip[] } : null;
 }
 
 // -----------------------------------------------------------------------------
@@ -299,4 +307,24 @@ export function recentBrandsPatch(entries: readonly RecentBrandInput[], now: Dat
     .sort((a, b) => b.entry.month.localeCompare(a.entry.month) || a.index - b.index)
     .map(({ entry }) => entry);
   return parsePatch({ recentBrands: kept });
+}
+
+// -----------------------------------------------------------------------------
+// Entry lists (training, recent brands)
+// -----------------------------------------------------------------------------
+
+/** Whether an open entry form holds input that Save or Cancel would lose. */
+export function entryFormEdited<T>(draft: T, start: T): boolean {
+  return JSON.stringify(draft) !== JSON.stringify(start);
+}
+
+/**
+ * The open entry form's row after row `removed` is taken out of the list:
+ * 'closed' when it was that row, one lower when it sat below it. A new entry
+ * (null) is not in the list.
+ */
+export function entryIndexAfterRemove(index: number | null, removed: number): number | null | 'closed' {
+  if (index === null) return null;
+  if (index === removed) return 'closed';
+  return index > removed ? index - 1 : index;
 }

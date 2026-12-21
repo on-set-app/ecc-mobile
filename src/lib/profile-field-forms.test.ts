@@ -7,6 +7,8 @@ import {
   checkTrainingEntry,
   EMPTY_RECENT_BRAND_DRAFT,
   EMPTY_TRAINING_DRAFT,
+  entryFormEdited,
+  entryIndexAfterRemove,
   measurementsDraft,
   notOpenToDraft,
   notOpenToPatch,
@@ -78,19 +80,25 @@ describe('measurements', () => {
 });
 
 describe('not open to', () => {
-  test('known chips only, in the list order', () => {
-    expect(notOpenToDraft(['محتوى سياسي', 'غير معروف', 'مايوه'])).toEqual(['مايوه', 'محتوى سياسي']);
+  test('known chips in the list order, then values from a newer server as sent', () => {
+    expect(notOpenToDraft(['محتوى سياسي', 'غير معروف', 'مايوه'])).toEqual(['مايوه', 'محتوى سياسي', 'غير معروف']);
     expect(notOpenToDraft(undefined)).toEqual([]);
   });
 
-  test('toggling keeps the list order', () => {
+  test('toggling keeps the list order and the unknown values', () => {
     expect(toggleNotOpenTo(['محتوى سياسي'], 'إعلانات كحوليات')).toEqual(['إعلانات كحوليات', 'محتوى سياسي']);
     expect(toggleNotOpenTo(['مايوه', 'محتوى سياسي'], 'مايوه')).toEqual(['محتوى سياسي']);
+    expect(toggleNotOpenTo(['غير معروف'], 'مايوه')).toEqual(['مايوه', 'غير معروف']);
   });
 
   test('[] is the answer "none", never null', () => {
     expect(notOpenToPatch([])).toEqual({ notOpenTo: [] });
     expect(notOpenToPatch(['مايوه'])).toEqual({ notOpenTo: ['مايوه'] });
+  });
+
+  test('a value this build does not know is sent back untouched', () => {
+    expect(notOpenToPatch(['مايوه', 'غير معروف'])).toEqual({ notOpenTo: ['مايوه', 'غير معروف'] });
+    expect(notOpenToPatch(['غير معروف'])).toEqual({ notOpenTo: ['غير معروف'] });
   });
 });
 
@@ -223,5 +231,19 @@ describe('recent brands', () => {
   test('ten at most', () => {
     expect(canAddRecentBrand(Array.from({ length: 9 }))).toBe(true);
     expect(canAddRecentBrand(Array.from({ length: 10 }))).toBe(false);
+  });
+});
+
+describe('entry lists', () => {
+  test('an open form counts as an edit only once it differs from where it started', () => {
+    expect(entryFormEdited(EMPTY_TRAINING_DRAFT, EMPTY_TRAINING_DRAFT)).toBe(false);
+    expect(entryFormEdited({ ...EMPTY_TRAINING_DRAFT, title: 'Workshop' }, EMPTY_TRAINING_DRAFT)).toBe(true);
+  });
+
+  test('removing a row keeps the open form on the same entry', () => {
+    expect(entryIndexAfterRemove(2, 0)).toBe(1);
+    expect(entryIndexAfterRemove(2, 3)).toBe(2);
+    expect(entryIndexAfterRemove(2, 2)).toBe('closed');
+    expect(entryIndexAfterRemove(null, 0)).toBeNull();
   });
 });

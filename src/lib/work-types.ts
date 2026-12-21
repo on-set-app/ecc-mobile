@@ -6,15 +6,13 @@ import { categoriesToValidate } from './talent-types';
 
 // =============================================================================
 // The Work types screen (WorkTypes board, brief decision 1): the talent picks
-// up to 3 work types — the profile tabs Acting, Commercial and Modeling —
+// work types — the profile tabs Acting, Commercial and Modeling, so at most
+// the board's 3 —
 // and the kinds inside each (Actor / Extra; Commercial talent; Fashion,
 // Beauty, Fitness, Parts model). Content creator and Voice over have no tab
 // yet: they can be picked and show on the profile's type line. What is
 // saved is the categories list (PATCH /talents/me). Pure, so it is tested.
 // =============================================================================
-
-/** At most this many work types (tabs). */
-export const WORK_TYPES_MAX = 3;
 
 export interface WorkTypeGroup {
   readonly tab: ProfileTab;
@@ -55,11 +53,6 @@ function inTabOrder(tabs: readonly ProfileTab[]): ProfileTab[] {
   return ProfileTabValues.filter((tab) => tabs.includes(tab));
 }
 
-/** Whether another work type can be checked. */
-export function canCheckWorkType(draft: WorkTypesDraft): boolean {
-  return draft.tabs.length < WORK_TYPES_MAX;
-}
-
 /**
  * Check or uncheck a work type. Checking one with a single kind picks it
  * (Commercial → Commercial talent); unchecking drops its kinds.
@@ -71,7 +64,6 @@ export function toggleWorkType(draft: WorkTypesDraft, group: WorkTypeGroup): Wor
       categories: draft.categories.filter((category) => !group.kinds.includes(category)),
     };
   }
-  if (!canCheckWorkType(draft)) return draft;
   const only = group.kinds.length === 1 ? group.kinds : [];
   return {
     tabs: inTabOrder([...draft.tabs, group.tab]),
@@ -116,8 +108,9 @@ export interface WorkTypeChecklist {
 
 /**
  * A checked work type's "ready" checklist, from the owner's readiness. Null
- * when the server has none for it yet (a type checked here but not saved,
- * or a server before readiness): the screen says it shows after saving.
+ * when the server has none for it yet: a type checked here but not saved
+ * (the screen says it shows after saving), or a server before readiness
+ * (the screen shows nothing).
  */
 export function workTypeChecklist(
   tab: ProfileTab,

@@ -23,8 +23,7 @@ export function NotOpenToEditor() {
 
   const onSave = () => {
     if (editor.draft === null) return;
-    const patch = notOpenToPatch(editor.draft);
-    if (patch !== null) void editor.save(patch);
+    void editor.save(notOpenToPatch(editor.draft));
   };
 
   return (

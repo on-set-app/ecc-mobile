@@ -11,14 +11,12 @@ import { toLocaleChoice } from '@/src/i18n/direction';
 import { joinList } from '@/src/lib/date-format';
 import { offeredCategories } from '@/src/lib/talent-types';
 import {
-  canCheckWorkType,
   checkWorkTypes,
   toggleWorkType,
   toggleWorkTypeKind,
   workTypeChecklist,
   workTypeGroups,
   workTypesDraft,
-  WORK_TYPES_MAX,
   type WorkTypeChecklist,
   type WorkTypeGroup,
   type WorkTypesDraft,
@@ -31,10 +29,11 @@ import { categoryLabel } from '@/src/screens/talent-profile/profile-words';
 import { announceFirstError, ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
 
 // =============================================================================
-// Work types (WorkTypes board): pick up to 3 — Acting, Commercial, Modeling —
-// each a tab producers see, with the kinds inside it. A checked type shows
-// its "ready" checklist (contract B4) with done / to-do marks; a type checked
-// here but not saved yet shows it after saving. Content creator and Voice
+// Work types (WorkTypes board): Acting, Commercial, Modeling — each a tab
+// producers see, with the kinds inside it. A checked type shows its "ready"
+// checklist (contract B4) with done / to-do marks; a type checked here but
+// not saved yet shows it after saving (nothing on a server without
+// readiness, where it never would). Content creator and Voice
 // over have no tab yet: picked here, they show on the profile's type line.
 // Replaces the categories chips Edit profile had. Save writes `categories`.
 // =============================================================================
@@ -45,7 +44,6 @@ const BOX_CHECK_SIZE = 16;
 const MARK_SIZE = 20;
 const MARK_CHECK_SIZE = 12;
 const MARK_RING_WIDTH = 1.5;
-const DISABLED_OPACITY = 0.5;
 const PRESSED_OPACITY = 0.7;
 
 const TAB_LABEL_KEYS: Readonly<Record<ProfileTab, string>> = {
@@ -91,7 +89,7 @@ export function WorkTypesEditor() {
       title={t('profile.manage.workTypes')}
       editor={editor}
       onSave={onSave}
-      intro={t('profile.editors.workTypes.intro', { max: WORK_TYPES_MAX })}
+      intro={t('profile.editors.workTypes.intro')}
     >
       {(draft) => (
         <Stack gap={4}>
@@ -102,6 +100,7 @@ export function WorkTypesEditor() {
               group={group}
               draft={draft}
               checklist={workTypeChecklist(group.tab, profile?.categories ?? [], profile?.readiness)}
+              hasReadiness={profile?.readiness !== undefined}
               error={errors?.tabsWithoutKind.includes(group.tab) ? needKind : undefined}
               onToggle={() => change((prev) => toggleWorkType(prev, group))}
               onToggleKind={(kind) => change((prev) => toggleWorkTypeKind(prev, kind))}
@@ -173,6 +172,7 @@ function WorkTypeCard({
   group,
   draft,
   checklist,
+  hasReadiness,
   error,
   onToggle,
   onToggleKind,
@@ -180,6 +180,8 @@ function WorkTypeCard({
   readonly group: WorkTypeGroup;
   readonly draft: WorkTypesDraft;
   readonly checklist: WorkTypeChecklist | null;
+  /** Whether the server sends readiness at all (an older one does not). */
+  readonly hasReadiness: boolean;
   readonly error: string | undefined;
   readonly onToggle: () => void;
   readonly onToggleKind: (kind: string) => void;
@@ -188,7 +190,6 @@ function WorkTypeCard({
   const lang = toLocaleChoice(i18n.language);
   const theme = useTheme();
   const checked = draft.tabs.includes(group.tab);
-  const disabled = !checked && !canCheckWorkType(draft);
   const title = t(TAB_LABEL_KEYS[group.tab]);
   const picked = group.kinds.filter((kind) => draft.categories.includes(kind));
   const subtitle = joinList((checked && picked.length > 0 ? picked : group.kinds).map((kind) => kindLabel(t, kind)), lang);
@@ -204,17 +205,15 @@ function WorkTypeCard({
       <Stack gap={3}>
         <Pressable
           onPress={onToggle}
-          disabled={disabled}
           accessibilityRole="checkbox"
-          accessibilityState={{ checked, disabled }}
+          accessibilityState={{ checked }}
           accessibilityLabel={[title, subtitle, status].filter(Boolean).join(', ')}
-          accessibilityHint={disabled ? t('profile.editors.workTypes.maxHint', { max: WORK_TYPES_MAX }) : undefined}
           style={({ pressed }) => ({
             minHeight: MIN_TOUCH_TARGET,
             flexDirection: 'row',
             alignItems: 'center',
             gap: space[3],
-            opacity: disabled ? DISABLED_OPACITY : pressed ? PRESSED_OPACITY : 1,
+            opacity: pressed ? PRESSED_OPACITY : 1,
           })}
         >
           <View
@@ -249,7 +248,7 @@ function WorkTypeCard({
             {error ? <FieldError message={error} /> : null}
           </Stack>
         ) : null}
-        {checked ? (
+        {checked && (checklist !== null || hasReadiness) ? (
           <View
             style={{
               borderTopWidth: StyleSheet.hairlineWidth,
