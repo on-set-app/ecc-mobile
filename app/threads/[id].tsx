@@ -1207,6 +1207,9 @@ const BUBBLE_TAIL_RADIUS = 6;
 const BUBBLE_ARRIVAL_DURATION = 220;
 const BUBBLE_ARRIVAL_RISE = 8;
 const QUOTE_RULE_WIDTH = 3;
+// The bubble's pressed fill waits this long after touch down, so scrolling
+// the chat past a bubble never flashes it; a long press still shows it.
+const BUBBLE_PRESS_DELAY_MS = 130;
 const QUOTE_MAX_LINES = 3;
 /** The screen reader's reply action on a message. */
 const REPLY_ACTION = 'reply';
@@ -1288,6 +1291,7 @@ function MessageBubble({
     >
       <Pressable
         onLongPress={onReply}
+        unstable_pressDelay={BUBBLE_PRESS_DELAY_MS}
         accessible
         accessibilityLabel={[
           message.replyTo ? t('messaging.reply.quoteA11y', { excerpt: isolate(message.replyTo.excerpt) }) : null,
