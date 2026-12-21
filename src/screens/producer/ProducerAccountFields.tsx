@@ -38,16 +38,17 @@ import type { ProducerAccountTypeTaxonomyView } from '@/src/shared/taxonomy/prod
 // still change within the group.
 // =============================================================================
 
+/** The form's fields in screen order, so the first error is the topmost. */
 export const PRODUCER_EDIT_FIELDS = [
   'companyName',
+  'accountType',
+  'website',
   'contactName',
   'jobTitle',
   'foundedYear',
-  'website',
   'location',
   'about',
   'socialLinks',
-  'accountType',
 ] as const;
 
 export type ProducerEditField = (typeof PRODUCER_EDIT_FIELDS)[number];
