@@ -2455,7 +2455,11 @@
       "cancelled": "This booking was cancelled.",
       "talentNote": "You blocked this producer, so this booking is read only.",
       "producerNote": "This booking is closed."
-    }
+    },
+    "detailTitle": "Booking details",
+    "manageSection": "Manage booking",
+    "viewApplication": "View application",
+    "producerPaysDirectly": "The fee is paid directly to the talent. ON-SET doesn't handle payments or contracts."
   },
   "rating": {
     "sectionLabel": "Ratings",

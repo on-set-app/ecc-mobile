@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 
 import {
   Avatar,
@@ -13,6 +13,7 @@ import {
   ListRow,
   RatingInput,
   RatingStars,
+  Section,
   Stack,
   Surface,
   Text,
@@ -23,7 +24,6 @@ import {
 } from '@/src/design/components';
 import { bookingAcceptedWhileOpen } from '@/src/design/booking-status';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
-import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -51,7 +51,8 @@ import {
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
 import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
-import { DetailMoreButton, DetailTopBar, useDetailTopInset } from '@/src/screens/detail/DetailTopBar';
+import { DetailMoreButton } from '@/src/screens/detail/DetailTopBar';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import type { BookingView } from '@/src/shared/dto/booking';
 import {
@@ -83,9 +84,10 @@ import { useSession } from '@/src/store/session';
 // Reasons (for decline / cancel) are collected via a small modal sheet
 // matching the apply / book confirm sheet pattern.
 //
-// Layout (UI pass, RoleDetail board shape): round Back, and the producer's
-// round "…" (Cancel), float on top; the ticket is the lead card with the
-// facts; the one committing action (Accept offer, Mark complete) is the
+// Layout (UI/UX step 4b): the header is drawn in the page: round Back,
+// "Booking details" and the producer's round "…" (Cancel). The ticket is the
+// lead card with the facts; the producer's Manage booking group opens the
+// application; the one committing action (Accept offer, Mark complete) is the
 // amber primary in the floating action bar. Decline is destructive and has
 // a text label, so it stays a solid button in the page
 // (bookingDetailActions in src/lib/detail-layout.ts).
@@ -105,14 +107,12 @@ type Load =
 function BookingDetailScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useSession();
   // Room for the floating round buttons on top and the action bar below.
-  const topInset = useDetailTopInset();
   const barInset = useFloatingActionBarInset();
 
   // Resolve role — used to pick the correct fetch endpoint + action bar.
@@ -328,40 +328,18 @@ function BookingDetailScreen() {
   const viewer: 'TALENT' | 'PRODUCER' = role === 'PRODUCER' ? 'PRODUCER' : 'TALENT';
   const goBack = () => safeBack(router, backFallback);
 
-  if (load.status === 'loading') {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <DetailTopBar onBack={goBack} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </View>
-    );
-  }
+  const pageTitle = t('bookings.detailTitle');
 
-  if (load.status === 'error') {
+  if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <DetailTopBar onBack={goBack} />
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[6],
-          }}
-        >
-          <Stack gap={3} style={{ alignItems: 'center' }}>
-            <Text variant="headline" align="center">
-              {t('bookings.errors.load')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button label={t('common.back')} variant="secondary" onPress={goBack} />
-          </Stack>
-        </View>
-      </View>
+      <ProjectPage title={pageTitle} onBack={goBack}>
+        <ProjectPageState
+          error={load.status === 'error' ? load.message : null}
+          errorTitle={t('bookings.errors.load')}
+          backLabel={t('common.back')}
+          onBack={goBack}
+        />
+      </ProjectPage>
     );
   }
 
@@ -434,17 +412,40 @@ function BookingDetailScreen() {
   ].filter((row): row is { key: string; label: string; at: string } => row.at != null);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <DetailTopBar
-        onBack={goBack}
-        trailing={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
-      />
+    <ProjectPage
+      title={pageTitle}
+      onBack={goBack}
+      actions={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
+      bottomBar={primary ? <FloatingActionBar primary={primary} /> : undefined}
+      overlays={
+        <>
+          {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
+            <AcceptOfferSheet
+              visible={acceptOpen}
+              booking={booking}
+              busy={busy}
+              onCancel={() => setAcceptOpen(false)}
+              onAccept={() => void onAccept()}
+            />
+          ) : null}
+
+          <BookingReasonSheet
+            mode={closed ? null : reasonMode}
+            busy={busy}
+            onClose={() => setReasonMode(null)}
+            onConfirm={(reason) => {
+              if (reasonMode === 'decline') void onDeclineConfirm(reason);
+              if (reasonMode === 'cancel') void onCancelConfirm(reason);
+            }}
+          />
+        </>
+      }
+    >
       <ScrollView
-        contentInsetAdjustmentBehavior="never"
         scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingTop: topInset,
+          paddingTop: space[2],
           paddingBottom: primary ? barInset.contentPadding : space[16],
           gap: space[6],
         }}
@@ -530,6 +531,23 @@ function BookingDetailScreen() {
           ))}
         </ListGroup>
 
+        {/* The producer's way back to the casting decision behind it. */}
+        {viewer === 'PRODUCER' ? (
+          <Section title={t('bookings.manageSection')}>
+            <ListGroup>
+              <ListRow
+                title={t('bookings.viewApplication')}
+                onPress={() =>
+                  router.push({
+                    pathname: '/applications/[id]',
+                    params: { id: booking.applicationId },
+                  } as never)
+                }
+              />
+            </ListGroup>
+          </Section>
+        ) : null}
+
         {/* Paid-on-time attestation — talent side, COMPLETED + PAID only.
             The card renders nothing when it doesn't apply. */}
         {viewer === 'TALENT' ? (
@@ -567,6 +585,11 @@ function BookingDetailScreen() {
             {t('bookings.paidDirectly')}
           </Text>
         ) : null}
+        {!closed && viewer === 'PRODUCER' && (booking.status === 'ISSUED' || booking.status === 'ACCEPTED') ? (
+          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t('bookings.producerPaysDirectly')}
+          </Text>
+        ) : null}
 
         {/* Phase 3 of Credits/Productions refactor: the review CTA +
             "2 most-recent reviews" highlight card lived here. Both are
@@ -576,29 +599,7 @@ function BookingDetailScreen() {
             profile instead. The new entry points are the View Profile
             chips on the role / application detail. */}
       </ScrollView>
-
-      {primary ? <FloatingActionBar primary={primary} /> : null}
-
-      {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
-        <AcceptOfferSheet
-          visible={acceptOpen}
-          booking={booking}
-          busy={busy}
-          onCancel={() => setAcceptOpen(false)}
-          onAccept={() => void onAccept()}
-        />
-      ) : null}
-
-      <BookingReasonSheet
-        mode={closed ? null : reasonMode}
-        busy={busy}
-        onClose={() => setReasonMode(null)}
-        onConfirm={(reason) => {
-          if (reasonMode === 'decline') void onDeclineConfirm(reason);
-          if (reasonMode === 'cancel') void onCancelConfirm(reason);
-        }}
-      />
-    </View>
+    </ProjectPage>
   );
 }
 

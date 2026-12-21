@@ -2604,7 +2604,11 @@
       "cancelled": "الحجز ده اتلغى.",
       "talentNote": "حظرت المنتج ده، فالحجز ده للعرض بس.",
       "producerNote": "الحجز ده مقفول."
-    }
+    },
+    "detailTitle": "تفاصيل الحجز",
+    "manageSection": "إدارة الحجز",
+    "viewApplication": "عرض الطلب",
+    "producerPaysDirectly": "الأجر بيتدفع للموهبة مباشرةً. ON-SET مالوش دخل بالدفع أو العقود."
   },
   "rating": {
     "sectionLabel": "التقييمات",
