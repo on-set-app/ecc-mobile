@@ -2263,7 +2263,10 @@
     },
     "segmentEmpty": "مفيش طلبات في الحالة دي.",
     "segmentEmptyHint": "اختار «الكل» عشان تشوف كل طلباتك.",
-    "showMore": "اعرض أكتر"
+    "showMore": "اعرض أكتر",
+    "segmentOlder": "مفيش حاجة هنا في طلباتك الأخيرة.",
+    "segmentOlderHint": "ممكن يكون فيه في طلباتك الأقدم.",
+    "loadOlder": "شوف الطلبات الأقدم"
   },
   "applicantNotes": {
     "title": "ملاحظات · {{name}}",

@@ -2146,7 +2146,10 @@
     },
     "segmentEmpty": "No applications in this state.",
     "segmentEmptyHint": "Choose All to see every application.",
-    "showMore": "Show more"
+    "showMore": "Show more",
+    "segmentOlder": "Nothing here among your recent applications.",
+    "segmentOlderHint": "Older applications may have some.",
+    "loadOlder": "Check older applications"
   },
   "applicantNotes": {
     "title": "Notes · {{name}}",

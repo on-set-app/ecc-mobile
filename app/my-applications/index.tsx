@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
@@ -27,15 +27,20 @@ import type { ApplicationView } from '@/src/shared/dto/application';
 // (and from Today's My applications row); the old /(tabs)/applications tab
 // route redirects here. Back, the title, then All / Submitted / Offers
 // (src/lib/my-applications.ts) over one card of rows: role, "project ·
-// when", the status trailing. All splits In progress from Closed.
+// when", the status trailing. All splits In progress from Closed. The
+// segments filter the pages read so far; an empty one reads older pages
+// before it says there is nothing, and Show more reads until it has a row
+// to add.
 //
 // Tap an application → its timeline (app/my-applications/[id]), which links
 // on to the role, the offer or the booking. Invitations to apply are their
 // own screen (app/invitations.tsx); a stored link to the old Invitations
-// segment (?segment=invitations) is sent there.
+// segment (?segment=invitations) is redirected there, unread.
 // =============================================================================
 
 const PAGE_SIZE = 20;
+/** Pages one "Show more" reads at most while they bring nothing to show. */
+const PAGES_PER_LOAD = 5;
 const INVITATIONS_PARAM = 'invitations';
 
 type Load =
@@ -48,11 +53,6 @@ function MyApplicationsScreen() {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
-
-  const { segment: segmentParam } = useLocalSearchParams<{ segment?: string }>();
-  useEffect(() => {
-    if (segmentParam === INVITATIONS_PARAM) router.replace('/invitations' as never);
-  }, [router, segmentParam]);
 
   const [segment, setSegment] = useState<MyApplicationsSegment>(MY_APPLICATIONS_SEGMENTS.ALL);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -89,31 +89,43 @@ function MyApplicationsScreen() {
     setRefreshing(false);
   };
 
+  // Reads on until the pages bring a row this segment shows (so Show more
+  // always adds something visible), the server has no more, or PAGES_PER_LOAD
+  // pages were read.
   const loadMore = useCallback(async () => {
     if (load.status !== 'ready' || !load.nextCursor || loadingMoreRef.current) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
-    const cursor = load.nextCursor;
+    const startCursor = load.nextCursor;
+    const fetched: ApplicationView[] = [];
+    let cursor: string | null = startCursor;
     try {
-      const result = await listOwnApplications({ cursor, limit: PAGE_SIZE });
+      for (let page = 0; page < PAGES_PER_LOAD && cursor; page += 1) {
+        const result = await listOwnApplications({ cursor, limit: PAGE_SIZE });
+        fetched.push(...result.items);
+        cursor = result.nextCursor;
+        if (applicationGroups(result.items, segment).length > 0) break;
+      }
+    } catch {
+      // Silent: what was read is kept, the button stays, and pull to
+      // refresh recovers.
+    } finally {
+      const nextCursor = cursor;
       setLoad((prev) => {
-        // Drop the page if a refresh replaced the list while in flight.
-        if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
+        // Drop the pages if a refresh replaced the list while in flight.
+        if (prev.status !== 'ready' || prev.nextCursor !== startCursor || fetched.length === 0) return prev;
         // Append + dedupe by id: a row shifting pages must not show twice.
         const seen = new Set(prev.items.map((item) => item.id));
         return {
           status: 'ready',
-          items: [...prev.items, ...result.items.filter((item) => !seen.has(item.id))],
-          nextCursor: result.nextCursor,
+          items: [...prev.items, ...fetched.filter((item) => !seen.has(item.id))],
+          nextCursor,
         };
       });
-    } catch {
-      // Silent: the button stays, and pull to refresh recovers.
-    } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load]);
+  }, [load, segment]);
 
   const openApplication = useCallback(
     (app: ApplicationView) => {
@@ -125,6 +137,17 @@ function MyApplicationsScreen() {
   );
 
   const groups = load.status === 'ready' ? applicationGroups(load.items, segment) : [];
+
+  // A segment with no rows yet while the server has more pages reads on by
+  // itself, once per visit to the segment; then the talent asks.
+  const autoLoadedRef = useRef<MyApplicationsSegment | null>(null);
+  const segmentStillEmpty =
+    segment !== MY_APPLICATIONS_SEGMENTS.ALL && load.status === 'ready' && groups.length === 0 && !!load.nextCursor;
+  useEffect(() => {
+    if (!segmentStillEmpty || autoLoadedRef.current === segment) return;
+    autoLoadedRef.current = segment;
+    void loadMore();
+  }, [segmentStillEmpty, segment, loadMore]);
   const groupTitle = (key: 'active' | 'closed') =>
     key === 'active' ? t('applications.sectionInProgress') : t('applications.sectionClosed');
 
@@ -171,6 +194,18 @@ function MyApplicationsScreen() {
               }}
             />
           </EmptyMessage>
+        ) : groups.length === 0 && load.nextCursor && segment !== MY_APPLICATIONS_SEGMENTS.ALL ? (
+          // Nothing in this segment among the pages read so far: older pages
+          // may hold some. Never "none" while the server has more.
+          <EmptyMessage title={t('applications.segmentOlder')} body={t('applications.segmentOlderHint')}>
+            <Button
+              label={t('applications.loadOlder')}
+              variant="secondary"
+              size="md"
+              loading={loadingMore}
+              onPress={() => void loadMore()}
+            />
+          </EmptyMessage>
         ) : groups.length === 0 ? (
           segment === MY_APPLICATIONS_SEGMENTS.ALL ? (
             <EmptyMessage illustrated title={t('applications.myEmpty')} body={t('applications.myEmptyHint')}>
@@ -196,7 +231,7 @@ function MyApplicationsScreen() {
           ))
         )}
 
-        {load.status === 'ready' && load.nextCursor ? (
+        {load.status === 'ready' && load.nextCursor && groups.length > 0 ? (
           <View style={{ alignItems: 'center' }}>
             <Button
               label={t('applications.showMore')}
@@ -212,5 +247,11 @@ function MyApplicationsScreen() {
   );
 }
 
+/** A stored link to the old Invitations segment opens Invitations, unread. */
+function MyApplicationsRoute() {
+  const { segment } = useLocalSearchParams<{ segment?: string }>();
+  return segment === INVITATIONS_PARAM ? <Redirect href="/invitations" /> : <MyApplicationsScreen />;
+}
+
 // Talent only: the tab shell's guard does not cover this pushed screen.
-export default withTalentRoute(MyApplicationsScreen);
+export default withTalentRoute(MyApplicationsRoute);

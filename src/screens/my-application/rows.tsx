@@ -46,7 +46,7 @@ const VERIFIED_MARK_SIZE = 14;
  * Compact relative timestamp, matching the notifications feed treatment.
  * Copy comes from the time.* namespace (CLDR plural forms per locale).
  */
-export function formatRelative(iso: string, lang: 'en' | 'ar', t: TFunction): string {
+function formatRelative(iso: string, lang: 'en' | 'ar', t: TFunction): string {
   const min = Math.floor((Date.now() - new Date(iso).getTime()) / MS_PER_MINUTE);
   if (min < 1) return t('time.justNow', { defaultValue: 'Just now' });
   if (min < MINUTES_PER_HOUR) return t('time.minutesAgo', { defaultValue: '{{count}}m ago', count: min });
