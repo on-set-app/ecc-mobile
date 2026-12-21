@@ -2,27 +2,32 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, View } from 'react-native';
 
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Avatar,
   Button,
+  FloatingActionBar,
+  FormSheet,
   Input,
   ListGroup,
   ListRow,
-  NativeHeader,
+  RoundButton,
+  Section,
   Stack,
   Tag,
   Text,
   useConfirmSheet,
+  useFloatingActionBarInset,
   useToast,
+  type FloatingActionSecondary,
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
-import { color, MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { color, radius, space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { governorateLabel } from '@/src/lib/location-labels';
 import { joinList } from '@/src/lib/date-format';
@@ -59,9 +64,11 @@ import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { isOutsideRange, rangeFit } from '@/src/lib/role-look';
 import { getProject, listOwnProjects } from '@/src/lib/project-client';
+import { isArchivedDraft } from '@/src/lib/project-lifecycle';
+import { shootSpan } from '@/src/screens/booking/booking-facts';
 import type { OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { PagerChevron, VerifiedCheck } from '@/src/screens/casting/CastingBits';
-import { FormSheet } from '@/src/screens/casting/FormSheet';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { MediaViewerModal } from '@/src/screens/talent-profile/MediaViewerModal';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
@@ -75,11 +82,13 @@ import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
 // =============================================================================
 // Producer application detail — Sprint 5.
 // -----------------------------------------------------------------------------
-// ON-SET 2 (R-12). Native header with the name and the up/down applicant
-// pager; media first, then the deciding facts in one line, the one status;
-// "…" (Remove from shortlist, Not this time) sits in the bar beside the
-// pager chevrons. One
-// primary action in the bottom bar, by status:
+// UI/UX step 4b. The header is drawn in the page: round Back, the name,
+// then the up/down applicant pager and, on the shortlist, a round "…"
+// (Remove from shortlist). Media first, then the deciding facts in one line
+// and the one status; the cover note, the profile facts, the private notes
+// and the full profile follow. The floating dock carries the decision:
+// Message (when a thread exists) and Not this time (while the application
+// is live) as round buttons, and one primary, by status:
 //
 //   SUBMITTED    → Shortlist
 //   SHORTLISTED  → Make an offer (opens the offer sheet, R-15); View offer
@@ -104,8 +113,8 @@ type Load =
 const MEDIA_HEIGHT = 220;
 /** Headshot frame, width : height (4:5 portrait). */
 const HEADSHOT_RATIO = 4 / 5;
-/** Scroll clearance for the bottom bar (52 button + 2×12 padding + hairline). */
-const BOTTOM_BAR_CLEARANCE = 96;
+const DOCK_ICON = 22;
+const PAGER_ICON = 22;
 
 function ProducerApplicationDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -113,8 +122,8 @@ function ProducerApplicationDetailScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
-  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const barInset = useFloatingActionBarInset();
   // Skill labels follow the admin-managed taxonomy.
   const { index: skillIndex } = useSkillTaxonomy();
 
@@ -438,57 +447,25 @@ function ProducerApplicationDetailScreen() {
     }
   };
 
-  if (load.status === 'loading') {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title="" />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </View>
-    );
-  }
+  const onBack = () => safeBack(router, backFallback);
+  const pageTitle = t('applications.producer.detailTitle');
 
-  if (load.status === 'error') {
+  if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title="" />
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[6],
-          }}
-        >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Stack gap={1} style={{ alignItems: 'center' }}>
-              <Text variant="headline" align="center">
-                {t('applications.errors.load')}
-              </Text>
-              <Text variant="subhead" tone="secondary" align="center">
-                {load.message}
-              </Text>
-            </Stack>
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="md"
-              onPress={() => safeBack(router, backFallback)}
-            />
-          </Stack>
-        </View>
-      </View>
+      <ProjectPage title={pageTitle} onBack={onBack}>
+        <ProjectPageState
+          error={load.status === 'error' ? load.message : null}
+          errorTitle={t('applications.errors.load')}
+          backLabel={t('common.back')}
+          onBack={onBack}
+        />
+      </ProjectPage>
     );
   }
 
   const { app } = load;
   if (!app.talent) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title="" />
-      </View>
-    );
+    return <ProjectPage title={pageTitle} onBack={onBack}>{null}</ProjectPage>;
   }
   const { talent } = app;
 
@@ -514,26 +491,17 @@ function ProducerApplicationDetailScreen() {
     // ApplicationTalentPreview.id is the TalentProfile id (ecc-backend #33).
     router.push(talentProfileHref(talent.id) as never);
 
-  // "…": the corrections and the decline. Shortlist / Make an offer stay the
-  // one primary in the bottom bar.
+  // "…": the correction, Remove from shortlist. Not this time is the dock's
+  // round button; Shortlist / Make an offer its primary.
   const openMoreMenu = () => {
     confirmSheet.show({
       presentation: 'menu',
       title: talent.displayName,
       actions: [
-        ...(app.status === 'SHORTLISTED'
-          ? [
-              {
-                label: t('applications.unshortlistCta'),
-                variant: 'secondary' as const,
-                onPress: () => void onUnshortlist(),
-              },
-            ]
-          : []),
         {
-          label: t('applications.rejectCta'),
-          variant: 'destructive' as const,
-          onPress: onReject,
+          label: t('applications.unshortlistCta'),
+          variant: 'secondary' as const,
+          onPress: () => void onUnshortlist(),
         },
       ],
       cancelLabel: t('common.cancel'),
@@ -617,7 +585,11 @@ function ProducerApplicationDetailScreen() {
       : app.status === 'WITHDRAWN'
         ? t('applications.withdrawnBanner')
         : !castingOpen && app.status === 'SUBMITTED'
-          ? t('applications.closedProjectHint')
+          ? t(
+              context && isArchivedDraft(context.project)
+                ? 'applications.archivedProjectHint'
+                : 'applications.closedProjectHint',
+            )
           : null;
 
   // Lists use the locale's comma ("، " in Arabic).
@@ -627,48 +599,103 @@ function ProducerApplicationDetailScreen() {
   );
   const skills = joinList(skillLabels(skillIndex, talent.highlightSkills, lang), lang);
 
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Next / previous applicant: up and down chevrons in the bar (Mail
-          idiom), only when the producer arrived from an applicant list. */}
-      <NativeHeader
-        title={talent.displayName}
-        right={
-          position || isLive
-            ? () => (
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  {position ? (
-                    <ApplicantPager position={position} busy={busy} onGo={goTo} />
-                  ) : null}
-                  {isLive ? (
-                    <Pressable
-                      onPress={openMoreMenu}
-                      disabled={busy}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('applications.producer.moreActionsA11y')}
-                      style={{
-                        minWidth: MIN_TOUCH_TARGET,
-                        minHeight: MIN_TOUCH_TARGET,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <MoreIcon color={busy ? theme.text.tertiary : theme.text.primary} size={22} />
-                    </Pressable>
-                  ) : null}
-                </View>
-              )
-            : undefined
-        }
-      />
+  // The dock: Message and Not this time as round buttons, the one primary.
+  const dockSecondary: FloatingActionSecondary[] = [
+    ...(app.threadId
+      ? [
+          {
+            key: 'message',
+            accessibilityLabel: t('applications.producer.messageA11y', {
+              name: isolate(firstName(talent.displayName)),
+            }),
+            icon: ({ color: ink }: { color: string }) => (
+              <IconSymbol name="bubble.left" size={DOCK_ICON} color={ink} />
+            ),
+            onPress: () =>
+              router.push({ pathname: '/threads/[id]', params: { id: app.threadId as string } } as never),
+          },
+        ]
+      : []),
+    ...(isLive
+      ? [
+          {
+            key: 'reject',
+            accessibilityLabel: t('applications.rejectCta'),
+            icon: ({ color: ink }: { color: string }) => <IconSymbol name="xmark" size={DOCK_ICON} color={ink} />,
+            onPress: onReject,
+            disabled: busy,
+          },
+        ]
+      : []),
+  ];
+  const hasDock = primary !== null || dockSecondary.length > 0;
 
+  return (
+    <ProjectPage
+      title={talent.displayName}
+      onBack={onBack}
+      actions={
+        <>
+          {/* Next / previous applicant, only when the producer arrived from
+              an applicant list (up and down: stepping never reads as Back). */}
+          {position ? <ApplicantPager position={position} busy={busy} onGo={goTo} /> : null}
+          {app.status === 'SHORTLISTED' ? (
+            <RoundButton
+              accessibilityLabel={t('applications.producer.moreActionsA11y')}
+              onPress={openMoreMenu}
+              disabled={busy}
+            >
+              {({ color: ink }) => <MoreIcon color={ink} size={PAGER_ICON} />}
+            </RoundButton>
+          ) : null}
+        </>
+      }
+      bottomBar={
+        hasDock ? (
+          <FloatingActionBar
+            secondary={dockSecondary}
+            primary={
+              primary
+                ? {
+                    label: primary.label,
+                    onPress: primary.onPress,
+                    disabled: primary.disabled,
+                    loading: busy && app.status === 'SUBMITTED',
+                  }
+                : undefined
+            }
+          />
+        ) : undefined
+      }
+      overlays={
+        <>
+          <MediaViewerModal
+            media={[...attachments.items]}
+            initialIndex={viewerIndex ?? 0}
+            visible={viewerIndex !== null}
+            onClose={() => setViewerIndex(null)}
+          />
+          {/* Send offer (R-15) */}
+          <OfferSheet
+            visible={bookSheetOpen}
+            talentName={talent.displayName}
+            talentPhotoUrl={talent.primaryPhotoUrl}
+            role={context?.role ?? null}
+            project={context?.project ?? null}
+            busy={busy}
+            onConfirm={onBookConfirm}
+            onCancel={() => setBookSheetOpen(false)}
+          />
+        </>
+      }
+    >
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        scrollIndicatorInsets={hasDock ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingTop: space[3],
-          paddingBottom: primary ? BOTTOM_BAR_CLEARANCE + insets.bottom : space[16],
-          gap: space[8],
+          paddingTop: space[2],
+          paddingBottom: hasDock ? barInset.contentPadding : space[16],
+          gap: space[6],
         }}
       >
         {/* Faces lead: the comp-card picks for this application, else the
@@ -695,7 +722,7 @@ function ProducerApplicationDetailScreen() {
         <Stack gap={3}>
           <Stack gap={1}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-              <Text variant="title2" style={{ flexShrink: 1 }}>
+              <Text variant="title1" accessibilityRole="header" uiDirection style={{ flexShrink: 1 }}>
                 {talent.displayName}
               </Text>
               {talent.verifiedAt ? <VerifiedCheck size={20} /> : null}
@@ -726,38 +753,34 @@ function ProducerApplicationDetailScreen() {
           </Stack>
           <Tag label={statusLabel} tone={applicationStatusTone(app.status)} alignSelf="flex-start" />
           {closedNote ? (
-            <Text variant="footnote" tone="secondary">
+            <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">
               {closedNote}
             </Text>
           ) : null}
         </Stack>
 
+        {app.note ? (
+          <Section title={t('applications.coverNoteLabel', { defaultValue: 'Cover note' })}>
+            <Text variant="body">{app.note}</Text>
+          </Section>
+        ) : null}
+
         {/* Secondary facts as text rows. Values are lists that wrap, so the
             label sits above the value, both leading-aligned. */}
         {categories || skills ? (
-          <ListGroup>
-            {categories ? (
-              <StackedFact
-                label={t('talent.categoriesLabel', { defaultValue: 'Categories' })}
-                value={categories}
-              />
-            ) : null}
-            {skills ? (
-              <StackedFact
-                label={t('talent.skillsLabel', { defaultValue: 'Skills' })}
-                value={skills}
-              />
-            ) : null}
-          </ListGroup>
-        ) : null}
-
-        {app.note ? (
-          <Stack gap={2}>
-            <Text variant="headline" accessibilityRole="header">
-              {t('applications.coverNoteLabel', { defaultValue: 'Cover note' })}
-            </Text>
-            <Text variant="body">{app.note}</Text>
-          </Stack>
+          <Section title={t('applications.producer.profileSection')}>
+            <ListGroup>
+              {categories ? (
+                <StackedFact
+                  label={t('talent.categoriesLabel', { defaultValue: 'Categories' })}
+                  value={categories}
+                />
+              ) : null}
+              {skills ? (
+                <StackedFact label={t('talent.skillsLabel', { defaultValue: 'Skills' })} value={skills} />
+              ) : null}
+            </ListGroup>
+          </Section>
         ) : null}
 
         <ListGroup>
@@ -779,59 +802,7 @@ function ProducerApplicationDetailScreen() {
           />
         </ListGroup>
       </ScrollView>
-
-      {primary ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            paddingHorizontal: space[4],
-            paddingTop: space[3],
-            paddingBottom: insets.bottom + space[3],
-            backgroundColor: theme.bg,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: theme.border,
-          }}
-        >
-          <Button
-            label={primary.label}
-            variant="primary"
-            size="lg"
-            fullWidth
-            disabled={primary.disabled}
-            loading={busy && app.status === 'SUBMITTED'}
-            onPress={primary.onPress}
-          />
-        </View>
-      ) : null}
-
-      <MediaViewerModal
-        media={[...attachments.items]}
-        initialIndex={viewerIndex ?? 0}
-        visible={viewerIndex !== null}
-        onClose={() => setViewerIndex(null)}
-      />
-
-      {/* Make an offer (R-15) */}
-      <OfferSheet
-        visible={bookSheetOpen}
-        talentName={talent.displayName}
-        talentPhotoUrl={talent.primaryPhotoUrl}
-        roleLine={
-          context ? [context.role.title, context.project.title].join(' · ') : null
-        }
-        pay={
-          context
-            ? { payStatus: context.role.payStatus, payAmountEgp: context.role.payAmountEgp }
-            : null
-        }
-        busy={busy}
-        onConfirm={onBookConfirm}
-        onCancel={() => setBookSheetOpen(false)}
-      />
-    </View>
+    </ProjectPage>
   );
 }
 
@@ -930,17 +901,20 @@ function MediaStrip({
 }
 
 // =============================================================================
-// OfferSheet — "Make an offer" (R-15). The modal grammar keeps one big footer
-// button here ("Send offer") and Cancel in the sheet header. A fat-finger on
-// the bar's primary never fires the offer: this sheet is the confirmation.
-// The pay is the role's, shown before sending (QA 2026-11-02).
+// OfferSheet — Send offer (R-15; UI/UX step 4b layout). The modal grammar
+// keeps one big footer button here ("Send offer") and Cancel in the sheet
+// header. A fat-finger on the dock's primary never fires the offer: this
+// sheet is the confirmation. Who and what first (the talent, the role and
+// project), then the terms the booking takes from the role as they stand
+// (pay, shoot dates), the optional note, and under the button the sentence
+// that ON-SET does not handle payments or contracts.
 // =============================================================================
 function OfferSheet({
   visible,
   talentName,
   talentPhotoUrl,
-  roleLine,
-  pay,
+  role,
+  project,
   busy,
   onConfirm,
   onCancel,
@@ -948,13 +922,15 @@ function OfferSheet({
   visible: boolean;
   talentName: string;
   talentPhotoUrl: string | null;
-  roleLine: string | null;
-  pay: OfferPay | null;
+  /** Null until the applicant's role is known: the terms rows wait for it. */
+  role: RoleView | null;
+  project: ProjectView | null;
   busy: boolean;
   onConfirm: (note: string) => void;
   onCancel: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [note, setNote] = useState('');
 
   // Reset the draft whenever the sheet closes (cancel, scrim tap, or a
@@ -965,23 +941,31 @@ function OfferSheet({
     if (!visible) setNote('');
   }
 
+  const roleLine = role && project ? [role.title, project.title].join(' · ') : null;
+  const dates = project ? shootSpan(project, lang, t) : null;
+
   return (
     <FormSheet
       visible={visible}
-      title={t('applications.producer.makeOfferCta')}
+      title={t('applications.producer.sendOfferCta')}
       onCancel={onCancel}
       scrimLabel={t('common.cancel')}
-      locked={busy}
+      busy={busy}
       footer={
-        <Button
-          label={t('applications.producer.sendOfferCta')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          disabled={busy}
-          loading={busy}
-          onPress={() => onConfirm(note)}
-        />
+        <Stack gap={2}>
+          <Button
+            label={t('applications.producer.sendOfferCta')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={busy}
+            loading={busy}
+            onPress={() => onConfirm(note)}
+          />
+          <Text variant="footnote" tone="secondary" align="center">
+            {t('applications.producer.offerNoPayments')}
+          </Text>
+        </Stack>
       }
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
@@ -999,9 +983,11 @@ function OfferSheet({
       </View>
 
       <ListGroup
+        header={t('applications.producer.offerTerms')}
         footer={t('applications.producer.offerFooter', { name: isolate(talentName) })}
       >
-        {pay ? <OfferPayRow pay={pay} /> : null}
+        {role ? <OfferPayRow pay={{ payStatus: role.payStatus, payAmountEgp: role.payAmountEgp }} /> : null}
+        {dates ? <ListRow kind="fact" title={t('applications.producer.offerDates')} value={dates} /> : null}
       </ListGroup>
 
       <Input
@@ -1049,8 +1035,8 @@ function StackedFact({ label, value }: { label: string; value: string }) {
 }
 
 // =============================================================================
-// ApplicantPager — previous / next applicant as up and down chevrons in the
-// navigation bar (the Mail idiom), so stepping never reads as Back.
+// ApplicantPager — previous / next applicant as round up and down buttons in
+// the page header (the Mail idiom), so stepping never reads as Back.
 // -----------------------------------------------------------------------------
 // A producer reviewing a shortlist works through it in order; making them
 // back out to the list between every applicant is the difference between
@@ -1070,59 +1056,27 @@ function ApplicantPager({
   const { t } = useTranslation();
   return (
     <View
-      style={{ flexDirection: 'row', alignItems: 'center' }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
       accessibilityLabel={t('applications.pager.position', {
         index: position.index,
         count: position.total,
       })}
     >
-      <PagerButton
-        direction="up"
+      <RoundButton
+        accessibilityLabel={t('applications.pager.previous')}
         disabled={busy || !position.prevId}
-        label={t('applications.pager.previous')}
         onPress={() => position.prevId && onGo(position.prevId)}
-      />
-      <PagerButton
-        direction="down"
+      >
+        {({ color: ink }) => <PagerChevron direction="up" color={ink} />}
+      </RoundButton>
+      <RoundButton
+        accessibilityLabel={t('applications.pager.next')}
         disabled={busy || !position.nextId}
-        label={t('applications.pager.next')}
         onPress={() => position.nextId && onGo(position.nextId)}
-      />
+      >
+        {({ color: ink }) => <PagerChevron direction="down" color={ink} />}
+      </RoundButton>
     </View>
-  );
-}
-
-function PagerButton({
-  direction,
-  disabled,
-  label,
-  onPress,
-}: {
-  direction: 'up' | 'down';
-  disabled: boolean;
-  label: string;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={{
-        minWidth: MIN_TOUCH_TARGET,
-        minHeight: MIN_TOUCH_TARGET,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <PagerChevron
-        direction={direction}
-        color={disabled ? theme.text.tertiary : theme.text.primary}
-      />
-    </Pressable>
   );
 }
 

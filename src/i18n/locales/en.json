@@ -1514,7 +1514,8 @@
         "new": "New",
         "shortlist": "Shortlist",
         "offers": "Offers",
-        "booked": "Booked"
+        "booked": "Booked",
+        "rejected": "Rejected"
       },
       "hint": {
         "new": "Swipe right to shortlist, left for Not this time.",
@@ -2141,7 +2142,6 @@
       "moreActionsA11y": "More actions",
       "sortNewest": "Show newest first",
       "sortTrust": "Show fair order",
-      "notThisTimeCount": "Not this time · {{count}}",
       "emptyReviewTitle": "All caught up",
       "emptyReviewBody": "New applicants will appear here.",
       "emptyFolderTitle": "No one here yet",
@@ -2193,8 +2193,15 @@
         "fitMissing": "Not given",
         "hits": "{{hits}} of {{total}}",
         "openA11y": "Open {{name}}"
-      }
-    }
+      },
+      "detailTitle": "Application",
+      "messageA11y": "Message {{name}}",
+      "profileSection": "Profile",
+      "offerTerms": "Terms",
+      "offerDates": "Shoot dates",
+      "offerNoPayments": "ON-SET doesn't handle payments or contracts."
+    },
+    "archivedProjectHint": "This project is archived, so shortlisting waits until it is live again."
   },
   "applicantNotes": {
     "title": "Notes · {{name}}",

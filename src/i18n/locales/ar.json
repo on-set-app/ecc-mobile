@@ -1569,10 +1569,11 @@
     },
     "board": {
       "segments": {
-        "new": "جداد",
-        "shortlist": "الترشيحات",
+        "new": "جديد",
+        "shortlist": "المرشحون",
         "offers": "العروض",
-        "booked": "محجوزين"
+        "booked": "تم الحجز",
+        "rejected": "مرفوض"
       },
       "hint": {
         "new": "اسحب للشمال عشان ترشّحه، وللّيمين لـ«مش المرة دي».",
@@ -1598,8 +1599,8 @@
       },
       "bookingsError": "معرفناش نجيب العروض والحجوزات.",
       "capped": "بنعرض آخر {{max}} بس.",
-      "castingActions": "إجراءات الكاستينج",
-      "compareShortlist": "مقارنة الترشيحات",
+      "castingActions": "إدارة الكاستينج",
+      "compareShortlist": "مقارنة المرشحين",
       "archivedNote": "متأرشف. الترشيح والعروض مستنيين لحد ما يرجع منشور."
     },
     "types": {
@@ -2242,14 +2243,13 @@
       "moreActionsA11y": "إجراءات تانية",
       "sortNewest": "اعرض الأحدث الأول",
       "sortTrust": "اعرض الترتيب العادل",
-      "notThisTimeCount": "مش المرة دي · {{count}}",
       "emptyReviewTitle": "خلّصت المراجعة",
       "emptyReviewBody": "المتقدمين الجداد هيظهروا هنا.",
       "emptyFolderTitle": "مفيش حد هنا لسه",
       "outsideAgeShort": "خارج السن",
       "makeOfferCta": "قدّم عرض",
       "viewOfferCta": "شوف العرض",
-      "sendOfferCta": "ابعت العرض",
+      "sendOfferCta": "إرسال عرض",
       "payLabel": "الأجر",
       "offerFooter": "الأجر هو المكتوب على الدور دلوقتي، وتسويته بينك وبين {{name}} مباشرة. الرد ممكن يكون قبول أو اعتذار.",
       "offerNoteLabel": "ملاحظة، اختياري",
@@ -2310,8 +2310,15 @@
         "fitMissing": "مش مكتوب",
         "hits": "{{hits}} من {{total}}",
         "openA11y": "افتح {{name}}"
-      }
-    }
+      },
+      "detailTitle": "الطلب",
+      "messageA11y": "رسالة لـ{{name}}",
+      "profileSection": "البروفايل",
+      "offerTerms": "الشروط",
+      "offerDates": "مواعيد التصوير",
+      "offerNoPayments": "ON-SET مالوش دخل بالدفع أو العقود."
+    },
+    "archivedProjectHint": "المشروع ده متأرشف، فالترشيح مستني لحد ما يرجع منشور."
   },
   "applicantNotes": {
     "title": "ملاحظات · {{name}}",

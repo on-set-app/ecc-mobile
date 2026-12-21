@@ -82,6 +82,9 @@ const MAPPING = {
   'checkmark.circle': 'check-circle-outline',
   'archivebox': 'archive',
   'link': 'link',
+  // UI/UX step 4b: the docks' Not this time and Share.
+  'xmark': 'close',
+  'square.and.arrow.up': 'ios-share',
 } satisfies IconMapping;
 
 /**
