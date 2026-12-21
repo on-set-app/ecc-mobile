@@ -6,7 +6,6 @@ import {
   markAllThreadsRead,
   pinThread,
   sendThreadMessage,
-  threadSearchParam,
   unpinThread,
 } from './messaging-client';
 
@@ -55,19 +54,6 @@ describe('listThreads', () => {
     await listThreads({ limit: 20, q: 'a'.repeat(140) });
     const [path] = mockApiRequest.mock.calls[0];
     expect(new URLSearchParams(path.split('?')[1]).get('q')).toBe('a'.repeat(100));
-  });
-});
-
-describe('threadSearchParam', () => {
-  it('trims and drops a blank search', () => {
-    expect(threadSearchParam('  رسالة ')).toBe('رسالة');
-    expect(threadSearchParam(' \n ')).toBeUndefined();
-    expect(threadSearchParam(undefined)).toBeUndefined();
-  });
-
-  it('never ends on half an emoji', () => {
-    const q = threadSearchParam(`${'a'.repeat(99)}🎬`);
-    expect(q).toBe('a'.repeat(99));
   });
 });
 

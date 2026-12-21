@@ -1,17 +1,17 @@
-import {
-  THREAD_SEARCH_MAX_LENGTH,
-  type ListMessagesQuery,
-  type ListThreadsQuery,
-  type MarkAllThreadsReadResult,
-  type MessageListResult,
-  type SendMessageInput,
-  type SendMessageResult,
-  type ThreadDetailView,
-  type ThreadListResult,
-  type ThreadUnreadCountResult,
-  type ThreadView,
+import type {
+  ListMessagesQuery,
+  ListThreadsQuery,
+  MarkAllThreadsReadResult,
+  MessageListResult,
+  SendMessageInput,
+  SendMessageResult,
+  ThreadDetailView,
+  ThreadListResult,
+  ThreadUnreadCountResult,
+  ThreadView,
 } from '../shared/dto/messaging';
 import { apiRequest } from './api';
+import { threadSearchParam } from './inbox';
 
 // =============================================================================
 // Messaging client SDK (Sprint 6).
@@ -23,20 +23,6 @@ import { apiRequest } from './api';
 //   NOT_FOUND            (404) — caller is not a thread participant
 //   REPLY_TARGET_INVALID (400) — the quoted message can't be replied to
 // =============================================================================
-
-/**
- * The inbox search as the server takes it: trimmed, at most 100 UTF-16
- * units, never ending on half a surrogate pair. Blank is no search.
- */
-export function threadSearchParam(raw: string | undefined): string | undefined {
-  const trimmed = raw?.trim() ?? '';
-  if (trimmed === '') return undefined;
-  if (trimmed.length <= THREAD_SEARCH_MAX_LENGTH) return trimmed;
-  let cut = trimmed.slice(0, THREAD_SEARCH_MAX_LENGTH);
-  const last = cut.charCodeAt(cut.length - 1);
-  if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1);
-  return cut.trimEnd();
-}
 
 export function listThreads(
   query: ListThreadsQuery = { limit: 20 },
