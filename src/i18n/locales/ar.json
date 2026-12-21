@@ -3824,5 +3824,50 @@
       "remove": "شيل من المحفوظات",
       "removed": "شلنا {{name}} من المحفوظات"
     }
+  },
+  "consents": {
+    "ticks": {
+      "APPLY_AVAILABLE_FOR_DATES": {
+        "2026-12-21": "أقدر أحضر في مواعيد التصوير المذكورة."
+      },
+      "APPLY_SHARE_PROFILE": {
+        "2026-12-21": "أوافق على مشاركة ملفي العام مع صاحب المشروع."
+      },
+      "PROJECT_LEGITIMATE_CASTING": {
+        "2026-12-21": "أؤكد إن ده طلب كاستينج حقيقي وكل البيانات صحيحة."
+      },
+      "OFFER_NO_PAYMENTS_OR_CONTRACTS": {
+        "2026-12-21": "أعرف إن ON-SET مش بيتولّى أي دفع أو عقود."
+      },
+      "REPORT_GOOD_FAITH": {
+        "2026-12-21": "أؤكد إن البلاغ ده بحسن نية."
+      },
+      "PLAN_CONFIRMATION": {
+        "2026-12-21": "أؤكد اختياري للباقة دي."
+      }
+    },
+    "tickToContinue": "علّم على الموافقة عشان تكمل.",
+    "errors": {
+      "kindNotAllowed": "الموافقة دي مش مقبولة هنا. حدّث التطبيق وجرّب تاني.",
+      "versionUnknown": "الصيغة دي من الموافقة مبقتش مقبولة. حدّث التطبيق وجرّب تاني."
+    },
+    "kinds": {
+      "TERMS": "شروط الخدمة",
+      "PRIVACY": "سياسة الخصوصية",
+      "APPLY_AVAILABLE_FOR_DATES": "أقدر أحضر في مواعيد التصوير",
+      "APPLY_SHARE_PROFILE": "مشاركة ملفي مع صاحب المشروع",
+      "PROJECT_LEGITIMATE_CASTING": "طلب كاستينج حقيقي وبيانات صحيحة",
+      "OFFER_NO_PAYMENTS_OR_CONTRACTS": "ON-SET مش بيتولّى دفع أو عقود",
+      "REPORT_GOOD_FAITH": "بلاغ بحسن نية",
+      "PLAN_CONFIRMATION": "تأكيد اختيار الباقة",
+      "unknown": "موافقة تانية"
+    },
+    "contexts": {
+      "APPLICATION": "على تقديم",
+      "PROJECT": "على مشروع",
+      "BOOKING": "على عرض",
+      "REPORT": "على بلاغ",
+      "PLAN_CHANGE": "على تغيير باقة"
+    }
   }
 }

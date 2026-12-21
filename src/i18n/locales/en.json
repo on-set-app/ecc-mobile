@@ -3560,5 +3560,50 @@
       "remove": "Remove from saved",
       "removed": "Removed {{name}} from saved"
     }
+  },
+  "consents": {
+    "ticks": {
+      "APPLY_AVAILABLE_FOR_DATES": {
+        "2026-12-21": "I am available for the stated shoot dates."
+      },
+      "APPLY_SHARE_PROFILE": {
+        "2026-12-21": "I agree to share my public profile with this project owner."
+      },
+      "PROJECT_LEGITIMATE_CASTING": {
+        "2026-12-21": "I confirm this is a legitimate casting call and all details are accurate."
+      },
+      "OFFER_NO_PAYMENTS_OR_CONTRACTS": {
+        "2026-12-21": "I understand ON-SET does not handle payments or contracts."
+      },
+      "REPORT_GOOD_FAITH": {
+        "2026-12-21": "I confirm this report is submitted in good faith."
+      },
+      "PLAN_CONFIRMATION": {
+        "2026-12-21": "I confirm my plan selection."
+      }
+    },
+    "tickToContinue": "Tick the agreement to continue.",
+    "errors": {
+      "kindNotAllowed": "This agreement isn't accepted here. Update the app and try again.",
+      "versionUnknown": "This wording of the agreement isn't accepted any more. Update the app and try again."
+    },
+    "kinds": {
+      "TERMS": "Terms of Service",
+      "PRIVACY": "Privacy Policy",
+      "APPLY_AVAILABLE_FOR_DATES": "Available for the shoot dates",
+      "APPLY_SHARE_PROFILE": "Share my profile with the project owner",
+      "PROJECT_LEGITIMATE_CASTING": "A real casting call with accurate details",
+      "OFFER_NO_PAYMENTS_OR_CONTRACTS": "ON-SET handles no payments or contracts",
+      "REPORT_GOOD_FAITH": "Report made in good faith",
+      "PLAN_CONFIRMATION": "Plan choice confirmed",
+      "unknown": "Another agreement"
+    },
+    "contexts": {
+      "APPLICATION": "For an application",
+      "PROJECT": "For a project",
+      "BOOKING": "For an offer",
+      "REPORT": "For a report",
+      "PLAN_CHANGE": "For a plan change"
+    }
   }
 }
