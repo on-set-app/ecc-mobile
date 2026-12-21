@@ -11,7 +11,7 @@ Step 1 of the producer wizard (UI/UX step 4a, prototype "projectCreate"): title,
 
 ## UI structure
 - Page header (`ProjectPage`): round Back, "New project" or "Edit project".
-- New: the step bar (`WizardSteps`). Edit: one line saying the rest of the call stays as it is.
+- New: the step bar (`WizardSteps`), then the page art (script) above "Tell us about your project". Edit: the art above one line saying the rest of the call stays as it is.
 - Project title, Project type (`ProjectTypePicker`, the admin-managed list), Project brief (max 5000).
 - Bottom bar: the form message, primary "Next: dates and location" (new) or "Save changes" (edit), and on a new project "Save as draft" under it.
 
