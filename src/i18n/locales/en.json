@@ -2141,7 +2141,9 @@
         "fitMissing": "Not given",
         "hits": "{{hits}} of {{total}}",
         "openA11y": "Open {{name}}"
-      }
+      },
+      "contextFailed": "Couldn't load this project, so its actions are hidden for now.",
+      "messageCta": "Message {{name}}"
     }
   },
   "applicantNotes": {

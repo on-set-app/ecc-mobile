@@ -37,24 +37,23 @@ export const MEMBER_PERMISSION_ORDER: readonly ProjectMemberPermission[] = ['EDI
 // -----------------------------------------------------------------------------
 
 /**
- * The caller's permission on a project. A server without teams sends no
- * `myPermission`; there every project the producer can open is their own.
+ * The caller's permission on a loaded project. A server without teams sends
+ * no `myPermission`; there every project the producer can open is their own.
  */
-export function projectPermissionOf(
-  project: { myPermission?: ProjectPermission } | null | undefined,
-): ProjectPermission {
-  return project?.myPermission ?? ProjectPermissions.Owner;
+export function projectPermissionOf(project: { myPermission?: ProjectPermission }): ProjectPermission {
+  return project.myPermission ?? ProjectPermissions.Owner;
 }
 
 /**
- * Whether the caller may take `action` on the project. With no project
- * known yet (null), everything is offered and the server decides.
+ * Whether the caller may take `action` on the project. A project not loaded
+ * yet (or that failed to load) allows nothing gated: missing myPermission
+ * means owner only on a project the server actually sent.
  */
 export function projectAllows(
   project: { myPermission?: ProjectPermission } | null | undefined,
   action: ProjectAction,
 ): boolean {
-  if (!project) return true;
+  if (!project) return false;
   return projectPermissionAllows(projectPermissionOf(project), action);
 }
 

@@ -2258,7 +2258,9 @@
         "fitMissing": "مش مكتوب",
         "hits": "{{hits}} من {{total}}",
         "openA11y": "افتح {{name}}"
-      }
+      },
+      "contextFailed": "معرفناش نحمّل المشروع، فإجراءاته مستخبية دلوقتي.",
+      "messageCta": "ابعت رسالة لـ{{name}}"
     }
   },
   "applicantNotes": {

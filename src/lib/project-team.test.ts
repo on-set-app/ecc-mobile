@@ -38,7 +38,6 @@ const EARLIER = '2026-12-20T10:00:00.000Z';
 describe('projectPermissionOf / projectAllows', () => {
   it('reads an older server, which sends no permission, as the owner', () => {
     expect(projectPermissionOf({})).toBe('OWNER');
-    expect(projectPermissionOf(null)).toBe('OWNER');
     expect(projectAllows({}, 'PROJECT_CLOSE')).toBe(true);
   });
 
@@ -48,8 +47,9 @@ describe('projectPermissionOf / projectAllows', () => {
     expect(projectAllows({ myPermission: 'EDITOR' }, 'TEAM_MANAGE')).toBe(false);
   });
 
-  it('offers everything while the project is unknown: the server decides', () => {
-    expect(projectAllows(null, 'OFFER_SEND')).toBe(true);
+  it('allows nothing gated while the project is not loaded', () => {
+    expect(projectAllows(null, 'OFFER_SEND')).toBe(false);
+    expect(projectAllows(undefined, 'PROJECT_VIEW')).toBe(false);
   });
 });
 

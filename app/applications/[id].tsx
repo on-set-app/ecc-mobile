@@ -49,17 +49,13 @@ import {
   attachmentsOf,
   resolveAttachments,
 } from '@/src/lib/application-attachments';
-import {
-  applicantRoleHint,
-  findRoleInProjects,
-  projectAcceptsCastingActions,
-} from '@/src/lib/applicant-role-context';
+import { readApplicantProject } from '@/src/lib/applicant-project';
+import { applicantRoleHint, projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
 import { getProducerBooking, issueBooking } from '@/src/lib/booking-client';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { isOutsideRange, rangeFit } from '@/src/lib/role-look';
-import { getProject, listOwnProjects } from '@/src/lib/project-client';
-import { isProjectTeamRefusal, projectAllows, projectPermissionOf } from '@/src/lib/project-team';
+import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import type { OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { PagerChevron, VerifiedCheck } from '@/src/screens/casting/CastingBits';
 import { FormSheet } from '@/src/screens/casting/FormSheet';
@@ -136,12 +132,14 @@ function ProducerApplicationDetailScreen() {
     setPosition(id ? positionOf(getApplicantQueue(), id) : null);
   }
   // Which role and project this applicant belongs to. The producer's payload
-  // carries no role embed, and both the role label and the CLOSED-call gate
-  // need it. Null until loaded (or when it fails): actions stay available
-  // and the server remains the authority.
+  // carries no role embed, and the role label, the CLOSED-call gate and the
+  // caller's permission (UX phase B6) need it. Null until loaded: no gated
+  // action shows until then, and a failed read (contextFailed) leaves the
+  // screen read-only with a Try again.
   const [context, setContext] = useState<{ project: ProjectView; role: RoleView } | null>(
     null,
   );
+  const [contextFailed, setContextFailed] = useState(false);
   // Bumped to read the project again when the server says the caller's
   // permission on it changed (UX phase B6): its myPermission gates the bar.
   const [contextRead, setContextRead] = useState(0);
@@ -200,22 +198,15 @@ function ProducerApplicationDetailScreen() {
   useEffect(() => {
     if (!roleId) return;
     let cancelled = false;
-    const queueProjectId = getApplicantQueue()?.projectId ?? null;
-    void (async () => {
-      try {
-        const projects = queueProjectId
-          ? [await getProject(queueProjectId)]
-          : await listOwnProjects();
-        let found = findRoleInProjects(projects, roleId);
-        // A stale queue can point at another project; fall back to them all.
-        if (!found && queueProjectId) {
-          found = findRoleInProjects(await listOwnProjects(), roleId);
-        }
-        if (!cancelled) setContext(found);
-      } catch {
-        // The role label and CLOSED gate are enhancements; never block review.
-      }
-    })();
+    readApplicantProject(roleId, getApplicantQueue()?.projectId ?? null)
+      .then((found) => {
+        if (cancelled) return;
+        setContext(found);
+        setContextFailed(found === null);
+      })
+      .catch(() => {
+        if (!cancelled) setContextFailed(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -514,7 +505,7 @@ function ProducerApplicationDetailScreen() {
     app.selectedMediaIds.length > 0 && attachmentsOf(app) === null && gallery === null;
 
   // UX phase B6: the caller's permission on the project. Until the project
-  // is read everything is offered and the server decides.
+  // is read nothing gated is offered.
   const can = (action: Parameters<typeof projectAllows>[1]) => projectAllows(context?.project, action);
   const isLive = app.status === 'SUBMITTED' || app.status === 'SHORTLISTED';
   // "…" holds Remove from shortlist and Not this time: both decide.
@@ -527,7 +518,8 @@ function ProducerApplicationDetailScreen() {
       params: {
         id: app.id,
         name: firstName(talent.displayName),
-        ...(context ? { permission: projectPermissionOf(context.project) } : {}),
+        // A hint only: the sheet reads the project (and permission) itself.
+        ...(context ? { projectId: context.project.id } : {}),
       },
     } as never);
   const openProfile = () =>
@@ -780,7 +772,32 @@ function ProducerApplicationDetailScreen() {
           </Stack>
         ) : null}
 
+        {contextFailed ? (
+          <View accessibilityLiveRegion="polite" style={{ gap: space[2], alignItems: 'flex-start' }}>
+            <Text variant="footnote" tone="secondary">
+              {t('applications.producer.contextFailed')}
+            </Text>
+            <Button
+              label={t('common.retry')}
+              variant="secondary"
+              size="sm"
+              onPress={() => {
+                setContextFailed(false);
+                setContextRead((n) => n + 1);
+              }}
+            />
+          </View>
+        ) : null}
+
         <ListGroup>
+          {app.threadId && can('MESSAGE') ? (
+            <ListRow
+              title={t('applications.producer.messageCta', { name: isolate(firstName(talent.displayName)) })}
+              onPress={() =>
+                router.push({ pathname: '/threads/[id]', params: { id: app.threadId as string } } as never)
+              }
+            />
+          ) : null}
           {notesSubtitle ? (
             <ListRow
               title={t('applicantNotes.rowTitle')}
