@@ -107,6 +107,7 @@ export type ProfileViewInput = Pick<
   | 'inseamCm'
   | 'shouldersCm'
   | 'topSize'
+  | 'voiceSample'
   | 'readiness'
   | 'sectionsSavedAt'
 > & {
@@ -829,6 +830,7 @@ export const ProfileSections = {
   About: 'about',
   Skills: 'skills',
   Videos: 'videos',
+  VoiceSample: 'voiceSample',
   Manage: 'manage',
   Languages: 'languages',
   Look: 'look',
@@ -844,6 +846,15 @@ export const ProfileSections = {
 } as const;
 
 export type ProfileSection = (typeof ProfileSections)[keyof typeof ProfileSections];
+
+/**
+ * The voice sample (UX phase B3b), or null: absent on a server before it,
+ * and only an AUDIO asset with a URL counts.
+ */
+export function voiceSampleOf(input: Pick<ProfileViewInput, 'voiceSample'>): MediaAssetView | null {
+  const sample = input.voiceSample;
+  return sample && sample.kind === 'AUDIO' && sample.url ? sample : null;
+}
 
 function hasSkills(input: ProfileViewInput): boolean {
   return input.skillsDetailed.length > 0 || input.skills.length > 0;
@@ -887,6 +898,7 @@ export function tabSections(
       add(ProfileSections.Skills, owner || hasSkills(input));
       add(ProfileSections.Showreel, actingHere && showreelOf(input) !== null);
       add(ProfileSections.Videos, otherVideos(input).length > 0);
+      add(ProfileSections.VoiceSample, voiceSampleOf(input) !== null);
       add(ProfileSections.Manage, owner);
       add(ProfileSections.Languages, !owner && (input.languages.length > 0 || input.dialects.length > 0));
       add(ProfileSections.Look, !owner && lookRows(input).length > 0);

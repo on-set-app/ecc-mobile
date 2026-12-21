@@ -667,7 +667,8 @@
       "training": "تدريب",
       "naturalPhotos": "صور طبيعية",
       "recentBrands": "براندات آخر 12 شهر",
-      "notOpenTo": "مش موافق على"
+      "notOpenTo": "مش موافق على",
+      "voiceSample": "عينة صوت"
     },
     "gallery": {
       "photoTileA11y": "عرض الصورة",
@@ -1178,6 +1179,14 @@
           "governorates": "اختار محافظة واحدة على الأقل."
         }
       }
+    },
+    "voiceSample": {
+      "play": "شغّل عينة الصوت",
+      "pause": "وقّف عينة الصوت",
+      "remove": "امسح عينة الصوت",
+      "removeTitle": "تمسح عينة الصوت؟",
+      "removeBody": "المنتجين مش هيقدروا يسمعوها تاني.",
+      "removeFailed": "معرفناش نمسح عينة الصوت. جرّب تاني."
     }
   },
   "notifPrimer": {

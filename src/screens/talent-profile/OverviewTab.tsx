@@ -17,6 +17,7 @@ import {
   ProfileEditTargets,
   ProfileSections,
   typeLineCategories,
+  voiceSampleOf,
   type ProfileEditHandler,
   type ProfileMode,
   type ProfileSection as SectionId,
@@ -32,6 +33,7 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 import { ActingSection } from './ActingTab';
 import { FeaturedVideoCard } from './FeaturedVideoCard';
+import { VoiceSampleCard } from './VoiceSampleCard';
 import { EmptyPrompt, InfoPills, ProfileCard, ProfileSection } from './ProfileBlocks';
 import {
   PROFILE_AVAILABILITY_ROUTE,
@@ -80,6 +82,8 @@ interface Props {
   readonly credits?: { readonly items: readonly CreditView[]; readonly total: number };
   readonly onOpenShowreel: () => void;
   readonly onEdit: ProfileEditHandler;
+  /** Owner: reloads the profile after a change made in place (voice sample removed). */
+  readonly onChanged?: () => void;
 }
 
 /** "Omar" of "Omar Hassan", for "Meet Omar". */
@@ -97,6 +101,7 @@ export function OverviewTab({
   credits,
   onOpenShowreel,
   onEdit,
+  onChanged,
 }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
@@ -204,6 +209,14 @@ export function OverviewTab({
             )}
           </ProfileSection>
         );
+      }
+      case ProfileSections.VoiceSample: {
+        const sample = voiceSampleOf(input);
+        return sample ? (
+          <ProfileSection key={section} title={t('profile.sections.voiceSample')}>
+            <VoiceSampleCard asset={sample} onRemoved={owner ? onChanged : undefined} />
+          </ProfileSection>
+        ) : null;
       }
       case ProfileSections.Videos: {
         const title = t('profile.sections.videos');

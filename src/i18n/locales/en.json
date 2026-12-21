@@ -651,7 +651,8 @@
       "training": "Training",
       "naturalPhotos": "Natural photos",
       "recentBrands": "Brands in the last 12 months",
-      "notOpenTo": "Not open to"
+      "notOpenTo": "Not open to",
+      "voiceSample": "Voice sample"
     },
     "gallery": {
       "photoTileA11y": "View photo",
@@ -1132,6 +1133,14 @@
           "governorates": "Choose at least one governorate."
         }
       }
+    },
+    "voiceSample": {
+      "play": "Play voice sample",
+      "pause": "Pause voice sample",
+      "remove": "Remove voice sample",
+      "removeTitle": "Remove your voice sample?",
+      "removeBody": "Producers won't be able to hear it any more.",
+      "removeFailed": "Couldn't remove your voice sample. Try again."
     }
   },
   "notifPrimer": {

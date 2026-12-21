@@ -36,6 +36,7 @@ import {
   typeLine,
   typeLineCategories,
   visibleTabs,
+  voiceSampleOf,
   withoutProducerHiddenFields,
 } from './profile-view-model';
 
@@ -374,6 +375,21 @@ describe('rows', () => {
     const p = profile({ heightCm: 181, shoeSizeEu: 43 });
     expect(measurementRows(p, 'owner').map((r) => r.key)).toEqual(['height', 'clothing', 'shoe']);
     expect(measurementRows(p, 'producer').map((r) => r.key)).toEqual(['height', 'shoe']);
+  });
+
+  test('voice sample (B3b): an AUDIO asset with a URL, after the videos on Overview', () => {
+    const sample = {
+      id: 'a1',
+      kind: 'AUDIO',
+      url: 'https://cdn.example/a1.m4a',
+      durationMs: 24000,
+    } as unknown as NonNullable<TalentPublicView['voiceSample']>;
+    expect(voiceSampleOf(profile())).toBeNull();
+    expect(voiceSampleOf(profile({ voiceSample: null }))).toBeNull();
+    expect(voiceSampleOf(profile({ voiceSample: { ...sample, kind: 'VIDEO' } }))).toBeNull();
+    expect(voiceSampleOf(profile({ voiceSample: sample }))).toBe(sample);
+    expect(tabSections('OVERVIEW', 'producer', profile({ voiceSample: sample }))).toContain('voiceSample');
+    expect(tabSections('OVERVIEW', 'producer', profile())).not.toContain('voiceSample');
   });
 
   test('measurements (B3b): inseam, shoulders and top size once the server sends them', () => {

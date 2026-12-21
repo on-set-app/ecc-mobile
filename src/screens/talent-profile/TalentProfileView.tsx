@@ -163,6 +163,7 @@ export function TalentProfileView({
             credits={credits}
             onOpenShowreel={() => setShowreelOpen(true)}
             onEdit={onEdit}
+            onChanged={onRefresh}
           />
         );
       case ProfileTabs.Acting:
