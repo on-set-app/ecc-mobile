@@ -30,5 +30,6 @@ Producer-side talent browse: cursor-paginated list of talent profiles sorted by 
 
 ## Notes
 - Loading state is driven by `hasLoadedRef` (not `load.status`) in the focus effect to avoid a double-fetch re-fire loop on retry.
-- Unlike explore, `loadMore` appends without dedupe-by-id (only the cursor-match drop guard).
+- `loadMore` appends deduped by talent id (ready-first ranking can move a talent between pages) and drops a page whose cursor no longer matches.
+- A page refused with 400 `VALIDATION_FAILED` (a cursor from before ready-first ranking) restarts the search from page 1 quietly, once per search (`src/lib/talent-search-cursor.ts`); any other page failure stays silent (pull to refresh).
 - Locked state is detected via `ApiError.code`, so it renders an explanation instead of an error toast.
