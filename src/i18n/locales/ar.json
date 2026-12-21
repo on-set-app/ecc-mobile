@@ -591,20 +591,6 @@
         "licenceCheckedNoNumber": "اتراجعت {{date}}",
         "licenceVerified": "ON-SET راجعت الرخصة"
       },
-      "plan": {
-        "label": "الباقة",
-        "name": "ON-SET Pro",
-        "previewTag": "معاينة",
-        "price": "{{amount}} / شهر",
-        "priceUnset": "السعر لسه مش نهائي.",
-        "noPurchaseNote": "مفيش حاجة تتشترى دلوقتي — دي معاينة للي جاي.",
-        "features": {
-          "unlimitedProjects": "مشاريع بلا حدود",
-          "prioritySupport": "دعم بأولوية",
-          "advancedSearch": "بحث متقدّم عن المواهب",
-          "teamSeats": "حسابات لأعضاء فريقك"
-        }
-      },
       "accountType": "نوع الحساب",
       "contactPerson": "مسؤول التواصل",
       "groupLockedVerified": "حسابك موثّق، فالفئة مش هتتغيّر من هنا. لو محتاجة تتغيّر، كلّم الدعم.",

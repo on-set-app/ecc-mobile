@@ -579,20 +579,6 @@
         "licenceCheckedNoNumber": "Checked {{date}}",
         "licenceVerified": "Checked by ON-SET"
       },
-      "plan": {
-        "label": "Plan",
-        "name": "ON-SET Pro",
-        "previewTag": "Preview",
-        "price": "{{amount}} / month",
-        "priceUnset": "Pricing isn't final yet.",
-        "noPurchaseNote": "Nothing to buy yet — this is a preview of what's coming.",
-        "features": {
-          "unlimitedProjects": "Unlimited projects",
-          "prioritySupport": "Priority support",
-          "advancedSearch": "Advanced talent search",
-          "teamSeats": "Seats for your team"
-        }
-      },
       "accountType": "Account type",
       "contactPerson": "Contact person",
       "groupLockedVerified": "Your account is verified, so its group can't change here. Contact support if it needs to.",
