@@ -1466,12 +1466,9 @@
     },
     "overview": {
       "closesOn": "Applications close {{date}}",
-      "moreA11y": "Project actions",
       "details": "Details",
       "noDeadline": "None",
-      "editDetails": "Edit details",
       "editSchedule": "Edit dates & location",
-      "editRoles": "Edit roles",
       "continue": "Continue",
       "casting": "Casting"
     },
@@ -1591,7 +1588,6 @@
       "subtitle": "Projects show up here when you sign in with a producer account."
     },
     "new": {
-      "title": "Tell us about your project",
       "subtitle": "You can refine this anytime before submitting.",
       "stepLabel": "Step {{current}} of {{total}}",
       "titleLabel": "Project title",
@@ -1847,7 +1843,6 @@
       "noRolesHint": "Add the roles you need before sending for review.",
       "draftProgressLabel": "Draft — keep going",
       "draftCompletion": "{{completed}}/{{total}} done",
-      "descriptionLabel": "Description",
       "submitCta": "Submit for review",
       "resubmitCta": "Try again",
       "pendingReviewLabel": "In review",
@@ -1937,8 +1932,6 @@
       "finished": "Projects you wrap show up here."
     },
     "close": {
-      "cta": "Finish project",
-      "working": "Wrapping…",
       "confirmTitle": "Finish this project?",
       "confirmBody": "“{{title}}” moves to Finished. Its roles stop taking applications.",
       "confirmCta": "Finish",

@@ -1512,12 +1512,9 @@
     },
     "overview": {
       "closesOn": "التقديم بيقفل {{date}}",
-      "moreA11y": "إجراءات المشروع",
       "details": "التفاصيل",
       "noDeadline": "مفيش",
-      "editDetails": "عدّل التفاصيل",
       "editSchedule": "عدّل المواعيد واللوكيشن",
-      "editRoles": "عدّل الأدوار",
       "continue": "كمّل",
       "casting": "الكاستينج"
     },
@@ -1653,7 +1650,6 @@
       "subtitle": "المشاريع بتظهر هنا لما تدخل بحساب منتج."
     },
     "new": {
-      "title": "احكيلنا عن مشروعك",
       "subtitle": "تقدر تعدّل أي حاجة قبل ما ترسل للمراجعة.",
       "stepLabel": "خطوة {{current}} من {{total}}",
       "titleLabel": "عنوان المشروع",
@@ -1913,7 +1909,6 @@
       "noRolesHint": "ضيف الأدوار اللي محتاجها قبل ما ترسل للمراجعة.",
       "draftProgressLabel": "مسوّدة — كمّل",
       "draftCompletion": "{{completed}}/{{total}} مكتمل",
-      "descriptionLabel": "الوصف",
       "submitCta": "ارسل للمراجعة",
       "resubmitCta": "جرّب تاني",
       "pendingReviewLabel": "بنراجع",
@@ -2015,8 +2010,6 @@
       "finished": "المشاريع اللي بتخلّصها هتلاقيها هنا."
     },
     "close": {
-      "cta": "إنهاء المشروع",
-      "working": "بننهي…",
       "confirmTitle": "تنهي المشروع ده؟",
       "confirmBody": "«{{title}}» هينتقل لـ«خلصت». التقديم على أدواره هيقفل.",
       "confirmCta": "إنهاء",
