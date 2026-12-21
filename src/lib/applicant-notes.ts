@@ -8,7 +8,7 @@ import {
 
 // =============================================================================
 // applicant-notes — pure logic behind R-16 (the producer's private notes) and
-// the "Private notes" row on R-12. No React, so it is tested in node.
+// the "Team notes" row on R-12. No React, so it is tested in node.
 // =============================================================================
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;

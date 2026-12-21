@@ -58,7 +58,7 @@ import { projectPermissionAllows } from '@/src/shared/constants/project-team';
 import type { ProjectPermission } from '@/src/shared/enums';
 
 // =============================================================================
-// R-16 Private notes (producer) — a modal sheet over R-12.
+// R-16 Team notes (producer) — a modal sheet over R-12.
 // -----------------------------------------------------------------------------
 // `?id=<applicationId>&name=<first name>&projectId=<a hint>`. Cancel
 // leading, Add trailing
