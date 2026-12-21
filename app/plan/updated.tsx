@@ -16,11 +16,16 @@ import { useSession } from '@/src/store/session';
 // Plan updated (contract B4) — the end of the plan change.
 // -----------------------------------------------------------------------------
 // Says which plan the account is on now and, once more, that nothing was
-// charged; one way on, back to Settings. Back (the Android button too) goes
-// there as well, never into the confirmation step that is done.
+// charged; one way on, Done, back to the screen that opened Plan (Settings,
+// or the producer's Account tab). This step replaced Confirm, so that screen
+// is two below: Done dismisses this step and Plan. The Android back button
+// does the same, and the swipe back is off, so nobody lands in the
+// confirmation step that is done.
 // =============================================================================
 
-const SETTINGS_HREF = '/settings';
+/** This step and Plan beneath it. */
+const SCREENS_ABOVE_OPENER = 2;
+const FALLBACK_HREF = '/settings';
 const CONTENT_MAX_WIDTH = 360;
 
 function PlanUpdatedScreen() {
@@ -32,7 +37,8 @@ function PlanUpdatedScreen() {
   const plan = planParam(params.plan) ?? planOf(session.status === 'signed-in' ? session.pair.user : null);
 
   const done = useCallback(() => {
-    router.dismissTo(SETTINGS_HREF as never);
+    if (router.canDismiss()) router.dismiss(SCREENS_ABOVE_OPENER);
+    else router.replace(FALLBACK_HREF as never);
   }, [router]);
 
   useFocusEffect(
@@ -61,7 +67,7 @@ function PlanUpdatedScreen() {
           </WithPageIllustration>
         </View>
         <View style={{ paddingHorizontal: space[4], paddingVertical: space[3] }}>
-          <Button label={t('plan.updated.done')} variant="primary" size="lg" fullWidth onPress={done} />
+          <Button label={t('common.done')} variant="primary" size="lg" fullWidth onPress={done} />
         </View>
       </SafeAreaView>
     </View>

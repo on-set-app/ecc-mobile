@@ -3629,8 +3629,7 @@
     },
     "updated": {
       "title": "Plan updated",
-      "body": "You're on {{plan}} now. Nothing was charged.",
-      "done": "Back to settings"
+      "body": "You're on {{plan}} now. Nothing was charged."
     }
   }
 }
