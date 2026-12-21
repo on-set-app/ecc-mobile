@@ -108,7 +108,7 @@ ReportSheet (public profiles), InviteToApplySheet (talent public profile), Talen
 
 ## Conventions that apply everywhere
 
-- **Design system:** ON-SET 2 tokens (`src/design/tokens.ts`), light + dark first-class, solid surfaces. Glass only on floating chrome (the tab bar), never on content (DESIGN.md, Materials; guarded by `src/design/glass-usage.test.ts`). Older screen docs that mention glass cards, pills or sheets predate the glass trim: those are solid surfaces in the code.
+- **Design system:** ON-SET 2 tokens (`src/design/tokens.ts`), light + dark first-class, solid surfaces. Glass only on floating chrome (the tab bar and the chrome kit: round buttons, the floating action bar, photo overlays), never on content (DESIGN.md, Materials; guarded by `src/design/glass-usage.test.ts`). Older screen docs that mention glass cards, pills or sheets predate the glass trim: those are solid surfaces in the code.
 - **i18n:** every string via react-i18next, EN + AR (RTL) with CLDR Arabic plurals.
 - **Back navigation:** all detail screens use `safeBack()` (deep-link-safe fallbacks).
 - **Status colors:** single source `src/design/status-tones.ts` — declined-by-counterparty = danger, cancelled-by-requester = neutral.

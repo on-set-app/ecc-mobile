@@ -1,4 +1,9 @@
 import { radius, size, space } from '../design/tokens';
+import {
+  FLOATING_CHROME_MAX_WIDTH,
+  translucentChromeAllowed,
+  type FloatingChromeSettings,
+} from './floating-chrome';
 
 // =============================================================================
 // Tab bar layout — the decisions behind the tab bar's shape, its background
@@ -24,28 +29,19 @@ export type TabBarBackgroundKind =
   (typeof TabBarBackgroundKinds)[keyof typeof TabBarBackgroundKinds];
 
 const FLOATING_PLATFORMS: readonly string[] = ['ios', 'android'];
-/** The only platform where the system draws glass or blur behind the bar. */
-const TRANSLUCENT_PLATFORM = 'ios';
 
 /** True where the bar floats over the screens instead of sitting beside them. */
 export function tabBarFloats(platform: string): boolean {
   return FLOATING_PLATFORMS.includes(platform);
 }
 
-export function tabBarBackgroundKind(input: {
-  platform: string;
-  /** Liquid Glass can be rendered by this binary on this OS. */
-  glassAvailable: boolean;
-  /** The user's Reduce Transparency accessibility setting. */
-  reduceTransparency: boolean;
-  /**
-   * The user's Increase Contrast setting (iOS darker system colors): glass
-   * and blur lower the contrast of the labels over them, so the bar goes solid.
-   */
-  increaseContrast: boolean;
-}): TabBarBackgroundKind {
-  if (input.platform !== TRANSLUCENT_PLATFORM) return TabBarBackgroundKinds.Solid;
-  if (input.reduceTransparency || input.increaseContrast) return TabBarBackgroundKinds.Solid;
+/**
+ * The floating-chrome rule (src/lib/floating-chrome.ts) plus one step the
+ * other floating controls do not take: older iOS keeps the system chrome blur
+ * behind the bar, the way UIKit draws its own tab bar there.
+ */
+export function tabBarBackgroundKind(input: FloatingChromeSettings): TabBarBackgroundKind {
+  if (!translucentChromeAllowed(input)) return TabBarBackgroundKinds.Solid;
   return input.glassAvailable ? TabBarBackgroundKinds.Glass : TabBarBackgroundKinds.Blur;
 }
 
@@ -112,7 +108,7 @@ const MIN_BOTTOM_GAP = space[3];
  * Widest the capsule grows (iPad, landscape): about 94 pt per tab for five
  * tabs. Past this the tabs drift too far apart to read as one control.
  */
-export const FLOATING_TAB_BAR_MAX_WIDTH = 480;
+export const FLOATING_TAB_BAR_MAX_WIDTH = FLOATING_CHROME_MAX_WIDTH;
 /**
  * The navigator's own padding on every side of a tab item (BottomTabItem
  * `tabVerticalUiKit`, react-navigation bottom-tabs as vendored by expo-router).

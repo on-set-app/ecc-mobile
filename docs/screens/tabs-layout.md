@@ -31,5 +31,5 @@ Effective bars: talent = Today | Roles | Apps | Messages | Profile; producer = P
 
 ## Notes
 - Hidden tabs use `tabBarItemStyle: { display: 'none' }` rather than unmounting — direct deep-links and stored notification routes to a hidden tab still resolve (each screen defends itself or redirects).
-- Tab bar background (floating capsule on iOS and Android): Liquid Glass on iOS 26+, system chrome blur on older iOS, opaque `surface` with a `borderControl` outline and soft shadow on Android, web and under Reduce Transparency (`components/ui/tab-bar-background.tsx`, `src/lib/tab-bar-layout.ts`). The only glass in the app's own code.
+- Tab bar background (floating capsule on iOS and Android): Liquid Glass on iOS 26+, system chrome blur on older iOS, opaque `surface` with a `borderControl` outline and soft shadow on Android, web and under Reduce Transparency (`components/ui/tab-bar-background.tsx`, `src/lib/tab-bar-layout.ts`, on the shared floating-chrome rule in `src/lib/floating-chrome.ts`). Besides the chrome kit (DESIGN.md, Materials), the only glass in the app's own code.
 - Not `NativeTabs` yet: hidden native tabs cannot be navigated to, which breaks the `bookings` / `index` redirects and role-dependent bars. See DESIGN.md, Materials.

@@ -32,6 +32,25 @@ function contrast(a: Hex, b: Hex): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** An `rgba(r, g, b, a)` veil composited over an opaque backdrop, as hex. */
+function over(rgba: string, backdrop: Hex): Hex {
+  const m = /rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)/.exec(rgba);
+  if (!m) throw new Error(`not an rgba() colour: ${rgba}`);
+  const a = Number(m[4]);
+  const back = backdrop.replace('#', '');
+  return (
+    '#' +
+    [1, 2, 3]
+      .map((i) => {
+        const b = parseInt(back.slice((i - 1) * 2, i * 2), 16);
+        const v = Math.round(Number(m[i]) * a + b * (1 - a));
+        return v.toString(16).padStart(2, '0');
+      })
+      .join('')
+      .toUpperCase()
+  );
+}
+
 interface Pair {
   label: string;
   fg: Hex;
@@ -110,6 +129,24 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
   ...fixedPairs.map(([f, fv, g, gv, level]) => ({
     label: `${f} on ${g} (${sc})`, fg: fv[sc], bg: gv[sc], level,
   })),
+  // Labels on floating glass, glass fully clear (iOS 27): the veil alone
+  // over the worst photos, pure black and pure white.
+  ...(['#000000', '#FFFFFF'] as const).flatMap((photo) => [
+    {
+      label: `text.primary on chromeVeil over ${photo} (${sc})`,
+      fg: color.text.primary[sc],
+      bg: over(color.chromeVeil[sc], photo),
+      level: 'normal' as const,
+    },
+    {
+      label: `accentContrast on chromeVeilAccent over ${photo} (${sc})`,
+      fg: color.accentContrast[sc],
+      bg: over(color.chromeVeilAccent[sc], photo),
+      level: 'normal' as const,
+    },
+  ]),
+  // Pressed neutral chrome (glass and solid) swaps to the pressed fill.
+  { label: `text.primary on pressedFill (${sc})`, fg: color.text.primary[sc], bg: color.pressedFill[sc], level: 'normal' as const },
   { label: `slatePaper on slateInk (${sc})`, fg: color.slatePaper, bg: color.slateInk, level: 'normal' as const },
 ]);
 

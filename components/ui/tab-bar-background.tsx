@@ -1,9 +1,7 @@
 import { BlurView } from 'expo-blur';
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { useIncreaseContrast } from '@/hooks/use-increase-contrast';
-import { useReduceTransparency } from '@/hooks/use-reduce-transparency';
+import { ChromeGlass, useFloatingChromeSettings } from '@/components/ui/chrome-material';
 import { useTheme } from '@/src/design/theme';
 import {
   tabBarBackgroundKind,
@@ -13,44 +11,20 @@ import {
 
 // =============================================================================
 // TabBarBackground — what fills the floating tab bar capsule.
-//   iOS 26+        Liquid Glass (expo-glass-effect)
+//   iOS 26+        Liquid Glass (ChromeGlass, components/ui/chrome-material)
 //   older iOS      system chrome material blur (expo-blur)
 //   Reduce Transparency, Increase Contrast, Android, web: the opaque `surface`
-// The choice is src/lib/tab-bar-layout.ts (tested); this only draws it, in
-// the capsule's own shape. Glass is never clipped (it draws its edge
-// highlight from its own corner radius); blur clips itself, so the bar need
-// not clip on iOS, where clipping would also mask the solid capsule's shadow.
+// The choice is src/lib/tab-bar-layout.ts on the shared floating-chrome
+// rule (src/lib/floating-chrome.ts, tested); this only draws it, in the
+// capsule's own shape. Glass is never clipped (it draws its edge highlight
+// from its own corner radius); blur clips itself, so the bar need not clip on
+// iOS, where clipping would also mask the solid capsule's shadow.
 // =============================================================================
 
 const BLUR_INTENSITY = 100;
 
-let glassAvailable: boolean | undefined;
-
-/**
- * Both checks: the app is running the Liquid Glass design, and UIGlassEffect
- * exists (some iOS 26 betas lack it and crash). A binary without the native
- * module answers false instead of throwing.
- */
-function canRenderGlass(): boolean {
-  if (glassAvailable === undefined) {
-    try {
-      glassAvailable = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
-    } catch {
-      glassAvailable = false;
-    }
-  }
-  return glassAvailable;
-}
-
 export function useTabBarBackgroundKind(): TabBarBackgroundKind {
-  const reduceTransparency = useReduceTransparency();
-  const increaseContrast = useIncreaseContrast();
-  return tabBarBackgroundKind({
-    platform: Platform.OS,
-    glassAvailable: Platform.OS === 'ios' && canRenderGlass(),
-    reduceTransparency,
-    increaseContrast,
-  });
+  return tabBarBackgroundKind(useFloatingChromeSettings());
 }
 
 export function TabBarBackground({
@@ -64,14 +38,7 @@ export function TabBarBackground({
   const shape: ViewStyle = { borderRadius: cornerRadius, borderCurve: 'continuous' };
 
   if (kind === TabBarBackgroundKinds.Glass) {
-    // colorScheme follows the app's own theme preference, not only the OS.
-    return (
-      <GlassView
-        style={[StyleSheet.absoluteFill, shape]}
-        glassEffectStyle="regular"
-        colorScheme={theme.scheme}
-      />
-    );
+    return <ChromeGlass cornerRadius={cornerRadius} />;
   }
 
   if (kind === TabBarBackgroundKinds.Blur) {
