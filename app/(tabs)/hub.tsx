@@ -256,90 +256,90 @@ function HubScreen() {
 
   return (
     <ScreenShell underTabBar>
-        <ScrollView
-          scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[2],
-            paddingBottom: space[16] + tabBar.overlap,
-            gap: space[6],
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => void onRefresh()}
-              tintColor={theme.text.secondary}
+      <ScrollView
+        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[16] + tabBar.overlap,
+          gap: space[6],
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={theme.text.secondary}
+          />
+        }
+      >
+        <ScreenHeader title={t('home.title')} actions={<NotificationBell />} />
+
+        {load.status === 'loading' ? (
+          <TodaySkeleton />
+        ) : load.status === 'error' || layout?.kind !== 'list' ? (
+          <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
+            <Text variant="callout" tone="secondary" align="center">
+              {load.status === 'error' ? load.message : t('common.errorGeneric')}
+            </Text>
+            <Button label={t('common.retry')} variant="secondary" size="md" onPress={retry} />
+          </Stack>
+        ) : (
+          <>
+            {offer ? <OfferCard offer={offer} onOpen={openBooking} /> : null}
+
+            {/* The hub read failed: its retry stands above Up next, which
+                keeps the way to My applications (it needs no read). */}
+            {layout.upNextError ? (
+              <RetryLine
+                message={load.status === 'ready' ? (load.hubError ?? '') : ''}
+                onRetry={retryInline}
+              />
+            ) : null}
+            <UpNextCard
+              rows={layout.upNextError ? [] : upNext}
+              onPress={openUpNext}
+              onOpenApplications={() => router.push('/my-applications' as never)}
             />
-          }
-        >
-          <ScreenHeader title={t('home.title')} actions={<NotificationBell />} />
 
-          {load.status === 'loading' ? (
-            <TodaySkeleton />
-          ) : load.status === 'error' || layout?.kind !== 'list' ? (
-            <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.status === 'error' ? load.message : t('common.errorGeneric')}
-              </Text>
-              <Button label={t('common.retry')} variant="secondary" size="md" onPress={retry} />
-            </Stack>
-          ) : (
-            <>
-              {offer ? <OfferCard offer={offer} onOpen={openBooking} /> : null}
+            {profile ? (
+              <TalentPromptCards
+                profile={profile}
+                resolved={resolvedPrompts}
+                onAnswered={(prompt, next) => {
+                  readGuard.current.noteWrite();
+                  setProfile(next);
+                  setResolvedPrompts((prev) => new Set(prev).add(prompt));
+                }}
+                onDismissed={(prompt) => {
+                  readGuard.current.noteWrite();
+                  setResolvedPrompts((prev) => new Set(prev).add(prompt));
+                }}
+              />
+            ) : null}
 
-              {/* The hub read failed: its retry stands where Up next would be. */}
-              {layout.upNextError ? (
-                <RetryLine
-                  message={load.status === 'ready' ? (load.hubError ?? '') : ''}
-                  onRetry={retryInline}
+            <RolesForYou roles={roles} lang={lang} onOpen={openRole} onSeeAll={openRolesTab} />
+
+            {/* Nothing needs the talent: say so once, quietly, with the one
+                place to go next. Never while a read failed: then retry. */}
+            {layout.footer === 'allClear' ? (
+              <Stack gap={3} style={{ alignItems: 'center' }}>
+                <StateIllustration kind="next-scene" />
+                <Text align="center" variant="callout" tone="secondary">
+                  {t('home.allClear')}
+                </Text>
+                <Button
+                  label={t('home.allClearCta')}
+                  variant="ghost"
+                  size="md"
+                  onPress={openRolesTab}
                 />
-              ) : (
-                <UpNextCard
-                  rows={upNext}
-                  onPress={openUpNext}
-                  onOpenApplications={() => router.push('/my-applications' as never)}
-                />
-              )}
-
-              {profile ? (
-                <TalentPromptCards
-                  profile={profile}
-                  resolved={resolvedPrompts}
-                  onAnswered={(prompt, next) => {
-                    readGuard.current.noteWrite();
-                    setProfile(next);
-                    setResolvedPrompts((prev) => new Set(prev).add(prompt));
-                  }}
-                  onDismissed={(prompt) => {
-                    readGuard.current.noteWrite();
-                    setResolvedPrompts((prev) => new Set(prev).add(prompt));
-                  }}
-                />
-              ) : null}
-
-              <RolesForYou roles={roles} lang={lang} onOpen={openRole} onSeeAll={openRolesTab} />
-
-              {/* Nothing needs the talent: say so once, quietly, with the one
-                  place to go next. Never while a read failed: then retry. */}
-              {layout.footer === 'allClear' ? (
-                <Stack gap={3} style={{ alignItems: 'center' }}>
-                  <StateIllustration kind="next-scene" />
-                  <Text align="center" variant="callout" tone="secondary">
-                    {t('home.allClear')}
-                  </Text>
-                  <Button
-                    label={t('home.allClearCta')}
-                    variant="ghost"
-                    size="md"
-                    onPress={openRolesTab}
-                  />
-                </Stack>
-              ) : layout.footer === 'retry' ? (
-                <RetryLine message={t('home.partialError')} onRetry={retryInline} />
-              ) : null}
-            </>
-          )}
-        </ScrollView>
+              </Stack>
+            ) : layout.footer === 'retry' ? (
+              <RetryLine message={t('home.partialError')} onRetry={retryInline} />
+            ) : null}
+          </>
+        )}
+      </ScrollView>
     </ScreenShell>
   );
 }

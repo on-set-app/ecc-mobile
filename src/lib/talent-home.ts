@@ -14,7 +14,7 @@ import { cityLabel } from './location-labels';
 import { shootWindowDays } from './shoot-window';
 
 // =============================================================================
-// Talent Today (simplification step 5, mockup "TalentToday").
+// Talent Today (simplification step 5).
 // -----------------------------------------------------------------------------
 // One ordered list, in the order of what needs the talent first:
 //   1. the offer waiting longest for an answer (card, amber "View offer"),

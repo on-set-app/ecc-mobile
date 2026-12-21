@@ -15,7 +15,7 @@ What needs the talent today, in that order, and a few roles worth a look.
 - Nothing to do: the "next scene" art, the all-clear line and "Browse roles". A read that failed shows an inline retry instead.
 
 ## States
-- A skeleton on the first load; a full error with Retry when nothing could be read; partial failures retry inline.
+- A skeleton on the first load; a full error with Retry when nothing could be read; partial failures retry inline. When the hub read fails, its retry line stands above Up next, which still holds My applications.
 
 ## Actions & navigation out
 - Reads on focus and when booking data changes: the hub (`getHub`), the talent's bookings (offers and the next shoot), open roles, and their own profile.
