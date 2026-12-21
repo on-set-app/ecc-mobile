@@ -14,19 +14,24 @@ import {
   useToast,
 } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
+import { useMotionEffectsSwitch } from '@/hooks/use-motion-effects';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useTheme, useThemePreference } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { motionEffectsState, MotionEffectsStates } from '@/src/lib/motion';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { THEME_PREFERENCES } from '@/src/lib/theme-preference';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { TIP_BUTTON_KEY } from '@/src/screens/notifications/NotificationsOffTip';
+import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import { useNotificationsOffTip } from '@/src/screens/notifications/use-notifications-off-tip';
 import { usePushPermission } from '@/src/lib/use-push-permission';
 import { Roles } from '@/src/shared/enums';
+import { setMotionEffects } from '@/src/store/motion-effects';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -40,6 +45,10 @@ import { useSession } from '@/src/store/session';
 //   Appearance — System/Light/Dark segment bound to the theme-preference
 //                context (src/design/theme.ts). Applies instantly, persists
 //                via AsyncStorage (src/lib/theme-preference.ts).
+//   Motion     — the Motion effects switch (src/store/motion-effects.ts):
+//                off, backgrounds stand still and there is no ripple, enter
+//                animation or gliding lens. The system Reduce Motion setting
+//                does the same whatever the switch says; the subtitle says so.
 //   Account    — sign out (same flow as the profile tab) and delete account
 //                (confirm alert → DELETE /v1/me → toast + sign out).
 // =============================================================================
@@ -71,6 +80,24 @@ function SettingsScreen() {
   const onLanguageSelect = (next: AppLocale) => {
     if (next === lang) return;
     void setAppLocale(next);
+  };
+
+  // ---------------------------------------------------------------------------
+  // Motion effects
+  // ---------------------------------------------------------------------------
+  const motionEffects = useMotionEffectsSwitch();
+  const reduceMotion = useReduceMotion();
+  const motionState = motionEffectsState({ motionEffects, reduceMotion });
+  const motionSubtitle = t(
+    motionState === MotionEffectsStates.On
+      ? 'settings.motionEffectsOn'
+      : motionState === MotionEffectsStates.SystemReduced
+        ? 'settings.motionEffectsSystem'
+        : 'settings.motionEffectsOff',
+  );
+  const onMotionEffectsChange = (next: boolean) => {
+    void setMotionEffects(next);
+    toast.showInfo(t(next ? 'settings.motionEffectsEnabled' : 'settings.motionEffectsDisabled'));
   };
 
   // ---------------------------------------------------------------------------
@@ -163,6 +190,15 @@ function SettingsScreen() {
             ]}
           />
         </Stack>
+
+        <ListGroup>
+          <PrivacySwitchRow
+            title={t('settings.motionEffects')}
+            hint={motionSubtitle}
+            value={motionEffects}
+            onValueChange={onMotionEffectsChange}
+          />
+        </ListGroup>
 
         {/* Notifications — informational only. See notification-tiers.tsx
             for why there are no toggles here. */}
