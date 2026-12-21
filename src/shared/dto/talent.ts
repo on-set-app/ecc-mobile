@@ -333,8 +333,9 @@ export function isBusyUntilDay(day: string, now: Date = new Date()): boolean {
  * How far ahead of the device clock the shared schema also accepts a day or
  * month. Mirrors the backend's "the shared schema is lenient by +3h" (delta
  * 1), applied here on top of the exact Cairo day/month: a value valid now or
- * three hours from now passes, and the server re-checks the exact Cairo day.
- * The exact semantics are still being confirmed with the backend.
+ * three hours from now passes. Settled with the backend: the shared schema
+ * keeps this +3h leniency, and the server re-checks the exact Cairo window
+ * (day for busyUntil, 12-month window for recent brands) itself.
  */
 export const PLATFORM_DAY_LENIENCY_MS = 3 * 60 * 60 * 1000;
 
