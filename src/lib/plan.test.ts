@@ -10,6 +10,7 @@ describe('plans', () => {
     expect(planOf({})).toBe('FREE');
     expect(planOf({ plan: null })).toBe('FREE');
     expect(planOf({ plan: 'PRO' })).toBe('PRO');
+    expect(planOf({ plan: 'ENTERPRISE' })).toBe('FREE');
   });
 
   it('reads the plan answer, and nothing else', () => {

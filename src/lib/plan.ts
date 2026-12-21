@@ -8,9 +8,12 @@ import { AccountPlans, PlanViewSchema, type AccountPlan, type PlanView } from '.
 /** The plans in the order the plan screen lists them. */
 export const PLAN_OPTIONS: readonly AccountPlan[] = [AccountPlans.Free, AccountPlans.Pro];
 
-/** The account's plan; an answer or stored session without one reads as FREE. */
-export function planOf(user: { plan?: AccountPlan | null } | null | undefined): AccountPlan {
-  return user?.plan ?? AccountPlans.Free;
+/**
+ * The account's plan. An answer or stored session without one, or with a
+ * value this build does not know, reads as FREE.
+ */
+export function planOf(user: { plan?: string | null } | null | undefined): AccountPlan {
+  return PLAN_OPTIONS.find((plan) => plan === user?.plan) ?? AccountPlans.Free;
 }
 
 /** GET / PUT /v1/me/plan, or null when the answer is not a plan. */
