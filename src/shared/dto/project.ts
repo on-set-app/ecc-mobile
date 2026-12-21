@@ -16,6 +16,7 @@ import {
 } from '../enums';
 
 import { TalentCategoryField } from './category';
+import { AddRoleCriteriaFields, RoleCriteriaViewFields, UpdateRoleCriteriaFields } from './role-criteria';
 import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
 import { EgyptGovernorates } from '../taxonomy/egypt';
 
@@ -371,6 +372,8 @@ export const AddRoleInput = z
     headcount: z.number().int().positive().max(99).default(1),
     // Production round 1 (decision 4): required, men or women only.
     gender: z.enum(RoleGenderValues),
+    // UX phase B3a: the look and level criteria, absent = any.
+    ...AddRoleCriteriaFields,
     ageMin: z.number().int().min(0).max(120).optional(),
     ageMax: z.number().int().min(0).max(120).optional(),
     // Decision 14 — optional look ranges, each side open.
@@ -418,6 +421,8 @@ export const UpdateRoleInput = z
     headcount: z.number().int().positive().max(99).optional(),
     // Production round 1: a role always has a gender — no null.
     gender: z.enum(RoleGenderValues).optional(),
+    // UX phase B3a: absent leaves a criterion, null means any.
+    ...UpdateRoleCriteriaFields,
     ageMin: z.number().int().min(0).max(120).nullable().optional(),
     ageMax: z.number().int().min(0).max(120).nullable().optional(),
     // Decision 14 — null clears a side.
@@ -497,6 +502,8 @@ export const RoleView = z.object({
   // nothing else. Marks the rows reopen is allowed to touch.
   autoClosedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
+  // UX phase B3a: the ten criteria (a server before B3a sends none), null = any.
+  ...RoleCriteriaViewFields,
 });
 export type RoleView = z.infer<typeof RoleView>;
 
