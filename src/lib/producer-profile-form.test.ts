@@ -5,6 +5,7 @@ import {
   buildCreateProducerProfile,
   invalidProducerSocialPlatforms,
   isOptionalWebsiteValid,
+  linkGivesOutPhone,
   producerProfileIssues,
   toProducerSocialLinks,
   type ProducerProfileDraft,
@@ -151,5 +152,35 @@ describe('isOptionalWebsiteValid (B3b)', () => {
     expect(isOptionalWebsiteValid('example')).toBe(false);
     expect(isOptionalWebsiteValid('ftp://example.com')).toBe(false);
     expect(isOptionalWebsiteValid('https://localhost')).toBe(false);
+  });
+});
+
+describe('linkGivesOutPhone (B3b)', () => {
+  it('WhatsApp and Viber links, their subdomains, any case', () => {
+    expect(linkGivesOutPhone('https://wa.me/201001234567')).toBe(true);
+    expect(linkGivesOutPhone('https://api.whatsapp.com/send?phone=201001234567')).toBe(true);
+    expect(linkGivesOutPhone('HTTPS://WWW.WhatsApp.com/channel/x')).toBe(true);
+    expect(linkGivesOutPhone('https://viber.com/x')).toBe(true);
+    expect(linkGivesOutPhone('https://invite.viber.click/abc')).toBe(true);
+    expect(linkGivesOutPhone('http://wa.me/1')).toBe(true);
+  });
+
+  it('Telegram number links only', () => {
+    expect(linkGivesOutPhone('https://t.me/+201001234567')).toBe(true);
+    expect(linkGivesOutPhone('https://t.me/nilepictures')).toBe(false);
+    expect(linkGivesOutPhone('https://t.me/+AbCdEf')).toBe(false);
+  });
+
+  it('other links, and look-alike hosts, pass', () => {
+    expect(linkGivesOutPhone('https://vimeo.com/123456789')).toBe(false);
+    expect(linkGivesOutPhone('https://notwa.me/x')).toBe(false);
+    expect(linkGivesOutPhone('https://whatsapp.com.example.org/x')).toBe(false);
+    expect(linkGivesOutPhone('nile')).toBe(false);
+  });
+
+  it('a sign-up website that gives out a phone is refused with its own copy', () => {
+    expect(producerProfileIssues({ ...VALID, website: 'https://wa.me/201001234567' }, { contactPerson: true })).toEqual({
+      website: 'producerWizard.errors.linkPhone',
+    });
   });
 });

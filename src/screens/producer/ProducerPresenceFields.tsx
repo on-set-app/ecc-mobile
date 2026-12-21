@@ -26,7 +26,7 @@ import {
 } from '@/src/shared/dto/producer';
 import type { CountryCode } from '@/src/shared/taxonomy/countries';
 
-import type { ProducerEditField } from './ProducerAccountFields';
+import { PORTFOLIO_LINK_FIELDS, type ProducerEditField } from './ProducerAccountFields';
 
 // =============================================================================
 // Edit company profile — the UX phase B3b parts: the country (a searchable
@@ -153,7 +153,10 @@ export function PortfolioLinksInputs({
             accessibilityLabel={t('profile.producer.portfolioLinkA11y', { n: index + 1 })}
             value={link}
             onChangeText={(v) => onChange(links.map((l, i) => (i === index ? v : l)))}
-            onBlur={() => formErrors.blur('portfolioLinks')}
+            // Each box is its own field: a client or server error sits under its link.
+            ref={formErrors.inputRef(PORTFOLIO_LINK_FIELDS[index])}
+            onBlur={() => formErrors.blur(PORTFOLIO_LINK_FIELDS[index])}
+            error={formErrors.errorFor(PORTFOLIO_LINK_FIELDS[index])}
             placeholder="https://…"
             autoCapitalize="none"
             autoCorrect={false}

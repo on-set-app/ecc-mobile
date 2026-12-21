@@ -27,4 +27,5 @@ Three-step wizard that creates the producer profile: archetype, name + location 
 
 ## Notes
 - Website validation uses `new URL(...)` — a scheme is required, matching the error copy.
+- UX phase B3b: the website must be an https link with a host, and a link that gives out a phone (wa.me, whatsapp.com, viber.com, viber.click and their subdomains, t.me/+<digits>) is refused under the field ("This link shares a phone number. Use another link."; `linkGivesOutPhone` in `src/lib/producer-profile-form.ts`). Sign-up sends no country, so the server takes EG and the governorate stays the picker.
 - Review value rows flip `textAlign` per language (RN textAlign is physical, not logical).

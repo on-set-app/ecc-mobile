@@ -608,7 +608,12 @@
       "portfolioAdd": "Add a link",
       "phone": "Phone",
       "phoneFooter": "Your sign-in number. Only you see it here.",
-      "portfolioOpenA11y": "Open {{link}}"
+      "portfolioOpenA11y": "Open {{link}}",
+      "region": "Governorate or region",
+      "errors": {
+        "governoratePick": "Pick your governorate.",
+        "placeLength": "Enter 1 to {{max}} characters."
+      }
     },
     "errors": {
       "title": "Something went wrong",
@@ -1289,7 +1294,8 @@
       "accountType": "Choose an account type.",
       "accountTypeInvalid": "That account type isn't available any more. Choose another one.",
       "logoUpload": "Your profile is saved, but the logo didn't upload. Add it from Edit profile.",
-      "portfolioLinks": "Each link needs to be an https link, like https://vimeo.com/yourwork."
+      "portfolioLinks": "Enter an https link, like https://vimeo.com/yourwork.",
+      "linkPhone": "This link shares a phone number. Use another link."
     },
     "profile": {
       "title": "Tell us about you",

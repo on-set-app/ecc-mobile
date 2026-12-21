@@ -127,9 +127,11 @@ const ProducerProfileFields = z.object({
   // Round 4 set 2. Optional: the server derives it from the group and
   // answers 400 VALIDATION_FAILED when a sent value disagrees.
   entityType: z.enum(ProducerEntityTypeValues).optional(),
+  // B3b: by the country (checkProducerPlace). In EG the governorate is an
+  // EgyptGovernorates key (Q2.9: localised client-side) and the city free
+  // text; anywhere else both are free text of 1–80 characters.
   city: z.string().trim().min(1),
-  // Q2.9: taxonomy key, localised client-side.
-  governorate: z.enum(EgyptGovernorates),
+  governorate: z.string().trim().min(1),
   website: HttpsLink.optional(),
   foundedYear: FoundedYear.optional(),
   // --- Round 4 set 3 (contract §5.1) -----------------------------------
@@ -147,7 +149,60 @@ const ProducerProfileFields = z.object({
   portfolioLinks: PortfolioLinksInput.optional(),
 });
 
+/** The free-text governorate and city outside Egypt (B3b). */
+export const PRODUCER_PLACE_MAX_LENGTH = 80;
+/** The country a producer is in until one is sent. */
+export const DEFAULT_PRODUCER_COUNTRY = 'EG';
+
+// Control, bidi and invisible characters, which the server strips from a
+// free-text place.
+const PLACE_STRIPPED = /[\p{Cc}\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/gu;
+
+/** A free-text governorate or city as the server stores it: stripped and trimmed. */
+export function cleanProducerPlace(value: string): string {
+  return value.replace(PLACE_STRIPPED, '').trim();
+}
+
+export function isEgyptGovernorate(value: string): boolean {
+  return (EgyptGovernorates as readonly string[]).includes(value);
+}
+
+/**
+ * The governorate and city rules for a body whose country is known (the one
+ * sent, or EG on create). In EG the governorate must be a listed key;
+ * anywhere else both are free text, 1–80 characters once cleaned. With no
+ * country (an update that does not send one) the server decides by the
+ * stored one. A move to EG without a listed governorate stored is refused
+ * by the server at `governorate` too.
+ */
+function checkProducerPlace(
+  input: { readonly governorate?: string; readonly city?: string },
+  country: string | undefined,
+  ctx: z.RefinementCtx,
+): void {
+  if (country === undefined) return;
+  if (country === DEFAULT_PRODUCER_COUNTRY) {
+    if (input.governorate !== undefined && !isEgyptGovernorate(input.governorate)) {
+      ctx.addIssue({ code: 'custom', path: ['governorate'], message: 'governorate must be an EgyptGovernorates key in EG' });
+    }
+    return;
+  }
+  for (const key of ['governorate', 'city'] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    const length = cleanProducerPlace(value).length;
+    if (length < 1 || length > PRODUCER_PLACE_MAX_LENGTH) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: `${key} must be 1-${PRODUCER_PLACE_MAX_LENGTH} characters outside EG`,
+      });
+    }
+  }
+}
+
 export const CreateProducerProfileInput = ProducerProfileFields.superRefine((input, ctx) => {
+  checkProducerPlace(input, input.country ?? DEFAULT_PRODUCER_COUNTRY, ctx);
   const sent = Number(input.companyType !== undefined) + Number(input.accountGroup !== undefined);
   if (sent !== 1) {
     ctx.addIssue({
@@ -169,7 +224,7 @@ export const UpdateProducerProfileInput = ProducerProfileFields.partial().extend
   about: About.nullable().optional(),
   /** B3b: null stores []. */
   portfolioLinks: PortfolioLinksInput.nullable().optional(),
-});
+}).superRefine((input, ctx) => checkProducerPlace(input, input.country, ctx));
 export type UpdateProducerProfileInput = z.infer<typeof UpdateProducerProfileInput>;
 
 export const ProducerPublicView = z.object({

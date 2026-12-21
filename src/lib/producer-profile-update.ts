@@ -1,4 +1,11 @@
-import { PRODUCER_PORTFOLIO_LINKS_MAX, type ProducerOwnView } from '../shared/dto/producer';
+import {
+  cleanProducerPlace,
+  DEFAULT_PRODUCER_COUNTRY,
+  isEgyptGovernorate,
+  PRODUCER_PLACE_MAX_LENGTH,
+  PRODUCER_PORTFOLIO_LINKS_MAX,
+  type ProducerOwnView,
+} from '../shared/dto/producer';
 import {
   PRODUCER_GROUP_COMPANY_TYPE,
   ProducerEntityTypes,
@@ -38,6 +45,14 @@ import { toProducerSocialLinks, type ProducerSocialRaw } from './producer-profil
 // before the https rule is kept as it is; emptied is null), and to a server
 // that has them, the country and the portfolio links (a full replace of up
 // to five, empty rows left out).
+//
+// B3b (head 30ae36b): the governorate and city follow the effective country
+// (the one picked, else the stored one, else EG). In EG the governorate is
+// picked from the list (required); anywhere else both are free text, 1–80
+// characters, sent cleaned (control, bidi and invisible characters out).
+// Moving to EG keeps a listed governorate and clears any other, so the
+// picker asks for one; moving away keeps the values as stored, in the text
+// fields.
 // =============================================================================
 
 export interface ProducerEditDraft {
@@ -156,8 +171,8 @@ export function buildProducerUpdate(
   const founded = draft.foundedYear.trim();
   const body: Record<string, unknown> = {
     companyName: draft.companyName.trim(),
-    governorate: draft.governorate,
-    city: draft.city.trim(),
+    governorate: editPlaceIsFreeText(draft) ? cleanProducerPlace(draft.governorate) : draft.governorate,
+    city: editPlaceIsFreeText(draft) ? cleanProducerPlace(draft.city) : draft.city.trim(),
     website: website === original.website.trim() ? undefined : website.length > 0 ? website : null,
     // Cleared explicitly rather than omitted: a producer who deletes the
     // year means "I no longer want this shown".
@@ -204,4 +219,64 @@ export function canAddPortfolioLink(links: readonly string[]): boolean {
 function withoutUndefined(body: Record<string, unknown>): Record<string, unknown> {
   for (const key of Object.keys(body)) if (body[key] === undefined) delete body[key];
   return body;
+}
+
+// -----------------------------------------------------------------------------
+// Governorate and city by country (B3b)
+// -----------------------------------------------------------------------------
+
+/** The country the place rules follow: the picked or stored one, else EG. */
+export function editCountry(draft: Pick<ProducerEditDraft, 'country'>): string {
+  return (draft.country ?? DEFAULT_PRODUCER_COUNTRY).toUpperCase();
+}
+
+/** Free-text governorate and city (any country but EG). */
+export function editPlaceIsFreeText(draft: Pick<ProducerEditDraft, 'country'>): boolean {
+  return editCountry(draft) !== DEFAULT_PRODUCER_COUNTRY;
+}
+
+/**
+ * A country pick. Into EG: a listed governorate stays (the draft's, else the
+ * stored one with its city); any other is cleared, so the picker asks for
+ * one. Out of EG: the values stay (the stored ones if the draft was
+ * cleared), now as text.
+ */
+export function withEditCountry(
+  draft: ProducerEditDraft,
+  original: ProducerEditDraft,
+  country: string,
+): ProducerEditDraft {
+  const next = { ...draft, country };
+  if (editPlaceIsFreeText(next) === editPlaceIsFreeText(draft)) return next;
+  if (!editPlaceIsFreeText(next)) {
+    if (isEgyptGovernorate(draft.governorate)) return next;
+    if (isEgyptGovernorate(original.governorate)) {
+      return { ...next, governorate: original.governorate, city: original.city };
+    }
+    return { ...next, governorate: '', city: '' };
+  }
+  return draft.governorate.trim().length > 0
+    ? next
+    : { ...next, governorate: original.governorate, city: original.city };
+}
+
+export type PlaceIssue = 'governorateMissing' | 'cityMissing' | 'governorateLength' | 'cityLength';
+
+/** What is wrong with the governorate and city for the draft's country. */
+export function editPlaceIssues(draft: ProducerEditDraft): {
+  readonly governorate?: PlaceIssue;
+  readonly city?: PlaceIssue;
+} {
+  if (!editPlaceIsFreeText(draft)) {
+    if (!isEgyptGovernorate(draft.governorate)) return { governorate: 'governorateMissing' };
+    return draft.city.trim().length < 1 ? { city: 'cityMissing' } : {};
+  }
+  const out: { governorate?: PlaceIssue; city?: PlaceIssue } = {};
+  const outside = (value: string) => {
+    const length = cleanProducerPlace(value).length;
+    return length < 1 || length > PRODUCER_PLACE_MAX_LENGTH;
+  };
+  if (outside(draft.governorate)) out.governorate = 'governorateLength';
+  if (outside(draft.city)) out.city = 'cityLength';
+  return out;
 }

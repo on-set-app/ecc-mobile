@@ -620,7 +620,12 @@
       "portfolioAdd": "ضيف رابط",
       "phone": "الموبايل",
       "phoneFooter": "رقم الدخول بتاعك. إنت بس اللي بتشوفه هنا.",
-      "portfolioOpenA11y": "افتح {{link}}"
+      "portfolioOpenA11y": "افتح {{link}}",
+      "region": "المحافظة أو المنطقة",
+      "errors": {
+        "governoratePick": "اختار المحافظة.",
+        "placeLength": "اكتب من حرف لحد {{max}} حرف."
+      }
     },
     "errors": {
       "title": "حدث خطأ",
@@ -1335,7 +1340,8 @@
       "accountType": "اختار نوع الحساب.",
       "accountTypeInvalid": "نوع الحساب ده مبقاش متاح. اختار نوع تاني.",
       "logoUpload": "ملفك اتحفظ، بس اللوجو ماترفعش. تقدر تضيفه من تعديل الملف.",
-      "portfolioLinks": "كل رابط لازم يكون https، زي https://vimeo.com/yourwork."
+      "portfolioLinks": "اكتب رابط https، زي https://vimeo.com/yourwork.",
+      "linkPhone": "الرابط ده بيبيّن رقم تليفون. استخدم رابط تاني."
     },
     "profile": {
       "title": "احكيلنا عنك",

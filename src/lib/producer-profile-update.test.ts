@@ -8,9 +8,12 @@ import {
   canAddPortfolioLink,
   editAccountTypeMissing,
   editAsksContactPerson,
+  editPlaceIsFreeText,
+  editPlaceIssues,
   editRequiresContactPerson,
   filledPortfolioLinks,
   producerEditDraftOf,
+  withEditCountry,
   withEditGroup,
 } from './producer-profile-update';
 
@@ -236,5 +239,69 @@ describe('B3b: website, country and portfolio links', () => {
     expect(canAddPortfolioLink(['a', 'b', 'c', 'd'])).toBe(true);
     expect(canAddPortfolioLink(['a', 'b', 'c', 'd', 'e'])).toBe(false);
     expect(filledPortfolioLinks([' a ', '', '  '])).toEqual(['a']);
+  });
+});
+
+describe('B3b: governorate and city by country', () => {
+  const options = { mode: 'current' as const, taxonomy: SEED };
+  const IN_EG: ProducerOwnView = { ...PROFILE, country: 'EG', portfolioLinks: [] };
+  const ABROAD: ProducerOwnView = { ...PROFILE, country: 'AE', governorate: 'Dubai', city: 'Al Quoz', portfolioLinks: [] };
+
+  it('the effective country: the picked one, else the stored one, else EG', () => {
+    expect(editPlaceIsFreeText(producerEditDraftOf(PROFILE))).toBe(false);
+    expect(editPlaceIsFreeText(producerEditDraftOf(IN_EG))).toBe(false);
+    expect(editPlaceIsFreeText(producerEditDraftOf(ABROAD))).toBe(true);
+    expect(editPlaceIsFreeText({ ...producerEditDraftOf(IN_EG), country: 'sa' })).toBe(true);
+  });
+
+  it('in EG the governorate is a listed one and the city is required', () => {
+    const draft = producerEditDraftOf(IN_EG);
+    expect(editPlaceIssues(draft)).toEqual({});
+    expect(editPlaceIssues({ ...draft, governorate: 'Dubai' })).toEqual({ governorate: 'governorateMissing' });
+    expect(editPlaceIssues({ ...draft, city: ' ' })).toEqual({ city: 'cityMissing' });
+  });
+
+  it('elsewhere both are free text, 1 to 80 characters once cleaned', () => {
+    const draft = producerEditDraftOf(ABROAD);
+    expect(editPlaceIssues(draft)).toEqual({});
+    expect(editPlaceIssues({ ...draft, governorate: '\u200f \u202e', city: 'x'.repeat(81) })).toEqual({
+      governorate: 'governorateLength',
+      city: 'cityLength',
+    });
+    expect(editPlaceIssues({ ...draft, city: 'x'.repeat(80) })).toEqual({});
+  });
+
+  it('sends free text cleaned, and passes the shared schema', () => {
+    const draft = producerEditDraftOf(ABROAD);
+    const body = buildProducerUpdate({ ...draft, governorate: ' Dubai\u202e ', city: 'Al\u200b Quoz' }, draft, options);
+    expect(body).toMatchObject({ governorate: 'Dubai', city: 'Al Quoz' });
+    expect(body).not.toHaveProperty('country');
+    expect(UpdateProducerProfileInput.safeParse(body).success).toBe(true);
+  });
+
+  it('moving to EG keeps a listed governorate and clears any other', () => {
+    const abroad = producerEditDraftOf(ABROAD);
+    expect(withEditCountry(abroad, abroad, 'EG')).toMatchObject({ country: 'EG', governorate: '', city: '' });
+    const listed = producerEditDraftOf({ ...ABROAD, governorate: 'Giza', city: 'Dokki' });
+    expect(withEditCountry(listed, listed, 'EG')).toMatchObject({ governorate: 'Giza', city: 'Dokki' });
+    // The cleared picker blocks Save, and the body is refused at governorate by the schema too.
+    const moved = withEditCountry(abroad, abroad, 'EG');
+    expect(editPlaceIssues(moved)).toEqual({ governorate: 'governorateMissing' });
+    const refused = UpdateProducerProfileInput.safeParse({ country: 'EG', governorate: 'Dubai' });
+    expect(refused.error?.issues.map((i) => i.path.join('.'))).toEqual(['governorate']);
+  });
+
+  it('moving away from EG keeps the values, as text', () => {
+    const eg = producerEditDraftOf(IN_EG);
+    expect(withEditCountry(eg, eg, 'AE')).toMatchObject({ country: 'AE', governorate: 'Cairo', city: 'Zamalek' });
+    // Back and forth: a picker cleared on the way in gets the stored values back on the way out.
+    const abroad = producerEditDraftOf(ABROAD);
+    const roundTrip = withEditCountry(withEditCountry(abroad, abroad, 'EG'), abroad, 'SA');
+    expect(roundTrip).toMatchObject({ country: 'SA', governorate: 'Dubai', city: 'Al Quoz' });
+  });
+
+  it('a country change within the same rule changes nothing else', () => {
+    const abroad = producerEditDraftOf(ABROAD);
+    expect(withEditCountry(abroad, abroad, 'SA')).toEqual({ ...abroad, country: 'SA' });
   });
 });

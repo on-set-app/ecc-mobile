@@ -137,3 +137,29 @@ describe('isHttpsUrlWithHost', () => {
     expect(isHttpsUrlWithHost('studio.com')).toBe(false);
   });
 });
+
+describe('governorate and city by country (B3b)', () => {
+  it('create: EG (the default) takes a listed governorate only', () => {
+    expect(CreateProducerProfileInput.safeParse({ ...BASE, accountGroup: 'AGENCY' }).success).toBe(true);
+    const abroadKey = CreateProducerProfileInput.safeParse({ ...BASE, accountGroup: 'AGENCY', governorate: 'Dubai' });
+    expect(abroadKey.error?.issues.map((i) => i.path.join('.'))).toEqual(['governorate']);
+    expect(
+      CreateProducerProfileInput.safeParse({ ...BASE, accountGroup: 'AGENCY', country: 'ae', governorate: 'Dubai' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('update: free text outside EG is 1 to 80 characters once cleaned', () => {
+    expect(UpdateProducerProfileInput.safeParse({ country: 'AE', governorate: 'Dubai', city: 'Al Quoz' }).success).toBe(
+      true,
+    );
+    const long = UpdateProducerProfileInput.safeParse({ country: 'AE', city: 'x'.repeat(81) });
+    expect(long.error?.issues.map((i) => i.path.join('.'))).toEqual(['city']);
+    const blank = UpdateProducerProfileInput.safeParse({ country: 'AE', governorate: '\u200f\u202e x'.slice(0, 2) });
+    expect(blank.success).toBe(false);
+  });
+
+  it('update without a country leaves the rule to the server', () => {
+    expect(UpdateProducerProfileInput.safeParse({ governorate: 'Dubai' }).success).toBe(true);
+  });
+});

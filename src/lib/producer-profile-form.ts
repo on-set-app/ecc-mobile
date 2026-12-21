@@ -52,6 +52,9 @@ export const PRODUCER_PROFILE_ERROR_COPY = {
   socialLinks: 'producerWizard.errors.socialLinks',
 } as const satisfies Record<ProducerProfileField, string>;
 
+/** A website or portfolio link that gives out a phone number (B3b). */
+export const PRODUCER_LINK_PHONE_COPY = 'producerWizard.errors.linkPhone';
+
 /** The shortest company or trading name the server takes. */
 export const COMPANY_NAME_MIN = 2;
 
@@ -81,6 +84,27 @@ export interface ProducerProfileDraft {
 export function isOptionalWebsiteValid(value: string): boolean {
   const trimmed = value.trim();
   return trimmed.length === 0 || HttpsLink.safeParse(trimmed).success;
+}
+
+/** Hosts whose links open a chat with a phone number (and their subdomains). */
+const PHONE_LINK_HOSTS = ['wa.me', 'whatsapp.com', 'viber.com', 'viber.click'] as const;
+const TELEGRAM_HOSTS = ['t.me', 'www.t.me'] as const;
+// https://host[:port]/path…, the scheme in any case (http too: the schema upgrades it).
+const LINK_PARTS = /^https?:\/\/([^\s/?#@:]+)(?::\d+)?([/?#]\S*)?$/i;
+
+/**
+ * A link that gives out a phone number, as far as the app checks (B3b):
+ * WhatsApp (wa.me, whatsapp.com), Viber (viber.com, viber.click), their
+ * subdomains, and Telegram number links (t.me/+<digits>). The server also
+ * refuses a link holding a phone number in its path; its 400 at the link
+ * covers that case.
+ */
+export function linkGivesOutPhone(value: string): boolean {
+  const match = LINK_PARTS.exec(value.trim());
+  if (match === null) return false;
+  const host = match[1].toLowerCase().replace(/\.$/, '');
+  if (PHONE_LINK_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return true;
+  return (TELEGRAM_HOSTS as readonly string[]).includes(host) && /^\/\+\d+(?:[/?#]|$)/.test(match[2] ?? '');
 }
 
 /** Platforms whose typed value is not a handle or link for that platform. */
@@ -141,6 +165,7 @@ export function producerProfileIssues(
   if (!input.governorate || !input.city) issues.location = PRODUCER_PROFILE_ERROR_COPY.location;
   if (input.about.trim().length > PRODUCER_ABOUT_MAX) issues.about = PRODUCER_PROFILE_ERROR_COPY.about;
   if (!isOptionalWebsiteValid(input.website)) issues.website = PRODUCER_PROFILE_ERROR_COPY.website;
+  else if (linkGivesOutPhone(input.website)) issues.website = PRODUCER_LINK_PHONE_COPY;
   if (invalidProducerSocialPlatforms(input.socialRaw).length > 0) {
     issues.socialLinks = PRODUCER_PROFILE_ERROR_COPY.socialLinks;
   }
