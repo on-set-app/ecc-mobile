@@ -31,6 +31,7 @@ import {
   type OwnAgePrivacy,
 } from '@/src/lib/profile-view-model';
 import { withAuthRoute } from '@/src/lib/route-guard';
+import { canShareProfileLink } from '@/src/lib/profile-visibility';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   buildTalentProfileUrl,
@@ -68,8 +69,11 @@ import { useSession } from '@/src/store/session';
 // the Saved list and coming back shows it. With no invite action the bar
 // is Save alone (no primary). A server that does not send `saved` gets no
 // Save. Share opens the system share sheet with the talent's public link,
-// and shows only once the no-signup web profile is live
-// (IS_PUBLIC_PROFILE_WEB_LIVE, contract B6): until then a link would be dead.
+// and shows only when that link opens for anyone: the no-signup web profile
+// is live (IS_PUBLIC_PROFILE_WEB_LIVE, contract B6) and the profile is
+// public (canShareProfileLink). The producer's read does not carry the
+// visibility yet, so until it does Share stays hidden rather than hand out
+// a link that answers 404.
 //
 // `?preview=1` is the owner's "Preview profile": the same layout over what a
 // producer would be sent (asProducerSees), with no actions at all.
@@ -132,7 +136,11 @@ function TalentPublicProfileScreen() {
   // when there is no invite action; the scroll leaves room only while it shows.
   const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
   const saved = isProducerViewer && load.status === 'ready' ? load.data.saved : undefined;
-  const barShown = inviteBar !== 'none' || saved !== undefined || (isProducerViewer && IS_PUBLIC_PROFILE_WEB_LIVE);
+  const shareable =
+    isProducerViewer &&
+    load.status === 'ready' &&
+    canShareProfileLink(load.data.visibility ?? null, IS_PUBLIC_PROFILE_WEB_LIVE);
+  const barShown = inviteBar !== 'none' || saved !== undefined || shareable;
   const barInset = useFloatingActionBarInset({ shown: barShown });
 
   // The invite roles: on every profile refresh, when the sheet opens, and
@@ -326,7 +334,7 @@ function TalentPublicProfileScreen() {
             onPress: toggleSave,
           },
         ]),
-    ...(isProducerViewer && IS_PUBLIC_PROFILE_WEB_LIVE
+    ...(shareable
       ? [
           {
             key: 'share',

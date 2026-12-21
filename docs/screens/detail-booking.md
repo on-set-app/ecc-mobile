@@ -14,15 +14,16 @@ The "contract" view for one booking: frozen terms, counterparty, lifecycle actio
 - The producer Bookings tab is retired ([tabs-bookings](tabs-bookings.md)).
 
 ## UI structure
-Detail shape from the UI pass (RoleDetail board). The navigation bar is hidden; the edge swipe still goes back, and Android hardware back with no history takes the same fallback as the round Back. A solid strip sits behind the status bar (`StatusBarBackdrop`), and the round buttons come first in screen-reader order.
-- **Round Back** (`DetailTopBar`, chrome kit `RoundButton`, mirrored in RTL) floats top-leading (`safeBack`; with no history a producer lands on `/(tabs)/projects`, a talent on `/my-applications`). The producer's **round "…"** floats top-trailing while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
+The header is drawn in the page (`ProjectPage`, UI/UX step 4b); the navigation bar is hidden and the edge swipe still goes back.
+- **Page header**: round Back (`safeBack`; with no history a producer lands on `/(tabs)/projects`, a talent on `/my-applications`), "Booking details", and the producer's **round "…"** while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
 - The "booked" illustration (ACCEPTED), then the headline sentence saying where the booking stands.
 - **The ticket** (`BookingOfferCard`, static, no status pill): the lead card with the head word (Offer / Booking) and reference, the role title, project · producer, the facts (shoot dates, fee, where), the producer's note and any decline / cancel / block reason.
 - The schedule check (`ConflictNotice`) on the talent's read of an ISSUED offer.
 - **Decline** (talent, ISSUED): a solid secondary button in the page; destructive with a text label, so not in the floating bar.
 - "You can mark it complete after <date>" under the ticket while Mark complete waits for the shoot to end.
 - One inset group: the other side (avatar, name, Talent / Producer), then each step with its date (issued, accepted, declined, cancelled, completed).
-- Paid-on-time attestation (talent, COMPLETED + PAID), **RatingSection** (COMPLETED), and the footnotes (closed note, waiting for completion, paid directly).
+- **Manage booking** (producer): a View application row that opens the application behind the booking.
+- Paid-on-time attestation (talent, COMPLETED + PAID), **RatingSection** (COMPLETED), and the footnotes (closed note, waiting for completion, paid directly; for the producer while ISSUED or ACCEPTED, that the fee is paid to the talent directly and ON-SET doesn't handle payments or contracts).
 - **FloatingActionBar** with the one amber primary (`bookingDetailActions` in `src/lib/detail-layout.ts`):
   - Talent + ISSUED → "Accept offer" (opens the Accept confirmation sheet; loading while busy).
   - Producer + ACCEPTED → "Mark complete" (confirm sheet; disabled until the day after the last shoot day).
@@ -30,7 +31,7 @@ Detail shape from the UI pass (RoleDetail board). The navigation bar is hidden; 
 - Owns the Accept confirmation sheet and the reason sheet (decline / cancel).
 
 ## States
-- Loading spinner; error block ("Couldn't load booking." + Back).
+- Loading and error: the shared page state ("Couldn't load booking." + Back).
 - Ratings fetch is non-fatal — on error the block simply doesn't render (refetched on next focus).
 
 ## Actions & navigation out

@@ -33,7 +33,7 @@ flowchart TD
     PDetail --> PLog[project-logistics]
     PDetail --> PRev[project-review]
     PDetail --> PSet[project-settings<br/>edit · finish · archive]
-    PDetail --> Board[applicants board<br/>New · Shortlist · Offers · Booked] -->|open| AppDetail[detail-application]
+    PDetail --> Board[applicants board<br/>New · Shortlist · Offers · Booked · Rejected] -->|open| AppDetail[detail-application]
     Board -->|Offers / Booked row| Bkg
 
     AppDetail -->|shortlist| Thread[detail-thread]

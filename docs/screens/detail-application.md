@@ -4,33 +4,27 @@
 **Who sees it:** Signed-in producer reviewing one application to their project.
 
 ## Purpose
-Full talent preview + cover note for a single application; the producer drives the application state machine (shortlist / reject / book) from here.
+One applicant against one role: their media, the deciding facts and the cover note, and the decision (shortlist, not this time, offer).
 
 ## Entry points
-- Row tap from `/projects/[id]/applications`.
-- Notification actionRoutes (`/applications/:id`).
+- Row tap on the applicants board (with the up/down pager through that list).
+- Compare, a booking's Manage booking, notification routes (`/applications/:id`).
 
 ## UI structure
-- Header: back chevron + "Back" (`safeBack` → `/my-applications`).
-- Hero: 120pt Avatar, talent display name, meta (gender · age · city, governorate), "View profile" accent link → talent public profile, then status Tag + optional "Minor" warning Tag.
-- Sections (each with uppercase eyebrow): Categories tags, Skills tags, "Cover note" card (if any), "Attachments" card showing "{{count}} files attached" (gallery deferred).
-- Sticky **ProducerActionBar** (status-dependent):
-  - `SUBMITTED` → [Shortlist (primary)] [Pass (ghost)].
-  - `SHORTLISTED` → [Book talent (primary)] [Pass (ghost)].
-  - `BOOKED` → "Open booking" button (disabled if no `activeBookingId`).
-  - `REJECTED` → banner "You passed on this candidate."; `WITHDRAWN` → "Talent withdrew their application."
-- Owns **BookConfirmSheet**: "Book this talent?" + body "{{name}} will be notified and can accept or decline. Pay terms snapshot from the role.", optional note input, Cancel / "Confirm booking". Note resets on close; scrim dismiss blocked while busy.
+- Page header (`ProjectPage`): round Back, the talent's name, then the round up/down pager (only when arrived from a list) and, on the shortlist, a round "…" with Remove from shortlist.
+- Media strip (comp-card picks, else the headshot); tap opens the full-screen viewer.
+- Identity: name with the verified check, gender · age · place (Minor flagged), the role applied for with advisory outside-range words, then the one status tag and a closing note (rejected, withdrawn, closed project, or archived project).
+- **Cover note** section (when there is one), **Profile** section (categories, skills as stacked facts), then private notes and View full profile rows.
+- Floating dock (`FloatingActionBar`): round Message (when a thread exists) and round Not this time (while the application is live), and one primary by status: Shortlist (SUBMITTED), Make an offer (SHORTLISTED), View offer (an offer out), Open booking (BOOKED).
+- **Send offer** sheet (form sheet, one big footer button): the talent with the role and project, a Terms group (pay, shoot dates) with a footer on what the talent receives, the optional note, then "Send offer" and the line that ON-SET doesn't handle payments or contracts.
 
 ## States
-- Loading: centered spinner. Error: "Couldn't load applications."-style block + Back.
-- `app.talent` missing → renders an empty backdrop (defensive).
+- Loading and error: the shared page state with Back.
+- `app.talent` missing → the page header alone (defensive).
 
 ## Actions & navigation out
-- Load: `GET /applications/:id` on focus.
-- Shortlist: `POST /applications/:id/shortlist` → toast "Talent shortlisted."
-- Reject: `POST /applications/:id/reject` → info toast "Application rejected." (no confirm sheet).
-- Book confirm: `POST /applications/:id/book` (`issueBooking`, optional note) → toast "Booking offered. Waiting for the talent." → `router.replace('/bookings/:id')`.
-- "View profile" → `/profiles/talent/:id`; "Open booking" → `/bookings/:id`.
+- Load: `GET /applications/:id` on focus, plus the project for the role context.
+- Shortlist / Remove from shortlist / Not this time (asks first) / Send offer (`issueBooking`) as before; Message → the thread; View offer / Open booking → `/bookings/:id`; View full profile → the talent profile; notes → the private notes screen.
 
 ## Notes
-- Reject is one tap with no confirmation — only booking gets a confirm sheet (fat-finger guard on the gold CTA).
+- Shortlisting waits while the project is closed or archived; the closing note says which.
