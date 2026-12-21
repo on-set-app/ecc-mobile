@@ -600,7 +600,10 @@
       "groupLocked": {
         "COMPANY": "A company account can't become an independent professional account here, because the verification documents are different.",
         "INDIVIDUAL": "An independent professional account can't become a company account here, because the verification documents are different."
-      }
+      },
+      "yourAccount": "Your account",
+      "companyProfile": "Company profile",
+      "companyProfileSub": "Logo, name, type and website"
     },
     "errors": {
       "title": "Something went wrong",

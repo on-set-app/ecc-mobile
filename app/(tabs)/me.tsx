@@ -11,13 +11,17 @@ import {
   HeaderTextButton,
   ListGroup,
   ListRow,
+  RoundButton,
+  ScreenHeader,
   ScreenShell,
+  Section,
   Stack,
   Text,
   VerifiedMark,
   pickInitials,
   useToast,
 } from '@/src/design/components';
+import { SettingsGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -92,10 +96,13 @@ import { useSession } from '@/src/store/session';
 // Profile tab (talent) and Account tab (producer, R-25).
 // -----------------------------------------------------------------------------
 // The talent's tab is the shared TalentProfileView in owner mode ("My
-// profile" with the round Settings button, talent profile phase M2). The
-// producer's Account tab, and both tabs while loading or failed, keep a large
-// title with the bar items trailing on the same row: plain "Edit" text and
-// the settings glyph. Sign out lives in Settings, one tap away.
+// profile" with the round Settings button, talent profile phase M2); while
+// loading or failed it keeps a large title with plain "Edit" text and the
+// settings glyph. The producer's Account tab (UI/UX step 4b) draws its header
+// in the page: "Account" and a round Settings button. The company leads,
+// then verification, then Your account (Company profile, View as talent,
+// Saved talent, Settings), what talent see, the private facts, the work so
+// far as facts (no hero metrics) and the plan. Sign out lives in Settings.
 // =============================================================================
 
 type TalentLoad =
@@ -109,6 +116,7 @@ type ProducerLoad =
   | { status: 'ready'; profile: ProducerOwnView };
 
 const LOGO_SIZE = 72;
+const SETTINGS_GLYPH = 22;
 
 export default function ProfileScreen() {
   const { i18n } = useTranslation();
@@ -156,6 +164,25 @@ function TitleRow({ title, onEdit }: { title: string; onEdit: () => void }) {
         <MaterialIcons name="settings" size={24} color={theme.text.primary} />
       </Pressable>
     </View>
+  );
+}
+
+/**
+ * The producer's account header, drawn in the page: the large title and a
+ * round Settings button. Editing the company lives in Your account.
+ */
+function ProducerAccountHeader() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  return (
+    <ScreenHeader
+      title={t('profile.accountTitle')}
+      actions={
+        <RoundButton accessibilityLabel={t('settings.title')} onPress={() => router.push('/settings' as never)}>
+          {({ color }) => <SettingsGlyph size={SETTINGS_GLYPH} color={color} />}
+        </RoundButton>
+      }
+    />
   );
 }
 
@@ -283,7 +310,9 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
 
   if (load.status !== 'ready') {
     return (
-      <TabStateShell title={t('profile.myProfile')} onEdit={() => router.push('/profile-edit' as never)}>
+      <TabStateShell
+        header={<TitleRow title={t('profile.myProfile')} onEdit={() => router.push('/profile-edit' as never)} />}
+      >
         {load.status === 'loading' ? (
           <CenteredLoader color={theme.text.secondary} />
         ) : (
@@ -423,11 +452,11 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   }, [load_]);
 
   const onEdit = () => router.push('/producer-profile-edit' as never);
-  const title = t('profile.accountTitle');
+  const header = <ProducerAccountHeader />;
 
   if (load.status !== 'ready') {
     return (
-      <TabStateShell title={title} onEdit={onEdit}>
+      <TabStateShell header={header}>
         {load.status === 'loading' ? (
           <CenteredLoader color={theme.text.secondary} />
         ) : (
@@ -461,7 +490,7 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
           }
         >
           <View style={{ gap: space[4] }}>
-            <TitleRow title={title} onEdit={onEdit} />
+            {header}
             <CompanyHeader profile={profile} lang={lang} />
           </View>
 
@@ -479,17 +508,37 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
           {/* How talent see you, then the work that happened, then the plan. */}
           <ProducerTrustCard profile={profile} lang={lang} />
 
+          {/* Where the account's parts live: the company page to edit,
+              how talent see it, the bookmarked talent, the settings. */}
+          <Section title={t('profile.producer.yourAccount')}>
+            <ListGroup>
+              <ListRow
+                title={t('profile.producer.companyProfile')}
+                subtitle={t('profile.producer.companyProfileSub')}
+                onPress={onEdit}
+              />
+              <ListRow
+                title={t('profile.producer.viewAsTalent')}
+                subtitle={t('profile.producer.viewAsTalentSub')}
+                onPress={() =>
+                  router.push({
+                    pathname: '/profiles/producer/[id]',
+                    params: { id: profile.id },
+                  } as never)
+                }
+              />
+              <ListRow
+                title={t('talentSaved.list.title')}
+                onPress={() => router.push('/saved-talent' as never)}
+              />
+              <ListRow title={t('settings.title')} onPress={() => router.push('/settings' as never)} />
+            </ListGroup>
+          </Section>
+
+          {/* The company's own facts, private ones included. Country,
+              portfolio links and the read-only phone join this group once
+              the producer profile carries them. */}
           <ListGroup>
-            <ListRow
-              title={t('profile.producer.viewAsTalent')}
-              subtitle={t('profile.producer.viewAsTalentSub')}
-              onPress={() =>
-                router.push({
-                  pathname: '/profiles/producer/[id]',
-                  params: { id: profile.id },
-                } as never)
-              }
-            />
             {profile.website ? (
               <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
             ) : null}
@@ -582,15 +631,7 @@ function CompanyHeader({ profile, lang }: { profile: ProducerOwnView; lang: 'en'
 // =============================================================================
 // Loading / error states keep the tab root's title row.
 // =============================================================================
-function TabStateShell({
-  title,
-  onEdit,
-  children,
-}: {
-  title: string;
-  onEdit: () => void;
-  children: React.ReactNode;
-}) {
+function TabStateShell({ header, children }: { header: React.ReactNode; children: React.ReactNode }) {
   const theme = useTheme();
   // Loading and error states do not scroll: keep them above the tab bar.
   const { overlap } = useTabBarInset();
@@ -598,7 +639,7 @@ function TabStateShell({
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingBottom: overlap }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
-          <TitleRow title={title} onEdit={onEdit} />
+          {header}
         </View>
         {children}
       </SafeAreaView>
