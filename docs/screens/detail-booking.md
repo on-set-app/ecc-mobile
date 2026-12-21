@@ -14,7 +14,7 @@ The "contract" view for one booking: frozen terms, counterparty, lifecycle actio
 - The producer Bookings tab is retired ([tabs-bookings](tabs-bookings.md)).
 
 ## UI structure
-The header is drawn in the page (`ProjectPage`, UI/UX step 4b); the navigation bar is hidden and the edge swipe still goes back.
+The header is drawn in the page (`ProjectPage`, UI/UX step 4b) for both sides; the navigation bar is hidden, the edge swipe still goes back, and Android hardware back with no history takes the same fallback as the round Back. The talent sees round Back and "Booking details" only (no "…"), the ticket, the schedule check, Decline, Accept in the bar, the paid-on-time question, the ratings and their footnotes; Manage booking and the producer's payment line never show to a talent.
 - **Page header**: round Back (`safeBack`; with no history a producer lands on `/(tabs)/projects`, a talent on `/my-applications`), "Booking details", and the producer's **round "…"** while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
 - The "booked" illustration (ACCEPTED), then the headline sentence saying where the booking stands.
 - **The ticket** (`BookingOfferCard`, static, no status pill): the lead card with the head word (Offer / Booking) and reference, the role title, project · producer, the facts (shoot dates, fee, where), the producer's note and any decline / cancel / block reason.

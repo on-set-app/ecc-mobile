@@ -51,7 +51,7 @@ import {
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
 import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
-import { DetailMoreButton } from '@/src/screens/detail/DetailTopBar';
+import { DetailMoreButton, useDetailHardwareBack } from '@/src/screens/detail/DetailTopBar';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import type { BookingView } from '@/src/shared/dto/booking';
@@ -330,6 +330,8 @@ function BookingDetailScreen() {
 
   const viewer: 'TALENT' | 'PRODUCER' = role === 'PRODUCER' ? 'PRODUCER' : 'TALENT';
   const goBack = () => safeBack(router, backFallback);
+  // Android hardware back with no history takes the same fallback as Back.
+  useDetailHardwareBack(goBack);
 
   const pageTitle = t('bookings.detailTitle');
 
