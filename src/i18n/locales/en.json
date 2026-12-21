@@ -705,7 +705,10 @@
       "changeShot": "Change shot type",
       "shotMenuTitle": "Shot type",
       "shotFull": "{{slot}} (full)",
-      "relabelFailed": "Couldn't change the shot type. Try again."
+      "relabelFailed": "Couldn't change the shot type. Try again.",
+      "waitForUpload": "Wait for the photo that's uploading to finish.",
+      "introToShowreelTitle": "Make your intro video the showreel?",
+      "introToShowreelBody": "It stops being your introduction video. You can pick another one anytime."
     },
     "social": {
       "openA11y": "Open {{platform}} profile",

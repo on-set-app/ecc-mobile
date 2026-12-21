@@ -725,7 +725,10 @@
       "changeShot": "غيّر نوع اللقطة",
       "shotMenuTitle": "نوع اللقطة",
       "shotFull": "{{slot}} (مليانة)",
-      "relabelFailed": "معرفناش نغيّر نوع اللقطة. جرّب تاني."
+      "relabelFailed": "معرفناش نغيّر نوع اللقطة. جرّب تاني.",
+      "waitForUpload": "استنى الصورة اللي بتترفع تخلص.",
+      "introToShowreelTitle": "تخلّي فيديو التعريف هو الشوريل؟",
+      "introToShowreelBody": "هيبطّل يبقى فيديو التعريف بتاعك. تقدر تختار واحد تاني في أي وقت."
     },
     "social": {
       "openA11y": "فتح حساب {{platform}}",

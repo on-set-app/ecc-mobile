@@ -13,14 +13,17 @@ import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { FRESHNESS_BADGE_MIN_MONTHS, photoAgeMonths } from '@/src/lib/freshness';
 import {
   addsToSlot,
+  galleryAssetActions,
   galleryShotGroups,
   galleryShotLimit,
+  groupOfAsset,
   isPortfolioAsset,
   isReplaceSlot,
   photosOfGroup,
   relabelChoices,
   shotTypeRoom,
   slotFullError,
+  type GalleryAssetAction,
   type GalleryShotGroup,
   type RelabelChoice,
 } from '@/src/lib/gallery-shots';
@@ -266,7 +269,11 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
   // ---------------------------------------------------------------------------
 
   const pickForShot = async (shotType: GalleryShotGroup) => {
-    if (!assets || pendingShot !== null || uploadingShot !== null) return;
+    if (!assets || pendingShot !== null) return;
+    if (uploadingShot !== null) {
+      toast.showInfo(t('profile.gallery.waitForUpload'));
+      return;
+    }
     // Replacing a filled one-photo slot supersedes server-side (count
     // unchanged); anything else needs a free gallery slot and room in its type.
     const replacing = isReplaceSlot(shotType, phase) && photosOfGroup(assets, shotType).length > 0;
@@ -407,6 +414,23 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
     }
   };
 
+  /**
+   * Making the intro video the showreel stops it being the intro (the
+   * server keeps one role per video): asked first.
+   */
+  const askSetShowreel = (asset: MediaAssetView) => {
+    if (!asset.isIntro) {
+      void setShowreel(asset);
+      return;
+    }
+    confirmSheet.show({
+      title: t('profile.gallery.introToShowreelTitle'),
+      message: t('profile.gallery.introToShowreelBody'),
+      cancelLabel: t('common.cancel'),
+      actions: [{ label: t('profile.showreel.set'), variant: 'primary', onPress: () => void setShowreel(asset) }],
+    });
+  };
+
   const setShowreel = async (asset: MediaAssetView) => {
     try {
       await setShowreelMedia(asset.id);
@@ -444,7 +468,7 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
       presentation: 'menu',
       title: t('profile.gallery.shotMenuTitle'),
       cancelLabel: t('common.cancel'),
-      actions: relabelChoices(asset, assets, phase).map((choice) => ({
+      actions: relabelChoices(asset, assets, phase, uploadingShot?.shotType ?? null).map((choice) => ({
         label: choice.full
           ? t('profile.gallery.shotFull', { slot: labelOf(choice.shotType) })
           : labelOf(choice.shotType),
@@ -481,48 +505,34 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
     });
   };
 
-  /** Every action on one photo or video, in one menu. */
+  /** Every action on one photo or video, in one menu (galleryAssetActions). */
   const openActions = (asset: MediaAssetView) => {
     if (!assets) return;
     const isVideo = asset.kind === 'VIDEO';
-    const portfolioItem = isPortfolioAsset(asset, phase);
-    const group = !portfolioItem && asset.shotType !== null ? (asset.shotType as GalleryShotGroup) : null;
-    const actions: ConfirmSheetAction[] = [];
-    if (group !== null && isReplaceSlot(group, phase)) {
-      actions.push({
-        label: t('profile.gallery.replacePhoto'),
-        variant: 'secondary',
-        onPress: () => void pickForShot(group),
-      });
-    }
-    if (!isVideo) {
-      actions.push({ label: t('profile.gallery.changeShot'), variant: 'secondary', onPress: () => openRelabel(asset) });
-    }
-    if (!isVideo && !asset.isPrimary) {
-      actions.push({ label: t('profile.gallery.setCover'), variant: 'secondary', onPress: () => void setCover(asset) });
-    }
-    if (isVideo && !asset.isShowreel) {
-      actions.push({ label: t('profile.showreel.set'), variant: 'secondary', onPress: () => void setShowreel(asset) });
-    }
-    if (portfolioItem) {
-      const portfolio = assets.filter((a) => isPortfolioAsset(a, phase));
-      const index = portfolio.findIndex((a) => a.id === asset.id);
-      if (index > 0) {
-        actions.push({
-          label: t('profile.gallery.moveEarlier'),
-          variant: 'secondary',
-          onPress: () => movePortfolio(asset.id, -1),
-        });
+    const group = groupOfAsset(asset, phase);
+    const entry = (action: GalleryAssetAction): ConfirmSheetAction => {
+      switch (action) {
+        case 'replace':
+          return {
+            label: t('profile.gallery.replacePhoto'),
+            variant: 'secondary',
+            onPress: () => void pickForShot(group as GalleryShotGroup),
+          };
+        case 'changeShot':
+          return { label: t('profile.gallery.changeShot'), variant: 'secondary', onPress: () => openRelabel(asset) };
+        case 'setCover':
+          return { label: t('profile.gallery.setCover'), variant: 'secondary', onPress: () => void setCover(asset) };
+        case 'setShowreel':
+          return { label: t('profile.showreel.set'), variant: 'secondary', onPress: () => askSetShowreel(asset) };
+        case 'moveEarlier':
+          return { label: t('profile.gallery.moveEarlier'), variant: 'secondary', onPress: () => movePortfolio(asset.id, -1) };
+        case 'moveLater':
+          return { label: t('profile.gallery.moveLater'), variant: 'secondary', onPress: () => movePortfolio(asset.id, 1) };
+        case 'remove':
+          return { label: t('profile.gallery.delete'), variant: 'destructive', onPress: () => confirmDelete(asset) };
       }
-      if (index >= 0 && index < portfolio.length - 1) {
-        actions.push({
-          label: t('profile.gallery.moveLater'),
-          variant: 'secondary',
-          onPress: () => movePortfolio(asset.id, 1),
-        });
-      }
-    }
-    actions.push({ label: t('profile.gallery.delete'), variant: 'destructive', onPress: () => confirmDelete(asset) });
+    };
+    const actions = galleryAssetActions(asset, assets, phase).map(entry);
     confirmSheet.show({
       presentation: 'menu',
       title: isVideo

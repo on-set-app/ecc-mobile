@@ -25,9 +25,6 @@ export const GALLERY_SHOT_GROUPS = [
 ] as const satisfies readonly ShotType[];
 export type GalleryShotGroup = (typeof GALLERY_SHOT_GROUPS)[number];
 
-/** Every shot type a photo can be relabelled to, portfolio last. */
-export const RELABEL_SHOT_TYPES: readonly ShotType[] = [...GALLERY_SHOT_GROUPS, 'OTHER'];
-
 /** A server before the phase: one digitals photo, no natural photos. */
 const LEGACY_SHOT_LIMITS: Readonly<Partial<Record<GalleryShotGroup, number>>> = {
   DIGITALS: 1,
@@ -75,21 +72,24 @@ export function isPortfolioAsset(asset: MediaAssetView, phase: boolean): boolean
   return !(galleryShotGroups(phase) as readonly string[]).includes(asset.shotType);
 }
 
-/**
- * Room left in a shot type; null when unlimited (OTHER). `movingId` is a
- * photo about to be relabelled into it: one already of that type takes no
- * new room.
- */
+export interface ShotRoomOptions {
+  /** A photo about to be relabelled: one already of that type takes no new room. */
+  readonly movingId?: string;
+  /** The labelled upload running now, if any: it takes a cell when it registers. */
+  readonly uploading?: ShotType | null;
+}
+
+/** Room left in a shot type; null when unlimited (OTHER). */
 export function shotTypeRoom(
   assets: readonly MediaAssetView[],
   shotType: ShotType,
   phase: boolean,
-  movingId?: string,
+  { movingId, uploading = null }: ShotRoomOptions = {},
 ): number | null {
   const limit = galleryShotLimit(shotType, phase);
   if (limit === null) return null;
   const held = photosOfGroup(assets, shotType).filter((asset) => asset.id !== movingId).length;
-  return Math.max(0, limit - held);
+  return Math.max(0, limit - held - (uploading === shotType ? 1 : 0));
 }
 
 export interface RelabelChoice {
@@ -103,19 +103,67 @@ export interface RelabelChoice {
 /**
  * The shot types a photo can move to, in gallery order with portfolio last.
  * A one-photo type that is taken counts as full: PATCH never replaces a
- * photo (delta 1).
+ * photo (delta 1). The type of a running upload is not offered at all: when
+ * that upload registers, a one-photo slot's server would supersede (delete)
+ * the photo moved into it.
  */
 export function relabelChoices(
   photo: MediaAssetView,
   assets: readonly MediaAssetView[],
   phase: boolean,
+  uploading: ShotType | null = null,
 ): RelabelChoice[] {
-  const offered: readonly ShotType[] = [...galleryShotGroups(phase), 'OTHER'];
   const own: ShotType = photo.shotType ?? 'OTHER';
+  const offered = ([...galleryShotGroups(phase), 'OTHER'] as ShotType[]).filter(
+    (shotType) => shotType === own || shotType !== uploading,
+  );
   return offered.map((shotType) => {
     const current = shotType === own;
-    return { shotType, current, full: !current && shotTypeRoom(assets, shotType, phase, photo.id) === 0 };
+    const room = shotTypeRoom(assets, shotType, phase, { movingId: photo.id, uploading });
+    return { shotType, current, full: !current && room === 0 };
   });
+}
+
+/** One entry of a gallery item's menu, in menu order. */
+export type GalleryAssetAction =
+  | 'replace'
+  | 'changeShot'
+  | 'setCover'
+  | 'setShowreel'
+  | 'moveEarlier'
+  | 'moveLater'
+  | 'remove';
+
+/** The labelled group a photo sits in on this server, or null (portfolio). */
+export function groupOfAsset(asset: MediaAssetView, phase: boolean): GalleryShotGroup | null {
+  if (isPortfolioAsset(asset, phase)) return null;
+  return asset.shotType as GalleryShotGroup;
+}
+
+/**
+ * What the menu of one photo or video offers. "Change shot type" needs the
+ * relabel PATCH, which only a server with the profile phase has.
+ */
+export function galleryAssetActions(
+  asset: MediaAssetView,
+  assets: readonly MediaAssetView[],
+  phase: boolean,
+): GalleryAssetAction[] {
+  const isVideo = asset.kind === 'VIDEO';
+  const group = groupOfAsset(asset, phase);
+  const actions: GalleryAssetAction[] = [];
+  if (group !== null && isReplaceSlot(group, phase)) actions.push('replace');
+  if (!isVideo && phase) actions.push('changeShot');
+  if (!isVideo && !asset.isPrimary) actions.push('setCover');
+  if (isVideo && !asset.isShowreel) actions.push('setShowreel');
+  if (group === null) {
+    const portfolio = assets.filter((a) => isPortfolioAsset(a, phase));
+    const index = portfolio.findIndex((a) => a.id === asset.id);
+    if (index > 0) actions.push('moveEarlier');
+    if (index >= 0 && index < portfolio.length - 1) actions.push('moveLater');
+  }
+  actions.push('remove');
+  return actions;
 }
 
 const MEDIA_SLOT_FULL = 'MEDIA_SLOT_FULL';

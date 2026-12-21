@@ -1,6 +1,7 @@
 import type { MediaAssetView } from '../shared/dto/media';
 import {
   addsToSlot,
+  galleryAssetActions,
   galleryShotGroups,
   galleryShotLimit,
   isPortfolioAsset,
@@ -81,7 +82,13 @@ describe('slot counting', () => {
   });
 
   test('a photo already of the type takes no new room', () => {
-    expect(shotTypeRoom(assets, 'NATURAL', true, 'NATURAL-0')).toBe(1);
+    expect(shotTypeRoom(assets, 'NATURAL', true, { movingId: 'NATURAL-0' })).toBe(1);
+  });
+
+  test('a running upload takes a cell in its type', () => {
+    expect(shotTypeRoom(assets, 'DIGITALS', true, { uploading: 'DIGITALS' })).toBe(0);
+    expect(shotTypeRoom(assets, 'FULL_BODY', true, { uploading: 'FULL_BODY' })).toBe(0);
+    expect(shotTypeRoom(assets, 'FULL_BODY', true, { uploading: 'DIGITALS' })).toBe(1);
   });
 
   test('videos never count as photos of a type', () => {
@@ -123,9 +130,58 @@ describe('relabel choices', () => {
     expect(choices.find((c) => c.shotType === 'HEADSHOT')).toEqual({ shotType: 'HEADSHOT', current: true, full: false });
   });
 
+  test('the type of a running upload is not offered', () => {
+    const photo = asset('p');
+    const choices = relabelChoices(photo, [photo], true, 'HEADSHOT');
+    expect(choices.map((c) => c.shotType)).not.toContain('HEADSHOT');
+    expect(choices.find((c) => c.shotType === 'DIGITALS')?.full).toBe(false);
+  });
+
+  test('a running upload into its own type keeps that type listed as current', () => {
+    const photo = asset('d', { shotType: 'DIGITALS' });
+    const choices = relabelChoices(photo, [photo], true, 'DIGITALS');
+    expect(choices.find((c) => c.shotType === 'DIGITALS')).toEqual({ shotType: 'DIGITALS', current: true, full: false });
+  });
+
+  test('a running upload fills the last digital cell', () => {
+    const photo = asset('p');
+    const assets = [photo, ...many('DIGITALS', 3)];
+    expect(relabelChoices(photo, assets, true).find((c) => c.shotType === 'DIGITALS')?.full).toBe(false);
+    expect(relabelChoices(photo, assets, true, 'NATURAL').find((c) => c.shotType === 'DIGITALS')?.full).toBe(false);
+  });
+
   test('an old server offers no natural', () => {
     const photo = asset('p');
     expect(relabelChoices(photo, [photo], false).map((c) => c.shotType)).not.toContain('NATURAL');
+  });
+});
+
+describe('gallery item menu', () => {
+  test('profile-phase server: a one-photo slot can be replaced and relabelled', () => {
+    const photo = asset('h', { shotType: 'HEADSHOT' });
+    expect(galleryAssetActions(photo, [photo], true)).toEqual(['replace', 'changeShot', 'setCover', 'remove']);
+  });
+
+  test('older server: no shot type change (no relabel PATCH there)', () => {
+    const photo = asset('h', { shotType: 'HEADSHOT' });
+    expect(galleryAssetActions(photo, [photo], false)).toEqual(['replace', 'setCover', 'remove']);
+    const digital = asset('d', { shotType: 'DIGITALS' });
+    expect(galleryAssetActions(digital, [digital], false)).toEqual(['replace', 'setCover', 'remove']);
+  });
+
+  test('group photos: no replace; the cover offers no "set as cover"', () => {
+    const digital = asset('d', { shotType: 'DIGITALS', isPrimary: true });
+    expect(galleryAssetActions(digital, [digital], true)).toEqual(['changeShot', 'remove']);
+  });
+
+  test('portfolio items move within the portfolio; videos can become the showreel', () => {
+    const first = asset('a');
+    const video = asset('v', { kind: 'VIDEO', shotType: null });
+    const showreel = asset('s', { kind: 'VIDEO', shotType: null, isShowreel: true });
+    const all = [first, video, showreel];
+    expect(galleryAssetActions(first, all, true)).toEqual(['changeShot', 'setCover', 'moveLater', 'remove']);
+    expect(galleryAssetActions(video, all, true)).toEqual(['setShowreel', 'moveEarlier', 'moveLater', 'remove']);
+    expect(galleryAssetActions(showreel, all, false)).toEqual(['moveEarlier', 'remove']);
   });
 });
 
