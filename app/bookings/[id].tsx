@@ -84,8 +84,11 @@ import { useSession } from '@/src/store/session';
 // Reasons (for decline / cancel) are collected via a small modal sheet
 // matching the apply / book confirm sheet pattern.
 //
-// Layout (UI/UX step 4b): the header is drawn in the page: round Back,
-// "Booking details" and the producer's round "…" (Cancel). The ticket is the
+// Layout (UI/UX step 4b): the header is drawn in the page for both sides:
+// round Back and "Booking details"; the producer also gets the round "…"
+// (Cancel). Manage booking and the producer's payment line are producer-only;
+// the talent keeps the ticket, Decline, Accept in the bar, the paid-on-time
+// question and the ratings. The ticket is the
 // lead card with the facts; the producer's Manage booking group opens the
 // application; the one committing action (Accept offer, Mark complete) is the
 // amber primary in the floating action bar. Decline is destructive and has
@@ -112,7 +115,7 @@ function BookingDetailScreen() {
   const confirmSheet = useConfirmSheet();
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useSession();
-  // Room for the floating round buttons on top and the action bar below.
+  // Room under the content for the floating action bar.
   const barInset = useFloatingActionBarInset();
 
   // Resolve role — used to pick the correct fetch endpoint + action bar.
