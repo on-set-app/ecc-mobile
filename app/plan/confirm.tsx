@@ -16,7 +16,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
-import { planCopyKeys, planParam } from '@/src/lib/plan';
+import { planCopyKeys, planOf, planParam } from '@/src/lib/plan';
 import { setMyPlan } from '@/src/lib/account-client';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -31,6 +31,7 @@ import { setSessionPlan, useSession } from '@/src/store/session';
 // for the tick. PUT /v1/me/plan with the tick; the answer goes into the
 // session and the step is replaced by Plan updated. A refusal (suspended
 // account, an old tick wording) is said in a toast and the step stays.
+// Opened for the plan the account already has, it goes back to Plan.
 // =============================================================================
 
 function ConfirmPlanScreen() {
@@ -45,13 +46,17 @@ function ConfirmPlanScreen() {
   const [saving, setSaving] = useState(false);
   const barInset = useFloatingActionBarInset();
   const userId = session.status === 'signed-in' ? session.pair.user.id : null;
+  const current = planOf(session.status === 'signed-in' ? session.pair.user : null);
+  // Nothing to confirm: a link with no plan, one this build does not know,
+  // or the plan the account is already on. Once a change is sent, the
+  // session already holding the new plan is no reason to leave.
+  const nothingToConfirm = !plan || (plan === current && !saving);
 
-  // A link with no plan, or one this build does not know, has nothing to confirm.
   useEffect(() => {
-    if (!plan) safeBack(router, '/plan');
-  }, [plan, router]);
+    if (nothingToConfirm) safeBack(router, '/plan');
+  }, [nothingToConfirm, router]);
 
-  if (!plan || !userId) return <ScreenShell />;
+  if (!plan || nothingToConfirm || !userId) return <ScreenShell />;
 
   const name = t(planCopyKeys(plan).name);
 
