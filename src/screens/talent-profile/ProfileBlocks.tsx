@@ -121,7 +121,8 @@ export function EmptyPrompt({
 }: {
   readonly message: string;
   readonly actionLabel: string;
-  readonly onPress: () => void;
+  /** No button while there is no editor for it yet: the line alone. */
+  readonly onPress: (() => void) | undefined;
 }) {
   const theme = useTheme();
   return (
@@ -139,7 +140,7 @@ export function EmptyPrompt({
       <Text variant="subhead" tone="secondary">
         {message}
       </Text>
-      <Button label={actionLabel} variant="secondary" size="sm" onPress={onPress} />
+      {onPress ? <Button label={actionLabel} variant="secondary" size="sm" onPress={onPress} /> : null}
     </View>
   );
 }

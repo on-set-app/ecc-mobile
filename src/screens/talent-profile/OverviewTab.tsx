@@ -6,14 +6,19 @@ import { View } from 'react-native';
 import { ListGroup, ListRow, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { toLocaleChoice } from '@/src/i18n/direction';
-import { joinList } from '@/src/lib/date-format';
+import { isolate } from '@/src/lib/bidi';
+import { formatMonthYear, joinList } from '@/src/lib/date-format';
 import { sortDialects } from '@/src/lib/dialect-sections';
 import {
+  availabilityOf,
   availabilityRows,
+  introVideoOf,
   lookRows,
   otherVideos,
+  ProfileEditTargets,
   ProfileSections,
   typeLineCategories,
+  type ProfileEditHandler,
   type ProfileMode,
   type ProfileSection as SectionId,
   type ProfileViewInput,
@@ -26,6 +31,7 @@ import type { CreditView } from '@/src/shared/dto/credits';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 import { ActingSection } from './ActingTab';
+import { FeaturedVideoCard } from './FeaturedVideoCard';
 import { EmptyPrompt, InfoPills, ProfileCard, ProfileSection } from './ProfileBlocks';
 import {
   PROFILE_EDIT_ROUTE,
@@ -35,7 +41,7 @@ import {
   TRUST_CHECKS_ROUTE,
 } from './profile-routes';
 import { ProfileVideos } from './ProfileVideos';
-import { availabilityRowWords, categoryLabel, lookPartLabel } from './profile-words';
+import { availabilityLabel, availabilityRowWords, categoryLabel, lookPartLabel } from './profile-words';
 import { SocialLinksRow } from './SocialLinksRow';
 
 // =============================================================================
@@ -51,8 +57,9 @@ import { SocialLinksRow } from './SocialLinksRow';
 // Both modes: Reviews & credits (the owner's trust row opens their own
 // checks). A talent without an Acting tab also gets the showreel (after
 // Skills) and the credits (before Reviews) here.
-// The introduction video section ("Meet <name>") joins first once the
-// contract's isIntro video lands.
+// First, the introduction video (the isIntro video, never the showreel):
+// the owner's "Introduction video" with Edit (or a way to add one), the
+// producer's "Meet <first name>".
 // =============================================================================
 
 const PART_SEPARATOR = ' · ';
@@ -70,6 +77,12 @@ interface Props {
   /** ON-SET work, for the credits that sit here when there is no Acting tab. */
   readonly credits?: { readonly items: readonly CreditView[]; readonly total: number };
   readonly onOpenShowreel: () => void;
+  readonly onEdit: ProfileEditHandler;
+}
+
+/** "Omar" of "Omar Hassan", for "Meet Omar". */
+function firstName(displayName: string): string {
+  return displayName.trim().split(/\s+/)[0] ?? displayName;
 }
 
 export function OverviewTab({
@@ -81,6 +94,7 @@ export function OverviewTab({
   onOpenMedia,
   credits,
   onOpenShowreel,
+  onEdit,
 }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
@@ -106,6 +120,42 @@ export function OverviewTab({
 
   const render = (section: SectionId): ReactNode => {
     switch (section) {
+      case ProfileSections.IntroVideo: {
+        const intro = introVideoOf(input);
+        const meet = t('profile.intro.meet', { name: isolate(firstName(profile.displayName)) });
+        const title = owner ? t('profile.intro.title') : meet;
+        const editIntro = onEdit(ProfileEditTargets.IntroVideo);
+        return (
+          <ProfileSection
+            key={section}
+            title={title}
+            edit={
+              owner && intro && editIntro
+                ? { onPress: editIntro, accessibilityLabel: t('profile.editSectionA11y', { section: title }) }
+                : undefined
+            }
+          >
+            {intro ? (
+              <FeaturedVideoCard
+                asset={intro}
+                title={owner ? meet : t('profile.intro.title')}
+                dateLine={formatMonthYear(intro.createdAt, lang)}
+                playHint={t('profile.intro.playHint')}
+                onOpen={() => {
+                  const index = profile.media.findIndex((m) => m.id === intro.id);
+                  if (index >= 0) onOpenMedia(index);
+                }}
+              />
+            ) : (
+              <EmptyPrompt
+                message={t('profile.empty.introVideo')}
+                actionLabel={t('profile.add.introVideo')}
+                onPress={editIntro}
+              />
+            )}
+          </ProfileSection>
+        );
+      }
       case ProfileSections.About: {
         const title = t('profile.sections.about');
         return (
@@ -164,7 +214,7 @@ export function OverviewTab({
       case ProfileSections.Manage:
         return (
           <ProfileSection key={section} title={t('profile.sections.manage')}>
-            <ManageRows profile={profile} languages={[...languages, ...dialects]} />
+            <ManageRows profile={profile} input={input} languages={[...languages, ...dialects]} />
           </ProfileSection>
         );
       case ProfileSections.Languages:
@@ -205,7 +255,7 @@ export function OverviewTab({
           <ProfileSection key={section} title={t('profile.manage.availability')}>
             <ListGroup>
               {availabilityRows(input).map((row) => {
-                const words = availabilityRowWords(t, row);
+                const words = availabilityRowWords(t, row, lang);
                 return <ListRow key={row.key} kind="fact" title={words.title} value={words.value} />;
               })}
             </ListGroup>
@@ -241,6 +291,7 @@ export function OverviewTab({
             mode={mode}
             credits={credits}
             onOpenShowreel={onOpenShowreel}
+            onEdit={onEdit}
           />
         );
       default:
@@ -259,9 +310,11 @@ export function OverviewTab({
 /** Owner: one row per editor, with what it holds now (or what to add). */
 function ManageRows({
   profile,
+  input,
   languages,
 }: {
   readonly profile: TalentPublicView;
+  readonly input: ProfileViewInput;
   readonly languages: readonly string[];
 }) {
   const { t, i18n } = useTranslation();
@@ -277,7 +330,9 @@ function ManageRows({
       : null,
     profile.shoeSizeEu !== null ? t('profile.look.shoeShort', { n: profile.shoeSizeEu }) : null,
   ].filter((part): part is string => part !== null);
+  const availability = availabilityOf(input);
   const travel = [
+    availability !== null ? availabilityLabel(t, availability, lang) : null,
     profile.travelReadiness !== null
       ? t(`hub.opt.travelReadiness.${profile.travelReadiness}`, { defaultValue: profile.travelReadiness })
       : profile.openToTravel

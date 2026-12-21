@@ -1,5 +1,5 @@
 import { Stack as RouterStack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -7,14 +7,18 @@ import {
   FloatingActionBar,
   NativeHeader,
   useFloatingActionBarInset,
+  useToast,
+  type FloatingActionSecondary,
 } from '@/src/design/components';
+import { BookmarkGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getInviteRoles } from '@/src/lib/invitation-client';
 import { inviteBarState, inviteRolesAfterFailure, type InviteRolesLoad } from '@/src/lib/invite-roles';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
+import { createSingleFlightSync, type SingleFlightSync } from '@/src/lib/single-flight-sync';
 import {
   isRetryableProfileLoad,
   profileLoadErrorKind,
@@ -28,7 +32,7 @@ import {
 } from '@/src/lib/profile-view-model';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { getOwnTalentProfile, saveTalent, unsaveTalent } from '@/src/lib/talent-client';
 import { InviteToApplySheet } from '@/src/screens/InviteToApplySheet';
 import { ReportSheet } from '@/src/screens/ReportSheet';
 import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
@@ -49,8 +53,15 @@ import { useSession } from '@/src/store/session';
 // beside the profile and never block it: a failure leaves the button up
 // (the sheet retries), a 404 hides it, and only a successful load where
 // every role is already applied to or invited to shows a quiet "Applied".
-// Save (saved talent) and Share (shareUrl) join the bar when the backend
-// sends them; nothing stands in for them before.
+// Save (saved talent, contract B5) is the bar's round secondary: a bookmark
+// toggle from the profile's `saved`, flipped at once and written one request
+// at a time (single-flight-sync); a failure puts back the last value the
+// server confirmed, with a toast (SAVED_TALENT_LIMIT included). A fresh
+// profile read while nothing is in flight is the truth, so unsaving from
+// the Saved list and coming back shows it. With no invite action the bar
+// is Save alone (no primary). A server that does not send `saved` gets no
+// Save. No Share: there is no public profile
+// page to share (contract B6).
 //
 // `?preview=1` is the owner's "Preview profile": the same layout over what a
 // producer would be sent (asProducerSees), with no actions at all.
@@ -68,7 +79,6 @@ function TalentPublicProfileScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const session = useSession();
-  const barInset = useFloatingActionBarInset();
   const isPreview = preview === PREVIEW_ON;
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -85,11 +95,37 @@ function TalentPublicProfileScreen() {
   // Only the newest roles request may write: an older one (a late 404
   // included) that answers after it is dropped.
   const inviteRolesSeqRef = useRef(0);
+  const toast = useToast();
+  // The producer's Save writes for this talent id. Its shown value is
+  // written into the loaded profile's `saved`.
+  const saveSyncRef = useRef<{ id: string; sync: SingleFlightSync<boolean> } | null>(null);
+  const copyRef = useRef({ t, toast });
+  useEffect(() => {
+    copyRef.current = { t, toast };
+  }, [t, toast]);
+  // A refresh that lands after the screen went away must not start a sync
+  // nobody disposes.
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      saveSyncRef.current?.sync.dispose();
+      saveSyncRef.current = null;
+    };
+  }, []);
 
   // Invite is a producer-seat action. Producers have no talent profile of
   // their own, so the role check alone also guarantees "not own profile".
   const isProducerViewer =
     !isPreview && session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
+
+  // The bar shows for Invite (or "Applied"), or for Save alone when there is
+  // no invite action; the scroll leaves room only while it shows.
+  const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
+  const saved = isProducerViewer && load.status === 'ready' ? load.data.saved : undefined;
+  const barShown = inviteBar !== 'none' || saved !== undefined;
+  const barInset = useFloatingActionBarInset({ shown: barShown });
 
   // The invite roles: on every profile refresh, when the sheet opens, and
   // after a send or a refusal. Never touches the profile's own state.
@@ -119,16 +155,53 @@ function TalentPublicProfileScreen() {
     }
   }, [id, isProducerViewer]);
 
+  /** The Save sync for this talent, started from the server's `saved` (none once unmounted). */
+  const saveSyncFor = useCallback((talentId: string, saved: boolean): SingleFlightSync<boolean> | null => {
+    if (!mountedRef.current) return null;
+    const current = saveSyncRef.current;
+    if (current && current.id === talentId) return current.sync;
+    current?.sync.dispose();
+    const sync = createSingleFlightSync<boolean, { saved: boolean }>({
+      initial: saved,
+      send: (next) => (next ? saveTalent(talentId) : unsaveTalent(talentId)),
+      confirmedOf: (reply) => reply.saved,
+      onShow: (shown) =>
+        setLoad((prev) =>
+          prev.status === 'ready' && prev.data.id === talentId
+            ? { ...prev, data: { ...prev.data, saved: shown } }
+            : prev,
+        ),
+      onFailure: (err, _confirmed, attempted) => {
+        const { t: tr, toast: tst } = copyRef.current;
+        tst.showError(
+          apiErrorCopy(err, tr, {
+            fallbackKey: attempted ? 'talentSaved.errors.save' : 'talentSaved.errors.unsave',
+            audience: API_ERROR_AUDIENCES.PRODUCER,
+          }),
+        );
+      },
+    });
+    saveSyncRef.current = { id: talentId, sync };
+    return sync;
+  }, []);
+
   const refresh = useCallback(async () => {
     if (!id) return;
     void reloadInviteRoles();
     try {
       // The preview takes the age switches from the owner's own profile
       // (/talents/me): the public read is not the place they are sent.
-      const [data, own] = await Promise.all([
+      // Writes started after this point win over the read (see observe).
+      const current = saveSyncRef.current;
+      const startedAt = current && current.id === id ? current.sync.generation : 0;
+      const [fresh, own] = await Promise.all([
         getTalentPublicProfile(id),
         isPreview ? getOwnTalentProfile() : Promise.resolve(undefined),
       ]);
+      // A Save write in flight, or started since the read was sent, wins
+      // over the read; otherwise the read wins.
+      const sync = isProducerViewer && fresh.saved !== undefined ? saveSyncFor(id, fresh.saved) : null;
+      const data = sync && fresh.saved !== undefined ? { ...fresh, saved: sync.observe(fresh.saved, startedAt) } : fresh;
       setLoad({
         status: 'ready',
         data,
@@ -148,7 +221,7 @@ function TalentPublicProfileScreen() {
         });
       }
     }
-  }, [id, isPreview, reloadInviteRoles, t]);
+  }, [id, isPreview, isProducerViewer, reloadInviteRoles, saveSyncFor, t]);
 
   const onRetry = () => {
     setLoad({ status: 'loading' });
@@ -226,8 +299,23 @@ function TalentPublicProfileScreen() {
 
   if (!shown) return null;
 
-  const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
-  const showInviteBar = inviteBar !== 'none';
+  const toggleSave = () => {
+    if (!id || saved === undefined) return;
+    saveSyncFor(id, saved)?.set(!saved);
+  };
+  const secondary: FloatingActionSecondary[] =
+    saved === undefined
+      ? []
+      : [
+          {
+            key: 'save',
+            // One fixed label; the selected state says whether it is saved.
+            accessibilityLabel: t('talentSaved.saveA11y', { name: load.data.displayName }),
+            selected: saved,
+            icon: ({ color, selected }) => <BookmarkGlyph size={22} color={color} filled={selected} />,
+            onPress: toggleSave,
+          },
+        ];
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -239,17 +327,21 @@ function TalentPublicProfileScreen() {
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
         onBack={() => safeBack(router, isPreview ? '/(tabs)/me' : '/(tabs)/explore')}
         onMore={isPreview ? undefined : () => setReportOpen(true)}
-        bottomInset={showInviteBar ? barInset.contentPadding : 0}
-        scrollIndicatorInsets={showInviteBar ? barInset.scrollIndicatorInsets : undefined}
+        bottomInset={barShown ? barInset.contentPadding : 0}
+        scrollIndicatorInsets={barShown ? barInset.scrollIndicatorInsets : undefined}
         refreshing={refreshing}
         onRefresh={() => void onRefresh()}
       />
       {/* Invite is the producer's one committing action: the amber primary
-          of the floating bar. "Applied" once every open role is taken. */}
-      {showInviteBar ? (
+          of the floating bar. "Applied" once every open role is taken. With
+          no invite action (no open roles, a 404), Save stands alone. */}
+      {barShown ? (
         <FloatingActionBar
+          secondary={secondary}
           primary={
-            inviteBar === 'applied'
+            inviteBar === 'none'
+              ? undefined
+              : inviteBar === 'applied'
               ? {
                   label: t('invitations.allTaken'),
                   accessibilityLabel: t('invitations.allTakenA11y'),

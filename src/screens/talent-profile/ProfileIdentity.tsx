@@ -9,18 +9,25 @@ import { toLocaleChoice } from '@/src/i18n/direction';
 import { isolate } from '@/src/lib/bidi';
 import { formatMonthYear } from '@/src/lib/date-format';
 import { locationLabel } from '@/src/lib/location-labels';
-import { photosFromDate, shownAge, typeLine, type HeroPhoto } from '@/src/lib/profile-view-model';
+import {
+  availabilityOf,
+  photosFromDate,
+  shownAge,
+  typeLine,
+  type AvailabilityChoice,
+  type HeroPhoto,
+} from '@/src/lib/profile-view-model';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
+import { AvailabilityPill } from './AvailabilityPill';
 import { categoryLabel } from './profile-words';
 
 // =============================================================================
 // ProfileIdentity — under the hero: "Omar Hassan, 26" with the green check
 // (an ID check only; DESIGN.md "verification is a check next to the name"),
-// the type line, the place, and "Photos from Nov 2026".
-// The work-status pill of the boards (Open to work / Busy until… / Not
-// looking) joins the place row when the contract's availabilityStatus lands;
-// nothing stands in for it before then.
+// the type line, the place with the work-status pill at its end (Open to
+// work / Busy until… / Not looking; the owner's opens a menu), and "Photos
+// from Nov 2026". A server without the status shows no pill.
 // =============================================================================
 
 const PIN_SIZE = 18;
@@ -28,9 +35,11 @@ const PIN_SIZE = 18;
 interface Props {
   readonly profile: TalentPublicView;
   readonly photos: readonly HeroPhoto[];
+  /** Owner: the pill becomes the status menu and writes the choice. */
+  readonly onChangeAvailability?: (choice: AvailabilityChoice) => void;
 }
 
-export function ProfileIdentity({ profile, photos }: Props) {
+export function ProfileIdentity({ profile, photos, onChangeAvailability }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const theme = useTheme(lang);
@@ -38,6 +47,7 @@ export function ProfileIdentity({ profile, photos }: Props) {
   const types = typeLine(profile.categories, (category) => categoryLabel(t, category));
   const place = locationLabel(profile.city, profile.governorate, lang);
   const photosFrom = photosFromDate(photos);
+  const availability = availabilityOf(profile);
 
   return (
     <View style={{ gap: space[1] + 2 }}>
@@ -58,16 +68,31 @@ export function ProfileIdentity({ profile, photos }: Props) {
           {types}
         </Text>
       ) : null}
-      {place.length > 0 ? (
+      {place.length > 0 || availability !== null ? (
         <View
-          accessible
-          accessibilityLabel={place}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] + 2, marginTop: space[1] }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: space[2],
+            marginTop: space[1],
+          }}
         >
-          <PinGlyph size={PIN_SIZE} color={theme.text.secondary} />
-          <Text variant="callout" tone="secondary" style={{ flexShrink: 1 }}>
-            {place}
-          </Text>
+          {place.length > 0 ? (
+            <View
+              accessible
+              accessibilityLabel={place}
+              style={{ flex: 1, minWidth: '45%', flexDirection: 'row', alignItems: 'center', gap: space[1] + 2 }}
+            >
+              <PinGlyph size={PIN_SIZE} color={theme.text.secondary} />
+              <Text variant="callout" tone="secondary" style={{ flexShrink: 1 }}>
+                {place}
+              </Text>
+            </View>
+          ) : null}
+          {availability !== null ? (
+            <AvailabilityPill availability={availability} onChange={onChangeAvailability} />
+          ) : null}
         </View>
       ) : null}
       {photosFrom !== null ? (

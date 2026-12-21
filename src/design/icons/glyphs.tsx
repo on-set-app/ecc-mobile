@@ -144,3 +144,27 @@ export function PersonGlyph({ size = 14, color }: GlyphProps) {
     </Svg>
   );
 }
+
+/** A down chevron: a pill or field that opens a menu. */
+export function ChevronDownGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M6 9l6 6 6-6" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/** Save toggle: outline, or filled once saved (ink does the selecting). */
+export function BookmarkGlyph({ size = 14, color, filled = false }: GlyphProps & { filled?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M6 3h12a1 1 0 0 1 1 1v16.2a.8.8 0 0 1-1.24.67L12 17.4l-5.76 3.47A.8.8 0 0 1 5 20.2V4a1 1 0 0 1 1-1Z"
+        fill={filled ? color : 'none'}
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

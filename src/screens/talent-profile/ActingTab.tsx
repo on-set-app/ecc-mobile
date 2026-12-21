@@ -1,43 +1,46 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { DisclosureChevron, ListGroup, ListRow, Text } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { ListGroup, ListRow, Text } from '@/src/design/components';
+import { space } from '@/src/design/tokens';
 import { toLocaleChoice } from '@/src/i18n/direction';
+import { numberRange } from '@/src/lib/bidi';
 import { formatMonthYear } from '@/src/lib/date-format';
 import {
+  playingAgeRange,
+  ProfileEditTargets,
   ProfileSections,
+  readinessCard,
   showreelOf,
+  trainingParts,
+  type ProfileEditHandler,
+  type ProfileEditTarget,
   type ProfileMode,
   type ProfileSection as SectionId,
   type ProfileViewInput,
 } from '@/src/lib/profile-view-model';
 import { CREDITS_PREVIEW_LIMIT, CreditRow } from '@/src/screens/CreditRow';
 import type { CreditView } from '@/src/shared/dto/credits';
-import type { MediaAssetView } from '@/src/shared/dto/media';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 import { ExternalCreditRow } from './ExternalCreditRow';
-import { formatDuration, PlayGlyph } from './MediaBadges';
-import { EmptyPrompt, ProfileSection } from './ProfileBlocks';
-import { PROFILE_EDIT_ROUTE, PROFILE_GALLERY_ROUTE, TALENT_CREDITS_ROUTE } from './profile-routes';
+import { FeaturedVideoCard } from './FeaturedVideoCard';
+import { EmptyPrompt, ProfileCard, ProfileSection } from './ProfileBlocks';
+import { ProfileReadinessCard } from './ProfileReadinessCard';
+import { TALENT_CREDITS_ROUTE } from './profile-routes';
 
 // =============================================================================
-// Acting tab (ProfileActing board), with today's data: the showreel row and
-// the credits (ON-SET work tagged, then self-reported work). The ready card
-// (n of 4), Playing age and Training join when the contract sends
-// readiness.acting, playingAgeMin/Max and training.
-// The two sections are exported as ActingSection: a talent without an Acting
-// tab gets them on Overview instead.
+// Acting tab (ProfileActing board): the owner's ready card (n of 4), Playing
+// age (the big range; the owner also gets the line on how roles match it),
+// the Showreel row, Training (title · place · year) and the credits (ON-SET
+// work tagged, then self-reported work). The owner gets an empty state for
+// each, a producer only what is filled in.
+// The sections are exported as ActingSection: a talent without an Acting
+// tab gets the showreel and the credits on Overview instead.
 // =============================================================================
 
-const THUMB_WIDTH = 112;
-const THUMB_HEIGHT = 64;
-const PLAY_SIZE = 30;
+const TRAINING_SEPARATOR = ' · ';
 
 interface Props {
   readonly profile: TalentPublicView;
@@ -46,6 +49,8 @@ interface Props {
   readonly sections: readonly SectionId[];
   readonly credits?: { readonly items: readonly CreditView[]; readonly total: number };
   readonly onOpenShowreel: () => void;
+  /** Owner: opens where a section is edited (the screen maps it to a route). */
+  readonly onEdit: ProfileEditHandler;
 }
 
 export function ActingTab({ sections, ...rest }: Props) {
@@ -60,158 +65,157 @@ export function ActingTab({ sections, ...rest }: Props) {
 
 type ActingSectionProps = Omit<Props, 'sections'> & { readonly section: SectionId };
 
-/** The Showreel or Credits section (null for any other id). */
-export function ActingSection({ section, profile, input, mode, credits, onOpenShowreel }: ActingSectionProps) {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const owner = mode === 'owner';
-  const showreel = showreelOf(input);
-
-  const render = (): ReactNode => {
-    switch (section) {
-      case ProfileSections.Showreel: {
-        const title = t('profile.showreel.label');
-        return (
-          <ProfileSection
-            key={section}
-            title={title}
-            edit={
-              owner && showreel
-                ? {
-                    onPress: () => router.push(PROFILE_GALLERY_ROUTE as never),
-                    accessibilityLabel: t('profile.editSectionA11y', { section: title }),
-                  }
-                : undefined
-            }
-          >
-            {showreel ? (
-              <ShowreelCard asset={showreel} onOpen={onOpenShowreel} />
-            ) : (
-              <EmptyPrompt
-                message={t('profile.empty.showreel')}
-                actionLabel={t('profile.next.showreel')}
-                onPress={() => router.push(PROFILE_GALLERY_ROUTE as never)}
-              />
-            )}
-          </ProfileSection>
-        );
-      }
-      case ProfileSections.Credits: {
-        const title = t('profile.credits.title');
-        const onSet = credits?.items ?? [];
-        const total = credits?.total ?? 0;
-        const external = profile.externalCredits;
-        const empty = onSet.length === 0 && external.length === 0;
-        // Still loading the ON-SET work (the owner's quiet fetch): no
-        // "nothing yet" prompt that flips to a list a moment later.
-        if (empty && credits === undefined) return null;
-        return (
-          <ProfileSection
-            key={section}
-            title={title}
-            edit={
-              owner && !empty
-                ? {
-                    onPress: () => router.push(PROFILE_EDIT_ROUTE as never),
-                    accessibilityLabel: t('profile.editSectionA11y', { section: title }),
-                  }
-                : undefined
-            }
-          >
-            {empty ? (
-              <EmptyPrompt
-                message={t('profile.empty.credits')}
-                actionLabel={t('profile.external.add')}
-                onPress={() => router.push(PROFILE_EDIT_ROUTE as never)}
-              />
-            ) : (
-              <ListGroup footer={external.length > 0 ? t('profile.external.footer') : undefined}>
-                {onSet.slice(0, CREDITS_PREVIEW_LIMIT).map((credit) => (
-                  <CreditRow key={credit.bookingId} credit={credit} tagged />
-                ))}
-                {total > CREDITS_PREVIEW_LIMIT ? (
-                  <ListRow
-                    key="all"
-                    title={t('profile.credits.showAll', { count: total })}
-                    tone="accent"
-                    accessibilityLabel={t('profile.credits.showAllA11y', { count: total })}
-                    onPress={() =>
-                      router.push({ pathname: TALENT_CREDITS_ROUTE, params: { id: profile.id } } as never)
-                    }
-                  />
-                ) : null}
-                {external.map((credit) => (
-                  <ExternalCreditRow key={credit.id} credit={credit} />
-                ))}
-              </ListGroup>
-            )}
-          </ProfileSection>
-        );
-      }
-      default:
-        return null;
-    }
-  };
-
-  return render();
-}
-
-/** The showreel: poster, play mark, "1:58 · Uploaded Oct 2026". */
-function ShowreelCard({ asset, onOpen }: { readonly asset: MediaAssetView; readonly onOpen: () => void }) {
+/** One section of the Acting tab (null for any other id). */
+export function ActingSection({ section, profile, input, mode, credits, onOpenShowreel, onEdit }: ActingSectionProps) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
-  const theme = useTheme(lang);
-  const subtitle = [
-    asset.durationMs !== null ? formatDuration(asset.durationMs) : null,
-    t('profile.showreel.uploaded', { month: formatMonthYear(asset.createdAt, lang) }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const title = t('profile.showreel.label');
-  return (
-    <Pressable
-      onPress={onOpen}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${subtitle}`}
-      accessibilityHint={t('profile.showreel.playHint')}
-      style={({ pressed }) => ({
-        backgroundColor: pressed ? theme.pressedFill : theme.surface,
-        borderRadius: radius.lg,
-        padding: space[2],
-        paddingEnd: space[4],
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[3],
-      })}
-    >
-      <View
-        style={{
-          width: THUMB_WIDTH,
-          height: THUMB_HEIGHT,
-          borderRadius: radius.md,
-          overflow: 'hidden',
-          backgroundColor: theme.chip,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {asset.thumbUrl ? (
-          <Image
-            source={{ uri: asset.thumbUrl }}
-            style={{ position: 'absolute', width: '100%', height: '100%' }}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-          />
-        ) : null}
-        <PlayGlyph size={PLAY_SIZE} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="headline">{title}</Text>
-        <Text variant="subhead" tone="secondary">
-          {subtitle}
-        </Text>
-      </View>
-      <DisclosureChevron />
-    </Pressable>
-  );
+  const router = useRouter();
+  const owner = mode === 'owner';
+  const editAction = (title: string, target: ProfileEditTarget) => {
+    const onPress = owner ? onEdit(target) : undefined;
+    return onPress ? { onPress, accessibilityLabel: t('profile.editSectionA11y', { section: title }) } : undefined;
+  };
+
+  switch (section) {
+    case ProfileSections.Readiness: {
+      const card = readinessCard(input, 'ACTING', mode);
+      return card ? <ProfileReadinessCard card={card} onEdit={onEdit} /> : null;
+    }
+    case ProfileSections.PlayingAge: {
+      const title = t('profile.sections.playingAge');
+      const range = playingAgeRange(input);
+      return (
+        <ProfileSection title={title} edit={range ? editAction(title, ProfileEditTargets.PlayingAge) : undefined}>
+          {range ? (
+            <ProfileCard>
+              <View
+                accessible
+                accessibilityLabel={t('profile.stats.playingAgeA11y', { min: range.min, max: range.max })}
+                style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[2] }}
+              >
+                <Text variant="largeTitle" tabular>
+                  {numberRange(range.min, range.max)}
+                </Text>
+                <Text variant="subhead" tone="secondary">
+                  {t('profile.playingAge.years')}
+                </Text>
+              </View>
+              {/* The owner's own age is theirs to read, even when hidden from producers. */}
+              {owner ? (
+                <Text variant="subhead" tone="secondary">
+                  {input.age !== null
+                    ? t('profile.playingAge.ownerLine', { age: input.age, max: range.max })
+                    : t('profile.playingAge.ownerLineNoAge', { max: range.max })}
+                </Text>
+              ) : null}
+            </ProfileCard>
+          ) : (
+            <EmptyPrompt
+              message={t('profile.empty.playingAge')}
+              actionLabel={t('profile.add.playingAge')}
+              onPress={onEdit(ProfileEditTargets.PlayingAge)}
+            />
+          )}
+        </ProfileSection>
+      );
+    }
+    case ProfileSections.Showreel: {
+      const title = t('profile.showreel.label');
+      const showreel = showreelOf(input);
+      return (
+        <ProfileSection title={title} edit={showreel ? editAction(title, ProfileEditTargets.Showreel) : undefined}>
+          {showreel ? (
+            <FeaturedVideoCard
+              asset={showreel}
+              title={title}
+              dateLine={t('profile.showreel.uploaded', { month: formatMonthYear(showreel.createdAt, lang) })}
+              playHint={t('profile.showreel.playHint')}
+              onOpen={onOpenShowreel}
+            />
+          ) : (
+            <EmptyPrompt
+              message={t('profile.empty.showreel')}
+              actionLabel={t('profile.next.showreel')}
+              onPress={onEdit(ProfileEditTargets.Showreel)}
+            />
+          )}
+        </ProfileSection>
+      );
+    }
+    case ProfileSections.Training: {
+      const title = t('profile.sections.training');
+      const training = input.training ?? [];
+      return (
+        <ProfileSection
+          title={title}
+          edit={training.length > 0 ? editAction(title, ProfileEditTargets.Training) : undefined}
+        >
+          {training.length > 0 ? (
+            <ListGroup>
+              {training.map((entry, index) => {
+                const [first, ...rest] = trainingParts(entry);
+                return (
+                  <ListRow
+                    key={`${entry.title}-${index}`}
+                    kind="fact"
+                    title={first ?? entry.title}
+                    subtitle={rest.length > 0 ? rest.join(TRAINING_SEPARATOR) : undefined}
+                  />
+                );
+              })}
+            </ListGroup>
+          ) : (
+            <EmptyPrompt
+              message={t('profile.empty.training')}
+              actionLabel={t('profile.add.training')}
+              onPress={onEdit(ProfileEditTargets.Training)}
+            />
+          )}
+        </ProfileSection>
+      );
+    }
+    case ProfileSections.Credits: {
+      const title = t('profile.credits.title');
+      const onSet = credits?.items ?? [];
+      const total = credits?.total ?? 0;
+      const external = profile.externalCredits;
+      const empty = onSet.length === 0 && external.length === 0;
+      // Still loading the ON-SET work (the owner's quiet fetch): no
+      // "nothing yet" prompt that flips to a list a moment later.
+      if (empty && credits === undefined) return null;
+      return (
+        <ProfileSection title={title} edit={!empty ? editAction(title, ProfileEditTargets.Credits) : undefined}>
+          {empty ? (
+            <EmptyPrompt
+              message={t('profile.empty.credits')}
+              actionLabel={t('profile.external.add')}
+              onPress={onEdit(ProfileEditTargets.Credits)}
+            />
+          ) : (
+            <ListGroup footer={external.length > 0 ? t('profile.external.footer') : undefined}>
+              {onSet.slice(0, CREDITS_PREVIEW_LIMIT).map((credit) => (
+                <CreditRow key={credit.bookingId} credit={credit} tagged />
+              ))}
+              {total > CREDITS_PREVIEW_LIMIT ? (
+                <ListRow
+                  key="all"
+                  title={t('profile.credits.showAll', { count: total })}
+                  tone="accent"
+                  accessibilityLabel={t('profile.credits.showAllA11y', { count: total })}
+                  onPress={() =>
+                    router.push({ pathname: TALENT_CREDITS_ROUTE, params: { id: profile.id } } as never)
+                  }
+                />
+              ) : null}
+              {external.map((credit) => (
+                <ExternalCreditRow key={credit.id} credit={credit} />
+              ))}
+            </ListGroup>
+          )}
+        </ProfileSection>
+      );
+    }
+    default:
+      return null;
+  }
 }

@@ -4,12 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
+import { numberRange } from '@/src/lib/bidi';
 import type { StatCell } from '@/src/lib/profile-view-model';
 
 // =============================================================================
 // ProfileStatsCard — the white card of up to three figures under the name:
-// Height / cm · Age (the playing age takes this cell once the contract
-// sends it) · Rating ★ with the review count. The cells come from statCells(); the card
+// Height / cm · Playing age ("22–30", else the Age) · Rating ★ with the
+// review count. The cells come from statCells(); the card
 // splits evenly into however many there are and hides with none. Each cell
 // is one element for a screen reader ("Height 181 cm").
 // =============================================================================
@@ -24,6 +25,12 @@ function cellWords(
         value: String(cell.cm),
         label: t('profile.stats.heightCm'),
         a11y: t('profile.stats.heightA11y', { n: cell.cm }),
+      };
+    case 'playingAge':
+      return {
+        value: numberRange(cell.min, cell.max),
+        label: t('profile.stats.playingAge'),
+        a11y: t('profile.stats.playingAgeA11y', { min: cell.min, max: cell.max }),
       };
     case 'age':
       return {

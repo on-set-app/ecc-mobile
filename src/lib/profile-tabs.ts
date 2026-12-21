@@ -1,74 +1,54 @@
 import {
   ANY_MODELING_CATEGORY,
   MODELING_TALENT_CATEGORIES,
+  type ProfileTab as WorkTypeTab,
   type TalentCategory,
 } from '../shared/enums';
+import { talentTabs } from '../shared/taxonomy/profile';
 
 // =============================================================================
-// Profile tabs (talent profile phase, decision 1).
+// Profile tabs on screen (talent profile phase, decision 1).
 // -----------------------------------------------------------------------------
 // One profile per talent: Overview always, then one tab per WORK TYPE the
-// talent picked, never one per category. The mapping from the existing
-// TalentCategory values:
-//   Acting      ACTOR, EXTRA
-//   Commercial  COMMERCIAL_TALENT
-//   Modeling    MODEL, FASHION_MODEL, BEAUTY_MODEL, FITNESS_MODEL, PARTS_MODEL
-// CONTENT_CREATOR and VOICE_OVER show on the type line only (no tab yet).
-// The Modeling tab can hold several model kinds. Pure: no React.
+// talent picked, never one per category. Which categories open which tab is
+// the shared vocabulary's (CATEGORY_TAB / talentTabs in
+// src/shared/taxonomy/profile.ts, the same mapping the server ranks on);
+// this file only adds Overview in front. Pure: no React.
 // =============================================================================
 
+export type { WorkTypeTab };
+
 export const ProfileTabs = {
-  Overview: 'overview',
-  Acting: 'acting',
-  Commercial: 'commercial',
-  Modeling: 'modeling',
-} as const;
+  Overview: 'OVERVIEW',
+  Acting: 'ACTING',
+  Commercial: 'COMMERCIAL',
+  Modeling: 'MODELING',
+} as const satisfies Record<string, WorkTypeTab | 'OVERVIEW'>;
 
-export type ProfileTab = (typeof ProfileTabs)[keyof typeof ProfileTabs];
+/** A tab on the profile screen: Overview or one of the work-type tabs. */
+export type ProfileScreenTab = (typeof ProfileTabs)[keyof typeof ProfileTabs];
 
-/** A tab that comes from a work type (everything except Overview). */
-export type WorkTypeTab = Exclude<ProfileTab, typeof ProfileTabs.Overview>;
+/** Overview first, then the talent's own work-type tabs, in tab order. */
+export function profileTabs(categories: readonly TalentCategory[]): ProfileScreenTab[] {
+  return [ProfileTabs.Overview, ...talentTabs(categories)];
+}
 
-/** Tab order on screen, whatever order the categories were picked in. */
-export const WORK_TYPE_TAB_ORDER: readonly WorkTypeTab[] = [
-  ProfileTabs.Acting,
-  ProfileTabs.Commercial,
-  ProfileTabs.Modeling,
-];
-
-/** Each category's tab; null for the types that have no tab yet. */
-export const CATEGORY_TAB: Readonly<Record<TalentCategory, WorkTypeTab | null>> = {
-  ACTOR: ProfileTabs.Acting,
-  EXTRA: ProfileTabs.Acting,
-  COMMERCIAL_TALENT: ProfileTabs.Commercial,
-  MODEL: ProfileTabs.Modeling,
-  FASHION_MODEL: ProfileTabs.Modeling,
-  BEAUTY_MODEL: ProfileTabs.Modeling,
-  FITNESS_MODEL: ProfileTabs.Modeling,
-  PARTS_MODEL: ProfileTabs.Modeling,
-  CONTENT_CREATOR: null,
-  VOICE_OVER: null,
+/** i18n key of a tab's label. */
+export const PROFILE_TAB_LABEL_KEYS: Readonly<Record<ProfileScreenTab, string>> = {
+  OVERVIEW: 'profile.tabs.overview',
+  ACTING: 'profile.tabs.acting',
+  COMMERCIAL: 'profile.tabs.commercial',
+  MODELING: 'profile.tabs.modeling',
 };
-
-/** The work-type tabs a talent's categories open, in screen order. */
-export function workTypeTabs(categories: readonly TalentCategory[]): WorkTypeTab[] {
-  const picked = new Set(categories.map((category) => CATEGORY_TAB[category]));
-  return WORK_TYPE_TAB_ORDER.filter((tab) => picked.has(tab));
-}
-
-/** Overview first, then the talent's own work-type tabs. */
-export function profileTabs(categories: readonly TalentCategory[]): ProfileTab[] {
-  return [ProfileTabs.Overview, ...workTypeTabs(categories)];
-}
 
 /**
  * The selected tab, kept when the talent still has it; Overview otherwise
  * (a category removed in the editor takes its tab with it).
  */
 export function resolveProfileTab(
-  selected: ProfileTab,
-  tabs: readonly ProfileTab[],
-): ProfileTab {
+  selected: ProfileScreenTab,
+  tabs: readonly ProfileScreenTab[],
+): ProfileScreenTab {
   return tabs.includes(selected) ? selected : ProfileTabs.Overview;
 }
 

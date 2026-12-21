@@ -18,16 +18,24 @@ import { ChevronGlyph, EyeGlyph, PencilGlyph, SettingsGlyph } from '@/src/design
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { roundButtonMetrics, RoundButtonSizes } from '@/src/lib/floating-chrome';
-import { resolveProfileTab, ProfileTabs, type ProfileTab } from '@/src/lib/profile-tabs';
+import {
+  PROFILE_TAB_LABEL_KEYS,
+  resolveProfileTab,
+  ProfileTabs,
+  type ProfileScreenTab,
+} from '@/src/lib/profile-tabs';
 import {
   heroPhotos,
   isProducerLayout,
   ProfileModes,
   showreelOf,
+  NO_PROFILE_EDITOR,
   statCells,
   tabSections,
   visibleTabs,
+  type AvailabilityChoice,
   type HeroPhoto,
+  type ProfileEditHandler,
   type ProfileMode,
   type ProfileViewInput,
 } from '@/src/lib/profile-view-model';
@@ -87,6 +95,10 @@ export interface TalentProfileViewProps {
   readonly ownerSlot?: ReactNode;
   /** Owner: opens the producer-style preview of this profile. */
   readonly onPreview?: () => void;
+  /** Owner: every "Edit" / "Add" of the tabs; none for a field with no editor yet. */
+  readonly onEdit?: ProfileEditHandler;
+  /** Owner: the status pill's menu choice (the screen writes it). */
+  readonly onChangeAvailability?: (choice: AvailabilityChoice) => void;
   /** Producer layout: the round back button. */
   readonly onBack?: () => void;
   /** Producer: the round "more" button (report). Absent in the preview. */
@@ -105,6 +117,8 @@ export function TalentProfileView({
   credits,
   ownerSlot,
   onPreview,
+  onEdit = NO_PROFILE_EDITOR,
+  onChangeAvailability,
   onBack,
   onMore,
   bottomInset = 0,
@@ -118,7 +132,7 @@ export function TalentProfileView({
   const insets = useSafeAreaInsets();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [showreelOpen, setShowreelOpen] = useState(false);
-  const [selectedTab, setSelectedTab] = useState<ProfileTab>(ProfileTabs.Overview);
+  const [selectedTab, setSelectedTab] = useState<ProfileScreenTab>(ProfileTabs.Overview);
   const owner = mode === ProfileModes.Owner;
   const producerLayout = isProducerLayout(mode);
 
@@ -151,6 +165,7 @@ export function TalentProfileView({
             onOpenMedia={setViewerIndex}
             credits={credits}
             onOpenShowreel={() => setShowreelOpen(true)}
+            onEdit={onEdit}
           />
         );
       case ProfileTabs.Acting:
@@ -162,13 +177,30 @@ export function TalentProfileView({
             sections={sections}
             credits={credits}
             onOpenShowreel={() => setShowreelOpen(true)}
+            onEdit={onEdit}
           />
         );
       case ProfileTabs.Commercial:
-        return <CommercialTab profile={profile} mode={mode} sections={sections} />;
+        return (
+          <CommercialTab
+            profile={profile}
+            input={input}
+            mode={mode}
+            sections={sections}
+            onOpenPhoto={openPhoto}
+            onEdit={onEdit}
+          />
+        );
       case ProfileTabs.Modeling:
         return (
-          <ModelingTab profile={profile} input={input} mode={mode} sections={sections} onOpenPhoto={openPhoto} />
+          <ModelingTab
+            profile={profile}
+            input={input}
+            mode={mode}
+            sections={sections}
+            onOpenPhoto={openPhoto}
+            onEdit={onEdit}
+          />
         );
     }
   })();
@@ -206,7 +238,11 @@ export function TalentProfileView({
         onEditPhotos={owner ? go(PROFILE_GALLERY_ROUTE) : undefined}
       />
 
-      <ProfileIdentity profile={profile} photos={photos} />
+      <ProfileIdentity
+        profile={profile}
+        photos={photos}
+        onChangeAvailability={owner ? onChangeAvailability : undefined}
+      />
 
       <ProfileStatsCard cells={statCells(input)} />
 
@@ -243,11 +279,11 @@ export function TalentProfileView({
 
       {tabs.length > 1 ? (
         <View style={{ marginTop: space[2] }}>
-          <Segment<ProfileTab>
+          <Segment<ProfileScreenTab>
             value={tab}
             onChange={setSelectedTab}
             widths="content"
-            options={tabs.map((value) => ({ value, label: t(`profile.tabs.${value}`) }))}
+            options={tabs.map((value) => ({ value, label: t(PROFILE_TAB_LABEL_KEYS[value]) }))}
           />
         </View>
       ) : null}
@@ -322,6 +358,8 @@ export function TalentProfileView({
     </View>
   );
 }
+
+/** The producer layout has no edit actions; the owner's screen passes its own. */
 
 /** Owner: "My profile" in the large title, Settings as a round button. */
 function OwnerTitleRow() {

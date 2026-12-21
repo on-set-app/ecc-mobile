@@ -1,7 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import {
   Text,
   VerifiedMark,
   pickInitials,
+  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
@@ -39,10 +40,20 @@ import {
   IS_PUBLIC_PROFILE_WEB_LIVE,
   shareTalentProfile,
 } from '@/src/lib/share-profile';
+import {
+  availabilityFieldsOf,
+  availabilityFieldsPatch,
+  choiceFields,
+  sameAvailabilityFields,
+  withAvailability,
+  type AvailabilityChoice,
+  type AvailabilityFields,
+} from '@/src/lib/profile-view-model';
+import { createSingleFlightSync, type SingleFlightSync } from '@/src/lib/single-flight-sync';
 import { visibilityTitleKey } from '@/src/lib/profile-visibility';
 import { INVITE_FRIENDS_ROUTE } from '@/src/lib/referral-routes';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
-import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import {
   parseVerificationChecks,
   verificationSummary,
@@ -62,6 +73,7 @@ import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVeri
 import {
   PREVIEW_ON,
   PREVIEW_PARAM,
+  profileEditHandler,
   TALENT_PROFILE_ROUTE,
 } from '@/src/screens/talent-profile/profile-routes';
 import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
@@ -161,6 +173,13 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const [credits, setCredits] = useState<OwnCredits | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
   const inviteRow = useInviteFriendsRow();
+  const toast = useToast();
+  // The status pill's writes, one at a time (see single-flight-sync).
+  const availabilitySyncRef = useRef<SingleFlightSync<AvailabilityFields> | null>(null);
+  const copyRef = useRef({ t, toast });
+  useEffect(() => {
+    copyRef.current = { t, toast };
+  }, [t, toast]);
   // Stale-while-revalidate: once fresh data rendered, a failed refetch keeps
   // it on screen instead of flipping to an error state.
   const hasLoadedRef = useRef(false);
@@ -169,7 +188,15 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
 
   const load_ = useCallback(async () => {
     try {
-      const profile = await getOwnTalentProfile();
+      // A status write started after this read was sent (or still in
+      // flight) wins over it; otherwise the read is the truth. A sync made
+      // since the read was sent counts from generation 0.
+      const startedAt = availabilitySyncRef.current?.generation;
+      const fresh = await getOwnTalentProfile();
+      const sync = availabilitySyncRef.current;
+      const profile = sync
+        ? withAvailability(fresh, sync.observe(availabilityFieldsOf(fresh), startedAt ?? 0))
+        : fresh;
       setLoad({ status: 'ready', profile });
       hasLoadedRef.current = true;
       // The ON-SET credits come with the public read of the same profile.
@@ -212,6 +239,48 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
     setRefreshing(false);
   }, [load_]);
 
+  // The status pill's menu: shown at once, written with PATCH /talents/me
+  // one request at a time. A failure puts back the last status the server
+  // confirmed (with a toast); only the status fields change, so a refetch
+  // that landed meanwhile is kept.
+  const readyProfile = load.status === 'ready' ? load.profile : null;
+  useEffect(() => {
+    if (readyProfile === null || availabilitySyncRef.current !== null) return;
+    availabilitySyncRef.current = createSingleFlightSync<AvailabilityFields, TalentPublicView>({
+      initial: availabilityFieldsOf(readyProfile),
+      send: (fields) => updateTalentProfile(availabilityFieldsPatch(fields)),
+      confirmedOf: (saved) => availabilityFieldsOf(saved),
+      equal: sameAvailabilityFields,
+      onShow: (fields) =>
+        setLoad((prev) =>
+          prev.status === 'ready' ? { status: 'ready', profile: withAvailability(prev.profile, fields) } : prev,
+        ),
+      // The saved profile is the freshest read; keep the status the user
+      // still wants on top of it.
+      onReply: (saved) =>
+        setLoad({
+          status: 'ready',
+          profile: withAvailability(saved, availabilitySyncRef.current?.wanted ?? availabilityFieldsOf(saved)),
+        }),
+      onFailure: (err) => {
+        const { t: tr, toast: tst } = copyRef.current;
+        tst.showError(apiErrorCopy(err, tr, { fallbackKey: 'profile.availability.saveFailed' }));
+      },
+    });
+  }, [readyProfile]);
+  useEffect(
+    () => () => {
+      availabilitySyncRef.current?.dispose();
+      availabilitySyncRef.current = null;
+    },
+    [],
+  );
+
+  const onChangeAvailability = useCallback((choice: AvailabilityChoice) => {
+    availabilitySyncRef.current?.set(choiceFields(choice));
+  }, []);
+  const onEdit = useMemo(() => profileEditHandler((route) => router.push(route as never)), [router]);
+
   if (load.status !== 'ready') {
     return (
       <TabStateShell title={t('profile.myProfile')} onEdit={() => router.push('/profile-edit' as never)}>
@@ -249,6 +318,8 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       // Room for the floating tab bar (iOS, Android); 0 on web.
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
+      onEdit={onEdit}
+      onChangeAvailability={onChangeAvailability}
       // The producer layout of this same profile, with no actions.
       onPreview={() =>
         router.push({

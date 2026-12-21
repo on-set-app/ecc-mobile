@@ -6,10 +6,16 @@
 // answers (look changes, clothing and shoe size, travel readiness, passport).
 // =============================================================================
 
-export const PROFILE_EDIT_ROUTE = '/profile-edit';
-/** The editor with its Gallery section open (photos, showreel, digitals). */
-export const PROFILE_GALLERY_ROUTE = { pathname: '/profile-edit', params: { section: 'gallery' } } as const;
-export const PROFILE_HUB_ROUTE = '/profile-complete';
+// The editors and the owner's edit-target map live in src/lib (pure, tested).
+export {
+  PROFILE_EDIT_ROUTE,
+  PROFILE_EDIT_TARGET_ROUTES,
+  PROFILE_GALLERY_ROUTE,
+  PROFILE_HUB_ROUTE,
+  profileEditHandler,
+  type ProfileEditRoute,
+} from '@/src/lib/profile-edit-routes';
+
 export const SETTINGS_ROUTE = '/settings';
 export const TRUST_CHECKS_ROUTE = '/trust-checks';
 export const TALENT_PROFILE_ROUTE = '/profiles/talent/[id]';

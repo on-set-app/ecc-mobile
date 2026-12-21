@@ -638,7 +638,9 @@
       "reviews_other": "{{count}} reviews",
       "heightA11y": "Height {{n}} cm",
       "ageA11y": "Age {{n}}",
-      "ratingA11y": "Rated {{avg}} out of 5, {{reviews}}"
+      "ratingA11y": "Rated {{avg}} out of 5, {{reviews}}",
+      "playingAge": "Playing age",
+      "playingAgeA11y": "Playing age {{min}} to {{max}}"
     },
     "sections": {
       "about": "About",
@@ -652,7 +654,12 @@
       "modelKinds": "What you model",
       "modelKindsViewer": "What they model",
       "digitals": "Digitals",
-      "measurements": "Measurements"
+      "measurements": "Measurements",
+      "playingAge": "Playing age",
+      "training": "Training",
+      "naturalPhotos": "Natural photos",
+      "recentBrands": "Brands in the last 12 months",
+      "notOpenTo": "Not open to"
     },
     "gallery": {
       "photoTileA11y": "View photo",
@@ -680,12 +687,19 @@
         "FULL_BODY": "Full body",
         "PROFILE": "Side profile",
         "THREE_QUARTER": "3/4 length",
-        "DIGITALS": "Digitals"
+        "DIGITALS": "Digitals",
+        "NATURAL": "Natural"
       },
       "portfolio": "Portfolio",
       "ageBadge_one": "{{count}} month old",
       "ageBadge_other": "{{count}} months old",
-      "savedButStale": "Photo saved, but we could not refresh your gallery. Pull to reload."
+      "savedButStale": "Photo saved, but we could not refresh your gallery. Pull to reload.",
+      "errors": {
+        "slotFull": "That's the most photos of this type ({{max}}). Remove one first.",
+        "introInvalidKind": "Only a video can be your introduction video.",
+        "shotTypeInvalidKind": "Only photos take a shot type, not videos.",
+        "slotFullNoMax": "That's the most photos of this type. Remove one first."
+      }
     },
     "social": {
       "openA11y": "Open {{platform}} profile",
@@ -763,7 +777,10 @@
       "shoeSize": "Shoe size",
       "cm": "{{n}} cm",
       "kg": "{{n}} kg",
-      "shoeEu": "{{n}} EU"
+      "shoeEu": "{{n}} EU",
+      "chest": "Chest",
+      "waist": "Waist",
+      "hips": "Hips"
     },
     "external": {
       "title": "External work",
@@ -896,7 +913,22 @@
     "availability": {
       "passport": "Passport",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "status": {
+        "OPEN": "Open to work",
+        "BUSY": "Busy",
+        "busyUntil": "Busy until {{date}}",
+        "NOT_LOOKING": "Not looking"
+      },
+      "statusRow": "Status",
+      "menuTitle": "Your work status",
+      "busyChoice": "Busy until…",
+      "busyTitle": "Busy until",
+      "busyUntilLabel": "Last busy day",
+      "busyUntilHelper": "After this day, producers see you as open to work again.",
+      "a11y": "Work status: {{status}}",
+      "changeHint": "Opens a menu to change it.",
+      "saveFailed": "Couldn't change your work status. Try again."
     },
     "reviews": {
       "rating_one": "{{avg}} ★ from {{count}} producer",
@@ -909,10 +941,22 @@
       "skills": "Add what you can do: a sport, a dance, an accent.",
       "showreel": "Add a short reel of your best scenes.",
       "credits": "Your ON-SET work shows here once a booking is done. You can add work from outside the app too.",
-      "lookChanges": "Say which changes to your look you accept for a role."
+      "lookChanges": "Say which changes to your look you accept for a role.",
+      "playingAge": "Add the ages you can play. Roles match on them, not only on your real age.",
+      "training": "Add where you trained: a workshop, a drama school or a university theatre group.",
+      "naturalPhotos": "Add natural photos: no makeup, daylight, a smile and a neutral face. Commercial clients look at these first.",
+      "recentBrands": "Say which kinds of brands you advertised for in the last 12 months, so clients can avoid a clash.",
+      "notOpenTo": "Say what you won't do, so you aren't sent roles that need it.",
+      "introVideo": "Add a short video introducing yourself. Producers watch it before they invite you."
     },
     "add": {
-      "lookChanges": "Add look changes"
+      "lookChanges": "Add look changes",
+      "playingAge": "Add playing age",
+      "training": "Add training",
+      "naturalPhotos": "Add natural photos",
+      "recentBrands": "Add brands",
+      "notOpenTo": "Choose what you're not open to",
+      "introVideo": "Add an introduction video"
     },
     "modeling": {
       "digitalsHint": "Plain wall, no makeup, no filter.",
@@ -922,6 +966,57 @@
     "measure": {
       "add": "Add",
       "addA11y": "Add your {{field}}"
+    },
+    "playingAge": {
+      "years": "years",
+      "ownerLine": "You're {{age}}. Roles match on the ages you can play, so a {{max}}-year-old part can still find you.",
+      "ownerLineNoAge": "Roles match on the ages you can play, so a {{max}}-year-old part can still find you."
+    },
+    "readiness": {
+      "title": {
+        "ACTING": "Acting profile",
+        "COMMERCIAL": "Commercial profile",
+        "MODELING": "Modeling profile"
+      },
+      "count": "{{done}} of {{total}}",
+      "ready": {
+        "ACTING": "Ready. You rank first for acting roles that fit you.",
+        "COMMERCIAL": "Ready. You rank first for commercial roles that fit you.",
+        "MODELING": "Ready. You rank first for modeling roles that fit you."
+      },
+      "items": {
+        "playing_age": "Add the ages you can play. Roles match on them.",
+        "showreel": "Add a showreel. Producers watch it before they shortlist.",
+        "credit": "Add a credit. Work from outside the app counts too.",
+        "training": "Add your training. Producers check it for lead roles.",
+        "natural_photos": "Add 3 natural photos. Commercial clients look at them first.",
+        "look_changes": "Say which look changes you accept, even if it's none.",
+        "recent_brands": "Add the brands you advertised for in the last 12 months, or say none.",
+        "not_open_to": "Say what you're not open to, or that you're open to all of it.",
+        "model_kind": "Pick the kind of modeling you do.",
+        "sizes": "Add your clothing and shoe size.",
+        "digitals": "Add 4 digitals: plain wall, no makeup, no filter.",
+        "measurements": "Add your chest, waist and hips. Fashion clients filter on them."
+      }
+    },
+    "recentBrands": {
+      "footnoteOwner": "Producers see the category and month, so a competing brand can avoid a clash. Brand names stay hidden unless you choose to show them.",
+      "footnoteViewer": "Category and month, so you can avoid a clash with a competing brand. Brand names show only when the talent shares them.",
+      "none": "No brand work in the last 12 months."
+    },
+    "notOpenTo": {
+      "none": "You're open to everything on the list."
+    },
+    "commercial": {
+      "naturalA11y": "Natural photo, opens full screen"
+    },
+    "intro": {
+      "title": "Introduction video",
+      "meet": "Meet {{name}}",
+      "playHint": "Plays the video full screen."
+    },
+    "lookChanges": {
+      "none": "You don't accept any look changes."
     }
   },
   "notifPrimer": {
@@ -3332,5 +3427,13 @@
         "load": "Couldn't load your invites. Try again."
       }
     }
+  },
+  "talentSaved": {
+    "errors": {
+      "limit": "You've saved as many talent as you can. Remove some to save more.",
+      "save": "Couldn't save this talent. Try again.",
+      "unsave": "Couldn't remove this talent from your saved list. Try again."
+    },
+    "saveA11y": "Save {{name}}"
   }
 }

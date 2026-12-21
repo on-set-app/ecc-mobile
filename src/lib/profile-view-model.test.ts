@@ -1,26 +1,48 @@
 import type { MediaAssetView } from '../shared/dto/media';
 import type { TalentPublicView } from '../shared/dto/talent';
+import { READINESS_ITEM_KEYS } from '../shared/taxonomy/profile';
 
 import {
+  answeredNone,
   asProducerSees,
+  availabilityFieldsOf,
+  availabilityFieldsPatch,
+  availabilityOf,
+  availabilityPatch,
   availabilityRows,
+  availabilityTone,
+  canAddDigitals,
+  choiceFields,
   COVER_ONLY_PHOTO_ID,
+  digitalsCapacity,
   digitalsTiles,
   heroLabelText,
   heroPhotos,
+  introVideoOf,
   isProducerLayout,
+  knowsProfilePhase,
   lookRows,
   measurementRows,
+  naturalPhotos,
+  otherVideos,
   photosFromDate,
+  playingAgeRange,
   PRODUCER_HIDDEN_FIELDS,
+  READINESS_EDIT_TARGET,
+  readinessCard,
+  recentBrandRows,
+  recentBrandsAsProducerSees,
+  sameAvailabilityFields,
   shownAge,
+  showreelOf,
   statCells,
   stepPhotoIndex,
-  otherVideos,
   tabSections,
+  trainingParts,
   typeLine,
   typeLineCategories,
   visibleTabs,
+  withAvailability,
   withoutProducerHiddenFields,
 } from './profile-view-model';
 
@@ -124,7 +146,8 @@ describe('privacy (decision 2)', () => {
 
   test('the producer copy drops every hidden field', () => {
     const clean = withoutProducerHiddenFields(secret);
-    for (const field of PRODUCER_HIDDEN_FIELDS) expect(clean[field]).toBeNull();
+    // B2: the keys go, as the server leaves them out.
+    for (const field of PRODUCER_HIDDEN_FIELDS) expect(field in clean).toBe(false);
     // The input is not changed.
     expect(secret.allergies).toBe('Peanuts');
   });
@@ -161,7 +184,7 @@ describe('privacy (decision 2)', () => {
 
   test('the preview drops private and owner-only fields', () => {
     const seen = asProducerSees({ ...secret, visibility: 'PUBLIC', blockedProducerIds: ['p1'] });
-    expect(seen.allergies).toBeNull();
+    expect('allergies' in seen).toBe(false);
     expect(seen.visibility).toBeUndefined();
     expect(seen.blockedProducerIds).toBeUndefined();
   });
@@ -356,7 +379,7 @@ describe('rows', () => {
 describe('digitals', () => {
   const one = profile({ media: [media('d1', { shotType: 'DIGITALS' }), media('h', { shotType: 'HEADSHOT' })] });
 
-  test('today the slot holds one: the owner gets "Add" only while it is empty', () => {
+  test('a server before the phase keeps one: the owner gets "Add" only while it is empty', () => {
     expect(digitalsTiles(profile(), 'owner')).toEqual([{ kind: 'add' }]);
     expect(digitalsTiles(one, 'owner').map((t) => t.kind)).toEqual(['photo']);
   });
@@ -366,8 +389,12 @@ describe('digitals', () => {
     expect(digitalsTiles(one, 'preview').map((t) => t.kind)).toEqual(['photo']);
   });
 
-  test('with room for four, the owner gets one "Add" tile after the photos', () => {
-    expect(digitalsTiles(one, 'owner', 4).map((t) => t.kind)).toEqual(['photo', 'add']);
+  test('with room for four, "Add" shows only while the gallery can add one (its single slot is empty)', () => {
+    expect(digitalsTiles(profile(), 'owner', 4)).toEqual([{ kind: 'add' }]);
+    // The gallery would only replace this one: no "Add" that leads nowhere.
+    expect(digitalsTiles(one, 'owner', 4).map((t) => t.kind)).toEqual(['photo']);
+    expect(canAddDigitals(profile())).toBe(true);
+    expect(canAddDigitals(one)).toBe(false);
   });
 });
 
@@ -388,11 +415,11 @@ describe('otherVideos', () => {
 
 describe('sections per tab and mode', () => {
   test('owner overview: About, Skills (empty states), Manage, Reviews & credits', () => {
-    expect(tabSections('overview', 'owner', profile())).toEqual(['about', 'skills', 'manage', 'reviews']);
+    expect(tabSections('OVERVIEW', 'owner', profile())).toEqual(['about', 'skills', 'manage', 'reviews']);
   });
 
   test('producer overview: only filled sections, with Reviews & credits always', () => {
-    expect(tabSections('overview', 'producer', profile())).toEqual(['reviews']);
+    expect(tabSections('OVERVIEW', 'producer', profile())).toEqual(['reviews']);
     const full = profile({
       bio: 'Hi',
       skills: ['Swimming'],
@@ -401,7 +428,7 @@ describe('sections per tab and mode', () => {
       hasPassport: true,
       socialLinks: [{ platform: 'IMDB', url: 'https://imdb.com/name/nm1' }],
     });
-    expect(tabSections('overview', 'producer', full)).toEqual([
+    expect(tabSections('OVERVIEW', 'producer', full)).toEqual([
       'about',
       'skills',
       'languages',
@@ -411,7 +438,7 @@ describe('sections per tab and mode', () => {
       'links',
     ]);
     // The owner never gets the producer rows.
-    expect(tabSections('overview', 'owner', full)).toEqual(['about', 'skills', 'manage', 'reviews', 'links']);
+    expect(tabSections('OVERVIEW', 'owner', full)).toEqual(['about', 'skills', 'manage', 'reviews', 'links']);
   });
 
   test('overview: other videos after Skills, in both modes', () => {
@@ -419,26 +446,26 @@ describe('sections per tab and mode', () => {
       bio: 'Hi',
       media: [media('reel', { kind: 'VIDEO', isShowreel: true }), media('clip', { kind: 'VIDEO' })],
     });
-    expect(tabSections('overview', 'owner', withVideos)).toEqual(['about', 'skills', 'videos', 'manage', 'reviews']);
-    expect(tabSections('overview', 'producer', withVideos)).toEqual(['about', 'videos', 'reviews']);
+    expect(tabSections('OVERVIEW', 'owner', withVideos)).toEqual(['about', 'skills', 'videos', 'manage', 'reviews']);
+    expect(tabSections('OVERVIEW', 'producer', withVideos)).toEqual(['about', 'videos', 'reviews']);
     // The showreel alone is not a "Videos" section; it lives in Acting.
     const reelOnly = profile({ media: [media('reel', { kind: 'VIDEO', isShowreel: true })] });
-    expect(tabSections('overview', 'producer', reelOnly)).toEqual(['reviews']);
+    expect(tabSections('OVERVIEW', 'producer', reelOnly)).toEqual(['reviews']);
   });
 
   test('no Acting tab: the showreel and credits move to Overview, when there are any', () => {
     const reel = media('reel', { kind: 'VIDEO', isShowreel: true });
     const credit = { id: 'x1', title: 'Ad', url: null, year: 2025, client: null, note: null };
     const model = profile({ categories: ['MODEL'], media: [reel], externalCredits: [credit] });
-    expect(tabSections('overview', 'producer', model)).toEqual(['showreel', 'credits', 'reviews']);
-    expect(tabSections('overview', 'owner', model)).toEqual(['about', 'skills', 'showreel', 'manage', 'credits', 'reviews']);
+    expect(tabSections('OVERVIEW', 'producer', model)).toEqual(['showreel', 'credits', 'reviews']);
+    expect(tabSections('OVERVIEW', 'owner', model)).toEqual(['about', 'skills', 'showreel', 'manage', 'credits', 'reviews']);
     // ON-SET work alone counts too.
-    expect(tabSections('overview', 'producer', { ...profile({ categories: ['MODEL'] }), onSetCreditCount: 1 })).toEqual([
+    expect(tabSections('OVERVIEW', 'producer', { ...profile({ categories: ['MODEL'] }), onSetCreditCount: 1 })).toEqual([
       'credits',
       'reviews',
     ]);
     // Nothing to show: no empty sections, not even for the owner.
-    expect(tabSections('overview', 'owner', profile({ categories: ['MODEL'] }))).toEqual([
+    expect(tabSections('OVERVIEW', 'owner', profile({ categories: ['MODEL'] }))).toEqual([
       'about',
       'skills',
       'manage',
@@ -446,35 +473,437 @@ describe('sections per tab and mode', () => {
     ]);
     // With an Acting tab they stay there.
     const actor = profile({ categories: ['ACTOR'], media: [reel], externalCredits: [credit] });
-    expect(tabSections('overview', 'producer', actor)).toEqual(['reviews']);
+    expect(tabSections('OVERVIEW', 'producer', actor)).toEqual(['reviews']);
   });
 
   test('acting: showreel and credits', () => {
-    expect(tabSections('acting', 'owner', profile())).toEqual(['showreel', 'credits']);
-    expect(tabSections('acting', 'producer', profile())).toEqual([]);
+    expect(tabSections('ACTING', 'owner', profile())).toEqual(['showreel', 'credits']);
+    expect(tabSections('ACTING', 'producer', profile())).toEqual([]);
     const withReel = profile({ media: [media('v', { kind: 'VIDEO', isShowreel: true })] });
-    expect(tabSections('acting', 'producer', withReel)).toEqual(['showreel']);
-    expect(tabSections('acting', 'producer', { ...profile(), onSetCreditCount: 2 })).toEqual(['credits']);
+    expect(tabSections('ACTING', 'producer', withReel)).toEqual(['showreel']);
+    expect(tabSections('ACTING', 'producer', { ...profile(), onSetCreditCount: 2 })).toEqual(['credits']);
   });
 
   test('commercial: look changes', () => {
-    expect(tabSections('commercial', 'owner', profile())).toEqual(['lookChanges']);
-    expect(tabSections('commercial', 'producer', profile())).toEqual([]);
-    expect(tabSections('commercial', 'producer', profile({ lookChanges: ['قص الشعر'] }))).toEqual([
+    expect(tabSections('COMMERCIAL', 'owner', profile())).toEqual(['lookChanges']);
+    expect(tabSections('COMMERCIAL', 'producer', profile())).toEqual([]);
+    expect(tabSections('COMMERCIAL', 'producer', profile({ lookChanges: ['قص الشعر'] }))).toEqual([
       'lookChanges',
     ]);
   });
 
   test('modeling: kinds, digitals and measurements', () => {
     const model = profile({ categories: ['FASHION_MODEL'] });
-    expect(tabSections('modeling', 'owner', model)).toEqual(['modelKinds', 'digitals', 'measurements']);
-    expect(tabSections('modeling', 'producer', model)).toEqual(['modelKinds']);
+    expect(tabSections('MODELING', 'owner', model)).toEqual(['modelKinds', 'digitals', 'measurements']);
+    expect(tabSections('MODELING', 'producer', model)).toEqual(['modelKinds']);
   });
 
   test('a producer never gets an empty tab; the owner keeps it', () => {
     const p = profile({ categories: ['ACTOR', 'COMMERCIAL_TALENT', 'VOICE_OVER'] });
-    expect(visibleTabs('owner', p)).toEqual(['overview', 'acting', 'commercial']);
-    expect(visibleTabs('producer', p)).toEqual(['overview']);
-    expect(visibleTabs('preview', { ...p, lookChanges: ['قص الشعر'] })).toEqual(['overview', 'commercial']);
+    expect(visibleTabs('owner', p)).toEqual(['OVERVIEW', 'ACTING', 'COMMERCIAL']);
+    expect(visibleTabs('producer', p)).toEqual(['OVERVIEW']);
+    expect(visibleTabs('preview', { ...p, lookChanges: ['قص الشعر'] })).toEqual(['OVERVIEW', 'COMMERCIAL']);
+  });
+});
+
+// =============================================================================
+// Talent profile phase (backend contract draft 1)
+// =============================================================================
+
+/** A profile from a server that knows the phase: every new key at its default. */
+function phaseProfile(over: Partial<TalentPublicView> = {}): TalentPublicView {
+  return profile({
+    playingAgeMin: null,
+    playingAgeMax: null,
+    training: [],
+    notOpenTo: [],
+    recentBrands: [],
+    chestCm: null,
+    waistCm: null,
+    hipsCm: null,
+    availabilityStatus: 'OPEN',
+    busyUntil: null,
+    ...over,
+  });
+}
+
+const NOW = new Date('2026-12-19T08:00:00Z');
+
+describe('profile phase: stats card', () => {
+  test('the playing age takes the age cell, in every audience', () => {
+    expect(statCells(phaseProfile({ heightCm: 181, playingAgeMin: 22, playingAgeMax: 30 }))).toEqual([
+      { kind: 'height', cm: 181 },
+      { kind: 'playingAge', min: 22, max: 30 },
+    ]);
+    // Shown even when the real age is hidden.
+    expect(statCells(phaseProfile({ hideAge: true, playingAgeMin: 22, playingAgeMax: 30 })).map((c) => c.kind)).toEqual([
+      'playingAge',
+    ]);
+  });
+
+  test('without both ends the age is the fallback', () => {
+    expect(statCells(phaseProfile({ playingAgeMin: 22 })).map((c) => c.kind)).toEqual(['age']);
+    expect(statCells(phaseProfile()).map((c) => c.kind)).toEqual(['age']);
+    expect(playingAgeRange(phaseProfile({ playingAgeMin: 22, playingAgeMax: 30 }))).toEqual({ min: 22, max: 30 });
+  });
+});
+
+describe('profile phase: availability', () => {
+  test('no pill on a server without the status', () => {
+    expect(availabilityOf(profile())).toBeNull();
+    expect(knowsProfilePhase(profile())).toBe(false);
+    expect(knowsProfilePhase(phaseProfile())).toBe(true);
+  });
+
+  test('busyUntil only while BUSY', () => {
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' }))).toEqual({
+      status: 'BUSY',
+      busyUntil: '2027-01-15',
+    });
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'OPEN', busyUntil: '2027-01-15' }))).toEqual({
+      status: 'OPEN',
+      busyUntil: null,
+    });
+  });
+
+  test('a BUSY with no date reads OPEN (delta 1)', () => {
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY' }))).toEqual({ status: 'OPEN', busyUntil: null });
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY', busyUntil: null }))).toEqual({
+      status: 'OPEN',
+      busyUntil: null,
+    });
+  });
+
+  test('a status a newer server adds: neutral tone, and no pill', () => {
+    const unknown = 'ON_VACATION' as unknown as 'OPEN';
+    expect(availabilityTone(unknown)).toBe('neutral');
+    // No raw enum on screen: an unknown status hides the pill and the row.
+    const newer = phaseProfile({ availabilityStatus: unknown });
+    expect(availabilityOf(newer)).toBeNull();
+    expect(availabilityRows(newer).some((row) => row.key === 'status')).toBe(false);
+  });
+
+  test('the status sync: fields, equality and a patch that never sends a lone busyUntil', () => {
+    const busy = phaseProfile({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
+    expect(availabilityFieldsOf(busy)).toEqual({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
+    expect(availabilityFieldsOf(phaseProfile({ availabilityStatus: 'OPEN' }))).toEqual({
+      availabilityStatus: 'OPEN',
+      busyUntil: null,
+    });
+    expect(
+      sameAvailabilityFields({ availabilityStatus: 'OPEN', busyUntil: undefined }, { availabilityStatus: 'OPEN', busyUntil: null }),
+    ).toBe(true);
+    expect(
+      sameAvailabilityFields(
+        { availabilityStatus: 'BUSY', busyUntil: '2027-01-15' },
+        { availabilityStatus: 'BUSY', busyUntil: '2027-01-16' },
+      ),
+    ).toBe(false);
+    expect(availabilityFieldsPatch({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' })).toEqual({
+      availabilityStatus: 'BUSY',
+      busyUntil: '2027-01-15',
+    });
+    expect(availabilityFieldsPatch({ availabilityStatus: 'NOT_LOOKING', busyUntil: null })).toEqual({
+      availabilityStatus: 'NOT_LOOKING',
+    });
+    // A BUSY with no day is written as OPEN, the way it reads.
+    expect(availabilityFieldsPatch({ availabilityStatus: 'BUSY', busyUntil: null })).toEqual({
+      availabilityStatus: 'OPEN',
+    });
+    for (const fields of [
+      { availabilityStatus: undefined, busyUntil: '2027-01-15' },
+      { availabilityStatus: 'OPEN' as const, busyUntil: '2027-01-15' },
+    ]) {
+      const patch = availabilityFieldsPatch(fields);
+      expect(patch.availabilityStatus).toBeDefined();
+      if ('busyUntil' in patch) expect(patch.availabilityStatus).toBe('BUSY');
+    }
+  });
+
+  test('green only for open to work', () => {
+    expect(availabilityTone('OPEN')).toBe('success');
+    expect(availabilityTone('BUSY')).toBe('warning');
+    expect(availabilityTone('NOT_LOOKING')).toBe('neutral');
+  });
+
+  test('the write: BUSY with its day, the others with none', () => {
+    expect(availabilityPatch({ status: 'BUSY', busyUntil: '2027-01-15' })).toEqual({
+      availabilityStatus: 'BUSY',
+      busyUntil: '2027-01-15',
+    });
+    expect(availabilityPatch({ status: 'OPEN' })).toEqual({ availabilityStatus: 'OPEN' });
+    expect(availabilityPatch({ status: 'NOT_LOOKING' })).toEqual({ availabilityStatus: 'NOT_LOOKING' });
+  });
+
+  test('the optimistic copy and its rollback', () => {
+    const before = phaseProfile({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
+    const open = withAvailability(before, choiceFields({ status: 'OPEN' }));
+    expect(open.availabilityStatus).toBe('OPEN');
+    expect(open.busyUntil).toBeNull();
+    const back = withAvailability(open, { availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
+    expect(availabilityOf(back)).toEqual({ status: 'BUSY', busyUntil: '2027-01-15' });
+    expect(before.availabilityStatus).toBe('BUSY');
+  });
+
+  test('the status row leads "Availability & travel"', () => {
+    expect(availabilityRows(phaseProfile({ hasPassport: true }))).toEqual([
+      { key: 'status', availability: { status: 'OPEN', busyUntil: null } },
+      { key: 'passport', hasPassport: true },
+    ]);
+  });
+});
+
+describe('profile phase: readiness', () => {
+  const readiness: TalentPublicView['readiness'] = [
+    {
+      tab: 'ACTING',
+      ready: false,
+      done: 3,
+      total: 4,
+      items: [
+        { key: 'playing_age', done: true },
+        { key: 'showreel', done: true },
+        { key: 'credit', done: true },
+        { key: 'training', done: false },
+      ],
+    },
+    {
+      tab: 'COMMERCIAL',
+      ready: true,
+      done: 4,
+      total: 4,
+      items: [
+        { key: 'natural_photos', done: true },
+        { key: 'look_changes', done: true },
+        { key: 'recent_brands', done: true },
+        { key: 'not_open_to', done: true },
+      ],
+    },
+  ];
+  const p = phaseProfile({ categories: ['ACTOR', 'COMMERCIAL_TALENT'], readiness });
+
+  test('the owner card: n of 4 and the next item', () => {
+    expect(readinessCard(p, 'ACTING', 'owner')).toEqual({
+      tab: 'ACTING',
+      done: 3,
+      total: 4,
+      ready: false,
+      next: 'training',
+      nextTarget: 'training',
+    });
+    expect(readinessCard(p, 'COMMERCIAL', 'owner')).toEqual({
+      tab: 'COMMERCIAL',
+      done: 4,
+      total: 4,
+      ready: true,
+      next: null,
+      nextTarget: null,
+    });
+  });
+
+  test('"Add 4 digitals" leads nowhere once the gallery\'s one slot is taken (until M3)', () => {
+    const modeling = (digitals: number) =>
+      phaseProfile({
+        categories: ['FASHION_MODEL'],
+        media: Array.from({ length: digitals }, (_, i) => media(`d${i}`, { shotType: 'DIGITALS' })),
+        readiness: [
+          { tab: 'MODELING', ready: false, done: 2, total: 4, items: [{ key: 'digitals', done: false }] },
+        ],
+      });
+    expect(readinessCard(modeling(0), 'MODELING', 'owner')).toMatchObject({ next: 'digitals', nextTarget: 'digitals' });
+    expect(readinessCard(modeling(1), 'MODELING', 'owner')).toMatchObject({ next: 'digitals', nextTarget: null });
+    expect(digitalsTiles(modeling(2), 'owner').map((t) => t.kind)).toEqual(['photo', 'photo']);
+  });
+
+  test('never for producers, the preview, Overview or a tab without a checklist', () => {
+    expect(readinessCard(p, 'ACTING', 'producer')).toBeNull();
+    expect(readinessCard(p, 'ACTING', 'preview')).toBeNull();
+    expect(readinessCard(p, 'OVERVIEW', 'owner')).toBeNull();
+    expect(readinessCard(p, 'MODELING', 'owner')).toBeNull();
+    expect(readinessCard(profile(), 'ACTING', 'owner')).toBeNull();
+  });
+
+  test('an item key this build does not know is skipped', () => {
+    const odd = phaseProfile({
+      readiness: [
+        {
+          tab: 'ACTING',
+          ready: false,
+          done: 0,
+          total: 2,
+          items: [
+            { key: 'future_item', done: false },
+            { key: 'training', done: false },
+          ],
+        },
+      ],
+    });
+    expect(readinessCard(odd, 'ACTING', 'owner')?.next).toBe('training');
+  });
+
+  test('the card leads the tab for the owner only', () => {
+    expect(tabSections('ACTING', 'owner', p)[0]).toBe('readiness');
+    expect(tabSections('ACTING', 'producer', p)).not.toContain('readiness');
+  });
+
+  test('every checklist item opens an editor', () => {
+    expect(Object.keys(READINESS_EDIT_TARGET).sort()).toEqual([...READINESS_ITEM_KEYS].sort());
+  });
+});
+
+describe('profile phase: videos', () => {
+  const intro = media('intro', { kind: 'VIDEO', isIntro: true });
+  const reel = media('reel', { kind: 'VIDEO', isShowreel: true });
+  const clip = media('clip', { kind: 'VIDEO' });
+
+  test('the intro is its own video: never the showreel, never in "Videos"', () => {
+    const p = phaseProfile({ media: [intro, reel, clip] });
+    expect(introVideoOf(p)?.id).toBe('intro');
+    expect(showreelOf(p)?.id).toBe('reel');
+    expect(otherVideos(p).map((v) => v.id)).toEqual(['clip']);
+    // Even a row flagged both ways (it can't be) does not play as the reel.
+    expect(showreelOf(phaseProfile({ media: [media('both', { kind: 'VIDEO', isShowreel: true, isIntro: true })] }))).toBeNull();
+  });
+
+  test('Overview leads with the intro: owner always (once the server knows it), producer when set', () => {
+    expect(tabSections('OVERVIEW', 'owner', phaseProfile())[0]).toBe('introVideo');
+    expect(tabSections('OVERVIEW', 'owner', profile())).not.toContain('introVideo');
+    expect(tabSections('OVERVIEW', 'producer', phaseProfile())).not.toContain('introVideo');
+    expect(tabSections('OVERVIEW', 'producer', phaseProfile({ media: [intro] }))[0]).toBe('introVideo');
+  });
+});
+
+describe('profile phase: acting', () => {
+  test('owner: playing age, showreel, training and credits, each with its empty state', () => {
+    expect(tabSections('ACTING', 'owner', phaseProfile())).toEqual(['playingAge', 'showreel', 'training', 'credits']);
+    // A server before the phase: the old two.
+    expect(tabSections('ACTING', 'owner', profile())).toEqual(['showreel', 'credits']);
+  });
+
+  test('producer: only what is filled in', () => {
+    expect(tabSections('ACTING', 'producer', phaseProfile())).toEqual([]);
+    const filled = phaseProfile({
+      playingAgeMin: 22,
+      playingAgeMax: 30,
+      training: [{ title: 'Workshop', place: 'Cairo', year: 2024 }],
+    });
+    expect(tabSections('ACTING', 'producer', filled)).toEqual(['playingAge', 'training']);
+  });
+
+  test('training: title · place · year, the parts that are there', () => {
+    expect(trainingParts({ title: 'Workshop', place: 'Cairo', year: 2024 })).toEqual(['Workshop', 'Cairo', '2024']);
+    expect(trainingParts({ title: 'Drama school', place: null, year: null })).toEqual(['Drama school']);
+  });
+});
+
+describe('profile phase: commercial', () => {
+  const brands: TalentPublicView['recentBrands'] = [
+    { category: 'TELECOM', month: '2025-08', brand: 'Hidden Co', showBrand: false },
+    { category: 'FOOD_DRINKS', month: '2026-01', brand: 'Juice Co', showBrand: true },
+    { category: 'CARS', month: '2025-10', brand: null, showBrand: false },
+  ];
+
+  test('recent brands: the last 12 months, newest first', () => {
+    jest.useFakeTimers({ now: NOW });
+    try {
+      expect(recentBrandRows(phaseProfile({ recentBrands: brands })).map((b) => b.month)).toEqual(['2026-01']);
+    } finally {
+      jest.useRealTimers();
+    }
+    const now = new Date('2026-08-15T10:00:00Z');
+    expect(recentBrandRows(phaseProfile({ recentBrands: brands }), now).map((b) => b.month)).toEqual([
+      '2026-01',
+      '2025-10',
+      '2025-08',
+    ]);
+  });
+
+  test('a producer is sent the brand name only when shown', () => {
+    expect(recentBrandsAsProducerSees(brands, new Date('2026-08-15T10:00:00Z'))).toEqual([
+      { category: 'TELECOM', month: '2025-08', brand: null },
+      { category: 'FOOD_DRINKS', month: '2026-01', brand: 'Juice Co' },
+      { category: 'CARS', month: '2025-10', brand: null },
+    ]);
+  });
+
+  test('natural photos: their own grid, up to 6', () => {
+    const naturals = Array.from({ length: 7 }, (_, i) => media(`n${i}`, { shotType: 'NATURAL' }));
+    expect(naturalPhotos(phaseProfile({ media: naturals }))).toHaveLength(6);
+  });
+
+  test('owner sections, and "none" once answered', () => {
+    expect(tabSections('COMMERCIAL', 'owner', phaseProfile())).toEqual([
+      'naturalPhotos',
+      'recentBrands',
+      'lookChanges',
+      'notOpenTo',
+    ]);
+    expect(tabSections('COMMERCIAL', 'owner', profile())).toEqual(['lookChanges']);
+    const saved = phaseProfile({ sectionsSavedAt: { recentBrands: '2026-12-01T00:00:00.000Z' } });
+    expect(answeredNone(saved, 'recentBrands', [])).toBe(true);
+    expect(answeredNone(saved, 'notOpenTo', [])).toBe(false);
+    expect(answeredNone(saved, 'recentBrands', [{}])).toBe(false);
+    const noLookChanges = phaseProfile({ sectionsSavedAt: { lookChanges: '2026-12-01T00:00:00.000Z' }, lookChanges: [] });
+    expect(answeredNone(noLookChanges, 'lookChanges', noLookChanges.lookChanges)).toBe(true);
+    expect(answeredNone(phaseProfile({ lookChanges: [] }), 'lookChanges', [])).toBe(false);
+  });
+
+  test('producer sections: only what is filled in', () => {
+    expect(tabSections('COMMERCIAL', 'producer', phaseProfile())).toEqual([]);
+    const filled = phaseProfile({
+      media: [media('n1', { shotType: 'NATURAL' })],
+      notOpenTo: ['مايوه'],
+    });
+    expect(tabSections('COMMERCIAL', 'producer', filled)).toEqual(['naturalPhotos', 'notOpenTo']);
+  });
+
+  test('the hero leaves natural photos to the Commercial tab', () => {
+    const p = phaseProfile({
+      categories: ['COMMERCIAL_TALENT'],
+      media: [media('h', { shotType: 'HEADSHOT' }), media('n1', { shotType: 'NATURAL' })],
+    });
+    expect(heroPhotos(p).map((ph) => ph.id)).toEqual(['h']);
+    // Without the tab they join the hero, labelled.
+    const actor = { ...p, categories: ['ACTOR' as const] };
+    expect(heroPhotos(actor).map((ph) => ph.id)).toEqual(['h', 'n1']);
+    expect(heroLabelText({ shotType: 'NATURAL', capturedAt: null }, { ...words, shot: (s: string) => s })).toBe('NATURAL');
+  });
+});
+
+describe('profile phase: modeling', () => {
+  test('digitals hold 4 once the server knows the phase', () => {
+    expect(digitalsCapacity(profile())).toBe(1);
+    expect(digitalsCapacity(phaseProfile())).toBe(4);
+    const three = phaseProfile({ media: ['a', 'b', 'c'].map((id) => media(id, { shotType: 'DIGITALS' })) });
+    // No "Add" past the gallery's one slot until M3's editor.
+    expect(digitalsTiles(three, 'owner').map((t) => t.kind)).toEqual(['photo', 'photo', 'photo']);
+    const four = phaseProfile({ media: ['a', 'b', 'c', 'd'].map((id) => media(id, { shotType: 'DIGITALS' })) });
+    expect(digitalsTiles(four, 'owner').map((t) => t.kind)).toEqual(['photo', 'photo', 'photo', 'photo']);
+  });
+
+  test('measurements: chest, waist and hips after height', () => {
+    const p = phaseProfile({ heightCm: 181, chestCm: 98, shoeSizeEu: 43 });
+    expect(measurementRows(p, 'owner').map((r) => r.key)).toEqual(['height', 'chest', 'waist', 'hips', 'clothing', 'shoe']);
+    expect(measurementRows(p, 'producer').map((r) => r.key)).toEqual(['height', 'chest', 'shoe']);
+    // An unverified viewer is sent null: no rows.
+    expect(measurementRows(phaseProfile({ heightCm: 181 }), 'producer').map((r) => r.key)).toEqual(['height']);
+  });
+});
+
+describe('profile phase: preview as a producer sees it', () => {
+  test('owner-only phase fields go; recent brands are projected; measurements stay', () => {
+    const own = phaseProfile({
+      recentBrands: [{ category: 'TELECOM', month: '2026-08', brand: 'Hidden Co', showBrand: false }],
+      chestCm: 98,
+      readiness: [{ tab: 'ACTING', ready: true, done: 4, total: 4, items: [] }],
+      sectionsSavedAt: { notOpenTo: '2026-12-01T00:00:00.000Z' },
+    });
+    const seen = asProducerSees(own, undefined, NOW);
+    expect(seen.recentBrands).toEqual([{ category: 'TELECOM', month: '2026-08', brand: null }]);
+    expect(seen.readiness).toBeUndefined();
+    expect(seen.sectionsSavedAt).toBeUndefined();
+    expect(seen.tabReady).toEqual({ ACTING: true });
+    expect(seen.chestCm).toBe(98);
+    expect(seen.saved).toBeUndefined();
   });
 });

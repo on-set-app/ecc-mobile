@@ -214,6 +214,12 @@ export const BookingView = z.object({
    * over the neutral line. Optional: an older backend does not send it.
    */
   cancelledByViewer: z.boolean().optional().default(false),
+  /**
+   * Talent profile phase (B2): the talent's allergies, for set safety. Sent
+   * only to this booking's producer once the booking is ACCEPTED; absent
+   * otherwise (and from older servers). Never shown anywhere else.
+   */
+  talentAllergies: z.string().nullable().optional(),
 });
 export type BookingView = z.infer<typeof BookingView>;
 

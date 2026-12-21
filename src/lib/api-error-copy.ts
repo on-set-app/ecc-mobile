@@ -56,6 +56,12 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   PROJECT_TYPE_INVALID: 'projects.typePicker.errors.invalid',
   PROJECT_TYPE_DUPLICATE: 'projects.typePicker.errors.duplicate',
   PROJECT_TYPE_STALE_ORDER: 'projects.typePicker.errors.staleOrder',
+  // Talent profile phase (contract B1/B5). MEDIA_SLOT_FULL carries params
+  // {shotType, max}; its line says the max.
+  MEDIA_SLOT_FULL: 'profile.gallery.errors.slotFull',
+  MEDIA_INTRO_INVALID_KIND: 'profile.gallery.errors.introInvalidKind',
+  MEDIA_SHOT_TYPE_INVALID_KIND: 'profile.gallery.errors.shotTypeInvalidKind',
+  SAVED_TALENT_LIMIT: 'talentSaved.errors.limit',
 };
 
 /**
@@ -93,6 +99,31 @@ function codeCopyKey(code: string, audience: ApiErrorAudience | undefined): stri
   return API_ERROR_CODE_COPY[code];
 }
 
+/**
+ * The params a code's line interpolates, and the line to use when one of
+ * them is missing. Only these keys reach `t`, so a server param named
+ * `count`, `context`, `lng` or `defaultValue` can't steer i18next.
+ */
+export const API_ERROR_CODE_PARAMS: Readonly<
+  Record<string, { readonly keys: readonly string[]; readonly missingKey: string }>
+> = {
+  MEDIA_SLOT_FULL: { keys: ['max'], missingKey: 'profile.gallery.errors.slotFullNoMax' },
+};
+
+/** The line for a known code, with only its expected, plain params. */
+function codeCopy(code: string, codeKey: string, params: ApiError['params'], t: ApiErrorTranslate): string {
+  const spec = API_ERROR_CODE_PARAMS[code];
+  if (!spec) return t(codeKey);
+  const picked: Record<string, string | number> = {};
+  for (const key of spec.keys) {
+    const value = params?.[key];
+    if (typeof value === 'number' && Number.isFinite(value)) picked[key] = value;
+    else if (typeof value === 'string' && value.trim() !== '') picked[key] = value;
+    else return t(spec.missingKey);
+  }
+  return t(codeKey, picked);
+}
+
 /** A 400 from the generic validation pipe: never show its developer text. */
 const VALIDATION_FAILED_CODE = 'VALIDATION_FAILED';
 
@@ -118,9 +149,15 @@ export interface ApiErrorCopyOptions {
   audience?: ApiErrorAudience;
 }
 
+/**
+ * The translate function. A known code's line gets only the params listed
+ * for it in API_ERROR_CODE_PARAMS ("up to {{max}}").
+ */
+export type ApiErrorTranslate = (key: string, options?: Record<string, unknown>) => string;
+
 export function apiErrorCopy(
   err: unknown,
-  t: (key: string) => string,
+  t: ApiErrorTranslate,
   {
     lang = currentLocale() === 'en' ? 'en' : 'ar',
     fallbackKey,
@@ -130,7 +167,7 @@ export function apiErrorCopy(
 ): string {
   if (!(err instanceof ApiError)) return t(API_ERROR_COPY_KEYS.NETWORK);
   const codeKey = err.code ? codeCopyKey(err.code, audience) : undefined;
-  if (codeKey) return t(codeKey);
+  if (err.code && codeKey) return codeCopy(err.code, codeKey, err.params, t);
   if (err.status === NOT_FOUND_STATUS) return t(notFoundKey ?? API_ERROR_COPY_KEYS.NOT_FOUND);
   if (err.status >= SERVER_ERROR_MIN_STATUS) return t(API_ERROR_COPY_KEYS.SERVER);
   if (err.code === VALIDATION_FAILED_CODE) return t(fallbackKey);
