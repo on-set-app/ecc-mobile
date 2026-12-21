@@ -67,7 +67,7 @@ import { BookingStatuses, type ApplicationStatus, type BookingStatus } from '@/s
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { firstName, noteCountLabel } from '@/src/lib/applicant-notes';
 import { onNoteCountChanged } from '@/src/lib/applicant-notes-events';
-import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
+import { LockGlyph, MessageGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
 
 // =============================================================================
 // Producer application detail — Sprint 5.
@@ -205,7 +205,10 @@ function ProducerApplicationDetailScreen() {
         setContextFailed(found === null);
       })
       .catch(() => {
-        if (!cancelled) setContextFailed(true);
+        if (cancelled) return;
+        // The old project (and its permission) no longer gates anything.
+        setContext(null);
+        setContextFailed(true);
       });
     return () => {
       cancelled = true;
@@ -793,6 +796,7 @@ function ProducerApplicationDetailScreen() {
           {app.threadId && can('MESSAGE') ? (
             <ListRow
               title={t('applications.producer.messageCta', { name: isolate(firstName(talent.displayName)) })}
+              leading={<MessageGlyph size={20} color={theme.text.secondary} />}
               onPress={() =>
                 router.push({ pathname: '/threads/[id]', params: { id: app.threadId as string } } as never)
               }
