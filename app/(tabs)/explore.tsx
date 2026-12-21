@@ -30,7 +30,7 @@ import {
 } from '@/src/design/components';
 import { BookmarkGlyph, FilterGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { size, space } from '@/src/design/tokens';
+import { radius, size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -38,6 +38,7 @@ import {
   projectTypeFilterForServer,
   projectTypeFilterSignature,
 } from '@/src/lib/project-types';
+import { listMyInvitations } from '@/src/lib/invitation-client';
 import { inPairs } from '@/src/lib/role-tile';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import {
@@ -57,7 +58,7 @@ import { RoleTile, TileGridRow } from '@/src/screens/search/RoleCard';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
 import { RolesSegmentList, type RolesSegmentKind } from '@/src/screens/search/RolesSegmentList';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
-import type { DiscoverSort } from '@/src/shared/enums';
+import { InvitationStatuses, type DiscoverSort } from '@/src/shared/enums';
 import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-types';
 
 // =============================================================================
@@ -85,6 +86,11 @@ import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-ty
 // =============================================================================
 
 type RolesSegment = 'all' | RolesSegmentKind;
+
+/** The filter count badge on the round Filters button. */
+const COUNT_BADGE_SIZE = 18;
+/** Pending invitations counted for the Invitations link (one page). */
+const INVITATION_COUNT_LIMIT = 50;
 
 const PAGE_SIZE = 20;
 const END_REACHED_THRESHOLD = 0.4;
@@ -146,6 +152,7 @@ function SearchScreen() {
   // Saved count for the bookmark's label. Read on focus (Saved can change it),
   // then kept in step locally as bookmarks toggle.
   const [savedCount, setSavedCount] = useState<number | null>(null);
+  const [invitationCount, setInvitationCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -333,10 +340,29 @@ function SearchScreen() {
     })();
   }, [filters, appliedQuery, router]);
 
+  const segmentRef = useRef<RolesSegment>(segment);
+  const onSegmentChange = useCallback(
+    (next: RolesSegment) => {
+      segmentRef.current = next;
+      setSegment(next);
+      if (next !== 'all') return;
+      // Back on All: apply what was typed in the other segments.
+      const trimmed = queryText.trim();
+      if (trimmed !== appliedQuery && (trimmed.length >= SEARCH_MIN_LENGTH || trimmed.length === 0)) {
+        setAppliedQuery(trimmed);
+        restart();
+      }
+    },
+    [appliedQuery, queryText, restart],
+  );
+
   const onChangeQuery = useCallback(
     (value: string) => {
       setQueryText(value);
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      // Invited and Applied narrow on the device as the text changes; the
+      // All feed is not re-read behind them (it catches up on return).
+      if (segmentRef.current !== 'all') return;
       debounceRef.current = setTimeout(() => {
         const trimmed = value.trim();
         // Clearing the box must reset the feed, so an empty string is a real
@@ -351,8 +377,8 @@ function SearchScreen() {
   );
 
   /**
-   * The saved count, read on every focus: one `limit=1` request buys it, and
-   * coming back from Saved may have changed it.
+   * The saved and invitation counts, read on every focus: coming back from
+   * Saved or Invitations may have changed them.
    */
   useFocusEffect(
     useCallback(() => {
@@ -362,6 +388,13 @@ function SearchScreen() {
           if (!cancelled && r.total !== null) setSavedCount(r.total);
         })
         // A count is not worth an error state. Staying null drops it.
+        .catch(() => undefined);
+      void listMyInvitations({ limit: INVITATION_COUNT_LIMIT })
+        .then((r) => {
+          if (!cancelled) {
+            setInvitationCount(r.items.filter((invite) => invite.status === InvitationStatuses.Pending).length);
+          }
+        })
         .catch(() => undefined);
       return () => {
         cancelled = true;
@@ -417,6 +450,8 @@ function SearchScreen() {
     },
     [toast, t],
   );
+
+  const pairs = useMemo(() => (load.status === 'ready' ? inPairs(load.items) : []), [load]);
 
   const openRole = useCallback(
     (role: DiscoverRoleView) =>
@@ -475,13 +510,41 @@ function SearchScreen() {
             <RoundButton accessibilityLabel={savedLabel} onPress={() => router.push('/saved' as never)}>
               {({ color }) => <BookmarkGlyph size={size.icon} color={color} />}
             </RoundButton>
-            <RoundButton
-              accessibilityLabel={filtersLabel}
-              accessibilityState={{ selected: filterCount > 0 }}
-              onPress={() => setFiltersOpen(true)}
-            >
-              {({ color }) => <FilterGlyph size={size.icon} color={filterCount > 0 ? theme.accentText : color} />}
-            </RoundButton>
+            {/* Filters narrow the All feed only, so the button is there only. */}
+            {segment === 'all' ? (
+              <View>
+                <RoundButton
+                  accessibilityLabel={filtersLabel}
+                  accessibilityState={{ selected: filterCount > 0 }}
+                  onPress={() => setFiltersOpen(true)}
+                >
+                  {({ color }) => <FilterGlyph size={size.icon} color={color} />}
+                </RoundButton>
+                {/* Active filters show as a count, not by colour alone. */}
+                {filterCount > 0 ? (
+                  <View
+                    pointerEvents="none"
+                    importantForAccessibility="no-hide-descendants"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      end: 0,
+                      minWidth: COUNT_BADGE_SIZE,
+                      height: COUNT_BADGE_SIZE,
+                      paddingHorizontal: space[1],
+                      borderRadius: radius.pill,
+                      backgroundColor: theme.accent,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text variant="caption" compact tabular style={{ color: theme.accentContrast }}>
+                      {filterCount}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
           </>
         }
       />
@@ -495,7 +558,7 @@ function SearchScreen() {
 
       <Segment<RolesSegment>
         value={segment}
-        onChange={setSegment}
+        onChange={onSegmentChange}
         fullWidth
         options={[
           { value: 'all', label: t('applications.segment.all') },
@@ -513,7 +576,9 @@ function SearchScreen() {
           onPress={() => router.push('/my-applications' as never)}
         />
         <Button
-          label={t('invitations.title')}
+          label={
+            invitationCount ? `${t('invitations.title')} · ${invitationCount}` : t('invitations.title')
+          }
           variant="ghost"
           size="sm"
           onPress={() => router.push('/invitations' as never)}
@@ -566,14 +631,14 @@ function SearchScreen() {
   if (segment !== 'all') {
     return (
       <ScreenShell underTabBar>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
+        <RolesSegmentList
+          kind={segment}
+          query={queryText}
+          lang={lang}
+          header={header}
           contentContainerStyle={contentStyle}
-        >
-          {header}
-          <RolesSegmentList kind={segment} query={queryText} lang={lang} />
-        </ScrollView>
+          scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
+        />
         {filterSheet}
       </ScreenShell>
     );
@@ -584,7 +649,7 @@ function SearchScreen() {
   return (
     <ScreenShell underTabBar>
       <FlatList
-        data={load.status === 'ready' ? inPairs(load.items) : []}
+        data={pairs}
         keyExtractor={(pair) => pair[0].id}
         renderItem={renderRow}
         keyboardShouldPersistTaps="handled"

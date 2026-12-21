@@ -1,13 +1,23 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import {
+  ActivityIndicator,
+  type Insets,
+  RefreshControl,
+  ScrollView,
+  type StyleProp,
+  View,
+  type ViewStyle,
+} from 'react-native';
 
 import { Button } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
+import { isolate } from '@/src/lib/bidi';
+import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { listMyInvitations } from '@/src/lib/invitation-client';
 import { matchesQuery } from '@/src/lib/role-tile';
 import { rememberApplications } from '@/src/screens/my-application/application-cache';
@@ -24,7 +34,8 @@ import { InvitationStatuses } from '@/src/shared/enums';
 // =============================================================================
 // The Roles tab's Invited and Applied segments: the roles a producer invited
 // the talent to (pending invitations) and the roles they applied to (their
-// newest applications), narrowed by the search text. The whole lists are
+// newest applications), narrowed by the search text, under the tab's
+// header in one scroll view with pull to refresh. The whole lists are
 // Invitations and My applications, linked above the segments.
 // =============================================================================
 
@@ -38,28 +49,28 @@ type Load<T> =
   | { status: 'error'; message: string }
   | { status: 'ready'; items: T[] };
 
-export function RolesSegmentList({
-  kind,
-  query,
-  lang,
-}: {
-  kind: RolesSegmentKind;
+interface ListProps {
   query: string;
   lang: 'en' | 'ar';
-}) {
-  return kind === 'invited' ? (
-    <InvitedList query={query} lang={lang} />
-  ) : (
-    <AppliedList query={query} lang={lang} />
-  );
+  /** The tab's header, scrolled with the list. */
+  header: ReactNode;
+  contentContainerStyle: StyleProp<ViewStyle>;
+  scrollIndicatorInsets?: Insets;
 }
 
+export function RolesSegmentList({ kind, ...props }: ListProps & { kind: RolesSegmentKind }) {
+  return kind === 'invited' ? <InvitedList {...props} /> : <AppliedList {...props} />;
+}
+
+/** The segment's read: on focus, on pull, and when booking data changes. */
 function useSegmentLoad<T>(read: () => Promise<T[]>) {
   const { t } = useTranslation();
   const [load, setLoad] = useState<Load<T>>({ status: 'loading' });
+  const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
     try {
-      setLoad({ status: 'ready', items: await read() });
+      const items = await read();
+      setLoad({ status: 'ready', items });
     } catch (err) {
       setLoad((prev) =>
         prev.status === 'ready'
@@ -73,7 +84,50 @@ function useSegmentLoad<T>(read: () => Promise<T[]>) {
       void refresh();
     }, [refresh]),
   );
-  return { load, setLoad, refresh };
+  // A block elsewhere cancels bookings and answers invitations: re-read now.
+  useBookingDataChanged(() => void refresh());
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  }, [refresh]);
+  return { load, setLoad, refresh, refreshing, onRefresh };
+}
+
+/** The scroll view both segments share: the header, then the list. */
+function SegmentScroll({
+  header,
+  contentContainerStyle,
+  scrollIndicatorInsets,
+  refreshing,
+  onRefresh,
+  children,
+}: Omit<ListProps, 'query' | 'lang'> & { refreshing: boolean; onRefresh: () => void; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      scrollIndicatorInsets={scrollIndicatorInsets}
+      contentContainerStyle={contentContainerStyle}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
+      }
+    >
+      {header}
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Nothing to list: the segment's own empty line, or the search's. */
+function NoRows({ query, title, body }: { query: string; title: string; body: string }) {
+  const { t } = useTranslation();
+  const searched = query.trim();
+  return searched ? (
+    <EmptyMessage title={t('search.emptyQuery', { query: isolate(searched) })} body={t('search.emptyQueryHint')} />
+  ) : (
+    <EmptyMessage illustrated title={title} body={body} />
+  );
 }
 
 function readInvitations(): Promise<InvitationView[]> {
@@ -86,10 +140,10 @@ function readApplications(): Promise<ApplicationView[]> {
   return listOwnApplications({ limit: PAGE_SIZE }).then((r) => r.items);
 }
 
-function InvitedList({ query, lang }: { query: string; lang: 'en' | 'ar' }) {
+function InvitedList({ query, lang, ...scroll }: ListProps) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { load, setLoad, refresh } = useSegmentLoad(readInvitations);
+  const { load, setLoad, refresh, refreshing, onRefresh } = useSegmentLoad(readInvitations);
   const onDecline = useDeclineInvitation(
     useCallback(
       (invite: InvitationView) =>
@@ -101,47 +155,53 @@ function InvitedList({ query, lang }: { query: string; lang: 'en' | 'ar' }) {
       [setLoad],
     ),
   );
-  if (load.status !== 'ready') return <Pending load={load} onRetry={() => void refresh()} />;
-  const items = load.items.filter((invite) =>
-    matchesQuery(query, [invite.role?.title, invite.role?.projectTitle, invite.producer?.companyName]),
-  );
+  const items =
+    load.status === 'ready'
+      ? load.items.filter((invite) =>
+          matchesQuery(query, [invite.role?.title, invite.role?.projectTitle, invite.producer?.companyName]),
+        )
+      : [];
   return (
-    <View style={{ gap: space[3] }}>
-      {items.length === 0 ? (
-        <EmptyMessage
-          illustrated={query.length === 0}
+    <SegmentScroll {...scroll} refreshing={refreshing} onRefresh={() => void onRefresh()}>
+      {load.status !== 'ready' ? (
+        <Pending load={load} onRetry={() => void refresh()} />
+      ) : items.length === 0 ? (
+        <NoRows
+          query={query}
           title={t('applications.invitationsEmpty')}
           body={t('applications.invitationsEmptyHint')}
         />
       ) : (
-        items.map((invite) => (
-          <InvitationCard
-            key={invite.id}
-            invite={invite}
-            lang={lang}
-            onViewRole={(roleId) => router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)}
-            onDecline={onDecline}
-          />
-        ))
+        <View style={{ gap: space[3] }}>
+          {items.map((invite) => (
+            <InvitationCard
+              key={invite.id}
+              invite={invite}
+              lang={lang}
+              onViewRole={(roleId) => router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)}
+              onDecline={onDecline}
+            />
+          ))}
+        </View>
       )}
-    </View>
+    </SegmentScroll>
   );
 }
 
-function AppliedList({ query, lang }: { query: string; lang: 'en' | 'ar' }) {
+function AppliedList({ query, lang, ...scroll }: ListProps) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { load, refresh } = useSegmentLoad(readApplications);
-  if (load.status !== 'ready') return <Pending load={load} onRetry={() => void refresh()} />;
-  const items = load.items.filter((app) => matchesQuery(query, [app.role?.title, app.role?.projectTitle]));
+  const { load, refresh, refreshing, onRefresh } = useSegmentLoad(readApplications);
+  const items =
+    load.status === 'ready'
+      ? load.items.filter((app) => matchesQuery(query, [app.role?.title, app.role?.projectTitle]))
+      : [];
   return (
-    <View style={{ gap: space[3] }}>
-      {items.length === 0 ? (
-        <EmptyMessage
-          illustrated={query.length === 0}
-          title={t('applications.myEmpty')}
-          body={t('applications.myEmptyHint')}
-        />
+    <SegmentScroll {...scroll} refreshing={refreshing} onRefresh={() => void onRefresh()}>
+      {load.status !== 'ready' ? (
+        <Pending load={load} onRetry={() => void refresh()} />
+      ) : items.length === 0 ? (
+        <NoRows query={query} title={t('applications.myEmpty')} body={t('applications.myEmptyHint')} />
       ) : (
         <ApplicationRows
           apps={items}
@@ -152,7 +212,7 @@ function AppliedList({ query, lang }: { query: string; lang: 'en' | 'ar' }) {
           }}
         />
       )}
-    </View>
+    </SegmentScroll>
   );
 }
 
