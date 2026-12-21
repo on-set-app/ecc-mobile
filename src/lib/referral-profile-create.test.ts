@@ -1,5 +1,4 @@
-import type { SetRoleInput } from '../shared/dto/auth';
-import { Roles } from '../shared/enums';
+import type { AccountTypeBody } from '../shared/dto/auth';
 
 import { REFERRAL_ERROR_CODES } from './referral-error-codes';
 import { createProfileWithReferral, profileReferralFailure } from './referral-profile-create';
@@ -7,7 +6,7 @@ import { createProfileWithReferral, profileReferralFailure } from './referral-pr
 // POST /v1/talents/me can answer REFERRAL_CODE_REQUIRED / _INVALID for a
 // talent whose role is confirmed but who has no profile and no redemption
 // (referral contract §4, safety net). The wizard then shows the Referral
-// code field, redeems through POST /auth/role and creates the profile again.
+// code field, redeems through POST /auth/account-type and creates the profile again.
 
 function apiError(code: string, params?: Record<string, unknown>) {
   return Object.assign(new Error(code), { status: 400, code, params });
@@ -16,11 +15,11 @@ function apiError(code: string, params?: Record<string, unknown>) {
 const PROFILE = { id: 't1' };
 
 function deps(overrides: {
-  setRole?: jest.Mock<Promise<unknown>, [SetRoleInput]>;
+  chooseAccountType?: jest.Mock<Promise<unknown>, [AccountTypeBody]>;
   createProfile?: jest.Mock<Promise<typeof PROFILE>, []>;
 } = {}) {
   return {
-    setRole: overrides.setRole ?? jest.fn<Promise<unknown>, [SetRoleInput]>(async () => ({})),
+    chooseAccountType: overrides.chooseAccountType ?? jest.fn<Promise<unknown>, [AccountTypeBody]>(async () => ({})),
     createProfile: overrides.createProfile ?? jest.fn<Promise<typeof PROFILE>, []>(async () => PROFILE),
   };
 }
@@ -41,7 +40,7 @@ describe('reading a profile-create refusal', () => {
   it.each([
     ['another 400', apiError('VALIDATION_FAILED')],
     ['a 409 (profile exists)', Object.assign(new Error('conflict'), { status: 409 })],
-    ['EMAIL_NOT_ALLOWED (a role-call refusal only)', apiError(REFERRAL_ERROR_CODES.EmailNotAllowed)],
+    ['EMAIL_NOT_ALLOWED (a type-call refusal only)', apiError(REFERRAL_ERROR_CODES.EmailNotAllowed)],
     ['a network failure', new TypeError('Network request failed')],
   ])('leaves %s to the screen', (_label, err) => {
     expect(profileReferralFailure(err)).toBeNull();
@@ -55,7 +54,7 @@ describe('creating the talent profile with the referral safety net', () => {
       kind: 'created',
       profile: PROFILE,
     });
-    expect(d.setRole).not.toHaveBeenCalled();
+    expect(d.chooseAccountType).not.toHaveBeenCalled();
     expect(d.createProfile).toHaveBeenCalledTimes(1);
   });
 
@@ -75,14 +74,14 @@ describe('creating the talent profile with the referral safety net', () => {
       kind: 'referralRefused',
       failure,
     });
-    expect(d.setRole).not.toHaveBeenCalled();
+    expect(d.chooseAccountType).not.toHaveBeenCalled();
   });
 
-  it('redeems the code through POST /auth/role as a talent, then creates the profile', async () => {
+  it('redeems the code through POST /auth/account-type as a talent (never POST /auth/role), then creates the profile', async () => {
     const calls: string[] = [];
     const d = deps({
-      setRole: jest.fn<Promise<unknown>, [SetRoleInput]>(async () => {
-        calls.push('role');
+      chooseAccountType: jest.fn<Promise<unknown>, [AccountTypeBody]>(async () => {
+        calls.push('type');
         return {};
       }),
       createProfile: jest.fn<Promise<typeof PROFILE>, []>(async () => {
@@ -94,17 +93,13 @@ describe('creating the talent profile with the referral safety net', () => {
       kind: 'created',
       profile: PROFILE,
     });
-    expect(d.setRole).toHaveBeenCalledWith({
-      role: Roles.TALENT,
-      accountType: 'ADULT_TALENT',
-      referralCode: '7KQ4M2XA',
-    });
-    expect(calls).toEqual(['role', 'profile']);
+    expect(d.chooseAccountType).toHaveBeenCalledWith({ type: 'TALENT', referralCode: '7KQ4M2XA' });
+    expect(calls).toEqual(['type', 'profile']);
   });
 
-  it('stops before the profile when the role call refuses the code', async () => {
+  it('stops before the profile when the type call refuses the code', async () => {
     const d = deps({
-      setRole: jest.fn<Promise<unknown>, [SetRoleInput]>(async () => {
+      chooseAccountType: jest.fn<Promise<unknown>, [AccountTypeBody]>(async () => {
         throw apiError(REFERRAL_ERROR_CODES.ReferralCodeInvalid, { reason: 'USED_UP' });
       }),
     });
@@ -115,9 +110,9 @@ describe('creating the talent profile with the referral safety net', () => {
     expect(d.createProfile).not.toHaveBeenCalled();
   });
 
-  it('passes a role-call refusal about the email on to the field too', async () => {
+  it('passes a type-call refusal about the email on to the field too', async () => {
     const d = deps({
-      setRole: jest.fn<Promise<unknown>, [SetRoleInput]>(async () => {
+      chooseAccountType: jest.fn<Promise<unknown>, [AccountTypeBody]>(async () => {
         throw apiError(REFERRAL_ERROR_CODES.EmailNotAllowed);
       }),
     });
@@ -127,7 +122,7 @@ describe('creating the talent profile with the referral safety net', () => {
     });
   });
 
-  it('asks again when the profile create still refuses after the role call', async () => {
+  it('asks again when the profile create still refuses after the type call', async () => {
     const d = deps({
       createProfile: jest.fn<Promise<typeof PROFILE>, []>(async () => {
         throw apiError(REFERRAL_ERROR_CODES.ReferralCodeRequired);
@@ -139,10 +134,10 @@ describe('creating the talent profile with the referral safety net', () => {
     });
   });
 
-  it('rethrows any other role-call failure without creating the profile', async () => {
+  it('rethrows any other type-call failure without creating the profile', async () => {
     const offline = new TypeError('Network request failed');
     const d = deps({
-      setRole: jest.fn<Promise<unknown>, [SetRoleInput]>(async () => {
+      chooseAccountType: jest.fn<Promise<unknown>, [AccountTypeBody]>(async () => {
         throw offline;
       }),
     });

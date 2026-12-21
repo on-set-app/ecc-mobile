@@ -1,48 +1,44 @@
 import type {
+  AccountTypeBody,
   AppleAuthBody,
   ForgotPasswordBody,
   GoogleAuthBody,
+  MeView,
   PasswordLoginBody,
   PasswordSignupBody,
   PhoneView,
   RefreshInput,
   ResetPasswordBody,
   SetPhoneInput,
-  SetRoleInput,
   TokenPair,
   UpdateMyNameBody,
+  VerifyEmailBody,
+  VerifyEmailResult,
 } from '../shared/dto/auth';
-import { Roles } from '../shared/enums';
 import { getDeviceId } from '../store/device-id';
-import { setPrelaunchRole } from '../store/prelaunchRole';
 import { clearPendingInvite } from '../store/referral';
-import { setSession } from '../store/session';
+import { setSession, setSessionUser } from '../store/session';
 import { apiRequest } from './api';
 import { postAuthCleanup } from './post-auth';
 
 // =============================================================================
 // Every auth call the app makes, as AUTH-CONTRACT.md confirms them (all under
-// /v1, 2026-12-17). Their shapes are in src/shared/dto/auth.ts, so a contract
-// change lands in these two files only. The email-code (OTP) calls are gone:
-// the endpoints stay on the server for old builds.
+// /v1, 2026-12-17) and the B1 contract changes them (2026-12-21: reset and
+// email verification by a 6-digit code, the account type after sign-up,
+// GET /me). Their shapes are in src/shared/dto/auth.ts, so a contract change
+// lands in these two files only. The email-code (OTP) sign-in and
+// POST /auth/role stay on the server for old builds; this app calls neither.
 // =============================================================================
 
 /**
- * After any call that returns a TokenPair: the session, the role the app
- * remembers for /role, and — for a talent whose role is confirmed — the end
- * of the invite link's job (referral contract §1), as POST /auth/role has
- * always done. An unconfirmed role keeps it for /role (postAuthCleanup).
+ * After any call that returns a TokenPair: the session and — for a talent
+ * whose type is confirmed — the end of the invite link's job (referral
+ * contract §1). A typeless account keeps the code for Choose your account
+ * (postAuthCleanup).
  */
 export async function storeAuthSession(pair: TokenPair): Promise<void> {
   await setSession(pair);
-  await setPrelaunchRole(pair.user.role);
   if (postAuthCleanup(pair.user).clearPendingInvite) await clearPendingInvite();
-}
-
-/** This install's id, sent with a talent's sign-up (self-referral flag, referral contract §4). */
-export async function talentDeviceId(role: string | undefined): Promise<string | undefined> {
-  if (role !== Roles.TALENT) return undefined;
-  return (await getDeviceId()) ?? undefined;
 }
 
 export function passwordSignUp(input: PasswordSignupBody): Promise<TokenPair> {
@@ -78,10 +74,10 @@ export function forgotPassword(input: ForgotPasswordBody): Promise<void> {
   });
 }
 
-// Returns a TokenPair and signs in. A bodyless answer (undefined) is treated
-// as "saved, sign in with it".
-export function resetPassword(input: ResetPasswordBody): Promise<TokenPair | undefined> {
-  return apiRequest<TokenPair | undefined>('/auth/password/reset', {
+// B1: the email, the 6-digit code from the forgot email and the new
+// password. Returns a TokenPair and signs in (every other session ended).
+export function resetPassword(input: ResetPasswordBody): Promise<TokenPair> {
+  return apiRequest<TokenPair>('/auth/password/reset', {
     method: 'POST',
     body: input,
     anonymous: true,
@@ -102,23 +98,48 @@ export function refreshSession(input: RefreshInput): Promise<TokenPair> {
   });
 }
 
-// SetRoleInput.accountType (TALENT ⇔ ADULT_TALENT, PRODUCER ⇔ AGENT_CLIENT)
-// passes through in the body; the server's superRefine rejects mismatches
-// and KID_TALENT is deliberately not confirmable until Phase 10.
-// A talent's call also carries this install's id as `deviceId` (referral
-// contract §4, self-referral flag); a producer's call is unchanged. Used by
-// /role and the profile wizard's referral safety net; a sign-up now carries
-// its role itself.
-export async function setRole(input: SetRoleInput): Promise<TokenPair> {
-  const deviceId = input.role === Roles.TALENT ? await getDeviceId() : null;
-  const pair = await apiRequest<TokenPair>('/auth/role', {
+// GET /me (B1): the account as every token answer describes it, read when
+// the app needs it fresh without a new session (Verify email, after the
+// server said there is nothing left to verify).
+export function getMe(): Promise<MeView> {
+  return apiRequest<MeView>('/me');
+}
+
+// B1: email a 6-digit code to the signed-in account's address (its saved
+// language). 204; 409 EMAIL_ALREADY_VERIFIED; 429 OTP_RESEND_COOLDOWN
+// within 30 s of the last send.
+export function sendEmailVerification(): Promise<void> {
+  return apiRequest<void>('/auth/email/verify/send', { method: 'POST' });
+}
+
+/**
+ * B1: check the emailed code. When the answer carries a `session` (an Apple
+ * or Google identity the provider had not vouched for was unlinked, which
+ * ended every session, this one included), it replaces the stored tokens at
+ * once; either way the stored account reads verified.
+ */
+export async function verifyEmail(input: VerifyEmailBody): Promise<VerifyEmailResult> {
+  const result = await apiRequest<VerifyEmailResult>('/auth/email/verify', { method: 'POST', body: input });
+  if (result.session) await storeAuthSession(result.session);
+  await setSessionUser({ emailVerified: true });
+  return result;
+}
+
+/**
+ * B1: the account type, once, after sign-up. A talent's call carries the
+ * referral code (typed on Create account, or kept from an invite link) and
+ * this install's id (self-referral flag, referral contract §4); a
+ * producer's is the type alone. The answer is a fresh session (every other
+ * refresh token revoked): stored at once, since the old access token still
+ * says "no type". A confirmed type ends the invite link's job.
+ */
+export async function chooseAccountType(input: AccountTypeBody): Promise<TokenPair> {
+  const deviceId = input.type === 'TALENT' ? await getDeviceId() : null;
+  const pair = await apiRequest<TokenPair>('/auth/account-type', {
     method: 'POST',
     body: deviceId ? { ...input, deviceId } : input,
   });
   await setSession(pair);
-  await setPrelaunchRole(pair.user.role);
-  // A confirmed role, talent (with or without a code) or producer, ends the
-  // invite link's job (referral contract §1): the field never reads it again.
   await clearPendingInvite();
   return pair;
 }

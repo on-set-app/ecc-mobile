@@ -1,5 +1,4 @@
-import type { SetRoleInput } from '../shared/dto/auth';
-import { Roles } from '../shared/enums';
+import type { AccountTypeBody } from '../shared/dto/auth';
 
 import { referralFailureFromError, type ReferralFailure } from './referral-signup';
 
@@ -10,8 +9,9 @@ import { referralFailureFromError, type ReferralFailure } from './referral-signu
 // but who has no profile and no redemption (an account that confirmed its
 // role on an older build, or before the switch). The wizard's basics step
 // then shows the Referral code field; its code is redeemed through
-// POST /v1/auth/role with role TALENT (the backend redeems for a confirmed
-// user with no profile), and the profile is created again.
+// POST /v1/auth/account-type with type TALENT (B1: this app no longer calls
+// POST /auth/role; the same type again is accepted), and the profile is
+// created again.
 // =============================================================================
 
 export type ProfileCreateOutcome<T> =
@@ -27,26 +27,22 @@ export function profileReferralFailure(value: unknown): ReferralFailure | null {
 }
 
 /**
- * With a code (the field is shown): redeem it through POST /auth/role, then
+ * With a code (the field is shown): redeem it through POST /auth/account-type, then
  * create the profile. Without one: create the profile. A referral refusal
  * from either call comes back as `referralRefused`; any other failure is
  * thrown for the screen (a 409 there is still "the profile exists").
- * The role call is idempotent for a user who already redeemed, so a retry
+ * The type call is idempotent for a user who already redeemed, so a retry
  * after a failed create simply calls it again.
  */
 export async function createProfileWithReferral<T>(input: {
   /** The field's normalised code once the field is shown; else undefined. */
   referralCode: string | undefined;
-  setRole: (body: SetRoleInput) => Promise<unknown>;
+  chooseAccountType: (body: AccountTypeBody) => Promise<unknown>;
   createProfile: () => Promise<T>;
 }): Promise<ProfileCreateOutcome<T>> {
   if (input.referralCode) {
     try {
-      await input.setRole({
-        role: Roles.TALENT,
-        accountType: 'ADULT_TALENT',
-        referralCode: input.referralCode,
-      });
+      await input.chooseAccountType({ type: 'TALENT', referralCode: input.referralCode });
     } catch (err) {
       const failure = referralFailureFromError(err);
       if (failure) return { kind: 'referralRefused', failure };

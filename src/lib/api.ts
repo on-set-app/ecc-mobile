@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import type { TokenPair } from '../shared/dto/auth';
 import { clearSession, getAccessToken, getRefreshToken, setSession } from '../store/session';
 
+import { reportRefusal } from './account-type-required';
 import { resolveApiBaseUrl } from './api-base-url';
 import { conditionalGet, type ConditionalGetResult } from './conditional-get';
 
@@ -147,6 +148,8 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     const env = (payload as ErrorEnvelope | null) ?? {};
+    // B1: 403 ACCOUNT_TYPE_REQUIRED from any route opens Choose your account.
+    reportRefusal(response.status, env.code);
     throw new ApiError(
       response.status,
       env.code,

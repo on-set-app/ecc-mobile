@@ -2,7 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import type { ScrollViewInstance } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { setRole } from '@/src/lib/auth-client';
+import { chooseAccountType } from '@/src/lib/auth-client';
 import { createProfileWithReferral } from '@/src/lib/referral-profile-create';
 import type { AppLanguage } from '@/src/lib/referral-signup';
 import { useReferralField, type ReferralField } from '@/src/screens/auth/useReferralField';
@@ -13,7 +13,7 @@ import { useReferralField, type ReferralField } from '@/src/screens/auth/useRefe
 // the screen. The Referral code field stays hidden until POST /talents/me
 // asks for a code, then shows at the end of the form (pre-filled from the
 // sign-up draft or an invite link), scrolled into view, with every refusal
-// under it. Continue then redeems the code through POST /auth/role and
+// under it. Continue then redeems the code through POST /auth/account-type and
 // creates the profile again.
 // =============================================================================
 
@@ -47,7 +47,7 @@ export function useProfileReferral(
   const create = async <T>(createProfile: () => Promise<T>): Promise<ProfileReferralResult<T>> => {
     const outcome = await createProfileWithReferral({
       referralCode: field.visible && field.code ? field.code : undefined,
-      setRole,
+      chooseAccountType,
       createProfile,
     });
     if (outcome.kind === 'created') return outcome;

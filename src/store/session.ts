@@ -9,7 +9,7 @@ import { Roles, type UserRole } from '../shared/enums';
 import { clearSyncedLocale } from '../lib/locale-preference';
 import { clearFunnel } from './funnel';
 import { clearTalentOnboarding, hydrateTalentOnboarding } from './onboarding';
-import { clearPrelaunchRole } from './prelaunchRole';
+import { clearEmailVerifyOffer } from './email-verify-offer';
 import { clearProducerOnboarding, hydrateProducerOnboarding } from './producer-onboarding';
 import { mergeIncomingPair, parseStoredPair } from './stored-pair';
 
@@ -83,13 +83,20 @@ export async function setSession(incoming: TokenPair): Promise<void> {
   await AsyncStorage.setItem(ONBOARDED_KEY, '1');
   const sameUser = previous.status === 'signed-in' && previous.pair.user.id === pair.user.id;
   if (!sameUser) await hydrateOnboarding(pair.user.id);
+  // B1: a new pair for the same account after its type was chosen (POST
+  // /auth/account-type) must probe again: the probe of a typeless account
+  // answered 'missing' without asking.
+  const sameType =
+    sameUser &&
+    previous.pair.user.role === pair.user.role &&
+    previous.pair.user.roleConfirmed === pair.user.roleConfirmed;
   state = {
     status: 'signed-in', pair, onboarded: true,
-    profileStatus: sameUser ? previous.profileStatus : 'loading',
+    profileStatus: sameType ? previous.profileStatus : 'loading',
   };
   emit();
   // Token rotation must not launch a second probe or overwrite its result.
-  if (!sameUser) void probeProfile();
+  if (!sameType) void probeProfile();
 }
 
 export async function clearSession(options: { resetOnboarding?: boolean } = {}): Promise<void> {
@@ -99,7 +106,8 @@ export async function clearSession(options: { resetOnboarding?: boolean } = {}):
   clearProducerOnboarding();
   await hydrateOnboarding(null);
   await AsyncStorage.removeItem(TOKEN_KEY);
-  await clearPrelaunchRole();
+  // "Verify your email" is offered to the account that signed up here only.
+  await clearEmailVerifyOffer();
   // Q2.5: a pending deep-link destination belongs to the session that was
   // bounced to /welcome, not to whoever signs in on this device next.
   clearReturnPath();
@@ -137,47 +145,35 @@ export function markProfilePresent(): void {
 }
 
 /**
- * Mark the user's role as confirmed in the LOCAL session.
- *
- * Why this exists: the stored pair reflects the account as the server
- * described it when the session began (sign-up or sign-in), so
- * `pair.user.roleConfirmed` is that moment's value. When /role confirms the
- * role later, the local pair must follow even if no new pair is stored.
- * Without this helper, the local pair stays at `roleConfirmed=false` and `app/index.tsx` keeps redirecting to /role.
- * Worse, `probeProfile` short-circuits to 'missing' for unconfirmed
- * roles (line ~106), so the producer/talent onboarding form is shown
- * even when the profile already exists in DB → backend rejects the
- * submit with "profile already exists".
- *
- * Call this right after `setRoleApi` resolves on the client.
+ * Change fields of the stored session's account without a new token pair:
+ * the name step's name (the root gate reads `fullName` to reopen the step
+ * after a restart, accountHasNoName), `emailVerified` after the code was
+ * entered, or the account as GET /me describes it.
  */
-export function markRoleConfirmed(role: UserRole): void {
+export async function setSessionUser(patch: Partial<TokenPair['user']>): Promise<void> {
   if (state.status !== 'signed-in') return;
-  state = {
-    ...state,
-    pair: {
-      ...state.pair,
-      user: { ...state.pair.user, role, roleConfirmed: true },
-    },
-    // Reset profileStatus so probeProfile re-runs with the now-confirmed
-    // role. Without this, profileStatus may already be 'missing' from a
-    // pre-confirmation probe and would never recover.
-    profileStatus: 'loading',
-  };
+  const pair: TokenPair = { ...state.pair, user: { ...state.pair.user, ...patch } };
+  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
+  state = { ...state, pair };
   emit();
-  void probeProfile();
+}
+
+export async function setSessionFullName(fullName: string | null): Promise<void> {
+  await setSessionUser({ fullName });
 }
 
 /**
- * Record the account's name in the stored session, after the name step saved
- * it: the root gate reads `pair.user.fullName` to reopen the step after a
- * restart (accountHasNoName).
+ * B1: the server answered 403 ACCOUNT_TYPE_REQUIRED, so the account has no
+ * type whatever the stored session says (another device's sign-up, a
+ * session stored before the type was dropped). The gate then opens Choose
+ * your account (src/lib/account-type-required.ts).
  */
-export async function setSessionFullName(fullName: string | null): Promise<void> {
-  if (state.status !== 'signed-in') return;
-  const pair: TokenPair = { ...state.pair, user: { ...state.pair.user, fullName } };
+export async function markAccountTypeRequired(): Promise<void> {
+  if (state.status !== 'signed-in' || !state.pair.user.roleConfirmed) return;
+  ++profileProbeVersion;
+  const pair: TokenPair = { ...state.pair, user: { ...state.pair.user, roleConfirmed: false } };
   await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
-  state = { ...state, pair };
+  state = { ...state, pair, profileStatus: 'missing' };
   emit();
 }
 
