@@ -161,10 +161,7 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
         ))}
       </FilterSection>
 
-      {/* APPEARANCE AND LEVEL CRITERIA GO HERE: eyes, hair, build, size and
-          the skill / language levels, as chip sections like the ones above,
-          once the shared value lists for them are in the app (the profile
-          values step). Nothing is drawn for them until then. */}
+      {/* TODO(profile values): eyes, hair, build, size and levels go here. */}
 
       {/* Clearing is a quiet text action at the end: the bar holds only
           Cancel and the verb. */}

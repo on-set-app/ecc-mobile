@@ -40,7 +40,7 @@ import {
   type SavedEntry,
 } from '@/src/lib/saved-roles';
 import { SavedSearchesSegment } from '@/src/screens/saved/SavedSearchesSegment';
-import { RoleTile, TileGridRow } from '@/src/screens/search/RoleCard';
+import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 // =============================================================================

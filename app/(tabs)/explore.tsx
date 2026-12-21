@@ -54,7 +54,7 @@ import {
   unsaveRole,
 } from '@/src/lib/discovery-client';
 import { EmptyMessage } from '@/src/screens/my-application/rows';
-import { RoleTile, TileGridRow } from '@/src/screens/search/RoleCard';
+import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
 import { RolesSegmentList, type RolesSegmentKind } from '@/src/screens/search/RolesSegmentList';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';

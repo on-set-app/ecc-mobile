@@ -8,7 +8,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { inPairs } from '@/src/lib/role-tile';
 import type { OfferCardModel, UpNextRow } from '@/src/lib/talent-home';
-import { RoleTile, TileGridRow } from '@/src/screens/search/RoleCard';
+import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 // =============================================================================

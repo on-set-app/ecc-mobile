@@ -37,7 +37,7 @@ import { isolate } from '@/src/lib/bidi';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
-import { VerifiedMark } from '@/src/screens/search/RoleCard';
+import { VerifiedMark } from '@/src/screens/search/RoleTile';
 
 // =============================================================================
 // Messages inbox tab — Sprint 6.

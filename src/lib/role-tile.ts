@@ -1,16 +1,11 @@
-import type { TFunction } from "i18next";
+import type { TFunction } from 'i18next';
 
-import type { DiscoverRoleView } from "../shared/dto/discovery";
+import type { DiscoverRoleView } from '../shared/dto/discovery';
 
-import { isolate } from "./bidi";
-import type { DateLang } from "./date-format";
-import {
-  deadlineStateOf,
-  deadlineWordingOf,
-  hasShootEnded,
-  matchTierOf,
-} from "./discover-chips";
-import { cityLabel } from "./location-labels";
+import { isolate } from './bidi';
+import type { DateLang } from './date-format';
+import { deadlineStateOf, deadlineWordingOf, hasShootEnded, matchTierOf } from './discover-chips';
+import { cityLabel } from './location-labels';
 
 // =============================================================================
 // The three lines of a role tile (Today's "Roles for you", the Roles grid,
@@ -24,7 +19,7 @@ import { cityLabel } from "./location-labels";
 // Said once per tile: the status sits here and nowhere else on it.
 // =============================================================================
 
-const DOT = " · ";
+const DOT = ' · ';
 
 export interface RoleTileText {
   readonly title: string;
@@ -58,48 +53,38 @@ export function roleTileText(
 
   let meta: string;
   if (role.closedAt !== null) {
-    meta = t("search.closed");
+    meta = t('search.closed');
   } else if (hasShootEnded(role.project.shootEnd, now)) {
-    meta = t("search.ended");
+    meta = t('search.ended');
   } else if (role.myApplicationStatus) {
     meta = t(`applications.status.${role.myApplicationStatus}`, {
       defaultValue: role.myApplicationStatus,
     });
   } else {
     meta =
-      dotted([
-        pay ? isolate(pay) : null,
-        urgentDeadline(role, t, now) ?? matchLabel(role, t),
-      ]) || t("roleTile.open");
+      dotted([pay ? isolate(pay) : null, urgentDeadline(role, t, now) ?? matchLabel(role, t)]) ||
+      t('roleTile.open');
   }
   return { title, subtitle, meta };
 }
 
 function matchLabel(role: DiscoverRoleView, t: TFunction): string | null {
   const tier = matchTierOf(role.matchPct);
-  return tier === "STRONG"
-    ? t("search.match.strong")
-    : tier === "GOOD"
-      ? t("search.match.good")
-      : null;
+  return tier === 'STRONG' ? t('search.match.strong') : tier === 'GOOD' ? t('search.match.good') : null;
 }
 
 /** "Closes today", "2 days left": only inside the warning window. */
-function urgentDeadline(
-  role: DiscoverRoleView,
-  t: TFunction,
-  now: Date,
-): string | null {
+function urgentDeadline(role: DiscoverRoleView, t: TFunction, now: Date): string | null {
   const state = deadlineStateOf(role.project.applyDeadline, now);
   if (!state) return null;
   switch (deadlineWordingOf(state)) {
-    case "closing":
-      return t("search.deadline.closing");
-    case "closesToday":
-      return t("search.deadline.closesToday");
-    case "daysLeft":
-      return t("search.deadline.daysLeft", { count: state.days });
-    case "applyBy":
+    case 'closing':
+      return t('search.deadline.closing');
+    case 'closesToday':
+      return t('search.deadline.closesToday');
+    case 'daysLeft':
+      return t('search.deadline.daysLeft', { count: state.days });
+    case 'applyBy':
       return null;
   }
 }
@@ -108,9 +93,7 @@ function urgentDeadline(
  * Items in rows of two for a two-column grid; the last row may hold one
  * (it keeps a half-width tile, never a stretched one).
  */
-export function inPairs<T>(
-  items: readonly T[],
-): (readonly [T] | readonly [T, T])[] {
+export function inPairs<T>(items: readonly T[]): (readonly [T] | readonly [T, T])[] {
   const rows: (readonly [T] | readonly [T, T])[] = [];
   for (let i = 0; i < items.length; i += 2) {
     const second = items[i + 1];
@@ -124,31 +107,25 @@ export function inPairs<T>(
  * search matches everything. Narrows the Roles tab's Invited and Applied
  * lists, which are read whole.
  */
-export function matchesQuery(
-  query: string,
-  fields: readonly (string | null | undefined)[],
-): boolean {
+export function matchesQuery(query: string, fields: readonly (string | null | undefined)[]): boolean {
   const needle = query.trim().toLocaleLowerCase();
   if (!needle) return true;
   return fields.some((field) => field?.toLocaleLowerCase().includes(needle));
 }
 
 export type GridRow<T> =
-  | { readonly kind: "pair"; readonly items: readonly [T] | readonly [T, T] }
-  | { readonly kind: "full"; readonly item: T };
+  | { readonly kind: 'pair'; readonly items: readonly [T] | readonly [T, T] }
+  | { readonly kind: 'full'; readonly item: T };
 
 /**
  * A mixed list as grid rows: each run of `tiled` items in rows of two, any
  * other item on a row of its own (a group header, an Undo line).
  */
-export function gridRows<T>(
-  items: readonly T[],
-  tiled: (item: T) => boolean,
-): GridRow<T>[] {
+export function gridRows<T>(items: readonly T[], tiled: (item: T) => boolean): GridRow<T>[] {
   const rows: GridRow<T>[] = [];
   let run: T[] = [];
   const flush = () => {
-    for (const pair of inPairs(run)) rows.push({ kind: "pair", items: pair });
+    for (const pair of inPairs(run)) rows.push({ kind: 'pair', items: pair });
     run = [];
   };
   for (const item of items) {
@@ -156,7 +133,7 @@ export function gridRows<T>(
       run.push(item);
     } else {
       flush();
-      rows.push({ kind: "full", item });
+      rows.push({ kind: 'full', item });
     }
   }
   flush();

@@ -11,6 +11,7 @@ import {
   Tag,
   Text,
   useToast,
+  VerifiedMark,
 } from '@/src/design/components';
 import { bookingStatusTone } from '@/src/design/status-tones';
 import { space } from '@/src/design/tokens';
@@ -22,7 +23,6 @@ import { formatDayYear } from '@/src/lib/date-format';
 import { spokenPhone, telLink } from '@/src/lib/phone-input';
 import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
-import { VerifiedMark } from '@/src/screens/search/RoleCard';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { BookingRatingsView, RatingView } from '@/src/shared/dto/rating';
 import { BookingStatuses, Roles, type BookingStatus } from '@/src/shared/enums';
