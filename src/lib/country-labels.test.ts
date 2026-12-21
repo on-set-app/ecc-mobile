@@ -34,5 +34,6 @@ describe('countryOptions', () => {
     expect(countryOptions('en', 'sa', 'EG')).toContain('SA');
     expect(countryOptions('en', 'egy', 'EG')).toEqual(['EG']);
     expect(countryOptions('en', 'zzzz', 'EG')).toEqual([]);
+    expect(countryOptions('en', '', 'XX')[0]).toBe('EG');
   });
 });

@@ -179,10 +179,10 @@ describe('B3b: website, country and portfolio links', () => {
   const options = { mode: 'current' as const, taxonomy: SEED };
   const B3B: ProducerOwnView = { ...PROFILE, website: 'www.old-site.com', country: 'EG', portfolioLinks: [] };
 
-  it('reads the country (EG for a code this build does not know) and the links', () => {
+  it('reads the country (a code this build does not know as it came) and the links', () => {
     expect(producerEditDraftOf(B3B)).toMatchObject({ country: 'EG', portfolioLinks: [] });
     expect(producerEditDraftOf({ ...B3B, country: 'XX', portfolioLinks: ['https://a.com'] })).toMatchObject({
-      country: 'EG',
+      country: 'XX',
       portfolioLinks: ['https://a.com'],
     });
     expect(producerEditDraftOf(PROFILE).country).toBeNull();
@@ -210,6 +210,14 @@ describe('B3b: website, country and portfolio links', () => {
     expect(buildProducerUpdate(producerEditDraftOf(PROFILE), producerEditDraftOf(PROFILE), options)).not.toHaveProperty(
       'country',
     );
+  });
+
+  it('sends the country only when the producer changed it', () => {
+    const unknown = producerEditDraftOf({ ...B3B, country: 'XX' });
+    expect(buildProducerUpdate(unknown, unknown, options)).not.toHaveProperty('country');
+    expect(buildProducerUpdate({ ...unknown, country: 'EG' }, unknown, options)).toMatchObject({ country: 'EG' });
+    const known = producerEditDraftOf(B3B);
+    expect(buildProducerUpdate(known, known, options)).not.toHaveProperty('country');
   });
 
   it('the website and links must be https with a host (http is upgraded by the schema)', () => {

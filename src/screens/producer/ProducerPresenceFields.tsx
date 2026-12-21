@@ -19,7 +19,11 @@ import type { FormErrors } from '@/src/design/use-form-errors';
 import { ltrIsolate } from '@/src/lib/bidi';
 import { countryLabel, countryOptions } from '@/src/lib/country-labels';
 import { canAddPortfolioLink } from '@/src/lib/producer-profile-update';
-import { PRODUCER_PORTFOLIO_LINKS_MAX, PRODUCER_WEBSITE_MAX_LENGTH } from '@/src/shared/dto/producer';
+import {
+  isHttpsUrlWithHost,
+  PRODUCER_PORTFOLIO_LINKS_MAX,
+  PRODUCER_WEBSITE_MAX_LENGTH,
+} from '@/src/shared/dto/producer';
 import type { CountryCode } from '@/src/shared/taxonomy/countries';
 
 import type { ProducerEditField } from './ProducerAccountFields';
@@ -38,7 +42,8 @@ export function CountryField({
   value,
   onChange,
 }: {
-  readonly value: CountryCode;
+  /** The stored code; one this build does not know shows as the code. */
+  readonly value: string;
   readonly onChange: (code: CountryCode) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -114,6 +119,23 @@ export function PortfolioLinksInputs({
 }) {
   const { t } = useTranslation();
   const error = formErrors.errorFor('portfolioLinks');
+  // A stable key per box, so removing one keeps the others' focus and text.
+  const [boxes, setBoxes] = useState(() => ({ keys: links.map((_, i) => i), next: links.length }));
+  let current = boxes;
+  if (boxes.keys.length !== links.length) {
+    // The links were replaced from outside (the profile loaded): new keys.
+    current = { keys: links.map((_, i) => boxes.next + i), next: boxes.next + links.length };
+    setBoxes(current);
+  }
+  const boxKeys = current.keys;
+  const remove = (index: number) => {
+    setBoxes({ keys: boxKeys.filter((_, i) => i !== index), next: current.next });
+    onChange(links.filter((_, i) => i !== index));
+  };
+  const add = () => {
+    setBoxes({ keys: [...boxKeys, current.next], next: current.next + 1 });
+    onChange([...links, '']);
+  };
   return (
     <View ref={formErrors.fieldRef('portfolioLinks')} collapsable={false}>
       <Stack gap={3}>
@@ -127,8 +149,7 @@ export function PortfolioLinksInputs({
         </Stack>
         {links.map((link, index) => (
           <Input
-            // The boxes have no ids; the index is their identity.
-            key={index}
+            key={boxKeys[index]}
             accessibilityLabel={t('profile.producer.portfolioLinkA11y', { n: index + 1 })}
             value={link}
             onChangeText={(v) => onChange(links.map((l, i) => (i === index ? v : l)))}
@@ -144,7 +165,7 @@ export function PortfolioLinksInputs({
                 accessibilityLabel={t('profile.producer.portfolioRemoveA11y', { n: index + 1 })}
                 variant="ghost"
                 size="sm"
-                onPress={() => onChange(links.filter((_, i) => i !== index))}
+                onPress={() => remove(index)}
               />
             }
           />
@@ -155,7 +176,7 @@ export function PortfolioLinksInputs({
             label={t('profile.producer.portfolioAdd')}
             variant="secondary"
             size="md"
-            onPress={() => onChange([...links, ''])}
+            onPress={add}
           />
         ) : null}
       </Stack>
@@ -199,14 +220,19 @@ export function ProducerPresenceFacts({
       ) : null}
       {links.length > 0 ? (
         <ListGroup header={t('profile.producer.portfolio')}>
-          {links.map((url) => (
-            <ListRow
-              key={url}
-              title={ltrIsolate(shownLink(url))}
-              accessibilityLabel={t('profile.producer.portfolioOpenA11y', { link: shownLink(url) })}
-              onPress={() => void Linking.openURL(url).catch(() => undefined)}
-            />
-          ))}
+          {links.map((url) =>
+            // Only an https link opens; anything else the server sent shows as text.
+            isHttpsUrlWithHost(url) ? (
+              <ListRow
+                key={url}
+                title={ltrIsolate(shownLink(url))}
+                accessibilityLabel={t('profile.producer.portfolioOpenA11y', { link: shownLink(url) })}
+                onPress={() => void Linking.openURL(url).catch(() => undefined)}
+              />
+            ) : (
+              <ListRow key={url} kind="fact" title={ltrIsolate(shownLink(url))} />
+            ),
+          )}
         </ListGroup>
       ) : null}
     </>

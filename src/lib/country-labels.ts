@@ -1,4 +1,4 @@
-import { COUNTRY_CODES, type CountryCode } from '../shared/taxonomy/countries';
+import { COUNTRY_CODES, DEFAULT_COUNTRY_CODE, type CountryCode } from '../shared/taxonomy/countries';
 
 // =============================================================================
 // Country names for the producer's country (UX phase B3b). The wire value is
@@ -284,11 +284,13 @@ function fold(text: string): string {
 }
 
 /**
- * The picker's list: `first` (the current choice, else Egypt) on top, then
+ * The picker's list: `first` (the current choice when this build knows it,
+ * else Egypt) on top, then
  * every other country by name in the UI language. A query keeps the
  * countries whose name in either language, or code, contains it.
  */
-export function countryOptions(lang: 'en' | 'ar', query: string, first: CountryCode): CountryCode[] {
+export function countryOptions(lang: 'en' | 'ar', query: string, current: string): CountryCode[] {
+  const first = isCountryCode(current) ? current : DEFAULT_COUNTRY_CODE;
   const q = fold(query);
   const matches = (code: CountryCode) =>
     q.length === 0 ||

@@ -5,10 +5,8 @@ import {
   type ProducerAccountGroup,
   type ProducerCompanyType,
 } from '../shared/enums';
-import { DEFAULT_COUNTRY_CODE, type CountryCode } from '../shared/taxonomy/countries';
 import type { ProducerAccountTypeTaxonomyView } from '../shared/taxonomy/producer-account-types';
 
-import { isCountryCode } from './country-labels';
 import {
   accountGroupEntityType,
   accountTypeMissing,
@@ -56,8 +54,11 @@ export interface ProducerEditDraft {
   readonly jobTitle: string;
   readonly about: string;
   readonly socialRaw: ProducerSocialRaw;
-  /** ISO alpha-2; null when the server does not store a country (before B3b). */
-  readonly country: CountryCode | null;
+  /**
+   * The stored code as it came (a code this build does not know is kept, and
+   * shown as the code); null when the server does not store a country (before B3b).
+   */
+  readonly country: string | null;
   /** The portfolio link boxes as typed (up to five). */
   readonly portfolioLinks: readonly string[];
 }
@@ -79,7 +80,7 @@ export function producerEditDraftOf(profile: ProducerOwnView): ProducerEditDraft
     jobTitle: profile.jobTitle ?? '',
     about: profile.about ?? '',
     socialRaw,
-    country: profile.country === undefined ? null : isCountryCode(profile.country) ? profile.country : DEFAULT_COUNTRY_CODE,
+    country: profile.country ?? null,
     portfolioLinks: profile.portfolioLinks ?? [],
   };
 }
@@ -183,7 +184,8 @@ export function buildProducerUpdate(
   body.about = about.length > 0 ? about : null;
   body.socialLinks = toProducerSocialLinks(draft.socialRaw);
   if (draft.country !== null) {
-    body.country = draft.country;
+    // Only a country the producer picked: an unknown stored code stays as it is.
+    if (draft.country !== original.country) body.country = draft.country;
     body.portfolioLinks = filledPortfolioLinks(draft.portfolioLinks);
   }
   return withoutUndefined(body);
