@@ -1,192 +1,69 @@
-import type { TFunction } from 'i18next';
+import { Children, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import {
   AnimatedIcon,
-  ProducerLine,
   ProjectTypeTile,
-  Text,
+  Tile,
   useSelectIconTrigger,
   VerifiedMark as DSVerifiedMark,
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
-import { formatDay } from '@/src/lib/date-format';
-import {
-  deadlineStateOf,
-  deadlineWordingOf,
-  hasShootEnded,
-  matchTierOf,
-  type DeadlineState,
-} from '@/src/lib/discover-chips';
-import { locationLabel } from '@/src/lib/location-labels';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { roleTileText } from '@/src/lib/role-tile';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
-import { formatShootDates } from '@/src/screens/schedule/day-date';
 
 // =============================================================================
-// RoleCard — one role in the talent's Roles feed and saved list (ON-SET 2).
+// RoleTile — one role as a tile in a two-column grid: Today's "Roles for
+// you", the Roles tab and Saved roles (DESIGN.md, Shared parts: Tile).
 // -----------------------------------------------------------------------------
-// Round 4 (design canvas, Talent Home B "no media"): roles and projects have
-// no photo or video, so the card leads with the project-type tile where a
-// cover would have been, then text only:
-//
-//   0. the project · the producer, a check when verified (footnote)
-//   1. the role title (title3)
-//   2. the project type · city · dates
-//   3. the fee · the deadline, then the match tier as plain text
-//
-// No tags, no chips. The full brief lives one tap away on role detail. A
-// closed or finished role is dimmed and says so where the deadline would be.
+// The project's cover where it has one; otherwise its project-type glyph in
+// the photo's place, so the tiles in a row keep one height. Three lines
+// (src/lib/role-tile.ts): role · project, type · city, then where the talent
+// stands with it. The bookmark is its own button at the tile's bottom-end.
+// The full brief is one tap away on the role page.
 // =============================================================================
 
-const DIMMED_OPACITY = 0.55;
 const VERIFIED_MARK_SIZE = 15;
-/** Keeps "Strong match" on one line. */
-const NBSP = '\u00A0';
 
-export interface RoleCardProps {
+export interface RoleTileProps {
   readonly role: DiscoverRoleView;
   readonly lang: 'en' | 'ar';
   readonly onPress: () => void;
-  /** Omit to hide the bookmark affordance. */
+  /** Omit to hide the bookmark. */
   readonly onToggleSave?: (role: DiscoverRoleView) => void;
+  readonly style?: StyleProp<ViewStyle>;
 }
 
-/** The deadline in words: "Closes today", "2 days left", "Apply by 7 Dec". */
-function deadlineLabel(
-  deadline: DeadlineState,
-  applyDeadline: string,
-  lang: 'en' | 'ar',
-  t: TFunction,
-): string {
-  switch (deadlineWordingOf(deadline)) {
-    case 'closing':
-      return t('search.deadline.closing');
-    case 'closesToday':
-      return t('search.deadline.closesToday');
-    case 'daysLeft':
-      return t('search.deadline.daysLeft', { count: deadline.days });
-    case 'applyBy':
-      return t('search.deadline.applyBy', { date: formatDay(applyDeadline, lang) });
-  }
-}
-
-export function RoleCard({ role, lang, onPress, onToggleSave }: RoleCardProps) {
+export function RoleTile({ role, lang, onPress, onToggleSave, style }: RoleTileProps) {
   const { t } = useTranslation();
   const describeType = useProjectTypeDisplay();
-  const theme = useTheme(lang);
   const pay = usePayLabel(role.payStatus, role.payAmountEgp, lang);
-
-  const project = role.project;
-  const placeText = locationLabel(project.city, project.governorate, lang);
-  const shootText = formatShootDates(project, lang, (count) =>
-    t('roles.shootDaysCount', { count }),
-  );
-
-  // A role with closedAt is only reachable from Saved — the live feed never
-  // returns one. A role whose shoot already ran is dimmed the same way: the
-  // tap still works, but nothing pretends it is something to apply to.
-  const isClosed = role.closedAt !== null;
-  const hasEnded = !isClosed && hasShootEnded(project.shootEnd);
-  const isDead = isClosed || hasEnded;
-
-  const tier = matchTierOf(role.matchPct);
-  const deadline = deadlineStateOf(project.applyDeadline);
-  const deadlineText = isClosed
-    ? t('search.closed')
-    : hasEnded
-      ? t('search.ended')
-      : !deadline || !project.applyDeadline
-        ? null
-        : deadlineLabel(deadline, project.applyDeadline, lang, t);
-
-  const typeDisplay = describeType(project);
-  const typeText = typeDisplay.label;
-  const facts = [typeText, placeText, shootText].filter(Boolean).join(' · ');
-  const terms = [pay.label, deadlineText].filter(Boolean).join(' · ');
-  const matchText =
-    isDead || tier === 'NONE'
-      ? null
-      : tier === 'STRONG'
-        ? t('search.match.strong')
-        : t('search.match.good');
-
-  // The card is a View, not one Pressable: the bookmark is its own button,
-  // and a button inside a button is invalid (web) and confuses VoiceOver.
+  const text = roleTileText(role, lang, t, pay.label);
+  const cover = role.project.coverUrl;
   return (
-    <View style={{ backgroundColor: theme.surface, borderRadius: radius.lg, overflow: 'hidden' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-        <Pressable
-          onPress={onPress}
-          accessibilityRole="button"
-          style={({ pressed }) => ({
-            flex: 1,
-            flexDirection: 'row',
-            alignItems: 'flex-start',
-            gap: space[3],
-            paddingStart: space[4],
-            paddingEnd: onToggleSave ? 0 : space[4],
-            paddingTop: space[3] + space[1],
-            paddingBottom: space[3],
-            backgroundColor: pressed ? theme.pressedFill : 'transparent',
-          })}
-        >
-          {/* The type tile stands where a cover would be; the type is also
-              written on line 2, so the tile stays silent for VoiceOver. */}
-          <View style={{ opacity: isDead ? DIMMED_OPACITY : 1 }}>
-            <ProjectTypeTile type={typeDisplay.tileType} size="md" />
-          </View>
-          <View style={{ flex: 1, gap: 2, opacity: isDead ? DIMMED_OPACITY : 1 }}>
-            <ProducerLine
-              context={project.title}
-              name={project.producer.companyName}
-              verified={project.producer.verified}
-            />
-            <Text variant="title3" numberOfLines={2} uiDirection>
-              {role.title}
-            </Text>
-
-            {facts ? (
-              <Text variant="subhead" tone="secondary" numberOfLines={1}>
-                {facts}
-              </Text>
-            ) : null}
-
-            {/* Line 3: fee · deadline, then the match tier as plain text. The
-                tier is one unbreakable phrase in footnote size, so it stays
-                on this line instead of dropping to a fourth. */}
-            <Text
-              variant="subhead"
-              weight="600"
-              tabular
-              numberOfLines={2}
-              accessibilityLabel={[pay.a11y, deadlineText, matchText].filter(Boolean).join(', ')}
-            >
-              {terms}
-              {matchText ? (
-                <Text variant="footnote" weight="600" tone={tier === 'STRONG' ? 'accent' : 'secondary'}>
-                  {`  ${matchText.replace(/ /g, NBSP)}`}
-                </Text>
-              ) : null}
-            </Text>
-          </View>
-        </Pressable>
-
-        {onToggleSave ? (
-          <View style={{ paddingTop: space[2], paddingEnd: space[1] }}>
-            <BookmarkButton
-              saved={role.savedByMe}
-              label={role.savedByMe ? t('search.saved.remove') : t('search.saved.add')}
-              onPress={() => onToggleSave(role)}
-            />
-          </View>
-        ) : null}
-      </View>
-    </View>
+    <Tile
+      title={text.title}
+      subtitle={text.subtitle}
+      meta={text.meta}
+      image={cover ? { uri: cover } : undefined}
+      placeholder={<ProjectTypeTile type={describeType(role.project).tileType} size="lg" />}
+      onPress={onPress}
+      accessory={
+        onToggleSave ? (
+          <BookmarkButton
+            saved={role.savedByMe}
+            label={role.savedByMe ? t('search.saved.remove') : t('search.saved.add')}
+            onPress={() => onToggleSave(role)}
+          />
+        ) : undefined
+      }
+      style={style}
+    />
   );
 }
 
@@ -244,5 +121,23 @@ export function BookmarkButton({
     >
       <AnimatedIcon trigger={selectMotion.trigger}>{glyph}</AnimatedIcon>
     </Pressable>
+  );
+}
+
+/**
+ * One row of a two-column tile grid: two tiles of equal width, or one at
+ * half width with an empty cell beside it.
+ */
+export function TileGridRow({ children }: { children: ReactNode }) {
+  const cells = Children.toArray(children);
+  return (
+    <View style={{ flexDirection: 'row', gap: space[3] }}>
+      {cells.map((cell, i) => (
+        <View key={i} style={{ flex: 1 }}>
+          {cell}
+        </View>
+      ))}
+      {cells.length === 1 ? <View style={{ flex: 1 }} /> : null}
+    </View>
   );
 }

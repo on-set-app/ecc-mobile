@@ -2081,7 +2081,7 @@
   },
   "applications": {
     "tabTitle": "التقديمات",
-    "myTitle": "تقديماتي",
+    "myTitle": "طلباتي",
     "subtitle": "دوس على أي طلب عشان ترجع تشوف الدور.",
     "myEmpty": "ما قدّمتش على أي دور لسه.",
     "myEmptyHint": "اتصفّح المشاريع ودوّر على الكاستينج الجاي ليك.",
@@ -2258,6 +2258,9 @@
         "hits": "{{hits}} من {{total}}",
         "openA11y": "افتح {{name}}"
       }
+    },
+    "segment": {
+      "all": "الكل"
     }
   },
   "applicantNotes": {
@@ -2832,7 +2835,8 @@
       "alreadyApplied": "فيه طلب من {{name}} على الدور ده خلاص.",
       "roleNotOpen": "الدور ده مبقاش مفتوح للدعوات.",
       "notAllowed": "مينفعش تدعو {{name}} للدور ده."
-    }
+    },
+    "title": "الدعوات"
   },
   "reel": {
     "closeA11y": "اقفل الفيديو",
@@ -3273,7 +3277,7 @@
     }
   },
   "savedRoles": {
-    "title": "المحفوظات",
+    "title": "الأدوار المحفوظة",
     "closedHeader": "اتقفلت",
     "removeClosed": "شيلهم كلهم",
     "removedOne": "شلنا {{title}}",
@@ -3352,8 +3356,7 @@
     "subtitle": "إعلانات كاستينج مرتّبة حسب مدى مناسبتها لملفك.",
     "placeholder": "ابحث عن أدوار أو مشاريع…",
     "tabs": {
-      "open": "إعلانات مفتوحة",
-      "drafts": "المحفوظات"
+      "open": "إعلانات مفتوحة"
     },
     "sort": {
       "match": "الأنسب ليك",
@@ -3395,8 +3398,7 @@
     "filters": {
       "title": "الفلاتر",
       "titleCount": "الفلاتر · {{count}}",
-      "show": "اعرض",
-      "resetAll": "امسح الفلاتر",
+      "resetAll": "مسح الفلاتر",
       "closeA11y": "إغلاق الفلاتر",
       "reset": "مسح",
       "showResults": "اعرض النتايج",
@@ -3411,11 +3413,18 @@
       "anyInGroup": "كل {{group}}",
       "pay": "الأجر",
       "gender": "النوع",
-      "governorate": "المحافظة"
+      "governorate": "المحافظة",
+      "sheetTitle": "تصفية الأدوار",
+      "apply": "تطبيق الفلاتر"
     },
     "emptyQuery": "مفيش نتايج لـ«{{query}}»",
     "emptyQueryHint": "جرّب كلمة أقصر أو كلمة تانية.",
-    "clearSearch": "امسح البحث"
+    "clearSearch": "امسح البحث",
+    "savedRoles": "الأدوار المحفوظة",
+    "segment": {
+      "invited": "مدعو",
+      "applied": "تم التقديم"
+    }
   },
   "home": {
     "prompts": {

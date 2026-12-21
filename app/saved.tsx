@@ -5,20 +5,29 @@ import {
   ActivityIndicator,
   FlatList,
   type ListRenderItemInfo,
-  Pressable,
   RefreshControl,
   StyleSheet,
   View,
 } from 'react-native';
 
-import { Button, NativeHeader, Segment, Stack, Text, useToast } from '@/src/design/components';
+import {
+  Button,
+  ScreenHeader,
+  ScreenShell,
+  Segment,
+  Stack,
+  Text,
+  useToast,
+} from '@/src/design/components';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import { listSavedRoles, unsaveRole } from '@/src/lib/discovery-client';
+import { gridRows, type GridRow } from '@/src/lib/role-tile';
 import { withTalentRoute } from '@/src/lib/route-guard';
+import { safeBack } from '@/src/lib/safe-back';
 import { segmentFromParam, type SavedSegment } from '@/src/lib/saved-search';
 import {
   SAVED_UNDO_WINDOW_MS,
@@ -31,24 +40,25 @@ import {
   type SavedEntry,
 } from '@/src/lib/saved-roles';
 import { SavedSearchesSegment } from '@/src/screens/saved/SavedSearchesSegment';
-import { RoleCard } from '@/src/screens/search/RoleCard';
+import { RoleTile, TileGridRow } from '@/src/screens/search/RoleCard';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 // =============================================================================
-// Saved (pilot T-04) — the roles a talent bookmarked, and their saved searches.
+// Saved roles — the roles a talent bookmarked, and their saved searches.
 // -----------------------------------------------------------------------------
-// A Roles / Searches segmented control on top; `?seg=searches` (the
-// SAVED_SEARCH_MATCH notification, the T-05 "Open" toast) lands on Searches,
-// which lives in src/screens/saved/SavedSearchesSegment.tsx.
+// Back and the title drawn in the page, then Roles / Searches; `?seg=searches`
+// (the SAVED_SEARCH_MATCH notification, the "Open" toast after saving a
+// search) lands on Searches (src/screens/saved/SavedSearchesSegment.tsx).
 //
-// Roles: pushed from the bookmark in the Roles tab's title row. Newest save first
-// (the server's order), the open roles, then a "Closed" group: closed roles
-// are labelled and grouped, never hidden, with one "Remove all" for them.
+// Roles: pushed from the bookmark button in the Roles tab's header. Newest
+// save first (the server's order), as tiles in two columns, then a "Closed"
+// group: closed roles are labelled and grouped, never hidden, with one
+// "Remove all" for them.
 //
-// Unsave is the card's own bookmark (the same control as the Roles feed). The
-// card turns into an Undo row; the DELETE is sent when the undo window runs
-// out or the screen loses focus (see src/lib/saved-roles.ts for why it is
-// held back rather than reverted).
+// Unsave is the tile's own bookmark (the same control as the Roles grid).
+// The tile turns into an Undo line; the DELETE is sent when the undo window
+// runs out or the screen loses focus (see src/lib/saved-roles.ts for why it
+// is held back rather than reverted).
 // =============================================================================
 
 const PAGE_SIZE = 20;
@@ -210,50 +220,68 @@ function SavedScreen() {
     [router],
   );
 
-  const renderEntry = useCallback(
-    ({ item }: ListRenderItemInfo<SavedEntry>) => {
-      if (item.kind === 'role') {
+  const rows = useMemo(() => gridRows(entries, (entry) => entry.kind === 'role'), [entries]);
+
+  const renderRow = useCallback(
+    ({ item }: ListRenderItemInfo<GridRow<SavedEntry>>) => {
+      if (item.kind === 'pair') {
         return (
-          <RoleCard
-            role={item.role}
-            lang={lang}
-            onPress={() => openRole(item.role)}
-            onToggleSave={(role) => remove([role.id])}
-          />
+          <TileGridRow>
+            {item.items.map((entry) =>
+              entry.kind === 'role' ? (
+                <RoleTile
+                  key={entry.role.id}
+                  role={entry.role}
+                  lang={lang}
+                  onPress={() => openRole(entry.role)}
+                  onToggleSave={(role) => remove([role.id])}
+                />
+              ) : null,
+            )}
+          </TileGridRow>
         );
       }
-      if (item.kind === 'closedHeader') {
+      const entry = item.item;
+      if (entry.kind === 'closedHeader') {
         return (
           <View style={styles.closedHeader}>
-            <Text variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
+            <Text variant="title3" accessibilityRole="header" style={{ flex: 1 }}>
               {t('savedRoles.closedHeader')}
             </Text>
-            {item.removableIds.length > 0 ? (
-              <TextAction label={t('savedRoles.removeClosed')} onPress={() => remove(item.removableIds)} />
+            {entry.removableIds.length > 0 ? (
+              <Button
+                label={t('savedRoles.removeClosed')}
+                variant="ghost"
+                size="sm"
+                onPress={() => remove(entry.removableIds)}
+              />
             ) : null}
           </View>
         );
       }
+      if (entry.kind !== 'undo') return null;
       return (
         <View style={styles.undoRow}>
           <Text variant="callout" tone="secondary" style={{ flex: 1 }} accessibilityLiveRegion="polite">
-            {item.title
-              ? t('savedRoles.removedOne', { title: isolate(item.title) })
-              : t('savedRoles.removedMany', { count: item.removal.ids.length })}
+            {entry.title
+              ? t('savedRoles.removedOne', { title: isolate(entry.title) })
+              : t('savedRoles.removedMany', { count: entry.removal.ids.length })}
           </Text>
-          <TextAction label={t('savedRoles.undo')} onPress={() => undo(item.removal)} />
+          <Button label={t('savedRoles.undo')} variant="ghost" size="sm" onPress={() => undo(entry.removal)} />
         </View>
       );
     },
     [lang, openRole, remove, t, undo],
   );
 
-  const header = <NativeHeader title={t('savedRoles.title')} />;
+  const goBack = () => safeBack(router, '/(tabs)/explore');
+  const header = <ScreenHeader title={t('savedRoles.title')} onBack={goBack} />;
 
   const segmentControl = (
     <Segment<SavedSegment>
       value={segment}
       onChange={setSegment}
+      fullWidth
       options={[
         { value: 'roles', label: t('savedSearches.segRoles') },
         { value: 'searches', label: t('savedSearches.segSearches') },
@@ -263,21 +291,23 @@ function SavedScreen() {
 
   if (segment === 'searches') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        {header}
+      <ScreenShell>
+        <View style={styles.headerOnly}>{header}</View>
         <SavedSearchesSegment segmentControl={segmentControl} />
-      </View>
+      </ScreenShell>
     );
   }
 
   if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        {header}
-        <View style={styles.segmentTop}>{segmentControl}</View>
-        <View style={styles.center}>
+      <ScreenShell>
+        <View style={styles.headerOnly}>
+          {header}
+          {segmentControl}
+        </View>
+        <View style={styles.center} accessibilityLiveRegion="polite">
           {load.status === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} />
+            <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
           ) : (
             <Stack gap={4} style={{ alignItems: 'center' }}>
               <Text variant="callout" tone="secondary" align="center">
@@ -295,21 +325,24 @@ function SavedScreen() {
             </Stack>
           )}
         </View>
-      </View>
+      </ScreenShell>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {header}
+    <ScreenShell>
       <FlatList
-        data={entries}
-        keyExtractor={entryKey}
-        renderItem={renderEntry}
-        contentInsetAdjustmentBehavior="automatic"
+        data={rows}
+        keyExtractor={rowKey}
+        renderItem={renderRow}
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={RowGap}
-        ListHeaderComponent={<View style={styles.segmentInList}>{segmentControl}</View>}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            {header}
+            {segmentControl}
+          </View>
+        }
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
@@ -343,7 +376,7 @@ function SavedScreen() {
           ) : undefined
         }
       />
-    </View>
+    </ScreenShell>
   );
 }
 
@@ -353,14 +386,8 @@ function entryKey(entry: SavedEntry): string {
   return 'closed-header';
 }
 
-function TextAction({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.textAction}>
-      <Text variant="label" tone="accent">
-        {label}
-      </Text>
-    </Pressable>
-  );
+function rowKey(row: GridRow<SavedEntry>): string {
+  return row.kind === 'pair' ? entryKey(row.items[0]) : entryKey(row.item);
 }
 
 function RowGap() {
@@ -369,9 +396,9 @@ function RowGap() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6] },
-  segmentTop: { paddingHorizontal: space[4], paddingTop: space[4] },
-  segmentInList: { marginBottom: space[2] },
-  content: { paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[16] },
+  headerOnly: { paddingHorizontal: space[4], paddingTop: space[2], gap: space[4] },
+  listHeader: { gap: space[4], marginBottom: space[2] },
+  content: { paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[16] },
   empty: { paddingVertical: space[8], paddingHorizontal: space[4] },
   closedHeader: {
     flexDirection: 'row',
@@ -386,7 +413,6 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH_TARGET,
     paddingStart: space[4],
   },
-  textAction: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space[2] },
 });
 
 export default withTalentRoute(SavedScreen);

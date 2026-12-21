@@ -2141,6 +2141,9 @@
         "hits": "{{hits}} of {{total}}",
         "openA11y": "Open {{name}}"
       }
+    },
+    "segment": {
+      "all": "All"
     }
   },
   "applicantNotes": {
@@ -2683,7 +2686,8 @@
       "alreadyApplied": "{{name}} already applied to this role.",
       "roleNotOpen": "This role isn't open for invites anymore.",
       "notAllowed": "You can't invite {{name}} to this role."
-    }
+    },
+    "title": "Invitations"
   },
   "reel": {
     "closeA11y": "Close video",
@@ -3093,7 +3097,7 @@
     }
   },
   "savedRoles": {
-    "title": "Saved",
+    "title": "Saved roles",
     "closedHeader": "Closed",
     "removeClosed": "Remove all",
     "removedOne": "Removed {{title}}",
@@ -3160,8 +3164,7 @@
     "subtitle": "Casting calls ranked by how well they fit your profile.",
     "placeholder": "Search roles, projects…",
     "tabs": {
-      "open": "Open calls",
-      "drafts": "Saved"
+      "open": "Open calls"
     },
     "sort": {
       "match": "Best match",
@@ -3199,8 +3202,7 @@
     "filters": {
       "title": "Filters",
       "titleCount": "Filters · {{count}}",
-      "show": "Show",
-      "resetAll": "Reset filters",
+      "resetAll": "Clear filters",
       "closeA11y": "Close filters",
       "reset": "Reset",
       "showResults": "Show results",
@@ -3211,11 +3213,18 @@
       "anyInGroup": "All {{group}}",
       "pay": "Compensation",
       "gender": "Gender",
-      "governorate": "Governorate"
+      "governorate": "Governorate",
+      "sheetTitle": "Filter roles",
+      "apply": "Apply filters"
     },
     "emptyQuery": "Nothing matches “{{query}}”",
     "emptyQueryHint": "Try a shorter or different word.",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "savedRoles": "Saved roles",
+    "segment": {
+      "invited": "Invited",
+      "applied": "Applied"
+    }
   },
   "home": {
     "prompts": {

@@ -1,6 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -14,16 +13,24 @@ import {
   type ListRenderItemInfo,
   RefreshControl,
   ScrollView,
-  TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Button, Chip, Stack, Text, useToast } from '@/src/design/components';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
+import {
+  Button,
+  Chip,
+  RoundButton,
+  ScreenHeader,
+  ScreenShell,
+  SearchField,
+  Segment,
+  Stack,
+  Text,
+  useToast,
+} from '@/src/design/components';
+import { BookmarkGlyph, FilterGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '@/src/design/tokens';
+import { size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -31,6 +38,7 @@ import {
   projectTypeFilterForServer,
   projectTypeFilterSignature,
 } from '@/src/lib/project-types';
+import { inPairs } from '@/src/lib/role-tile';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import {
   decodeFiltersParam,
@@ -44,18 +52,25 @@ import {
   saveRole,
   unsaveRole,
 } from '@/src/lib/discovery-client';
-import { BookmarkButton, RoleCard } from '@/src/screens/search/RoleCard';
+import { EmptyMessage } from '@/src/screens/my-application/rows';
+import { RoleTile, TileGridRow } from '@/src/screens/search/RoleCard';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
+import { RolesSegmentList, type RolesSegmentKind } from '@/src/screens/search/RolesSegmentList';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import type { DiscoverSort } from '@/src/shared/enums';
 import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-types';
 
 // =============================================================================
-// Talent Roles tab (ON-SET Phase 7, restyled for ON-SET 2 / T-02).
+// Talent Roles tab.
 // -----------------------------------------------------------------------------
-// Role-fit ranking with a Best match / Newest order, free-text search, a
-// filter sheet and bookmark toggles. The bookmark in the title row opens
-// Saved (app/saved.tsx, T-04). No bell here: it lives on Today only.
+// The tab root's header (large title; Saved roles and Filters as round
+// glass buttons), the search field, then All / Invited / Applied:
+//   All      the open roles as tiles in two columns, ranked Best match or
+//            Newest, narrowed by the search text and the filter sheet;
+//            bookmark toggles on each tile.
+//   Invited  the producers' invitations to apply (RolesSegmentList).
+//   Applied  the roles applied to (RolesSegmentList).
+// My applications and Invitations, the whole lists, sit one step in.
 //
 // The route file is still `explore.tsx` on purpose. Persisted
 // `Notification.actionRoute` values point at /(tabs)/explore, and renaming
@@ -68,6 +83,8 @@ import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-ty
 // filters carried as one encoded param), and opening a saved search lands
 // here with `?savedFilters=…&savedName=…`, applied exactly, then cleared.
 // =============================================================================
+
+type RolesSegment = 'all' | RolesSegmentKind;
 
 const PAGE_SIZE = 20;
 const END_REACHED_THRESHOLD = 0.4;
@@ -112,6 +129,7 @@ function SearchScreen() {
   const [appliedQuery, setAppliedQuery] = useState('');
   const [filters, setFilters] = useState<RoleFilters>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [segment, setSegment] = useState<RolesSegment>('all');
 
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   /**
@@ -400,21 +418,30 @@ function SearchScreen() {
     [toast, t],
   );
 
+  const openRole = useCallback(
+    (role: DiscoverRoleView) =>
+      router.push({
+        pathname: '/roles/[id]',
+        params: { id: role.id, projectId: role.project.id },
+      } as never),
+    [router],
+  );
+
   const renderRow = useCallback(
-    ({ item }: ListRenderItemInfo<DiscoverRoleView>) => (
-      <RoleCard
-        role={item}
-        lang={lang}
-        onToggleSave={onToggleSave}
-        onPress={() =>
-          router.push({
-            pathname: '/roles/[id]',
-            params: { id: item.id, projectId: item.project.id },
-          } as never)
-        }
-      />
+    ({ item }: ListRenderItemInfo<readonly [DiscoverRoleView] | readonly [DiscoverRoleView, DiscoverRoleView]>) => (
+      <TileGridRow>
+        {item.map((role) => (
+          <RoleTile
+            key={role.id}
+            role={role}
+            lang={lang}
+            onToggleSave={onToggleSave}
+            onPress={() => openRole(role)}
+          />
+        ))}
+      </TileGridRow>
     ),
-    [lang, router, onToggleSave],
+    [lang, openRole, onToggleSave],
   );
 
   const sortChip = (value: DiscoverSort, label: string) => (
@@ -430,87 +457,77 @@ function SearchScreen() {
     />
   );
 
-  const header = useMemo(
-    () => (
-      <Stack gap={3} style={{ marginBottom: space[4] }}>
-        {/* Tab root: large title, bar item trailing on the same row. The
-            bookmark opens the roles you saved (T-04). */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
-            {t('search.title')}
-          </Text>
-          <BookmarkButton
-            saved={false}
-            label={
-              savedCount !== null && savedCount > 0
-                ? `${t('search.tabs.drafts')}, ${savedCount}`
-                : t('search.tabs.drafts')
-            }
-            onPress={() => router.push('/saved' as never)}
-          />
-        </View>
+  const savedLabel =
+    savedCount !== null && savedCount > 0
+      ? `${t('search.savedRoles')}, ${savedCount}`
+      : t('search.savedRoles');
+  const filtersLabel =
+    filterCount > 0 ? t('search.filters.titleCount', { count: filterCount }) : t('search.filters.title');
 
-        {/* The talent's applications and invitations live one step in
-            (My applications), now that the bar has four tabs. */}
-        <View style={{ flexDirection: 'row' }}>
-          <Button
-            label={t('applications.myTitle')}
-            variant="ghost"
-            size="sm"
-            onPress={() => router.push('/my-applications' as never)}
-          />
-        </View>
+  const header = (
+    <Stack gap={3} style={{ marginBottom: space[4] }}>
+      {/* Tab root: the large title, then Saved roles and Filters as round
+          glass buttons. The bell lives on Today only. */}
+      <ScreenHeader
+        title={t('search.title')}
+        actions={
+          <>
+            <RoundButton accessibilityLabel={savedLabel} onPress={() => router.push('/saved' as never)}>
+              {({ color }) => <BookmarkGlyph size={size.icon} color={color} />}
+            </RoundButton>
+            <RoundButton
+              accessibilityLabel={filtersLabel}
+              accessibilityState={{ selected: filterCount > 0 }}
+              onPress={() => setFiltersOpen(true)}
+            >
+              {({ color }) => <FilterGlyph size={size.icon} color={filterCount > 0 ? theme.accentText : color} />}
+            </RoundButton>
+          </>
+        }
+      />
 
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: space[2],
-            backgroundColor: theme.chip,
-            borderRadius: radius.md,
-            paddingHorizontal: space[3],
-            minHeight: MIN_TOUCH_TARGET,
-          }}
-        >
-          <IconSymbol name="magnifyingglass" size={17} color={theme.text.tertiary} />
-          <TextInput
-            value={queryText}
-            onChangeText={onChangeQuery}
-            placeholder={t('search.placeholder')}
-            placeholderTextColor={theme.text.tertiary}
-            returnKeyType="search"
-            autoCorrect={false}
-            style={{
-              flex: 1,
-              minHeight: MIN_TOUCH_TARGET,
-              color: theme.text.primary,
-              fontFamily: fontFamilyFor(lang),
-              fontSize: typography.scale.callout.size,
-              textAlign: lang === 'ar' ? 'right' : 'left',
-              paddingVertical: 0,
-            }}
-            accessibilityLabel={t('search.placeholder')}
-          />
-        </View>
+      <SearchField
+        value={queryText}
+        onChangeText={onChangeQuery}
+        placeholder={t('search.placeholder')}
+        clearLabel={t('search.clearSearch')}
+      />
 
-        {/* One control row: the filter sheet, then the two orders. */}
+      <Segment<RolesSegment>
+        value={segment}
+        onChange={setSegment}
+        fullWidth
+        options={[
+          { value: 'all', label: t('applications.segment.all') },
+          { value: 'invited', label: t('search.segment.invited') },
+          { value: 'applied', label: t('search.segment.applied') },
+        ]}
+      />
+
+      {/* The talent's applications and invitations, whole, one step in. */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Button
+          label={t('applications.myTitle')}
+          variant="ghost"
+          size="sm"
+          onPress={() => router.push('/my-applications' as never)}
+        />
+        <Button
+          label={t('invitations.title')}
+          variant="ghost"
+          size="sm"
+          onPress={() => router.push('/invitations' as never)}
+        />
+      </View>
+
+      {/* The order of the grid, and saving what it shows. */}
+      {segment === 'all' ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ marginHorizontal: -space[4] }}
           contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
         >
-          <Chip
-            label={
-              filterCount > 0
-                ? t('search.filters.titleCount', { count: filterCount })
-                : t('search.filters.title')
-            }
-            selected={filterCount > 0}
-            size="sm"
-            onPress={() => setFiltersOpen(true)}
-            accessibilityLabel={t('search.filters.title')}
-          />
           {sortChip('MATCH', t('search.sort.match'))}
           {sortChip('NEWEST', t('search.sort.newest'))}
           {filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH ? (
@@ -522,78 +539,59 @@ function SearchScreen() {
             />
           ) : null}
         </ScrollView>
-      </Stack>
-    ),
-    // sortChip closes over sort/restart, both listed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, sort, queryText, filterCount, theme, restart, router, savedCount, onChangeQuery, lang, appliedQuery, openSaveSearch],
+      ) : null}
+    </Stack>
   );
 
-  if (load.status === 'loading' || load.status === 'idle') {
-    return (
-      <ScreenShell>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </ScreenShell>
-    );
-  }
+  const filterSheet = (
+    <RoleFilterSheet
+      visible={filtersOpen}
+      initial={filters}
+      onCancel={() => setFiltersOpen(false)}
+      onApply={(next) => {
+        setFiltersOpen(false);
+        setFilters(next);
+        restart();
+      }}
+    />
+  );
 
-  if (load.status === 'error') {
+  const contentStyle = {
+    paddingHorizontal: space[4],
+    paddingTop: space[2],
+    paddingBottom: space[16] + tabBar.overlap,
+  };
+
+  // Invited / Applied: the talent's own lists, narrowed by the search text.
+  if (segment !== 'all') {
     return (
-      <ScreenShell>
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-          }}
+      <ScreenShell underTabBar>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
+          contentContainerStyle={contentStyle}
         >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="title3" tone="primary" align="center">
-              {t('explore.errorLoad')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('explore.retry')}
-              variant="secondary"
-              size="md"
-              onPress={() => {
-                setLoad({ status: 'loading' });
-                void refresh();
-              }}
-            />
-          </Stack>
-        </View>
+          {header}
+          <RolesSegmentList kind={segment} query={queryText} lang={lang} />
+        </ScrollView>
+        {filterSheet}
       </ScreenShell>
     );
   }
 
-  const isFiltered =
-    filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH;
+  const isFiltered = filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH;
 
   return (
     <ScreenShell underTabBar>
       <FlatList
-        data={load.items}
-        keyExtractor={(item) => item.id}
+        data={load.status === 'ready' ? inPairs(load.items) : []}
+        keyExtractor={(pair) => pair[0].id}
         renderItem={renderRow}
         keyboardShouldPersistTaps="handled"
         scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
-        contentContainerStyle={{
-          paddingHorizontal: space[4],
-          paddingTop: space[2],
-          paddingBottom: space[16] + tabBar.overlap,
-        }}
+        contentContainerStyle={contentStyle}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.text.secondary}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
@@ -602,24 +600,40 @@ function SearchScreen() {
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          // No box: nothing here to act on except the one button.
-          <View style={{ paddingVertical: space[8], paddingHorizontal: space[4] }}>
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <StateIllustration kind="next-scene" />
-              <Text variant="title3" tone="primary" align="center">
-                {isFiltered && filterCount === 0
+          load.status === 'loading' || load.status === 'idle' ? (
+            <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
+              <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
+            </View>
+          ) : load.status === 'error' ? (
+            <EmptyMessage title={t('explore.errorLoad')} body={load.message}>
+              <Button
+                label={t('explore.retry')}
+                variant="secondary"
+                size="md"
+                onPress={() => {
+                  setLoad({ status: 'loading' });
+                  void refresh();
+                }}
+              />
+            </EmptyMessage>
+          ) : (
+            <EmptyMessage
+              illustrated
+              title={
+                isFiltered && filterCount === 0
                   ? t('search.emptyQuery', { query: isolate(appliedQuery) })
                   : isFiltered
                     ? t('search.emptyFiltered')
-                    : t('explore.empty')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {isFiltered && filterCount === 0
+                    : t('explore.empty')
+              }
+              body={
+                isFiltered && filterCount === 0
                   ? t('search.emptyQueryHint')
                   : isFiltered
                     ? t('search.emptyFilteredHint')
-                    : t('explore.emptyHint')}
-              </Text>
+                    : t('explore.emptyHint')
+              }
+            >
               {isFiltered ? (
                 <Button
                   label={filterCount === 0 ? t('search.clearSearch') : t('search.clearFilters')}
@@ -633,8 +647,8 @@ function SearchScreen() {
                   }}
                 />
               ) : null}
-              {/* Pilot T-03: zero results offer to save the search, so the
-                  talent hears when a matching role is posted. */}
+              {/* Zero results offer to save the search, so the talent hears
+                  when a matching role is posted. */}
               {isFiltered ? (
                 <Button
                   label={t('savedSearches.saveSearch')}
@@ -644,64 +658,33 @@ function SearchScreen() {
                   accessibilityLabel={t('savedSearches.saveSearchA11y')}
                 />
               ) : null}
-            </Stack>
-          </View>
+            </EmptyMessage>
+          )
         }
         ListFooterComponent={
-          <>
-            {loadingMore ? (
-              <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
-                <ActivityIndicator color={theme.text.secondary} />
-              </View>
-            ) : null}
-            {/* Best match ranks within a bounded window. Saying so beats
-                letting the end of the window read as the end of the feed —
-                there ARE older open roles, they just weren't scored. */}
-            {!loadingMore && load.truncated && !load.nextCursor ? (
-              <View style={{ paddingVertical: space[5], paddingHorizontal: space[2] }}>
-                <Text variant="footnote" tone="secondary" align="center">
-                  {t('search.truncated')}
-                </Text>
-              </View>
-            ) : null}
-          </>
+          load.status === 'ready' ? (
+            <>
+              {loadingMore ? (
+                <View style={{ paddingVertical: space[4], marginTop: space[3] }}>
+                  <ActivityIndicator color={theme.text.secondary} />
+                </View>
+              ) : null}
+              {/* Best match ranks within a bounded window. Saying so beats
+                  letting the end of the window read as the end of the feed:
+                  there ARE older open roles, they just weren't scored. */}
+              {!loadingMore && load.truncated && !load.nextCursor ? (
+                <View style={{ paddingVertical: space[5], paddingHorizontal: space[2] }}>
+                  <Text variant="footnote" tone="secondary" align="center">
+                    {t('search.truncated')}
+                  </Text>
+                </View>
+              ) : null}
+            </>
+          ) : undefined
         }
       />
-
-      <RoleFilterSheet
-        visible={filtersOpen}
-        initial={filters}
-        onCancel={() => setFiltersOpen(false)}
-        onApply={(next) => {
-          setFiltersOpen(false);
-          setFilters(next);
-          restart();
-        }}
-      />
+      {filterSheet}
     </ScreenShell>
-  );
-}
-
-// ON-SET flat tab-screen chrome — plain theme.bg canvas + safe area. Stays
-// above a floating tab bar (iOS, Android) unless `underTabBar`: the results list runs
-// beneath the bar and insets its own content.
-function ScreenShell({
-  children,
-  underTabBar = false,
-}: {
-  children?: ReactNode;
-  underTabBar?: boolean;
-}) {
-  const theme = useTheme();
-  const { overlap } = useTabBarInset();
-  return (
-    <View
-      style={{ flex: 1, backgroundColor: theme.bg, paddingBottom: underTabBar ? 0 : overlap }}
-    >
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        {children}
-      </SafeAreaView>
-    </View>
   );
 }
 
