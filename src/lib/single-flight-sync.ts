@@ -24,7 +24,10 @@ export interface SingleFlightSyncOptions<V, R> {
   readonly onShow: (value: V) => void;
   /** A request succeeded, with its reply (e.g. the saved profile). */
   readonly onReply?: (reply: R) => void;
-  /** A request failed; the shown value is back at `confirmed`. */
+  /**
+   * A request failed; the shown value is back at `confirmed`. Not called
+   * when the user had already gone back to `confirmed` (nothing to undo).
+   */
   readonly onFailure: (error: unknown, confirmed: V, attempted: V) => void;
 }
 
@@ -32,16 +35,19 @@ export interface SingleFlightSync<V> {
   /** The user chose `value`: show it, and write it when nothing is in flight. */
   set(value: V): void;
   /**
-   * A fresh server read landed. While idle it becomes the confirmed and shown
-   * value; while a write is in flight it is ignored (the reply is newer).
-   * Returns the value to show.
+   * A fresh server read landed. Pass the `generation` read when the request
+   * started: the read is taken (confirmed and shown) only while idle and if
+   * no write started since, else ignored (a write's reply is newer than a
+   * read sent before it). Returns the value to show.
    */
-  observe(server: V): V;
+  observe(server: V, startedAt?: number): V;
   /** Stop calling back (the screen went away); in-flight replies are dropped. */
   dispose(): void;
   readonly wanted: V;
   readonly confirmed: V;
   readonly inFlight: boolean;
+  /** Counts the writes started; capture it before a read (see observe). */
+  readonly generation: number;
 }
 
 export function createSingleFlightSync<V, R>(options: SingleFlightSyncOptions<V, R>): SingleFlightSync<V> {
@@ -51,11 +57,13 @@ export function createSingleFlightSync<V, R>(options: SingleFlightSyncOptions<V,
   let confirmed = options.initial;
   let inFlight = false;
   let disposed = false;
+  let generation = 0;
 
   const pump = (): void => {
     if (disposed || inFlight || equal(wanted, confirmed)) return;
     const sent = wanted;
     inFlight = true;
+    generation += 1;
     let request: Promise<R>;
     try {
       request = options.send(sent);
@@ -85,9 +93,10 @@ export function createSingleFlightSync<V, R>(options: SingleFlightSyncOptions<V,
       (error: unknown) => {
         inFlight = false;
         if (disposed) return;
+        const undone = !equal(wanted, confirmed);
         wanted = confirmed;
         options.onShow(confirmed);
-        options.onFailure(error, confirmed, sent);
+        if (undone) options.onFailure(error, confirmed, sent);
       },
     );
   };
@@ -99,8 +108,9 @@ export function createSingleFlightSync<V, R>(options: SingleFlightSyncOptions<V,
       options.onShow(value);
       pump();
     },
-    observe(server) {
+    observe(server, startedAt) {
       if (disposed || inFlight) return wanted;
+      if (startedAt !== undefined && startedAt !== generation) return wanted;
       confirmed = server;
       wanted = server;
       return server;
@@ -116,6 +126,9 @@ export function createSingleFlightSync<V, R>(options: SingleFlightSyncOptions<V,
     },
     get inFlight() {
       return inFlight;
+    },
+    get generation() {
+      return generation;
     },
   };
 }

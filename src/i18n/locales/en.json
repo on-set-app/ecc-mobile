@@ -3434,7 +3434,6 @@
       "save": "Couldn't save this talent. Try again.",
       "unsave": "Couldn't remove this talent from your saved list. Try again."
     },
-    "saveA11y": "Save {{name}}",
-    "unsaveA11y": "Remove {{name}} from saved"
+    "saveA11y": "Save {{name}}"
   }
 }

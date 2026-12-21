@@ -188,11 +188,15 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
 
   const load_ = useCallback(async () => {
     try {
+      // A status write started after this read was sent (or still in
+      // flight) wins over it; otherwise the read is the truth. A sync made
+      // since the read was sent counts from generation 0.
+      const startedAt = availabilitySyncRef.current?.generation;
       const fresh = await getOwnTalentProfile();
-      // A status write in flight wins over this read; otherwise the read is
-      // the truth (and the sync starts from it).
       const sync = availabilitySyncRef.current;
-      const profile = sync ? withAvailability(fresh, sync.observe(availabilityFieldsOf(fresh))) : fresh;
+      const profile = sync
+        ? withAvailability(fresh, sync.observe(availabilityFieldsOf(fresh), startedAt ?? 0))
+        : fresh;
       setLoad({ status: 'ready', profile });
       hasLoadedRef.current = true;
       // The ON-SET credits come with the public read of the same profile.
