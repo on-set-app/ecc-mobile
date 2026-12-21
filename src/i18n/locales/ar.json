@@ -2684,7 +2684,20 @@
     "today": "النهارده",
     "yesterday": "امبارح",
     "openApplicantA11y": "افتح تقديم {{name}}",
-    "openRoleA11y": "افتح دور {{role}}"
+    "openProducerA11y": "افتح بروفايل {{name}}",
+    "openRoleA11y": "افتح دور {{role}}",
+    "openProjectA11y": "افتح مشروع {{project}}",
+    "reply": {
+      "action": "رد",
+      "toThem": "بترد على {{name}}",
+      "toYou": "بترد على رسالتك",
+      "cancel": "إلغاء الرد",
+      "quoteA11y": "ردًا على: {{excerpt}}",
+      "errors": {
+        "notInThread": "مينفعش ترد على الرسالة دي دلوقتي، فشيلنا الاقتباس. كلامك لسه موجود.",
+        "systemMessage": "مينفعش ترد على تحديثات ON-SET، فشيلنا الاقتباس. كلامك لسه موجود."
+      }
+    }
   },
   "discover": {
     "title": "المواهب",

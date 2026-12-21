@@ -2535,7 +2535,20 @@
     "today": "Today",
     "yesterday": "Yesterday",
     "openApplicantA11y": "Open {{name}}'s application",
-    "openRoleA11y": "Open the role {{role}}"
+    "openProducerA11y": "Open {{name}}'s profile",
+    "openRoleA11y": "Open the role {{role}}",
+    "openProjectA11y": "Open the project {{project}}",
+    "reply": {
+      "action": "Reply",
+      "toThem": "Replying to {{name}}",
+      "toYou": "Replying to yourself",
+      "cancel": "Cancel reply",
+      "quoteA11y": "In reply to: {{excerpt}}",
+      "errors": {
+        "notInThread": "That message can't be replied to any more, so the quote was removed. Your text is still here.",
+        "systemMessage": "Updates from ON-SET can't be replied to, so the quote was removed. Your text is still here."
+      }
+    }
   },
   "discover": {
     "title": "Talent",

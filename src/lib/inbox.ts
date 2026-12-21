@@ -96,7 +96,7 @@ export function upsertThread(items: readonly ThreadView[], next: ThreadView, tab
 }
 
 /** The thread as it looks the moment the person pins or unpins it. */
-export function withPin(thread: ThreadView, pinned: boolean, nowIso: string): ThreadView {
+export function withPin<T extends ThreadView>(thread: T, pinned: boolean, nowIso: string): T {
   return { ...thread, pinned, pinnedAt: pinned ? (thread.pinned ? thread.pinnedAt ?? nowIso : nowIso) : null };
 }
 
