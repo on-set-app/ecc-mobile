@@ -1,0 +1,35 @@
+# Profile field editors
+
+**Who sees them:** Signed-in TALENT users. **Shell:** `src/screens/profile-edit/ProfileFieldEditor.tsx` (`useProfileFieldEditor` + `ProfileFieldEditorFrame`). **Form logic:** `src/lib/profile-field-forms.ts` and `src/lib/intro-video-pick.ts` (pure, tested).
+
+Six small modal sheets (slide-from-bottom, registered in `app/_layout.tsx`, each wrapped in `withTalentRoute(withScreenConfirmSheet(...))`), opened from the profile's "Edit" / "Add" buttons, empty states and readiness hints through `PROFILE_EDIT_TARGET_ROUTES` (`src/lib/profile-edit-routes.ts`).
+
+## Shared behaviour
+- `SheetHeader`: Cancel at the start, the section title, Save at the end (the screen's one amber fill). An intro line under the header.
+- Mount → `GET /talents/me`; spinner while loading; load error with Back; 401 → sign out.
+- Save is never disabled for an untouched form: the server stamps the section as answered even when nothing changed (`sectionsSavedAt`).
+- Save → the shared update schema → `PATCH /talents/me` with that section only → "Profile saved." (or the redaction notice) → back. Errors show under their field and the first one is announced.
+- Lists are always sent as arrays; `[]` means "none" and clears the list (never `null`).
+- Cancel → discard confirm when edited.
+
+## Playing age — `/profile-playing-age` (`PlayingAgeEditor.tsx`)
+- Two number fields, "Youngest age you can play" and "Oldest age you can play", from the schema's bounds, and "Clear both ages" when there is a value.
+- Both empty → `{ playingAgeMin: null, playingAgeMax: null }`. Errors: one filled only, out of range, youngest above oldest.
+
+## Training — `/profile-training` (`TrainingEditor.tsx`)
+- The entries as rows (tap to edit, Remove at the end), an inline form ("What you studied", "Where" optional, "Year" optional) with Cancel and "Add to list" / "Update", and "Add training" while under the cap.
+- An entry left open in the form is applied on Save. Empty list → `training: []` ("No training added. Save like this to say you have none.").
+
+## Recent brands — `/profile-brands` (`RecentBrandsEditor.tsx`)
+- Rows "category · month" with the brand and whether it is shown. The form: category chips, a month menu (the last 12 months and the current one, Cairo time, newest first), "Brand name" (optional) and, with a name, "Show the brand name" (off by default: producers see only the category and month).
+- Only entries inside the 12-month window are shown and sent; older ones are dropped (the server drops them too). Sent newest first, at most 10. Empty list → `recentBrands: []`.
+
+## Not open to — `/profile-not-open-to` (`NotOpenToEditor.tsx`)
+- Chips for each `notOpenTo` value and a live count line ("You're open to everything on the list." when none). Nothing picked → `notOpenTo: []`.
+
+## Measurements — `/profile-measurements` (`MeasurementsEditor.tsx`)
+- Chest, waist and hips in cm, each optional; an empty field sends `null`. Out-of-range values are flagged under the field.
+
+## Intro video — `/profile-intro-video` (`IntroVideoEditor.tsx`)
+- The talent's own library videos (`listMedia`) as rows with a poster, duration, the month added and, for the showreel, "Your showreel now. Picking it makes it your intro instead." (the server stops using an intro video as the showreel); "No introduction video" first. The chosen one is ticked.
+- Save sets (`POST /media/:id/intro`) or clears (`DELETE /media/:id/intro`) the intro, or just goes back when nothing changed. No videos → "Open gallery" replaces the sheet with the gallery editor.
