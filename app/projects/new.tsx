@@ -9,10 +9,12 @@ import {
   FormMessage,
   Input,
   KeyboardAvoider,
+  Stack,
   Text,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
@@ -372,13 +374,23 @@ function NewProjectScreen() {
           >
             {/* Editing a saved project's identity is not "step 1 of 4" —
                 the producer came sideways, not forward through the
-                composer — so it gets a line of context and no step bar. */}
+                composer — so it gets a line of context and no step bar.
+                The page art (decision 11) leads either way. */}
             {editingId ? (
-              <Text variant="subhead" tone="secondary">
-                {t('projects.new.editSubtitle')}
-              </Text>
+              <WithPageIllustration kind="script">
+                <Text variant="subhead" tone="secondary">
+                  {t('projects.new.editSubtitle')}
+                </Text>
+              </WithPageIllustration>
             ) : (
-              <WizardSteps current={PROJECT_WIZARD_STEPS.IDENTITY} />
+              <Stack gap={5}>
+                <WizardSteps current={PROJECT_WIZARD_STEPS.IDENTITY} />
+                <WithPageIllustration kind="script">
+                  <Text variant="title2" accessibilityRole="header">
+                    {t('projects.new.title')}
+                  </Text>
+                </WithPageIllustration>
+              </Stack>
             )}
 
             <Input

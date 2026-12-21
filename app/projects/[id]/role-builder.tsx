@@ -24,6 +24,7 @@ import {
   useToast,
   withScreenConfirmSheet,
 } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
@@ -63,6 +64,7 @@ import {
 import { FieldBlock, RangeField } from '@/src/screens/projects/RoleFormFields';
 import type { AddRoleInput, UpdateRoleInput } from '@/src/shared/dto/project';
 import {
+  ProjectStatuses,
   RoleGenderValues,
   RolePayStatusValues,
   type Dialect,
@@ -166,6 +168,9 @@ function RoleBuilderScreen() {
   // nine and rely on the backend deploying set 3 first.
   const [heldCategory, setHeldCategory] = useState<TalentCategory | null>(null);
   const isLive = projectStatus === 'PUBLISHED';
+  // The sheet is part of the composer (wizard step 3) only on a draft; the
+  // costume art marks the wizard, so a live call's role sheet goes without.
+  const inWizard = projectStatus === ProjectStatuses.DRAFT;
 
   // Load existing role on edit mode (find within the project's roles array).
   const seedFromServer = useCallback(async () => {
@@ -447,50 +452,52 @@ function RoleBuilderScreen() {
           />
 
           {/* Basics ---------------------------------------------------- */}
-          <Section title={t('projects.role.section.basics')}>
-            {isLive ? (
-              <Text variant="footnote" tone="secondary">
-                {t('projects.role.liveEdit.note')}
-              </Text>
-            ) : null}
-            <Input
-              label={t('projects.role.titleLabel')}
-              placeholder={t('projects.role.titlePlaceholder')}
-              value={form.title}
-              onChangeText={(v) => setField('title', v)}
-              ref={formErrors.inputRef('title')}
-              onBlur={() => formErrors.blur('title')}
-              maxLength={120}
-              error={formErrors.errorFor('title')}
-            />
-            <FieldBlock
-              label={t('projects.role.categoryLabel')}
-              error={formErrors.errorFor('category')}
-              fieldRef={formErrors.fieldRef('category')}
-              errorRef={formErrors.errorRef('category')}
-            >
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {offeredCategories('unknown', heldCategory ? [heldCategory] : []).map((c) => (
-                  <Chip
-                    key={c}
-                    label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
-                    selected={form.category === c}
-                    onPress={() => setField('category', c)}
-                  />
-                ))}
-              </View>
-            </FieldBlock>
-            <Input
-              label={t('projects.role.headcountLabel')}
-              value={form.headcount}
-              onChangeText={(v) => setField('headcount', numericInput(v, 2))}
-              keyboardType="numeric"
-              helper={t('projects.role.headcountHelper')}
-              ref={formErrors.inputRef('headcount')}
-              onBlur={() => formErrors.blur('headcount')}
-              error={formErrors.errorFor('headcount')}
-            />
-          </Section>
+          <WithPageIllustration kind="costume-tag" visible={inWizard}>
+            <Section title={t('projects.role.section.basics')}>
+              {isLive ? (
+                <Text variant="footnote" tone="secondary">
+                  {t('projects.role.liveEdit.note')}
+                </Text>
+              ) : null}
+              <Input
+                label={t('projects.role.titleLabel')}
+                placeholder={t('projects.role.titlePlaceholder')}
+                value={form.title}
+                onChangeText={(v) => setField('title', v)}
+                ref={formErrors.inputRef('title')}
+                onBlur={() => formErrors.blur('title')}
+                maxLength={120}
+                error={formErrors.errorFor('title')}
+              />
+              <FieldBlock
+                label={t('projects.role.categoryLabel')}
+                error={formErrors.errorFor('category')}
+                fieldRef={formErrors.fieldRef('category')}
+                errorRef={formErrors.errorRef('category')}
+              >
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                  {offeredCategories('unknown', heldCategory ? [heldCategory] : []).map((c) => (
+                    <Chip
+                      key={c}
+                      label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
+                      selected={form.category === c}
+                      onPress={() => setField('category', c)}
+                    />
+                  ))}
+                </View>
+              </FieldBlock>
+              <Input
+                label={t('projects.role.headcountLabel')}
+                value={form.headcount}
+                onChangeText={(v) => setField('headcount', numericInput(v, 2))}
+                keyboardType="numeric"
+                helper={t('projects.role.headcountHelper')}
+                ref={formErrors.inputRef('headcount')}
+                onBlur={() => formErrors.blur('headcount')}
+                error={formErrors.errorFor('headcount')}
+              />
+            </Section>
+          </WithPageIllustration>
 
           {/* Who ------------------------------------------------------- */}
           <Section title={t('projects.role.section.specs')}>

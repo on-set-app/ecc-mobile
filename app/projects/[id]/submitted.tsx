@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { BackHandler, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, EnterView, Stack, Text } from '@/src/design/components';
-import { CheckGlyph } from '@/src/design/icons/glyphs';
+import { Button, Stack, Text } from '@/src/design/components';
+import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
-import { radius, size, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { GoLiveNote, useProjectGoLiveNote } from '@/src/screens/projects/GoLiveNote';
@@ -23,17 +23,15 @@ import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOf
 // project" pops back first and then opens the project, so Back from there
 // lands on home rather than on a wizard step for a call that is now locked.
 //
-// UI/UX step 4a (prototype "projectPublished"): the confirmation layout — a
-// round mark, the title, what happens next, and "View project" as the one
-// primary. The mark is gold, not green: the project is sent for review, not
-// yet live (green is for verified, live and booked).
+// UI/UX step 4a (prototype "projectPublished"): the confirmation layout —
+// the art, the title, what happens next, and "View project" as the one
+// primary. The prototype's check disc is the film reel here (decision 11):
+// the project is sent for review, not yet live, and the check stays with a
+// confirmed booking.
 // =============================================================================
 
 const HOME_HREF = '/(tabs)/projects';
 const CONTENT_MAX_WIDTH = 360;
-/** The round mark: two icon boxes wide. */
-const MARK_SIZE = size.iconBox * 2;
-const MARK_GLYPH = 34;
 
 function SubmittedScreen() {
   const { t, i18n } = useTranslation();
@@ -71,7 +69,7 @@ function SubmittedScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView style={{ flex: 1 }}>
-        <EnterView
+        <View
           style={{
             flex: 1,
             alignItems: 'center',
@@ -79,29 +77,18 @@ function SubmittedScreen() {
             paddingHorizontal: space[6],
           }}
         >
-          <Stack gap={4} style={{ alignItems: 'center', maxWidth: CONTENT_MAX_WIDTH }}>
-            <View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={{
-                width: MARK_SIZE,
-                height: MARK_SIZE,
-                borderRadius: radius.pill,
-                backgroundColor: theme.iconBox,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <CheckGlyph size={MARK_GLYPH} color={theme.accentText} />
-            </View>
-            <Text variant="title1" align="center" accessibilityRole="header">
-              {t('projects.submitted.title')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {t('projects.submitted.body')}
-            </Text>
-          </Stack>
-        </EnterView>
+          {/* The art settles in once: this screen is the success moment. */}
+          <WithPageIllustration kind="film-reel" align="center" entrance>
+            <Stack gap={3} style={{ alignItems: 'center', maxWidth: CONTENT_MAX_WIDTH }}>
+              <Text variant="title1" align="center" accessibilityRole="header">
+                {t('projects.submitted.title')}
+              </Text>
+              <Text variant="callout" tone="secondary" align="center">
+                {t('projects.submitted.body')}
+              </Text>
+            </Stack>
+          </WithPageIllustration>
+        </View>
         <Stack
           gap={2}
           style={{ paddingHorizontal: space[4], paddingBottom: space[3], paddingTop: space[3] }}

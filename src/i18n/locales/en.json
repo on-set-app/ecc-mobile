@@ -1609,7 +1609,8 @@
       "liveEditConfirmBody": "You changed the title, type, description or location. The whole call is hidden from talent until a moderator approves it again — usually within a few hours.",
       "liveEditConfirmCta": "Save and send to review",
       "saveDraft": "Save as draft",
-      "draftSaved": "Draft saved."
+      "draftSaved": "Draft saved.",
+      "title": "Tell us about your project"
     },
     "leave": {
       "discardTitle": "Discard this project?",
