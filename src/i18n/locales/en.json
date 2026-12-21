@@ -1155,7 +1155,6 @@
       "removeBody": "Producers won't be able to hear it any more.",
       "removeFailed": "Couldn't remove your voice sample. Try again.",
       "add": "Add audio sample",
-      "addA11y": "Add a voice sample",
       "replace": "Replace",
       "replaceA11y": "Replace voice sample",
       "empty": "Add up to 60 seconds of your voice as an M4A, MP3 or AAC file. Producers hear it on your profile.",

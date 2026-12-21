@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, DateField, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
@@ -10,6 +10,7 @@ import {
   checkAvailability,
   takesAvailableFrom,
   toggleGovernorate,
+  type AvailabilityDraft,
   type AvailabilityErrors,
 } from '@/src/lib/availability-form';
 import { CALENDAR_DAY_LENGTH } from '@/src/shared/constants/schedule';
@@ -46,6 +47,14 @@ export function AvailabilityEditor() {
   const editor = useProfileFieldEditor((profile) => availabilityDraft(profile));
   const [errors, setErrors] = useState<AvailabilityErrors>({});
   const profile = editor.load.status === 'ready' ? editor.load.profile : null;
+  // The draft the editor opened with (the frame keeps it, serialised), as
+  // it was: Save compares with it, so a sheet left open past Cairo midnight
+  // still compares with the day it opened on.
+  const openedWith = editor.load.status === 'ready' ? editor.load.initial : null;
+  const initial = useMemo(
+    () => (openedWith !== null ? (JSON.parse(openedWith) as AvailabilityDraft) : null),
+    [openedWith],
+  );
   const knowsNewLists = profile !== null && knowsValueLists(profile);
   const knowsStatus = profile !== null && knowsProfilePhase(profile);
   const fromWindow = availableFromWindow();
@@ -56,8 +65,8 @@ export function AvailabilityEditor() {
   };
 
   const onSave = () => {
-    if (editor.draft === null || profile === null) return;
-    const checked = checkAvailability(editor.draft, availabilityDraft(profile), { knowsNewLists, knowsStatus });
+    if (editor.draft === null || initial === null) return;
+    const checked = checkAvailability(editor.draft, initial, { knowsNewLists, knowsStatus });
     if (!checked.ok) {
       setErrors(checked.errors);
       announceFirstError([

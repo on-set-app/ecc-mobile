@@ -1,4 +1,3 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo } from 'react-native';
@@ -10,6 +9,7 @@ import { readAudioDurationMs } from '@/src/lib/audio-duration';
 import { UploadError, uploadAsset } from '@/src/lib/upload-asset';
 import {
   VOICE_SAMPLE_PROBLEM_COPY,
+  checkVoiceSampleDuration,
   checkVoiceSampleFile,
   voiceSampleUploadProblem,
 } from '@/src/lib/voice-sample';
@@ -19,7 +19,9 @@ import {
 // for audio (expo-document-picker; no recording in the app), the checks in
 // src/lib/voice-sample.ts, then the usual upload-url → PUT → register with
 // kind AUDIO. The new sample replaces the live one on the server. `busy`
-// covers the whole run, from reading the file to the register.
+// covers the whole run, from reading the file to the register. The picker
+// module loads on the first tap, so a development build made before the
+// dependency was added fails there (a toast), not when the Me tab opens.
 // =============================================================================
 
 export function useVoiceSampleUpload(onUploaded: () => void) {
@@ -53,6 +55,7 @@ export function useVoiceSampleUpload(onUploaded: () => void) {
     if (inFlight.current) return;
     inFlight.current = true;
     try {
+      const DocumentPicker = await import('expo-document-picker');
       const picked = await DocumentPicker.getDocumentAsync({
         type: 'audio/*',
         multiple: false,
@@ -60,13 +63,18 @@ export function useVoiceSampleUpload(onUploaded: () => void) {
       });
       if (picked.canceled || picked.assets.length === 0) return;
       const file = picked.assets[0];
-      setBusy(true);
-      const durationMs = await readAudioDurationMs(file.uri);
-      const checked = checkVoiceSampleFile(file, durationMs);
+      const checked = checkVoiceSampleFile(file);
       if (!checked.ok) {
         refuse(t(VOICE_SAMPLE_PROBLEM_COPY[checked.problem]));
         return;
       }
+      setBusy(true);
+      const length = checkVoiceSampleDuration(await readAudioDurationMs(file.uri));
+      if (!length.ok) {
+        refuse(t(VOICE_SAMPLE_PROBLEM_COPY[length.problem]));
+        return;
+      }
+      const { durationMs } = length;
       await uploadAsset({
         uri: file.uri,
         kind: 'AUDIO',
