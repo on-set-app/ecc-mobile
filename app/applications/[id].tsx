@@ -523,6 +523,11 @@ function ProducerApplicationDetailScreen() {
     }
   };
 
+  // An archived draft holds shortlisting and new offers until it is live
+  // again (the board says so too). A CLOSED call keeps Make an offer, as
+  // before: only shortlisting stops there.
+  const archived = context !== null && isArchivedDraft(context.project);
+
   // One primary in the bottom bar; none once the application is closed.
   const primary =
     app.status === 'SUBMITTED'
@@ -541,7 +546,7 @@ function ProducerApplicationDetailScreen() {
           ? {
               label: t('applications.producer.makeOfferCta'),
               onPress: () => setBookSheetOpen(true),
-              disabled: busy,
+              disabled: busy || archived,
             }
           : app.status === 'BOOKED'
             ? {
@@ -584,13 +589,11 @@ function ProducerApplicationDetailScreen() {
       ? t('applications.rejectedBanner')
       : app.status === 'WITHDRAWN'
         ? t('applications.withdrawnBanner')
-        : !castingOpen && app.status === 'SUBMITTED'
-          ? t(
-              context && isArchivedDraft(context.project)
-                ? 'applications.archivedProjectHint'
-                : 'applications.closedProjectHint',
-            )
-          : null;
+        : archived && (app.status === 'SUBMITTED' || app.status === 'SHORTLISTED')
+          ? t('applications.archivedProjectHint')
+          : !castingOpen && app.status === 'SUBMITTED'
+            ? t('applications.closedProjectHint')
+            : null;
 
   // Lists use the locale's comma ("، " in Arabic).
   const categories = joinList(

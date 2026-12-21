@@ -2207,7 +2207,7 @@
       "offerDates": "Shoot dates",
       "offerNoPayments": "ON-SET doesn't handle payments or contracts."
     },
-    "archivedProjectHint": "This project is archived, so shortlisting waits until it is live again."
+    "archivedProjectHint": "This project is archived, so shortlisting and offers wait until it is live again."
   },
   "applicantNotes": {
     "title": "Notes · {{name}}",

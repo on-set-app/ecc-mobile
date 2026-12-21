@@ -2324,7 +2324,7 @@
       "offerDates": "مواعيد التصوير",
       "offerNoPayments": "ON-SET مالوش دخل بالدفع أو العقود."
     },
-    "archivedProjectHint": "المشروع ده متأرشف، فالترشيح مستني لحد ما يرجع منشور."
+    "archivedProjectHint": "المشروع ده متأرشف، فالترشيح والعروض مستنيين لحد ما يرجع منشور."
   },
   "applicantNotes": {
     "title": "ملاحظات · {{name}}",
