@@ -395,7 +395,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   useEffect(() => {
     if (!folder || apps.status !== 'ready') return;
     const total =
-      view === NOT_THIS_TIME_VIEW ? funnel?.rejected : view === BoardSegments.New ? counts.new : counts.shortlist;
+      view === NOT_THIS_TIME_VIEW ? counts.rejected : view === BoardSegments.New ? counts.new : counts.shortlist;
     setApplicantQueue({
       projectId: id,
       roleId,
@@ -403,7 +403,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       ids: appItems.map((app) => app.id),
       total: total ?? appItems.length,
     });
-  }, [apps.status, appItems, counts.new, counts.shortlist, folder, funnel?.rejected, id, roleId, view]);
+  }, [apps.status, appItems, counts.new, counts.shortlist, counts.rejected, folder, id, roleId, view]);
 
   // Mark seen once New applicants have actually landed: the one thing the
   // server cannot know (it never clears the badge on a GET). Once per role,
@@ -958,9 +958,10 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     })),
     {
       value: NOT_THIS_TIME_VIEW,
-      label: funnel
-        ? `${t('projects.board.segments.rejected')} ${funnel.rejected}`
-        : t('projects.board.segments.rejected'),
+      label:
+        counts.rejected === null
+          ? t('projects.board.segments.rejected')
+          : `${t('projects.board.segments.rejected')} ${counts.rejected}`,
     },
   ];
 

@@ -105,13 +105,14 @@ describe('boardCounts', () => {
       shortlist: 5,
       offers: 2,
       booked: 2,
+      rejected: 3,
     });
   });
 
   it('falls back to the funnel for Booked when the bookings read failed, and leaves Shortlist blank', () => {
     // Shortlisted includes the people with an offer out: without the offers
     // there is no right number for the Shortlist segment.
-    expect(boardCounts(funnel, null)).toEqual({ new: 12, shortlist: null, offers: null, booked: 1 });
+    expect(boardCounts(funnel, null)).toEqual({ new: 12, shortlist: null, offers: null, booked: 1, rejected: 3 });
   });
 
   it('leaves capped counts blank, never a wrong number', () => {
@@ -121,19 +122,27 @@ describe('boardCounts', () => {
       shortlist: null,
       offers: null,
       booked: 1,
+      rejected: 3,
     });
     expect(boardCounts(funnel, items, { active: true, completed: false })).toEqual({
       new: 12,
       shortlist: 6,
       offers: 1,
       booked: 1,
+      rejected: 3,
     });
     expect(boardCounts(null, items, { active: true, completed: false }).booked).toBeNull();
   });
 
   it('shows no numbers it does not know', () => {
-    expect(boardCounts(null, null)).toEqual({ new: null, shortlist: null, offers: null, booked: null });
-    expect(boardCounts(null, [b('ISSUED')])).toEqual({ new: null, shortlist: null, offers: 1, booked: 0 });
+    expect(boardCounts(null, null)).toEqual({ new: null, shortlist: null, offers: null, booked: null, rejected: null });
+    expect(boardCounts(null, [b('ISSUED')])).toEqual({
+      new: null,
+      shortlist: null,
+      offers: 1,
+      booked: 0,
+      rejected: null,
+    });
   });
 
   it('never goes below zero when the two reads disagree', () => {
@@ -159,14 +168,26 @@ describe('closedOffers', () => {
 });
 
 describe('countsAfterTriage', () => {
-  const counts = { new: 3, shortlist: 1, offers: 0, booked: 0 };
+  const counts = { new: 3, shortlist: 1, offers: 0, booked: 0, rejected: 4 };
 
   it('moves a shortlisted person from New to Shortlist', () => {
-    expect(countsAfterTriage(counts, SwipeActions.Shortlist)).toEqual({ new: 2, shortlist: 2, offers: 0, booked: 0 });
+    expect(countsAfterTriage(counts, SwipeActions.Shortlist)).toEqual({
+      new: 2,
+      shortlist: 2,
+      offers: 0,
+      booked: 0,
+      rejected: 4,
+    });
   });
 
-  it('takes a Not this time person off New only', () => {
-    expect(countsAfterTriage(counts, SwipeActions.Reject)).toEqual({ new: 2, shortlist: 1, offers: 0, booked: 0 });
+  it('moves a Not this time person from New to Rejected', () => {
+    expect(countsAfterTriage(counts, SwipeActions.Reject)).toEqual({
+      new: 2,
+      shortlist: 1,
+      offers: 0,
+      booked: 0,
+      rejected: 5,
+    });
   });
 
   it('rolls a refused swipe back', () => {
@@ -176,7 +197,7 @@ describe('countsAfterTriage', () => {
   });
 
   it('leaves unknown counts unknown', () => {
-    const unknown = { new: null, shortlist: null, offers: null, booked: null };
+    const unknown = { new: null, shortlist: null, offers: null, booked: null, rejected: null };
     expect(countsAfterTriage(unknown, SwipeActions.Shortlist)).toEqual(unknown);
   });
 });

@@ -180,7 +180,8 @@ export function withoutOffers<T extends { id: string }>(
   return applications.filter((a) => !issued.has(a.id));
 }
 
-export type BoardCounts = Record<BoardSegment, number | null>;
+/** Each segment's count, and the Not this time folder's (the fifth segment). */
+export type BoardCounts = Record<BoardSegment, number | null> & { rejected: number | null };
 
 /**
  * Whether each bookings read reached its end (collectPages' `complete`): the
@@ -238,12 +239,13 @@ export function boardCounts(
     shortlist: funnel && offers !== null ? Math.max(0, funnel.shortlisted - offers) : null,
     offers,
     booked,
+    rejected: funnel ? funnel.rejected : null,
   };
 }
 
 /**
  * Counts after a swipe, before the server answers: the person leaves New,
- * and joins Shortlist when shortlisted. `undo` reverses it when the server
+ * and joins Shortlist when shortlisted, Not this time when not. `undo` reverses it when the server
  * refuses (the rollback), leaving other changes made meanwhile in place.
  */
 export function countsAfterTriage(
@@ -256,6 +258,9 @@ export function countsAfterTriage(
   if (next.new !== null) next.new = Math.max(0, next.new + step);
   if (action === SwipeActions.Shortlist && next.shortlist !== null) {
     next.shortlist = Math.max(0, next.shortlist - step);
+  }
+  if (action === SwipeActions.Reject && next.rejected !== null) {
+    next.rejected = Math.max(0, next.rejected - step);
   }
   return next;
 }
