@@ -1976,7 +1976,8 @@
         "rejected": "Fix verification",
         "expired": "Renew verification"
       }
-    }
+    },
+    "sharedBy": "Shared by {{owner}} · {{permission}}"
   },
   "applications": {
     "tabTitle": "Applications",
@@ -2149,7 +2150,7 @@
     "privateLabel": "Private",
     "fieldLabel": "New note",
     "placeholder": "What stood out?",
-    "helper": "Only you can see your notes. The talent never does.",
+    "helper": "Your project team sees these notes. The talent never does.",
     "add": "Add",
     "added": "Note added",
     "deleted": "Note deleted",
@@ -2166,6 +2167,109 @@
       "save": "Couldn't save the note. Try again.",
       "delete": "Couldn't delete the note, so it's back in the list.",
       "limit": "This applicant has as many notes as they can hold. Delete one to add another."
+    },
+    "byYou": "You",
+    "readOnly": "Your role on this project lets you read notes, not write them."
+  },
+  "projectTeam": {
+    "title": "Project team",
+    "rowSubtitle": "Producers who work on this project with you",
+    "youAre": "You're {{permission}} on this project",
+    "inviteA11y": "Invite to the team",
+    "you": "You",
+    "permission": {
+      "OWNER": "Owner",
+      "EDITOR": "Editor",
+      "REVIEWER": "Reviewer",
+      "VIEWER": "Viewer"
+    },
+    "permissionHint": {
+      "EDITOR": "Edits the project and its roles, decides on applicants, sends offers and messages talent.",
+      "REVIEWER": "Reviews applicants, shortlists them and writes notes.",
+      "VIEWER": "Sees the project, its applicants and notes, and changes nothing."
+    },
+    "placesUsed": "{{used}} of {{max}} places used, invitations included.",
+    "invitesHeader": "Invitations",
+    "inviteExpires": "{{permission}} · Expires {{date}}",
+    "inviteExpired": "{{permission}} · Expired",
+    "inviteDeclined": "{{permission}} · Declined",
+    "emptyHint": "Invite producers to work on this project with you. They act for the project: talent sees your company, not theirs.",
+    "actsForProject": "Everyone here acts for the project: talent sees {{owner}}.",
+    "memberMenuMessage": "Change their role, or remove them from the project.",
+    "roleChanged": "Role changed to {{permission}}",
+    "removeCta": "Remove from project",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "They lose access to this project right away. Their notes and messages stay.",
+    "removed": "Removed from the project",
+    "resendCta": "Send again",
+    "resent": "Invitation sent again",
+    "cancelInviteCta": "Cancel invitation",
+    "cancelInviteTitle": "Cancel the invitation to {{email}}?",
+    "cancelInviteBody": "They can't join with it any more. You can invite them again later.",
+    "keepInvite": "Keep it",
+    "inviteCancelled": "Invitation cancelled",
+    "leaveCta": "Leave project",
+    "leaveTitle": "Leave this project?",
+    "leaveBody": "You lose access right away. Your notes and messages stay, and the owner can invite you again.",
+    "left": "You left the project",
+    "inviteSheet": {
+      "title": "Invite to project",
+      "emailLabel": "Email",
+      "emailPlaceholder": "name@company.com",
+      "roleLabel": "Role",
+      "send": "Send",
+      "footnote_one": "We email them an invitation. They join from ON-SET with a producer account on this email. It lasts {{count}} day.",
+      "footnote_other": "We email them an invitation. They join from ON-SET with a producer account on this email. It lasts {{count}} days.",
+      "sent": "Invitation sent to {{email}}"
+    },
+    "errors": {
+      "load": "Couldn't load the team. Try again.",
+      "invite": "Couldn't send the invitation. Try again.",
+      "update": "Couldn't change the role. Try again.",
+      "remove": "Couldn't remove them. Try again.",
+      "resend": "Couldn't send it again. Try again.",
+      "cancelInvite": "Couldn't cancel the invitation. Try again.",
+      "leave": "Couldn't leave the project. Try again.",
+      "permissionDenied": "Your role on this project doesn't allow that any more.",
+      "ownerUnavailable": "The project owner's account is on hold, so for now the team can only look and leave.",
+      "inviteExists": "This email already has an invitation. Send it again from the list.",
+      "memberExists": "They're already on this project.",
+      "teamFull_one": "The team is full: {{count}} place, invitations included. Cancel an invitation or remove someone first.",
+      "teamFull_other": "The team is full: {{count}} places, invitations included. Cancel an invitation or remove someone first.",
+      "notPending": "This invitation was already answered or cancelled.",
+      "sendDaily_one": "You've sent {{count}} invitation in 24 hours, the most there is. Try again tomorrow.",
+      "sendDaily_other": "You've sent {{count}} invitations in 24 hours, the most there is. Try again tomorrow.",
+      "sendCooldown_one": "You just sent this one. Try again in {{count}} minute.",
+      "sendCooldown_other": "You just sent this one. Try again in {{count}} minutes.",
+      "sendMaxSends_one": "This invitation was sent {{count}} time, the most there is. Cancel it and invite them again.",
+      "sendMaxSends_other": "This invitation was sent {{count}} times, the most there is. Cancel it and invite them again.",
+      "emailUnverified": "Confirm your sign-in email first: sign in with a code sent to it, then invite.",
+      "profileRequired": "Finish your producer profile first, then accept."
+    }
+  },
+  "projectInvites": {
+    "title": "Project invitations",
+    "row_one": "{{count}} project invitation",
+    "row_other": "{{count}} project invitations",
+    "rowSubtitle": "Producers invited you onto their projects",
+    "invitedAs": "{{owner}} invited you as {{permission}}",
+    "expires": "Expires {{date}}.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "acceptA11y": "Accept the invitation to {{project}}",
+    "declineA11y": "Decline the invitation to {{project}}",
+    "joined": "You joined {{project}}",
+    "declineTitle": "Decline this invitation?",
+    "declineBody": "{{owner}} can invite you again later.",
+    "declined": "Invitation declined",
+    "empty": "No invitations right now",
+    "emptyHint": "When a producer invites you onto a project, it shows up here.",
+    "unverified": "Confirm your email to see invitations",
+    "unverifiedHint": "Invitations go to your sign-in email. Sign in once with a code sent to it, and they show up here.",
+    "errors": {
+      "load": "Couldn't load your invitations. Try again.",
+      "accept": "Couldn't accept the invitation. Try again.",
+      "decline": "Couldn't decline the invitation. Try again."
     }
   },
   "clientLinks": {

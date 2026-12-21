@@ -315,6 +315,8 @@ function RootStack() {
       <Stack.Screen name="saved-searches/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/team" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="project-invites" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="client-links/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="bookings/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="threads/[id]" options={{ animation: forwardAnimation }} />
