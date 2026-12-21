@@ -2230,7 +2230,7 @@
       "resend": "Couldn't send it again. Try again.",
       "cancelInvite": "Couldn't cancel the invitation. Try again.",
       "leave": "Couldn't leave the project. Try again.",
-      "permissionDenied": "Your role on this project doesn't allow that any more.",
+      "permissionDenied": "Your role on this project doesn't allow that.",
       "ownerUnavailable": "The project owner's account is on hold, so for now the team can only look and leave.",
       "inviteExists": "This email already has an invitation. Send it again from the list.",
       "memberExists": "They're already on this project.",
