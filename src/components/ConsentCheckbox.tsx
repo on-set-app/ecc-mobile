@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { AnimatedIcon, Text, useSelectIconTrigger } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { consentSentence, consentSentenceParts } from '@/src/lib/consent-sentence';
 
 import { CheckGlyph } from './AccountTypeCard';
 
@@ -53,10 +54,10 @@ const BOX_CELL = {
 interface ConsentProps {
   checked: boolean;
   onToggle: () => void;
-  /** "I agree to the " */
+  /** "I agree to the" (spaces are added: src/lib/consent-sentence.ts) */
   lead: string;
   termsLabel: string;
-  /** " and the " */
+  /** "and" */
   joiner: string;
   privacyLabel: string;
   /** "." */
@@ -77,7 +78,9 @@ export function ConsentCheckbox({
   onOpenPrivacy,
 }: ConsentProps) {
   const theme = useTheme();
-  const sentence = `${lead}${termsLabel}${joiner}${privacyLabel}${tail}`;
+  const copy = { lead, terms: termsLabel, joiner, privacy: privacyLabel, tail };
+  const sentence = consentSentence(copy);
+  const parts = consentSentenceParts(copy);
   const linkStyle = { color: theme.text.primary } as const;
   const selectMotion = useSelectIconTrigger(checked);
   const toggle = () => {
@@ -101,15 +104,15 @@ export function ConsentCheckbox({
       <View style={{ flex: 1, minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}>
         {/* Links are ink semibold, never underlined, never amber text. */}
         <Text variant="subhead" tone="secondary" onPress={toggle}>
-          {lead}
+          {parts.lead}
           <Text variant="subhead" weight="600" style={linkStyle} onPress={onOpenTerms} accessibilityRole="link">
             {termsLabel}
           </Text>
-          {joiner}
+          {parts.joiner}
           <Text variant="subhead" weight="600" style={linkStyle} onPress={onOpenPrivacy} accessibilityRole="link">
             {privacyLabel}
           </Text>
-          {tail}
+          {parts.tail}
         </Text>
       </View>
     </View>
