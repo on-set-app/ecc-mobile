@@ -66,6 +66,7 @@ describe('teamWriteNeedsRefresh', () => {
   it('reads the team again when what is on screen is stale', () => {
     expect(teamWriteNeedsRefresh({ code: 'PROJECT_PERMISSION_DENIED', status: 403 })).toBe(true);
     expect(teamWriteNeedsRefresh({ code: 'PROJECT_INVITE_NOT_PENDING', status: 409 })).toBe(true);
+    expect(teamWriteNeedsRefresh({ code: 'PROJECT_TEAM_FULL', status: 409 })).toBe(true);
     expect(teamWriteNeedsRefresh({ code: 'NOT_FOUND', status: 404 })).toBe(true);
     expect(teamWriteNeedsRefresh({ code: 'PROJECT_INVITE_SEND_LIMIT', status: 429 })).toBe(false);
     expect(teamWriteNeedsRefresh(new Error('offline'))).toBe(false);

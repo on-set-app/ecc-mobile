@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { FormMessage, FormSheet, Input, OptionRow, SheetSectionLabel, Stack, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
-import { MEMBER_PERMISSION_ORDER, projectTeamErrorMessage } from '@/src/lib/project-team';
+import { MEMBER_PERMISSION_ORDER, projectTeamErrorMessage, teamWriteNeedsRefresh } from '@/src/lib/project-team';
 import { inviteToProject } from '@/src/lib/project-team-client';
 import { PROJECT_INVITE_EMAIL_MAX_LENGTH, PROJECT_INVITE_TTL_DAYS } from '@/src/shared/constants/project-team';
 import { CreateProjectInviteInput, type ProjectInviteView } from '@/src/shared/dto/project-team';
@@ -14,7 +14,9 @@ import type { ProjectMemberPermission } from '@/src/shared/enums';
 // then the role, each with a line on what it can do. Cancel leading, Send
 // trailing (on once the email reads as one and a role is picked). A refusal
 // (already invited, already a member, the team full, a send cap) stays in the
-// sheet so the email can be fixed; the sheet closes on success.
+// sheet so the email can be fixed; the sheet closes on success. A refusal
+// that means the team on screen is stale (the team full, the caller's
+// standing changed, the project gone) also asks the screen to read it again.
 // =============================================================================
 
 interface InviteSheetProps {
@@ -22,9 +24,10 @@ interface InviteSheetProps {
   projectId: string;
   onClose: () => void;
   onInvited: (invite: ProjectInviteView) => void;
+  onStale: () => void;
 }
 
-export function InviteSheet({ visible, projectId, onClose, onInvited }: InviteSheetProps) {
+export function InviteSheet({ visible, projectId, onClose, onInvited, onStale }: InviteSheetProps) {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [permission, setPermission] = useState<ProjectMemberPermission | null>(null);
@@ -53,6 +56,7 @@ export function InviteSheet({ visible, projectId, onClose, onInvited }: InviteSh
     } catch (err) {
       setRefusal(projectTeamErrorMessage(err, t, 'projectTeam.errors.invite'));
       setBusy(false);
+      if (teamWriteNeedsRefresh(err)) onStale();
     }
   };
 

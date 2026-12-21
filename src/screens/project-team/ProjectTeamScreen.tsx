@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
   Avatar,
@@ -86,7 +86,12 @@ export function ProjectTeamScreen() {
   const myUserId = session.status === 'signed-in' ? session.pair.user.id : null;
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  // No id (a broken link) is an error, never an endless spinner.
+  const [load, setLoad] = useState<Load>(() =>
+    id ? { status: 'loading' } : { status: 'error', message: t('projectTeam.errors.load') },
+  );
+  // Only the latest read lands: an older one finishing late is dropped.
+  const readSeq = useRef(0);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -98,10 +103,12 @@ export function ProjectTeamScreen() {
 
   const refresh = useCallback(async () => {
     if (!id) return;
+    const seq = ++readSeq.current;
     try {
       const team = await getProjectTeam(id);
-      setLoad({ status: 'ready', team });
+      if (seq === readSeq.current) setLoad({ status: 'ready', team });
     } catch (err) {
+      if (seq !== readSeq.current) return;
       setLoad((prev) =>
         // A refresh that fails after a good read keeps the list, unless the
         // caller lost access (404): then the list is no longer theirs.
@@ -117,6 +124,12 @@ export function ProjectTeamScreen() {
       );
     }
   }, [id, t]);
+
+  // The load error is said aloud too (iOS has no live regions).
+  const loadError = load.status === 'error' ? load.message : null;
+  useEffect(() => {
+    if (loadError) AccessibilityInfo.announceForAccessibility(loadError);
+  }, [loadError]);
 
   useFocusEffect(
     useCallback(() => {
@@ -274,7 +287,12 @@ export function ProjectTeamScreen() {
           onPress: () => {
             if (!id) return;
             void run(async () => {
-              await leaveProject(id);
+              try {
+                await leaveProject(id);
+              } catch (err) {
+                // Already off the team (removed meanwhile): the leave is done.
+                if (!(err instanceof ApiError && err.status === NOT_FOUND_STATUS)) throw err;
+              }
               toast.showInfo(t('projectTeam.left'));
               router.dismissTo('/(tabs)/projects' as Href);
             }, 'projectTeam.errors.leave');
@@ -300,18 +318,20 @@ export function ProjectTeamScreen() {
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
           ) : (
             <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="callout" tone="secondary" align="center">
+              <Text variant="callout" tone="secondary" align="center" accessibilityLiveRegion="polite">
                 {load.message}
               </Text>
-              <Button
-                label={t('common.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
-                  setLoad({ status: 'loading' });
-                  void refresh();
-                }}
-              />
+              {id ? (
+                <Button
+                  label={t('common.retry')}
+                  variant="secondary"
+                  size="md"
+                  onPress={() => {
+                    setLoad({ status: 'loading' });
+                    void refresh();
+                  }}
+                />
+              ) : null}
             </Stack>
           )}
         </View>
@@ -420,6 +440,7 @@ export function ProjectTeamScreen() {
           visible={inviteOpen}
           projectId={id}
           onClose={() => setInviteOpen(false)}
+          onStale={() => void refresh()}
           onInvited={(invite) => {
             updateTeam((current) => ({
               ...current,

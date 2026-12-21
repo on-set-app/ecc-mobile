@@ -84,10 +84,13 @@ const NOT_FOUND_STATUS = 404;
 /**
  * After a refused team write, whether the team on screen is stale and must
  * be read again: the caller's standing changed, the invite was already
- * answered, or the member, the invite or the caller's access is gone (404).
+ * answered, the team filled up, or the member, the invite or the caller's
+ * access is gone (404).
  */
 export function teamWriteNeedsRefresh(err: unknown): boolean {
-  if (isProjectTeamRefusal(err) || errorCode(err) === PROJECT_TEAM_ERROR_CODES.InviteNotPending) return true;
+  const code = errorCode(err);
+  if (isProjectTeamRefusal(err)) return true;
+  if (code === PROJECT_TEAM_ERROR_CODES.InviteNotPending || code === PROJECT_TEAM_ERROR_CODES.TeamFull) return true;
   return typeof err === 'object' && err !== null && (err as { status?: unknown }).status === NOT_FOUND_STATUS;
 }
 
