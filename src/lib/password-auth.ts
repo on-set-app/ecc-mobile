@@ -13,6 +13,7 @@ import {
   authErrorCopyKey,
   authErrorStatus,
   isAuthError,
+  retryAfterSeconds,
   weakPasswordReason,
 } from './auth-error-codes';
 import { oneTimeCodeIssueKey } from './one-time-code';
@@ -200,11 +201,16 @@ export function signInErrorMessageKey(error: unknown): string {
  * The answer is 204 whether or not the address has an account, so anything
  * the server answered goes on to the code screen; only a request that never
  * got an answer, was throttled or found the server busy stays, since no
- * email can be on its way.
+ * email can be on its way. A 429 that says how long to wait
+ * (`retryAfterSeconds`) is `wait`: the countdown takes the server's time.
  */
-export function forgotPasswordResult(error: unknown): { kind: 'sent' } | { kind: 'error'; key: string } {
+export function forgotPasswordResult(
+  error: unknown,
+): { kind: 'sent' } | { kind: 'wait'; seconds: number } | { kind: 'error'; key: string } {
   if (error === null || error === undefined) return { kind: 'sent' };
   const status = authErrorStatus(error);
+  const wait = status === 429 ? retryAfterSeconds(error) : null;
+  if (wait !== null) return { kind: 'wait', seconds: wait };
   if (status === null || status === 429 || status >= 500) {
     return { kind: 'error', key: authErrorCopyKey(error) };
   }

@@ -154,6 +154,7 @@ describe('Forgot password (a 6-digit code by email)', () => {
   it('stays when no email can be on its way', () => {
     expect(forgotPasswordResult(err(0))).toEqual({ kind: 'error', key: 'auth.errors.network' });
     expect(forgotPasswordResult(err(429))).toEqual({ kind: 'error', key: 'auth.errors.tooMany' });
+    expect(forgotPasswordResult(err(429, undefined, { retryAfterSeconds: 600 }))).toEqual({ kind: 'wait', seconds: 600 });
     expect(forgotPasswordResult(err(503))).toEqual({ kind: 'error', key: 'auth.errors.generic' });
   });
 

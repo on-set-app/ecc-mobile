@@ -9,7 +9,7 @@ import { useFormErrors } from '@/src/design/use-form-errors';
 import { forgotPassword, resetPassword } from '@/src/lib/auth-client';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
 import { normalizeOneTimeCode } from '@/src/lib/one-time-code';
-import { CODE_SEND_KEYS } from '@/src/lib/resend-cooldown';
+import { CODE_SEND_KEYS, waitCopy } from '@/src/lib/resend-cooldown';
 import {
   RESET_PASSWORD_FIELDS,
   forgotPasswordResult,
@@ -91,6 +91,13 @@ function ResetPasswordForm({ email }: { email: string }) {
     const result = forgotPasswordResult(failure);
     if (result.kind === 'error') {
       form.setMessage(t(result.key));
+      return;
+    }
+    if (result.kind === 'wait') {
+      // The send limit: no new code until the server's time is up.
+      cooldown.start(result.seconds);
+      const wait = waitCopy(result.seconds);
+      form.setMessage(t(wait.key, wait.params));
       return;
     }
     cooldown.start();

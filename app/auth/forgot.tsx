@@ -16,7 +16,7 @@ import {
   type ForgotPasswordField,
 } from '@/src/lib/password-auth';
 import { AUTH_NOTICE_COPY, authNoticeFromParam } from '@/src/lib/post-auth';
-import { CODE_SEND_KEYS, codeSendAllowedAt, noteCodeSent, resendSecondsLeft } from '@/src/lib/resend-cooldown';
+import { CODE_SEND_KEYS, codeSendAllowedAt, noteCodeSent, resendSecondsLeft, waitCopy } from '@/src/lib/resend-cooldown';
 import { safeBack } from '@/src/lib/safe-back';
 import { LOGIN_EMAIL_MAX_LENGTH } from '@/src/shared/dto/auth';
 import { AuthScreen } from '@/src/screens/auth/AuthScreen';
@@ -84,6 +84,13 @@ export default function ForgotPasswordScreen() {
     const result = forgotPasswordResult(failure);
     if (result.kind === 'error') {
       form.setMessage(t(result.key));
+      return;
+    }
+    if (result.kind === 'wait') {
+      // The send limit: say how long; Reset's "Send a new code" waits it out.
+      noteCodeSent(cooldownKey, Date.now(), result.seconds);
+      const wait = waitCopy(result.seconds);
+      form.setMessage(t(wait.key, wait.params));
       return;
     }
     noteCodeSent(cooldownKey, Date.now());
