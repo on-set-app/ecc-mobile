@@ -2174,7 +2174,7 @@
         "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now."
       },
       "compare": {
-        "title": "Compare",
+        "title": "Compare talent",
         "loadError": "Couldn't load these applicants.",
         "tooFew": "Pick at least 2 people to compare.",
         "age": "Age",
@@ -2192,7 +2192,8 @@
         "fitOut": "Outside range",
         "fitMissing": "Not given",
         "hits": "{{hits}} of {{total}}",
-        "openA11y": "Open {{name}}"
+        "openA11y": "Open {{name}}",
+        "note": "Comparison uses only professional profile information."
       },
       "detailTitle": "Application",
       "messageA11y": "Message {{name}}",
