@@ -1153,7 +1153,22 @@
       "remove": "Remove voice sample",
       "removeTitle": "Remove your voice sample?",
       "removeBody": "Producers won't be able to hear it any more.",
-      "removeFailed": "Couldn't remove your voice sample. Try again."
+      "removeFailed": "Couldn't remove your voice sample. Try again.",
+      "add": "Add audio sample",
+      "addA11y": "Add a voice sample",
+      "replace": "Replace",
+      "replaceA11y": "Replace voice sample",
+      "empty": "Add up to 60 seconds of your voice as an M4A, MP3 or AAC file. Producers hear it on your profile.",
+      "uploading": "Uploading…",
+      "uploaded": "Voice sample saved.",
+      "uploadFailed": "Couldn't upload your voice sample. Try again.",
+      "playFailed": "Couldn't play this voice sample. Try again.",
+      "errors": {
+        "type": "Pick an M4A, MP3 or AAC audio file.",
+        "size": "That file is over 10 MB. Pick a smaller one.",
+        "duration": "That sample is over 60 seconds. Pick a shorter one.",
+        "empty": "We couldn't read that file. Pick another one."
+      }
     }
   },
   "notifPrimer": {

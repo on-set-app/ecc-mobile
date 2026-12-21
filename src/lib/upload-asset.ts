@@ -24,8 +24,14 @@ export interface UploadAssetInput {
   readonly kind: MediaKind;
   /** Mark as the primary photo? Only one IMAGE asset per talent can be primary. */
   readonly isPrimary?: boolean;
-  /** For VIDEO — capped server-side */
+  /** For VIDEO and AUDIO — capped server-side */
   readonly durationMs?: number;
+  /**
+   * The content type to send, when the caller has checked it (the voice
+   * sample: the picker's type, or the one its extension gives). Otherwise
+   * the file's own type, else a guess from the extension.
+   */
+  readonly contentType?: string;
   /**
    * For VIDEO only: storage key of a poster thumbnail previously uploaded
    * with purpose THUMBNAIL (see upload-video.ts). Forwarded to register.
@@ -68,7 +74,8 @@ export async function uploadAsset(input: UploadAssetInput): Promise<MediaAssetVi
     throw new UploadError(`Could not read local file: ${describe(err)}`, 'fetch', err);
   }
 
-  const contentType = blob.type && blob.type.length > 0 ? blob.type : guessMime(input.uri, input.kind);
+  const contentType =
+    input.contentType ?? (blob.type && blob.type.length > 0 ? blob.type : guessMime(input.uri, input.kind));
   const sizeBytes = blob.size;
 
   if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
@@ -144,6 +151,11 @@ function guessMime(uri: string, kind: MediaKind): string {
     if (lower.endsWith('.png')) return 'image/png';
     if (lower.endsWith('.webp')) return 'image/webp';
     return 'image/jpeg';
+  }
+  if (kind === 'AUDIO') {
+    if (lower.endsWith('.mp3')) return 'audio/mpeg';
+    if (lower.endsWith('.aac')) return 'audio/aac';
+    return 'audio/mp4';
   }
   if (lower.endsWith('.mov') || lower.endsWith('.qt')) return 'video/quicktime';
   return 'video/mp4';
