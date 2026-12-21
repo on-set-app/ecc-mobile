@@ -32,6 +32,6 @@ describe('intro scrim', () => {
 
   it('paints the panel as the scrim ink at the panel opacity', () => {
     expect(INTRO_SCRIM.ink).toBe(color.slateInk);
-    expect(introScrimColor(INTRO_SCRIM.panelOpacity)).toBe('rgba(18, 18, 18, 0.8)');
+    expect(introScrimColor(INTRO_SCRIM.panelOpacity)).toBe('rgba(21, 21, 21, 0.8)');
   });
 });

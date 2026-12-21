@@ -1,115 +1,197 @@
 // =============================================================================
-// ON-SET 2 "Call Sheet" token system
+// ON-SET token system — the glass phase (2026-12).
 // -----------------------------------------------------------------------------
-// Source of truth: the ON-SET design system (tokens.json, generated from
-// onset-ds2/src/tokens.mjs) and ecc-mobile/DESIGN.md. Paper and ink grounds so
-// skin tones in headshots read true, one Slate Amber accent taken from the
-// logo's hyphen, ink for selection, green only for verified and confirmed,
-// tally red only for recording and unread badges.
+// One set of tokens for the whole app, taken from the approved design: warm
+// ivory grounds, ink text, one amber (a gradient fill on the primary button,
+// a deep amber ink for text), frosted glass on cards, tiles, chips, segments,
+// search, sheets, buttons, the tab bar and the floating dock, and a solid twin
+// for every glass surface. DESIGN.md is the short, binding version.
 //
-// Migration (2026-11, v1 → v2): v1 was violet + white-on-accent + Cairo. Token
-// NAMES were kept so every consumer keeps compiling; values are v2 and the new
-// roles v2 needs were added. Two rules changed meaning and are load-bearing:
-//   1. Amber is a FILL. Text and icons on an amber fill are ink
-//      (`accentContrast`). Amber used as TEXT must be `accentText`, which holds
-//      4.5:1 on bg, surface, chip and accentSoft; raw `accent` as text fails.
-//   2. Light-mode cards are flat. Separation comes from the white surface on
-//      the paper canvas; shadows are for floating chrome only.
-// Every pair a usage note promises is checked by scripts/check-contrast.ts.
+// The token NAMES of the previous system were kept and given the new values,
+// so there is one system, not two: `accent` is the gold fill, `accentText`
+// the deep amber ink, `accentSoft` the amber selection fill. Rules:
+//   1. Amber is a FILL. Text on it is `accentContrast` (dark ink). Amber as
+//      text is `accentText`, never the raw fill.
+//   2. Every glass surface has a solid twin (`glass.<tone>.solid`). The veil
+//      laid on glass is opaque enough that text holds AA over a pure black or
+//      a pure white backdrop with the glass fully clear (iOS 27), so no text
+//      depends on the glass. scripts/check-contrast.ts checks it that way.
 // =============================================================================
 
+export interface Duo {
+  readonly light: string;
+  readonly dark: string;
+}
+
 // Values that other tokens alias. Declared once so an alias follows a change
-// to its source (the project-type groups below reuse chip, text.primary,
-// info and infoSoft rather than copying their hexes).
-const CHIP = { light: '#EEEDEA', dark: '#232326' } as const;
-const TEXT_PRIMARY = { light: '#121212', dark: '#F2F1EE' } as const;
-const INFO = { light: '#2357B8', dark: '#86B2F4' } as const;
-const INFO_SOFT = { light: '#E7EEFB', dark: '#16243C' } as const;
+// to its source.
+const BG: Duo = { light: '#F6F5F3', dark: '#151412' };
+const SURFACE: Duo = { light: '#FFFFFF', dark: '#252422' };
+const CHIP: Duo = { light: '#EEEDEA', dark: '#393631' };
+const TEXT_PRIMARY: Duo = { light: '#151515', dark: '#F8F4ED' };
+const TEXT_SECONDARY: Duo = { light: '#68635D', dark: '#C8C3BB' };
+const LINE: Duo = { light: '#E5E2DC', dark: '#494640' };
+const GOLD = '#DEA651';
+const GOLD_INK: Duo = { light: '#875000', dark: '#FFCD82' };
+const AMBER_SOFT: Duo = { light: '#F0E6D5', dark: '#4A3A1F' };
+const GREEN: Duo = { light: '#126C50', dark: '#82E0B5' };
+const GREEN_SOFT: Duo = { light: '#E6F2E9', dark: '#1D3A2E' };
+const DANGER: Duo = { light: '#A12121', dark: '#FFBBB4' };
+const INFO: Duo = { light: '#2357B8', dark: '#86B2F4' };
+const INFO_SOFT: Duo = { light: '#E7EEFB', dark: '#16243C' };
+/** The neutral glass veil (cards, the bar): bright ivory, or warm charcoal. */
+const NEUTRAL_VEIL: readonly [Duo, Duo] = [
+  { light: 'rgba(255, 255, 255, 0.95)', dark: 'rgba(53, 52, 49, 0.94)' },
+  { light: 'rgba(250, 248, 244, 0.93)', dark: 'rgba(34, 33, 31, 0.92)' },
+];
+const DARK_RIM = 'rgba(255, 255, 255, 0.13)';
+
+/**
+ * One material tone: the solid twin, and the veil laid over Liquid Glass as a
+ * gradient (from the top-start corner to the bottom-end one).
+ */
+export interface MaterialTone {
+  /** Fill of the solid twin (Reduce Transparency, Increase Contrast, Android, older iOS). */
+  readonly solid: Duo;
+  /** Rim of the surface in both materials. */
+  readonly edge: Duo;
+  /** The translucent veil over glass: [start, end], as rgba(). */
+  readonly veil: readonly [Duo, Duo];
+}
+
+const glass = {
+  /** Cards and tiles. */
+  card: { solid: SURFACE, edge: { light: '#FFFFFF', dark: DARK_RIM }, veil: NEUTRAL_VEIL },
+  /** Search, text fields and the segmented track. */
+  control: { solid: SURFACE, edge: { light: '#E0DBD1', dark: DARK_RIM }, veil: NEUTRAL_VEIL },
+  /** Chips at rest. */
+  chip: {
+    solid: CHIP,
+    edge: { light: 'rgba(255, 255, 255, 0.8)', dark: DARK_RIM },
+    veil: [
+      { light: 'rgba(254, 251, 245, 0.94)', dark: 'rgba(64, 62, 58, 0.94)' },
+      { light: 'rgba(242, 238, 231, 0.96)', dark: 'rgba(48, 46, 43, 0.94)' },
+    ],
+  },
+  /** Selected chips and amber tags. Carries `accentText`. */
+  chipAccent: {
+    solid: AMBER_SOFT,
+    edge: { light: 'rgba(255, 255, 255, 0.8)', dark: DARK_RIM },
+    veil: [
+      { light: 'rgba(255, 243, 214, 0.95)', dark: 'rgba(84, 66, 36, 0.95)' },
+      { light: 'rgba(244, 226, 194, 0.96)', dark: 'rgba(64, 50, 27, 0.95)' },
+    ],
+  },
+  /** Green chips (Live, Verified). Carries `successInk`. */
+  chipSuccess: {
+    solid: GREEN_SOFT,
+    edge: { light: 'rgba(255, 255, 255, 0.8)', dark: DARK_RIM },
+    veil: [
+      { light: 'rgba(240, 249, 238, 0.95)', dark: 'rgba(33, 66, 52, 0.95)' },
+      { light: 'rgba(228, 241, 231, 0.95)', dark: 'rgba(26, 52, 41, 0.95)' },
+    ],
+  },
+  /** Round buttons and secondary buttons. */
+  button: {
+    solid: { light: '#FFFFFF', dark: '#363532' },
+    edge: { light: '#DCD8D0', dark: '#595651' },
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.92)', dark: 'rgba(54, 53, 50, 0.94)' },
+      { light: 'rgba(250, 248, 244, 0.9)', dark: 'rgba(48, 47, 44, 0.94)' },
+    ],
+  },
+  /** The tab bar and the floating dock. */
+  bar: { solid: SURFACE, edge: { light: 'rgba(255, 255, 255, 0.88)', dark: DARK_RIM }, veil: NEUTRAL_VEIL },
+  /** Sheets. */
+  sheet: {
+    solid: BG,
+    edge: { light: '#FFFFFF', dark: DARK_RIM },
+    veil: [
+      { light: 'rgba(252, 250, 245, 0.96)', dark: 'rgba(53, 52, 49, 0.96)' },
+      { light: 'rgba(244, 240, 233, 0.95)', dark: 'rgba(34, 33, 31, 0.95)' },
+    ],
+  },
+} as const satisfies Record<string, MaterialTone>;
 
 export const color = {
   // ==========================================================================
   // Grounds
   // ==========================================================================
-  /** Page canvas behind every screen: paper in light, booth charcoal in dark. */
-  bg: { light: '#F6F5F3', dark: '#0C0C0D' },
-  /** Cards, inputs, sheets and list groups, set on `bg`. */
-  surface: { light: '#FFFFFF', dark: '#18181A' },
-  /** Third neutral: segment tracks, chips at rest, icon tiles, disabled buttons, skeletons. */
+  /** Page canvas behind every screen: warm ivory in light, warm charcoal in dark. */
+  bg: BG,
+  /** Opaque cards, inputs and list groups (the solid twin of the card glass). */
+  surface: SURFACE,
+  /** Third neutral: segment tracks, chips at rest, skeletons, disabled buttons. */
   chip: CHIP,
-  /** Pressed state of full-width rows on `surface`. */
-  pressedFill: { light: '#ECEBE7', dark: '#26262A' },
-  /** Selected thumb of a segmented control on its chip track (iOS lifts it lighter in dark). */
-  segmentThumb: { light: '#FFFFFF', dark: '#4A4A4F' },
+  /** Pressed state of rows and tiles. */
+  pressedFill: { light: '#F0E8DB', dark: '#34322E' },
+  /** Selected thumb of a segmented control on its track. */
+  segmentThumb: { light: '#FFFFFF', dark: '#55524C' },
+  /** The icon box at the start of a row: a warm tint carrying `accentText`. */
+  iconBox: { light: '#F1EEE8', dark: '#393631' },
 
   // ==========================================================================
-  // Text
+  // Text. The design draws one muted ink; `tertiary` is the same value, so a
+  // placeholder or a disabled label never drops below AA.
   // ==========================================================================
   text: {
     primary: TEXT_PRIMARY,
-    secondary: { light: '#5A5650', dark: '#A9A6A0' },
-    tertiary: { light: '#66625B', dark: '#8F8C86' },
+    secondary: TEXT_SECONDARY,
+    tertiary: TEXT_SECONDARY,
   },
 
-  /** Decorative hairlines between rows. Too faint to mark a control. */
-  border: { light: '#E4E2DE', dark: '#2B2B2F' },
-  /** Outlines that identify a control (text fields, unselected checkboxes). 3:1 on every ground. */
-  borderControl: { light: '#8A867F', dark: '#7A7873' },
+  /** Hairlines between rows. */
+  border: LINE,
+  /** Outlines that identify a control (checkboxes, outlines under Increase Contrast). 3:1 on every ground. */
+  borderControl: { light: '#8A867F', dark: '#8C8881' },
   /** Keyboard / Switch Control focus outline. */
-  focusRing: { light: '#8A5600', dark: '#F0B23E' },
+  focusRing: GOLD_INK,
 
   // ==========================================================================
-  // The one accent
+  // Amber
   // ==========================================================================
-  /** Slate Amber. Fill of the one primary button, selected segment, current step, Booked moment. */
-  accent: { light: '#E8A33D', dark: '#F0B23E' },
-  accentPressed: { light: '#D18E28', dark: '#D99C2B' },
-  /** Text and icons on an `accent` fill. Always ink: white on amber fails. */
-  accentContrast: { light: '#121212', dark: '#121212' },
-  /** Tinted fill for selected chips, count badges, tinted buttons. Carries `accentText`. */
-  accentSoft: { light: '#FBEFD9', dark: '#33270F' },
-  /** Amber as text: links, selected labels, the Shortlisted word. */
-  accentText: { light: '#8A5600', dark: '#F0B23E' },
+  /** The gold fill: the primary button's flat twin, progress, a selected switch. */
+  accent: { light: GOLD, dark: GOLD },
+  accentPressed: { light: '#C98F3C', dark: '#C98F3C' },
+  /** The primary button's gradient, top to bottom, and its rim. */
+  accentGradient: {
+    start: { light: '#F4C46F', dark: '#F4C46F' },
+    end: { light: '#E6A741', dark: '#E6A741' },
+    edge: { light: '#D49736', dark: '#D49736' },
+  },
+  /** Text and icons on an amber fill. Always dark ink: white on amber fails. */
+  accentContrast: { light: '#241A0B', dark: '#241A0B' },
+  /** Selected chips, tinted buttons. Carries `accentText`. */
+  accentSoft: AMBER_SOFT,
+  /** Amber as text: links, text buttons, selected labels. */
+  accentText: GOLD_INK,
 
   // ==========================================================================
   // Semantic
   // ==========================================================================
-  /** Green marks for verified and booked only. For text use `successInk`. */
-  success: { light: '#12845A', dark: '#34C38A' },
-  successSoft: { light: '#E2F5EC', dark: '#10302A' },
-  successInk: { light: '#0D6E4B', dark: '#34C38A' },
+  /** Green marks for verified, live and booked. */
+  success: GREEN,
+  successSoft: GREEN_SOFT,
+  successInk: GREEN,
   /** Waiting-on-someone marks. Always paired with a word. */
   warning: { light: '#8A5300', dark: '#E9B35B' },
   warningSoft: { light: '#FCF0DE', dark: '#33260F' },
   warningInk: { light: '#7A4900', dark: '#E9B35B' },
-  /** Destructive actions and errors. */
-  danger: { light: '#C2362F', dark: '#F2706A' },
-  /** Text on a `danger` fill (dark ink in dark mode because the fill lightens). */
+  /** Destructive actions and errors; the label of the soft danger button. */
+  danger: DANGER,
+  /** Text on a `danger` fill. */
   dangerContrast: { light: '#FFFFFF', dark: '#1A0605' },
-  dangerSoft: { light: '#FBE9E7', dark: '#381A19' },
-  /**
-   * The only blue: links inside running text. Not a status colour (DESIGN.md
-   * noise budget allows three status tones: neutral, accent text, green).
-   */
+  /** The danger button's fill. */
+  dangerSoft: { light: '#FFEDEB', dark: '#492421' },
+  /** Links inside running text only. Not a status colour. */
   info: INFO,
   infoSoft: INFO_SOFT,
-  /** The verified tick beside a name. Green means checked by ON-SET. */
-  verified: { light: '#0D6E4B', dark: '#34C38A' },
-  /** @deprecated v2 removed the minor flag colour; kept as warning ink for old call sites. */
-  minor: { light: '#7A4900', dark: '#E9B35B' },
-  /** @deprecated v1 seasonal highlight; rides accent text in v2. */
-  seasonHighlight: { light: '#8A5600', dark: '#F0B23E' },
+  /** The verified tick beside a name. */
+  verified: GREEN,
 
   // ==========================================================================
-  // Project types (round 4). Roles and projects carry no photo or video, so a
-  // project shows its type group as a muted tint with the icon in a darker
-  // tone of the same hue (ProjectTypeTile). Four groups cover the eight
-  // project types (src/design/project-type.ts). Mirrors the design system's
-  // `type-drama-*`, `type-advertising-*`, `type-online-*` and
-  // `type-music-live-*` (`-tint` / `-icon`). Drama and Advertising alias
-  // existing tokens; teal and plum exist only here. The design system also
-  // defines high-contrast values for teal and plum; the app has no
-  // high-contrast theme, so only light and dark are mirrored. Amber stays
-  // for actions only. The type's name is always shown or spoken with it.
+  // Project types: a muted tint with the icon in a darker tone of the same
+  // hue (ProjectTypeTile). The type's name is always shown or spoken with it.
   // ==========================================================================
   projectType: {
     drama: { tint: CHIP, icon: TEXT_PRIMARY },
@@ -127,20 +209,18 @@ export const color = {
   // Booking lifecycle (calendar dots and timeline marks).
   booking: {
     pending: { light: '#7A4900', dark: '#E9B35B' },
-    active: { light: '#121212', dark: '#F2F1EE' },
-    completed: { light: '#0D6E4B', dark: '#34C38A' },
-    disputed: { light: '#C2362F', dark: '#F2706A' },
-    cancelled: { light: '#5A5650', dark: '#A9A6A0' },
+    active: TEXT_PRIMARY,
+    completed: GREEN,
+    disputed: DANGER,
+    cancelled: TEXT_SECONDARY,
   },
 
   // ==========================================================================
-  // Slate and media: the same in every theme
+  // Media: the same in every theme
   // ==========================================================================
-  /** The tally light: REC dot, record button, unread badges. */
+  /** The tally light: REC dot, unread badges. */
   tally: '#E5484D',
-  /** @deprecated use `tally`. */
-  recording: '#E5484D',
-  slateInk: '#121212',
+  slateInk: '#151515',
   slatePaper: '#F6F5F3',
   onMedia: {
     primary: '#FFFFFF',
@@ -148,122 +228,106 @@ export const color = {
     faint: 'rgba(255, 255, 255, 0.38)',
   },
   scrim: {
-    /** Dim behind a sheet or dialog (light value; dark uses scrimSheet.dark). */
-    soft: 'rgba(12, 12, 13, 0.32)',
-    strong: 'rgba(12, 12, 13, 0.45)',
+    soft: 'rgba(22, 21, 20, 0.32)',
+    strong: 'rgba(22, 21, 20, 0.45)',
     /** Bottom stop under text on a photo, and pills over a camera frame. */
-    overlay: 'rgba(12, 12, 13, 0.60)',
+    overlay: 'rgba(22, 21, 20, 0.60)',
   },
-  scrimSheet: { light: 'rgba(12, 12, 13, 0.32)', dark: 'rgba(0, 0, 0, 0.5)' },
+  /** Dim behind a sheet or dialog. */
+  scrimSheet: { light: 'rgba(22, 21, 20, 0.4)', dark: 'rgba(0, 0, 0, 0.5)' },
 
   // ==========================================================================
-  // Floating glass (chrome only). iOS 27 lets people set glass from clear to
-  // tinted, so a label on glass never leans on the glass: a translucent veil
-  // of the solid twin sits between the glass and the label, enough for AA
-  // over a pure black or white photo with the glass fully clear (checked
-  // that way by scripts/check-contrast.ts).
+  // Glass. Each tone is one kind of surface; components name the tone and
+  // never pick a fill themselves (components/ui/chrome-material.tsx).
   // ==========================================================================
-  /** Veil under ink labels and icons on neutral glass (round buttons, overlays, the bar). */
-  chromeVeil: { light: 'rgba(255, 255, 255, 0.6)', dark: 'rgba(24, 24, 26, 0.7)' },
-  /** Veil under the ink label of the amber-tinted primary. */
-  chromeVeilAccent: { light: 'rgba(232, 163, 61, 0.8)', dark: 'rgba(240, 178, 62, 0.8)' },
+  glass,
 
-  // ==========================================================================
-  // Shadows: floating chrome only (tab bar, toast, floating buttons, sheets).
-  // ==========================================================================
+  /**
+   * The tab bar's sliding highlight. It rides on the bar, so its label is
+   * contrast-checked over the bar's veil and its solid twin.
+   */
+  lens: {
+    start: { light: 'rgba(255, 240, 214, 0.8)', dark: 'rgba(236, 200, 143, 1)' },
+    end: { light: 'rgba(233, 195, 141, 0.53)', dark: 'rgba(236, 200, 143, 1)' },
+    edge: { light: 'rgba(255, 255, 255, 0.9)', dark: 'rgba(255, 255, 255, 0.2)' },
+    /** Solid twin: the amber selection fill (light) and the gold lens (dark). */
+    solid: { light: '#F0E6D5', dark: '#ECC88F' },
+    /** The selected tab's label and icon. */
+    ink: { light: '#211D16', dark: '#241B12' },
+  },
+
+  /** The ripple that spreads from a touch on glass and on the amber primary. */
+  ripple: { light: 'rgba(255, 255, 255, 0.4)', dark: 'rgba(255, 255, 255, 0.14)' },
+
+  /** Shadow colours, from faint (cards) to strong (bars and sheets). */
   shadow: {
-    sm: { light: 'rgba(18, 18, 18, 0.06)', dark: 'rgba(0, 0, 0, 0.40)' },
-    md: { light: 'rgba(18, 18, 18, 0.08)', dark: 'rgba(0, 0, 0, 0.50)' },
-    lg: { light: 'rgba(18, 18, 18, 0.14)', dark: 'rgba(0, 0, 0, 0.60)' },
+    sm: { light: 'rgba(70, 59, 37, 0.06)', dark: 'rgba(0, 0, 0, 0.30)' },
+    md: { light: 'rgba(37, 29, 20, 0.10)', dark: 'rgba(0, 0, 0, 0.45)' },
+    lg: { light: 'rgba(33, 27, 35, 0.16)', dark: 'rgba(0, 0, 0, 0.55)' },
   },
 } as const;
+
+export type GlassTone = keyof typeof glass;
 
 // =============================================================================
 // Typography
 // -----------------------------------------------------------------------------
-// IBM Plex in both scripts at the iOS text-style sizes (Plex has the same
-// x-height as SF, measured). Arabic uses the SAME sizes with taller lines:
-// Plex Sans Arabic letters stand ~30% taller than Latin lowercase at equal
-// size, so a size bump reads oversized.
+// Inter for Latin script and digits, IBM Plex Sans Arabic for Arabic, on iOS
+// and Android alike. In Arabic, a Latin word or a number inside a sentence is
+// set in Inter by the Text component (src/lib/script-runs.ts splits the
+// runs), so digits look the same in both languages.
 //
-// Families by role and locale:
-//   sans     — Plex Sans (en) / Plex Sans Arabic (ar, which also carries Latin)
-//   display  — Plex Sans Condensed (en) / Plex Sans Arabic Bold (ar); one line per screen
-//   mono     — Plex Mono; slate data only (scene, take, timecode, reference). Never Arabic words.
+// Line heights. Inter's line box (hhea) is 1.21 em; the design sets headings
+// tighter, which Inter's caps and descenders survive. Plex Sans Arabic's line
+// box is 1.5 em (ascender 1.085, descender 0.415) and its stacked marks reach
+// 1.73 em, so every Arabic line height is at least 1.5 × size and reading
+// text gets more; src/design/type-ramp.test.ts holds the rule.
 // =============================================================================
 
 export type FontWeight = '400' | '500' | '600' | '700';
-export type FontRole = 'sans' | 'display' | 'mono';
 export type FontLocale = 'en' | 'ar';
 
-const FONT_ASSETS: Record<FontLocale, Record<FontRole, Record<FontWeight, string>>> = {
-  en: {
-    sans: {
-      '400': 'IBMPlexSans_400Regular',
-      '500': 'IBMPlexSans_500Medium',
-      '600': 'IBMPlexSans_600SemiBold',
-      '700': 'IBMPlexSans_700Bold',
-    },
-    display: {
-      // Display is set heavy; lighter requests resolve to the lightest loaded face.
-      '400': 'IBMPlexSansCondensed_600SemiBold',
-      '500': 'IBMPlexSansCondensed_600SemiBold',
-      '600': 'IBMPlexSansCondensed_600SemiBold',
-      '700': 'IBMPlexSansCondensed_700Bold',
-    },
-    mono: {
-      // Only Medium and SemiBold are loaded (app/_layout.tsx).
-      '400': 'IBMPlexMono_500Medium',
-      '500': 'IBMPlexMono_500Medium',
-      '600': 'IBMPlexMono_600SemiBold',
-      '700': 'IBMPlexMono_600SemiBold',
-    },
-  },
-  ar: {
-    sans: {
-      '400': 'IBMPlexSansArabic_400Regular',
-      '500': 'IBMPlexSansArabic_500Medium',
-      '600': 'IBMPlexSansArabic_600SemiBold',
-      '700': 'IBMPlexSansArabic_700Bold',
-    },
-    display: {
-      '400': 'IBMPlexSansArabic_400Regular',
-      '500': 'IBMPlexSansArabic_500Medium',
-      '600': 'IBMPlexSansArabic_600SemiBold',
-      '700': 'IBMPlexSansArabic_700Bold',
-    },
-    // Slate data is Latin and digits; mono stays Plex Mono in both locales.
-    mono: {
-      // Only Medium and SemiBold are loaded (app/_layout.tsx).
-      '400': 'IBMPlexMono_500Medium',
-      '500': 'IBMPlexMono_500Medium',
-      '600': 'IBMPlexMono_600SemiBold',
-      '700': 'IBMPlexMono_600SemiBold',
-    },
-  },
+const LATIN_FACES: Record<FontWeight, string> = {
+  '400': 'Inter_400Regular',
+  '500': 'Inter_500Medium',
+  '600': 'Inter_600SemiBold',
+  '700': 'Inter_700Bold',
 };
 
-/**
- * The exact font asset for a role, weight and locale. Each weight is its own
- * asset, so callers set `fontFamily` only (never `fontWeight`, which makes iOS
- * synthesise bold on an already-bold face).
- */
-export function fontFamilyFor(
-  locale: FontLocale,
-  weight: FontWeight = '400',
-  role: FontRole = 'sans',
-): string {
-  return FONT_ASSETS[locale][role][weight];
+const ARABIC_FACES: Record<FontWeight, string> = {
+  '400': 'IBMPlexSansArabic_400Regular',
+  '500': 'IBMPlexSansArabic_500Medium',
+  '600': 'IBMPlexSansArabic_600SemiBold',
+  '700': 'IBMPlexSansArabic_700Bold',
+};
+
+/** Plex Sans Arabic's line box in em (hhea ascender + descender). */
+export const ARABIC_LINE_BOX_EM = 1.5;
+/** Inter's line box in em (hhea ascender + descender). */
+export const LATIN_LINE_BOX_EM = 1.21;
+
+/** The Inter face for a weight: Latin script and digits, in both languages. */
+export function latinFontFamily(weight: FontWeight = '400'): string {
+  return LATIN_FACES[weight];
 }
 
-interface TypeStyle {
-  size: number;
-  lineHeight: number;
+/**
+ * The face for a locale and weight: Inter in English, Plex Sans Arabic in
+ * Arabic. Each weight is its own asset, so callers set `fontFamily` only
+ * (never `fontWeight`, which makes iOS synthesise bold on a bold face).
+ */
+export function fontFamilyFor(locale: FontLocale, weight: FontWeight = '400'): string {
+  return locale === 'en' ? LATIN_FACES[weight] : ARABIC_FACES[weight];
+}
+
+export interface TypeStyle {
+  readonly size: number;
+  readonly lineHeight: number;
   /** Arabic line height at the same size (taller for dots and marks). */
-  arLineHeight: number;
-  letterSpacing: number;
-  weight: FontWeight;
-  role: FontRole;
+  readonly arLineHeight: number;
+  /** Latin tracking. Arabic is never tracked: it breaks the joins. */
+  readonly letterSpacing: number;
+  readonly weight: FontWeight;
 }
 
 const style = (
@@ -271,64 +335,46 @@ const style = (
   lineHeight: number,
   arLineHeight: number,
   weight: FontWeight,
-  role: FontRole = 'sans',
   letterSpacing = 0,
-): TypeStyle => ({ size, lineHeight, arLineHeight, letterSpacing, weight, role });
+): TypeStyle => ({ size, lineHeight, arLineHeight, letterSpacing, weight });
 
-// The v2 ramp (iOS text styles). Use these names in new and migrated code.
+// The design's ramp, on its 390 pt frame. Sizes scale with Dynamic Type.
 const ramp = {
-  /** Hero moments only (role hero, booked, onboarding). One per screen. */
-  hero: style(44, 48, 56, '700', 'display'),
-  /** Tab-root titles. iOS Large Title. */
-  largeTitle: style(34, 40, 48, '700', 'sans', 0.2),
-  /** Screen titles inside flows. iOS Title 1. */
-  title1: style(28, 34, 40, '700'),
-  /** Sheet titles and section heads. iOS Title 2. */
-  title2: style(22, 28, 34, '700'),
-  /** Card titles: roles, projects, people. iOS Title 3. */
-  title3: style(20, 26, 30, '600'),
-  /** Nav bar titles, card titles. iOS Headline. */
-  headline: style(17, 22, 26, '600'),
-  /** List row titles (Plex Medium reads like SF Semibold). */
-  rowTitle: style(17, 22, 26, '500'),
-  /** Reading text: role briefs, sides, bios, messages. iOS Body. */
-  body: style(17, 26, 28, '400'),
-  /** Running UI text and text people type. iOS Callout. */
-  callout: style(16, 22, 26, '400'),
-  /** Buttons, tabs, chips, segment labels, text buttons. iOS Subheadline semibold. */
-  label: style(15, 20, 22, '600'),
-  /** Secondary row text. iOS Subheadline. */
-  subhead: style(15, 20, 24, '400'),
-  /** Metadata, field hints, timestamps. iOS Footnote. */
-  footnote: style(13, 18, 22, '400'),
+  /** Welcome and success moments only. One per screen. */
+  hero: style(40, 42, 60, '700', -1.9),
+  /** Tab-root titles in the screen header. */
+  largeTitle: style(33, 36, 50, '700', -1.3),
+  /** Success and confirmation titles. */
+  title1: style(28, 32, 42, '700', -1),
+  /** Section heads. */
+  title2: style(22, 27, 34, '700', -0.65),
+  /** Pushed-screen titles in the compact header. */
+  title3: style(21, 26, 32, '700', -0.5),
+  /** Card titles: roles, projects, people. */
+  headline: style(16, 21, 26, '700', -0.15),
+  /** Row titles. */
+  rowTitle: style(15, 19, 24, '700'),
+  /** Reading text: briefs, bios, messages. */
+  body: style(15, 22, 26, '400'),
+  /** Running UI text and text people type. */
+  callout: style(14, 21, 24, '400'),
+  /** Buttons. */
+  label: style(15, 20, 24, '700'),
+  /** Secondary row text and fact rows. */
+  subhead: style(13, 18, 22, '400'),
+  /** Metadata, field hints, timestamps. */
+  footnote: style(12, 17, 20, '400'),
   /** Fees, counts and dates that line up (tabular figures). */
-  figure: style(15, 20, 24, '500'),
-  /** Badges, tags and tab labels only, never sentences. iOS Caption 1. */
-  caption: style(12, 16, 18, '500'),
-  /** Slate data: scene, take, timecode, booking reference. Uppercase Latin. */
-  slate: style(13, 16, 18, '500', 'mono', 0.5),
-} as const;
+  figure: style(15, 20, 24, '600'),
+  /** Chips, tags, segment labels. */
+  caption: style(12, 16, 19, '600'),
+  /** Tab bar labels. */
+  tabLabel: style(11, 14, 17, '500', -0.1),
+  /** Booking references and codes: Latin and digits, tabular. */
+  slate: style(13, 16, 20, '600', 0.5),
+} as const satisfies Record<string, TypeStyle>;
 
-// v1 names, kept so screens compile while they are migrated. Each maps to the
-// nearest v2 style; new code must not use them.
-const legacy = {
-  /** @deprecated use `title1`. */
-  displayLg: ramp.title1,
-  /** @deprecated use `title2`. */
-  display: ramp.title2,
-  /** @deprecated use `title2`. */
-  h1: ramp.title2,
-  /** @deprecated use `headline`. */
-  h2: ramp.headline,
-  /** @deprecated use `rowTitle` (or `headline` for a card title). */
-  h3: ramp.rowTitle,
-  /** @deprecated use `subhead` (secondary text) or `footnote` (metadata). */
-  bodySm: ramp.subhead,
-} as const;
-
-export const typography = {
-  scale: { ...ramp, ...legacy },
-} as const;
+export const typography = { scale: ramp } as const;
 
 export type TypeVariant = keyof typeof typography.scale;
 
@@ -347,63 +393,114 @@ export const space = {
   16: 64,
 } as const;
 
-// Concentric corners (inner = outer − padding): fields and media 12, buttons
-// 14, cards and list groups 16, sheets 24, pills for chips, segments, avatars.
+// Soft, generous corners; pills for chips, buttons and the tab bar.
 export const radius = {
   /** Checkboxes, tiny thumbnails. */
   xs: 6,
-  /** Tags and the slate card. */
+  /** Tags. */
   sm: 8,
-  /** Text fields, media inside a card, list thumbnails. */
-  md: 12,
-  /** In-content buttons. */
-  button: 14,
+  /** The icon box at the start of a row. */
+  icon: 13,
+  /** Media inside a tile. */
+  media: 14,
+  /** Text fields, notices, photos and media in a card. */
+  md: 16,
+  /** The search field. */
+  search: 18,
+  /** Tiles. */
+  tile: 20,
+  /** The segmented track; its thumb sits 4 inside it. */
+  segment: 22,
   /** Cards and list groups. */
-  lg: 16,
-  /** Sheets and dialogs drawn by the app. */
-  xl: 24,
-  /** The talent profile's hero photo pager (ProfileOverview board). */
-  hero: 28,
+  lg: 23,
+  /** Buttons: a pill at their 50 pt height. */
+  button: 25,
+  /** Hero photos. */
+  hero: 25,
+  /** Sheets. */
+  xl: 30,
+  /** The tab bar and the floating dock. */
+  bar: 35,
   pill: 999,
 } as const;
 
-/** Control sizes (visual height; hit area always reaches MIN_TOUCH_TARGET). */
+/** Control sizes (visual height; the hit area always reaches MIN_TOUCH_TARGET). */
 export const size = {
   /** Small buttons, chips, segments. */
-  controlSm: 36,
+  controlSm: 40,
   /** Buttons, text fields, select, search. */
   control: 50,
   /** The one large action at the bottom of a flow. */
-  controlLg: 52,
-  /** Minimum one-line list row. */
-  row: 52,
+  controlLg: 53,
+  /** A navigable list row (icon box or avatar, title, subtitle). */
+  row: 63,
+  /** A label / value fact row. */
+  factRow: 44,
+  /** The icon box at the start of a row. */
+  iconBox: 41,
   icon: 20,
   iconLg: 24,
-  /** Hairline width on native (0.5 pt rendered as the device hairline). */
+  /** Hairline width on native (rendered as the device hairline). */
   hairline: 1,
-  /** Outline of solid floating chrome under Increase Contrast: a full point, not a hairline. */
+  /** Outline of solid chrome under Increase Contrast: a full point, not a hairline. */
   outlineStrong: 1,
 } as const;
 
+/**
+ * Shadows, by what casts them: the theme's `shadow.<color>`, a blur radius
+ * and an offset; Android elevation casts from the view's own fill.
+ */
+export const shadows = {
+  /** Cards and tiles: a faint lift. */
+  card: { color: 'sm', radius: 4, offset: { width: 0, height: 2 }, elevation: 1 },
+  /** Buttons, round buttons, toasts. */
+  float: { color: 'md', radius: 12, offset: { width: 0, height: 6 }, elevation: 4 },
+  /** The tab bar and the floating dock. */
+  bar: { color: 'lg', radius: 15, offset: { width: 0, height: 10 }, elevation: 8 },
+  /** Sheets, lifted from below. */
+  sheet: { color: 'lg', radius: 25, offset: { width: 0, height: -5 }, elevation: 16 },
+} as const satisfies Record<
+  string,
+  {
+    color: keyof typeof color.shadow;
+    radius: number;
+    offset: { width: number; height: number };
+    elevation: number;
+  }
+>;
+
+export type ShadowName = keyof typeof shadows;
+
 export const motion = {
   // `instant` is for press feedback, where anything slower reads as lag.
-  duration: { instant: 80, fast: 150, base: 220, slow: 360, skeletonDelay: 300 },
+  duration: {
+    instant: 80,
+    fast: 180,
+    base: 240,
+    /** The screen enter animation. */
+    slow: 380,
+    /** The lens sliding between tabs. */
+    lens: 440,
+    /** A ripple spreading from the touch. */
+    ripple: 650,
+    /** One leg of the moving background's drift. */
+    drift: 13000,
+    skeletonDelay: 300,
+  },
   easing: {
     standard: [0.2, 0, 0, 1] as const,
     emphasized: [0.16, 1, 0.3, 1] as const,
+    /** The screen enter animation. */
+    enter: [0.17, 0.8, 0.22, 1] as const,
+    /** The glass spring: a small overshoot (the lens). */
+    spring: [0.2, 0.9, 0.22, 1.15] as const,
   },
-} as const;
-
-/**
- * The lift of floating chrome drawn solid: the tab bar capsule, the toast, and
- * the round buttons, floating action bar and photo overlays when they are not
- * on glass. Colour `shadow.md` (theme); never on content.
- */
-export const shadowFloat = {
-  radius: 16,
-  offset: { width: 0, height: 4 },
-  /** Android elevation: casts from the view's own fill and outline. */
-  elevation: 4,
+  /** Where the screen enter animation starts: a short rise and a hair of scale. */
+  enter: { translateY: 12, scale: 0.988 },
+  /** Press feedback: the scale while held. */
+  pressScale: 0.975,
+  /** The moving background's drift: scale range and rise. */
+  drift: { fromScale: 1.01, toScale: 1.09, rise: 7 },
 } as const;
 
 /**
