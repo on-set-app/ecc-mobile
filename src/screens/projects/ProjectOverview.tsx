@@ -46,8 +46,7 @@ import type { ProjectStats, ProjectView, RoleStats, RoleView } from '@/src/share
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
-// R-02 Project details — read view and DRAFT re-entry hub (UI/UX step 4a,
-// prototype "projectDetail").
+// R-02 Project details — read view and DRAFT re-entry hub (UI/UX step 4a).
 // -----------------------------------------------------------------------------
 // Simplification step 4: a live or closed project with roles opens on its
 // applicants board (app/projects/[id], src/screens/projects/board); this view

@@ -23,8 +23,7 @@ import type { ProjectView } from '@/src/shared/dto/project';
 import { ProjectStatuses } from '@/src/shared/enums';
 
 // =============================================================================
-// /projects/[id]/settings — Project settings (UI/UX step 4a, prototype
-// "projectSettings"). Reached from the project page's round "…" button and
+// /projects/[id]/settings — Project settings (UI/UX step 4a). Reached from the project page's round "…" button and
 // its Manage project list, and from the applicants board's "…" menu.
 // -----------------------------------------------------------------------------
 //   1. The project and its status (an archived draft says Archived).

@@ -19,8 +19,8 @@ import type { ProjectView } from '@/src/shared/dto/project';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
-// ProjectRow — one project on the Projects tab (prototype "projectRow"): a
-// card tapped as a whole. The project-type tile stands where a poster would
+// ProjectRow — one project on the Projects tab (UI/UX step 4a): a card
+// tapped as a whole. The project-type tile stands where a poster would
 // (projects carry no media), then the title with an amber "N new" when
 // unseen applicants wait, one meta line "Type · dates · place", the funnel
 // as a sentence once the call has been out, the status tag where the shelf

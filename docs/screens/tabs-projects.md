@@ -4,7 +4,7 @@
 **Who sees it:** signed-in producers (tab hidden for talent; talent deep-links see a placeholder)
 
 ## Purpose
-The producer's home: what needs them now, their projects on three shelves, and the way to start a new one (UI/UX step 4a, prototype "projects").
+The producer's home: what needs them now, their projects on three shelves, and the way to start a new one (UI/UX step 4a).
 
 ## Entry points
 - "Projects" tab (producer tab bar).

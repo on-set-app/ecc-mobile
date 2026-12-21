@@ -4,7 +4,7 @@
 **Who sees it:** The owning producer with a DRAFT.
 
 ## Purpose
-Read-only confirmation of the whole project, then Submit for review (UI/UX step 4a, prototype "projectReview").
+Read-only confirmation of the whole project, then Submit for review (UI/UX step 4a).
 
 ## Entry points
 - Continue on `/projects/[id]/roles`; the floating dock on a complete draft's page.

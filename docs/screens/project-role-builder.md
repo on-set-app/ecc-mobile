@@ -11,7 +11,7 @@ Full-screen role form in two modes: create (no `roleId`) or edit (seeded from th
 
 ## UI structure
 - A modal form sheet: Cancel leading, Add (create) or Save (edit) trailing; no step counter.
-- Five titled sections (`Section`), in the prototype's "roleCreate" order (UI/UX step 4a):
+- Five titled sections (`Section`), in the order of UI/UX step 4a:
   1. **Basics** — role title, talent type chips, how many people.
   2. **Who** — gender, playing age (from / to), height and weight (optional).
   3. **Skills & dialects** — required and preferred skills as rows opening the picker sheet; dialects as a grouped checklist.

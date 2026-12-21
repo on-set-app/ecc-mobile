@@ -53,8 +53,7 @@ import { Roles, type ProjectStatus } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
-// R-01 Projects — the producer's tab root and home (UI/UX step 4a, prototype
-// "projects").
+// R-01 Projects — the producer's tab root and home (UI/UX step 4a).
 // -----------------------------------------------------------------------------
 // The page header (ScreenHeader): the large title leading, the bell (this is
 // the producer's home tab) and a round "+" for a new project trailing. No

@@ -23,11 +23,10 @@ import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOf
 // project" pops back first and then opens the project, so Back from there
 // lands on home rather than on a wizard step for a call that is now locked.
 //
-// UI/UX step 4a (prototype "projectPublished"): the confirmation layout —
-// the art, the title, what happens next, and "View project" as the one
-// primary. The prototype's check disc is the film reel here (decision 11):
-// the project is sent for review, not yet live, and the check stays with a
-// confirmed booking.
+// UI/UX step 4a: the confirmation layout — the art, the title, what
+// happens next, and "View project" as the one primary. The art is the film
+// reel, not a check (decision 11): the project is sent for review, not yet
+// live, and the check stays with a confirmed booking.
 // =============================================================================
 
 const HOME_HREF = '/(tabs)/projects';

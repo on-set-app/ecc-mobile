@@ -87,7 +87,7 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // (decision 3) put on this step is gone; the project-type tile leads the
 // summary instead. A cover saved before stays on the server untouched.
 //
-// UI/UX step 4a (prototype "projectReview"): the page header, the project
+// UI/UX step 4a: the page header, the project
 // as one card (tile, title, type, brief), Dates and location, Roles, then
 // "Before publishing" (the go-live note), and the bottom bar: the form
 // message, Submit, and "Edit details" under it. UI/UX step 7 adds its

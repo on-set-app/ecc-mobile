@@ -4,7 +4,7 @@
 **Who sees it:** Signed-in producer.
 
 ## Purpose
-Step 1 of the producer wizard (UI/UX step 4a, prototype "projectCreate"): title, type and project brief; saves a DRAFT. With `?id=` it is the edit form for those fields.
+Step 1 of the producer wizard (UI/UX step 4a): title, type and project brief; saves a DRAFT. With `?id=` it is the edit form for those fields.
 
 ## Entry points
 - "+" and New project on the Projects tab; Edit project in Project settings; the Project step on a draft's page; Edit details on Review.

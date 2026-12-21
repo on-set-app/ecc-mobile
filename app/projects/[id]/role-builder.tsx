@@ -83,7 +83,7 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 //   /projects/[id]/role-builder                      → create
 //   /projects/[id]/role-builder?roleId=<id>          → edit
 //
-// Five titled sections (Section), in the prototype's "roleCreate" order:
+// Five titled sections (Section), in the order of UI/UX step 4a:
 // basics / specs / skills+dialects / description / pay. payAmountEgp Input only mounts when payStatus === 'PAID'
 // (the conditional render is the source of truth — no animation needed
 // for Sprint 2; the explicit-null patch on submit guarantees the merged
