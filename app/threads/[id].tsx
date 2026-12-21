@@ -82,7 +82,7 @@ import {
   declineBooking,
   issueBooking,
 } from '@/src/lib/booking-client';
-import { withPin } from '@/src/lib/inbox';
+import { pinFields } from '@/src/lib/inbox';
 import { quoteOf, replyInput, replyRefusalCopyKey, replyTargetRefusal } from '@/src/lib/message-reply';
 import {
   getThread,
@@ -222,7 +222,14 @@ function ThreadDetailScreen() {
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   // The message being replied to, shown above the composer until sent.
-  const [quote, setQuote] = useState<MessageQuote | null>(null);
+  // Held with the thread it belongs to, so opening another thread (the same
+  // screen with a new id) never carries a quote across.
+  const [reply, setReply] = useState<{ threadId: string; quote: MessageQuote } | null>(null);
+  const quote = reply !== null && reply.threadId === id ? reply.quote : null;
+  /** Clear the quote, but only if it is still the one with this id (a newer pick stays). */
+  const clearQuote = useCallback((quoteId?: string) => {
+    setReply((prev) => (prev === null || quoteId === undefined || prev.quote.id === quoteId ? null : prev));
+  }, []);
   // Inline booking-action state: which mutation is in flight, and whether
   // the reason-capture modal is open (decline/cancel both need a reason).
   const [busyAction, setBusyAction] = useState<BookingBusyAction>(null);
@@ -382,6 +389,7 @@ function ThreadDetailScreen() {
     if (trimmed.length === 0) return;
     setSending(true);
     try {
+      const sentQuoteId = quote?.id;
       const result = await sendThreadMessage(id, replyInput(trimmed, quote));
       const newMsg: MessageItem = {
         ...result.message,
@@ -390,7 +398,7 @@ function ThreadDetailScreen() {
       setMessages((prev) => [newMsg, ...prev]);
       knownIds.current.add(newMsg.id);
       setBody('');
-      setQuote(null);
+      if (sentQuoteId) clearQuote(sentQuoteId);
       // QA 2026-11-02: a redacted send raises no toast. The note under the
       // newest redacted bubble says it once; toast + footnote + footer used
       // to state the same rule three times at once.
@@ -399,7 +407,7 @@ function ThreadDetailScreen() {
       // SYSTEM line): drop the quote, keep the draft, say why.
       const refusal = replyTargetRefusal(err);
       if (refusal) {
-        setQuote(null);
+        if (quote) clearQuote(quote.id);
         toast.showError(t(replyRefusalCopyKey(refusal)));
         return;
       }
@@ -421,7 +429,7 @@ function ThreadDetailScreen() {
     } finally {
       setSending(false);
     }
-  }, [body, errorAudience, id, loadInitial, quote, sending, t, toast]);
+  }, [body, clearQuote, errorAudience, id, loadInitial, quote, sending, t, toast]);
 
   // Pin / unpin from the options sheet: the header's state flips at once and
   // goes back, with a toast, if the server refuses.
@@ -435,10 +443,9 @@ function ThreadDetailScreen() {
           ? { ...prev, thread: { ...prev.thread, pinned: source.pinned, pinnedAt: source.pinnedAt } }
           : prev,
       );
-    setPin(withPin(before, pin, new Date().toISOString()));
+    setPin(pinFields(before, pin, new Date().toISOString()));
     try {
       setPin(pin ? await pinThread(id) : await unpinThread(id));
-      toast.showSuccess(t(pin ? 'messaging.pin.done' : 'messaging.pin.undone'));
     } catch (err) {
       setPin(before);
       toast.showError(
@@ -735,7 +742,7 @@ function ThreadDetailScreen() {
     const side = isMine(message) ? viewerRole : thread.counterparty.role;
     const next = quoteOf(message, side);
     if (!next) return;
-    setQuote(next);
+    setReply({ threadId: thread.id, quote: next });
     void Haptics.selectionAsync().catch(() => undefined);
     composerRef.current?.focus();
   };
@@ -898,7 +905,7 @@ function ThreadDetailScreen() {
           <ReplyStrip
             quote={quote}
             name={quote.fromId !== null && quote.fromId === myUserId ? null : thread.counterparty.displayName}
-            onCancel={() => setQuote(null)}
+            onCancel={() => clearQuote()}
           />
         ) : null}
 
@@ -988,9 +995,11 @@ function ThreadDetailScreen() {
 // =============================================================================
 // ChatHeader — drawn in the page (DESIGN.md, Navigation rules).
 // -----------------------------------------------------------------------------
-// The round Back button leading (read first), the other side's avatar and
-// name (the screen's header; a button to their page when there is one), the
-// round options button trailing. While the thread loads only Back shows.
+// The round Back button leading (read first), the other side's avatar, their
+// name (the screen's header, never inside a button, so screen readers find
+// it by heading) and the round options button trailing. When their page can
+// be opened, the avatar is that button (a 48 pt box, announced on its own).
+// While the thread loads only Back shows.
 // =============================================================================
 
 const HEADER_AVATAR_SIZE = 40;
@@ -1009,31 +1018,13 @@ function ChatHeader({
   const { t } = useTranslation();
   const theme = useTheme();
   const name = thread ? isolate(thread.counterparty.displayName) : '';
-  const identity = thread ? (
-    <>
-      <Avatar
-        photoUrl={thread.counterparty.avatarUrl}
-        name={thread.counterparty.displayName}
-        size={HEADER_AVATAR_SIZE}
-      />
-      <Text
-        variant="title3"
-        numberOfLines={1}
-        accessibilityRole="header"
-        style={{ flexShrink: 1 }}
-      >
-        {name}
-      </Text>
-      {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
-    </>
+  const avatar = thread ? (
+    <Avatar
+      photoUrl={thread.counterparty.avatarUrl}
+      name={thread.counterparty.displayName}
+      size={HEADER_AVATAR_SIZE}
+    />
   ) : null;
-  const identityStyle = {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    minHeight: MIN_TOUCH_TARGET,
-  } as const;
 
   return (
     <View
@@ -1041,6 +1032,7 @@ function ChatHeader({
         flexDirection: 'row',
         alignItems: 'center',
         gap: space[2],
+        minHeight: MIN_TOUCH_TARGET,
         paddingHorizontal: space[3],
         paddingTop: space[1],
         paddingBottom: space[2],
@@ -1058,17 +1050,32 @@ function ChatHeader({
               ? t('messaging.openApplicantA11y', { name })
               : t('messaging.openProducerA11y', { name })
           }
-          style={({ pressed }) => [
-            identityStyle,
-            { borderRadius: radius.md },
-            pressed ? { backgroundColor: theme.pressedFill } : null,
-          ]}
+          style={({ pressed }) => ({
+            width: MIN_TOUCH_TARGET,
+            height: MIN_TOUCH_TARGET,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: MIN_TOUCH_TARGET / 2,
+            backgroundColor: pressed ? theme.pressedFill : undefined,
+          })}
         >
-          {identity}
+          {avatar}
         </Pressable>
       ) : (
-        <View style={identityStyle}>{identity}</View>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {avatar}
+        </View>
       )}
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+        {thread ? (
+          <>
+            <Text variant="title3" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
+              {name}
+            </Text>
+            {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
+          </>
+        ) : null}
+      </View>
       {onOptions ? (
         <RoundButton accessibilityLabel={t('block.moreA11y')} onPress={onOptions}>
           {({ color: ink }) => <MoreIcon color={ink} />}
@@ -1150,7 +1157,7 @@ function ThreadContextBar({
       })}
     >
       <IconSymbol name="folder" size={size.icon} color={theme.accentText} />
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: space[1] }}>
         <Text variant="subhead" numberOfLines={1} uiDirection>
           <Text variant="subhead" weight="600">
             {isolate(context.roleTitle)}
@@ -1274,7 +1281,7 @@ function MessageBubble({
         {
           alignItems: isMine ? 'flex-end' : 'flex-start',
           marginVertical: space[1],
-          gap: 2,
+          gap: space[1],
         },
         animatedStyle,
       ]}
@@ -1293,10 +1300,12 @@ function MessageBubble({
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === REPLY_ACTION) onReply?.();
         }}
-        style={[
+        // Pressed (a long press starting): the pressed fill, with ink text on
+        // either side's bubble so the words stay readable.
+        style={({ pressed }) => [
           {
             maxWidth: '78%',
-            backgroundColor: isMine ? theme.text.primary : theme.surface,
+            backgroundColor: pressed && onReply ? theme.pressedFill : isMine ? theme.text.primary : theme.surface,
             borderRadius: BUBBLE_RADIUS,
             paddingHorizontal: space[3],
             paddingVertical: space[2],
@@ -1304,30 +1313,34 @@ function MessageBubble({
           tailCorner,
         ]}
       >
-        {message.replyTo ? (
-          <View
-            style={{
-              marginBottom: space[1] + 2,
-              paddingVertical: space[1] + 2,
-              paddingHorizontal: space[2] + 1,
-              borderRadius: radius.sm,
-              backgroundColor: theme.chip,
-              borderStartWidth: QUOTE_RULE_WIDTH,
-              borderStartColor: theme.accent,
-            }}
-          >
-            <Text variant="footnote" tone="secondary" numberOfLines={QUOTE_MAX_LINES}>
-              {isolate(message.replyTo.excerpt)}
+        {({ pressed }) => (
+          <>
+            {message.replyTo ? (
+              <View
+                style={{
+                  marginBottom: space[2],
+                  paddingVertical: space[1],
+                  paddingHorizontal: space[2],
+                  borderRadius: radius.sm,
+                  backgroundColor: theme.chip,
+                  borderStartWidth: QUOTE_RULE_WIDTH,
+                  borderStartColor: theme.accent,
+                }}
+              >
+                <Text variant="footnote" tone="secondary" numberOfLines={QUOTE_MAX_LINES}>
+                  {isolate(message.replyTo.excerpt)}
+                </Text>
+              </View>
+            ) : null}
+            <Text
+              variant="body"
+              style={[{ flexShrink: 1 }, isMine && !(pressed && onReply) ? { color: theme.bg } : null]}
+            >
+              {/* Typed text keeps its own direction (first-strong isolate). */}
+              {isolate(message.body)}
             </Text>
-          </View>
-        ) : null}
-        <Text
-          variant="body"
-          style={[{ flexShrink: 1 }, isMine ? { color: theme.bg } : null]}
-        >
-          {/* Typed text keeps its own direction (first-strong isolate). */}
-          {isolate(message.body)}
-        </Text>
+          </>
+        )}
       </Pressable>
       {time ? (
         <Text
@@ -1482,7 +1495,7 @@ function ReplyStrip({
       <View
         accessible
         accessibilityLabel={`${who}: ${isolate(quote.excerpt)}`}
-        style={{ flex: 1, gap: 2 }}
+        style={{ flex: 1, gap: space[1] }}
       >
         <Text variant="footnote" weight="600" tone="secondary" numberOfLines={1}>
           {who}

@@ -10,7 +10,7 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
 - Inbox rows; notification routes (`/threads/:id`).
 
 ## UI structure
-- **ChatHeader** (drawn in the page): round Back (mirrored in Arabic, read first; the edge swipe stays), the other side's avatar (40), name (the screen's header) and verified mark, and a round options button. The avatar and name open the applicant (producer) or the producer's profile (talent, when the server sent `profileId`). Neither opens from a closed thread.
+- **ChatHeader** (drawn in the page): round Back (mirrored in Arabic, read first; the edge swipe stays), the other side's avatar (40), name and verified mark, and a round options button. The name is the screen's header and is never inside a button. The avatar is a separate button (48 pt box) that opens the applicant (producer) or the producer's profile (talent, when the server sent `profileId`); not from a closed thread.
 - **Options sheet** (menu): "Pin conversation" / "Unpin" for both sides; "Block" / "Unblock" for the talent when the producer's profile id is known.
 - **Project bar** (`ThreadContextBar`):
   - A folder mark, "Role · Project", the shoot days and city.
@@ -19,10 +19,11 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
 - Inverted list of messages (role `log`, labelled "Messages"; newest at the bottom, pages of 50 on scroll-up), with day separators.
   - Mine: ink bubble, end-aligned. Theirs: the surface bubble, start-aligned. SYSTEM lines: centred footnote text.
   - A reply shows its quote above its text: the excerpt (up to three lines) on the chip fill, with a gold rule on the start side. The bubble reads "In reply to: …" first.
+  - A bubble that can be replied to takes the pressed fill (with ink text) while pressed.
   - The SYSTEM `booking.issued` line of the embedded booking is the interactive **BookingOfferCard**.
   - The redaction note sits under the newest redacted message the viewer sent.
 - Quick replies (`ChatQuickBar`) above the composer.
-- **ReplyStrip** while replying: a reply arrow (mirrored in Arabic), "Replying to {{name}}" (or "Replying to yourself") and the one-line excerpt behind a gold start rule, then "Cancel reply" (44 pt).
+- **ReplyStrip** while replying: a reply arrow (mirrored in Arabic), "Replying to {{name}}" (or "Replying to your message") and the one-line excerpt behind a gold start rule, then "Cancel reply" (44 pt).
 - **Composer**: the pill field, the producer's + menu (`ChatActionsButton`) and the send button. A locked thread shows `ArchivedLockBar` instead (closed, archived, or "You blocked this producer").
 - Footer caption: the contact-masking rule, or that sharing is open once the booking is accepted.
 
@@ -34,11 +35,11 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
 ## Actions & navigation out
 - Load (focus): `GET /threads/:id` + `GET /threads/:id/messages?limit=50`, then `POST /threads/:id/read` and `syncAppBadge` (also after polled messages land).
 - Reply: long press a USER message, or the screen reader's "Reply" action. SYSTEM lines and locked threads offer none. The quote is built like the server's excerpt (`quoteOf`, `src/lib/message-reply.ts`).
-- Send: `POST /threads/:id/messages` with `{ body, replyToMessageId? }`; the returned message (with `replyTo`) is prepended and the quote cleared.
+- Send: `POST /threads/:id/messages` with `{ body, replyToMessageId? }`; the returned message (with `replyTo`) is prepended and the quote cleared, unless another message was picked while sending. The quote belongs to its thread, so opening another thread never carries it over.
   - `REPLY_TARGET_INVALID` (`NOT_IN_THREAD` / `SYSTEM_MESSAGE`): a toast says why, the quote is dropped and the draft kept.
   - `THREAD_BLOCKED` / `THREAD_CLOSED`: the thread locks and reloads.
   - `MESSAGE_ONLY_CONTACT`: the draft stays to be reworded.
-- Pin / Unpin (options sheet): `POST` / `DELETE /threads/:id/pin`, optimistic, rolled back with a toast on failure.
+- Pin / Unpin (options sheet): `POST` / `DELETE /threads/:id/pin`, optimistic; on failure the pin goes back and an error toast says so (no toast on success).
 - Booking actions on the offer card: `POST /bookings/:id/accept|decline|cancel|complete`, then the thread reloads.
 - Send offer (producer): `POST /applications/:id/book`, then reload.
 
