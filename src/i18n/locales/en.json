@@ -1480,7 +1480,7 @@
       "DRAFT": "Draft",
       "PENDING_REVIEW": "In review",
       "PUBLISHED": "Live",
-      "CLOSED": "Closed",
+      "CLOSED": "Finished",
       "REJECTED": "Action needed",
       "ARCHIVED": "Archived"
     },
@@ -1870,9 +1870,9 @@
         "confirmCta": "Delete draft",
         "done": "Draft deleted.",
         "errors": {
-          "notDraft": "This call is already live, so it can't be deleted. Close it instead.",
+          "notDraft": "This call is already live, so it can't be deleted. Finish it instead.",
           "generic": "Couldn't delete the draft. Try again.",
-          "notDeletable": "This project was published before or has applications, so it can't be deleted. Close it instead."
+          "notDeletable": "This project was published before or has applications, so it can't be deleted. Finish it instead."
         }
       },
       "title": "Project details",
@@ -1930,7 +1930,7 @@
     "segmentEmpty": {
       "live": "No casting calls are out right now.",
       "drafts": "Nothing in the works. Start a project and it lands here.",
-      "finished": "Projects you wrap show up here."
+      "finished": "Projects you finish show up here."
     },
     "close": {
       "confirmTitle": "Finish this project?",
@@ -2021,8 +2021,12 @@
     },
     "lifecycle": {
       "blockedTitle": "Bookings are still live",
-      "invalidTransition": "This project changed in the meantime. Here's where it is now."
-    }
+      "invalidTransition": "This project changed in the meantime. Here's where it is now.",
+      "cannotFinishYet": "This project can't be finished yet.",
+      "cannotArchiveYet": "This project can't be archived yet.",
+      "notFound": "This isn't available for this project right now."
+    },
+    "createCta": "New project"
   },
   "applications": {
     "tabTitle": "Applications",

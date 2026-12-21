@@ -81,7 +81,6 @@ const MAPPING = {
   'gearshape': 'settings',
   'checkmark.circle': 'check-circle-outline',
   'archivebox': 'archive',
-  'trash': 'delete-outline',
   'link': 'link',
 } satisfies IconMapping;
 

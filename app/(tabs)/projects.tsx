@@ -382,7 +382,7 @@ function ProjectsList() {
       {load.projects.length > 0 ? (
         <Section title={t('projects.createSection')}>
           <Button
-            label={t('projects.addA11y')}
+            label={t('projects.createCta')}
             variant="secondary"
             size="lg"
             fullWidth

@@ -265,7 +265,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
               <ProjectStatusBadge status={projectStatusKey(project)} size="md" />
             </View>
           </View>
-          <Text variant="title1" uiDirection>
+          <Text variant="title1" accessibilityRole="header" uiDirection>
             {project.title}
           </Text>
           <Text variant="callout" tone="secondary">
