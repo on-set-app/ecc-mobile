@@ -47,6 +47,22 @@ describe('403 ACCOUNT_TYPE_REQUIRED from any call', () => {
     await flush();
   });
 
+  it('runs a refusal with the current token after a run from a stale one, not dropping it', async () => {
+    let release: () => void = () => undefined;
+    const handler = jest.fn((_token: string | null) => new Promise<void>((resolve) => (release = resolve)));
+    setAccountTypeRequiredHandler(handler);
+    reportRefusal(403, 'ACCOUNT_TYPE_REQUIRED', 'stale');
+    reportRefusal(403, 'ACCOUNT_TYPE_REQUIRED', 'current');
+    reportRefusal(403, 'ACCOUNT_TYPE_REQUIRED', 'stale');
+    expect(handler).toHaveBeenCalledTimes(1);
+    release();
+    await flush();
+    expect(handler.mock.calls.map(([token]) => token)).toEqual(['stale', 'current']);
+    release();
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores every other refusal, and does nothing with no handler', async () => {
     const handler = jest.fn();
     reportRefusal(403, 'ACCOUNT_TYPE_REQUIRED');
