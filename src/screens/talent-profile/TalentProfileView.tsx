@@ -95,7 +95,7 @@ export interface TalentProfileViewProps {
   readonly ownerSlot?: ReactNode;
   /** Owner: opens the producer-style preview of this profile. */
   readonly onPreview?: () => void;
-  /** Owner: every "Edit" / "Add" of the tabs; none for a field with no editor yet. */
+  /** Owner: every "Edit" / "Add" of the tabs. */
   readonly onEdit?: ProfileEditHandler;
   /** Owner: the status pill's menu choice (the screen writes it). */
   readonly onChangeAvailability?: (choice: AvailabilityChoice) => void;
