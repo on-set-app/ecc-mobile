@@ -2790,14 +2790,18 @@
     "daysAgo_other": "{{count}}d ago"
   },
   "legal": {
-    "label": "Legal",
+    "label": "Terms & privacy",
     "tab": {
       "terms": "Terms of Service",
       "privacy": "Privacy Policy"
     },
     "sections": "Sections",
     "lastUpdated": "Last updated {{date}}",
-    "footer": "ON-SET · Cairo, Egypt · legal@on-set.app"
+    "footer": "ON-SET · Cairo, Egypt · legal@on-set.app",
+    "principles": {
+      "title": "Platform principles",
+      "body": "ON-SET connects talent and project owners. It doesn't process payments between them. Keep communication respectful and about the project, and don't share sensitive information in messages."
+    }
   },
   "settings": {
     "title": "Settings",

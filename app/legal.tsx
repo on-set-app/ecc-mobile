@@ -13,6 +13,8 @@ import {
   ListRow,
   SheetHeader,
   Segment,
+  Stack,
+  Surface,
   Text,
 } from '@/src/design/components';
 import {
@@ -41,10 +43,12 @@ import {
 // only, forced LTR, with a placeholder footer). The document follows the app
 // language and its direction; the chrome goes through i18n as usual.
 //
-// N-05. Presented as a modal: native bar, title "Legal", Done trailing (a
-// read-only sheet has only Done). Params: { tab?: 'terms' | 'privacy',
-// from?: string }. Done pops the stack; with no history (a deep link) it goes
-// to `from` (the signup consent line passes it), else home.
+// N-05. Presented as a modal: native bar, title "Terms & privacy", Done
+// trailing (a read-only sheet has only Done). The Terms tab opens with the
+// platform principles in one card, the short version of the rules.
+// Params: { tab?: 'terms' | 'privacy', from?: string }. Done pops the stack;
+// with no history (a deep link) it goes to `from` (the signup consent line
+// passes it), else home.
 // =============================================================================
 
 type LegalTab = 'terms' | 'privacy';
@@ -197,6 +201,17 @@ export default function LegalScreen() {
             gap: space[6],
           }}
         >
+          {tab === 'terms' ? (
+            <Surface padding={4}>
+              <Stack gap={2}>
+                <Text variant="headline" accessibilityRole="header">
+                  {t('legal.principles.title')}
+                </Text>
+                <Text variant="callout">{t('legal.principles.body')}</Text>
+              </Stack>
+            </Surface>
+          ) : null}
+
           <Text variant="footnote" tone="secondary">
             {t('legal.lastUpdated', { date: lastUpdated })}
           </Text>
