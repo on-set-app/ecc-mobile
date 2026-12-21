@@ -4,6 +4,7 @@ import {
   type ListThreadsQuery,
   type ThreadView,
 } from '../shared/dto/messaging';
+import { isThreadClosed, type ClosedViewer } from './booking-closed';
 import { isStaleSearchCursor } from './talent-search-cursor';
 
 // =============================================================================
@@ -17,7 +18,9 @@ import { isStaleSearchCursor } from './talent-search-cursor';
 
 /**
  * The inbox search as the server takes it: trimmed, at most 100 UTF-16
- * units, never ending on half a surrogate pair. Blank is no search.
+ * units, never ending on half a surrogate pair. Blank is no search. Nothing
+ * else: the server folds Arabic letter forms itself (alef forms, ى/ي, ة/ه),
+ * so the text goes as typed.
  */
 export function threadSearchParam(raw: string | undefined): string | undefined {
   const trimmed = raw?.trim() ?? '';
@@ -40,9 +43,11 @@ export const INBOX_TABS: readonly InboxTab[] = [InboxTabs.All, InboxTabs.Unread,
 /**
  * What a tab and a search ask the server for.
  *
- * All, Pinned and a search list closed threads too (`state=all`), so an old
- * conversation stays reachable and reads "Closed". Unread lists open threads
- * only, like the unread count in the title, with or without a search.
+ * All asks for closed threads too (`state=all`), so an old conversation
+ * stays reachable and reads "Closed". Pinned sends `pinned=true` alone: the
+ * server's pinned list already holds closed pinned threads. Unread lists
+ * open threads only, like the unread count in the title. A search changes
+ * none of this.
  */
 export function inboxQuery(
   tab: InboxTab,
@@ -54,7 +59,7 @@ export function inboxQuery(
   if (tab === InboxTabs.Unread) query.unread = true;
   if (tab === InboxTabs.Pinned) query.pinned = true;
   if (q) query.q = q;
-  if (tab !== InboxTabs.Unread) query.state = 'all';
+  if (tab === InboxTabs.All) query.state = 'all';
   if (page.cursor) query.cursor = page.cursor;
   return query;
 }
@@ -67,6 +72,26 @@ export function inboxQuery(
  */
 export function reloadLimit(loaded: number, pageSize: number): number {
   return Math.min(THREAD_PAGE_LIMIT_MAX, Math.max(pageSize, loaded));
+}
+
+/** The word that leads a row's context line. */
+export const InboxRowStatusKeys = {
+  Booked: 'messaging.rowStatus.CONFIRMED',
+  Closed: 'messaging.rowStatus.ARCHIVED',
+} as const;
+
+/**
+ * One status per row: "Closed" for a closed thread (its state, its
+ * closedAt, or the viewing talent's block, as the chat decides it) or an
+ * archived conversation, else "Booked" for a booked one; pending says
+ * nothing. Closed wins over booked.
+ */
+export function inboxRowStatusKey(thread: ThreadView, viewer: ClosedViewer): string | null {
+  if (isThreadClosed(thread, { viewer }) || thread.conversationStatus === 'ARCHIVED') {
+    return InboxRowStatusKeys.Closed;
+  }
+  if (thread.conversationStatus === 'CONFIRMED') return InboxRowStatusKeys.Booked;
+  return null;
 }
 
 /** True when the thread is pinned by the caller. */

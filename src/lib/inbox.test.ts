@@ -4,6 +4,8 @@ import {
   compareInbox,
   inboxEmptyCopy,
   inboxQuery,
+  inboxRowStatusKey,
+  InboxRowStatusKeys,
   InboxTabs,
   markAllRead,
   inboxPageFailure,
@@ -57,6 +59,12 @@ describe('threadSearchParam', () => {
     expect(threadSearchParam('b'.repeat(120))).toBe('b'.repeat(100));
     expect(threadSearchParam(`${'a'.repeat(99)}🎬`)).toBe('a'.repeat(99));
   });
+
+  it('sends Arabic letter forms as typed (the server folds them)', () => {
+    expect(threadSearchParam(' إيمان ')).toBe('إيمان');
+    expect(threadSearchParam('مصطفى')).toBe('مصطفى');
+    expect(threadSearchParam('القاهرة')).toBe('القاهرة');
+  });
 });
 
 describe('inboxQuery', () => {
@@ -65,17 +73,12 @@ describe('inboxQuery', () => {
   it('maps All, Unread and Pinned to no filter, unread=true and pinned=true', () => {
     expect(inboxQuery(InboxTabs.All, '', page)).toEqual({ limit: 20, state: 'all' });
     expect(inboxQuery(InboxTabs.Unread, '', page)).toEqual({ limit: 20, unread: true });
-    expect(inboxQuery(InboxTabs.Pinned, '', page)).toEqual({ limit: 20, pinned: true, state: 'all' });
+    expect(inboxQuery(InboxTabs.Pinned, '', page)).toEqual({ limit: 20, pinned: true });
   });
 
-  it('reaches closed threads everywhere but Unread, which stays open-only', () => {
+  it('asks All for closed threads; Pinned sends pinned alone; Unread stays open-only', () => {
     expect(inboxQuery(InboxTabs.All, '  giza ', page)).toEqual({ limit: 20, q: 'giza', state: 'all' });
-    expect(inboxQuery(InboxTabs.Pinned, 'giza', page)).toEqual({
-      limit: 20,
-      pinned: true,
-      q: 'giza',
-      state: 'all',
-    });
+    expect(inboxQuery(InboxTabs.Pinned, 'giza', page)).toEqual({ limit: 20, pinned: true, q: 'giza' });
     expect(inboxQuery(InboxTabs.Unread, '  giza ', page)).toEqual({ limit: 20, unread: true, q: 'giza' });
     expect(inboxQuery(InboxTabs.All, '   ', page)).toEqual({ limit: 20, state: 'all' });
   });
@@ -86,6 +89,27 @@ describe('inboxQuery', () => {
       unread: true,
       cursor: 'c1',
     });
+  });
+});
+
+describe('inboxRowStatusKey', () => {
+  it('says Closed for a closed, blocked or archived thread, Booked for a booked one', () => {
+    expect(inboxRowStatusKey(thread('a'), 'TALENT')).toBeNull();
+    expect(inboxRowStatusKey(thread('a', { conversationStatus: 'CONFIRMED' }), 'TALENT')).toBe(
+      InboxRowStatusKeys.Booked,
+    );
+    expect(inboxRowStatusKey(thread('a', { conversationStatus: 'ARCHIVED' }), 'PRODUCER')).toBe(
+      InboxRowStatusKeys.Closed,
+    );
+    expect(inboxRowStatusKey(thread('a', { state: 'CLOSED', conversationStatus: 'CONFIRMED' }), 'PRODUCER')).toBe(
+      InboxRowStatusKeys.Closed,
+    );
+    expect(inboxRowStatusKey(thread('a', { closedByBlock: true }), 'TALENT')).toBe(InboxRowStatusKeys.Closed);
+  });
+
+  it('marks a closed pinned thread closed too', () => {
+    const closedPin = thread('a', { state: 'CLOSED', pinned: true, pinnedAt: '2026-12-20T11:00:00.000Z' });
+    expect(inboxRowStatusKey(closedPin, 'TALENT')).toBe(InboxRowStatusKeys.Closed);
   });
 });
 

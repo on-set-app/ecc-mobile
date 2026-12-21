@@ -32,6 +32,7 @@ import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
+import { type ClosedViewer } from '@/src/lib/booking-closed';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import {
   applyPinFields,
@@ -39,6 +40,7 @@ import {
   inboxEmptyCopy,
   inboxPageFailure,
   inboxQuery,
+  inboxRowStatusKey,
   type InboxTab,
   InboxTabs,
   isPinned,
@@ -62,7 +64,7 @@ import { listStamp } from '@/src/screens/messaging/list-stamp';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 import { VerifiedMark } from '@/src/screens/search/RoleCard';
 import { THREAD_SEARCH_MAX_LENGTH, type ThreadView } from '@/src/shared/dto/messaging';
-import { type ConversationStatus, Roles } from '@/src/shared/enums';
+import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -99,14 +101,6 @@ const HEADER_GLYPH_SIZE = 22;
 const ROW_PADDING = space[4];
 const SEPARATOR_INSET = ROW_PADDING + AVATAR_SIZE + space[3];
 
-// One status per row, said as the first word of its context line. Pending is
-// the default state of a conversation, so it says nothing; Booked and Closed
-// are the two moments worth naming (PRODUCT.md vocabulary).
-const STATUS_PREFIX_KEY: Record<ConversationStatus, string | null> = {
-  PENDING: null,
-  CONFIRMED: 'messaging.rowStatus.CONFIRMED',
-  ARCHIVED: 'messaging.rowStatus.ARCHIVED',
-};
 
 /** The screen reader's pin action on a row. */
 const TOGGLE_PIN_ACTION = 'togglePin';
@@ -141,6 +135,7 @@ export default function MessagesTab() {
   const session = useSession();
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
+  const viewer: ClosedViewer = isProducer ? 'PRODUCER' : 'TALENT';
 
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [refreshing, setRefreshing] = useState(false);
@@ -420,6 +415,7 @@ export default function MessagesTab() {
       <ListGroupCell first={index === 0} last={index === itemCount - 1} separatorInset={SEPARATOR_INSET}>
         <ThreadRow
           thread={item}
+          viewer={viewer}
           lang={lang}
           onOpen={openThread}
           onMenu={openRowMenu}
@@ -427,7 +423,7 @@ export default function MessagesTab() {
         />
       </ListGroupCell>
     ),
-    [itemCount, lang, openRowMenu, openThread, togglePin],
+    [itemCount, lang, openRowMenu, openThread, togglePin, viewer],
   );
 
   const header = (
@@ -591,8 +587,9 @@ export default function MessagesTab() {
 // -----------------------------------------------------------------------------
 // Avatar leading (with the verified check beside the name, never a tag), name
 // on the first line, then "Role · Project" and the last message, two lines at
-// most. One status per row: a booked conversation says "Booked" and a closed
-// one "Closed" at the start of its context line; pending says nothing.
+// most. One status per row (inboxRowStatusKey): a closed conversation,
+// pinned or not, says "Closed" and a booked one "Booked" at the start of its
+// context line; pending says nothing.
 // Trailing: the stamp, then the pin mark and the unread count. Unread: a
 // semibold name and the tally count. The cell draws the veil and the
 // separator; the row draws only its pressed fill. Memoized: the callbacks it
@@ -601,12 +598,14 @@ export default function MessagesTab() {
 
 const ThreadRow = memo(function ThreadRow({
   thread,
+  viewer,
   lang,
   onOpen,
   onMenu,
   onTogglePin,
 }: {
   thread: ThreadView;
+  viewer: ClosedViewer;
   lang: 'en' | 'ar';
   onOpen: (id: string) => void;
   onMenu: (thread: ThreadView) => void;
@@ -618,7 +617,7 @@ const ThreadRow = memo(function ThreadRow({
   const pinned = isPinned(thread);
   const lastMessage = thread.lastMessageBody ?? '';
   const stampText = listStamp(thread.lastMessageAt, lang, t);
-  const statusWord = thread.conversationStatus ? STATUS_PREFIX_KEY[thread.conversationStatus] : null;
+  const statusWord = inboxRowStatusKey(thread, viewer);
   const context = [
     statusWord ? t(statusWord) : null,
     isolate(thread.context.roleTitle),

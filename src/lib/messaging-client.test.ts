@@ -44,6 +44,15 @@ describe('listThreads', () => {
     expect(mockApiRequest).toHaveBeenCalledWith('/threads/me?limit=10', { method: 'GET' });
   });
 
+  it('sends an Arabic search as typed, with no letter folding', async () => {
+    await listThreads({ limit: 20, pinned: true, q: ' أحمد مصطفى ' });
+    const [path] = mockApiRequest.mock.calls[0];
+    const params = new URLSearchParams(path.split('?')[1]);
+    expect(params.get('q')).toBe('أحمد مصطفى');
+    expect(params.get('pinned')).toBe('true');
+    expect(params.has('state')).toBe(false);
+  });
+
   it('passes the cursor back untouched', async () => {
     await listThreads({ limit: 20, cursor: 'opaque/+cursor' });
     const [path] = mockApiRequest.mock.calls[0];
