@@ -752,8 +752,41 @@ export const ShotTypeValues = [
   'THREE_QUARTER',
   'DIGITALS',
   'OTHER',
+  // Talent profile phase (contract B1): the Commercial tab's natural photos.
+  // Appended (ADD VALUE): nothing sorts on this order.
+  'NATURAL',
 ] as const;
 export type ShotType = (typeof ShotTypeValues)[number];
+
+// --- Talent profile phase (contract B1/B4). Mirror backend --------------
+/** The work-type tabs of a talent profile, in tab order (Overview is not one). */
+export const ProfileTabValues = ['ACTING', 'COMMERCIAL', 'MODELING'] as const;
+export type ProfileTab = (typeof ProfileTabValues)[number];
+
+/**
+ * The talent's work status. BUSY carries a `busyUntil` day; the server reads
+ * a BUSY past that day as OPEN.
+ */
+export const AvailabilityStatusValues = ['OPEN', 'BUSY', 'NOT_LOOKING'] as const;
+export type AvailabilityStatus = (typeof AvailabilityStatusValues)[number];
+export const AvailabilityStatuses = {
+  OPEN: 'OPEN',
+  BUSY: 'BUSY',
+  NOT_LOOKING: 'NOT_LOOKING',
+} as const satisfies Record<string, AvailabilityStatus>;
+
+/** "Brands in the last 12 months": the brand's category (labels in taxonomy/profile.ts). */
+export const BrandCategoryValues = [
+  'FOOD_DRINKS',
+  'TELECOM',
+  'BANKING',
+  'CARS',
+  'BEAUTY',
+  'FASHION',
+  'TECH',
+  'OTHER',
+] as const;
+export type BrandCategory = (typeof BrandCategoryValues)[number];
 
 // --- ON-SET Phase 2: comp-card attribute enums. Mirror backend ----------
 // Wire identifiers only — display strings live in i18n.

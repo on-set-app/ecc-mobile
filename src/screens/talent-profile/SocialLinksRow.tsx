@@ -13,14 +13,21 @@ import type { SocialLink } from '@/src/shared/dto/talent';
 // nothing renders when the talent linked nothing.
 // =============================================================================
 
-export function SocialLinksRow({ links }: { links: SocialLink[] }) {
+export function SocialLinksRow({
+  links,
+  showHeader = true,
+}: {
+  links: SocialLink[];
+  /** Off when the screen draws its own section title above the rows. */
+  showHeader?: boolean;
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
 
   if (links.length === 0) return null;
 
   return (
-    <ListGroup header={t('profile.sections.links')}>
+    <ListGroup header={showHeader ? t('profile.sections.links') : undefined}>
       {links.map((link) => {
         const platform = t(`profile.social.platform.${link.platform}`, {
           defaultValue: link.platform,

@@ -4,15 +4,17 @@
 **Who sees it:** all signed-in users — renders a completely different pane per role
 
 ## Purpose
-The user's own profile. Talent gets the full-bleed cinematic `TalentProfileView` in owner mode; producer gets a classic framed pane with verification status.
+The user's own profile. Talent gets `TalentProfileView` in owner mode (see `profile-talent-public.md`); producer gets a classic framed pane with verification status.
 
 ## Entry points
 - "Profile" tab (both tab bars). If session is not `signed-in`, renders a bare `GlassBackdrop` (blank).
 
 ## UI structure
-**Talent** (`TalentPane` → `TalentProfileView mode="owner"`, hero extends under the status bar, no header chrome):
-- Owner slot: `CompletenessHint` card ("{{value}}% complete" + next-step suggestion: "Add a headshot" > "Write a short bio" > "List a few skills" (needs ≥3) > "Add your height"; hidden at 100%) · "Edit profile" (primary) · "Share my profile" (secondary)
-- Footer slot: "Sign out" text link
+**Talent** (`TalentPane` → `TalentProfileView mode="owner"`, full layout in `profile-talent-public.md`):
+- "My profile" title with a round Settings button, the hero pager with "Edit photos", identity with the availability pill (tap to change), stats
+- "Edit profile" (amber primary) · "Preview profile" (outline, opens `/profiles/talent/[id]?preview=1`)
+- One "Complete your profile" card (percentage + next step, to `/profile-complete`)
+- Tabs; each work-type tab starts with its readiness card; Overview ends with the owner slot (account rows)
 
 **Producer** (`ProducerPane` inside `GlassBackdrop` with a small "Profile" header; a language-toggle Pressable is commented out):
 - `HeroBlock`: brass-initials avatar, company name, meta "company type · City, Governorate", inline verified dot
@@ -28,12 +30,13 @@ The user's own profile. Talent gets the full-bleed cinematic `TalentProfileView`
 
 ## Actions & navigation out
 - Talent fetch: `getOwnTalentProfile()`; producer fetch: `getOwnProducerProfile()` + `listOwnVerifications()` in parallel (verifications failure swallowed to `[]`)
-- "Edit profile" / completeness card → `/profile-edit` (talent) or `/producer-profile-edit` (producer)
-- "Share my profile" → native share via `shareTalentProfile` with `buildTalentProfileUrl(id)`
+- Talent also loads its ON-SET credits quietly from `getTalentPublicProfile(id)`
+- "Edit profile" → `/profile-edit` (talent) or `/producer-profile-edit` (producer); "Complete your profile" → `/profile-complete`
+- Section empty states and readiness hints → `PROFILE_EDIT_TARGET_ROUTES[target]` (`src/lib/profile-edit-routes.ts`, tested; re-exported by `src/screens/talent-profile/profile-routes.ts`): the gallery editor for the showreel and digitals, `/profile-edit` for credits, work types and height, `/profile-complete` for look changes and sizes. Playing age, training, natural photos, brands, not open to, chest/waist/hips and the intro video are `null` until M3: no button, and a plain readiness hint
+- Availability pill → `updateTalentProfile({ availabilityStatus, busyUntil? })`, optimistic and one request at a time; on failure the status goes back to the last one the server confirmed, with the toast "profile.availability.saveFailed"
 - `VerificationCard` tap (unverified/rejected) → `/verify-producer`
 - "Sign out" → `clearSession()` + `router.replace('/role-splash')`
 
 ## Notes
-- Completeness next-step priority mirrors backend weights (photo 20 > bio 10 > skills 10 > height 5).
 - Arrow glyphs are RTL-aware (`forwardArrow`: '→' EN, '←' AR); language toggle logic exists but its UI is commented out pending a Settings screen.
 - Producer pending-verification copy also appears under Status details ("Your first project will be reviewed by our team...").

@@ -15,7 +15,7 @@ import {
   type ProfileLoadError,
 } from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { CreditRow } from '@/src/screens/CreditsPanel';
+import { CreditRow } from '@/src/screens/CreditRow';
 import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
 import type { CreditView } from '@/src/shared/dto/credits';
 

@@ -362,6 +362,8 @@ export const radius = {
   lg: 16,
   /** Sheets and dialogs drawn by the app. */
   xl: 24,
+  /** The talent profile's hero photo pager (ProfileOverview board). */
+  hero: 28,
   pill: 999,
 } as const;
 
