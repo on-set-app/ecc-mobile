@@ -1,26 +1,19 @@
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import {
   Button,
   DisclosureChevron,
   FloatingActionBar,
-  HeaderTextButton,
+  Hero,
   ListGroup,
   ListRow,
+  ScreenHeader,
+  Section,
   Stack,
+  Surface,
   Tag,
   Text,
   useConfirmSheet,
@@ -31,32 +24,18 @@ import {
 } from '@/src/design/components';
 import { BookmarkGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import {
-  fontFamilyFor,
-  MIN_TOUCH_TARGET,
-  radius,
-  size,
-  space,
-  typography,
-} from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
+import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { applyToRole, withdrawApplication } from '@/src/lib/application-client';
-import { redactedFields } from '@/src/lib/redaction-notice';
+import { withdrawApplication } from '@/src/lib/application-client';
 import { formatDay } from '@/src/lib/date-format';
-import { detailFactCells, roleDetailActions, roleMatchNote, shootFact } from '@/src/lib/detail-layout';
+import { roleDetailActions, roleMatchNote, shootFact, shootFactLine } from '@/src/lib/detail-layout';
 import { visibleMatchTier } from '@/src/lib/discover-chips';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
-import {
-  APPLICATION_ERROR_CODES,
-  APPLY_PRODUCER_BLOCKED_COPY_KEY,
-  isApplyProducerBlockedError,
-} from '@/src/lib/application-error-codes';
 import { roleFitMismatches, talentFactsOf, type RoleFitMismatch } from '@/src/lib/role-fit';
 import { formatLookRange } from '@/src/lib/role-look';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
-import { locationLabel } from '@/src/lib/location-labels';
+import { cityLabel, locationLabel } from '@/src/lib/location-labels';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import {
   PROJECT_FROM_ROLE,
@@ -67,40 +46,32 @@ import {
 } from '@/src/lib/role-apply-gate';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { DetailSection, FactsRow, SectionCard } from '@/src/screens/detail/DetailCards';
-import { DetailTopBar, useDetailTopInset } from '@/src/screens/detail/DetailTopBar';
+import { DetailShell } from '@/src/screens/detail/DetailShell';
 import { ProducerTrustRow } from '@/src/screens/detail/ProducerTrustRow';
-import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import { RoleRequirements } from '@/src/screens/search/RoleRequirements';
-import type { ConflictInfo } from '@/src/shared/dto/availability';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
-import { noteApplicationSent } from '@/src/screens/notifications/use-notifications-off-tip';
 import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
-// Talent role detail — Sprint 4.
+// Role details — one role and its project, for the talent.
 // -----------------------------------------------------------------------------
-// Shows a single role + parent project context. The talent decides whether
-// to apply from this screen. Apply opens a modal sheet for an optional
-// cover note (≤ 500 chars), then POSTs to the role's applications
-// endpoint. On success → routes to the talent's "my applications" tab.
+// GET /v1/discover/roles/:id returns the role with its project joined.
+// `projectId` in the route is accepted for old links and ignored.
 //
-// Note: this screen needs the role + project together. The backend doesn't
-// yet expose a public `GET /v1/roles/:id` endpoint — we fetch the parent
-// project via `GET /v1/projects/:id` (which is currently producer-only) and
-// extract the role. For Sprint 4 we route via params, passing the project
-// id alongside the role id; Sprint 5 will add a proper public role endpoint.
-//
-// Layout (UI pass, RoleDetail board): round Back floating on top; the lead
-// card (project type, role title, project link, who's casting, the Pay /
-// Shoot / Where facts); the match card (tier, apply-by); About the role; Who
-// they want. The floating bar holds Save and the one amber Apply, or an inert
+// Back and "Role details" drawn in the page; the project's cover when it has
+// one; the lead card (the talent type, the role, the project as a link to
+// its page, the project type and city, the match and apply-by line); then
+// "Casting brief" (the description and the deciding facts: where, when,
+// the fee, the deadline), "Who they want", "What to submit" and "Project
+// owner". The floating bar holds Save and the one amber Apply, or an inert
 // label once applied, ended or closed (src/lib/detail-layout.ts).
+//
+// Apply checks the role against the talent's own profile first (a speed
+// bump, never a gate), then pushes the apply screen (roles/[id]/apply).
 // =============================================================================
 
-const NOTE_MAX = 500;
 /** Press feedback on the project link (a text row, not a filled card). */
 const PRESSED_OPACITY = 0.6;
 
@@ -133,8 +104,6 @@ function RoleDetailScreen() {
   }>();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
-  // Room for the floating round buttons on top and the action bar below.
-  const topInset = useDetailTopInset();
   const barInset = useFloatingActionBarInset();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -145,12 +114,9 @@ function RoleDetailScreen() {
   // deliberately opened is the cheaper trade.
   const [producer, setProducer] = useState<ProducerPublicProfile | null>(null);
   const [saving, setSaving] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [note, setNote] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   // Q1 (T-20): the talent's own facts, so the app can say "this role asked
-  // for something you are not" BEFORE the apply sheet. Best-effort and
+  // for something you are not" BEFORE the apply screen. Best-effort and
   // nullable — a profile that fails to load costs a warning, never the
   // Apply button.
   const [ownProfile, setOwnProfile] = useState<TalentPublicView | null>(null);
@@ -277,9 +243,12 @@ function RoleDetailScreen() {
     });
   };
 
+  const openApply = () =>
+    router.push({ pathname: '/roles/[id]/apply', params: { id: id as string } } as never);
+
   const onApplyPressed = () => {
     if (mismatches.length === 0) {
-      setSheetOpen(true);
+      openApply();
       return;
     }
     confirmSheet.show({
@@ -289,7 +258,7 @@ function RoleDetailScreen() {
         {
           label: t('applications.fit.applyAnyway'),
           variant: 'primary',
-          onPress: () => setSheetOpen(true),
+          onPress: openApply,
         },
       ],
       cancelLabel: t('common.cancel'),
@@ -307,7 +276,7 @@ function RoleDetailScreen() {
     }, [id]),
   );
   // Leaving the screen (blur) before the auto-start ran cancels it, so no
-  // sheet opens over another screen. Unmounting cancels it by itself.
+  // apply screen opens over another screen. Unmounting cancels it by itself.
   useEffect(() => {
     if (focused) {
       wasFocusedRef.current = true;
@@ -357,56 +326,6 @@ function RoleDetailScreen() {
     focused,
   ]);
 
-  const onSubmit = async () => {
-    if (!id || submitting) return;
-    setSubmitting(true);
-    try {
-      const sentNote = note.trim() || undefined;
-      const application = await applyToRole(id, {
-        note: sentNote,
-        selectedMediaIds: [],
-      });
-      setSheetOpen(false);
-      setNote('');
-      // T-20: applying used to drop the talent on /applications with no
-      // acknowledgement at all, which reads as a screen that lost the tap.
-      // A note whose contact details were hidden says so (QA 2026-11-02).
-      if (redactedFields({ note: sentNote }, { note: application.note }).length > 0) {
-        toast.showInfo(t('applications.applySuccessRedacted'));
-      } else {
-        toast.showSuccess(t('applications.applySuccess'));
-      }
-      // C2: the applications tab may now offer its notifications-off tip.
-      noteApplicationSent();
-      // Route to "my applications" so talent sees their newly-submitted app.
-      router.replace('/my-applications' as never);
-    } catch (err) {
-      if (isApplyProducerBlockedError(err)) {
-        // Step 2: the talent blocked this producer. Say so, and offer the
-        // way back (unblocking lets them apply again).
-        setSheetOpen(false);
-        toast.showError(t(APPLY_PRODUCER_BLOCKED_COPY_KEY), {
-          action: {
-            label: t('blockedList.title'),
-            onPress: () => router.push('/blocked-accounts' as never),
-          },
-        });
-      } else if (err instanceof ApiError && err.code === APPLICATION_ERROR_CODES.NotAllowed) {
-        toast.showError(t('applications.errors.notAllowed'));
-      } else {
-        // APPLICATION_EXISTS, ROLE_NOT_OPEN (deadline passed, call closed,
-        // producer gone) and the rest map to localized copy.
-        toast.showError(apiErrorCopy(err, t, { fallbackKey: 'applications.errors.applyFailed' }));
-        if (err instanceof ApiError && err.code === APPLICATION_ERROR_CODES.RoleNotOpen) {
-          setSheetOpen(false);
-          void refresh();
-        }
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   // T-21 — withdrawing is destructive and irreversible (the unique
   // (role, talent) pair blocks a re-apply), so it goes through the ON-SET
   // confirm sheet rather than firing on the first tap.
@@ -444,28 +363,26 @@ function RoleDetailScreen() {
 
   const goBack = () => safeBack(router, '/(tabs)/explore');
 
+  const header = <ScreenHeader title={t('roles.detail.title')} onBack={goBack} />;
+
   if (load.status === 'loading') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <DetailTopBar onBack={goBack} />
+      <DetailShell>
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>{header}</View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
+          <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
         </View>
-      </View>
+      </DetailShell>
     );
   }
 
   if (load.status === 'error') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <DetailTopBar onBack={goBack} />
+      <DetailShell>
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>{header}</View>
         <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-          }}
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}
+          accessibilityLiveRegion="polite"
         >
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="title3" tone="primary" align="center">
@@ -477,7 +394,7 @@ function RoleDetailScreen() {
             <Button label={t('common.back')} variant="secondary" size="md" onPress={goBack} />
           </Stack>
         </View>
-      </View>
+      </DetailShell>
     );
   }
 
@@ -510,10 +427,13 @@ function RoleDetailScreen() {
     applyDeadline: project.applyDeadline,
   });
 
-  // The deciding facts, once: pay · shoot · where (RoleDetail board).
+  // The deciding facts, once, under the brief.
   const shoot = shootFact(project, lang);
   const placeText = locationLabel(project.city, project.governorate, lang);
-  const facts = detailFactCells({ pay: payLabel(role, lang, t), shoot, place: placeText }, t);
+  const city = project.city?.trim();
+  const metaLine = [describeType(project).label, city ? cityLabel(city, lang) : null]
+    .filter(Boolean)
+    .join(' · ');
 
   // `from=role`: the project page may come back here (with the apply intent)
   // instead of pushing a second copy of this role.
@@ -561,27 +481,34 @@ function RoleDetailScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <DetailTopBar onBack={goBack} />
+    <DetailShell dock={<FloatingActionBar primary={primary} secondary={[saveItem]} />}>
       <ScrollView
-        contentInsetAdjustmentBehavior="never"
         scrollIndicatorInsets={barInset.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingTop: topInset,
+          paddingTop: space[2],
           paddingBottom: barInset.contentPadding,
-          gap: space[5],
+          gap: space[4],
         }}
       >
-        {/* The lead card: type, title, project, who's casting, the facts. */}
-        <SectionCard gap={4}>
-          <Tag label={describeType(project).label} alignSelf="flex-start" />
+        {header}
+
+        {project.coverUrl ? (
+          <Hero source={{ uri: project.coverUrl }} accessibilityLabel={project.title} />
+        ) : null}
+
+        {/* The lead card: the talent type, the role, its project, the match. */}
+        <Surface padding={4} style={{ gap: space[3] }}>
+          <Tag
+            label={t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category })}
+            tone="accent"
+            alignSelf="flex-start"
+          />
           <View style={{ gap: space[1] }}>
             <Text variant="title1" accessibilityRole="header" uiDirection>
               {role.title}
             </Text>
-            {/* Round 4: projects have no photo or video. The project name is
-                a link to the project page with every role on it. */}
+            {/* The project name links to the project page with every role on it. */}
             <Pressable
               onPress={openProject}
               accessibilityRole="link"
@@ -599,47 +526,41 @@ function RoleDetailScreen() {
               </Text>
               <DisclosureChevron />
             </Pressable>
+            {metaLine ? (
+              <Text variant="subhead" tone="secondary" uiDirection>
+                {metaLine}
+              </Text>
+            ) : null}
           </View>
-          <ProducerTrustRow
-            name={project.producer.companyName}
-            verified={project.producer.verified}
-            profile={producer}
-            onPress={openProducer}
-          />
-          <FactsRow cells={facts} />
-        </SectionCard>
-
-        {matchNote ? (
-          <SectionCard gap={1}>
-            {matchNote.tier ? (
-              <Text variant="headline" tone={matchNote.tier === 'STRONG' ? 'accent' : 'secondary'}>
-                {matchNote.tier === 'STRONG' ? t('search.match.strong') : t('search.match.good')}
-              </Text>
-            ) : null}
-            {matchNote.applyBy ? (
-              <Text variant="callout" tone="secondary">
-                {t('search.deadline.applyBy', { date: formatDay(matchNote.applyBy, lang) })}
-              </Text>
-            ) : null}
-          </SectionCard>
-        ) : null}
-
-        {/* Ended or closed: the bar names it; the reason reads here. */}
-        {actions.primary === 'ended' || actions.primary === 'closed' ? (
-          <SectionCard gap={1}>
+          {matchNote ? (
+            <View style={{ gap: space[1] }}>
+              {matchNote.tier ? (
+                <Text variant="headline" tone={matchNote.tier === 'STRONG' ? 'accent' : 'secondary'}>
+                  {matchNote.tier === 'STRONG' ? t('search.match.strong') : t('search.match.good')}
+                </Text>
+              ) : null}
+              {matchNote.applyBy ? (
+                <Text variant="callout" tone="secondary">
+                  {t('search.deadline.applyBy', { date: formatDay(matchNote.applyBy, lang) })}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+          {/* Ended or closed: the bar names it; the reason reads here. */}
+          {actions.primary === 'ended' || actions.primary === 'closed' ? (
             <Text variant="callout" tone="secondary">
               {actions.primary === 'ended' ? t('search.endedBody') : t('roles.detail.closedBody')}
             </Text>
-          </SectionCard>
-        ) : null}
+          ) : null}
+        </Surface>
 
-        {/* T-21 — withdraw is only offered while the application is still
-            live and only when the list handed us its id. Destructive, so a
-            solid row in the page, never in the floating bar. */}
+        {/* Withdraw is offered only while the application is still live and
+            only when the list handed us its id. Destructive, so a row in
+            the page, never in the floating bar. */}
         {actions.canWithdraw ? (
           <ListGroup>
             <ListRow
-              title={t('roles.detail.withdraw')}
+              title={t('applications.withdrawCta')}
               tone="danger"
               chevron={false}
               disabled={withdrawing}
@@ -648,21 +569,55 @@ function RoleDetailScreen() {
           </ListGroup>
         ) : null}
 
-        {role.description ? (
-          <DetailSection title={t('roles.detail.about')}>
-            <SectionCard>
+        <Section title={t('roles.detail.brief')}>
+          {role.description ? (
+            <Surface padding={4}>
               <Text variant="body" uiDirection>
                 {role.description}
               </Text>
-            </SectionCard>
-          </DetailSection>
-        ) : null}
+            </Surface>
+          ) : null}
+          <ListGroup>
+            {placeText ? (
+              <ListRow kind="fact" title={t('offerCard.whereLabel')} value={placeText} />
+            ) : null}
+            {shoot ? (
+              <ListRow kind="fact" title={t('bookings.shootDatesLabel')} value={shootFactLine(shoot, t)} />
+            ) : null}
+            <ListRow kind="fact" title={t('bookings.payLabel')} value={payLabel(role, lang, t)} />
+            {project.applyDeadline ? (
+              <ListRow
+                kind="fact"
+                title={t('roles.detail.deadline')}
+                value={formatDay(project.applyDeadline, lang)}
+              />
+            ) : null}
+          </ListGroup>
+        </Section>
 
-        <DetailSection title={t('roles.detail.whoTheyWant')}>
+        <Section title={t('roles.detail.whoTheyWant')}>
           <RoleRequirements role={role} lang={lang} />
-        </DetailSection>
+        </Section>
+
+        <Section title={t('roles.detail.whatToSubmit')}>
+          <Surface padding={4}>
+            <Text variant="callout">{t('roles.detail.whatToSubmitBody')}</Text>
+          </Surface>
+        </Section>
+
+        <Section title={t('roles.detail.owner')}>
+          <ProducerTrustRow
+            name={project.producer.companyName}
+            verified={project.producer.verified}
+            profile={producer}
+            onPress={openProducer}
+          />
+        </Section>
 
         <View style={{ gap: space[2], paddingHorizontal: space[1] }}>
+          <Text variant="footnote" tone="secondary">
+            {t('roles.detail.payNote')}
+          </Text>
           {producer?.paidOnTimePct != null ? (
             <Text variant="footnote" tone="secondary">
               {t('roles.detail.paidOnTimeNote')}
@@ -673,20 +628,7 @@ function RoleDetailScreen() {
           </Text>
         </View>
       </ScrollView>
-
-      <FloatingActionBar primary={primary} secondary={[saveItem]} />
-
-      <ApplySheet
-        visible={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        note={note}
-        onNoteChange={setNote}
-        submitting={submitting}
-        onSubmit={onSubmit}
-        conflict={role.conflict}
-        context={`${role.title} · ${project.title}`}
-      />
-    </View>
+    </DetailShell>
   );
 }
 
@@ -700,152 +642,6 @@ function payLabel(
   return pay.kind === 'amount'
     ? formatEgp(pay.amountEgp, lang)
     : t(`projects.role.payStatus.${pay.status}`);
-}
-
-// =============================================================================
-// ApplySheet — the high-stakes commit sheet (T-07): Cancel leading, the title,
-// one big footer button. The role it is for sits under the title once.
-// =============================================================================
-function ApplySheet({
-  visible,
-  onClose,
-  note,
-  onNoteChange,
-  submitting,
-  onSubmit,
-  conflict,
-  context,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  note: string;
-  onNoteChange: (next: string) => void;
-  submitting: boolean;
-  onSubmit: () => void;
-  conflict: ConflictInfo | null;
-  context: string;
-}) {
-  const { t, i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
-      {/* The avoider wraps the whole modal viewport so the bottom-anchored
-          sheet rises with the keyboard instead of sitting behind it. */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
-        {/* The scrim is a sibling behind the sheet, not its parent: a
-            button wrapping the sheet hid every control in it from
-            VoiceOver and nested <button>s on web. */}
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.cancel')}
-            style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
-          />
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderTopLeftRadius: radius.xl,
-              borderTopRightRadius: radius.xl,
-              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
-            }}
-          >
-            <View
-              style={{
-                alignSelf: 'center',
-                width: 36,
-                height: 5,
-                borderRadius: radius.pill,
-                backgroundColor: theme.borderControl,
-                marginTop: space[2],
-              }}
-            />
-            {/* Equal flex on both sides keeps the title centred whatever
-                the Cancel label's width. */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[3] }}>
-              <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                <HeaderTextButton label={t('common.cancel')} onPress={onClose} />
-              </View>
-              <Text variant="headline" align="center" accessibilityRole="header">
-                {t('applications.applyTitle')}
-              </Text>
-              <View style={{ flex: 1 }} />
-            </View>
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingHorizontal: space[4], paddingBottom: space[2] }}
-              showsVerticalScrollIndicator={false}
-            >
-              <Stack gap={4}>
-                <Text variant="subhead" tone="secondary" align="center" numberOfLines={1}>
-                  {context}
-                </Text>
-                {/* The clash is shown here, one step before the commit, rather
-                    than as a second dialog. Send stays enabled: this warns,
-                    never blocks. */}
-                <ConflictNotice conflict={conflict} />
-                <Stack gap={2}>
-                  <Text variant="subhead" tone="secondary">
-                    {t('roles.apply.noteLabel')}
-                  </Text>
-                  <TextInput
-                    multiline
-                    value={note}
-                    onChangeText={(v) => onNoteChange(v.slice(0, NOTE_MAX))}
-                    placeholder={t('applications.notePlaceholder')}
-                    placeholderTextColor={theme.text.tertiary}
-                    textAlignVertical="top"
-                    accessibilityLabel={t('roles.apply.noteLabel')}
-                    style={{
-                      minHeight: 112,
-                      backgroundColor: theme.surface,
-                      borderRadius: radius.md,
-                      borderWidth: 1,
-                      borderColor: theme.borderControl,
-                      paddingHorizontal: space[4],
-                      paddingVertical: space[3],
-                      fontFamily: fontFamilyFor(lang),
-                      fontSize: typography.scale.callout.size,
-                      lineHeight: typography.scale.callout.lineHeight,
-                      textAlign: lang === 'ar' ? 'right' : 'left',
-                      color: theme.text.primary,
-                    }}
-                  />
-                  <View style={{ flexDirection: 'row', gap: space[3] }}>
-                    <Text variant="footnote" tone="secondary" style={{ flex: 1 }}>
-                      {t('roles.apply.noteHint')}
-                    </Text>
-                    <Text variant="footnote" tone="secondary" tabular>
-                      {`${note.length} / ${NOTE_MAX}`}
-                    </Text>
-                  </View>
-                </Stack>
-                <Button
-                  label={submitting ? t('applications.submitting') : t('roles.apply.send')}
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  loading={submitting}
-                  disabled={submitting}
-                  onPress={onSubmit}
-                />
-              </Stack>
-            </ScrollView>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
 }
 
 export default withTalentRoute(RoleDetailScreen);

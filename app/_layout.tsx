@@ -356,6 +356,9 @@ function RootStack() {
         options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
       />
       <Stack.Screen name="roles/[id]" options={{ animation: forwardAnimation }} />
+      {/* Applying to a role, and the confirmation that replaces it. */}
+      <Stack.Screen name="roles/[id]/apply" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="roles/[id]/applied" options={{ animation: 'fade', gestureEnabled: false }} />
       {/* The talent's project page (round 4, "Project page B"). */}
       <Stack.Screen name="roles/project/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen

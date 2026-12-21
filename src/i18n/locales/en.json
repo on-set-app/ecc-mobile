@@ -1991,7 +1991,7 @@
     "emptyForProducer": "No applications yet for this project.",
     "applyCta": "Apply for this role",
     "alreadyAppliedLabel": "You applied",
-    "applyTitle": "Apply",
+    "applyTitle": "Apply to role",
     "applySubtitle": "Add a quick note (optional). The producer sees this with your headshot.",
     "noteLabel": "Note (optional)",
     "notePlaceholder": "Why this role? Anything you want the producer to know.",
@@ -2055,7 +2055,7 @@
     "withdrawConfirmTitle": "Withdraw this application?",
     "withdrawConfirmBody": "The producer stops seeing you for this role, and you cannot apply to it again.",
     "withdrawSuccess": "Application withdrawn.",
-    "applySuccess": "Application sent.",
+    "applySuccess": "Application sent",
     "fit": {
       "title": "This role asks for something else",
       "gender": "The producer wrote this role for {{gender}} talent.",
@@ -2753,7 +2753,6 @@
     "detail": {
       "apply": "Apply",
       "freeToApply": "Free to apply",
-      "about": "About the role",
       "whoTheyWant": "Who they want",
       "yourCalendar": "Your schedule",
       "calendarFree": "Free",
@@ -2766,7 +2765,14 @@
       "paidOnTime": "{{pct}}% paid on time",
       "paidOnTimeNote": "Paid on time is reported by talent who worked with them, not checked by ON-SET.",
       "verifiedProducer": "Verified by ON-SET",
-      "notVerified": "Not verified yet"
+      "notVerified": "Not verified yet",
+      "title": "Role details",
+      "brief": "Casting brief",
+      "deadline": "Application deadline",
+      "whatToSubmit": "What to submit",
+      "whatToSubmitBody": "Your profile, a recent headshot and a short introduction.",
+      "owner": "Project owner",
+      "payNote": "Compensation is indicative; agree terms and usage rights directly with the producer."
     },
     "project": {
       "rolesTitle": "Roles ({{count}})",
@@ -2776,9 +2782,15 @@
       "openA11y": "View the project {{title}}"
     },
     "apply": {
-      "noteLabel": "Note, optional",
+      "noteLabel": "Optional message",
       "noteHint": "The producer sees this with your headshot.",
-      "send": "Send application"
+      "send": "Submit application",
+      "yourApplication": "Your application",
+      "privacyNote": "Your contact details stay private until you choose to share them."
+    },
+    "applied": {
+      "body": "Follow it in My applications. The producer's answer shows there too.",
+      "viewApplications": "View applications"
     }
   },
   "talent": {
