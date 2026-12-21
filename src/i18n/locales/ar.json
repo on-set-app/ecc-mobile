@@ -283,7 +283,8 @@
         "incomplete": "الكود 6 أرقام."
       },
       "waitSeconds": "طلبت أكواد كتير. جرّب تاني بعد {{seconds}} ثانية.",
-      "waitMinutes": "طلبت أكواد كتير. جرّب تاني بعد {{minutes}} دقيقة."
+      "waitMinutes": "طلبت أكواد كتير. جرّب تاني بعد {{minutes}} دقيقة.",
+      "resendInMinutes": "ابعتلي كود جديد بعد {{minutes}} دقيقة"
     },
     "verify": {
       "title": "أكّد إيميلك",

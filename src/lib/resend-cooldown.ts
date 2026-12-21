@@ -58,3 +58,9 @@ export function waitCopy(seconds: number): { key: string; params: Record<string,
   if (seconds < 120) return { key: 'auth.code.waitSeconds', params: { seconds: Math.max(1, Math.ceil(seconds)) } };
   return { key: 'auth.code.waitMinutes', params: { minutes: Math.ceil(seconds / 60) } };
 }
+
+/** "Send a new code in 24 s", or in whole minutes once the wait is two minutes or more. */
+export function resendButtonCopy(secondsLeft: number): { key: string; params: Record<string, number> } {
+  if (secondsLeft < 120) return { key: 'auth.code.resendIn', params: { seconds: secondsLeft } };
+  return { key: 'auth.code.resendInMinutes', params: { minutes: Math.ceil(secondsLeft / 60) } };
+}

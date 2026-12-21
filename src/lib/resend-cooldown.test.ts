@@ -8,6 +8,7 @@ import {
   noteCodeSent,
   resendAllowedAt,
   resendSecondsLeft,
+  resendButtonCopy,
   resetCodeSendCooldownsForTests,
   waitCopy,
 } from './resend-cooldown';
@@ -57,6 +58,22 @@ describe('the wait line', () => {
 
   it('has copy in both languages', () => {
     for (const key of ['waitSeconds', 'waitMinutes'] as const) {
+      expect(typeof en.auth.code[key]).toBe('string');
+      expect(typeof ar.auth.code[key]).toBe('string');
+    }
+  });
+});
+
+describe('the Send a new code label', () => {
+  it('counts seconds under two minutes, then whole minutes', () => {
+    expect(resendButtonCopy(24)).toEqual({ key: 'auth.code.resendIn', params: { seconds: 24 } });
+    expect(resendButtonCopy(119)).toEqual({ key: 'auth.code.resendIn', params: { seconds: 119 } });
+    expect(resendButtonCopy(120)).toEqual({ key: 'auth.code.resendInMinutes', params: { minutes: 2 } });
+    expect(resendButtonCopy(3599)).toEqual({ key: 'auth.code.resendInMinutes', params: { minutes: 60 } });
+  });
+
+  it('has copy in both languages', () => {
+    for (const key of ['resendIn', 'resendInMinutes'] as const) {
       expect(typeof en.auth.code[key]).toBe('string');
       expect(typeof ar.auth.code[key]).toBe('string');
     }

@@ -279,7 +279,8 @@
         "incomplete": "The code has 6 digits."
       },
       "waitSeconds": "You've asked for too many codes. Try again in {{seconds}} s.",
-      "waitMinutes": "You've asked for too many codes. Try again in {{minutes}} min."
+      "waitMinutes": "You've asked for too many codes. Try again in {{minutes}} min.",
+      "resendInMinutes": "Send a new code in {{minutes}} min"
     },
     "verify": {
       "title": "Verify your email",
