@@ -7,6 +7,7 @@ import {
 } from '../enums';
 import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
 import { SOCIAL_EDITABLE_PLATFORMS, SocialLink, SocialLinksInput } from './talent';
+import { COUNTRY_CODES } from '../taxonomy/countries';
 import { EgyptGovernorates } from '../taxonomy/egypt';
 import { PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH } from '../taxonomy/producer-account-types';
 
@@ -72,6 +73,45 @@ export const ProducerSocialLinksInput = SocialLinksInput.superRefine((links, ctx
   });
 });
 
+// --- UX phase B3b (contract "Producer fields") ---------------------------
+export const PRODUCER_WEBSITE_MAX_LENGTH = 300;
+export const PRODUCER_PORTFOLIO_LINKS_MAX = 5;
+
+/** An https URL with a host (a dotted name), what the website rule takes. */
+export function isHttpsUrlWithHost(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return url.protocol === 'https:' && url.hostname.includes('.') && !url.hostname.startsWith('.');
+}
+
+/**
+ * The website rule: trimmed, at most 300 characters, an https URL with a
+ * host; `http://` is taken and stored as `https://`.
+ */
+export const HttpsLink = z
+  .string()
+  .trim()
+  .max(PRODUCER_WEBSITE_MAX_LENGTH)
+  .transform((value) => (/^http:\/\//i.test(value) ? `https://${value.slice('http://'.length)}` : value))
+  .refine(isHttpsUrlWithHost, { message: 'must be an https URL with a host' });
+
+/** Up to five links, each with the website rule; repeats dropped. */
+export const PortfolioLinksInput = z
+  .array(HttpsLink)
+  .max(PRODUCER_PORTFOLIO_LINKS_MAX)
+  .transform((links) => Array.from(new Set(links)));
+
+/** ISO 3166-1 alpha-2, any case in, upper case stored. */
+export const CountryInput = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase())
+  .pipe(z.enum(COUNTRY_CODES));
+
 const ContactName = z.string().trim().min(PRODUCER_CONTACT_NAME_MIN).max(PRODUCER_CONTACT_NAME_MAX);
 const JobTitle = z.string().trim().min(PRODUCER_JOB_TITLE_MIN).max(PRODUCER_JOB_TITLE_MAX);
 const About = z.string().trim().max(PRODUCER_ABOUT_MAX);
@@ -88,7 +128,7 @@ const ProducerProfileFields = z.object({
   city: z.string().trim().min(1),
   // Q2.9: taxonomy key, localised client-side.
   governorate: z.enum(EgyptGovernorates),
-  website: z.string().url().optional(),
+  website: HttpsLink.optional(),
   foundedYear: FoundedYear.optional(),
   // --- Round 4 set 3 (contract §5.1) -----------------------------------
   accountGroup: z.enum(ProducerAccountGroupValues).optional(),
@@ -100,6 +140,9 @@ const ProducerProfileFields = z.object({
   jobTitle: JobTitle.optional(),
   about: About.optional(),
   socialLinks: ProducerSocialLinksInput.optional(),
+  // --- UX phase B3b. A server before it does not take these keys. --------
+  country: CountryInput.optional(),
+  portfolioLinks: PortfolioLinksInput.optional(),
 });
 
 export const CreateProducerProfileInput = ProducerProfileFields.superRefine((input, ctx) => {
@@ -116,12 +159,14 @@ export type CreateProducerProfileInput = z.infer<typeof CreateProducerProfileInp
 
 export const UpdateProducerProfileInput = ProducerProfileFields.partial().extend({
   // Null clears each of these. `logoKey` is the key from the logo presign.
-  website: z.string().url().nullable().optional(),
+  website: HttpsLink.nullable().optional(),
   foundedYear: FoundedYear.nullable().optional(),
   logoKey: z.string().trim().min(1).max(300).nullable().optional(),
   contactName: ContactName.nullable().optional(),
   jobTitle: JobTitle.nullable().optional(),
   about: About.nullable().optional(),
+  /** B3b: null stores []. */
+  portfolioLinks: PortfolioLinksInput.nullable().optional(),
 });
 export type UpdateProducerProfileInput = z.infer<typeof UpdateProducerProfileInput>;
 
@@ -157,6 +202,10 @@ export const ProducerPublicView = z.object({
   accountTypeKey: z.string().optional(),
   about: z.string().nullable().optional(),
   socialLinks: z.array(SocialLink).optional(),
+
+  // --- UX phase B3b: every audience. Optional: absent on an older server. -
+  country: z.string().optional(),
+  portfolioLinks: z.array(z.string()).optional(),
 });
 export type ProducerPublicView = z.infer<typeof ProducerPublicView>;
 
@@ -178,6 +227,9 @@ export const ProducerOwnView = ProducerPublicView.extend({
   // in the public view. Absent on an older server.
   contactName: z.string().nullable().optional(),
   jobTitle: z.string().nullable().optional(),
+  // UX phase B3b: the account phone, owner only and read-only here (it is
+  // written by PUT /v1/me/phone). Absent on an older server.
+  phone: z.string().nullable().optional(),
 });
 export type ProducerOwnView = z.infer<typeof ProducerOwnView>;
 

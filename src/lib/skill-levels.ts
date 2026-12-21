@@ -19,9 +19,17 @@ import type { SkillLevelScale } from '../shared/taxonomy/skills';
 //      `levelScales`, and BACKGROUND/LICENCE fall back to the wording agreed
 //      with the backend (على دراية · اشتغلت فيه · مؤهل; بتعلم · معايا رخصة · محترف).
 // A level the ladder does not hold renders as stored.
+//
+// UX phase B3a: a level that left its ladder stays in the server's `levels`
+// (so a save keeps it and it keeps its label) and is named in the optional
+// `legacyLevels`. It is flagged `legacy` here: pickers and role or search
+// criteria offer only the current rungs (pickerSkillLevels, currentSkillLevels).
 // =============================================================================
 
-export type SkillLevelOption = SkillLevelEntry;
+export type SkillLevelOption = SkillLevelEntry & {
+  /** B3a: a legacy level — valid when stored, never offered. */
+  readonly legacy?: true;
+};
 export type SkillLevelLadders = Readonly<Record<SkillLevelScale, readonly SkillLevelOption[]>>;
 
 type Lang = 'ar' | 'en';
@@ -33,6 +41,8 @@ type Lang = 'ar' | 'en';
 export const SKILL_SCALES_KEEPING_ABSENT_LEVEL: readonly SkillLevelScale[] = [
   'BACKGROUND',
   'LICENCE',
+  'STUNT',
+  'ACCENT',
 ];
 
 function laddersFrom(scales: readonly SkillLevelScaleEntry[]): Partial<Record<SkillLevelScale, SkillLevelOption[]>> {
@@ -41,11 +51,14 @@ function laddersFrom(scales: readonly SkillLevelScaleEntry[]): Partial<Record<Sk
     // The first entry for a scale wins; a repeated value is listed once.
     if (ladders[scale.key] || scale.levels.length === 0) continue;
     const seen = new Set<string>();
-    ladders[scale.key] = scale.levels.filter((level) => {
-      if (seen.has(level.value)) return false;
-      seen.add(level.value);
-      return true;
-    });
+    const legacy = new Set((scale.legacyLevels ?? []).map((level) => level.value));
+    ladders[scale.key] = scale.levels
+      .filter((level) => {
+        if (seen.has(level.value)) return false;
+        seen.add(level.value);
+        return true;
+      })
+      .map((level) => (legacy.has(level.value) ? { ...level, legacy: true } : level));
   }
   return ladders;
 }
@@ -81,4 +94,22 @@ export function skillLevelOptionLabel(
 ): string {
   if (!scale) return level;
   return ladders[scale].find((option) => option.value === level)?.label[lang] ?? level;
+}
+
+/** The current rungs of a scale, lowest first: what a role or a search may ask for. */
+export function currentSkillLevels(ladders: SkillLevelLadders, scale: SkillLevelScale): SkillLevelOption[] {
+  return ladders[scale].filter((level) => level.legacy !== true);
+}
+
+/**
+ * The levels a talent's picker offers on `scale`: the current rungs, plus the
+ * pick's own legacy level (in its place) so the stored answer still shows as
+ * chosen until the talent changes it.
+ */
+export function pickerSkillLevels(
+  ladders: SkillLevelLadders,
+  scale: SkillLevelScale,
+  selected?: string,
+): SkillLevelOption[] {
+  return ladders[scale].filter((level) => level.legacy !== true || level.value === selected);
 }

@@ -48,7 +48,7 @@ const ok = (input: unknown) => UpdateTalentProfileInput.safeParse(input).success
 describe('shared vocabulary', () => {
   test('tab order, statuses and brand categories', () => {
     expect(ProfileTabValues).toEqual(['ACTING', 'COMMERCIAL', 'MODELING']);
-    expect(AvailabilityStatusValues).toEqual(['OPEN', 'BUSY', 'NOT_LOOKING']);
+    expect(AvailabilityStatusValues).toEqual(['OPEN', 'LIMITED', 'NOT_AVAILABLE']);
     expect(BrandCategoryValues).toEqual(['FOOD_DRINKS', 'TELECOM', 'BANKING', 'CARS', 'BEAUTY', 'FASHION', 'TECH', 'OTHER']);
   });
 
@@ -221,8 +221,8 @@ describe('B1 write: availability', () => {
     expect(ok({ availabilityStatus: 'NOT_LOOKING', busyUntil: null })).toBe(true);
   });
 
-  test('delta 1: the status and the lists are not nullable; [] clears a list', () => {
-    expect(ok({ availabilityStatus: null })).toBe(false);
+  test('delta 1: the lists are not nullable; [] clears a list (B3a: a null status stores OPEN)', () => {
+    expect(ok({ availabilityStatus: null })).toBe(true);
     expect(ok({ training: null })).toBe(false);
     expect(ok({ recentBrands: null })).toBe(false);
     expect(ok({ notOpenTo: null })).toBe(false);

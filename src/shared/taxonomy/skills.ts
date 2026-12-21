@@ -33,9 +33,10 @@ import type { Dialect, LegacyTalentCategory } from '../enums/index';
 
 /**
  * Round 4 set 3 (B2, SET3-CONTRACT §2.2): BACKGROUND (professional
- * background) and LICENCE (driving) join LANG and PRO.
+ * background) and LICENCE (driving) join LANG and PRO. UX phase B3a adds
+ * STUNT (stunt qualification) and ACCENT (accent performance).
  */
-export type SkillLevelScale = 'LANG' | 'PRO' | 'BACKGROUND' | 'LICENCE';
+export type SkillLevelScale = 'LANG' | 'PRO' | 'BACKGROUND' | 'LICENCE' | 'STUNT' | 'ACCENT';
 
 /**
  * Level ladders. Index order is the canonical proficiency order
@@ -67,6 +68,16 @@ export const SKILL_LEVELS: Record<
   LICENCE: {
     ar: ['بتعلم', 'معايا رخصة', 'محترف'],
     en: ['Learner', 'Licensed', 'Professional'],
+  },
+  // UX phase B3a: new scales, so no server before B3a has a section on them.
+  // The stored values are the ones B3a's import sets.
+  STUNT: {
+    ar: ['من غير تأهيل', 'تحت التدريب', 'معتمد'],
+    en: ['None', 'Training', 'Qualified'],
+  },
+  ACCENT: {
+    ar: ['بتمرن', 'جاهز للأداء'],
+    en: ['In training', 'Performance-ready'],
   },
 };
 

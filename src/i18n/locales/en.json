@@ -3560,5 +3560,71 @@
       "remove": "Remove from saved",
       "removed": "Removed {{name}} from saved"
     }
+  },
+  "values": {
+    "gender": {
+      "FEMALE": "Female",
+      "MALE": "Male",
+      "NON_BINARY": "Non-binary",
+      "PREFER_NOT_TO_SAY": "Prefer not to say"
+    },
+    "availability": {
+      "OPEN": "Open to work",
+      "LIMITED": "Limited availability",
+      "NOT_AVAILABLE": "Not available"
+    },
+    "travel": {
+      "ALL_EGYPT": "All Egypt",
+      "OWN_GOVERNORATE": "My governorate only",
+      "SELECTED_GOVERNORATES": "Selected governorates"
+    },
+    "visibility": {
+      "PUBLIC": "Public",
+      "VERIFIED_PRODUCERS": "Verified producers only",
+      "HIDDEN": "Hidden"
+    },
+    "eyeColor": {
+      "BROWN": "Brown",
+      "HAZEL": "Hazel",
+      "GREEN": "Green",
+      "BLUE": "Blue",
+      "GREY": "Grey",
+      "BLACK": "Black"
+    },
+    "hairColor": {
+      "BLACK": "Black",
+      "DARK_BROWN": "Dark brown",
+      "BROWN": "Brown",
+      "BLONDE": "Blonde",
+      "RED": "Red",
+      "GREY": "Grey",
+      "BALD": "Bald"
+    },
+    "build": {
+      "SLIM": "Slim",
+      "AVERAGE": "Average",
+      "ATHLETIC": "Athletic",
+      "BROAD": "Broad"
+    },
+    "clothingSize": {
+      "XS": "XS",
+      "S": "S",
+      "M": "M",
+      "L": "L",
+      "XL": "XL",
+      "XXL": "XXL"
+    },
+    "criteria": {
+      "eyeColor": "Eyes",
+      "hairColor": "Hair",
+      "build": "Build",
+      "clothingSize": "Wardrobe size",
+      "experienceLevel": "Experience",
+      "licenceLevel": "Driving licence",
+      "stuntLevel": "Stunt qualification",
+      "professionalLevel": "Professional level",
+      "languageLevel": "Language level",
+      "accentLevel": "Accent performance"
+    }
   }
 }

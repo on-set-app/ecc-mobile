@@ -3824,5 +3824,71 @@
       "remove": "شيل من المحفوظات",
       "removed": "شلنا {{name}} من المحفوظات"
     }
+  },
+  "values": {
+    "gender": {
+      "FEMALE": "أنثى",
+      "MALE": "ذكر",
+      "NON_BINARY": "نون باينري",
+      "PREFER_NOT_TO_SAY": "مش حابب أقول"
+    },
+    "availability": {
+      "OPEN": "متاح للشغل",
+      "LIMITED": "متاح بشكل محدود",
+      "NOT_AVAILABLE": "مش متاح"
+    },
+    "travel": {
+      "ALL_EGYPT": "كل مصر",
+      "OWN_GOVERNORATE": "محافظتي بس",
+      "SELECTED_GOVERNORATES": "محافظات مختارة"
+    },
+    "visibility": {
+      "PUBLIC": "عام",
+      "VERIFIED_PRODUCERS": "المنتجين الموثّقين بس",
+      "HIDDEN": "مخفي"
+    },
+    "eyeColor": {
+      "BROWN": "بني",
+      "HAZEL": "عسلي",
+      "GREEN": "أخضر",
+      "BLUE": "أزرق",
+      "GREY": "رمادي",
+      "BLACK": "أسود"
+    },
+    "hairColor": {
+      "BLACK": "أسود",
+      "DARK_BROWN": "بني غامق",
+      "BROWN": "بني",
+      "BLONDE": "أشقر",
+      "RED": "أحمر",
+      "GREY": "رمادي",
+      "BALD": "أصلع"
+    },
+    "build": {
+      "SLIM": "رفيع",
+      "AVERAGE": "متوسط",
+      "ATHLETIC": "رياضي",
+      "BROAD": "عريض"
+    },
+    "clothingSize": {
+      "XS": "XS",
+      "S": "S",
+      "M": "M",
+      "L": "L",
+      "XL": "XL",
+      "XXL": "XXL"
+    },
+    "criteria": {
+      "eyeColor": "العينين",
+      "hairColor": "الشعر",
+      "build": "الجسم",
+      "clothingSize": "مقاس اللبس",
+      "experienceLevel": "الخبرة",
+      "licenceLevel": "رخصة السواقة",
+      "stuntLevel": "تأهيل الأكشن",
+      "professionalLevel": "المستوى المهني",
+      "languageLevel": "مستوى اللغة",
+      "accentLevel": "أداء اللهجة"
+    }
   }
 }
