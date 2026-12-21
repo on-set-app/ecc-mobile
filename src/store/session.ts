@@ -15,6 +15,8 @@ import { mergeIncomingPair, parseStoredPair } from './stored-pair';
 
 const TOKEN_KEY = 'ecc.session.v1';
 const ONBOARDED_KEY = 'ecc.onboarded.v1';
+/** Left by builds before B1 (the pre-auth role pick); removed on sign-out. */
+const ORPHANED_PRELAUNCH_ROLE_KEY = 'ecc.prelaunch.role';
 
 export type ProfileStatus = 'loading' | 'missing' | 'present' | 'error';
 
@@ -47,6 +49,49 @@ function getSnapshot(): SessionState {
   return state;
 }
 
+// -----------------------------------------------------------------------------
+// Every write of the stored session runs through one queue, in order: each
+// reads the state as the writes before it left it, so none builds its pair
+// from a state an earlier write (a refresh, a sign-out) has since replaced.
+// `clearing` is set the moment a sign-out starts: a write still waiting in
+// the queue then does nothing, so no write lands after the session is
+// removed.
+// -----------------------------------------------------------------------------
+
+let writeQueue: Promise<unknown> = Promise.resolve();
+let clearing = false;
+
+function enqueueWrite<T>(work: () => Promise<T>): Promise<T> {
+  const run = writeQueue.then(work, work);
+  writeQueue = run.catch(() => undefined);
+  return run;
+}
+
+/** The new pair (and, when it changes, the profile status), or null for "no change". */
+export type SessionPairUpdate = { pair: TokenPair; profileStatus?: ProfileStatus } | null;
+
+/**
+ * Change the stored session's pair in place (no new sign-in): `update` reads
+ * the pair as it is when this write's turn comes, and returns the next one
+ * or null. Nothing happens while signed out or signing out. Resolves true
+ * when the session changed.
+ */
+export function updateSessionPair(update: (pair: TokenPair) => SessionPairUpdate): Promise<boolean> {
+  return enqueueWrite(async () => {
+    if (clearing || state.status !== 'signed-in') return false;
+    const before = state.pair;
+    const next = update(before);
+    if (!next) return false;
+    await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(next.pair));
+    // Only queued writes replace the pair, so this holds unless a sign-out
+    // has started meanwhile; then the sign-out's own write wins.
+    if (clearing || state.status !== 'signed-in' || state.pair !== before) return false;
+    state = { ...state, pair: next.pair, profileStatus: next.profileStatus ?? state.profileStatus };
+    emit();
+    return true;
+  });
+}
+
 /** Both wizards' saved progress, read for the account before any gate runs. */
 async function hydrateOnboarding(userId: string | null): Promise<void> {
   await Promise.all([hydrateTalentOnboarding(userId), hydrateProducerOnboarding(userId)]);
@@ -75,7 +120,25 @@ export async function hydrateSession(): Promise<void> {
   emit();
 }
 
-export async function setSession(incoming: TokenPair): Promise<void> {
+/** A sign-in, sign-up or any call that answers a new token pair. */
+export function setSession(incoming: TokenPair): Promise<void> {
+  return enqueueWrite(() => storePair(incoming));
+}
+
+/**
+ * A pair from a token refresh, made with `usedRefreshToken`: kept only while
+ * the session still holds that refresh token. After a sign-out, or once
+ * another call has replaced the session, it is dropped (true when kept).
+ */
+export function setRefreshedSession(incoming: TokenPair, usedRefreshToken: string): Promise<boolean> {
+  return enqueueWrite(async () => {
+    if (clearing || state.status !== 'signed-in' || state.pair.refreshToken !== usedRefreshToken) return false;
+    await storePair(incoming);
+    return true;
+  });
+}
+
+async function storePair(incoming: TokenPair): Promise<void> {
   const previous = state;
   // A name saved only on this device outlives the server's null (stored-pair.ts).
   const pair = mergeIncomingPair(previous.status === 'signed-in' ? previous.pair : null, incoming);
@@ -99,13 +162,25 @@ export async function setSession(incoming: TokenPair): Promise<void> {
   if (!sameType) void probeProfile();
 }
 
-export async function clearSession(options: { resetOnboarding?: boolean } = {}): Promise<void> {
+export function clearSession(options: { resetOnboarding?: boolean } = {}): Promise<void> {
+  clearing = true;
+  return enqueueWrite(async () => {
+    try {
+      await removeSession(options);
+    } finally {
+      clearing = false;
+    }
+  });
+}
+
+async function removeSession(options: { resetOnboarding?: boolean }): Promise<void> {
   ++profileProbeVersion;
   clearTalentOnboarding();
   // The producer's "verification step still to answer" marker goes with them.
   clearProducerOnboarding();
   await hydrateOnboarding(null);
   await AsyncStorage.removeItem(TOKEN_KEY);
+  await AsyncStorage.removeItem(ORPHANED_PRELAUNCH_ROLE_KEY);
   // "Verify your email" is offered to the account that signed up here only.
   await clearEmailVerifyOffer();
   // Q2.5: a pending deep-link destination belongs to the session that was
@@ -151,11 +226,7 @@ export function markProfilePresent(): void {
  * entered, or the account as GET /me describes it.
  */
 export async function setSessionUser(patch: Partial<TokenPair['user']>): Promise<void> {
-  if (state.status !== 'signed-in') return;
-  const pair: TokenPair = { ...state.pair, user: { ...state.pair.user, ...patch } };
-  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
-  state = { ...state, pair };
-  emit();
+  await updateSessionPair((pair) => ({ pair: { ...pair, user: { ...pair.user, ...patch } } }));
 }
 
 export async function setSessionFullName(fullName: string | null): Promise<void> {
@@ -166,15 +237,17 @@ export async function setSessionFullName(fullName: string | null): Promise<void>
  * B1: the server answered 403 ACCOUNT_TYPE_REQUIRED, so the account has no
  * type whatever the stored session says (another device's sign-up, a
  * session stored before the type was dropped). The gate then opens Choose
- * your account (src/lib/account-type-required.ts).
+ * your account (src/lib/account-type-required.ts). `refusedAccessToken` is
+ * the token the refused request carried: a refusal made with an older token
+ * (the type was chosen since) changes nothing. True when the session changed.
  */
-export async function markAccountTypeRequired(): Promise<void> {
-  if (state.status !== 'signed-in' || !state.pair.user.roleConfirmed) return;
-  ++profileProbeVersion;
-  const pair: TokenPair = { ...state.pair, user: { ...state.pair.user, roleConfirmed: false } };
-  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
-  state = { ...state, pair, profileStatus: 'missing' };
-  emit();
+export function markAccountTypeRequired(refusedAccessToken?: string | null): Promise<boolean> {
+  return updateSessionPair((pair) => {
+    if (!pair.user.roleConfirmed) return null;
+    if (refusedAccessToken && pair.accessToken !== refusedAccessToken) return null;
+    ++profileProbeVersion;
+    return { pair: { ...pair, user: { ...pair.user, roleConfirmed: false } }, profileStatus: 'missing' };
+  });
 }
 
 /** A confirmed 404 from the current account must also correct the gate. */
