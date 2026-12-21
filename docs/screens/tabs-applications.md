@@ -10,7 +10,7 @@ Every application the talent has sent, with where each stands.
 - "My applications" under the Roles tab's segments, and Today's My applications row.
 - "View applications" after applying; the accepted-offer screen.
 - The retired `/(tabs)/applications` route, which redirects here (stored notification routes are folded here in `src/lib/notice-route.ts`).
-- `?segment=invitations` (an old link to the Invitations segment) is replaced by [invitations](invitations.md).
+- `?segment=invitations` (an old link to the Invitations segment) redirects to [invitations](invitations.md) without reading the list.
 
 ## UI structure
 - **Header in the page**: round Back and "My applications".
@@ -23,6 +23,7 @@ Every application the talent has sent, with where each stands.
 - "Show more" while the server has more pages.
 
 ## States
+- A segment with no rows among the pages read so far reads older pages by itself (up to 5), then offers "Check older applications"; it never says "none" while the server has more. Show more reads until it has a row to add.
 - Loading spinner; error (first load only) with Retry; empty (All): the "next scene" art, "You haven't applied to any roles yet.", "Browse roles"; empty segment: a short line pointing back to All.
 - Pull to refresh; a failed refresh after a good load keeps the data.
 
