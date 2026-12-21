@@ -7,7 +7,6 @@ import type {
   PasswordLoginBody,
   PasswordSignupBody,
   PhoneView,
-  RefreshInput,
   ResetPasswordBody,
   SetPhoneInput,
   TokenPair,
@@ -88,14 +87,6 @@ export function resetPassword(input: ResetPasswordBody): Promise<TokenPair> {
 // already filled the name Apple gave, when it was empty.
 export function updateMyName(input: UpdateMyNameBody): Promise<void> {
   return apiRequest<void>('/me', { method: 'PATCH', body: input });
-}
-
-export function refreshSession(input: RefreshInput): Promise<TokenPair> {
-  return apiRequest<TokenPair>('/auth/refresh', {
-    method: 'POST',
-    body: input,
-    anonymous: true,
-  });
 }
 
 // GET /me (B1): the account as every token answer describes it, read when

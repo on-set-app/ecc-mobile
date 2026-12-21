@@ -5,7 +5,8 @@ import { AccessibilityInfo, Platform } from 'react-native';
 
 import { Button, FormMessage, HeaderTextButton, OptionRow, Stack, Tag, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
-import { chooseAccountType, refreshSession, storeAuthSession } from '@/src/lib/auth-client';
+import { refreshSessionNow } from '@/src/lib/api';
+import { chooseAccountType } from '@/src/lib/auth-client';
 import { ACCOUNT_TYPE_CHOICES, accountTypeOutcome } from '@/src/lib/code-auth';
 import { accountTypeReferralCode } from '@/src/lib/referral-signup';
 import { signOutToWelcome } from '@/src/lib/sign-out';
@@ -15,7 +16,6 @@ import { AUTH_FINISH_ERROR_KEY } from '@/src/screens/auth/useAuthFinish';
 import { useReferralField } from '@/src/screens/auth/useReferralField';
 import type { AccountTypeChoice } from '@/src/shared/dto/auth';
 import { clearFunnel } from '@/src/store/funnel';
-import { getRefreshToken } from '@/src/store/session';
 
 // =============================================================================
 // Choose your account (B1) — /role. Every account picks its type once, right
@@ -54,10 +54,9 @@ export default function ChooseAccountTypeScreen() {
   }
 
   async function readTypeAgain() {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) return;
-    await storeAuthSession(await refreshSession({ refreshToken }));
-    router.replace('/');
+    // The deduped refresh (api.ts): never the same refresh token twice at once.
+    if (await refreshSessionNow()) router.replace('/');
+    else say(t(AUTH_FINISH_ERROR_KEY));
   }
 
   async function onContinue() {

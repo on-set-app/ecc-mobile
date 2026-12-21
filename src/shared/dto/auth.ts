@@ -239,11 +239,6 @@ export const VerifyEmailResult = z.object({
 });
 export type VerifyEmailResult = z.infer<typeof VerifyEmailResult>;
 
-export const RefreshInput = z.object({
-  refreshToken: z.string().min(1),
-});
-export type RefreshInput = z.infer<typeof RefreshInput>;
-
 // =============================================================================
 // Account type after sign-up (B1). POST /auth/account-type → TokenPair (a
 // fresh session; every other refresh token is revoked): use it at once.
