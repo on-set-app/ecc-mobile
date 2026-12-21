@@ -1,4 +1,4 @@
-import { needsScriptRuns, scriptRuns, Scripts } from './script-runs';
+import { lineBoxScript, needsScriptRuns, scriptRuns, Scripts } from './script-runs';
 
 describe('scriptRuns', () => {
   it('keeps a one-script string as one run', () => {
@@ -53,5 +53,21 @@ describe('needsScriptRuns', () => {
     expect(needsScriptRuns('أهلاً 2', Scripts.Arabic)).toBe(true);
     expect(needsScriptRuns('Hello 2', Scripts.Latin)).toBe(false);
     expect(needsScriptRuns('Hello سلمى', Scripts.Latin)).toBe(true);
+  });
+});
+
+describe('lineBoxScript', () => {
+  it('gives an Arabic UI the Arabic line box, whatever the text', () => {
+    expect(lineBoxScript('Hello', Scripts.Arabic)).toBe(Scripts.Arabic);
+    expect(lineBoxScript(null, Scripts.Arabic)).toBe(Scripts.Arabic);
+  });
+
+  it('gives an English string with Arabic in it the Arabic line box', () => {
+    expect(lineBoxScript('Role: مساعد مخرج', Scripts.Latin)).toBe(Scripts.Arabic);
+    expect(lineBoxScript('Assistant director', Scripts.Latin)).toBe(Scripts.Latin);
+  });
+
+  it('keeps the locale line box for children that are not plain text', () => {
+    expect(lineBoxScript(null, Scripts.Latin)).toBe(Scripts.Latin);
   });
 });

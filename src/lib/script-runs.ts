@@ -61,3 +61,14 @@ export function needsScriptRuns(text: string, base: Script): boolean {
   const other = base === Scripts.Arabic ? LATIN : ARABIC;
   return other.test(text);
 }
+
+/**
+ * Which script's line box a string needs. Arabic marks need the taller box,
+ * so an English string with any Arabic in it takes the Arabic line height;
+ * an Arabic UI always does. `null` (children that are not plain text) keeps
+ * the locale's own.
+ */
+export function lineBoxScript(text: string | null, base: Script): Script {
+  if (base === Scripts.Arabic) return Scripts.Arabic;
+  return text !== null && ARABIC.test(text) ? Scripts.Arabic : Scripts.Latin;
+}

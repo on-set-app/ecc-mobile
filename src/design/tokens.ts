@@ -303,8 +303,6 @@ const ARABIC_FACES: Record<FontWeight, string> = {
 
 /** Plex Sans Arabic's line box in em (hhea ascender + descender). */
 export const ARABIC_LINE_BOX_EM = 1.5;
-/** Inter's line box in em (hhea ascender + descender). */
-export const LATIN_LINE_BOX_EM = 1.21;
 
 /** The Inter face for a weight: Latin script and digits, in both languages. */
 export function latinFontFamily(weight: FontWeight = '400'): string {
@@ -341,11 +339,11 @@ const style = (
 // The design's ramp, on its 390 pt frame. Sizes scale with Dynamic Type.
 const ramp = {
   /** Welcome and success moments only. One per screen. */
-  hero: style(40, 42, 60, '700', -1.9),
+  hero: style(40, 49, 60, '700', -1.9),
   /** Tab-root titles in the screen header. */
-  largeTitle: style(33, 36, 50, '700', -1.3),
+  largeTitle: style(33, 40, 50, '700', -1.3),
   /** Success and confirmation titles. */
-  title1: style(28, 32, 42, '700', -1),
+  title1: style(28, 34, 42, '700', -1),
   /** Section heads. */
   title2: style(22, 27, 34, '700', -0.65),
   /** Pushed-screen titles in the compact header. */

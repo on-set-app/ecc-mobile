@@ -2,7 +2,7 @@ import { Children, useMemo, type ReactNode } from 'react';
 import { Platform, Text as RNText, type TextProps, type TextStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { needsScriptRuns, scriptRuns, Scripts, type Script } from '../../lib/script-runs';
+import { lineBoxScript, needsScriptRuns, scriptRuns, Scripts, type Script } from '../../lib/script-runs';
 import {
   fontFamilyFor,
   latinFontFamily,
@@ -69,29 +69,32 @@ function plainText(children: ReactNode): string | null {
 /**
  * Children with every run in the other script wrapped in a nested Text set
  * in that script's face: Inter for Latin script and digits, Plex Sans Arabic
- * for Arabic. Size, line height and colour come from the parent.
+ * for Arabic. Size, line height and colour come from the parent; an Arabic
+ * run is never tracked (tracking breaks the joins).
+ *
+ * Only plain-text children are split, and only those are memoised (on their
+ * text). Element children are returned as they are, on every render, so
+ * their props (an onPress closure, a nested Text) are never stale.
  */
-function useScriptRuns(children: ReactNode, base: Script, weight: FontWeight): ReactNode {
-  const text = plainText(children);
+function useScriptRuns(text: string | null, base: Script, weight: FontWeight): ReactNode | null {
   return useMemo(() => {
-    if (text === null || !needsScriptRuns(text, base)) return children;
+    if (text === null || !needsScriptRuns(text, base)) return null;
     return scriptRuns(text, base).map((run, i) =>
       run.script === base ? (
         run.text
       ) : (
         <RNText
           key={i}
-          style={{
-            fontFamily:
-              run.script === Scripts.Latin ? latinFontFamily(weight) : fontFamilyFor('ar', weight),
-          }}
+          style={
+            run.script === Scripts.Latin
+              ? { fontFamily: latinFontFamily(weight) }
+              : { fontFamily: fontFamilyFor('ar', weight), letterSpacing: 0 }
+          }
         >
           {run.text}
         </RNText>
       ),
     );
-    // `children` is only read when `text` is null, and then it is returned as is.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, base, weight]);
 }
 
@@ -124,14 +127,16 @@ export function Text({
 
   const effectiveWeight: FontWeight = weight ?? spec.weight;
   const fontFamily = fontFamilyFor(locale, effectiveWeight);
-  const content = useScriptRuns(
-    children,
-    locale === 'en' ? Scripts.Latin : Scripts.Arabic,
-    effectiveWeight,
-  );
+  const base = locale === 'en' ? Scripts.Latin : Scripts.Arabic;
+  const text = plainText(children);
+  const runs = useScriptRuns(text, base, effectiveWeight);
+  const content = runs ?? children;
   // Arabic always takes its own, taller line: Plex Sans Arabic's line box is
-  // 1.5 em, so a single-line label shorter than that would clip its marks.
-  const lineHeight = locale === 'en' ? spec.lineHeight : spec.arLineHeight;
+  // 1.5 em, so a line shorter than that would clip its marks. That holds for
+  // Arabic inside an English string too. (Latin inside Arabic needs nothing:
+  // it already sits in the taller box, untracked.)
+  const lineHeight =
+    lineBoxScript(text, base) === Scripts.Arabic ? spec.arLineHeight : spec.lineHeight;
 
   // Start-align by default instead of "natural": on web, natural follows
   // the script, so a Latin title ("The Regular") sat flush LEFT on an

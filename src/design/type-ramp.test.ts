@@ -13,6 +13,9 @@ import {
 // height is at least 1.5 × its size, and never shorter than the Latin line.
 // =============================================================================
 
+/** Inter's line box in em (hhea ascender + descender), measured from the font. */
+const INTER_LINE_BOX_EM = 1.21;
+
 const styles = Object.entries(typography.scale);
 const WEIGHTS: FontWeight[] = ['400', '500', '600', '700'];
 
@@ -22,8 +25,8 @@ describe('type ramp', () => {
     expect(spec.arLineHeight).toBeGreaterThanOrEqual(spec.lineHeight);
   });
 
-  test.each(styles)('%s: the Latin line is never tighter than the design’s 1.04', (_name, spec) => {
-    expect(spec.lineHeight).toBeGreaterThanOrEqual(Math.floor(spec.size * 1.04));
+  test.each(styles)('%s: the Latin line holds Inter’s line box', (_name, spec) => {
+    expect(spec.lineHeight).toBeGreaterThanOrEqual(Math.ceil(spec.size * INTER_LINE_BOX_EM));
   });
 
   test('English is Inter and Arabic is Plex Sans Arabic, in every weight', () => {
