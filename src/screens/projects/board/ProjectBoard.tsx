@@ -207,9 +207,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
 
   const castingOpen = projectAcceptsCastingActions(project);
   // UX phase B6: what the caller's permission on the project allows. Row
-  // triage (swipe, long press) both shortlists and decides, so it needs both.
+  // triage (swipe, long press) shortlists; it also decides only for those
+  // who may (a reviewer just shortlists).
   const can = (action: Parameters<typeof projectAllows>[1]) => projectAllows(project, action);
-  const canTriageRows = castingOpen && can('APPLICANT_SHORTLIST') && can('APPLICANT_DECIDE');
+  const canTriageRows = castingOpen && can('APPLICANT_SHORTLIST');
+  const canDecide = can('APPLICANT_DECIDE');
   const projectActions = useProjectActions({
     onChanged: async () => {
       setProject(await getProject(id));
@@ -496,7 +498,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
 
   const onSwipe = (app: ApplicationView, action: SwipeAction) => {
     if (action === SwipeActions.Shortlist) void triage(app, action);
-    else confirmReject(app);
+    else if (canDecide) confirmReject(app);
   };
 
   const openRowActions = (app: ApplicationView) => {
@@ -508,7 +510,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           variant: 'secondary',
           onPress: () => void triage(app, SwipeActions.Shortlist),
         },
-        { label: t('applications.rejectCta'), variant: 'destructive', onPress: () => confirmReject(app) },
+        ...(canDecide
+          ? [{ label: t('applications.rejectCta'), variant: 'destructive' as const, onPress: () => confirmReject(app) }]
+          : []),
       ],
       cancelLabel: t('common.cancel'),
     });
@@ -701,12 +705,15 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         variant: 'secondary',
         onPress: () => go('/projects/[id]/details'),
       },
-      {
+    );
+    // Older servers have no teams (no myPermission on the project).
+    if (project.myPermission !== undefined) {
+      actions.push({
         label: t('projectTeam.title'),
         variant: 'secondary',
         onPress: () => go('/projects/[id]/team'),
-      },
-    );
+      });
+    }
     if (isClosable(project) && can('PROJECT_CLOSE')) {
       actions.push({
         label: t('projects.close.cta'),
@@ -786,7 +793,10 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         onLongPress={canTriage && !selectMode ? () => openRowActions(app) : undefined}
         triage={
           canTriage && !selectMode
-            ? { onShortlist: () => void triage(app, SwipeActions.Shortlist), onReject: () => confirmReject(app) }
+            ? {
+                onShortlist: () => void triage(app, SwipeActions.Shortlist),
+                onReject: canDecide ? () => confirmReject(app) : undefined,
+              }
             : undefined
         }
         swipe={canTriage && !selectMode ? (action) => onSwipe(app, action) : undefined}
@@ -864,7 +874,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // make an offer"): it shows only to whoever may take it.
   const showHint =
     hintKey !== null &&
-    (view === BoardSegments.New ? canTriageRows : view !== BoardSegments.Shortlist || can('OFFER_SEND'));
+    (view === BoardSegments.New
+      ? canTriageRows && canDecide
+      : view !== BoardSegments.Shortlist || can('OFFER_SEND'));
 
   const bookingRows =
     folder === null && view !== CLOSED_OFFERS_VIEW && scoped
@@ -1005,13 +1017,15 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         </View>
 
         {/* Only when the deadline sweep closed roles. */}
-        <ReopenApplicationsCard
-          project={project}
-          onReopened={(updated) => {
-            setProject(updated);
-            void refreshProject();
-          }}
-        />
+        {can('PROJECT_EDIT') ? (
+          <ReopenApplicationsCard
+            project={project}
+            onReopened={(updated) => {
+              setProject(updated);
+              void refreshProject();
+            }}
+          />
+        ) : null}
 
         {/* One control row: the four stages. Not this time is in "…". */}
         <Segment<BoardSegment>
@@ -1053,9 +1067,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           bottomInset={insets.bottom}
           busy={bulkBusy}
           compareEnabled={compareEnabled}
-          rejectEnabled={rejectableIds.length > 0 && can('APPLICANT_DECIDE')}
+          rejectEnabled={rejectableIds.length > 0}
           onCompare={openCompare}
-          onReject={openBulkReject}
+          onReject={canDecide ? openBulkReject : undefined}
         />
       ) : null}
     </View>

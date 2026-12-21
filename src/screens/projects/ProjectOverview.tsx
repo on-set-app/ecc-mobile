@@ -243,6 +243,8 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   ].join(' · ');
   // Applicants exist only once the call has been live.
   const hasFunnel = project.status === 'PUBLISHED' || project.status === 'CLOSED';
+  const showLinks = hasFunnel && can('CLIENT_LINK_MANAGE');
+  const hasTeams = project.myPermission !== undefined;
   const roleStats = new Map<string, RoleStats>((stats?.roles ?? []).map((r) => [r.roleId, r]));
   const onDraftContinue = () => {
     if (draftComplete) go('/projects/[id]/review');
@@ -474,27 +476,32 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
         </ListGroup>
 
         {/* R-18: a shortlist only exists once the call has been live. B6:
-            the team, for everyone who can open the project. */}
-        <ListGroup>
-          {hasFunnel && can('CLIENT_LINK_MANAGE') ? (
-            <ListRow
-              title={t('clientLinks.row.title')}
-              subtitle={projectRowSubtitle(clientLinks, t)}
-              leading={<LinkGlyph color={theme.text.primary} />}
-              onPress={() => go('/projects/[id]/client-links')}
-            />
-          ) : null}
-          <ListRow
-            title={t('projectTeam.title')}
-            subtitle={
-              can('TEAM_MANAGE')
-                ? t('projectTeam.rowSubtitle')
-                : t('projectTeam.youAre', { permission: t(`projectTeam.permission.${permission}`) })
-            }
-            leading={<PersonGlyph size={20} color={theme.text.primary} />}
-            onPress={() => go('/projects/[id]/team')}
-          />
-        </ListGroup>
+            the team, for everyone who can open the project, once the server
+            has teams (myPermission present). */}
+        {showLinks || hasTeams ? (
+          <ListGroup>
+            {showLinks ? (
+              <ListRow
+                title={t('clientLinks.row.title')}
+                subtitle={projectRowSubtitle(clientLinks, t)}
+                leading={<LinkGlyph color={theme.text.primary} />}
+                onPress={() => go('/projects/[id]/client-links')}
+              />
+            ) : null}
+            {hasTeams ? (
+              <ListRow
+                title={t('projectTeam.title')}
+                subtitle={
+                  can('TEAM_MANAGE')
+                    ? t('projectTeam.rowSubtitle')
+                    : t('projectTeam.youAre', { permission: t(`projectTeam.permission.${permission}`) })
+                }
+                leading={<PersonGlyph size={20} color={theme.text.primary} />}
+                onPress={() => go('/projects/[id]/team')}
+              />
+            ) : null}
+          </ListGroup>
+        ) : null}
 
         {project.description ? (
           <Stack gap={2}>
