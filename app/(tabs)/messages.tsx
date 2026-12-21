@@ -1,68 +1,93 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  FlatList,
-  type ListRenderItemInfo,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   RefreshControl,
-  StyleSheet,
+  ScrollView,
   View,
 } from 'react-native';
 
 import {
   Avatar,
   Button,
+  ListGroup,
+  RoundButton,
+  ScreenHeader,
   ScreenShell,
+  SearchField,
   Segment,
   Stack,
   Text,
+  useConfirmSheet,
+  useToast,
 } from '@/src/design/components';
+import { PushPinGlyph, ReadAllGlyph } from '@/src/design/icons/glyphs';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { color, radius, size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { useBookingDataChanged } from '@/src/lib/booking-data-events';
-import { listThreads } from '@/src/lib/messaging-client';
-import type { ThreadView } from '@/src/shared/dto/messaging';
-import {
-  type ConversationStatus,
-  ConversationStatusValues,
-  Roles,
-} from '@/src/shared/enums';
-import { useSession } from '@/src/store/session';
+import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
-import { listStamp } from '@/src/screens/messaging/list-stamp';
+import { useBookingDataChanged } from '@/src/lib/booking-data-events';
+import {
+  INBOX_TABS,
+  inboxEmptyCopy,
+  inboxQuery,
+  type InboxTab,
+  InboxTabs,
+  isPinned,
+  markAllRead,
+  markAllReadToastKey,
+  shouldRestartInbox,
+  threadSearchParam,
+  upsertThread,
+  withPin,
+} from '@/src/lib/inbox';
+import {
+  listThreads,
+  markAllThreadsRead,
+  pinThread,
+  unpinThread,
+} from '@/src/lib/messaging-client';
 import { TipPlacements } from '@/src/lib/notification-tip';
+import { useDebouncedValue } from '@/src/lib/use-debounced-value';
+import { listStamp } from '@/src/screens/messaging/list-stamp';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 import { VerifiedMark } from '@/src/screens/search/RoleCard';
+import { THREAD_SEARCH_MAX_LENGTH, type ThreadView } from '@/src/shared/dto/messaging';
+import { type ConversationStatus, Roles } from '@/src/shared/enums';
+import { useSession } from '@/src/store/session';
 
 // =============================================================================
-// Messages inbox tab — Sprint 6.
+// Messages inbox tab — both roles.
 // -----------------------------------------------------------------------------
-// Same screen serves talent + producer. ON-SET 2 tab root: large title with
-// the unread count under it, the status Segment, then the threads as one inset
-// grouped list (see ThreadRow).
+// UX B2: the large title with a round "Mark all as read" button, the unread
+// count under it, a search over people, projects and messages (debounced,
+// sent as the server's `q`), the tabs All / Unread / Pinned, then the threads
+// as one grouped list (veiled card, never glass per row). Pinned threads lead
+// (the server orders them) and carry a pin mark. A long press, or the screen
+// reader's actions, pins and unpins a row, optimistically.
 //
-// The title + status Segment are pinned ABOVE the list so the filter is
-// always reachable, and stay mounted through loading and error states —
-// a failed refetch never takes the filter away. Closed threads are
-// filtered server-side (state='open' default).
-//
-// Not done: a "You: " prefix on the preview. ThreadView carries no sender
-// for the last message (lastMessageBody/Kind only), so the client cannot
-// tell whose it was without a contract change.
+// The header stays mounted through loading and error states, so a failed
+// search never takes the field or the tabs away, and the field keeps focus.
+// Only the newest request may paint (request sequence, as discover.tsx).
 // =============================================================================
 
-// Cursor pagination — first page seeds the inbox, onEndReached appends.
 const PAGE_SIZE = 20;
+const SEARCH_DEBOUNCE_MS = 300;
+/** Ask for the next page this far (pt) before the end of the list. */
+const LOAD_MORE_DISTANCE = 240;
+const SCROLL_EVENT_THROTTLE_MS = 100;
 
-// ON-SET Phase 2: inbox status filter — 'ALL' omits the ?status= param,
-// the three ConversationStatus values pass through verbatim.
-type InboxFilter = 'ALL' | ConversationStatus;
-const INBOX_FILTERS = ['ALL', ...ConversationStatusValues] as const;
+const AVATAR_SIZE = 52;
+const COUNT_BADGE_SIZE = 20;
+const PIN_MARK_SIZE = 15;
+const HEADER_GLYPH_SIZE = 22;
 
 // One status per row, said as the first word of its context line. Pending is
 // the default state of a conversation, so it says nothing; Booked and Closed
@@ -73,22 +98,8 @@ const STATUS_PREFIX_KEY: Record<ConversationStatus, string | null> = {
   ARCHIVED: 'messaging.rowStatus.ARCHIVED',
 };
 
-const STATUS_LABEL_FALLBACK: Record<ConversationStatus, string> = {
-  PENDING: 'Pending',
-  CONFIRMED: 'Confirmed',
-  ARCHIVED: 'Archived',
-};
-
-const FILTER_LABEL_FALLBACK: Record<InboxFilter, string> = {
-  ALL: 'All',
-  ...STATUS_LABEL_FALLBACK,
-};
-
-// FlatList virtualization tuning — start paginating well before the user
-// hits the bottom, and keep the mounted window small.
-const END_REACHED_THRESHOLD = 0.4;
-const INITIAL_NUM_TO_RENDER = 8;
-const WINDOW_SIZE = 7;
+/** The screen reader's pin action on a row. */
+const TOGGLE_PIN_ACTION = 'togglePin';
 
 type Load =
   | { status: 'idle' }
@@ -101,76 +112,85 @@ type Load =
       nextCursor: string | null;
     };
 
+/** Which list is on screen: the tab and the (debounced, trimmed) search. */
+function listKey(tab: InboxTab, search: string): string {
+  return `${tab}|${threadSearchParam(search) ?? ''}`;
+}
+
 export default function MessagesTab() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const tabBar = useTabBarInset();
   const router = useRouter();
+  const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   // The inbox is shared by both roles, so the empty state has to know who is
   // looking — the talent copy ("when a producer shortlists you…") is wrong
   // advice for a producer.
   const session = useSession();
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
+
   const [load, setLoad] = useState<Load>({ status: 'idle' });
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<InboxFilter>('ALL');
-  const hasLoadedRef = useRef(false);
-  // Synchronous in-flight guard for pagination — useState read in
-  // onEndReached is subject to stale closures, so the lock lives in a ref.
+  const [markingAll, setMarkingAll] = useState(false);
+  const [tab, setTab] = useState<InboxTab>(InboxTabs.All);
+  const [searchText, setSearchText] = useState('');
+  const search = useDebouncedValue(searchText, SEARCH_DEBOUNCE_MS);
+  const key = listKey(tab, search);
+
+  // The list the rows on screen belong to (null before the first answer).
+  // A failed request for another list shows the error state rather than
+  // letting the old rows pass for its answer.
+  const loadedKeyRef = useRef<string | null>(null);
+  // Only the newest request may paint (responses can land out of order).
+  const requestSeqRef = useRef(0);
+  // The request (by requestSeqRef) that already restarted after a stale
+  // cursor: a second refusal falls back to the silent page failure.
+  const restartedSeqRef = useRef(-1);
+  // Synchronous in-flight guard for pagination (state is a stale closure
+  // inside onScroll).
   const loadingMoreRef = useRef(false);
-  const refreshSeqRef = useRef(0);
+  // The current list, for answers that land after the person moved on.
+  const keyRef = useRef(key);
+  const tabRef = useRef(tab);
+  useEffect(() => {
+    keyRef.current = key;
+    tabRef.current = tab;
+  }, [key, tab]);
 
   const refresh = useCallback(async () => {
-    // Supersession guard: switching filters fires overlapping refreshes,
-    // and a slow response for the OLD filter must never overwrite the
-    // list after a newer refresh already resolved.
-    const seq = ++refreshSeqRef.current;
+    const seq = ++requestSeqRef.current;
     try {
-      const result = await listThreads({
-        limit: PAGE_SIZE,
-        ...(statusFilter !== 'ALL' ? { status: statusFilter } : null),
-      });
-      if (seq !== refreshSeqRef.current) return;
+      const result = await listThreads(inboxQuery(tab, search, { limit: PAGE_SIZE }));
+      if (seq !== requestSeqRef.current) return;
       setLoad({
         status: 'ready',
         items: result.items,
         totalUnreadCount: result.totalUnreadCount,
         nextCursor: result.nextCursor,
       });
-      hasLoadedRef.current = true;
+      loadedKeyRef.current = key;
     } catch (err) {
-      if (seq !== refreshSeqRef.current) return;
-      if (!hasLoadedRef.current) {
-        const message =
-          apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadInbox' });
-        setLoad({ status: 'error', message });
+      if (seq !== requestSeqRef.current) return;
+      // A refresh of the list already on screen fails quietly (pull to
+      // refresh again); a new tab or search says it failed.
+      if (loadedKeyRef.current !== key) {
+        loadedKeyRef.current = null;
+        setLoad({
+          status: 'error',
+          message: apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadInbox' }),
+        });
       }
     }
-  }, [statusFilter, t]);
+  }, [key, search, t, tab]);
 
-  // Switching the status filter refetches with the new ?status= param.
-  // Stale-while-revalidate: the current list stays mounted (the Segment
-  // thumb is the immediate feedback) and the useFocusEffect below re-runs
-  // because `refresh` changed identity. Resetting hasLoadedRef lets a
-  // failed refetch surface the error state instead of silently keeping
-  // the previous filter's rows.
-  const onFilterChange = useCallback(
-    (next: InboxFilter) => {
-      if (next === statusFilter) return;
-      hasLoadedRef.current = false;
-      setStatusFilter(next);
-    },
-    [statusFilter],
-  );
-
-  // Runs on focus and whenever `refresh` changes identity (= the filter
-  // changed) — exactly one request each time. It used to depend on
-  // `load.status` too, so setting 'loading' re-ran the effect and every
-  // first focus fired two requests; the functional update reads the status
-  // without making it a dependency.
+  // Runs on focus and whenever `refresh` changes identity (the tab or the
+  // search changed): exactly one request each time. The current rows stay
+  // up while the new list loads (the tab thumb and the field are the
+  // feedback).
   useFocusEffect(
     useCallback(() => {
       setLoad((prev) => (prev.status === 'idle' ? { status: 'loading' } : prev));
@@ -193,55 +213,120 @@ export default function MessagesTab() {
     loadingMoreRef.current = true;
     setLoadingMore(true);
     const cursor = load.nextCursor;
+    const seqAtStart = requestSeqRef.current;
     try {
-      const result = await listThreads({
-        cursor,
-        limit: PAGE_SIZE,
-        ...(statusFilter !== 'ALL' ? { status: statusFilter } : null),
-      });
+      const result = await listThreads(inboxQuery(tab, search, { limit: PAGE_SIZE, cursor }));
+      if (seqAtStart !== requestSeqRef.current) return;
       setLoad((prev) => {
-        // Drop the page if a refresh replaced the list while in flight.
         if (prev.status !== 'ready' || prev.nextCursor !== cursor) return prev;
-        // Append + dedupe by id — a thread bumped to page one by a new
-        // message must not render twice when its old position pages in.
+        // Append + dedupe by id: a thread that moved up between pages must
+        // not render twice.
         const seen = new Set(prev.items.map((item) => item.id));
         return {
           status: 'ready',
-          items: [
-            ...prev.items,
-            ...result.items.filter((item) => !seen.has(item.id)),
-          ],
-          // Canonical total across ALL open threads on every response —
-          // keep the unread badge in sync with the freshest value.
+          items: [...prev.items, ...result.items.filter((item) => !seen.has(item.id))],
           totalUnreadCount: result.totalUnreadCount,
           nextCursor: result.nextCursor,
         };
       });
-    } catch {
-      // Silent — user can pull-to-refresh to recover.
+    } catch (err) {
+      // A cursor the server no longer reads (400 "Invalid pagination
+      // cursor") restarts this list from page 1, quietly, once.
+      if (
+        seqAtStart === requestSeqRef.current &&
+        shouldRestartInbox(err, cursor, restartedSeqRef.current === seqAtStart)
+      ) {
+        setLoad((prev) => (prev.status === 'ready' ? { ...prev, nextCursor: null } : prev));
+        void refresh();
+        restartedSeqRef.current = requestSeqRef.current;
+      }
+      // Otherwise silent: pull to refresh recovers.
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load, statusFilter]);
+  }, [load, refresh, search, tab]);
 
-  const renderThreadRow = useCallback(
-    ({ item, index }: ListRenderItemInfo<ThreadView>, lastIndex: number) => (
-      <ThreadRow
-        thread={item}
-        lang={lang}
-        first={index === 0}
-        last={index === lastIndex}
-        onPress={() =>
-          router.push({
-            pathname: '/threads/[id]',
-            params: { id: item.id },
-          } as never)
-        }
-      />
-    ),
-    [lang, router],
+  const onScroll = useCallback(
+    ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
+      const distanceFromEnd = contentSize.height - (layoutMeasurement.height + contentOffset.y);
+      if (distanceFromEnd < LOAD_MORE_DISTANCE) void loadMore();
+    },
+    [loadMore],
   );
+
+  // Pin / unpin: the row moves at once; the server's answer replaces it, and
+  // a failure puts it back as it was, with a toast.
+  const togglePin = useCallback(
+    async (thread: ThreadView) => {
+      const pin = !isPinned(thread);
+      const keyAtStart = keyRef.current;
+      const apply = (next: ThreadView) =>
+        setLoad((prev) =>
+          prev.status === 'ready' && keyRef.current === keyAtStart
+            ? { ...prev, items: upsertThread(prev.items, next, tabRef.current) }
+            : prev,
+        );
+      apply(withPin(thread, pin, new Date().toISOString()));
+      try {
+        const answer = pin ? await pinThread(thread.id) : await unpinThread(thread.id);
+        apply(answer);
+        toast.showSuccess(t(pin ? 'messaging.pin.done' : 'messaging.pin.undone'));
+      } catch (err) {
+        apply(thread);
+        toast.showError(
+          apiErrorCopy(err, t, {
+            fallbackKey: pin ? 'messaging.pin.errors.pin' : 'messaging.pin.errors.unpin',
+          }),
+        );
+      }
+    },
+    [t, toast],
+  );
+
+  const openRowMenu = useCallback(
+    (thread: ThreadView) => {
+      confirmSheet.show({
+        presentation: 'menu',
+        title: thread.counterparty.displayName,
+        cancelLabel: t('common.cancel'),
+        actions: [
+          {
+            label: isPinned(thread) ? t('messaging.pin.unpin') : t('messaging.pin.pin'),
+            onPress: () => void togglePin(thread),
+          },
+        ],
+      });
+    },
+    [confirmSheet, t, togglePin],
+  );
+
+  const onMarkAllRead = async () => {
+    if (markingAll) return;
+    setMarkingAll(true);
+    try {
+      const { count } = await markAllThreadsRead();
+      setLoad((prev) =>
+        prev.status === 'ready'
+          ? { ...prev, items: markAllRead(prev.items, tabRef.current), totalUnreadCount: 0 }
+          : prev,
+      );
+      const message = t(markAllReadToastKey(count));
+      if (count > 0) toast.showSuccess(message);
+      else toast.showInfo(message);
+      // The thread half of the app-icon badge is gone now.
+      void syncAppBadge();
+    } catch (err) {
+      toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.markAllRead' }));
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
+  const onTabChange = (next: InboxTab) => {
+    if (next !== tab) setTab(next);
+  };
 
   const header = (
     <View
@@ -249,36 +334,43 @@ export default function MessagesTab() {
         paddingHorizontal: space[4],
         paddingTop: space[4],
         paddingBottom: space[4],
-        gap: space[4],
+        gap: space[3],
       }}
     >
       {/* Tab root: large title, the deciding fact (unread) in one line under
-          it. No bell here — the bell lives on the home tab only. */}
-      <Stack gap={1}>
-        <Text variant="largeTitle" accessibilityRole="header">
-          {t('messaging.title', { defaultValue: 'Messages' })}
-        </Text>
+          it, and the one round button. */}
+      <Stack gap={0}>
+        <ScreenHeader
+          title={t('messaging.title')}
+          style={{ marginBottom: 0 }}
+          actions={
+            <RoundButton
+              accessibilityLabel={t('messaging.markAllRead.cta')}
+              accessibilityState={{ busy: markingAll }}
+              disabled={markingAll}
+              onPress={() => void onMarkAllRead()}
+            >
+              {({ color: ink }) => <ReadAllGlyph size={HEADER_GLYPH_SIZE} color={ink} />}
+            </RoundButton>
+          }
+        />
         {load.status === 'ready' && load.totalUnreadCount > 0 ? (
           <Text variant="subhead" tone="secondary">
-            {t('messaging.unreadSubtitle', {
-              defaultValue: '{{count}} unread',
-              count: load.totalUnreadCount,
-            })}
+            {t('messaging.unreadSubtitle', { count: load.totalUnreadCount })}
           </Text>
         ) : null}
       </Stack>
-      {/* ON-SET Phase 2: conversation-status filter. 'ALL' drops the
-          ?status= param; the rest pass through verbatim. */}
-      <Segment<InboxFilter>
-        widths="content"
-        value={statusFilter}
-        onChange={onFilterChange}
-        options={INBOX_FILTERS.map((value) => ({
-          value,
-          label: t(`messaging.filter.${value}`, {
-            defaultValue: FILTER_LABEL_FALLBACK[value],
-          }),
-        }))}
+      <SearchField
+        value={searchText}
+        onChangeText={setSearchText}
+        placeholder={t('messaging.searchPlaceholder')}
+        clearLabel={t('messaging.searchClear')}
+        maxLength={THREAD_SEARCH_MAX_LENGTH}
+      />
+      <Segment<InboxTab>
+        value={tab}
+        onChange={onTabChange}
+        options={INBOX_TABS.map((value) => ({ value, label: t(`messaging.filter.${value}`) }))}
       />
       {/* C2: a "moment" tip while notifications are off. */}
       <NotificationsOffTip placement={TipPlacements.Messages} />
@@ -310,15 +402,13 @@ export default function MessagesTab() {
         >
           <Stack gap={3} style={{ alignItems: 'center' }}>
             <Text variant="headline" align="center">
-              {t('messaging.errors.loadInbox', {
-                defaultValue: 'Could not load messages.',
-              })}
+              {t('messaging.errors.loadInbox')}
             </Text>
             <Text variant="callout" tone="secondary" align="center">
               {load.message}
             </Text>
             <Button
-              label={t('common.retry', { defaultValue: 'Try again' })}
+              label={t('common.retry')}
               variant="secondary"
               onPress={() => {
                 setLoad({ status: 'loading' });
@@ -331,15 +421,15 @@ export default function MessagesTab() {
     );
   }
 
-  const lastIndex = load.items.length - 1;
+  const empty = inboxEmptyCopy(tab, search, isProducer);
+  const query = threadSearchParam(search) ?? '';
 
   return (
     <ScreenShell underTabBar>
       {header}
-      <FlatList
-        data={load.items}
-        keyExtractor={(item) => item.id}
-        renderItem={(info) => renderThreadRow(info, lastIndex)}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -347,17 +437,12 @@ export default function MessagesTab() {
           flexGrow: 1,
         }}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.text.secondary}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
-        onEndReached={() => void loadMore()}
-        onEndReachedThreshold={END_REACHED_THRESHOLD}
-        initialNumToRender={INITIAL_NUM_TO_RENDER}
-        windowSize={WINDOW_SIZE}
-        ListEmptyComponent={
+        onScroll={onScroll}
+        scrollEventThrottle={SCROLL_EVENT_THROTTLE_MS}
+      >
+        {load.items.length === 0 ? (
           <View
             style={{
               flex: 1,
@@ -370,78 +455,71 @@ export default function MessagesTab() {
             <Stack gap={2} style={{ alignItems: 'center' }}>
               <StateIllustration kind="quiet-on-set" />
               <Text variant="headline" align="center">
-                {t('messaging.empty', {
-                  defaultValue: 'No conversations yet',
-                })}
+                {t(empty.titleKey, { query: isolate(query) })}
               </Text>
               <Text variant="callout" tone="secondary" align="center">
-                {statusFilter !== 'ALL'
-                  ? t('messaging.emptyFiltered', {
-                      defaultValue: 'No conversations match this filter.',
-                    })
-                  : isProducer
-                  ? t('messaging.emptyHintProducer', {
-                      defaultValue: 'Shortlist an applicant to start a conversation.',
-                    })
-                  : t('messaging.emptyHint', {
-                      defaultValue:
-                        'When a producer shortlists you, the conversation lands here.',
-                    })}
+                {t(empty.hintKey)}
               </Text>
             </Stack>
           </View>
-        }
-        ListFooterComponent={
-          loadingMore ? (
-            <View style={{ paddingVertical: space[4], marginTop: space[2] }}>
-              <ActivityIndicator color={theme.text.secondary} />
-            </View>
-          ) : undefined
-        }
-      />
+        ) : (
+          <ListGroup>
+            {load.items.map((item) => (
+              <ThreadRow
+                key={item.id}
+                thread={item}
+                lang={lang}
+                onPress={() =>
+                  router.push({ pathname: '/threads/[id]', params: { id: item.id } } as never)
+                }
+                onLongPress={() => openRowMenu(item)}
+                onTogglePin={() => void togglePin(item)}
+              />
+            ))}
+          </ListGroup>
+        )}
+        {loadingMore ? (
+          <View style={{ paddingVertical: space[4], marginTop: space[2] }}>
+            <ActivityIndicator color={theme.text.secondary} />
+          </View>
+        ) : null}
+      </ScrollView>
     </ScreenShell>
   );
 }
 
 // =============================================================================
-// ThreadRow — one row of the inbox's inset grouped list.
+// ThreadRow — one row of the inbox's grouped list.
 // -----------------------------------------------------------------------------
 // Avatar leading (with the verified check beside the name, never a tag), name
-// + stamp on the first line, then "Role · Project" in ink and the last
-// message in secondary, two lines at most. One status per row: a booked
-// conversation says "Booked" and an archived one "Closed" at the start of its
-// context line; pending says nothing (it is the default). Unread: semibold
-// name and a tally count under the stamp.
-//
-// The FlatList draws the rows as one rounded group: the first row rounds its
-// top corners, the last its bottom ones, and a hairline inset to the text
-// separates neighbours.
+// on the first line, then "Role · Project" and the last message, two lines at
+// most. One status per row: a booked conversation says "Booked" and a closed
+// one "Closed" at the start of its context line; pending says nothing.
+// Trailing: the stamp, then the pin mark and the unread count. Unread: a
+// semibold name and the tally count. The group card draws the veil and the
+// separators; the row draws only its pressed fill.
 // =============================================================================
-
-const AVATAR_SIZE = 52;
-const COUNT_BADGE_SIZE = 20;
 
 function ThreadRow({
   thread,
   lang,
-  first,
-  last,
   onPress,
+  onLongPress,
+  onTogglePin,
 }: {
   thread: ThreadView;
   lang: 'en' | 'ar';
-  first: boolean;
-  last: boolean;
   onPress: () => void;
+  onLongPress: () => void;
+  onTogglePin: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
   const isUnread = thread.unreadCount > 0;
+  const pinned = isPinned(thread);
   const lastMessage = thread.lastMessageBody ?? '';
   const stampText = listStamp(thread.lastMessageAt, lang, t);
-  const statusWord = thread.conversationStatus
-    ? STATUS_PREFIX_KEY[thread.conversationStatus]
-    : null;
+  const statusWord = thread.conversationStatus ? STATUS_PREFIX_KEY[thread.conversationStatus] : null;
   const context = [
     statusWord ? t(statusWord) : null,
     isolate(thread.context.roleTitle),
@@ -449,105 +527,98 @@ function ThreadRow({
   ]
     .filter(Boolean)
     .join(' · ');
+  const pinLabel = pinned ? t('messaging.pin.unpin') : t('messaging.pin.pin');
 
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={[
-        t('messaging.openThreadA11y', {
-          defaultValue: 'Open conversation with {{name}}',
-          name: isolate(thread.counterparty.displayName),
-        }),
+        t('messaging.openThreadA11y', { name: isolate(thread.counterparty.displayName) }),
+        pinned ? t('messaging.pin.mark') : null,
         thread.counterparty.verified ? t('explore.verified') : null,
         context,
-        isUnread
-          ? t('messaging.unreadSubtitle', { count: thread.unreadCount })
-          : null,
+        isUnread ? t('messaging.unreadSubtitle', { count: thread.unreadCount }) : null,
         stampText,
       ]
         .filter(Boolean)
         .join(', ')}
+      accessibilityActions={[{ name: TOGGLE_PIN_ACTION, label: pinLabel }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === TOGGLE_PIN_ACTION) onTogglePin();
+      }}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'flex-start',
         gap: space[3],
-        paddingStart: space[4],
-        backgroundColor: pressed ? theme.pressedFill : theme.surface,
-        borderTopStartRadius: first ? radius.lg : 0,
-        borderTopEndRadius: first ? radius.lg : 0,
-        borderBottomStartRadius: last ? radius.lg : 0,
-        borderBottomEndRadius: last ? radius.lg : 0,
+        minHeight: size.row,
+        paddingHorizontal: space[3] + 2,
+        paddingVertical: space[3],
+        backgroundColor: pressed ? theme.pressedFill : undefined,
       })}
     >
-      <View style={{ paddingVertical: space[3] }}>
-        <Avatar
-          photoUrl={thread.counterparty.avatarUrl}
-          name={thread.counterparty.displayName}
-          size={AVATAR_SIZE}
-        />
+      <Avatar
+        photoUrl={thread.counterparty.avatarUrl}
+        name={thread.counterparty.displayName}
+        size={AVATAR_SIZE}
+      />
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+          <Text
+            variant="rowTitle"
+            weight={isUnread ? '600' : undefined}
+            numberOfLines={1}
+            style={{ flexShrink: 1 }}
+          >
+            {isolate(thread.counterparty.displayName)}
+          </Text>
+          {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
+        </View>
+        {/* Line 2: what the conversation is about, one line. Line 3: the
+            last message, up to two. Server and user text is isolated so its
+            punctuation stays on its own end in either direction. */}
+        <Text variant="subhead" weight="500" tone="secondary" numberOfLines={1} uiDirection>
+          {context}
+        </Text>
+        {lastMessage ? (
+          <Text variant="subhead" tone="secondary" numberOfLines={2} uiDirection>
+            {isolate(lastMessage)}
+          </Text>
+        ) : null}
       </View>
-      <View
-        style={{
-          flex: 1,
-          flexDirection: 'row',
-          gap: space[2],
-          paddingVertical: space[3],
-          paddingEnd: space[4],
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          borderTopColor: theme.border,
-        }}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ alignItems: 'flex-end', gap: space[2], paddingTop: 2 }}>
+        {stampText ? (
+          <Text variant="footnote" tone={isUnread ? 'primary' : 'tertiary'} tabular numberOfLines={1}>
+            {stampText}
+          </Text>
+        ) : null}
+        {pinned || isUnread ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-            <Text
-              variant="rowTitle"
-              weight={isUnread ? '600' : undefined}
-              numberOfLines={1}
-              style={{ flexShrink: 1 }}
-            >
-              {isolate(thread.counterparty.displayName)}
-            </Text>
-            {thread.counterparty.verified ? (
-              <VerifiedMark label={t('explore.verified')} />
+            {pinned ? (
+              <View accessible accessibilityRole="image" accessibilityLabel={t('messaging.pin.mark')}>
+                <PushPinGlyph size={PIN_MARK_SIZE} color={theme.accentText} filled />
+              </View>
+            ) : null}
+            {isUnread ? (
+              <View
+                style={{
+                  minWidth: COUNT_BADGE_SIZE,
+                  height: COUNT_BADGE_SIZE,
+                  paddingHorizontal: 6,
+                  borderRadius: radius.pill,
+                  backgroundColor: theme.tally,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text variant="caption" compact tabular style={{ color: color.onMedia.primary }}>
+                  {thread.unreadCount}
+                </Text>
+              </View>
             ) : null}
           </View>
-          {/* Line 2: what the conversation is about, one line. Line 3: the
-              last message, up to two. Server and user text is isolated so
-              its punctuation stays on its own end in either direction. */}
-          <Text variant="subhead" weight="500" tone="secondary" numberOfLines={1} uiDirection>
-            {context}
-          </Text>
-          {lastMessage ? (
-            <Text variant="subhead" tone="secondary" numberOfLines={2} uiDirection>
-              {isolate(lastMessage)}
-            </Text>
-          ) : null}
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: space[2], paddingTop: 2 }}>
-          {stampText ? (
-            <Text variant="footnote" tone={isUnread ? 'primary' : 'tertiary'} tabular numberOfLines={1}>
-              {stampText}
-            </Text>
-          ) : null}
-          {isUnread ? (
-            <View
-              style={{
-                minWidth: COUNT_BADGE_SIZE,
-                height: COUNT_BADGE_SIZE,
-                paddingHorizontal: 6,
-                borderRadius: radius.pill,
-                backgroundColor: theme.tally,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text variant="caption" compact tabular style={{ color: color.onMedia.primary }}>
-                {thread.unreadCount}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        ) : null}
       </View>
     </Pressable>
   );
