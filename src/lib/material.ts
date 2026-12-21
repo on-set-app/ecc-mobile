@@ -1,0 +1,62 @@
+// =============================================================================
+// Material — glass or its solid twin, for every glass surface in the app
+// (DESIGN.md, Materials). Pure: no React, no native modules; the live
+// settings are read by components/ui/chrome-material.tsx.
+// -----------------------------------------------------------------------------
+// Glass (expo-glass-effect Liquid Glass) only on iOS 26+, and only while the
+// person allows transparency: Reduce Transparency and Increase Contrast both
+// turn it off. Everywhere else — Android, web, older iOS — the same shape is
+// drawn solid, so iOS and Android look alike and no screen depends on glass.
+//
+// Glass never sits on glass. A surface inside another glass surface (a chip
+// on a card, a round button in the dock) draws only its veil on the glass
+// beneath it: `Veil`. Solid stays solid all the way down.
+// =============================================================================
+
+export const MaterialKinds = {
+  /** Liquid Glass with the tone's veil on it. */
+  Glass: 'glass',
+  /** The tone's veil alone, on the glass of the surface it sits in. */
+  Veil: 'veil',
+  /** The solid twin: the tone's opaque fill, rim and shadow. */
+  Solid: 'solid',
+} as const;
+
+export type MaterialKind = (typeof MaterialKinds)[keyof typeof MaterialKinds];
+
+export interface MaterialSettings {
+  platform: string;
+  /** Liquid Glass can be rendered by this binary on this OS (iOS 26+). */
+  glassAvailable: boolean;
+  /** The Reduce Transparency accessibility setting. */
+  reduceTransparency: boolean;
+  /** The Increase Contrast setting (iOS darker system colours). */
+  increaseContrast: boolean;
+}
+
+/** The only platform where the app draws glass. */
+const GLASS_PLATFORM = 'ios';
+
+/** True where glass may be drawn at all on this device, with these settings. */
+export function glassAllowed(input: MaterialSettings): boolean {
+  return (
+    input.platform === GLASS_PLATFORM &&
+    input.glassAvailable &&
+    !input.reduceTransparency &&
+    !input.increaseContrast
+  );
+}
+
+/**
+ * The material of one surface. `insideGlass`: the surface sits inside
+ * another surface that is drawn on glass.
+ */
+export function materialKind(input: MaterialSettings, insideGlass = false): MaterialKind {
+  if (!glassAllowed(input)) return MaterialKinds.Solid;
+  return insideGlass ? MaterialKinds.Veil : MaterialKinds.Glass;
+}
+
+/** Whether a surface of this kind puts its children on glass. */
+export function putsChildrenOnGlass(kind: MaterialKind): boolean {
+  return kind !== MaterialKinds.Solid;
+}

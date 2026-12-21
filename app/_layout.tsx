@@ -1,24 +1,16 @@
 import {
-  IBMPlexMono_500Medium,
-  IBMPlexMono_600SemiBold,
-} from '@expo-google-fonts/ibm-plex-mono';
-import {
-  IBMPlexSans_400Regular,
-  IBMPlexSans_500Medium,
-  IBMPlexSans_600SemiBold,
-  IBMPlexSans_700Bold,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
   useFonts,
-} from '@expo-google-fonts/ibm-plex-sans';
+} from '@expo-google-fonts/inter';
 import {
   IBMPlexSansArabic_400Regular,
   IBMPlexSansArabic_500Medium,
   IBMPlexSansArabic_600SemiBold,
   IBMPlexSansArabic_700Bold,
 } from '@expo-google-fonts/ibm-plex-sans-arabic';
-import {
-  IBMPlexSansCondensed_600SemiBold,
-  IBMPlexSansCondensed_700Bold,
-} from '@expo-google-fonts/ibm-plex-sans-condensed';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -49,6 +41,7 @@ import {
   hydrateProducerAccountTypes,
   refreshProducerAccountTypes,
 } from '@/src/store/producer-account-types';
+import { hydrateMotionEffects } from '@/src/store/motion-effects';
 import { hydrateProjectTypes, refreshProjectTypes } from '@/src/store/project-types';
 import { hydrateSkillTaxonomy, refreshSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { hydrateLocale } from '@/src/i18n';
@@ -58,10 +51,9 @@ import { LayoutDirectionProvider } from '@/src/i18n/LayoutDirectionProvider';
 
 // Hold the splash screen until both:
 //   1. The session is hydrated (so we don't bounce off the sign-in entry)
-//   2. The IBM Plex faces are loaded (so we don't flash the system font).
-// Plex Sans (Latin) and Plex Sans Arabic share metrics by design; Condensed is
-// the one display line per screen and Mono is slate data only. Only the
-// weights the type ramp uses are loaded.
+//   2. The faces are loaded (so we don't flash the system font): Inter for
+//      Latin script and digits, IBM Plex Sans Arabic for Arabic. Only the
+//      weights the type ramp uses are loaded.
 SplashScreen.preventAutoHideAsync().catch(() => {
   // No-op: a stale splash lock can throw on Fast Refresh; safe to ignore.
 });
@@ -90,18 +82,14 @@ function RootLayoutInner() {
   const { i18n } = useTranslation();
 
   const [fontsLoaded] = useFonts({
-    IBMPlexSans_400Regular,
-    IBMPlexSans_500Medium,
-    IBMPlexSans_600SemiBold,
-    IBMPlexSans_700Bold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
     IBMPlexSansArabic_400Regular,
     IBMPlexSansArabic_500Medium,
     IBMPlexSansArabic_600SemiBold,
     IBMPlexSansArabic_700Bold,
-    IBMPlexSansCondensed_600SemiBold,
-    IBMPlexSansCondensed_700Bold,
-    IBMPlexMono_500Medium,
-    IBMPlexMono_600SemiBold,
   });
 
   useEffect(() => {
@@ -123,6 +111,8 @@ function RootLayoutInner() {
       hydrateProducerAccountTypes(),
       hydrateProjectTypes(),
       hydrateIntroSeen(),
+      // The Motion effects switch, so the first screen enters (or not) as set.
+      hydrateMotionEffects(),
     ]).then(() => setSessionReady(true));
     // The network check never holds the splash; it waits for the local read
     // itself and keeps the current copy on any failure.
@@ -262,7 +252,7 @@ function RootStack() {
         // <Stack.Screen options={{ headerShown: true, title }} /> (DESIGN.md:
         // the platform owns the navigation bar). These defaults make every
         // native header ON-SET: canvas background, no hairline under it until
-        // content scrolls, ink back chevron, Plex titles.
+        // content scrolls, ink back chevron, the app's own title face.
         headerShown: false,
         contentStyle: { backgroundColor: theme.bg },
         headerStyle: { backgroundColor: theme.bg },
@@ -347,7 +337,8 @@ function RootStack() {
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
       <Stack.Screen name="invite-friends" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="i/[code]" options={{ animation: 'none' }} />
-      {/* Talent application status (T-11). */}
+      {/* Talent: My applications (reached from Roles) and one application's status (T-11). */}
+      <Stack.Screen name="my-applications/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="my-applications/[id]" options={{ animation: forwardAnimation }} />
       {/* Retired self-tape links: redirects to Applications, no screen of their own. */}
       <Stack.Screen name="tapes/index" options={{ animation: 'none' }} />

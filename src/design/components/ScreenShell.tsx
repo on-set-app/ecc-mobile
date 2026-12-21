@@ -3,9 +3,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme';
 import { useTabBarInset } from '../use-tab-bar-inset';
+import { EnterView } from './EnterView';
 
 // =============================================================================
-// ScreenShell — the flat ON-SET screen canvas: theme.bg + safe area.
+// ScreenShell — the ON-SET screen canvas: theme.bg + safe area + enter.
 // -----------------------------------------------------------------------------
 // Replaces the glass-era GlassBackdrop, which carried an ambient gradient
 // wash that ON-SET does not have. Six tab screens had grown byte-identical
@@ -14,6 +15,9 @@ import { useTabBarInset } from '../use-tab-bar-inset';
 // `react-native-safe-area-context`'s SafeAreaView is the cross-platform
 // canonical — RN's built-in is iOS-only (a no-op on Android), which is what
 // let the chat header overlap the Android status bar.
+//
+// Every screen enters with the screen enter animation (EnterView), once, on
+// mount; with Reduce Motion or Motion effects off it simply appears.
 //
 // Tab bar (iOS, Android): the bar floats over the tab screens. By default the shell
 // keeps its children ABOVE the bar, exactly where they sat when the bar was
@@ -47,7 +51,7 @@ export function ScreenShell({ style, children, underTabBar = false, ...rest }: S
       {...rest}
     >
       <SafeAreaView style={{ flex: 1 }} edges={floatingBar ? EDGES_ABOVE_FLOATING_BAR : undefined}>
-        {children}
+        <EnterView style={{ flex: 1 }}>{children}</EnterView>
       </SafeAreaView>
     </View>
   );

@@ -1,66 +1,12 @@
 import { MIN_TOUCH_TARGET, size, space, typography } from '../design/tokens';
 
 // =============================================================================
-// Floating chrome — the controls that float over content: the tab bar, the
-// round buttons at the top of a screen, the floating action bar and the
-// controls laid over photos (DESIGN.md, Materials). Pure: no React, no
-// native modules.
-// -----------------------------------------------------------------------------
-// One material decision for all of them. Liquid Glass where the system can
-// draw it and the user allows transparency; otherwise the same shape, solid
-// (`surface`, the `borderControl` outline and the `shadowFloat` lift; amber
-// for the primary). Layout, colour and type do not change with the material,
-// so a screen reads the same with glass clear, tinted or off (iOS 27).
+// Floating chrome geometry — the controls that float over content: the round
+// buttons at the top of a screen, the floating dock and the controls laid
+// over photos. Pure: no React, no native modules. Their material (glass or
+// its solid twin) is src/lib/material.ts, the same rule as every glass
+// surface.
 // =============================================================================
-
-export const FloatingChromeKinds = {
-  /** iOS 26+ Liquid Glass (expo-glass-effect GlassView). */
-  Glass: 'glass',
-  /** Everywhere else: the opaque design-system surface with a float shadow. */
-  Solid: 'solid',
-} as const;
-
-export type FloatingChromeKind = (typeof FloatingChromeKinds)[keyof typeof FloatingChromeKinds];
-
-export interface FloatingChromeSettings {
-  platform: string;
-  /** Liquid Glass can be rendered by this binary on this OS. */
-  glassAvailable: boolean;
-  /** The user's Reduce Transparency accessibility setting. */
-  reduceTransparency: boolean;
-  /**
-   * The user's Increase Contrast setting (iOS darker system colors): glass
-   * and blur lower the contrast of the labels over them, so chrome goes solid.
-   */
-  increaseContrast: boolean;
-}
-
-/** The only platform where the system draws glass or blur behind chrome. */
-const TRANSLUCENT_PLATFORM = 'ios';
-
-/**
- * True where chrome may be see-through at all: iOS, with neither Reduce
- * Transparency nor Increase Contrast on. Android and web are always opaque.
- */
-export function translucentChromeAllowed(
-  input: Pick<FloatingChromeSettings, 'platform' | 'reduceTransparency' | 'increaseContrast'>,
-): boolean {
-  return (
-    input.platform === TRANSLUCENT_PLATFORM && !input.reduceTransparency && !input.increaseContrast
-  );
-}
-
-/**
- * Glass or solid for the floating controls. Unlike the tab bar there is no
- * blur middle step on older iOS: a small control on a blur reads as a smudge,
- * so it takes the solid twin there (the build brief: "Android, older iOS and
- * Reduce Transparency: same shapes, solid fill + shadow-float").
- */
-export function floatingChromeKind(input: FloatingChromeSettings): FloatingChromeKind {
-  return translucentChromeAllowed(input) && input.glassAvailable
-    ? FloatingChromeKinds.Glass
-    : FloatingChromeKinds.Solid;
-}
 
 // -----------------------------------------------------------------------------
 // Floating action bar geometry (ProducerHero and RoleDetail boards)
@@ -69,11 +15,11 @@ export function floatingChromeKind(input: FloatingChromeSettings): FloatingChrom
 /** Widest a floating capsule grows (iPad, landscape); shared with the tab bar. */
 export const FLOATING_CHROME_MAX_WIDTH = 480;
 
-/** Inner buttons: the round secondaries and the primary's height. */
-export const FLOATING_ACTION_ITEM_SIZE = space[14] + space[1];
+/** Inner buttons: the round secondaries and the primary's height (the dock's 50). */
+export const FLOATING_ACTION_ITEM_SIZE = 50;
 /** Padding inside the capsule, all round, and the gap between its buttons. */
-const ACTION_BAR_PADDING = space[2];
-/** The capsule: an item plus its padding above and below (76 on the board). */
+const ACTION_BAR_PADDING = 7;
+/** The capsule: an item plus its padding above and below (the dock's 64). */
 export const FLOATING_ACTION_BAR_HEIGHT = FLOATING_ACTION_ITEM_SIZE + 2 * ACTION_BAR_PADDING;
 /** Most round secondaries the bar holds next to its primary. */
 export const FLOATING_ACTION_BAR_MAX_SECONDARY = 2;
@@ -205,13 +151,10 @@ const PRIMARY_ICON_SLOT = size.iconLg + space[2];
 const MIN_LABEL_WIDTH_WITH_ICON = space[16] * 2 + space[4];
 /** The label wraps to two lines before it shrinks. */
 export const PRIMARY_LABEL_MAX_LINES = 2;
-/**
- * The label's tallest line box at scale 1: headline, compact, in either
- * script (Text gives compact Arabic 1.4 × size).
- */
+/** The label's tallest line box at scale 1: the button label, in either script. */
 const PRIMARY_LINE_HEIGHT = Math.max(
-  typography.scale.headline.lineHeight,
-  Math.round(typography.scale.headline.size * 1.4),
+  typography.scale.label.lineHeight,
+  typography.scale.label.arLineHeight,
 );
 
 export interface FloatingActionPrimaryLayout {
@@ -283,8 +226,8 @@ export interface RoundButtonMetrics {
 }
 
 const ROUND_BUTTON_DIAMETER: Record<RoundButtonSize, number> = {
-  regular: space[12],
-  compact: space[10] + space[1],
+  regular: 44,
+  compact: 36,
 };
 
 /**
