@@ -412,7 +412,6 @@
     "categories": {
       "title": "إيه تخصصك؟",
       "subtitle": "اختار التخصصات اللي تناسبك (لحد {{max}}).",
-      "limit": "الحد الأقصى {{max}}",
       "options": {
         "ACTOR": "ممثل",
         "MODEL": "موديل (أي نوع)",
@@ -500,7 +499,6 @@
     "craft": {
       "title": "إيه تخصصك؟",
       "subtitle": "التخصصات بتساعد المنتجين يلاقوك. المهارات اختيارية.",
-      "categoriesLabel": "التخصصات",
       "skillsLabel": "المهارات",
       "height": "الطول (سم)",
       "heightPlaceholder": "مثال: 172",
@@ -622,7 +620,6 @@
       "save": "معرفناش نحفظ التغييرات.",
       "validation": "راجع الحقول المميزة.",
       "retry": "جرّب تاني",
-      "categoriesRequired": "اختار على الأقل تصنيف واحد",
       "socialInvalid": "{{platform}}: اكتب اسم المستخدم أو رابط صحيح.",
       "heightRange": "الطول لازم يكون بين {{min}} و{{max}} سم",
       "companyNameRequired": "اكتب اسم شركتك أو اسمك التجاري",
@@ -752,7 +749,7 @@
       "bio": "النبذة",
       "bioEmpty": "ضيف نبذة قصيرة",
       "craft": "المهارات الفنية",
-      "craftSummary": "تخصصات: {{cats}} · مهارات: {{skills}}",
+      "craftSummary": "مهارات: {{skills}}",
       "role": "الدور",
       "profile": "الملف",
       "photoAdd": "دوس عشان تضيف صورة وش",

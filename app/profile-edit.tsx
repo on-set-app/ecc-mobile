@@ -73,13 +73,7 @@ import type {
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import { TALENT_BIO_MAX } from '@/src/shared/constants/talent';
 import { SocialPlatformValues } from '@/src/shared/enums';
-import { type Dialect, type TalentCategory } from '@/src/shared/enums';
-import {
-  categoriesToValidate,
-  categoryPickCap,
-  offeredCategories,
-} from '@/src/lib/talent-types';
-import { useTalentTypesServer } from '@/src/store/talent-types';
+import { type Dialect } from '@/src/shared/enums';
 import { toggleDialect } from '@/src/lib/dialect-sections';
 import {
   DIALECT_LABEL_FAMILIES,
@@ -109,7 +103,6 @@ interface FormState {
   bio: string;
   heightCm: string;
   openToTravel: boolean;
-  categories: TalentCategory[];
   /** Structured picks [{skill, level?}] — replaces the legacy free-text
    * skills chips (Phase 4). The server mirrors bare values into `skills`,
    * so the PATCH sends skillsDetailed ONLY. */
@@ -139,7 +132,6 @@ function fromProfile(p: TalentPublicView): FormState {
     bio: p.bio ?? '',
     heightCm: p.heightCm !== null ? String(p.heightCm) : '',
     openToTravel: p.openToTravel,
-    categories: [...p.categories],
     skillsDetailed: [...p.skillsDetailed],
     dialects: [...p.dialects],
     governorate: p.governorate,
@@ -173,7 +165,6 @@ const PROFILE_EDIT_FIELDS = [
   'displayName',
   'heightCm',
   'weightKg',
-  'categories',
   'socialLinks',
 ] as const;
 
@@ -211,16 +202,9 @@ function ProfileEditScreen() {
   // External credits live outside the PATCH payload — the editor mutates
   // them through its own endpoints (like the gallery does with /media).
   const [externalCredits, setExternalCredits] = useState<ExternalCreditView[]>([]);
-  // Round 4 set 3 (B1): the nine types (the old five on a pre-set-3
-  // server), plus whatever the profile held when it loaded — MODEL, until
-  // the talent answers "which kind of modeling?" — so it can be removed.
-  const typesServer = useTalentTypesServer();
-  const [heldCategories, setHeldCategories] = useState<TalentCategory[]>([]);
   // Whether the server knows the talent profile phase (4 digitals, natural
   // photos); the gallery offers only what it can keep.
   const [profilePhase, setProfilePhase] = useState(false);
-  const categoryOptions = offeredCategories(typesServer, heldCategories);
-  const categoryCap = categoryPickCap(categoryOptions);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -235,7 +219,6 @@ function ProfileEditScreen() {
         setForm(initial);
         setPristine(JSON.stringify(initial));
         setExternalCredits(profile.externalCredits);
-        setHeldCategories(profile.categories);
         setProfilePhase(knowsProfilePhase(profile));
         setLoadError(null);
       })
@@ -285,9 +268,6 @@ function ProfileEditScreen() {
       bio: form.bio.trim() === '' ? undefined : form.bio.trim(),
       heightCm: Number.isFinite(height) ? height : undefined,
       openToTravel: form.openToTravel,
-      // Validated without a value from a newer server (not in this build's
-      // enum); onSave sends the full list, so it survives (B1, §1.4).
-      categories: categoriesToValidate(form.categories),
       // Legacy `skills` intentionally omitted — the server mirrors it from
       // skillsDetailed on every write. Levels are made valid for each
       // skill's current scale (an admin may have changed it) so the server
@@ -322,7 +302,6 @@ function ProfileEditScreen() {
       out.displayName = t('validation.displayName.tooShort', { min: DISPLAY_NAME_MIN });
     }
     if (heightOutOfRange(form.heightCm)) out.heightCm = t('wizard.errors.height');
-    if (form.categories.length < 1) out.categories = t('profile.errors.categoriesRequired');
     const badSocial = invalidSocialPlatforms(form.socialRaw);
     if (badSocial.length > 0) {
       out.socialLinks = t('profile.errors.socialInvalid', {
@@ -341,7 +320,6 @@ function ProfileEditScreen() {
           displayName: form.displayName,
           heightCm: form.heightCm,
           weightKg: form.weightKg,
-          categories: form.categories,
           socialLinks: form.socialRaw,
         }
       : undefined,
@@ -362,7 +340,7 @@ function ProfileEditScreen() {
     if (!patch || !patch.success) return; // tsc narrowing
     setSaving(true);
     try {
-      const saved = await updateTalentProfile({ ...patch.data, categories: form.categories });
+      const saved = await updateTalentProfile(patch.data);
       // The server hides contact details in free text until a booking is
       // accepted; say so instead of a bare "Saved" (QA 2026-11-02).
       const changed = redactedFields(
@@ -394,16 +372,6 @@ function ProfileEditScreen() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const toggleCategory = (c: TalentCategory) => {
-    setForm((prev) => {
-      if (!prev) return prev;
-      const selected = prev.categories.includes(c);
-      if (selected) return { ...prev, categories: prev.categories.filter((x) => x !== c) };
-      if (prev.categories.length >= categoryCap) return prev;
-      return { ...prev, categories: [...prev.categories, c] };
-    });
   };
 
   // Modal grammar: Cancel leading, the verb trailing. The swipe-down is
@@ -642,36 +610,15 @@ function ProfileEditScreen() {
                 </Stack>
               </EditSection>
 
-              {/* CRAFT — categories + structured skills */}
+              {/* CRAFT — structured skills and dialects. Work types have
+                  their own screen (/profile-work-types). */}
               <EditSection
                 title={t('profile.editSections.craft')}
                 summary={t('profile.editSections.craftSummary', {
-                  cats: form.categories.length,
                   skills: form.skillsDetailed.length,
                 })}
-                reveals={formErrors.reveals}
-                errorInside={Boolean(formErrors.errorFor('categories'))}
               >
                 <Stack gap={5}>
-                  <Stack gap={2} ref={formErrors.fieldRef('categories')} collapsable={false}>
-                    <FieldLabel trailing={t('wizard.categories.limit', { max: categoryCap })}>
-                      {t('wizard.craft.categoriesLabel')}
-                    </FieldLabel>
-                    <View style={styles.chipWrap}>
-                      {categoryOptions.map((c) => (
-                        <Chip
-                          key={c}
-                          label={t(`wizard.categories.options.${c}`, { defaultValue: c })}
-                          selected={form.categories.includes(c)}
-                          size="sm"
-                          onPress={() => toggleCategory(c)}
-                        />
-                      ))}
-                    </View>
-                    {formErrors.errorFor('categories') ? (
-                      <FieldError message={formErrors.errorFor('categories') as string} />
-                    ) : null}
-                  </Stack>
                   <Stack gap={2}>
                     <FieldLabel>{t('wizard.craft.skillsLabel')}</FieldLabel>
                     {/* Phase 4: structured skills (SkillsAccordion, adult

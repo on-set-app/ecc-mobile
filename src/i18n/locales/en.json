@@ -404,7 +404,6 @@
     "categories": {
       "title": "What do you do?",
       "subtitle": "Pick up to {{max}} categories.",
-      "limit": "Max {{max}} selected",
       "options": {
         "ACTOR": "Actor",
         "MODEL": "Modeling (any type)",
@@ -492,7 +491,6 @@
     "craft": {
       "title": "What do you do?",
       "subtitle": "Categories help producers find you. Skills are optional.",
-      "categoriesLabel": "Categories",
       "skillsLabel": "Skills",
       "height": "Height (cm)",
       "heightPlaceholder": "e.g. 172",
@@ -610,7 +608,6 @@
       "save": "Couldn't save your changes.",
       "validation": "Please review the highlighted fields.",
       "retry": "Try again",
-      "categoriesRequired": "Pick at least one category",
       "socialInvalid": "{{platform}}: enter a handle or a valid link.",
       "heightRange": "Height must be between {{min}} and {{max}} cm",
       "companyNameRequired": "Add your company / freelance name",
@@ -732,7 +729,7 @@
       "bio": "Bio",
       "bioEmpty": "Add a short bio",
       "craft": "Craft",
-      "craftSummary": "{{cats}} categories · {{skills}} skills",
+      "craftSummary": "Skills: {{skills}}",
       "role": "Role",
       "profile": "Profile",
       "photoAdd": "Tap to add a headshot",
