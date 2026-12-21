@@ -32,6 +32,8 @@ flowchart TD
     PDetail --> PRoles[project-roles] --> RB[project-role-builder]
     PDetail --> PLog[project-logistics]
     PDetail --> PRev[project-review]
+    PDetail --> PTeam[project-team]
+    Projs --> PInv[project-invites]
     PDetail --> Board[applicants board<br/>New · Shortlist · Offers · Booked] -->|open| AppDetail[detail-application]
     Board -->|Offers / Booked row| Bkg
 
@@ -94,6 +96,8 @@ flowchart TD
 | [project-logistics](project-logistics.md) | `/projects/[id]/logistics` |
 | [project-review](project-review.md) | `/projects/[id]/review` |
 | [project-applications](project-applications.md) | `/projects/[id]/applications` (redirect to the board) |
+| [project-team](project-team.md) | `/projects/[id]/team` (owner and members; invitations for the owner) |
+| [project-invites](project-invites.md) | `/project-invites` (the invited producer's project invitations) |
 
 ### Public profiles & editing
 | Doc | Route | Audience |

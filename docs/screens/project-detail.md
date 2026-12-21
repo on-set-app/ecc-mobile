@@ -5,6 +5,8 @@
 
 > **Since simplification step 4** `/projects/[id]` fetches the project once and dispatches. A PUBLISHED or CLOSED project with roles opens on its **applicants board** (`src/screens/projects/board/ProjectBoard.tsx`): Back "Projects", a role pull-down, the facts line, a "…" menu, and New · Shortlist · Offers · Booked with counts and a hint line. New rows swipe to shortlist (toward the end edge) or Not this time (toward the start), optimistically, with accessibility actions. Offers and Booked rows open `/bookings/[id]`; "…" also holds Not this time, Cancelled and declined, sort, Select, schedule, client links, edits, Project details and wrap up. Every other project opens on the overview described below (`src/screens/projects/ProjectOverview.tsx`), which is also `/projects/[id]/details`.
 
+> **Project team (B6).** The board's "…" adds Project team and the overview a Project team row (`/projects/[id]/team`). A member sees only what their `myPermission` allows (`src/lib/project-team.ts`, `projectAllows`): edits and roles need Editor, close and delete need the owner, client links need Editor, row triage needs both shortlist and decide (Editor), bulk Not this time needs decide; the New and Shortlist hints show only to whoever may act on them.
+
 ## Purpose
 Read view + DRAFT re-entry hub for one project: status banners, draft completion checklist with jump-links into wizard steps, roles list, description.
 

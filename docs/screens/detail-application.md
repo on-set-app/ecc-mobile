@@ -3,6 +3,8 @@
 **Route:** `/applications/[id]` · **File:** `app/applications/[id].tsx`
 **Who sees it:** Signed-in producer reviewing one application to their project.
 
+> **Project team (B6).** The bar's Shortlist needs `APPLICANT_SHORTLIST`, Make an offer `OFFER_SEND`, and "…" (Remove from shortlist, Not this time) `APPLICANT_DECIDE`, read from the project's `myPermission`; until the project is read everything is offered. A `PROJECT_PERMISSION_DENIED` / `PROJECT_OWNER_UNAVAILABLE` refusal is toasted and the project read again. The notes sheet (`/applications/[id]/notes`) gets `?permission=`: a viewer reads without the field, the trash shows on the caller's own notes (anyone's for the owner), and once a teammate has written each note names its author ("You" or their company).
+
 ## Purpose
 Full talent preview + cover note for a single application; the producer drives the application state machine (shortlist / reject / book) from here.
 
