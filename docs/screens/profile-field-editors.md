@@ -30,7 +30,15 @@ Six small modal sheets (slide-from-bottom, registered in `app/_layout.tsx`, each
 - Chips for each `notOpenTo` value and a live count line ("You're open to everything on the list." when none). Nothing picked → `notOpenTo: []`. A value from a newer server that this build has no chip for is kept and sent back untouched, and is not counted.
 
 ## Measurements — `/profile-measurements` (`MeasurementsEditor.tsx`)
-- Chest, waist and hips in cm, each optional; an empty field sends `null`. Out-of-range values are flagged under the field.
+- Chest, waist and hips in cm (40–200), each optional; an empty field sends `null`. Out-of-range values are flagged under the field.
+- UX phase B3b, once the server sends the keys (`knowsProfileExtras`: `inseamCm` present): inseam (30–130 cm), shoulders (20–80 cm) and a top size chip row (XS–XXL; tap the chosen size again to clear it). A server before B3b gets the three original fields only. Rules in `src/lib/profile-field-forms.ts`.
+
+## Availability — `/profile-availability` (`AvailabilityEditor.tsx`)
+- UX phase B3a. Opened from the owner's status pill and the Overview "Availability & travel" row.
+- Work status (shown once the server has the profile phase): Open to work, Limited availability, Not available, as ticked rows. Limited and Not available show "Available from" (a day from tomorrow to 366 days ahead, Cairo) with "Remove the date"; empty means "until I change it".
+- Where you can work: All Egypt, My governorate only, Selected governorates; the last lists the 27 governorates as ticked rows, at least one required.
+- Old values open as their new reading (`src/shared/enums/value-mapping.ts`: BUSY until D → Not available from D + 1, NOT_LOOKING → Not available, INTERNATIONAL → All Egypt).
+- A server before B3a (`knowsValueLists`: no `travelGovernorates`) is not offered Limited or Selected governorates and is sent the old values: Not available from F → `BUSY` until F − 1, with no day → `NOT_LOOKING`. Rules and the body in `src/lib/availability-form.ts` (tested).
 
 ## Intro video — `/profile-intro-video` (`IntroVideoEditor.tsx`)
 - The talent's own library videos (`listMedia`) as rows with a poster, duration, the month added and, for the showreel, "Your showreel now. Picking it makes it your intro instead." (the server stops using an intro video as the showreel); "No introduction video" first. The chosen one is ticked.

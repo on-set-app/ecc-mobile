@@ -1,5 +1,6 @@
 import { useEvent, useEventListener } from 'expo';
 import { useVideoPlayer } from 'expo-video';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -48,14 +49,19 @@ export function VoiceSampleCard({ asset, onRemoved }: Props) {
     created.loop = false;
   });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
-  // Back to the start once it ends, so the next tap plays it again.
-  useEventListener(player, 'playToEnd', () => {
-    player.currentTime = 0;
-  });
+  // Once it has played to the end, the next tap plays it from the start.
+  const [ended, setEnded] = useState(false);
+  useEventListener(player, 'playToEnd', () => setEnded(true));
 
   const toggle = () => {
-    if (isPlaying) player.pause();
-    else player.play();
+    if (isPlaying) {
+      player.pause();
+    } else if (ended) {
+      setEnded(false);
+      player.replay();
+    } else {
+      player.play();
+    }
   };
 
   const remove = () =>
