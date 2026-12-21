@@ -30,6 +30,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
+import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { declineInvitation, listMyInvitations } from '@/src/lib/invitation-client';
@@ -109,7 +110,7 @@ interface RowSection {
   data: TalentRow[];
 }
 
-export default function MyApplicationsScreen() {
+function MyApplicationsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -665,3 +666,6 @@ function ApplicationRow({
     </View>
   );
 }
+
+// Talent only: the tab shell's guard no longer covers this pushed screen.
+export default withTalentRoute(MyApplicationsScreen);

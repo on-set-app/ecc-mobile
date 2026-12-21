@@ -7,6 +7,7 @@ import {
   ListGroup,
   ListRow,
   NativeHeader,
+  useGlassAllowed,
   Segment,
   Stack,
   Text,
@@ -15,7 +16,7 @@ import {
 } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useMotionEffectsSwitch } from '@/hooks/use-motion-effects';
-import { useReduceMotion } from '@/hooks/use-reduce-motion';
+import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
 import { useTheme, useThemePreference } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
@@ -86,11 +87,16 @@ function SettingsScreen() {
   // Motion effects
   // ---------------------------------------------------------------------------
   const motionEffects = useMotionEffectsSwitch();
-  const reduceMotion = useReduceMotion();
+  const { reduceMotion } = useAccessibilitySettings();
   const motionState = motionEffectsState({ motionEffects, reduceMotion });
+  // Name Liquid Glass only where glass is really drawn (not on Android, older
+  // iOS, or under Reduce Transparency / Increase Contrast).
+  const glass = useGlassAllowed();
   const motionSubtitle = t(
     motionState === MotionEffectsStates.On
-      ? 'settings.motionEffectsOn'
+      ? glass
+        ? 'settings.motionEffectsOnGlass'
+        : 'settings.motionEffectsOn'
       : motionState === MotionEffectsStates.SystemReduced
         ? 'settings.motionEffectsSystem'
         : 'settings.motionEffectsOff',
