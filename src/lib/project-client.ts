@@ -113,17 +113,35 @@ export function reopenApplications(
 }
 
 /**
- * ON-SET Phase 9 — wrap a published project.
+ * ON-SET Phase 9 — finish (wrap) a project.
+ *
+ * UX B3b: also a DRAFT or REJECTED project that was ever published (an
+ * archived one included), and 200 unchanged on one already CLOSED.
  *
  * Close never cancels a booking. If any is ISSUED or ACCEPTED the server
  * refuses with 409 PROJECT_HAS_LIVE_BOOKINGS and names them in the error's
- * `params`; run that through `parseLiveBookingBlockers` to render the list.
+ * `params`; run that through `parseCloseBlockers` to render the list.
  * Other errors:
- *   - 409 PROJECT_INVALID_TRANSITION → the project is not PUBLISHED
+ *   - 409 PROJECT_INVALID_TRANSITION → never published, or in review
  *   - 404                            → not the caller's project
  */
 export function closeProject(id: string): Promise<ProjectView> {
   return apiRequest<ProjectView>(`/projects/${encodeURIComponent(id)}/close`, {
+    method: 'POST',
+  });
+}
+
+/**
+ * UX B3b — take a live project back to drafts (`archivedAt` set). It leaves
+ * every talent surface; roles keep their state and are editable again, and
+ * submitting sends it back to review. Errors (see project-lifecycle.ts):
+ *   - 409 PROJECT_HAS_LIVE_BOOKINGS  → params as for close
+ *   - 409 PROJECT_INVALID_TRANSITION → not live (an archived draft is 200)
+ *   - 404                            → not the caller's project, or an
+ *                                      older server without the route
+ */
+export function archiveProject(id: string): Promise<ProjectView> {
+  return apiRequest<ProjectView>(`/projects/${encodeURIComponent(id)}/archive`, {
     method: 'POST',
   });
 }

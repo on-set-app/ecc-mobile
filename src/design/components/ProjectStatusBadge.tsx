@@ -1,27 +1,28 @@
 import { useTranslation } from 'react-i18next';
 
-import type { ProjectStatus } from '../../shared/enums';
+import type { ProjectStatusKey } from '../../lib/project-lifecycle';
 import type { TagTone } from './Tag';
 import { Tag } from './Tag';
 
 // =============================================================================
 // ProjectStatusBadge — a project's status as a Tag, in words only.
 // -----------------------------------------------------------------------------
-// ON-SET 2 noise budget: three status tones, no icons in tags, sentence case
-// (no uppercase). Not approved needs the producer's action,
-// so it takes the accent; everything else (Live included) is neutral —
-// green is reserved for Booked and Verified.
+// Noise budget (DESIGN.md): three status tones, no icons in tags, sentence
+// case. Live is green (green is for verified, live and booked); not approved
+// needs the producer's action, so it takes the gold; everything else,
+// an archived draft included (`projectStatusKey`), is neutral.
 // =============================================================================
 
 interface Props {
-  readonly status: ProjectStatus;
+  readonly status: ProjectStatusKey;
   readonly size?: 'sm' | 'md';
 }
 
-const TONES: Record<ProjectStatus, TagTone> = {
+const TONES: Record<ProjectStatusKey, TagTone> = {
   DRAFT: 'neutral',
+  ARCHIVED: 'neutral',
   PENDING_REVIEW: 'neutral',
-  PUBLISHED: 'neutral',
+  PUBLISHED: 'success',
   CLOSED: 'neutral',
   REJECTED: 'accent',
 };

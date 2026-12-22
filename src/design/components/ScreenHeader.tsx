@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { space } from '../tokens';
 import { useTheme } from '../theme';
+import { HeaderTextButton } from './HeaderTextButton';
 import { RoundButton } from './RoundButton';
 import { Text } from './Text';
 
@@ -27,6 +28,11 @@ export interface ScreenHeaderProps {
   title: string;
   /** Shows the round Back button and the compact title. */
   onBack?: () => void;
+  /**
+   * What `onBack` reads as: the round Back button (default), or the word
+   * Cancel, for step 1 of a multi-step flow (DESIGN.md, Modal grammar).
+   */
+  backKind?: 'back' | 'cancel';
   /** Round buttons at the trailing end (RoundButton). */
   actions?: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -40,7 +46,13 @@ export function BackGlyph({ color }: { color: string }) {
   );
 }
 
-export function ScreenHeader({ title, onBack, actions, style }: ScreenHeaderProps) {
+export function ScreenHeader({
+  title,
+  onBack,
+  backKind = 'back',
+  actions,
+  style,
+}: ScreenHeaderProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const compact = Boolean(onBack);
@@ -57,7 +69,9 @@ export function ScreenHeader({ title, onBack, actions, style }: ScreenHeaderProp
         style,
       ]}
     >
-      {onBack ? (
+      {onBack && backKind === 'cancel' ? (
+        <HeaderTextButton label={t('common.cancel')} onPress={onBack} />
+      ) : onBack ? (
         <RoundButton accessibilityLabel={t('common.back')} onPress={onBack} mirrored>
           {({ color }) => <BackGlyph color={color} />}
         </RoundButton>

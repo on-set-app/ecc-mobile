@@ -553,6 +553,12 @@ export const ProjectView = z.object({
   // ON-SET Phase 9 — when the producer wrapped this. Null on every status
   // except CLOSED, and null on CLOSED rows that predate the column.
   closedAt: z.string().datetime().nullable(),
+  // UX B3b: when the project was first published (null if never). Optional:
+  // older servers lack it, and the app then reads "never" (role-removal.ts).
+  firstPublishedAt: z.string().datetime().nullable().optional(),
+  // UX B3b: set only on a DRAFT the producer archived from live; every move
+  // out of DRAFT clears it. Optional: older servers lack it (not archived).
+  archivedAt: z.string().datetime().nullable().optional(),
   rejectionReason: z.string().nullable(),
   roles: z.array(RoleView),
   createdAt: z.string().datetime(),

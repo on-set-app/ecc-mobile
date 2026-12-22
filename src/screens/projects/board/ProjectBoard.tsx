@@ -65,7 +65,7 @@ import {
   type SwipeAction,
 } from '@/src/lib/project-board';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
-import { isClosable } from '@/src/lib/project-segments';
+import { hasProjectSettings } from '@/src/lib/project-lifecycle';
 import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { isMinorApplicant } from '@/src/lib/role-fit';
 import { skillMatchTags } from '@/src/lib/skill-match';
@@ -74,7 +74,6 @@ import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { formatProjectWhen } from '@/src/screens/projects/format-date';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import { formatSentDay, formatShootDay } from '@/src/screens/projects/sent-day';
-import { useProjectActions } from '@/src/screens/projects/useProjectActions';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
@@ -88,7 +87,9 @@ import { metaLine, PersonRow, RoleTitle, SelectToolbar, type RowStatus } from '.
 // The project page of a live or closed project: its applicants, one role at a
 // time. Back says "Projects"; the bar's "…" holds sort, Select, the Not this
 // time folder, and the project's own screens and actions (dates, deadline and
-// address; client links; edit details and roles; project details; wrap up).
+// address; client links; project details; Project team; Project settings,
+// which holds editing, finishing and archiving). UX phase B6: each entry
+// shows only where the caller's permission allows it.
 //
 // Content: the role title as a pull-down to switch role (or all roles), the
 // facts line "Project · dates · place", then one segmented control:
@@ -212,11 +213,6 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   const can = (action: Parameters<typeof projectAllows>[1]) => projectAllows(project, action);
   const canTriageRows = castingOpen && can('APPLICANT_SHORTLIST');
   const canDecide = can('APPLICANT_DECIDE');
-  const projectActions = useProjectActions({
-    onChanged: async () => {
-      setProject(await getProject(id));
-    },
-  });
 
   // ---------------------------------------------------------------------------
   // Reads
@@ -681,31 +677,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         onPress: () => go('/projects/[id]/client-links'),
       });
     }
-    if (live && can('PROJECT_EDIT')) {
-      actions.push(
-        {
-          label: t('projects.overview.editDetails'),
-          variant: 'secondary',
-          onPress: () => router.push({ pathname: '/projects/new', params: { id } } as never),
-        },
-        ...(can('ROLE_EDIT')
-          ? [
-              {
-                label: t('projects.overview.editRoles'),
-                variant: 'secondary' as const,
-                onPress: () => go('/projects/[id]/roles'),
-              },
-            ]
-          : []),
-      );
-    }
-    actions.push(
-      {
-        label: t('projects.board.menu.details'),
-        variant: 'secondary',
-        onPress: () => go('/projects/[id]/details'),
-      },
-    );
+    actions.push({
+      label: t('projects.board.menu.details'),
+      variant: 'secondary',
+      onPress: () => go('/projects/[id]/details'),
+    });
     // Older servers have no teams (no myPermission on the project).
     if (project.myPermission !== undefined) {
       actions.push({
@@ -714,11 +690,14 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         onPress: () => go('/projects/[id]/team'),
       });
     }
-    if (isClosable(project) && can('PROJECT_CLOSE')) {
+    // Editing, finishing and archiving the project live in its settings
+    // (UI/UX step 4a); a finished project has none of them, and B6 hides it
+    // from a teammate it has nothing for (a reviewer or a viewer).
+    if (hasProjectSettings(project)) {
       actions.push({
-        label: t('projects.close.cta'),
-        variant: 'destructive',
-        onPress: () => void projectActions.close(project),
+        label: t('projects.settings.title'),
+        variant: 'secondary',
+        onPress: () => go('/projects/[id]/settings'),
       });
     }
     confirmSheet.show({
@@ -989,7 +968,6 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
                 <BarGlyphButton
                   accessibilityLabel={t('projects.board.moreA11y')}
                   onPress={openMoreMenu}
-                  disabled={projectActions.busy}
                 >
                   <MoreIcon size={MORE_ICON_SIZE} color={theme.text.primary} />
                 </BarGlyphButton>

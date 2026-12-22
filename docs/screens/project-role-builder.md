@@ -10,14 +10,14 @@ Full-screen role form in two modes: create (no `roleId`) or edit (seeded from th
 - "+ Add role" / "Add the first role" and row taps on `/projects/[id]/roles`.
 
 ## UI structure
-- Header sliver: "Cancel" (`safeBack` → `/(tabs)/projects`) + uppercase title "NEW ROLE" / "EDIT ROLE". No step counter (modal-style).
-- Five eyebrow sections:
-  1. **Basics** — "Role title" Input (max 120), "How many people?" numeric Input (1–99).
-  2. **Specs** — Gender chips (+ "Any" unset chip), age min/max numeric pair, Category chips (required).
-  3. **Skills & dialects** — free-text skill chip-input ("Add" button; max 20 skills, 60 chars each, tap chip to remove) + Dialect chips (max 5, others lock out).
-  4. **Pay** — `Segment` for pay status (PAID/UNPAID/DEFERRED); "Amount" Input with "ج.م" prefix mounts only when PAID (amount cleared when flipping away).
-  5. **Description** — multiline Input (10–5000 chars).
-- Footer: full-width primary "Save role" / "Save changes".
+- A modal form sheet: Cancel leading, Add (create) or Save (edit) trailing; no step counter.
+- Five titled sections (`Section`), in the order of UI/UX step 4a:
+  1. **Basics** — role title, talent type chips, how many people.
+  2. **Who** — gender, playing age (from / to), height and weight (optional).
+  3. **Skills & dialects** — required and preferred skills as rows opening the picker sheet; dialects as a grouped checklist.
+  4. **Description** — the role brief.
+  5. **Pay** — pay status segments; the amount in EGP only when paid.
+- Errors go under their field in screen order; anything else is the form message at the top.
 
 ## States
 - Edit mode: spinner while seeding; role not found in project → toast "notFound" and form stays blank.

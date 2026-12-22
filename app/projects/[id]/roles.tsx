@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, View } from 'react-native';
 
 import {
   BottomBar,
@@ -9,7 +9,6 @@ import {
   FormMessage,
   ListGroup,
   ListRow,
-  NativeHeader,
   Stack,
   Text,
   useToast,
@@ -27,9 +26,11 @@ import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
 import { roleAddBlock, ROLE_ADD_BLOCK_COPY } from '@/src/lib/role-add-window';
 import { closeRole, deleteRole } from '@/src/lib/role-client';
-import { firstPublishedAtOf, isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
+import { mayDeleteDraft } from '@/src/lib/project-lifecycle';
+import { isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
@@ -76,7 +77,8 @@ function RolesScreen() {
     step: PROJECT_WIZARD_STEPS.ROLES,
     isEditing: loaded !== null && loaded.status !== 'DRAFT',
     enabled: loaded !== null,
-    deletableProjectId: loaded && !firstPublishedAtOf(loaded) ? loaded.id : null,
+    // Delete is offered to those who may delete it (B6: the owner).
+    deletableProjectId: loaded && mayDeleteDraft(loaded) ? loaded.id : null,
   });
 
   const refresh = useCallback(async () => {
@@ -218,45 +220,58 @@ function RolesScreen() {
   const addBlock = load.status === 'ready' ? roleAddBlock(load.project) : null;
   const canAddRole = isDraft && addBlock === null;
 
+  const onBack = () => safeBack(router, '/(tabs)/projects');
+
   if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('projects.navTitles.roles')} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
-          {load.status === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} />
-          ) : (
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="title3" align="center">
-                {t('projects.errors.title')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button
-                label={t('common.back')}
-                variant="secondary"
-                size="md"
-                onPress={() => safeBack(router, '/(tabs)/projects')}
-              />
-            </Stack>
-          )}
-        </View>
-      </View>
+      <ProjectPage title={t('projects.navTitles.roles')} onBack={onBack}>
+        <ProjectPageState
+          error={load.status === 'error' ? load.message : null}
+          errorTitle={t('projects.errors.title')}
+          backLabel={t('common.back')}
+          onBack={onBack}
+        />
+      </ProjectPage>
     );
   }
 
   const { project } = load;
   const roles = project.roles;
 
+  // Step 3 of the composer (Back leading), or a live call's role list opened
+  // from the project. The step bar shows only on a draft.
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Step 3 of the composer (Back leading), or a live call's role list
-          opened from the project. The step bar shows only on a draft. */}
-      <NativeHeader title={t('projects.navTitles.roles')} />
-
+    <ProjectPage
+      title={t('projects.navTitles.roles')}
+      onBack={onBack}
+      bottomBar={
+        // Review & submit — only meaningful for an editable DRAFT. Disabled
+        // until there is a role, with the reason under it rather than a
+        // toast after the tap.
+        isDraft ? (
+          <BottomBar style={{ gap: space[2] }}>
+            {/* Round 4 (F): Continue stays enabled; pressed with no role, the
+                hint under it becomes the error above it. */}
+            {roles.length === 0 && missingRoleShown ? (
+              <FormMessage message={t('projects.review.errors.minOneRole')} />
+            ) : null}
+            <Button
+              label={t('projects.roles.reviewCta')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={onSubmitTapped}
+            />
+            {roles.length === 0 && !missingRoleShown ? (
+              <Text variant="footnote" tone="secondary" align="center">
+                {t('projects.review.errors.minOneRole')}
+              </Text>
+            ) : null}
+          </BottomBar>
+        ) : null
+      }
+    >
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
@@ -335,32 +350,7 @@ function RolesScreen() {
           </WithPageIllustration>
         )}
       </ScrollView>
-
-      {/* Review & submit — only meaningful for an editable DRAFT. Disabled
-          until there is a role, with the reason under it rather than a toast
-          after the tap. */}
-      {isDraft ? (
-        <BottomBar style={{ gap: space[2] }}>
-          {/* Round 4 (F): Continue stays enabled; pressed with no role, the
-              hint under it becomes the error above it. */}
-          {roles.length === 0 && missingRoleShown ? (
-            <FormMessage message={t('projects.review.errors.minOneRole')} />
-          ) : null}
-          <Button
-            label={t('projects.roles.reviewCta')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={onSubmitTapped}
-          />
-          {roles.length === 0 && !missingRoleShown ? (
-            <Text variant="footnote" tone="secondary" align="center">
-              {t('projects.review.errors.minOneRole')}
-            </Text>
-          ) : null}
-        </BottomBar>
-      ) : null}
-    </View>
+    </ProjectPage>
   );
 }
 

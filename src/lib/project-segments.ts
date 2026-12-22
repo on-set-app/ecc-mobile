@@ -20,6 +20,13 @@ export type ProjectSegment = (typeof PROJECT_SEGMENTS)[number];
 
 export const DEFAULT_PROJECT_SEGMENT: ProjectSegment = 'live';
 
+/** A `?segment=` route param, or null when it names no shelf. */
+export function parseProjectSegment(value: unknown): ProjectSegment | null {
+  return typeof value === 'string' && (PROJECT_SEGMENTS as readonly string[]).includes(value)
+    ? (value as ProjectSegment)
+    : null;
+}
+
 /**
  * Which shelf a status sits on.
  *
@@ -74,9 +81,4 @@ export function partitionProjects(projects: readonly ProjectView[]): ProjectsByS
   // comparison is chronological — no Date parsing, no timezone to get wrong.
   out.finished.sort((a, b) => (finishedSortKey(a) < finishedSortKey(b) ? 1 : -1));
   return out;
-}
-
-/** Whether closing is offered at all. The server enforces this too. */
-export function isClosable(project: ProjectView): boolean {
-  return project.status === ProjectStatuses.PUBLISHED;
 }

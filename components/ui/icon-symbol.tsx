@@ -76,6 +76,11 @@ const MAPPING = {
   'sparkles': 'auto-awesome',
   'heart': 'favorite',
   'person.2': 'people',
+  // Project settings rows (UI/UX step 4a); Finish uses 'checkmark.circle' below.
+  'plus': 'add',
+  'gearshape': 'settings',
+  'archivebox': 'archive',
+  'link': 'link',
   // Settings, privacy, support and notification rows.
   'bell': 'notifications-none',
   'iphone': 'smartphone',

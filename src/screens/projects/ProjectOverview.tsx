@@ -1,23 +1,24 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import {
-  BottomBar,
   Button,
-  type ConfirmSheetAction,
+  FloatingActionBar,
   ListGroup,
   ListRow,
-  NativeHeader,
   ProjectStatusBadge,
   ProjectTypeTile,
+  RoundButton,
+  Section,
   Stack,
+  Surface,
   Text,
-  useConfirmSheet,
+  useFloatingActionBarInset,
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
-import { CheckGlyph, PersonGlyph, PlusGlyph } from '@/src/design/icons/glyphs';
+import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
@@ -29,49 +30,59 @@ import { listClientLinks } from '@/src/lib/client-link-client';
 import { projectRowSubtitle } from '@/src/lib/client-links';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getProject, getProjectStats } from '@/src/lib/project-client';
-import { isClosable } from '@/src/lib/project-segments';
+import {
+  hasProjectSettings,
+  isArchivedDraft,
+  maySubmitProject,
+  projectStatusKey,
+} from '@/src/lib/project-lifecycle';
 import { projectAllows, projectPermissionOf } from '@/src/lib/project-team';
 import {
   hasProjectLocation,
   projectSubmitBlockers,
   scheduleBlockerOf,
 } from '@/src/lib/project-submit-check';
-import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { safeBack } from '@/src/lib/safe-back';
-import { LinkGlyph } from '@/src/screens/client-links/glyphs';
-import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { funnelSentence } from '@/src/screens/projects/funnel';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import type { ClientLinkView } from '@/src/shared/dto/client-link';
 import type { ProjectStats, ProjectView, RoleStats, RoleView } from '@/src/shared/dto/project';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
-import { useProjectActions } from './useProjectActions';
-
 // =============================================================================
-// R-02 Project — read view, DRAFT re-entry hub, and project details (ON-SET 2).
+// R-02 Project details — read view and DRAFT re-entry hub (UI/UX step 4a).
 // -----------------------------------------------------------------------------
 // Simplification step 4: a live or closed project with roles opens on its
 // applicants board (app/projects/[id], src/screens/projects/board); this view
 // is then "Project details" in the board's "…" menu (app/projects/[id]/
-// details). Drafts, projects in review or needing changes, and live projects
-// without roles still open here.
+// details). Drafts (archived ones too), projects in review or needing
+// changes, and live projects without roles open here.
 //
-// The native bar carries the title and a "…" menu: edit details, edit dates
-// and address, wrap up (moved here from every card on the Projects tab), or
-// delete a never-published draft. The content leads with the answer:
-//   1. Type + status    — the project-type tile (no cover photo: projects are
-//                         text-first), one status tag, one facts line, one
+// The page header: Back, "Project details", and a round "…" that opens
+// Project settings (edit, roles, finish, archive, delete a draft). The
+// content leads with the answer:
+//   1. The project      — the project-type tile (projects are text-first),
+//                         its status, the title, one facts line, and one
 //                         status sentence
 //   2. Needs changes    — the only box, because the producer acts on it
 //   3. Reopen           — only when the deadline sweep closed roles
-//   4. Draft steps      — an inset list with the next step as the footer action
-//   5. Roles            — ONE list: "All applicants", then each role with its
-//                         brief and its funnel sentence; "Add role" last
-//   6. Details          — deadline and the private address
-//   7. Client links     — live or closed projects: share a shortlist (R-18)
-//   8. Description      — reading text, last
+//   4. Draft steps      — what is done and what is missing
+//   5. Roles            — "Add role" trailing; "All applicants", then each
+//                         role with its brief and its funnel sentence
+//   6. Project brief    — the description
+//   7. Details          — deadline and the private address
+//   8. Manage project   — Project team (UX phase B6), Project settings,
+//                         client links (live or closed)
+// A draft's one committing action (the next step, or Submit) is the
+// floating dock.
+//
+// UX phase B6 (project team): each action shows only where the caller's
+// permission allows it (src/lib/project-team.ts, project-lifecycle.ts):
+// edits need PROJECT_EDIT / ROLE_EDIT, Submit PROJECT_SUBMIT (and, on an
+// archived draft, the owner), client links CLIENT_LINK_MANAGE. Settings is
+// hidden when it has nothing for the caller (a reviewer or a viewer).
 // =============================================================================
 
 type Load =
@@ -92,7 +103,6 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const { t, i18n } = useTranslation();
   const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [load, setLoad] = useState<Load>(
@@ -103,7 +113,6 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   // the row then invites sharing instead.
   const [clientLinks, setClientLinks] = useState<ClientLinkView[] | null>(null);
   const hasLoadedRef = useRef(initialProject !== undefined);
-  const confirmSheet = useConfirmSheet();
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -153,35 +162,20 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
     [id, router],
   );
 
-  // Wrap up and delete a draft: the same flows as the board's "…" menu.
-  const projectActions = useProjectActions({ onChanged: refresh });
-  const busy = projectActions.busy;
+  const barInset = useFloatingActionBarInset();
+  const onBack = () => safeBack(router, '/(tabs)/projects');
+  const title = t('projects.detail.title');
 
   if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title="" />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
-          {load.status === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} />
-          ) : (
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="title3" align="center">
-                {t('projects.errors.title')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button
-                label={t('common.back')}
-                variant="secondary"
-                size="md"
-                onPress={() => safeBack(router, '/(tabs)/projects')}
-              />
-            </Stack>
-          )}
-        </View>
-      </View>
+      <ProjectPage title={title} onBack={onBack}>
+        <ProjectPageState
+          error={load.status === 'error' ? load.message : null}
+          errorTitle={t('projects.errors.title')}
+          backLabel={t('common.back')}
+          onBack={onBack}
+        />
+      </ProjectPage>
     );
   }
 
@@ -191,17 +185,22 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const permission = projectPermissionOf(project);
   const go = (pathname: string, params: Record<string, string> = {}) =>
     router.push({ pathname, params: { id: project.id, ...params } } as never);
+  const openSettings = () => go('/projects/[id]/settings');
+  // In review or finished, settings has nothing to offer: no way in.
+  const hasSettings = hasProjectSettings(project);
 
   // Decision 6: a draft may have no location yet; locationLabel takes
   // either half as null and renders what is there.
   const locationText = locationLabel(project.city, project.governorate, lang);
   const dateRange = formatProjectWhen(project, lang, t);
-  // The deciding facts in one line under the status (DESIGN.md: lead with
+  // The deciding facts in one line under the title (DESIGN.md: lead with
   // the answer). Each fact appears here and nowhere else on the screen.
   const typeDisplay = describeType(project);
-  const facts = [typeDisplay.label, locationText, dateRange]
-    .filter(Boolean)
-    .join(' · ');
+  const facts = [typeDisplay.label, dateRange, locationText].filter(Boolean).join(' · ');
+  const archived = isArchivedDraft(project);
+  const mayEdit = can('PROJECT_EDIT');
+  // B6 addendum: only the owner publishes an archived draft again.
+  const maySubmit = maySubmitProject(project);
 
   // One neutral status sentence per state; the tag above carries the word.
   const statusLine =
@@ -209,7 +208,9 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
       ? t('projects.overview.closesOn', { date: formatProjectDate(project.applyDeadline, lang) })
       : project.status === 'PENDING_REVIEW'
         ? t('projects.detail.pendingReviewBody')
-        : null;
+        : archived
+          ? t(maySubmit ? 'projects.detail.archivedBody' : 'projects.detail.archivedBodyTeam')
+          : null;
 
   // Production round 1: a role is editable from here wherever the builder
   // can save it — a live call (decision G) or an unfrozen draft.
@@ -217,14 +218,10 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
     (project.status === 'PUBLISHED' || (project.status === 'DRAFT' && !project.rolesFrozen)) && can('ROLE_EDIT');
   // Roles can be added only through the deadline's day, or while the
   // server's canAddRoles says so; existing ones stay editable. The footer
-  // says why the Add row is gone.
+  // says why Add role is gone.
   const addBlock = roleAddBlock(project);
   const canAddRole = rolesEditable && addBlock === null;
   const isDraft = project.status === 'DRAFT';
-  const deletable =
-    (project.status === 'DRAFT' || project.status === 'REJECTED') &&
-    !firstPublishedAtOf(project) &&
-    can('PROJECT_DELETE');
 
   // DRAFT steps — one row per section; tap jumps to it. Round 2: the
   // location is part of Dates & location, and submit needs it too.
@@ -246,107 +243,74 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const showLinks = hasFunnel && can('CLIENT_LINK_MANAGE');
   const hasTeams = project.myPermission !== undefined;
   const roleStats = new Map<string, RoleStats>((stats?.roles ?? []).map((r) => [r.roleId, r]));
+  // The dock: the next missing step for those who may edit, then Submit for
+  // those who may submit (an editor on an archived draft gets no Submit).
+  const hasDock = isDraft && mayEdit && (!draftComplete || maySubmit);
   const onDraftContinue = () => {
     if (draftComplete) go('/projects/[id]/review');
     else if (!hasLogistics) go('/projects/[id]/logistics');
     else go('/projects/[id]/roles');
   };
 
-  // The "…" menu: every project action lives here, never on the cards. Built
-  // on tap, not during render.
-  const mayEdit = can('PROJECT_EDIT');
-  const editable = (project.status === 'PUBLISHED' || isDraft || project.status === 'REJECTED') && mayEdit;
-  const closable = isClosable(project) && can('PROJECT_CLOSE');
-  const hasMenu = editable || closable || deletable;
-  const openMenu = () => {
-    const actions: ConfirmSheetAction[] = [];
-    if (editable) {
-      actions.push({
-        label: t('projects.overview.editDetails'),
-        variant: 'secondary',
-        onPress: () => router.push({ pathname: '/projects/new', params: { id: project.id } } as never),
-      });
-      actions.push({
-        label: t('projects.overview.editSchedule'),
-        variant: 'secondary',
-        onPress: () =>
-          go('/projects/[id]/logistics', project.status === 'PUBLISHED' ? { mode: 'edit' } : {}),
-      });
-    }
-    if (project.status === 'PUBLISHED' && hasRoles && can('ROLE_EDIT')) {
-      actions.push({
-        label: t('projects.overview.editRoles'),
-        variant: 'secondary',
-        onPress: () => go('/projects/[id]/roles'),
-      });
-    }
-    if (closable) {
-      actions.push({
-        label: t('projects.close.cta'),
-        variant: 'destructive',
-        onPress: () => void projectActions.close(project),
-      });
-    }
-    if (deletable) {
-      actions.push({
-        label: t('projects.detail.deleteDraft.cta'),
-        variant: 'destructive',
-        onPress: () => projectActions.deleteDraft(project),
-      });
-    }
-    confirmSheet.show({ presentation: 'menu', title: project.title, actions, cancelLabel: t('common.cancel') });
-  };
-
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader
-        title={project.title}
-        right={
-          hasMenu
-            ? () => (
-                <BarGlyphButton
-                  accessibilityLabel={t('projects.overview.moreA11y')}
-                  onPress={openMenu}
-                  disabled={busy}
-                >
-                  <MoreIcon size={22} color={theme.text.primary} />
-                </BarGlyphButton>
-              )
-            : undefined
-        }
-      />
+    <ProjectPage
+      title={title}
+      onBack={onBack}
+      actions={
+        hasSettings ? (
+          <RoundButton accessibilityLabel={t('projects.settings.title')} onPress={openSettings}>
+            {({ color }) => <MoreIcon size={22} color={color} />}
+          </RoundButton>
+        ) : undefined
+      }
+      bottomBar={
+        // A draft's one committing action: the next missing step, or
+        // Submit once every step is done.
+        hasDock ? (
+          <FloatingActionBar
+            primary={{
+              label: draftComplete ? t('projects.detail.submitCta') : t('projects.overview.continue'),
+              onPress: onDraftContinue,
+            }}
+          />
+        ) : undefined
+      }
+    >
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        scrollIndicatorInsets={hasDock ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
-          paddingBottom: space[12],
+          paddingBottom: hasDock ? barInset.contentPadding : space[12],
           gap: space[6],
         }}
       >
-        {/* Text-first (round 4): the project-type tile stands where the
-            cover photo was, as on the talent's project page. A saved cover
-            is kept on the server, just not shown or changed here. The tile
-            is decorative: the facts line beside it names the type. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
-          <ProjectTypeTile type={typeDisplay.tileType} size="xl" />
-          <Stack gap={2} style={{ flex: 1 }}>
-            <View style={{ alignSelf: 'flex-start' }}>
-              <ProjectStatusBadge status={project.status} size="md" />
+        {/* Text-first (round 4): the project-type tile stands where a
+            cover photo would. Decorative: the facts line names the type. */}
+        <Stack gap={3}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+            <ProjectTypeTile type={typeDisplay.tileType} size="xl" />
+            <View style={{ alignSelf: 'center' }}>
+              <ProjectStatusBadge status={projectStatusKey(project)} size="md" />
             </View>
-            <Text variant="callout">{facts}</Text>
-            {statusLine ? (
-              <Text variant="subhead" tone="secondary">
-                {statusLine}
-              </Text>
-            ) : null}
-          </Stack>
-        </View>
+          </View>
+          <Text variant="title1" accessibilityRole="header" uiDirection>
+            {project.title}
+          </Text>
+          <Text variant="callout" tone="secondary">
+            {facts}
+          </Text>
+          {statusLine ? (
+            <Text variant="subhead" tone="secondary">
+              {statusLine}
+            </Text>
+          ) : null}
+        </Stack>
 
         {/* Needs changes — the moderator's reason and the way back in. The
             only box on the screen, because the producer acts on it. */}
         {project.status === 'REJECTED' ? (
-          <View style={{ backgroundColor: theme.surface, borderRadius: radius.lg, padding: space[4] }}>
+          <Surface glass>
             <Stack gap={3}>
               <Text variant="headline">{t('projects.detail.rejectedLabel')}</Text>
               {project.rejectionReason ? (
@@ -362,7 +326,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
                 />
               ) : null}
             </Stack>
-          </View>
+          </Surface>
         ) : null}
 
         {/* ON-SET Phase 7 — only when the deadline sweep closed roles. */}
@@ -406,53 +370,63 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
           </ListGroup>
         ) : null}
 
-        {/* ONE roles list (audit: the roles used to be listed twice). Once
-            talent can have applied, it opens with "All applicants" and every
-            role row carries its funnel sentence — the same three partitioned
-            counts as the project total, so the rows add up to it. Tapping a
-            role opens its applicants; before that (a draft), its brief. */}
+        {/* ONE roles list. Once talent can have applied, it opens with "All
+            applicants" and every role row carries its funnel sentence — the
+            same three partitioned counts as the project total, so the rows
+            add up to it. Tapping a role opens its applicants; before that (a
+            draft), its brief. */}
         {hasRoles || rolesEditable ? (
-          <ListGroup
-            header={t('projects.detail.rolesLabel', { count: project.roles.length })}
-            footer={
-              rolesEditable && addBlock
-                ? t(ROLE_ADD_BLOCK_COPY[addBlock])
-                : hasRoles
-                  ? undefined
-                  : t('projects.detail.noRolesHint')
+          <Section
+            title={t('projects.detail.rolesLabel', { count: project.roles.length })}
+            action={
+              canAddRole ? (
+                <Button
+                  label={t('projects.roles.addCta')}
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => go('/projects/[id]/role-builder')}
+                />
+              ) : undefined
             }
           >
-            {hasFunnel && hasRoles ? (
-              <ListRow
-                title={t('projects.dashboard.viewAll')}
-                subtitle={stats ? funnelSentence(t, stats) : PENDING}
-                onPress={() => openApplicants()}
-              />
-            ) : null}
-            {project.roles.map((r) => (
-              <RoleRow
-                key={r.id}
-                role={r}
-                funnel={hasFunnel ? (roleStats.get(r.id) ?? null) : undefined}
-                onPress={
-                  hasFunnel
-                    ? () => openApplicants(r.id)
-                    : rolesEditable
-                      ? () => go('/projects/[id]/role-builder', { roleId: r.id })
-                      : undefined
-                }
-              />
-            ))}
-            {canAddRole ? (
-              <ListRow
-                title={t('projects.roles.addCta')}
-                tone="accent"
-                chevron={false}
-                leading={<PlusGlyph size={18} color={theme.accentText} />}
-                onPress={() => go('/projects/[id]/role-builder')}
-              />
-            ) : null}
-          </ListGroup>
+            {hasRoles ? (
+              <ListGroup footer={rolesEditable && addBlock ? t(ROLE_ADD_BLOCK_COPY[addBlock]) : undefined}>
+                {hasFunnel ? (
+                  <ListRow
+                    title={t('projects.dashboard.viewAll')}
+                    subtitle={stats ? funnelSentence(t, stats) : PENDING}
+                    onPress={() => openApplicants()}
+                  />
+                ) : null}
+                {project.roles.map((r) => (
+                  <RoleRow
+                    key={r.id}
+                    role={r}
+                    funnel={hasFunnel ? (roleStats.get(r.id) ?? null) : undefined}
+                    onPress={
+                      hasFunnel
+                        ? () => openApplicants(r.id)
+                        : rolesEditable
+                          ? () => go('/projects/[id]/role-builder', { roleId: r.id })
+                          : undefined
+                    }
+                  />
+                ))}
+              </ListGroup>
+            ) : (
+              <Text variant="callout" tone="secondary">
+                {addBlock ? t(ROLE_ADD_BLOCK_COPY[addBlock]) : t('projects.detail.noRolesHint')}
+              </Text>
+            )}
+          </Section>
+        ) : null}
+
+        {project.description ? (
+          <Section title={t('projects.detail.briefLabel')}>
+            <Surface>
+              <Text variant="body">{project.description}</Text>
+            </Surface>
+          </Section>
         ) : null}
 
         <ListGroup
@@ -475,66 +449,47 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
           />
         </ListGroup>
 
-        {/* R-18: a shortlist only exists once the call has been live. B6:
-            the team, for everyone who can open the project, once the server
-            has teams (myPermission present). */}
-        {showLinks || hasTeams ? (
-          <ListGroup>
-            {showLinks ? (
-              <ListRow
-                title={t('clientLinks.row.title')}
-                subtitle={projectRowSubtitle(clientLinks, t)}
-                leading={<LinkGlyph color={theme.text.primary} />}
-                onPress={() => go('/projects/[id]/client-links')}
-              />
-            ) : null}
-            {hasTeams ? (
-              <ListRow
-                title={t('projectTeam.title')}
-                subtitle={
-                  can('TEAM_MANAGE')
-                    ? t('projectTeam.rowSubtitle')
-                    : t('projectTeam.youAre', { permission: t(`projectTeam.permission.${permission}`) })
-                }
-                leading={<PersonGlyph size={20} color={theme.text.primary} />}
-                onPress={() => go('/projects/[id]/team')}
-              />
-            ) : null}
-          </ListGroup>
-        ) : null}
-
-        {project.description ? (
-          <Stack gap={2}>
-            <Text
-              variant="footnote"
-              tone="secondary"
-              accessibilityRole="header"
-              style={{ paddingHorizontal: space[4] }}
-            >
-              {t('projects.detail.descriptionLabel')}
-            </Text>
-            <Text variant="body" style={{ paddingHorizontal: space[4] }}>
-              {project.description}
-            </Text>
-          </Stack>
+        {/* Manage project: the team first (B6: everyone who can open the
+            project, once the server has teams, myPermission present), then
+            Project settings where it has something for the caller, and the
+            client links (R-18: a shortlist only exists once the call has been
+            live; B6: for those who may manage them). */}
+        {hasTeams || hasSettings || showLinks ? (
+          <Section title={t('projects.detail.manage')}>
+            <ListGroup>
+              {hasTeams ? (
+                <ListRow
+                  icon="person.2"
+                  title={t('projectTeam.title')}
+                  subtitle={
+                    can('TEAM_MANAGE')
+                      ? t('projectTeam.rowSubtitle')
+                      : t('projectTeam.youAre', { permission: t(`projectTeam.permission.${permission}`) })
+                  }
+                  onPress={() => go('/projects/[id]/team')}
+                />
+              ) : null}
+              {hasSettings ? (
+                <ListRow
+                  icon="gearshape"
+                  title={t('projects.settings.title')}
+                  subtitle={t('projects.detail.settingsSubtitle')}
+                  onPress={openSettings}
+                />
+              ) : null}
+              {showLinks ? (
+                <ListRow
+                  icon="link"
+                  title={t('clientLinks.row.title')}
+                  subtitle={projectRowSubtitle(clientLinks, t)}
+                  onPress={() => go('/projects/[id]/client-links')}
+                />
+              ) : null}
+            </ListGroup>
+          </Section>
         ) : null}
       </ScrollView>
-
-      {/* A draft's one committing action sits in the bottom bar: the next
-          missing step, or Submit once every step is done. */}
-      {isDraft && mayEdit ? (
-        <BottomBar>
-          <Button
-            label={draftComplete ? t('projects.detail.submitCta') : t('projects.overview.continue')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            disabled={busy}
-            onPress={onDraftContinue}
-          />
-        </BottomBar>
-      ) : null}
-    </View>
+    </ProjectPage>
   );
 }
 
