@@ -1,23 +1,26 @@
-import { Image, type ImageSource } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { type ImageSource } from 'expo-image';
+import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { Text } from '@/src/design/components';
+import { MotionBackdrop, Text } from '@/src/design/components';
 import { INTRO_SCRIM, introScrimColor } from '@/src/design/intro-scrim';
 import { color, space } from '@/src/design/tokens';
 import type { LayoutDirection } from '@/src/i18n/direction';
 
 // =============================================================================
-// IntroSlide — one full-bleed intro photo with its headline (round 4, E1).
+// IntroSlide — one of Welcome's full-bleed photos with its headline (B1;
+// round 4, E1).
 // -----------------------------------------------------------------------------
-// The photo is cover-fit, so its sides crop on tall phones. It is decorative:
-// hidden from VoiceOver, which reads the headline and the line under it.
+// The photo is cover-fit, so its sides crop on tall phones, and drifts slowly
+// (MotionBackdrop; still with Reduce Motion or Motion effects off). It is
+// decorative: hidden from VoiceOver, which reads the headline and the line
+// under it.
 //
 // The headline is live text in amber, never baked into the image. It sits on
 // a panel of slate ink with a gradient fading in above it (intro-scrim.ts),
 // so it holds contrast whatever the photo shows. The panel is padded at the
-// bottom by `bottomReserve`: the height of the dots, the button and the home
-// indicator, which the screen draws over every slide.
+// bottom by `bottomReserve`: the height of the dots, the two buttons and the
+// home indicator, which the screen draws over every slide.
 // =============================================================================
 
 /** Dynamic Type cap for the 34 pt headline; the line under it scales freely. */
@@ -49,14 +52,7 @@ export function IntroSlide({
 }: Props) {
   return (
     <View style={{ width, height, direction, backgroundColor: color.slateInk }}>
-      <Image
-        source={photo}
-        contentFit="cover"
-        style={StyleSheet.absoluteFill}
-        accessible={false}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      />
+      <MotionBackdrop source={photo} />
       <View style={{ position: 'absolute', start: 0, end: 0, bottom: 0 }}>
         <ScrimFade
           id={`introFade-${id}`}

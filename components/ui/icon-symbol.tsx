@@ -89,6 +89,14 @@ const MAPPING = {
   'doc.text': 'description',
   'questionmark.circle': 'help-outline',
   'rectangle.portrait.and.arrow.right': 'logout',
+  // Talent screens: the row icons of Up next, the timeline and the shoot.
+  'clock': 'schedule',
+  'phone': 'phone',
+  'checkmark.circle': 'check-circle-outline',
+  'mappin': 'place',
+  'banknote': 'payments',
+  'building.2': 'business',
+  'number': 'tag',
 } satisfies IconMapping;
 
 /**

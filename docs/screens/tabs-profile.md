@@ -20,6 +20,7 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 - `HeroBlock`: brass-initials avatar, company name, meta "company type · City, Governorate", inline verified dot
 - `VerificationCard` (hidden when verified): unverified → "Verify your account" CTA; PENDING → "Under review — usually within 2 working days."; REJECTED → "Try again with a different reference." + rejection reason
 - "Show details" / "Hide details" toggle → Website + Status detail rows
+- Last: a **Plan** row (the current plan, FREE or PRO, from the session, no request on focus) → `/plan` (see `account-plan.md`). The old "ON-SET Pro" preview card with a price and features is gone: plans cost nothing.
 - "Edit profile" (primary) · "Sign out" link
 
 ## States
@@ -32,9 +33,10 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 - Talent fetch: `getOwnTalentProfile()`; producer fetch: `getOwnProducerProfile()` + `listOwnVerifications()` in parallel (verifications failure swallowed to `[]`)
 - Talent also loads its ON-SET credits quietly from `getTalentPublicProfile(id)`
 - "Edit profile" → `/profile-edit` (talent) or `/producer-profile-edit` (producer); "Complete your profile" → `/profile-complete`
-- Section empty states and readiness hints → `PROFILE_EDIT_TARGET_ROUTES[target]` (`src/lib/profile-edit-routes.ts`, tested; re-exported by `src/screens/talent-profile/profile-routes.ts`). Every target has an editor: the gallery for the showreel, digitals and natural photos; `/profile-edit` for credits and height; `/profile-complete` for look changes and sizes; its own sheet for work types, the intro video, playing age, training, brands, not open to and chest/waist/hips ([profile-work-types](profile-work-types.md), [profile-field-editors](profile-field-editors.md))
-- Manage rows: Languages → `/profile-edit`; Look and Availability & travel → `/profile-complete`; Work types → `/profile-work-types`
-- Availability pill → `updateTalentProfile({ availabilityStatus, busyUntil? })`, optimistic and one request at a time; on failure the status goes back to the last one the server confirmed, with the toast "profile.availability.saveFailed"
+- Section empty states and readiness hints → `PROFILE_EDIT_TARGET_ROUTES[target]` (`src/lib/profile-edit-routes.ts`, tested; re-exported by `src/screens/talent-profile/profile-routes.ts`). Every target has an editor: the gallery for the showreel, digitals and natural photos; `/profile-edit` for credits and height; `/profile-complete` for look changes and sizes; its own sheet for work types, the intro video, playing age, training, brands, not open to, measurements and availability ([profile-work-types](profile-work-types.md), [profile-field-editors](profile-field-editors.md))
+- Manage rows: Languages → `/profile-edit`; Look → `/profile-complete`; Availability & travel → `/profile-availability`; Work types → `/profile-work-types`
+- Availability pill → `/profile-availability` (the pill no longer writes)
+- Visibility row: the current choice from the value lists (Public, Verified producers only, Hidden; an old APPLICATIONS_ONLY reads Hidden). On Share & visibility, a server before B3a that still stores the old HIDDEN (applying off) shows that on the Hidden row, and tapping it sends APPLICATIONS_ONLY
 - `VerificationCard` tap (unverified/rejected) → `/verify-producer`
 - "Sign out" → `clearSession()` + `router.replace('/role-splash')`
 

@@ -18,9 +18,10 @@ One list of rows, each with its icon box and a second line saying where it stand
 | Motion effects (switch) | On (· Liquid Glass where glass is drawn), Reduced · still backgrounds, or reduced by the device's Reduce Motion | `src/store/motion-effects.ts`, with a toast |
 | Privacy & security | Control profile visibility (talent) / Safety and reporting (producer) | `/privacy` |
 | Identity verification | Verified / Not verified / the state in words, read on focus from the same sources as the Account tab (`src/lib/settings-verification.ts`: producers the verification summary, else the checks and the profile flag) | `/verify-identity` (talent) or `/verify-producer` (producer) |
-| *(Subscription: the plan row, added by the plans work, goes here)* | | |
+| Plan | the current plan's name, FREE or PRO (read on focus, `useAccountPlan`) | `/plan` (see [account-plan](account-plan.md)) |
 | Help & support | FAQs and contact | `/support` |
 | Terms & privacy | Platform rules | `/legal?tab=terms` |
+| Your agreements | *(none)* | `/agreements`: every stored tick and Terms / Privacy acceptance, read-only (see [account-agreements](account-agreements.md)) |
 | Sign out | End session | `/sign-out` |
 
 No contact details row.
@@ -68,9 +69,9 @@ What each form sends (contract B8):
 | Form | Request | Body |
 |---|---|---|
 | Contact support | `POST /v1/support` | `{ subject, message }`: the subject on one line, the message with its line breaks (LF), both cleaned and trimmed (`src/shared/dto/safe-text.ts`) |
-| Report a concern | `POST /v1/reports` | `{ subjectType: "GENERAL", reason, notes, consents: [{ kind: "REPORT_GOOD_FAITH", version: "2026-12-21" }] }`, no `subjectId`. The version is kept once, in `REPORT_GOOD_FAITH_CONSENT` (`src/shared/dto/report.ts`) |
+| Report a concern | `POST /v1/reports` | `{ subjectType: "GENERAL", reason, notes, consents: [{ kind: "REPORT_GOOD_FAITH", version }] }`, no `subjectId`. The version is the tick's current one from the consent constants (`src/shared/constants/consents.ts`), as `REPORT_GOOD_FAITH_CONSENT` (`src/shared/dto/report.ts`) |
 
-Reasons: Suspicious casting → `SUSPICIOUS_CASTING`, Harassment or inappropriate contact → `HARASSMENT`, Misleading profile → `FAKE_PROFILE`, Privacy concern → `PRIVACY_CONCERN`, Other → `OTHER`. Targeted reports (the report sheet and the block fallback) send what they always sent; `CreateReportInput` is a union of the two kinds, and `ReportView.subjectId` is null on a GENERAL report only.
+Reasons: Suspicious casting → `SUSPICIOUS_CASTING`, Harassment or inappropriate contact → `HARASSMENT`, Misleading profile → `FAKE_PROFILE`, Privacy concern → `PRIVACY_CONCERN`, Other → `OTHER`. Targeted reports (the report sheet and the block fallback) are unchanged by B8: a subject, a reason, optional notes and, from the report sheet, the good-faith tick in the optional `consents` (contract B5); `CreateReportInput` is a union of the two kinds, and `ReportView.subjectId` is null on a GENERAL report only.
 
 The server may replace contact details in either text with `[hidden]`; the app shows nothing for it.
 
@@ -92,7 +93,7 @@ Refusals:
 **Route:** `/report` · **File:** `app/report.tsx`
 
 - Reason chips (a radio group labelled "Reason", each chip announced checked or not): Suspicious casting, Harassment or inappropriate contact, Misleading profile, Privacy concern, Other; then Describe the concern (10 to 1000 characters).
-- A tick box: "I confirm this report is submitted in good faith." (`TickBox`, announced as a checkbox).
+- A tick box: "I confirm this report is submitted in good faith." (`TickBox`, announced as a checkbox), worded at the version sent (`consents.ticks.REPORT_GOOD_FAITH.<version>`, as on every stored tick).
 - Submit report checks all three and shows what is missing under each (the chips, the description, the tick box), bringing the first into view. Sent: the toast "Report sent" and the page goes back; otherwise it stays with what was typed. See How a request is submitted above.
 - A concern about one profile, project or message is reported from that screen (the report sheet and `POST /reports`); the page says so.
 

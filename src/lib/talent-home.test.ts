@@ -11,7 +11,6 @@ import {
   homeRoleSuggestions,
   isTalentHomeEmpty,
   offerCard,
-  roleRows,
   todayLayout,
   upNextRows,
   type UpNextInput,
@@ -239,7 +238,7 @@ describe('upNextRows', () => {
     ).map((row) => [plain(row.title), plain(row.subtitle)]);
     expect(rows).toEqual([
       ['Shoot Mon 4 Jan', 'Extra · Phone launch · Zamalek'],
-      ['3 invitations to apply', 'In Apps · Ramadan series, Music video'],
+      ['3 invitations to apply', 'Ramadan series, Music video'],
       ['Saved role closes Fri 8 Jan', 'Lead · Summer juice ad'],
       ['Add 2 photos to your profile', 'Complete profiles appear first to producers.'],
     ]);
@@ -259,7 +258,7 @@ describe('upNextRows', () => {
     ).map((row) => [plain(row.title), plain(row.subtitle)]);
     expect(rows).toEqual([
       ['تصوير الاثنين، 4 يناير', 'Extra · Phone launch · Zamalek'],
-      ['دعوتين للتقديم', 'في طلباتي · Ramadan series، Music video'],
+      ['دعوتين للتقديم', 'Ramadan series، Music video'],
       ['دور محفوظ بيقفل الجمعة، 8 يناير', 'Lead · Summer juice ad'],
       ['ضيف 3 صور لملفك', 'الملفات المكتملة بتظهر للمنتجين الأول.'],
     ]);
@@ -348,17 +347,9 @@ describe('roles for you', () => {
       role({ id: '2' }),
       role({ id: '3' }),
       role({ id: '4' }),
+      role({ id: '5' }),
     ]);
-    expect(picked.map((r) => r.id)).toEqual(['1', '2', '3']);
-  });
-
-  it('writes one row per role in English and Arabic', () => {
-    const roles = [role({ id: '1' }), role({ id: '2', matchPct: null })];
-    expect(roleRows(roles, 'en', tEn).map((r) => [plain(r.title), plain(r.subtitle)])).toEqual([
-      ['Mother · Ramadan series', 'Strong match · Cairo'],
-      ['Mother · Ramadan series', 'Cairo'],
-    ]);
-    expect(plain(roleRows(roles, 'ar', tAr)[0].subtitle)).toBe('مناسب جدًا · القاهرة');
+    expect(picked.map((r) => r.id)).toEqual(['1', '2', '3', '4']);
   });
 });
 

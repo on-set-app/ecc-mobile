@@ -1,6 +1,6 @@
 import type { TokenPair } from '../shared/dto/auth';
 
-import { mergeIncomingPair, parseStoredPair } from './stored-pair';
+import { mergeIncomingPair, pairWithPlan, parseStoredPair } from './stored-pair';
 
 const GOOD = {
   accessToken: 'a.b.c',
@@ -66,5 +66,40 @@ describe('mergeIncomingPair (a name saved only on this device)', () => {
   test('nothing stored to keep: the incoming pair as it is', () => {
     const incoming = pair('u1', null);
     expect(mergeIncomingPair(pair('u1', null), incoming)).toBe(incoming);
+  });
+});
+
+describe('pairWithPlan', () => {
+  const pair = GOOD as unknown as TokenPair;
+
+  test('records the plan and when it changed', () => {
+    const next = pairWithPlan(pair, { plan: 'PRO', planChangedAt: '2026-12-21T10:00:00.000Z' });
+    expect(next.user.plan).toBe('PRO');
+    expect(next.user.planChangedAt).toBe('2026-12-21T10:00:00.000Z');
+    expect(next.accessToken).toBe(pair.accessToken);
+    expect(pair.user.plan).toBeUndefined();
+  });
+
+  test('answers the same pair when nothing changed, so nothing is saved', () => {
+    const pro = pairWithPlan(pair, { plan: 'PRO', planChangedAt: null });
+    expect(pairWithPlan(pro, { plan: 'PRO', planChangedAt: null })).toBe(pro);
+  });
+});
+
+describe('mergeIncomingPair and the plan', () => {
+  const stored = { ...GOOD, user: { ...GOOD.user, plan: 'PRO', planChangedAt: '2026-12-21T10:00:00.000Z' } } as TokenPair;
+
+  test('keeps the stored plan when the server sends none', () => {
+    const next = mergeIncomingPair(stored, { ...GOOD, accessToken: 'new' } as TokenPair);
+    expect(next.accessToken).toBe('new');
+    expect(next.user.plan).toBe('PRO');
+    expect(next.user.planChangedAt).toBe('2026-12-21T10:00:00.000Z');
+  });
+
+  test('takes the server plan when it sends one, and never carries a plan to another account', () => {
+    const incoming = { ...GOOD, user: { ...GOOD.user, plan: 'FREE', planChangedAt: null } } as TokenPair;
+    expect(mergeIncomingPair(stored, incoming).user.plan).toBe('FREE');
+    const other = { ...GOOD, user: { ...GOOD.user, id: 'u2' } } as TokenPair;
+    expect(mergeIncomingPair(stored, other).user.plan).toBeUndefined();
   });
 });

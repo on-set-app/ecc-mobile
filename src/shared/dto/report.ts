@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+import { CONSENT_VERSION_MAX_LENGTH, ConsentTickKinds, currentConsentVersion } from '../constants/consents';
+
+import { ConsentsInput } from './consent';
 import { SafeMultiLineField } from './safe-text';
 
 // =============================================================================
@@ -62,16 +65,21 @@ export const REPORT_NOTES_MAX = 1000;
 
 /**
  * The good-faith tick a GENERAL report carries, at the version of the
- * wording the app shows (contract B5's REPORT_GOOD_FAITH). The one place
- * the version is kept.
+ * wording the app shows (contract B5's REPORT_GOOD_FAITH). The kind and its
+ * versions are kept in the consent constants, like every other tick.
  */
-export const REPORT_GOOD_FAITH_CONSENT = { kind: 'REPORT_GOOD_FAITH', version: '2026-12-21' } as const;
+export const REPORT_GOOD_FAITH_CONSENT = {
+  kind: ConsentTickKinds.ReportGoodFaith,
+  version: currentConsentVersion(ConsentTickKinds.ReportGoodFaith),
+} as const;
 
 export const TargetedReportInputSchema = z.object({
   subjectType: z.enum(ReportSubjectTypeValues),
   subjectId: z.string().trim().min(1).max(64),
   reason: z.enum(ReportReasonValues),
   notes: z.string().trim().max(REPORT_NOTES_MAX).optional(),
+  // Contract B5: REPORT_GOOD_FAITH, sent only when ticked.
+  consents: ConsentsInput.optional(),
 });
 export type TargetedReportInput = z.infer<typeof TargetedReportInputSchema>;
 
@@ -81,7 +89,12 @@ export const GeneralReportInputSchema = z
     reason: z.enum(GeneralReportReasonValues),
     notes: SafeMultiLineField(GENERAL_REPORT_NOTES_MIN, REPORT_NOTES_MAX),
     consents: z
-      .array(z.object({ kind: z.literal(REPORT_GOOD_FAITH_CONSENT.kind), version: z.string().min(1) }))
+      .array(
+        z.object({
+          kind: z.literal(REPORT_GOOD_FAITH_CONSENT.kind),
+          version: z.string().min(1).max(CONSENT_VERSION_MAX_LENGTH),
+        }),
+      )
       .length(1),
   })
   // A GENERAL report names no subject: the server refuses even a null subjectId.

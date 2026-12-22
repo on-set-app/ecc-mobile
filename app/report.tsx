@@ -15,6 +15,7 @@ import {
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
+import { consentTickCopyKey } from '@/src/lib/consent-ticks';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -26,6 +27,7 @@ import {
 } from '@/src/lib/support-requests';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
 import { useSupportRequests } from '@/src/screens/settings/use-support-requests';
+import { ConsentTickKinds } from '@/src/shared/constants/consents';
 import { GENERAL_REPORT_NOTES_MIN, REPORT_NOTES_MAX } from '@/src/shared/dto/report';
 
 // =============================================================================
@@ -34,7 +36,8 @@ import { GENERAL_REPORT_NOTES_MIN, REPORT_NOTES_MAX } from '@/src/shared/dto/rep
 // A general concern, not tied to one profile, project or message (those are
 // reported from their own screen, through the report sheet, and the note
 // under the form says so). The person picks what it is about, describes it
-// (10 to 1000 characters) and ticks that it is made in good faith; Submit
+// (10 to 1000 characters) and ticks that it is made in good faith (worded
+// at the version sent, consents.ticks.REPORT_GOOD_FAITH); Submit
 // report checks all three, as the server will, then sends a GENERAL report
 // (src/lib/support-requests.ts). The page goes back, with a success toast,
 // only when the report is known to have arrived ('sent'); after a handoff or
@@ -136,7 +139,7 @@ function ReportConcernScreen() {
       <View ref={form.fieldRef('goodFaith')} collapsable={false}>
         <Stack gap={1}>
           <TickBox
-            label={t('concern.goodFaith')}
+            label={t(consentTickCopyKey(ConsentTickKinds.ReportGoodFaith))}
             checked={goodFaith}
             disabled={sending}
             onToggle={() => setGoodFaith((v) => !v)}

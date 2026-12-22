@@ -76,3 +76,34 @@ export function parseCompleteTooEarly(value: unknown): string | null {
 export function isBookingClosedError(value: unknown): boolean {
   return asCodedError(value)?.code === BOOKING_ERROR_CODES.Closed;
 }
+
+/** What a refused "Confirm attendance" or "Mark shoot complete" means (B8). */
+export type TalentShootStepRefusal =
+  /** The last shoot day has not ended yet (complete only); the ISO date it waits for. */
+  | { readonly kind: 'tooEarly'; readonly shootEnd: string }
+  /** The booking is no longer ACCEPTED. */
+  | { readonly kind: 'changed' }
+  /** A block closed the booking. */
+  | { readonly kind: 'closed' }
+  /** Not this talent's booking, or gone. */
+  | { readonly kind: 'gone' };
+
+const NOT_FOUND_STATUS = 404;
+
+/**
+ * The talent's B8 actions are refused with 409 BOOKING_INVALID_TRANSITION
+ * (with `params.shootEnd` when it is too early to mark the shoot done),
+ * 403 BOOKING_CLOSED, or 404. Each gets a calm line of its own; anything
+ * else is null and takes the screen's generic failure copy.
+ */
+export function talentShootStepRefusal(value: unknown): TalentShootStepRefusal | null {
+  const shootEnd = parseCompleteTooEarly(value);
+  if (shootEnd) return { kind: 'tooEarly', shootEnd };
+  const err = asCodedError(value);
+  if (err?.code === BOOKING_ERROR_CODES.InvalidTransition) return { kind: 'changed' };
+  if (err?.code === BOOKING_ERROR_CODES.Closed) return { kind: 'closed' };
+  if (typeof value === 'object' && value !== null && (value as { status?: unknown }).status === NOT_FOUND_STATUS) {
+    return { kind: 'gone' };
+  }
+  return null;
+}

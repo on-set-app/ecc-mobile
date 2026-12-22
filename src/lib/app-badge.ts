@@ -17,6 +17,8 @@ import { getUnreadNotificationCount } from './notification-client';
 //   - return to foreground        → useAppBadgeSync
 //   - mark-read / mark-all-read   → app/notifications/index.tsx
 //   - opening a thread            → app/threads/[id].tsx, after markThreadRead
+//   - mark all threads as read    → app/(tabs)/messages.tsx, after
+//                                   markAllThreadsRead (drops the thread half)
 //   - the header bell's own poll  → NotificationBell
 // Sign-out (the button, a failed token refresh, account deletion: all of them
 // end in `clearSession`) clears it to 0 through `onSessionStatusForBadge`.

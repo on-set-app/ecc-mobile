@@ -5,13 +5,9 @@ import { READINESS_ITEM_KEYS } from '../shared/taxonomy/profile';
 import {
   answeredNone,
   asProducerSees,
-  availabilityFieldsOf,
-  availabilityFieldsPatch,
   availabilityOf,
-  availabilityPatch,
   availabilityRows,
   availabilityTone,
-  choiceFields,
   COVER_ONLY_PHOTO_ID,
   digitalsCapacity,
   digitalsTiles,
@@ -31,7 +27,6 @@ import {
   readinessCard,
   recentBrandRows,
   recentBrandsAsProducerSees,
-  sameAvailabilityFields,
   shownAge,
   showreelOf,
   statCells,
@@ -41,7 +36,7 @@ import {
   typeLine,
   typeLineCategories,
   visibleTabs,
-  withAvailability,
+  voiceSampleOf,
   withoutProducerHiddenFields,
 } from './profile-view-model';
 
@@ -356,11 +351,30 @@ describe('rows', () => {
       },
     ]);
     expect(lookRows(profile())).toEqual([]);
+    // B3b: the top size sits with the clothing size, for every producer.
+    expect(lookRows(profile({ clothingSize: 'M', topSize: 'L' }))).toEqual([
+      {
+        key: 'clothingShoe',
+        parts: [
+          { field: 'clothingSize', value: 'M' },
+          { field: 'topSize', value: 'L' },
+        ],
+      },
+    ]);
+    expect(lookRows(profile({ weightKg: 74, build: 'ATHLETIC' }))).toEqual([
+      {
+        key: 'weight',
+        parts: [
+          { field: 'weightKg', value: 74 },
+          { field: 'build', value: 'ATHLETIC' },
+        ],
+      },
+    ]);
   });
 
   test('availability: readiness wins over the old switch; passport either way', () => {
     expect(availabilityRows(profile({ travelReadiness: 'ALL_EGYPT', openToTravel: true, hasPassport: false }))).toEqual([
-      { key: 'travel', readiness: 'ALL_EGYPT' },
+      { key: 'travel', readiness: 'ALL_EGYPT', governorates: [] },
       { key: 'passport', hasPassport: false },
     ]);
     expect(availabilityRows(profile({ openToTravel: true }))).toEqual([{ key: 'travelOpen' }]);
@@ -371,6 +385,38 @@ describe('rows', () => {
     const p = profile({ heightCm: 181, shoeSizeEu: 43 });
     expect(measurementRows(p, 'owner').map((r) => r.key)).toEqual(['height', 'clothing', 'shoe']);
     expect(measurementRows(p, 'producer').map((r) => r.key)).toEqual(['height', 'shoe']);
+  });
+
+  test('voice sample (B3b): an AUDIO asset with a URL, after the videos on Overview', () => {
+    const sample = {
+      id: 'a1',
+      kind: 'AUDIO',
+      url: 'https://cdn.example/a1.m4a',
+      durationMs: 24000,
+    } as unknown as NonNullable<TalentPublicView['voiceSample']>;
+    expect(voiceSampleOf(profile())).toBeNull();
+    expect(voiceSampleOf(profile({ voiceSample: null }))).toBeNull();
+    expect(voiceSampleOf(profile({ voiceSample: { ...sample, kind: 'VIDEO' } }))).toBeNull();
+    expect(voiceSampleOf(profile({ voiceSample: sample }))).toBe(sample);
+    expect(tabSections('OVERVIEW', 'producer', profile({ voiceSample: sample }))).toContain('voiceSample');
+    expect(tabSections('OVERVIEW', 'producer', profile())).not.toContain('voiceSample');
+    // The owner on a server with the voice sample gets the section empty, to add one.
+    expect(tabSections('OVERVIEW', 'owner', profile({ inseamCm: null }))).toContain('voiceSample');
+    expect(tabSections('OVERVIEW', 'owner', profile())).not.toContain('voiceSample');
+    expect(tabSections('OVERVIEW', 'producer', profile({ inseamCm: null }))).not.toContain('voiceSample');
+  });
+
+  test('measurements (B3b): inseam, shoulders and top size once the server sends them', () => {
+    const p = profile({ heightCm: 181, inseamCm: 82, shouldersCm: null, topSize: 'L' });
+    expect(measurementRows(p, 'owner').map((r) => r.key)).toEqual([
+      'height',
+      'inseam',
+      'shoulders',
+      'clothing',
+      'topSize',
+      'shoe',
+    ]);
+    expect(measurementRows(p, 'producer').map((r) => r.key)).toEqual(['height', 'inseam', 'topSize']);
   });
 
 });
@@ -551,22 +597,29 @@ describe('profile phase: availability', () => {
     expect(knowsProfilePhase(phaseProfile())).toBe(true);
   });
 
-  test('busyUntil only while BUSY', () => {
-    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' }))).toEqual({
-      status: 'BUSY',
-      busyUntil: '2027-01-15',
-    });
-    expect(availabilityOf(phaseProfile({ availabilityStatus: 'OPEN', busyUntil: '2027-01-15' }))).toEqual({
-      status: 'OPEN',
-      busyUntil: null,
+  test('the B3a statuses, with the day they open from', () => {
+    expect(availabilityOf(phaseProfile(), NOW)).toEqual({ status: 'OPEN', availableFrom: null });
+    expect(
+      availabilityOf(phaseProfile({ availabilityStatus: 'LIMITED', availableFrom: '2027-01-15' }), NOW),
+    ).toEqual({ status: 'LIMITED', availableFrom: '2027-01-15' });
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'NOT_AVAILABLE', availableFrom: null }), NOW)).toEqual({
+      status: 'NOT_AVAILABLE',
+      availableFrom: null,
     });
   });
 
-  test('a BUSY with no date reads OPEN (delta 1)', () => {
-    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY' }))).toEqual({ status: 'OPEN', busyUntil: null });
-    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY', busyUntil: null }))).toEqual({
+  test('old values read through the mapping', () => {
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' }), NOW)).toEqual({
+      status: 'NOT_AVAILABLE',
+      availableFrom: '2027-01-16',
+    });
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'BUSY', busyUntil: null }), NOW)).toEqual({
       status: 'OPEN',
-      busyUntil: null,
+      availableFrom: null,
+    });
+    expect(availabilityOf(phaseProfile({ availabilityStatus: 'NOT_LOOKING' }), NOW)).toEqual({
+      status: 'NOT_AVAILABLE',
+      availableFrom: null,
     });
   });
 
@@ -579,72 +632,27 @@ describe('profile phase: availability', () => {
     expect(availabilityRows(newer).some((row) => row.key === 'status')).toBe(false);
   });
 
-  test('the status sync: fields, equality and a patch that never sends a lone busyUntil', () => {
-    const busy = phaseProfile({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
-    expect(availabilityFieldsOf(busy)).toEqual({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
-    expect(availabilityFieldsOf(phaseProfile({ availabilityStatus: 'OPEN' }))).toEqual({
-      availabilityStatus: 'OPEN',
-      busyUntil: null,
-    });
-    expect(
-      sameAvailabilityFields({ availabilityStatus: 'OPEN', busyUntil: undefined }, { availabilityStatus: 'OPEN', busyUntil: null }),
-    ).toBe(true);
-    expect(
-      sameAvailabilityFields(
-        { availabilityStatus: 'BUSY', busyUntil: '2027-01-15' },
-        { availabilityStatus: 'BUSY', busyUntil: '2027-01-16' },
-      ),
-    ).toBe(false);
-    expect(availabilityFieldsPatch({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' })).toEqual({
-      availabilityStatus: 'BUSY',
-      busyUntil: '2027-01-15',
-    });
-    expect(availabilityFieldsPatch({ availabilityStatus: 'NOT_LOOKING', busyUntil: null })).toEqual({
-      availabilityStatus: 'NOT_LOOKING',
-    });
-    // A BUSY with no day is written as OPEN, the way it reads.
-    expect(availabilityFieldsPatch({ availabilityStatus: 'BUSY', busyUntil: null })).toEqual({
-      availabilityStatus: 'OPEN',
-    });
-    for (const fields of [
-      { availabilityStatus: undefined, busyUntil: '2027-01-15' },
-      { availabilityStatus: 'OPEN' as const, busyUntil: '2027-01-15' },
-    ]) {
-      const patch = availabilityFieldsPatch(fields);
-      expect(patch.availabilityStatus).toBeDefined();
-      if ('busyUntil' in patch) expect(patch.availabilityStatus).toBe('BUSY');
-    }
-  });
-
-  test('green only for open to work', () => {
+  test('tones: open green, limited amber, not available neutral', () => {
     expect(availabilityTone('OPEN')).toBe('success');
-    expect(availabilityTone('BUSY')).toBe('warning');
-    expect(availabilityTone('NOT_LOOKING')).toBe('neutral');
-  });
-
-  test('the write: BUSY with its day, the others with none', () => {
-    expect(availabilityPatch({ status: 'BUSY', busyUntil: '2027-01-15' })).toEqual({
-      availabilityStatus: 'BUSY',
-      busyUntil: '2027-01-15',
-    });
-    expect(availabilityPatch({ status: 'OPEN' })).toEqual({ availabilityStatus: 'OPEN' });
-    expect(availabilityPatch({ status: 'NOT_LOOKING' })).toEqual({ availabilityStatus: 'NOT_LOOKING' });
-  });
-
-  test('the optimistic copy and its rollback', () => {
-    const before = phaseProfile({ availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
-    const open = withAvailability(before, choiceFields({ status: 'OPEN' }));
-    expect(open.availabilityStatus).toBe('OPEN');
-    expect(open.busyUntil).toBeNull();
-    const back = withAvailability(open, { availabilityStatus: 'BUSY', busyUntil: '2027-01-15' });
-    expect(availabilityOf(back)).toEqual({ status: 'BUSY', busyUntil: '2027-01-15' });
-    expect(before.availabilityStatus).toBe('BUSY');
+    expect(availabilityTone('LIMITED')).toBe('warning');
+    expect(availabilityTone('NOT_AVAILABLE')).toBe('neutral');
   });
 
   test('the status row leads "Availability & travel"', () => {
-    expect(availabilityRows(phaseProfile({ hasPassport: true }))).toEqual([
-      { key: 'status', availability: { status: 'OPEN', busyUntil: null } },
+    expect(availabilityRows(phaseProfile({ hasPassport: true }), NOW)).toEqual([
+      { key: 'status', availability: { status: 'OPEN', availableFrom: null } },
       { key: 'passport', hasPassport: true },
+    ]);
+  });
+
+  test('travel: the chosen governorates only with SELECTED_GOVERNORATES; INTERNATIONAL reads ALL_EGYPT', () => {
+    expect(
+      availabilityRows(
+        profile({ travelReadiness: 'SELECTED_GOVERNORATES', travelGovernorates: ['Cairo', 'Giza'] }),
+      ),
+    ).toEqual([{ key: 'travel', readiness: 'SELECTED_GOVERNORATES', governorates: ['Cairo', 'Giza'] }]);
+    expect(availabilityRows(profile({ travelReadiness: 'INTERNATIONAL', travelGovernorates: [] }))).toEqual([
+      { key: 'travel', readiness: 'ALL_EGYPT', governorates: [] },
     ]);
   });
 });

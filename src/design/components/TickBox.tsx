@@ -9,19 +9,20 @@ import { AnimatedIcon, useSelectIconTrigger } from './AnimatedIcon';
 import { Text } from './Text';
 
 // =============================================================================
-// TickBox — one tick box row: the box leading and its sentence beside it,
-// the whole row one checkbox control.
+// TickBox — one tick box row (DESIGN.md, Shared parts): the box leading and
+// its sentence beside it, the whole row one checkbox control.
 // -----------------------------------------------------------------------------
-// For a tick an action waits for (Report a concern's good-faith tick). The
-// row is at least 48 high, announced as a checkbox with its checked (and
-// disabled) state, and named by its sentence, so a screen reader reads one
-// control. Logical layout only: the box leads in both directions.
+// Used for the stored ticks ("I am available for the shoot dates") that an
+// action waits for. The row is at least 48 high, announced as a checkbox
+// with its checked (and disabled) state, and named by its sentence, so a
+// screen reader reads one control. Logical layout only: the box leads in
+// both directions.
 //
-// TickMark is the box itself: an ink fill with a canvas tick when checked,
-// the control outline when empty. It springs once when a press ticks it,
-// only while motion is allowed (Reduce Motion off and Motion effects on);
-// the fill changes either way. Never glass: a tick box sits in forms, rows
-// and sheets.
+// TickMark is the box itself, shared with ChecklistField and the sign-up
+// consent: an ink fill with a canvas tick when checked, the control outline
+// when empty. It springs once when a press ticks it, only while motion is
+// allowed (Reduce Motion off and Motion effects on); the fill changes either
+// way. Never glass: a tick box sits in rows and sheets.
 // =============================================================================
 
 export const TICK_BOX_SIZE = 22;

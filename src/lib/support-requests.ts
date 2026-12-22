@@ -16,6 +16,7 @@ import {
 } from '../shared/dto/support';
 
 import { ApiError } from './api';
+import { isConsentRefusal } from './consent-ticks';
 
 // =============================================================================
 // Support requests — what Help & support and Report a concern submit
@@ -159,8 +160,6 @@ export type SubmitResult<F extends string> =
 
 const VALIDATION_FAILED = 'VALIDATION_FAILED';
 const CONSENT_REQUIRED = 'CONSENT_REQUIRED';
-/** A tick the server will never take from this build: no retry helps. */
-const TICK_UNUSABLE_CODES: readonly string[] = ['CONSENT_VERSION_UNKNOWN', 'CONSENT_KIND_NOT_ALLOWED'];
 const RATE_LIMITED = 'RATE_LIMITED';
 const RATE_LIMITED_STATUS = 429;
 const ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED';
@@ -195,7 +194,8 @@ export function isRouteMissing(err: unknown): boolean {
 export function isGeneralReportUnsupported(err: unknown): boolean {
   if (isRouteMissing(err)) return true;
   if (!(err instanceof ApiError)) return false;
-  if (err.code !== undefined && TICK_UNUSABLE_CODES.includes(err.code)) return true;
+  // A tick the server will never take from this build: no retry helps.
+  if (isConsentRefusal(err)) return true;
   return err.code === VALIDATION_FAILED && refusedField(err.params) === 'subjectType';
 }
 

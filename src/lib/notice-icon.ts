@@ -38,6 +38,9 @@ const ICONS: Record<string, NoticeIcon> = {
   [NotificationTypes.ApplicationWithdrawn]: 'person.2',
   [NotificationTypes.InviteReceived]: 'person.2',
   [NotificationTypes.ClientPicksReceived]: 'person.2',
+  // UX phase B6: a project team invitation, and someone joining the team.
+  PROJECT_TEAM_INVITE: 'person.2',
+  PROJECT_TEAM_JOINED: 'person.2',
   [NotificationTypes.RoleMatched]: 'film',
   [NotificationTypes.SavedRoleDeadline]: 'film',
   [NotificationTypes.SavedSearchMatch]: 'film',
