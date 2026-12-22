@@ -19,7 +19,8 @@ runs:
         xcode=$(
           for app in /Applications/Xcode_27*.app; do
             [ -d "$app" ] && [ ! -L "$app" ] || continue
-            case "$app" in *[Bb]eta*|*Release_Candidate*|*_RC*) continue ;; esac
+            # No `case` here: macOS's bash 3.2 misreads a case pattern's `)` inside `$( )`.
+            if printf '%s' "$app" | grep -qiE 'beta|release_candidate|_rc'; then continue; fi
             version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
             echo "$version $app"
           done | sort -V | tail -n 1 | cut -d' ' -f2-
@@ -35,6 +36,6 @@ runs:
         xcodebuild -version
         sdk=$(xcrun --sdk iphoneos --show-sdk-version)
         case "$sdk" in
-          27.*) echo "Building with $xcode, iOS SDK $sdk." ;;
-          *) echo "::error::$xcode has iOS SDK $sdk; App Store Connect needs iOS 27."; exit 1 ;;
+          (27.*) echo "Building with $xcode, iOS SDK $sdk." ;;
+          (*) echo "::error::$xcode has iOS SDK $sdk; App Store Connect needs iOS 27."; exit 1 ;;
         esac
