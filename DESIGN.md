@@ -52,8 +52,6 @@
 // A still-or-drifting photo behind a welcome screen (still with motion off).
 <MotionBackdrop source={{ uri: reel }} stillSource={{ uri: still }} />
 
-// The moving ivory texture (amber in dark, at 0.45) behind Sign out.
-<TextureBackdrop texture="ivory" />
 // A success moment's one entrance: a short fade, opacity only.
 <QuietFadeIn>{mark}</QuietFadeIn>
 // The drift alone, on anything decorative (Welcome's masked photos).
@@ -127,7 +125,7 @@ The system tab bar has no lens, makes hidden tabs unreachable (`NativeTabs.Trigg
 
 ## Motion
 
-Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo; `TextureBackdrop`: the ivory or amber texture, which moves in its own frames), the **success fade** (`QuietFadeIn`: a success screen's mark and title, and every other success moment, fade in once, opacity only, over `motion.duration.base`; no scale, no spring, no drawing, and the plain canvas behind) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
+Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on the Welcome photos; Sign out and every success screen stand on the still canvas), the **success fade** (`QuietFadeIn`: a success screen's mark and title, and every other success moment, fade in once, opacity only, over `motion.duration.base`; no scale, no spring, no drawing, and the plain canvas behind) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
 
 - It runs only when the system **Reduce Motion** setting is off (`motionAllowed`, `src/lib/motion.ts`; `useMotionAllowed`, `hooks/use-motion-allowed.ts`). There is no in-app switch. Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
 - Feedback that does not move (the pressed fill, haptics) stays either way.

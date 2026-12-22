@@ -112,7 +112,7 @@ describe('SuccessScreen', () => {
   });
 });
 
-describe('MotionBackdrop (Welcome, Sign out)', () => {
+describe('MotionBackdrop (Welcome)', () => {
   const backdrop = code('src/design/components/MotionBackdrop.tsx');
 
   it('is still under the system Reduce Motion setting alone', () => {
