@@ -12,7 +12,7 @@ import type { LayoutDirection } from '@/src/i18n/direction';
 // round 4, E1).
 // -----------------------------------------------------------------------------
 // The photo is cover-fit, so its sides crop on tall phones, and drifts slowly
-// (MotionBackdrop; still with Reduce Motion or Motion effects off). It is
+// (MotionBackdrop; still with Reduce Motion on). It is
 // decorative: hidden from VoiceOver, which reads the headline and the line
 // under it.
 //

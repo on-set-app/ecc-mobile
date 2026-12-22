@@ -17,7 +17,7 @@ import { EnterView } from './EnterView';
 // let the chat header overlap the Android status bar.
 //
 // Every screen enters with the screen enter animation (EnterView), once, on
-// mount; with Reduce Motion or Motion effects off it simply appears.
+// mount; with Reduce Motion on it simply appears.
 //
 // Tab bar (iOS, Android): the bar floats over the tab screens. By default the shell
 // keeps its children ABOVE the bar, exactly where they sat when the bar was

@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { LanguageButton } from '@/src/components/FunnelHeader';
 import { Button, Stack, Text } from '@/src/design/components';
 import { INTRO_SCRIM } from '@/src/design/intro-scrim';

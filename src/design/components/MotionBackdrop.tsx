@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 
 import { motion } from '../tokens';
 
@@ -18,8 +18,8 @@ import { motion } from '../tokens';
 // MotionBackdrop — a moving background image behind a calm, low-content
 // screen (welcome, sign-in, success; DESIGN.md, Motion). The photo drifts
 // slowly — scale 1.01 → 1.09 and a 7 pt rise over 13 s, there and back —
-// and an animated image (GIF / animated WebP) plays. With Reduce Motion or
-// Motion effects off it is still: `stillSource` (or the first frame) with
+// and an animated image (GIF / animated WebP) plays. With Reduce Motion on
+// it is still: `stillSource` (or the first frame) with
 // no drift.
 //
 // Decorative only: it is hidden from screen readers and never carries text.
