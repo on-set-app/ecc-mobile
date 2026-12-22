@@ -43,16 +43,10 @@ import {
   PROJECT_SEGMENTS,
   type ProjectSegment,
 } from '@/src/lib/project-segments';
-import {
-  indexStats,
-  statsByProjectId,
-  toCardCounters,
-  type StatsIndex,
-} from '@/src/lib/project-stats';
 import { ProjectRow } from '@/src/screens/projects/ProjectRow';
 import { VerifyBanner, VerifyPendingNote } from '@/src/screens/projects/VerifyBanner';
 import type { ProjectView } from '@/src/shared/dto/project';
-import { Roles, type ProjectStatus } from '@/src/shared/enums';
+import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -70,10 +64,10 @@ import { useSession } from '@/src/store/session';
 // down under the producer's thumb (it closes if nothing needs them). The producer Bookings tab is retired: a
 // project's bookings live on its board's Booked segment.
 //
-// Then one segmented control, Live · Drafts · Finished with their counts,
-// and a card per project (ProjectRow); an archived draft says Archived. A
-// card opens the project. Finishing or archiving a project lives in its
-// Project settings, which lands back here on the shelf it moved to
+// Then one segmented control, Live · Drafts · Finished, and a card per
+// project (ProjectRow) with its status chip; an archived draft says
+// Archived. A card opens the project page. Finishing or archiving a project
+// is in that page's "…" menu, which lands back here on the shelf it moved to
 // (`?segment=drafts|finished`, applied once). Last, "Create a project".
 // Talents who reach this route directly see a quiet "this is for producers"
 // view; the tab bar hides the tab from them.
@@ -87,12 +81,6 @@ type Load =
 /** The summary read failed (not a 404): nothing is known about the banner. */
 const SUMMARY_FAILED = 'failed';
 type SummaryRead = ProducerVerificationSummary | null | typeof SUMMARY_FAILED;
-
-/** The status a whole shelf shares: repeating it on every card is noise. */
-const SHELF_STATUS: Partial<Record<ProjectSegment, ProjectStatus>> = {
-  live: 'PUBLISHED',
-  finished: 'CLOSED',
-};
 
 const ADD_GLYPH_SIZE = 20;
 /** The slot held for "Needs you" on the first load: its header and one row. */
@@ -136,7 +124,7 @@ function ProjectsList() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
-  // Project settings lands here on the shelf a project moved to. The param
+  // The project page's "…" menu lands here on the shelf a project moved to. The param
   // is applied once and cleared, so the next visit keeps the producer's pick.
   const params = useLocalSearchParams<{ segment?: string }>();
   const [seenSegment, setSeenSegment] = useState<string | undefined>(undefined);
@@ -148,7 +136,6 @@ function ProjectsList() {
   useEffect(() => {
     if (params.segment !== undefined) router.setParams({ segment: undefined });
   }, [router, params.segment]);
-  const [stats, setStats] = useState<StatsIndex | null>(null);
   // "Needs you" rows. Best-effort like the stats: a failed read leaves its
   // row out, never the screen or the other rows.
   const [needsYou, setNeedsYou] = useState<NeedsYouState>(null);
@@ -189,9 +176,8 @@ function ProjectsList() {
 
   const refresh = useCallback(async () => {
     try {
-      // Counts are decoration on a list that must render without them. The
-      // list is awaited; the stats settle alongside and a failure there
-      // leaves the cards countless rather than taking the screen down.
+      // The list is awaited; the stats (for Needs you) and the rest settle
+      // alongside, and a failure there never takes the screen down.
       const [projects, statRows, profile, verifications, summary, inviteCount] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
@@ -206,7 +192,6 @@ function ProjectsList() {
       ]);
       setLoad({ status: 'ready', projects });
       setProjectInvites(inviteCount);
-      if (statRows) setStats(indexStats(statRows));
       // "Needs you" needs the projects (live ones only) and the stats. Read
       // after the list paints, into its held slot; each row settles on its
       // own and the read never throws.
@@ -368,14 +353,14 @@ function ProjectsList() {
         <EmptyState message={t('projects.empty')} />
       ) : (
         <Stack gap={3}>
-          {/* Counts live on the segments so an empty shelf reads as "nothing
-              here yet" rather than "the list failed to load". */}
+          {/* No counts on the segments or the cards (the design): an empty
+              shelf says so in its own line. */}
           <Segment
             value={segment}
             onChange={setSegment}
             options={PROJECT_SEGMENTS.map((key) => ({
               value: key,
-              label: `${t(`projects.segments.${key}`)} ${shelves[key].length}`,
+              label: t(`projects.segments.${key}`),
             }))}
           />
           {shelves[segment].length === 0 ? (
@@ -386,8 +371,6 @@ function ProjectsList() {
                 <ProjectRow
                   key={p.id}
                   project={p}
-                  showStatus={SHELF_STATUS[segment] !== p.status}
-                  counters={stats ? toCardCounters(statsByProjectId(stats, p.id)) : null}
                   onPress={() => onOpen(p.id)}
                 />
               ))}

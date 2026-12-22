@@ -1529,23 +1529,14 @@
     "title": "المشاريع",
     "newCta": "جديد",
     "addA11y": "مشروع جديد",
-    "steps": {
-      "basics": "الأساسيات",
-      "dates": "المواعيد",
-      "roles": "الأدوار",
-      "review": "المراجعة"
-    },
     "navTitles": {
       "new": "مشروع جديد",
-      "logistics": "المواعيد واللوكيشن",
-      "roles": "الأدوار",
       "review": "راجع المشروع"
     },
     "overview": {
       "closesOn": "التقديم بيقفل {{date}}",
       "details": "التفاصيل",
       "noDeadline": "مفيش",
-      "editSchedule": "عدّل المواعيد واللوكيشن",
       "continue": "كمّل",
       "casting": "الكاستينج"
     },
@@ -1556,8 +1547,8 @@
     "status": {
       "DRAFT": "مسودة",
       "PENDING_REVIEW": "تحت المراجعة",
-      "PUBLISHED": "منشور",
-      "CLOSED": "خلصت",
+      "PUBLISHED": "نشط",
+      "CLOSED": "منتهي",
       "REJECTED": "محتاج إجراء",
       "ARCHIVED": "متأرشف"
     },
@@ -1568,7 +1559,7 @@
       "heading": "تم إرسال المشروع"
     },
     "needsYou": {
-      "title": "مستنيك",
+      "title": "يحتاج متابعتك",
       "newApplicants_zero": "مفيش متقدمين جداد",
       "newApplicants_one": "متقدم جديد واحد",
       "newApplicants_two": "اتنين متقدمين جداد",
@@ -1616,7 +1607,6 @@
       "menu": {
         "backToNew": "ارجع للجداد",
         "closedOffers": "الملغية والمرفوضة",
-        "schedule": "المواعيد وآخر ميعاد والعنوان",
         "details": "تفاصيل المشروع"
       },
       "empty": {
@@ -1683,16 +1673,15 @@
     },
     "new": {
       "subtitle": "تقدر تعدّل أي حاجة قبل ما ترسل للمراجعة.",
-      "stepLabel": "خطوة {{current}} من {{total}}",
-      "titleLabel": "عنوان المشروع",
+      "titleLabel": "اسم المشروع",
       "titlePlaceholder": "مثال: مسلسل رمضان 2027",
       "typeLabel": "نوع المشروع",
       "descriptionLabel": "وصف المشروع",
       "descriptionPlaceholder": "كام سطر عن الفكرة وطريقة التصوير…",
-      "saveAndContinue": "التالي: المواعيد واللوكيشن",
+      "saveAndContinue": "التالي، إضافة دور",
       "saveChanges": "احفظ التعديلات",
       "editTitle": "تعديل المشروع",
-      "editSubtitle": "غيّر العنوان أو النوع أو الوصف. باقي الإعلان هيفضل زي ما هو.",
+      "editSubtitle": "تغيير الاسم أو النوع أو الوصف أو المكان يعيد هذا الإعلان إلى المراجعة. أما مواعيد التصوير وآخر موعد للتقديم وموقع الخريطة فتُطبَّق فورًا.",
       "backToReview": "الإعلان رجع للمراجعة. المواهب مش هتشوفه لحد ما فريق المراجعة يوافق عليه تاني، وده غالبًا بياخد كام ساعة.",
       "errors": {
         "type": "اختار نوع المشروع.",
@@ -1702,9 +1691,8 @@
       "liveEditConfirmTitle": "ترجّع الإعلان للمراجعة؟",
       "liveEditConfirmBody": "غيّرت العنوان أو النوع أو الوصف أو المكان. الإعلان كله هيختفي عن المواهب لحد ما فريق المراجعة يوافق عليه تاني، وده غالبًا بياخد كام ساعة.",
       "liveEditConfirmCta": "احفظ وابعت للمراجعة",
-      "saveDraft": "احفظه مسودة",
-      "draftSaved": "اتحفظت المسودة.",
-      "title": "احكيلنا عن مشروعك"
+      "saveDraft": "حفظ كمسودة",
+      "draftSaved": "اتحفظت المسودة."
     },
     "leave": {
       "discardTitle": "تلغي المشروع ده؟",
@@ -1724,21 +1712,17 @@
       "shootEndLabel": "نهاية التصوير",
       "datesHint": "اختار أول وآخر يوم تصوير.",
       "endBeforeStart": "تاريخ النهاية قبل البداية. هيظهر تنبيه لما تحفظ.",
-      "locationHeader": "اللوكيشن",
+      "locationHeader": "مكان التصوير",
       "changeLocation": "غيّر",
       "placeLabel": "المحافظة والمدينة",
       "placePlaceholder": "اختار",
       "addressLabel": "عنوان اللوكيشن",
       "addressHint": "العنوان بيظهر للموهبة بس بعد ما تأكّد حجزها.",
-      "locationReviewBody": "لو غيّرت محافظة أو مدينة إعلان منشور، هيرجع للمراجعة ويختفي عن المواهب لحد ما المراجع يوافق عليه تاني — غالبًا خلال كام ساعة.",
-      "saveChanges": "احفظ التعديلات",
       "savedChanges": "اتحفظت التعديلات.",
-      "saveAndContinue": "احفظ وكمّل",
       "dateFormatHint": "بصيغة YYYY-MM-DD",
       "errors": {
         "shootDates": "تاريخ النهاية لازم يكون يوم البداية أو بعده.",
         "dateFormat": "صيغة التاريخ لازم تكون YYYY-MM-DD.",
-        "save": "ماقدرناش نحفظ جدول التصوير. جرّب تاني.",
         "notEditable": "الإعلان ده مش قابل للتعديل دلوقتي — يا إما تحت المراجعة يا إما مقفول.",
         "deadlineAfterShoot": "آخر ميعاد للتقديم لازم يكون في أول يوم تصوير أو قبله.",
         "deadlineRequired": "اختار آخر ميعاد للتقديم.",
@@ -1761,11 +1745,7 @@
     "roles": {
       "title": "مين بتدوّر عليه؟",
       "subtitle": "ضيف الأدوار اللي محتاجها للمشروع.",
-      "header": "الأدوار ({{count}})",
-      "addCta": "ضيف دور",
-      "addFirstCta": "ضيف أول دور",
-      "empty": "لا توجد أدوار بعد.",
-      "reviewCta": "راجع وابعت",
+      "addCta": "إضافة دور",
       "reviewSoon": "المراجعة والإرسال جاي في التحديث الجاي.",
       "delete": {
         "title": "تمسح دور «{{name}}»؟",
@@ -1873,10 +1853,8 @@
       "descriptionPlaceholder": "بتدوّر على إيه؟ اكتب الشكل والخبرة وأي تفاصيل بتفرق في اختيارك.",
       "unpaidPill": "بدون أجر",
       "deferredPill": "مؤجل",
-      "ageInline": "{{range}} سنة",
       "ageInlineMinOnly": "من {{min}} سنة",
       "ageInlineMaxOnly": "حتى {{max}} سنة",
-      "ageInlineUnset": "أي عمر",
       "heightLabel": "الطول (سم)",
       "weightLabel": "الوزن (كجم)",
       "lookHelper": "اختياري زي السن. سيب الخانة فاضية لو مفيش حد.",
@@ -1921,12 +1899,6 @@
         "added": "الدور اتضاف لإعلانك المنشور.",
         "confirmBodyAdd": "إضافة دور لإعلان منشور بترجّعه للمراجعة. الإعلان كله هيختفي عن المواهب لحد ما يتوافق عليه تاني — غالبًا خلال كام ساعة."
       },
-      "headcountInline_zero": "مفيش أفراد",
-      "headcountInline_one": "{{count}} فرد",
-      "headcountInline_two": "فردين",
-      "headcountInline_few": "{{count}} أفراد",
-      "headcountInline_many": "{{count}} فرد",
-      "headcountInline_other": "{{count}} فرد",
       "ageGroupLabel": "السن المطلوب",
       "ageGroupOptions": {
         "ADULT": "البالغون فقط",
@@ -1945,10 +1917,8 @@
       "shootDatesLabel": "مواعيد التصوير",
       "tbd": "لسه ماتحددش",
       "noLocation": "لسه مفيش مكان",
-      "rolesLabel": "الأدوار ({{count}})",
       "noRolesTitle": "مفيش أدوار بعد",
       "noRolesHint": "ضيف الأدوار اللي محتاجها قبل ما ترسل للمراجعة.",
-      "draftProgressLabel": "مسوّدة — كمّل",
       "draftCompletion": "{{completed}}/{{total}} مكتمل",
       "submitCta": "ارسل للمراجعة",
       "resubmitCta": "جرّب تاني",
@@ -1956,10 +1926,6 @@
       "pendingReviewBody": "مشروعك في المراجعة دلوقتي. غالبًا بنراجعه خلال كام ساعة.",
       "publishedLabel": "الكاستينج شغّال",
       "publishedBody": "مشروعك منشور ومتاح للموهبين. تقدر تتصفح دليل المواهب.",
-      "draftReentry": {
-        "editLogistics": "المواعيد واللوكيشن",
-        "manageRoles": "إدارة الأدوار"
-      },
       "editLive": {
         "label": "عدّل الإعلان",
         "details": "العنوان والنوع والوصف والمكان",
@@ -1986,7 +1952,11 @@
       "archivedBodyTeam": "متأرشف: المواهب مش شايفاه. صاحب المشروع بس يقدر ينشره تاني.",
       "briefLabel": "وصف المشروع",
       "manage": "إدارة المشروع",
-      "settingsSubtitle": "تعديل أو إنهاء أو أرشفة"
+      "rolesTitle": "الأدوار",
+      "applicants": "المتقدمون",
+      "team": "فريق العمل",
+      "bookings": "الحجوزات",
+      "bookingsSubtitle": "العروض وتفاصيل التصوير"
     },
     "review": {
       "title": "مراجعة وإرسال",
@@ -1994,7 +1964,6 @@
       "submitCta": "ارسل للمراجعة",
       "submitting": "جاري الإرسال…",
       "teamCannotSubmit": "دورك في المشروع ده مايشملش إنك تبعته للمراجعة.",
-      "sectionIdentity": "المشروع",
       "sectionLogistics": "المواعيد واللوكيشن",
       "sectionRoles": "الأدوار ({{count}})",
       "headcountInline_zero": "مفيش حد",
@@ -2043,9 +2012,9 @@
       "error": "ماقدرناش نفتح التقديم تاني. جرّب تاني."
     },
     "segments": {
-      "live": "شغّالة",
+      "live": "نشط",
       "drafts": "مسودات",
-      "finished": "خلصت"
+      "finished": "منتهي"
     },
     "segmentEmpty": {
       "live": "مفيش إعلانات كاستينج شغّالة دلوقتي.",
@@ -2054,7 +2023,7 @@
     },
     "close": {
       "confirmTitle": "تنهي المشروع ده؟",
-      "confirmBody": "«{{title}}» هينتقل لـ«خلصت». التقديم على أدواره هيقفل.",
+      "confirmBody": "«{{title}}» هينتقل لـ«منتهي». التقديم على أدواره هيقفل.",
       "confirmCta": "إنهاء",
       "done": "المشروع خلص.",
       "blockedTitle_zero": "مفيش حجوزات شغّالة",
@@ -2073,7 +2042,6 @@
       "blockerMore_other": "· و{{count}} كمان"
     },
     "counts": {
-      "applied": "{{count}} تقديم",
       "toReview": "{{count}} للمراجعة",
       "shortlisted": "{{count}} في قائمة الترشيحات",
       "booked": "{{count}} محجوز",
@@ -2086,16 +2054,9 @@
     },
     "dashboard": {
       "title": "الكاستينج",
-      "viewAll": "كل المتقدمين",
       "applied": "قدّموا",
       "shortlisted": "قائمة الترشيحات",
       "booked": "محجوزين",
-      "roleNew_zero": "مفيش جديد",
-      "roleNew_one": "واحد جديد",
-      "roleNew_two": "اتنين جداد",
-      "roleNew_few": "{{count}} جداد",
-      "roleNew_many": "{{count}} جديد",
-      "roleNew_other": "{{count}} جديد",
       "roleApplied_zero": "مفيش متقدّمين",
       "roleApplied_one": "متقدّم واحد",
       "roleApplied_two": "متقدّمين اتنين",
@@ -2125,37 +2086,7 @@
       }
     },
     "sharedBy": "متشارك من {{owner}} · {{permission}}",
-    "createSection": "اعمل مشروع جديد",
-    "settings": {
-      "title": "إعدادات المشروع",
-      "project": "المشروع",
-      "status": "الحالة",
-      "actions": "الإجراءات",
-      "edit": {
-        "title": "تعديل المشروع",
-        "subtitle": "غيّر بيانات المشروع"
-      },
-      "schedule": {
-        "title": "المواعيد واللوكيشن",
-        "subtitle": "مواعيد التصوير وآخر ميعاد والعنوان"
-      },
-      "addRole": {
-        "title": "إضافة دور",
-        "subtitle": "اعمل دور كاستينج تاني"
-      },
-      "roles": {
-        "title": "عدّل الأدوار"
-      },
-      "statusHeader": "حالة المشروع",
-      "finish": {
-        "title": "إنهاء المشروع",
-        "subtitle": "ينتقل لـ«خلصت»"
-      },
-      "archive": {
-        "title": "أرشفة المشروع",
-        "subtitle": "يرجع للمسودات ويختفي عن المواهب"
-      }
-    },
+    "createSection": "إنشاء مشروع",
     "archive": {
       "confirmTitle": "تأرشف المشروع ده؟",
       "confirmBody": "«{{title}}» هيرجع للمسودات ومش هيظهر للمواهب. التقديمات والمحادثات هتفضل زي ما هي. ابعته للمراجعة عشان يتنشر تاني.",
@@ -2170,7 +2101,16 @@
       "cannotArchiveYet": "المشروع ده لسه ماينفعش يتأرشف.",
       "notFound": "الخطوة دي مش متاحة للمشروع ده دلوقتي."
     },
-    "createCta": "مشروع جديد"
+    "createCta": "مشروع جديد",
+    "menu": {
+      "a11y": "إجراءات المشروع",
+      "edit": "تعديل المشروع",
+      "finish": "إنهاء المشروع",
+      "archive": "أرشفة المشروع"
+    },
+    "edit": {
+      "saveFailed": "تعذّر حفظ المشروع. حاول مرة أخرى."
+    }
   },
   "applications": {
     "tabTitle": "التقديمات",

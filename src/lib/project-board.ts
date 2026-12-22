@@ -12,7 +12,7 @@ import {
 } from '../shared/enums';
 
 // =============================================================================
-// Project board (simplification step 4, design canvas "ProjectBoard").
+// Project board (simplification step 4, the design's project board).
 // -----------------------------------------------------------------------------
 // A project opens on its applicants, one role at a time, in four segments:
 //
@@ -52,8 +52,30 @@ export function hasApplicantsBoard(
   return opensOnBoard(project) || (isArchivedDraft(project) && project.roles.length > 0);
 }
 
-/** The `board` route param that opens an archived draft on its board. */
+/** The `board` route param that opens a project on its applicants board. */
 export const BOARD_PARAM_ON = '1';
+
+/** The /projects/[id] params that ask for the board rather than the project page. */
+export interface BoardRouteParams {
+  readonly board?: string;
+  readonly segment?: string;
+  readonly roleId?: string;
+}
+
+/**
+ * Whether /projects/[id] shows the applicants board. A project tap opens the
+ * project page (its details, roles and "…" menu); the board opens when the
+ * link asks for it (`board=1`, a `segment` or a `roleId`: the page's
+ * Applicants and Bookings rows, the Needs you rows, the old
+ * /projects/[id]/applications route) and the project has applicants to show.
+ */
+export function routeOpensBoard(
+  project: Pick<ProjectView, 'status' | 'roles'> & { readonly archivedAt?: string | null },
+  params: BoardRouteParams,
+): boolean {
+  const asked = params.board === BOARD_PARAM_ON || params.segment !== undefined || params.roleId !== undefined;
+  return asked && hasApplicantsBoard(project);
+}
 
 export const BOARD_SEGMENTS = ['new', 'shortlist', 'offers', 'booked'] as const;
 export type BoardSegment = (typeof BOARD_SEGMENTS)[number];

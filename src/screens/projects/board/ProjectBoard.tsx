@@ -68,7 +68,8 @@ import {
 } from '@/src/lib/project-board';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
 import { applicantMarks } from '@/src/lib/guardian-minors';
-import { hasProjectSettings, isArchivedDraft } from '@/src/lib/project-lifecycle';
+import { isArchivedDraft, mayEditProject } from '@/src/lib/project-lifecycle';
+import { projectEditHref } from '@/src/lib/retired-project-routes';
 import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { safeBack } from '@/src/lib/safe-back';
 import { skillMatchTags } from '@/src/lib/skill-match';
@@ -80,7 +81,7 @@ import { formatSentDay, formatShootDay } from '@/src/screens/projects/sent-day';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
-import { ApplicationStatuses, BookingStatuses, ProjectStatuses } from '@/src/shared/enums';
+import { ApplicationStatuses, BookingStatuses } from '@/src/shared/enums';
 import { useGuardianMinors } from '@/src/store/public-features';
 
 import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
@@ -88,15 +89,14 @@ import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows'
 // =============================================================================
 // Project board (simplification step 4).
 // -----------------------------------------------------------------------------
-// The project page of a live or closed project, and an archived draft's
-// applicants (opened from its details): its applicants, one role at a time
-// (UI/UX step 4b layout). The header is drawn in the page: the round
-// Back, the role title as a menu to switch role (or all roles), and a round
-// "…" holding sort, Select, the cancelled and declined offers, and the
-// project's own screens and actions (dates, deadline and address; client
-// links; project details; Project team; Project settings, which holds
-// editing, finishing and archiving). UX phase B6: each entry shows only
-// where the caller's permission allows it.
+// A project's applicants, one role at a time (UI/UX step 4b layout), opened
+// from the project page's Applicants, Bookings and role rows and from the
+// Needs you rows. The header is drawn in the page: the round Back, the role
+// title as a menu to switch role (or all roles), and a round "…" holding
+// sort, Select, the cancelled and declined offers, and the project's own
+// screens (Edit project; client links; project details; Project team).
+// Finishing, archiving and deleting are in the project page's "…". UX phase
+// B6: each entry shows only where the caller's permission allows it.
 //
 // Content: the facts line "Project · dates · place", then one segmented
 // control, scrolling sideways when the five do not fit:
@@ -629,7 +629,6 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // the project's screens and actions. The message names the ranking inputs
   // when the list is ordered by them.
   const openMoreMenu = () => {
-    const live = project.status === ProjectStatuses.PUBLISHED;
     const actions: ConfirmSheetAction[] = [];
     if (folder && appItems.length > 0) {
       actions.push({
@@ -666,11 +665,13 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         },
       });
     }
-    if (live && can('PROJECT_EDIT')) {
+    // The one Edit project form (details, dates and location), where the
+    // project page's "…" offers it too.
+    if (mayEditProject(project)) {
       actions.push({
-        label: t('projects.board.menu.schedule'),
+        label: t('projects.menu.edit'),
         variant: 'secondary',
-        onPress: () => go('/projects/[id]/logistics', { mode: 'edit' }),
+        onPress: () => router.push(projectEditHref(project.id) as never),
       });
     }
     // An archived draft's board is opened from its details: client links
@@ -700,16 +701,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         onPress: () => go('/projects/[id]/team'),
       });
     }
-    // Editing, finishing and archiving the project live in its settings
-    // (UI/UX step 4a); a finished project has none of them, and B6 hides it
-    // from a teammate it has nothing for (a reviewer or a viewer).
-    if (hasProjectSettings(project)) {
-      actions.push({
-        label: t('projects.settings.title'),
-        variant: 'secondary',
-        onPress: () => go('/projects/[id]/settings'),
-      });
-    }
+    // Finish, Archive and Delete are in the project page's "…" menu
+    // (Project details above).
     confirmSheet.show({
       presentation: 'menu',
       title: project.title,

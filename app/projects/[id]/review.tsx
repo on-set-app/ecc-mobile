@@ -48,6 +48,7 @@ import {
 } from '@/src/lib/project-lifecycle';
 import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { projectEditHref } from '@/src/lib/retired-project-routes';
 import { safeBack } from '@/src/lib/safe-back';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { CONSENT_TICKS_FOR, isConsentRefusal } from '@/src/lib/consent-ticks';
@@ -58,15 +59,15 @@ import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard'
 import { GoLiveNote, useProjectGoLiveNote } from '@/src/screens/projects/GoLiveNote';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { VerifyBanner } from '@/src/screens/projects/VerifyBanner';
-import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
-// Wizard step 4 — Review & submit (Sprint 3).
+// Review & submit (Sprint 3).
 // -----------------------------------------------------------------------------
-// Final read-only confirmation screen of the producer wizard (R-09). The
+// The read-only confirmation before a draft is sent for review (R-09),
+// opened from the project page's "Submit for review". The
 // project body as inset lists (label leading, value trailing), then the one
 // primary action — Submit for review — in the bottom bar.
 //
@@ -83,8 +84,8 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // All of them are mapped to localized copy so the producer knows exactly
 // what to fix before retrying. The location, dates and role checks also run
 // here first (project-submit-check.ts), worded the same as the refusal; a
-// missing location is flagged on its row, which leads back to Dates &
-// location. A missing or invalid deadline is flagged the same way — on its
+// missing location is flagged on its row, which opens Edit project (the
+// one form for details, dates and location). A missing or invalid deadline is flagged the same way — on its
 // row and in a line under the group, never in a toast — whether this step
 // noticed it or the server refused.
 //
@@ -132,7 +133,7 @@ function ReviewScreen() {
   const goLive = useProjectGoLiveNote();
   // A deadline refusal from the server, shown on the deadline row like the
   // client-side check. Kept with the dates it was about, so it stops
-  // applying once the producer changes them on Dates & location.
+  // applying once the producer changes them on Edit project.
   const [deadlineRefusal, setDeadlineRefusal] = useState<{
     blocker: ProjectSubmitBlocker;
     applyDeadline: string | null;
@@ -334,9 +335,9 @@ function ReviewScreen() {
 
   const { project } = load;
   // Decision 6: a draft may have no location yet. Shown as the one row
-  // that needs attention, leading back to Dates & location.
+  // that needs attention, leading to Edit project.
   const hasLocation = hasProjectLocation(project);
-  // DRAFT with no shoot dates yet: said under Dates & location (round 4, F).
+  // DRAFT with no shoot dates yet: said on its row (round 4, F).
   const hasDates = (project.shootStart ?? '').trim() !== '';
   const locationText = locationLabel(project.city, project.governorate, lang);
   const dateRange = formatProjectWhen(project, lang, t);
@@ -366,11 +367,9 @@ function ReviewScreen() {
   const noSubmitLine = maySubmit
     ? null
     : t(archivedDraftAwaitsOwner(project) ? 'projects.detail.archivedBodyTeam' : 'projects.review.teamCannotSubmit');
-  // Back to the step already in the stack (popping Roles and Review), so
-  // Save & continue walks forward again instead of stacking a second copy.
-  // Opened from the project page, there is none: it replaces this step.
-  const openLogistics = () =>
-    router.dismissTo({ pathname: '/projects/[id]/logistics', params: { id: project.id } } as never);
+  // The one Edit project form (details, dates and location); saved, it
+  // comes back here, which reads the project again on focus.
+  const openEdit = () => router.push(projectEditHref(project.id) as never);
 
   const typeDisplay = describeType(project);
 
@@ -409,9 +408,7 @@ function ReviewScreen() {
               size="md"
               fullWidth
               disabled={submitting}
-              onPress={() =>
-                router.push({ pathname: '/projects/new', params: { id: project.id } } as never)
-              }
+              onPress={openEdit}
             />
           ) : null}
         </BottomBar>
@@ -426,8 +423,6 @@ function ReviewScreen() {
           gap: space[6],
         }}
       >
-        <WizardSteps current={PROJECT_WIZARD_STEPS.REVIEW} />
-
         {/* The project as one card, as the talent will meet it: the type
             tile (decorative: the line under the title names the type), the
             title, and the brief. A lone card: it may own glass. */}
@@ -466,7 +461,7 @@ function ReviewScreen() {
                 <ListRow
                   kind="fact"
                   title={t('projects.logistics.locationHeader')}
-                  onPress={openLogistics}
+                  onPress={openEdit}
                   chevron
                   trailing={
                     <Text variant="callout" tone="danger" align="end">
@@ -481,7 +476,7 @@ function ReviewScreen() {
                 <ListRow
                   kind="fact"
                   title={t('projects.logistics.applyDeadlineLabel')}
-                  onPress={openLogistics}
+                  onPress={openEdit}
                   chevron
                   trailing={
                     <Text variant="callout" tone="danger" align="end">
