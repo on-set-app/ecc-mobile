@@ -62,7 +62,8 @@ import {
   type RoleFilterChip,
   type RoleFilterState,
 } from '@/src/lib/role-search-filters';
-import { roleSearchCaps } from '@/src/lib/search-seams';
+import { roleCapsFor } from '@/src/lib/search-seams';
+import { useSearchSupport } from '@/src/store/search-support';
 import { categorySources, citySources, suggestFilters } from '@/src/lib/search-suggestions';
 import { displayTalentCategory, offeredCategories, talentCategoryLabel } from '@/src/lib/talent-types';
 import { FadingResult, RefreshingMark, useResultsFade } from '@/src/screens/search/ResultsRefresh';
@@ -105,8 +106,6 @@ const COUNT_BADGE_SIZE = 18;
 const ROUND_BUTTON_SLOT = roundButtonMetrics(RoundButtonSizes.Regular).hitBox;
 
 const PAGE_SIZE = 20;
-/** What the server takes of the roles search plan, read once (src/lib/search-seams.ts). */
-const ROLE_CAPS = roleSearchCaps();
 const END_REACHED_THRESHOLD = 0.4;
 const INITIAL_NUM_TO_RENDER = 8;
 const WINDOW_SIZE = 7;
@@ -180,7 +179,10 @@ function SearchScreen() {
   const requestSeq = useRef(0);
 
   // What the server takes of the search plan (src/lib/search-seams.ts).
-  const caps = ROLE_CAPS;
+  // The talent count probe answers for roles too (one backend release); the
+  // feed never waits on it, only the new sheet rows do.
+  const searchSupport = useSearchSupport();
+  const caps = useMemo(() => roleCapsFor(searchSupport), [searchSupport]);
   // Applied filters, one chip each under the search field; the Filters
   // button's count is the same number.
   const chips = useMemo(() => roleFilterChips(filters, caps), [filters, caps]);

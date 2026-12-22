@@ -3,16 +3,22 @@
 // server answers today.
 // -----------------------------------------------------------------------------
 // The plan's filters that need server work are built in the app behind these
-// switches. Each one is off until the server contract for it lands; then
-// only the switch (and nothing in the screens) changes. While a switch is
-// off its control is hidden and its query key is never sent, so no filter
-// on screen is one the server ignores.
+// switches. While a switch is off its control is hidden and its query key is
+// never sent, so no filter on screen is one the server ignores.
 //
-// The switches are static today; when they are on and the server turns out
-// to be older (no count route), capsAfterCountProbe turns them off again.
+// Which server this is, is learnt once per app session (src/store/
+// search-support.ts): GET /v1/talents/count with no filters. The count route
+// ships with the rest of the plan (talent and roles alike), so:
+//   * 404                      → an older server: TODAY's switches, both screens;
+//   * any other answer (200, 400, 401, 403, 429, 5xx) or no connection
+//                              → the plan's server: ALL the switches;
+//   * no answer yet            → the new rows stay hidden (TODAY), so nothing
+//                                appears and then vanishes.
+// Only a 404 ever hides them: a refused, throttled or failing call says
+// nothing about which server it is.
 //
-// EXPO_PUBLIC_SEARCH_SEAMS=1 turns every switch on in a development build,
-// to try the controls against a server that has them.
+// EXPO_PUBLIC_SEARCH_SEAMS=0 forces the switches off and =1 forces them on,
+// without the probe (a development build against a known server).
 // =============================================================================
 
 export interface TalentSearchCaps {
@@ -67,25 +73,30 @@ export const TALENT_SEARCH_CAPS_ALL: TalentSearchCaps = {
 export const ROLE_SEARCH_CAPS_TODAY: RoleSearchCaps = { multiValue: false, fitsMe: false };
 export const ROLE_SEARCH_CAPS_ALL: RoleSearchCaps = { multiValue: true, fitsMe: true };
 
-/**
- * An older server (spec: hide the new rows, don't fail). Today's server
- * ignores query keys it does not know, so a search cannot tell; the count
- * route can: a server without GET /v1/talents/count (404) is taken to have
- * none of the seams, and the sheet drops their rows.
- */
-export function capsAfterCountProbe(caps: TalentSearchCaps, countRouteMissing: boolean): TalentSearchCaps {
-  return countRouteMissing ? TALENT_SEARCH_CAPS_TODAY : caps;
+/** What the app knows about the server's search: not yet, the plan's, or older. */
+export type SearchSupport = 'unknown' | 'plan' | 'older';
+
+/** How the probe of GET /v1/talents/count ended. */
+export type CountProbeResult =
+  | { readonly kind: 'answered'; readonly status: number }
+  | { readonly kind: 'offline' };
+
+/** The probe's verdict: an older server only on a 404, the plan's on anything else. */
+export function supportFromProbe(result: CountProbeResult): Exclude<SearchSupport, 'unknown'> {
+  return result.kind === 'answered' && result.status === 404 ? 'older' : 'plan';
 }
 
-/** The development switch (a literal read, so Expo inlines it). */
-function seamsPreview(): boolean {
-  return process.env.EXPO_PUBLIC_SEARCH_SEAMS === '1';
+export function talentCapsFor(support: SearchSupport): TalentSearchCaps {
+  return support === 'plan' ? TALENT_SEARCH_CAPS_ALL : TALENT_SEARCH_CAPS_TODAY;
 }
 
-export function talentSearchCaps(preview: boolean = seamsPreview()): TalentSearchCaps {
-  return preview ? TALENT_SEARCH_CAPS_ALL : TALENT_SEARCH_CAPS_TODAY;
+export function roleCapsFor(support: SearchSupport): RoleSearchCaps {
+  return support === 'plan' ? ROLE_SEARCH_CAPS_ALL : ROLE_SEARCH_CAPS_TODAY;
 }
 
-export function roleSearchCaps(preview: boolean = seamsPreview()): RoleSearchCaps {
-  return preview ? ROLE_SEARCH_CAPS_ALL : ROLE_SEARCH_CAPS_TODAY;
+/** The development override, if set (a literal read, so Expo inlines it). */
+export function seamsOverride(value: string | undefined = process.env.EXPO_PUBLIC_SEARCH_SEAMS): SearchSupport | null {
+  if (value === '0') return 'older';
+  if (value === '1') return 'plan';
+  return null;
 }

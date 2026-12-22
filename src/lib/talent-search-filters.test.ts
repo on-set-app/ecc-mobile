@@ -6,8 +6,6 @@ import type { TalentSearchRow } from '../shared/dto/talent';
 import {
   TALENT_SEARCH_CAPS_ALL,
   TALENT_SEARCH_CAPS_TODAY,
-  capsAfterCountProbe,
-  talentSearchCaps,
 } from './search-seams';
 import {
   EMPTY_TALENT_FILTERS,
@@ -56,14 +54,6 @@ const FULL: TalentFilterState = {
   hasReel: true,
   sort: 'RECENT',
 };
-
-describe('the search seams', () => {
-  test('today every seam is off; the preview turns them all on', () => {
-    expect(talentSearchCaps(false)).toEqual(TALENT_SEARCH_CAPS_TODAY);
-    expect(Object.values(TALENT_SEARCH_CAPS_TODAY).every((on) => !on)).toBe(true);
-    expect(talentSearchCaps(true)).toEqual(TALENT_SEARCH_CAPS_ALL);
-  });
-});
 
 describe('togglePick', () => {
   test('one value until the server takes lists: a pick replaces, the held value clears', () => {
@@ -310,8 +300,4 @@ describe('the seam answers', () => {
     expect(tAr('discover.empty.without', { filter: 'المبارزة', count: 6 })).toBe('دون المبارزة: 6 أشخاص');
   });
 
-  test('an older server (no count route) turns every seam off', () => {
-    expect(capsAfterCountProbe(TALENT_SEARCH_CAPS_ALL, true)).toEqual(TALENT_SEARCH_CAPS_TODAY);
-    expect(capsAfterCountProbe(TALENT_SEARCH_CAPS_ALL, false)).toEqual(TALENT_SEARCH_CAPS_ALL);
-  });
 });

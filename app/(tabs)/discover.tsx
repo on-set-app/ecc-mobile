@@ -39,7 +39,8 @@ import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { formatCalendarDay } from '@/src/lib/calendar-days';
 import { joinList } from '@/src/lib/date-format';
-import { capsAfterCountProbe, talentSearchCaps, type TalentSearchCaps } from '@/src/lib/search-seams';
+import { talentCapsFor } from '@/src/lib/search-seams';
+import { noteCountRouteMissing, useSearchSupport } from '@/src/store/search-support';
 import { displaySkill } from '@/src/lib/skill-labels';
 import { searchRowReel, talentGridCardWidth, talentGridColumns } from '@/src/lib/talent-card';
 import { countTalent, searchTalent } from '@/src/lib/talent-client';
@@ -122,9 +123,6 @@ import { pickableGroups } from '@/src/shared/taxonomy/skill-taxonomy';
 // server sends neither, and the screen shows the plain empty state.
 // =============================================================================
 
-/** The search plan parts the server is taken to have (src/lib/search-seams.ts). */
-const CONFIGURED_CAPS = talentSearchCaps();
-
 // Backend error code → mobile state. Named so a typo at the comparison
 // site is impossible; shared with the talent profile's gate.
 const ERR_NOT_APPROVED = PROFILE_LOAD_ERROR_CODES.ProducerNotApprovedForSearch;
@@ -206,9 +204,10 @@ export default function DiscoverScreen() {
   // is subject to stale closures, so we keep the lock in a ref.
   const loadingMoreRef = useRef(false);
 
-  // The seams this server takes: as configured, until the count route turns
-  // out to be missing (an older server), then none (hide the new rows).
-  const [caps, setCaps] = useState<TalentSearchCaps>(CONFIGURED_CAPS);
+  // The seams this server takes (probed once per session; the new rows stay
+  // hidden until it answers, and for good on an older server's 404).
+  const searchSupport = useSearchSupport();
+  const caps = useMemo(() => talentCapsFor(searchSupport), [searchSupport]);
   const chips = useMemo(() => talentFilterChips(filters, caps), [filters, caps]);
   const serverQuery = useMemo(() => toTalentSearchQuery(filters, caps), [filters, caps]);
 
@@ -223,7 +222,7 @@ export default function DiscoverScreen() {
       const raw = await countTalent(toTalentSearchQuery(filters, caps, { forCount: true }), { suggest: true });
       return readTalentSearchCount(raw, chips)?.without ?? [];
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) setCaps((c) => capsAfterCountProbe(c, true));
+      if (err instanceof ApiError && err.status === 404) noteCountRouteMissing();
       return [];
     }
   }, [caps, chips, filters]);
@@ -383,7 +382,7 @@ export default function DiscoverScreen() {
         const raw = await countTalent({ ...toTalentSearchQuery(draft, caps, { forCount: true }), q: nameQuery });
         return readTalentSearchCount(raw, [])?.exact ?? null;
       } catch (err) {
-        if (err instanceof ApiError && err.status === 404) setCaps((c) => capsAfterCountProbe(c, true));
+        if (err instanceof ApiError && err.status === 404) noteCountRouteMissing();
         return null;
       }
     },
