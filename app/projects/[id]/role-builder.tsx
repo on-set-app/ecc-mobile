@@ -16,7 +16,6 @@ import {
   Input,
   ListGroup,
   ListRow,
-  OptionRow,
   SheetHeader,
   Segment,
   Stack,
@@ -66,7 +65,7 @@ import {
   RoleSkillPicker,
   type RoleSkillSlot,
 } from '@/src/screens/projects/RoleSkillPicker';
-import { FieldBlock, RangeField, SectionTitle } from '@/src/screens/projects/RoleFormFields';
+import { AgeGroupField, FieldBlock, RangeField, SectionTitle } from '@/src/screens/projects/RoleFormFields';
 import type { AddRoleInput, UpdateRoleInput } from '@/src/shared/dto/project';
 import {
   ProjectStatuses,
@@ -75,7 +74,6 @@ import {
   type Dialect,
   type ProjectStatus,
   type RoleGender,
-  type RoleAgeGroup,
   type RolePayStatus,
   type TalentCategory,
 } from '@/src/shared/enums';
@@ -152,6 +150,8 @@ function RoleBuilderScreen() {
   // Opened to add a role after the call's deadline day (a deep link, or a
   // list loaded before midnight): say so in place of the form.
   const [addClosed, setAddClosed] = useState(false);
+  // The last refusal was a role for minors from an unverified account.
+  const [offerVerify, setOfferVerify] = useState(false);
   // State lags a render behind: a double tap on Add would send twice.
   const submittingRef = useRef(false);
   const seededRef = useRef(false);
@@ -161,8 +161,6 @@ function RoleBuilderScreen() {
   const guardianMinors = useGuardianMinors();
   const ageGroupOptions = roleAgeGroupOptions(guardianMinors);
   const forMinors = roleIsForMinors(form, guardianMinors);
-  // The last refusal was a role for minors from an unverified account.
-  const [offerVerify, setOfferVerify] = useState(false);
   // Round 4 (F): every field checked when it is left, all on Add; each
   // line clears as soon as its field is fixed.
   const built = checkRoleForm(form, t, guardianMinors);
@@ -546,24 +544,12 @@ function RoleBuilderScreen() {
                 }))}
               />
             </FieldBlock>
-            {ageGroupOptions.length > 0 ? (
-              <FieldBlock
-                label={t('projects.role.ageGroupLabel')}
-                helper={forMinors ? t('projects.role.ageGroupKidNote') : undefined}
-              >
-                <Stack gap={2} accessibilityRole="radiogroup">
-                  {ageGroupOptions.map((group: RoleAgeGroup) => (
-                    <OptionRow
-                      key={group}
-                      title={t(`projects.role.ageGroupOptions.${group}`)}
-                      selected={form.ageGroup === group}
-                      disabled={submitting}
-                      onPress={() => setField('ageGroup', group)}
-                    />
-                  ))}
-                </Stack>
-              </FieldBlock>
-            ) : null}
+            <AgeGroupField
+              options={ageGroupOptions}
+              value={form.ageGroup}
+              onChange={(group) => setField('ageGroup', group)}
+              disabled={submitting}
+            />
             <RangeField
               label={t('projects.role.ageLabel')}
               helper={t(
