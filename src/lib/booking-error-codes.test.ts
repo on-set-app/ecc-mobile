@@ -1,4 +1,9 @@
-import { BOOKING_ERROR_CODES, isBookingClosedError, parseCompleteTooEarly } from './booking-error-codes';
+import {
+  BOOKING_ERROR_CODES,
+  isBookingClosedError,
+  parseCompleteTooEarly,
+  talentShootStepRefusal,
+} from './booking-error-codes';
 
 describe('parseCompleteTooEarly', () => {
   it('returns the shoot end date the server named', () => {
@@ -57,4 +62,33 @@ describe('isBookingClosedError', () => {
       expect(isBookingClosedError(value)).toBe(false);
     },
   );
+});
+
+describe('talentShootStepRefusal', () => {
+  it('reads too early with the date the server named', () => {
+    expect(
+      talentShootStepRefusal({
+        status: 409,
+        code: BOOKING_ERROR_CODES.InvalidTransition,
+        params: { shootEnd: '2026-12-24T00:00:00.000Z' },
+      }),
+    ).toEqual({ kind: 'tooEarly', shootEnd: '2026-12-24T00:00:00.000Z' });
+  });
+
+  it('reads any other invalid transition as a changed booking', () => {
+    expect(talentShootStepRefusal({ status: 409, code: BOOKING_ERROR_CODES.InvalidTransition })).toEqual({
+      kind: 'changed',
+    });
+  });
+
+  it('reads a block and a missing booking', () => {
+    expect(talentShootStepRefusal({ status: 403, code: BOOKING_ERROR_CODES.Closed })).toEqual({ kind: 'closed' });
+    expect(talentShootStepRefusal({ status: 404, code: 'NOT_FOUND' })).toEqual({ kind: 'gone' });
+  });
+
+  it('leaves everything else to the generic copy', () => {
+    expect(talentShootStepRefusal({ status: 500, code: 'INTERNAL' })).toBeNull();
+    expect(talentShootStepRefusal(new Error('offline'))).toBeNull();
+    expect(talentShootStepRefusal(null)).toBeNull();
+  });
 });

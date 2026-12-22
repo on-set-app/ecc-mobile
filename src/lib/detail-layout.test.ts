@@ -7,6 +7,7 @@ import {
   roleMatchNote,
   shootFact,
   shootFactLine,
+  talentShootSteps,
   WITHDRAWABLE_APPLICATION_STATUSES,
 } from './detail-layout';
 
@@ -286,5 +287,66 @@ describe('shootFactLine', () => {
   it('adds the day count when it is known', () => {
     expect(shootFactLine({ span: '12–14 Jan', days: 3 }, t)).toBe('12–14 Jan · 3 days');
     expect(shootFactLine({ span: 'From 12 Jan', days: null }, t)).toBe('From 12 Jan');
+  });
+});
+
+describe('talentShootSteps', () => {
+  const role = (shootStart: string | null, shootEnd: string | null) =>
+    ({ shootStart, shootEnd }) as never;
+  const accepted = {
+    status: 'ACCEPTED',
+    role: null,
+    talentAttendanceConfirmedAt: null,
+    talentCompletedAt: null,
+  } as const;
+
+  it('offers both on an accepted booking without dates', () => {
+    expect(talentShootSteps({ booking: accepted, closed: false, now: NOW })).toEqual({
+      confirmAttendance: true,
+      markDone: true,
+    });
+  });
+
+  it('hides both when an older server leaves the keys out', () => {
+    const { talentAttendanceConfirmedAt: _a, talentCompletedAt: _c, ...older } = accepted;
+    expect(talentShootSteps({ booking: older, closed: false, now: NOW })).toEqual({
+      confirmAttendance: false,
+      markDone: false,
+    });
+  });
+
+  it('hides both off ACCEPTED and on a closed booking', () => {
+    for (const status of ['ISSUED', 'DECLINED', 'CANCELLED', 'COMPLETED'] as const) {
+      expect(talentShootSteps({ booking: { ...accepted, status }, closed: false, now: NOW })).toEqual({
+        confirmAttendance: false,
+        markDone: false,
+      });
+    }
+    expect(talentShootSteps({ booking: accepted, closed: true, now: NOW })).toEqual({
+      confirmAttendance: false,
+      markDone: false,
+    });
+  });
+
+  it('drops each once it is done', () => {
+    const done = {
+      ...accepted,
+      talentAttendanceConfirmedAt: '2026-12-02T09:00:00.000Z',
+      talentCompletedAt: '2026-12-18T09:00:00.000Z',
+    };
+    expect(talentShootSteps({ booking: done, closed: false, now: NOW })).toEqual({
+      confirmAttendance: false,
+      markDone: false,
+    });
+  });
+
+  it('waits for the last shoot day to end, as the producer does', () => {
+    const upcoming = { ...accepted, role: role(new Date(2026, 11, 18).toISOString(), new Date(2026, 11, 25).toISOString()) };
+    expect(talentShootSteps({ booking: upcoming, closed: false, now: NOW }).markDone).toBe(false);
+    expect(talentShootSteps({ booking: upcoming, closed: false, now: NOW }).confirmAttendance).toBe(true);
+    const today = { ...accepted, role: role(new Date(2026, 11, 19).toISOString(), null) };
+    expect(talentShootSteps({ booking: today, closed: false, now: NOW }).markDone).toBe(false);
+    const over = { ...accepted, role: role(new Date(2026, 11, 10).toISOString(), new Date(2026, 11, 12).toISOString()) };
+    expect(talentShootSteps({ booking: over, closed: false, now: NOW }).markDone).toBe(true);
   });
 });

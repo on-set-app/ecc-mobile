@@ -28,17 +28,29 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
-import { bookingClosedNoteKey, bookingHeadlineKey, isBookingClosed } from '@/src/lib/booking-closed';
-import { isBookingClosedError, parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
+import {
+  BOOKING_CLOSED_COPY_KEYS,
+  bookingClosedNoteKey,
+  bookingHeadlineKey,
+  isBookingClosed,
+} from '@/src/lib/booking-closed';
+import {
+  isBookingClosedError,
+  parseCompleteTooEarly,
+  talentShootStepRefusal,
+  type TalentShootStepRefusal,
+} from '@/src/lib/booking-error-codes';
 import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
-import { bookingDetailActions } from '@/src/lib/detail-layout';
+import { bookingDetailActions, talentShootSteps, type TalentShootStep } from '@/src/lib/detail-layout';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   acceptBooking,
   cancelBooking,
   completeBooking,
+  completeMyBooking,
+  confirmMyBookingAttendance,
   declineBooking,
   getMyBooking,
   getProducerBooking,
@@ -96,6 +108,11 @@ import { useSession } from '@/src/store/session';
 // booking, which brings the producer's phone (accept's own response does
 // not carry it). A completed shoot is reviewed on bookings/[id]/review.
 //
+// B8: on an accepted booking the talent confirms attendance and, after the
+// last shoot day, marks the shoot done (TalentBookingBody, talentShootSteps).
+// Each re-reads the booking afterwards, whatever the answer; a refusal
+// (too early, the booking moved on, closed, gone) is a calm warning.
+//
 // Simplification step 2: a booking with `closed: true` (a block stands
 // between the two sides) has no actions at all: no bar, no "…", no
 // paid-on-time question, no rating form. Any action refused with 403
@@ -108,6 +125,19 @@ const CHAT_STATUSES: ReadonlySet<BookingView['status']> = new Set([
   BookingStatuses.ACCEPTED,
   BookingStatuses.COMPLETED,
 ]);
+
+/** The calm line for each refusal of the talent's own marks. */
+const SHOOT_STEP_REFUSAL_COPY: Record<Exclude<TalentShootStepRefusal['kind'], 'tooEarly'>, string> = {
+  changed: 'bookings.talentSteps.errors.changed',
+  closed: BOOKING_CLOSED_COPY_KEYS.refused,
+  gone: 'bookings.talentSteps.errors.gone',
+};
+
+/** The thanks after each mark. */
+const SHOOT_STEP_DONE_COPY: Record<TalentShootStep, string> = {
+  attendance: 'bookings.talentSteps.attendanceConfirmed',
+  done: 'bookings.talentSteps.markedDone',
+};
 
 type Load =
   | { status: 'loading' }
@@ -146,6 +176,8 @@ function BookingDetailScreen() {
   const [reasonMode, setReasonMode] = useState<BookingReasonMode>(null);
   // T-21: Accept opens the confirmation sheet; the sheet's button accepts.
   const [acceptOpen, setAcceptOpen] = useState(false);
+  // B8: the talent's mark being saved, for its button's spinner.
+  const [pendingStep, setPendingStep] = useState<TalentShootStep | null>(null);
   const [ratings, setRatings] = useState<BookingRatingsView | null>(null);
   // Talent: the chat with the producer, from the application the booking
   // came from (the booking itself does not carry it). Best-effort.
@@ -264,6 +296,50 @@ function BookingDetailScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  // Talent: confirm attendance, or mark the shoot done (B8).
+  const runShootStep = async (step: TalentShootStep) => {
+    if (busy || !id) return;
+    setBusy(true);
+    setPendingStep(step);
+    try {
+      if (step === 'attendance') await confirmMyBookingAttendance(id);
+      else await completeMyBooking(id);
+      toast.showSuccess(t(SHOOT_STEP_DONE_COPY[step]));
+    } catch (err) {
+      const refusal = talentShootStepRefusal(err);
+      if (refusal?.kind === 'tooEarly') {
+        toast.showWarning(t('bookings.talentSteps.errors.tooEarly', { date: formatDayYear(refusal.shootEnd, lang) }));
+      } else if (refusal) {
+        toast.showWarning(t(SHOOT_STEP_REFUSAL_COPY[refusal.kind]));
+      } else {
+        toast.showServerError(
+          apiErrorCopy(err, t, { fallbackKey: 'bookings.talentSteps.errors.failed', audience: errorAudience }),
+        );
+      }
+    } finally {
+      setBusy(false);
+      setPendingStep(null);
+    }
+    // The write's answer leaves out the producer's phone: read it again.
+    await refresh();
+  };
+
+  const onMarkDone = () => {
+    if (busy || !id) return;
+    confirmSheet.show({
+      title: t('bookings.talentSteps.markDoneConfirm.title'),
+      message: t('bookings.talentSteps.markDoneConfirm.message'),
+      actions: [
+        {
+          label: t('bookings.talentSteps.markDoneConfirm.cta'),
+          variant: 'primary',
+          onPress: () => void runShootStep('done'),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
   };
 
   // Producer: cancel (with reason)
@@ -496,6 +572,10 @@ function BookingDetailScreen() {
             threadId={threadId}
             canDecline={actions.decline}
             onDecline={() => setReasonMode('decline')}
+            steps={talentShootSteps({ booking, closed })}
+            pendingStep={pendingStep}
+            onConfirmAttendance={() => void runShootStep('attendance')}
+            onMarkDone={onMarkDone}
             onBookingChanged={(updated) => setLoad({ status: 'ready', booking: updated })}
             onClosed={() => void refresh()}
             onReview={() => router.push({ pathname: '/bookings/[id]/review', params: { id: booking.id } } as never)}

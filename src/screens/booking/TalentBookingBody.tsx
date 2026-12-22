@@ -19,7 +19,9 @@ import { isolate, ltrIsolate } from '@/src/lib/bidi';
 import { bookingClosedNoteKey, bookingHeadlineKey } from '@/src/lib/booking-closed';
 import { bookingDates, bookingFee, bookingPlace, bookingReference } from '@/src/lib/booking-facts';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
+import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
 import { formatDayYear } from '@/src/lib/date-format';
+import type { TalentShootStep, TalentShootSteps } from '@/src/lib/detail-layout';
 import { spokenPhone, telLink } from '@/src/lib/phone-input';
 import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
@@ -41,6 +43,14 @@ import { BookingStatuses, Roles, type BookingStatus } from '@/src/shared/enums';
 // while the server sends it (accepted, no block). Then Message producer, the
 // paid-on-time question, the ratings, and "Review your experience" once the
 // shoot is complete and the talent has not reviewed it yet.
+//
+// B8: an offer can carry a reply-by day (a fact row; once the day has passed
+// it says so quietly, and Accept and Decline still work) and usage rights,
+// shown in full under the terms on every status. On an accepted booking the
+// talent can confirm attendance and, once the last shoot day is over, mark
+// the shoot done; each, once done, is a dated line in the history. Marking
+// it done does not unlock rating: that still waits for the producer's
+// complete (or the auto-complete).
 //
 // Declined or cancelled offers keep the lead card and the terms, read-only,
 // with the decline or cancellation reason under them.
@@ -72,6 +82,10 @@ export function TalentBookingBody({
   threadId,
   canDecline,
   onDecline,
+  steps,
+  pendingStep,
+  onConfirmAttendance,
+  onMarkDone,
   onBookingChanged,
   onClosed,
   onReview,
@@ -86,6 +100,12 @@ export function TalentBookingBody({
   /** An open offer the talent can still turn down. */
   canDecline: boolean;
   onDecline: () => void;
+  /** The talent's own marks on an accepted booking (talentShootSteps). */
+  steps: TalentShootSteps;
+  /** The mark being saved, for its button's spinner. */
+  pendingStep: TalentShootStep | null;
+  onConfirmAttendance: () => void;
+  onMarkDone: () => void;
   onBookingChanged: (booking: BookingView) => void;
   onClosed: () => void;
   onReview: () => void;
@@ -111,10 +131,15 @@ export function TalentBookingBody({
   const history = [
     { key: 'issued', label: t('bookings.issuedAtLabel'), at: booking.issuedAt },
     { key: 'accepted', label: t('bookings.acceptedAtLabel'), at: booking.acceptedAt },
+    { key: 'attending', label: t('bookings.talentSteps.attendanceConfirmedAt'), at: booking.talentAttendanceConfirmedAt },
+    { key: 'markedDone', label: t('bookings.talentSteps.markedDoneAt'), at: booking.talentCompletedAt },
     { key: 'declined', label: t('bookings.declinedAtLabel'), at: booking.declinedAt },
     { key: 'cancelled', label: t('bookings.cancelledAtLabel'), at: booking.cancelledAt },
     { key: 'completed', label: t('bookings.completedAtLabel'), at: booking.completedAt },
   ].filter((row): row is { key: string; label: string; at: string } => row.at != null);
+
+  // The reply-by day belongs to the open offer; once answered it says nothing.
+  const replyBy = offer && booking.replyBy ? booking.replyBy : null;
 
   const canReview =
     booking.status === BookingStatuses.COMPLETED && !closed && ratings !== null && ratings.mine === null;
@@ -162,6 +187,15 @@ export function TalentBookingBody({
           <ListRow kind="fact" icon="person.fill" title={t('bookings.roleLabel')} value={role.title} />
         ) : null}
         <ListRow kind="fact" icon="banknote" title={offer ? t('bookings.rateLabel') : t('bookings.payLabel')} value={bookingFee(booking, lang, t)} />
+        {replyBy ? (
+          <ListRow
+            kind="fact"
+            icon="clock"
+            title={t('bookings.replyByLabel')}
+            subtitle={booking.replyByPassed ? t('bookings.replyByPassedTalent') : undefined}
+            value={formatDayYear(calendarDayToLocalDate(replyBy), lang)}
+          />
+        ) : null}
         {booked && producerName ? (
           <ListRow kind="fact" icon="building.2" title={t('bookings.contactLabel')} value={producerName} />
         ) : null}
@@ -186,6 +220,14 @@ export function TalentBookingBody({
           />
         ) : null}
       </ListGroup>
+
+      {booking.usageTerms ? (
+        <Section title={t('bookings.usageTermsLabel')}>
+          <Surface padding={4}>
+            <Text variant="callout">{isolate(booking.usageTerms)}</Text>
+          </Surface>
+        </Section>
+      ) : null}
 
       {booking.note ? (
         <Section title={t('bookings.noteFromProducer')}>
@@ -220,6 +262,30 @@ export function TalentBookingBody({
 
       {!closed && (offer || booked) ? (
         <View style={{ gap: space[3] }}>
+          {steps.confirmAttendance ? (
+            <Button
+              label={t('bookings.talentSteps.confirmAttendance')}
+              variant="secondary"
+              size="lg"
+              fullWidth
+              loading={pendingStep === 'attendance'}
+              disabled={busy}
+              accessibilityHint={t('bookings.talentSteps.confirmAttendanceHint')}
+              onPress={onConfirmAttendance}
+            />
+          ) : null}
+          {steps.markDone ? (
+            <Button
+              label={t('bookings.talentSteps.markDone')}
+              variant="secondary"
+              size="lg"
+              fullWidth
+              loading={pendingStep === 'done'}
+              disabled={busy}
+              accessibilityHint={t('bookings.talentSteps.markDoneHint')}
+              onPress={onMarkDone}
+            />
+          ) : null}
           {threadId ? (
             <Button
               label={offer ? t('bookings.discussTerms') : t('myApplication.messageProducer')}

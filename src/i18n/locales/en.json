@@ -2405,6 +2405,8 @@
     "dateLabel": "Date",
     "roleLabel": "Role",
     "rateLabel": "Proposed rate",
+    "replyByLabel": "Reply by",
+    "usageTermsLabel": "Usage rights",
     "contactLabel": "Contact",
     "callProducer": "Call the producer",
     "callA11y": "Call {{name}}, {{phone}}",
@@ -2418,7 +2420,29 @@
       "body": "The producer can now share the shoot plan. Agree all the commercial terms directly.",
       "viewShoot": "View shoot details"
     },
-    "referenceLabel": "Reference"
+    "referenceLabel": "Reference",
+    "replyByPassedTalent": "The day has passed. You can still answer.",
+    "talentSteps": {
+      "confirmAttendance": "Confirm attendance",
+      "confirmAttendanceHint": "Lets the producer know you'll be there",
+      "attendanceConfirmed": "Attendance confirmed. The producer can see it.",
+      "attendanceConfirmedAt": "You confirmed attendance",
+      "markDone": "Mark shoot complete",
+      "markDoneHint": "Lets the producer know the shoot is done",
+      "markDoneConfirm": {
+        "title": "Mark the shoot complete?",
+        "message": "The producer sees it on the booking. Ratings open when the producer marks the booking complete.",
+        "cta": "Mark complete"
+      },
+      "markedDone": "Thanks. The producer can see the shoot is done.",
+      "markedDoneAt": "You marked the shoot done",
+      "errors": {
+        "tooEarly": "You can mark the shoot complete after it ends on {{date}}.",
+        "changed": "This booking has changed. Here's where it stands now.",
+        "gone": "This booking isn't available any more.",
+        "failed": "Couldn't save that. Try again."
+      }
+    }
   },
   "rating": {
     "sectionLabel": "Ratings",

@@ -2554,6 +2554,8 @@
     "dateLabel": "التاريخ",
     "roleLabel": "الدور",
     "rateLabel": "الأجر المقترح",
+    "replyByLabel": "آخر ميعاد للرد",
+    "usageTermsLabel": "حقوق الاستخدام",
     "contactLabel": "التواصل",
     "callProducer": "كلّم المنتج",
     "callA11y": "كلّم {{name}}، {{phone}}",
@@ -2567,7 +2569,29 @@
       "body": "المنتج يقدر دلوقتي يشاركك خطة التصوير. اتفق على كل الشروط المادية معاه مباشرةً.",
       "viewShoot": "عرض تفاصيل التصوير"
     },
-    "referenceLabel": "رقم المرجع"
+    "referenceLabel": "رقم المرجع",
+    "replyByPassedTalent": "اليوم ده عدّى، بس لسه تقدر ترد.",
+    "talentSteps": {
+      "confirmAttendance": "أكّد حضورك",
+      "confirmAttendanceHint": "بيعرّف المنتج إنك جاي",
+      "attendanceConfirmed": "اتأكد حضورك. المنتج هيشوف ده.",
+      "attendanceConfirmedAt": "أكّدت حضورك",
+      "markDone": "سجّل إن التصوير خلص",
+      "markDoneHint": "بيعرّف المنتج إن التصوير خلص",
+      "markDoneConfirm": {
+        "title": "تسجّل إن التصوير خلص؟",
+        "message": "المنتج هيشوف ده في الحجز. التقييم بيتفتح لما المنتج يسجّل إن الحجز خلص.",
+        "cta": "سجّل إنه خلص"
+      },
+      "markedDone": "شكرًا. المنتج هيشوف إن التصوير خلص.",
+      "markedDoneAt": "سجّلت إن التصوير خلص",
+      "errors": {
+        "tooEarly": "تقدر تسجّل إن التصوير خلص بعد ما يخلص يوم {{date}}.",
+        "changed": "الحجز ده اتغيّر. ده وضعه دلوقتي.",
+        "gone": "الحجز ده مبقاش متاح.",
+        "failed": "مقدرناش نحفظ ده. جرّب تاني."
+      }
+    }
   },
   "rating": {
     "sectionLabel": "التقييمات",
