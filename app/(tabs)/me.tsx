@@ -58,8 +58,6 @@ import {
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
-import { useSessionPlan } from '@/src/screens/plan/use-account-plan';
-import { planCopyKeys } from '@/src/lib/plan';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { useInviteFriendsRow } from '@/src/screens/referral/useInviteFriendsRow';
 import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVerificationRow';
@@ -91,7 +89,7 @@ import { useSession } from '@/src/store/session';
 // in the page: "Account" and a round Settings button. The company leads,
 // then verification, then Your account (Company profile, View as talent,
 // Saved talent, Settings), what talent see, the private facts, the work so
-// far as facts (no hero metrics) and the plan. Sign out lives in Settings.
+// far as facts (no hero metrics). Sign out lives in Settings.
 // =============================================================================
 
 type TalentLoad =
@@ -340,9 +338,6 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   const [checks, setChecks] = useState<VerificationCheckRow[]>([]);
   const [summary, setSummary] = useState<ProducerVerificationSummary | null>(null);
   const [stats, setStats] = useState<ProducerLifetimeStats | null>(null);
-  // FREE or PRO (contract B4), as the session holds it: no request here;
-  // Plan and Settings check it with the server.
-  const plan = useSessionPlan();
   const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
@@ -439,7 +434,7 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
             onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
           />
 
-          {/* How talent see you, then the work that happened, then the plan. */}
+          {/* How talent see you, then the work that happened. */}
           <ProducerTrustCard profile={profile} lang={lang} />
 
           {/* Where the account's parts live: the company page to edit,
@@ -493,13 +488,6 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
           ) : null}
 
           <ProducerLifetimeTiles stats={stats} />
-          <ListGroup>
-            <ListRow
-              title={t('plan.title')}
-              value={t(planCopyKeys(plan).name)}
-              onPress={() => router.push('/plan' as never)}
-            />
-          </ListGroup>
         </ScrollView>
       </SafeAreaView>
     </View>
