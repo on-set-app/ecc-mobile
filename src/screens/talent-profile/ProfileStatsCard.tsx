@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
@@ -68,26 +69,24 @@ export function ProfileStatsCard({ cells }: { readonly cells: readonly StatCell[
       {cells.map((cell, i) => {
         const words = cellWords(t, cell);
         return (
-          <View
-            key={cell.kind}
-            accessible
-            accessibilityLabel={words.a11y}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              gap: 2,
-              paddingHorizontal: space[1],
-              borderEndWidth: i < cells.length - 1 ? StyleSheet.hairlineWidth : 0,
-              borderColor: theme.border,
-            }}
-          >
-            <Text variant="title2" tabular align="center">
-              {words.value}
-            </Text>
-            <Text variant="subhead" tone="secondary" align="center">
-              {words.label}
-            </Text>
-          </View>
+          <Fragment key={cell.kind}>
+            {/* A divider of its own between cells: the same in either direction. */}
+            {i > 0 ? (
+              <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: theme.border }} />
+            ) : null}
+            <View
+              accessible
+              accessibilityLabel={words.a11y}
+              style={{ flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: space[1] }}
+            >
+              <Text variant="title2" tabular align="center">
+                {words.value}
+              </Text>
+              <Text variant="subhead" tone="secondary" align="center">
+                {words.label}
+              </Text>
+            </View>
+          </Fragment>
         );
       })}
     </View>
