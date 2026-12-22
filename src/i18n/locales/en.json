@@ -2160,6 +2160,7 @@
       "offerReplyByLabel": "Reply by, optional",
       "offerReplyByHint": "Just for reference. They can still answer after this day.",
       "offerReplyByClear": "Remove date",
+      "offerReplyByClearA11y": "Remove reply-by date",
       "offerUsageLabel": "Usage rights, optional",
       "offerUsagePlaceholder": "Where and for how long the work can be used",
       "offerErrors": {

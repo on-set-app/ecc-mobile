@@ -54,6 +54,14 @@ export function replyByBounds(shootStart: string | null | undefined, now: Date =
   return { min: todayCalendarDay(now), max: platformDayOf(shootStart) };
 }
 
+/**
+ * Can any day be picked? Not once the first shoot day is behind today
+ * (Cairo): the sheet then leaves the field out.
+ */
+export function replyBySettable(bounds: ReplyByBounds): boolean {
+  return bounds.max === null || bounds.max >= bounds.min;
+}
+
 /** The first rule a picked reply-by day breaks; null when it is fine or unset. */
 export function replyByIssue(
   replyBy: string | null,

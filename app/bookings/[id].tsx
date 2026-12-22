@@ -434,7 +434,13 @@ function BookingDetailScreen() {
 
   // B8: the reply-by day belongs to the open offer; usage rights stay.
   const replyBy =
-    viewer === 'PRODUCER' && booking.status === 'ISSUED' && booking.replyBy ? booking.replyBy : null;
+    viewer === 'PRODUCER' && booking.status === 'ISSUED' && booking.replyBy
+      ? {
+          label: t('bookings.replyByLabel'),
+          day: formatDayYear(calendarDayToLocalDate(booking.replyBy), lang),
+          note: booking.replyByPassed ? t('bookings.replyByPassedProducer') : null,
+        }
+      : null;
   const usageTerms = viewer === 'PRODUCER' ? booking.usageTerms ?? null : null;
 
   return (
@@ -548,11 +554,13 @@ function BookingDetailScreen() {
             />
           ) : null}
           {replyBy ? (
+            // Spoken as the label, the day, then the passed note.
             <ListRow
               kind="fact"
-              title={t('bookings.replyByLabel')}
-              subtitle={booking.replyByPassed ? t('bookings.replyByPassedProducer') : undefined}
-              value={formatDayYear(calendarDayToLocalDate(replyBy), lang)}
+              title={replyBy.label}
+              subtitle={replyBy.note ?? undefined}
+              value={replyBy.day}
+              accessibilityLabel={[replyBy.label, replyBy.day, replyBy.note].filter(Boolean).join(', ')}
             />
           ) : null}
           {timeline.map((row) => (

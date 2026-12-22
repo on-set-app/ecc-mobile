@@ -6,6 +6,7 @@ import {
   REPLY_BY_ISSUES,
   replyByBounds,
   replyByIssue,
+  replyBySettable,
   USAGE_TERMS_ISSUES,
   usageTermsIssue,
 } from './offer-extras';
@@ -25,6 +26,18 @@ describe('replyByBounds', () => {
 
   it('has no end without shoot dates', () => {
     expect(replyByBounds(null, NOW)).toEqual({ min: '2026-12-22', max: null });
+  });
+});
+
+describe('replyBySettable', () => {
+  it('offers a day up to and including the first shoot day, and without dates', () => {
+    expect(replyBySettable(replyByBounds(SHOOT_START, NOW))).toBe(true);
+    expect(replyBySettable(replyByBounds('2026-12-21T22:00:00.000Z', NOW))).toBe(true);
+    expect(replyBySettable(replyByBounds(null, NOW))).toBe(true);
+  });
+
+  it('offers none once the shoot has started', () => {
+    expect(replyBySettable(replyByBounds('2026-12-20T22:00:00.000Z', NOW))).toBe(false);
   });
 });
 

@@ -68,6 +68,7 @@ import {
   REPLY_BY_ISSUE_COPY,
   replyByBounds,
   replyByIssue,
+  replyBySettable,
   USAGE_TERMS_ISSUE_COPY,
   usageTermsIssue,
   type OfferFieldErrors,
@@ -1001,6 +1002,9 @@ function OfferSheet({
 
   const shootStart = project?.shootStart ?? null;
   const bounds = replyByBounds(shootStart);
+  // With the first shoot day already behind today no day can pass both
+  // rules, so the field is left out rather than offered empty.
+  const replyByOpen = replyBySettable(bounds);
   const replyIssue = replyByIssue(replyBy, shootStart) ?? serverErrors.replyBy ?? null;
   const usageIssue = usageTermsIssue(usageTerms) ?? serverErrors.usageTerms ?? null;
   const canSend = !busy && replyIssue === null && usageIssue === null;
@@ -1070,31 +1074,34 @@ function OfferSheet({
         numberOfLines={3}
       />
 
-      <Stack gap={2}>
-        <DateField
-          label={t('applications.producer.offerReplyByLabel')}
-          helper={t('applications.producer.offerReplyByHint')}
-          error={replyIssue ? t(REPLY_BY_ISSUE_COPY[replyIssue]) : undefined}
-          value={replyBy ? shootDayToIso(replyBy) : null}
-          onChange={pickReplyBy}
-          // Cairo days, not the phone's: the same bounds the server applies.
-          minDate={calendarDayToLocalDate(bounds.min)}
-          maxDate={bounds.max ? calendarDayToLocalDate(bounds.max) : undefined}
-          placeholder={t('common.pickDate')}
-          disabled={busy}
-        />
-        {replyBy ? (
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Button
-              label={t('applications.producer.offerReplyByClear')}
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onPress={() => pickReplyBy(null)}
-            />
-          </View>
-        ) : null}
-      </Stack>
+      {replyByOpen ? (
+        <Stack gap={2}>
+          <DateField
+            label={t('applications.producer.offerReplyByLabel')}
+            helper={t('applications.producer.offerReplyByHint')}
+            error={replyIssue ? t(REPLY_BY_ISSUE_COPY[replyIssue]) : undefined}
+            value={replyBy ? shootDayToIso(replyBy) : null}
+            onChange={pickReplyBy}
+            // Cairo days, not the phone's: the same bounds the server applies.
+            minDate={calendarDayToLocalDate(bounds.min)}
+            maxDate={bounds.max ? calendarDayToLocalDate(bounds.max) : undefined}
+            placeholder={t('common.pickDate')}
+            disabled={busy}
+          />
+          {replyBy ? (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <Button
+                label={t('applications.producer.offerReplyByClear')}
+                accessibilityLabel={t('applications.producer.offerReplyByClearA11y')}
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onPress={() => pickReplyBy(null)}
+              />
+            </View>
+          ) : null}
+        </Stack>
+      ) : null}
 
       <Input
         label={t('applications.producer.offerUsageLabel')}
