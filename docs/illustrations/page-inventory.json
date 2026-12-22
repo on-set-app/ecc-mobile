@@ -31,7 +31,7 @@
       "route": "/auth/signup",
       "file": "app/auth/signup.tsx",
       "flow": "sign-up",
-      "step": "Create account: Apple / Google, name, email, password, referral code, Terms and 18+ ticks",
+      "step": "Create account: name, email, password, referral code, the one consent tick, Apple / Google",
       "kind": null,
       "motif": "None",
       "placement": "None",
@@ -51,8 +51,9 @@
       "placement": "Above the lead t('auth.forgot.lead'), under the compact header",
       "align": "start",
       "treatment": "include",
-      "status": "placed",
-      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead)."
+      "status": "skipped",
+      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead).",
+      "placementNote": "Removed 2026-12-22: the auth screens follow the minimal layout (large title, one line, a form card), with no illustration."
     },
     {
       "route": "/auth/signin",
@@ -64,8 +65,9 @@
       "placement": "Above the lead t('auth.signIn.lead'), under the compact header",
       "align": "start",
       "treatment": "include",
-      "status": "placed",
-      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead)."
+      "status": "skipped",
+      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead).",
+      "placementNote": "Removed 2026-12-22: the auth screens follow the minimal layout (large title, one line, a form card), with no illustration."
     },
     {
       "route": "/auth/reset",
@@ -77,8 +79,9 @@
       "placement": "Above the lead t('auth.reset.lead'), under the compact header",
       "align": "start",
       "treatment": "include",
-      "status": "placed",
-      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead). Replaces the token link screen (/auth/reset-password, now a redirect to Forgot password)."
+      "status": "skipped",
+      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead). Replaces the token link screen (/auth/reset-password, now a redirect to Forgot password).",
+      "placementNote": "Removed 2026-12-22: the auth screens follow the minimal layout (large title, one line, a form card), with no illustration."
     },
     {
       "route": "/funnel/cats",
@@ -140,8 +143,9 @@
       "placement": "Above the lead t('auth.verify.lead'), under the compact header",
       "align": "start",
       "treatment": "include",
-      "status": "placed",
-      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead)."
+      "status": "skipped",
+      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead).",
+      "placementNote": "Removed 2026-12-22: the auth screens follow the minimal layout (large title, one line, a form card), with no illustration."
     },
     {
       "route": "/talent-onboarding (basics)",

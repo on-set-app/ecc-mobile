@@ -147,6 +147,10 @@ export default function ChooseAccountTypeScreen() {
           />
         ))}
       </Stack>
+      {/* Moved here from Create account (2026-12-22), beside the Parent / guardian choice. */}
+      <Text variant="footnote" tone="secondary">
+        {t('auth.accountType.childNote')}
+      </Text>
       <ReferralCodeField field={referral} disabled={submitting} />
       <FormMessage message={message} />
     </AuthScreen>

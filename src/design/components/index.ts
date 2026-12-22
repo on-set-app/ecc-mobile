@@ -35,6 +35,7 @@ export {
   type FloatingActionSecondary,
 } from './FloatingActionBar';
 export { FieldError, FieldFootnote, FormMessage } from './FormErrors';
+export { FormCard, FormCardInput } from './FormCard';
 export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';
 export { Hero, type HeroProps } from './Hero';

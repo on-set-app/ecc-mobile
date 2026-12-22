@@ -4,58 +4,67 @@ import { useTranslation } from 'react-i18next';
 import { type ScrollViewInstance } from 'react-native';
 
 import { ConsentCheckbox } from '@/src/components/ConsentCheckbox';
-import { Button, FormMessage, Input, Stack, Text, TickBox } from '@/src/design/components';
+import { Button, FormCard, FormCardInput, FormMessage } from '@/src/design/components';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { passwordSignUp } from '@/src/lib/auth-client';
 import { AUTH_NOTICES, AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import type { ConsentLink } from '@/src/lib/consent-sentence';
 import {
   SIGN_UP_FIELDS,
   cleanFullName,
   fullNameIssue,
   parsedEmail,
+  signUpConsentIssueKey,
   signUpErrorPlacement,
   signUpFormIssues,
-  signUpTicksIssueKey,
-  type SignUpField,
 } from '@/src/lib/password-auth';
 import { AUTH_NOTICE_COPY, authNoticeFromParam } from '@/src/lib/post-auth';
 import { safeBack } from '@/src/lib/safe-back';
 import { AGE_CONFIRMATION_VERSION, LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import { FULL_NAME_MAX_LENGTH, LOGIN_EMAIL_MAX_LENGTH } from '@/src/shared/dto/auth';
+import { AuthAlternatives } from '@/src/screens/auth/AuthAlternatives';
 import { AuthScreen } from '@/src/screens/auth/AuthScreen';
-import { OrDivider } from '@/src/screens/auth/OrDivider';
 import { PasswordInput } from '@/src/screens/auth/PasswordInput';
-import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
-import { SocialButtons, useSocialAvailability, type SocialProvider } from '@/src/screens/auth/SocialButtons';
+import { ReferralCodeRow } from '@/src/screens/auth/ReferralCodeField';
+import { type SocialProvider, useSocialAvailability } from '@/src/screens/auth/SocialButtons';
 import { AUTH_FINISH_ERROR_KEY, useAuthFinish } from '@/src/screens/auth/useAuthFinish';
 import { useLocalizedIssues } from '@/src/screens/auth/use-localized-issues';
 import { useReferralField } from '@/src/screens/auth/useReferralField';
 import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 
 // =============================================================================
-// Create account (B1) — /auth/signup. Back, "Create account", Continue with
-// Apple / Google, an "or" divider, then full name, email, password (8–128,
-// Show / Hide), the Referral code (optional; pre-filled from an invite
-// link), and two ticks: "I agree to the Terms and the Privacy Policy" and
-// "I am 18 or older". Both ticks are required, for the email form and for
-// Apple / Google alike (no account is made without them); every
-// sign-up sends them as `consent` with `ageConfirmationVersion`. Under them:
-// a parent or guardian makes a child's account. Create account, then "Already
-// have an account? Sign in".
+// Create account (B1; minimal layout 2026-12-22) — /auth/signup. Back,
+// "Create account" and one grey line, then one card: Full
+// name, Email, Password (Show / Hide, 8–128) and the Referral code
+// (optional; pre-filled from an invite link). Under it the one consent tick,
+// "I'm 18 or older and I agree to the Terms and the Privacy Policy." (the two
+// documents link), then Continue. Near the bottom: "or continue with", Apple
+// and Google, and "Already have an account? Sign in".
+//   * The tick is required for the email form and for Apple / Google alike
+//     (no account is made without it); every sign-up sends it as `consent`
+//     with `ageConfirmationVersion`. It IS the agreement, so there is no
+//     separate "By continuing…" line.
 //   * No type here: B1 asks it next (Choose your account), and the referral
 //     code waits in the sign-up draft to go with Talent. It is not checked
 //     on submit: the sign-up does not carry it, so an invalid code is caught
 //     on Choose your account, where the field shows the refusal (B1 contract
-//     §3.3).
+//     §3.3). The field stays on this card: Choose your account shows it only
+//     when the server requires a code or refused one.
 //   * POST /auth/password/signup, then the name is saved (PATCH /me) and the
 //     root gate opens Choose your account, then Verify email.
-//   * EMAIL_IN_USE under the email, with "Sign in with this email";
-//     WEAK_PASSWORD under the password (by its reason); anything else above
-//     the button. Never a toast.
+//   * One message per problem: EMAIL_IN_USE under the email (and nothing
+//     else), WEAK_PASSWORD under the password (by its reason), an unticked
+//     box under the tick; anything that belongs to no field, and an Apple /
+//     Google failure, is the one form message above Continue. Never a toast.
 // `notice=noAccount`: an Apple / Google sign-in found no account.
 // =============================================================================
 
 const SIGN_UP_NOTICES = [AUTH_NOTICES.NoAccount] as const;
+
+/** The card's fields and the tick, top to bottom: the order Continue checks them in. */
+const FORM_FIELDS = [...SIGN_UP_FIELDS, 'consent'] as const;
+type FormField = (typeof FORM_FIELDS)[number];
+const CONSENT_ONLY: readonly FormField[] = ['consent'];
 
 export default function CreateAccountScreen() {
   const { t, i18n } = useTranslation();
@@ -72,44 +81,36 @@ export default function CreateAccountScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [terms, setTerms] = useState(false);
-  const [adult, setAdult] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
   const [notice, setNotice] = useState(opening ? t(AUTH_NOTICE_COPY[opening].key) : null);
-  // EMAIL_IN_USE: the address Sign in opens with.
-  const [signInEmail, setSignInEmail] = useState<string | null>(null);
 
   const nameIssue = fullNameIssue(fullName);
+  const consentIssue = signUpConsentIssueKey(agreed);
   const fieldIssues = useLocalizedIssues(signUpFormIssues({ email, password }));
-  const errors: Partial<Record<SignUpField, string>> = {
+  const errors: Partial<Record<FormField, string>> = {
     ...fieldIssues,
     ...(nameIssue ? { fullName: t(nameIssue.key, nameIssue.params) } : {}),
+    ...(consentIssue ? { consent: t(consentIssue) } : {}),
   };
-  const form = useFormErrors<SignUpField>({
-    order: SIGN_UP_FIELDS,
+  const form = useFormErrors<FormField>({
+    order: FORM_FIELDS,
     errors,
-    values: { fullName, email, password },
+    values: { fullName, email, password, consent: agreed },
     scrollRef,
   });
 
-  const anySocial = available.apple || available.google;
   const busy = submitting || social.busy !== null;
 
-  /** Both ticks, or the line that says so (read out by VoiceOver). */
-  const ticksOk = (): boolean => {
-    const key = signUpTicksIssueKey({ terms, adult });
-    if (key) form.setMessage(t(key));
-    return key === null;
-  };
-
-  const openLegal = (tab: 'terms' | 'privacy') =>
+  const openLegal = (tab: ConsentLink) =>
     router.push({ pathname: AUTH_ROUTES.Legal, params: { tab, from: SIGNED_OUT_ENTRY_ROUTE } } as never);
 
   const onSocial = async (provider: SocialProvider) => {
     setNotice(null);
     form.setMessage(null);
-    if (!ticksOk()) return;
+    // Apple and Google make the account too: the tick comes first.
+    if (!form.validate(CONSENT_ONLY)) return;
     const failure = await social.run(provider);
     if (failure) form.setMessage(t(failure.key));
   };
@@ -131,8 +132,7 @@ export default function CreateAccountScreen() {
       });
     } catch (error) {
       const placement = signUpErrorPlacement(error);
-      if (placement.offerSignIn) setSignInEmail(address);
-      const fields: Partial<Record<SignUpField, string>> = {};
+      const fields: Partial<Record<FormField, string>> = {};
       for (const field of SIGN_UP_FIELDS) {
         const key = placement.fields[field];
         if (key) fields[field] = t(key);
@@ -145,12 +145,8 @@ export default function CreateAccountScreen() {
 
   async function onSubmit() {
     if (inFlight.current) return;
-    setSignInEmail(null);
     setNotice(null);
-    if (!hasPending()) {
-      if (!form.validate()) return;
-      if (!ticksOk()) return;
-    }
+    if (!hasPending() && !form.validate()) return;
     inFlight.current = true;
     setSubmitting(true);
     form.setMessage(null);
@@ -170,54 +166,31 @@ export default function CreateAccountScreen() {
   return (
     <AuthScreen
       title={t('auth.signUp.title')}
+      lead={t('auth.signUp.lead')}
       onBack={() => safeBack(router, SIGNED_OUT_ENTRY_ROUTE as never)}
       scrollRef={scrollRef}
-      footer={
-        <>
-          <Button
-            label={t('auth.form.createAccount')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={submitting}
-            disabled={social.busy !== null}
-            onPress={() => void onSubmit()}
-          />
-          <Stack gap={1} style={{ alignItems: 'center' }}>
-            <Text variant="footnote" tone="secondary" align="center">
-              {t('auth.signUp.haveAccount')}
-            </Text>
-            <Button
-              label={t('auth.signIn.cta')}
-              variant="ghost"
-              size="sm"
-              onPress={() => router.replace(AUTH_ROUTES.SignIn as never)}
-            />
-          </Stack>
-        </>
+      bottom={
+        <AuthAlternatives
+          available={available}
+          busy={social.busy}
+          disabled={submitting}
+          onSocial={(provider) => void onSocial(provider)}
+          switchPrompt={t('auth.signUp.haveAccount')}
+          switchAction={t('auth.signIn.cta')}
+          onSwitch={() => router.replace(AUTH_ROUTES.SignIn as never)}
+        />
       }
     >
-      <FormMessage message={notice} tone="notice" />
-
-      {anySocial ? (
-        <Stack gap={4}>
-          <SocialButtons
-            available={available}
-            busy={social.busy}
-            disabled={submitting}
-            onPress={(provider) => void onSocial(provider)}
-          />
-          <OrDivider label={t('auth.signIn.or')} />
-        </Stack>
-      ) : null}
-
-      <Stack gap={4}>
-        <Input
+      <FormCard>
+        <FormCardInput
           ref={form.inputRef('fullName')}
+          // The backend's end-to-end tests find the field by this id.
+          testID="signup-full-name"
           label={t('auth.signUp.fullName')}
           value={fullName}
           onChangeText={setFullName}
           onBlur={() => form.blur('fullName')}
+          onSubmitEditing={() => form.focus('email')}
           autoComplete="name"
           textContentType="name"
           returnKeyType="next"
@@ -225,12 +198,13 @@ export default function CreateAccountScreen() {
           maxLength={FULL_NAME_MAX_LENGTH}
           error={form.errorFor('fullName')}
         />
-        <Input
+        <FormCardInput
           ref={form.inputRef('email')}
           label={t('auth.emailLabel')}
           value={email}
           onChangeText={setEmail}
           onBlur={() => form.blur('email')}
+          onSubmitEditing={() => form.focus('password')}
           placeholder={t('auth.emailPh')}
           keyboardType="email-address"
           textContentType="username"
@@ -239,19 +213,11 @@ export default function CreateAccountScreen() {
           autoCorrect={false}
           returnKeyType="next"
           // Addresses are LTR even inside the Arabic layout.
-          style={{ writingDirection: 'ltr' }}
+          inputStyle={{ writingDirection: 'ltr' }}
           readOnly={submitting}
           maxLength={LOGIN_EMAIL_MAX_LENGTH}
           error={form.errorFor('email')}
         />
-        {signInEmail ? (
-          <Button
-            label={t('auth.signUp.signInInstead')}
-            variant="ghost"
-            size="sm"
-            onPress={() => router.replace({ pathname: AUTH_ROUTES.SignIn, params: { email: signInEmail } } as never)}
-          />
-        ) : null}
         <PasswordInput
           ref={form.inputRef('password')}
           purpose="new"
@@ -264,28 +230,35 @@ export default function CreateAccountScreen() {
           helper={t('auth.form.passwordHint')}
           error={form.errorFor('password')}
         />
-        <ReferralCodeField field={referral} disabled={busy} />
-      </Stack>
+        {referral.visible ? <ReferralCodeRow field={referral} disabled={busy} /> : null}
+      </FormCard>
 
-      <Stack gap={1}>
-        <ConsentCheckbox
-          checked={terms}
-          onToggle={() => setTerms((on) => !on)}
-          lead={t('auth.signUp.terms.lead')}
-          termsLabel={t('auth.legal.terms')}
-          joiner={t('auth.signUp.terms.joiner')}
-          privacyLabel={t('auth.legal.privacy')}
-          tail={t('auth.legal.end')}
-          onOpenTerms={() => openLegal('terms')}
-          onOpenPrivacy={() => openLegal('privacy')}
-        />
-        <TickBox checked={adult} onToggle={() => setAdult((on) => !on)} label={t('auth.signUp.adult')} />
-        <Text variant="footnote" tone="secondary">
-          {t('auth.signUp.childNote')}
-        </Text>
-      </Stack>
+      <ConsentCheckbox
+        checked={agreed}
+        onToggle={() => setAgreed((on) => !on)}
+        sentence={t('auth.signUp.consent')}
+        onOpen={openLegal}
+        error={form.errorFor('consent')}
+        errorRef={form.errorRef('consent')}
+        fieldRef={form.fieldRef('consent')}
+      />
 
-      <FormMessage ref={form.messageRef()} message={form.message} />
+      {/* The one form-level line: a refusal tied to no field, else the opening notice. */}
+      <FormMessage
+        ref={form.messageRef()}
+        message={form.message ?? notice}
+        tone={form.message ? 'danger' : 'notice'}
+      />
+
+      <Button
+        label={t('common.continue')}
+        variant="primary"
+        size="lg"
+        fullWidth
+        loading={submitting}
+        disabled={social.busy !== null}
+        onPress={() => void onSubmit()}
+      />
     </AuthScreen>
   );
 }
