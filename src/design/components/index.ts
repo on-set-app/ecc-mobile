@@ -99,6 +99,7 @@ export {
 export { StatusBarBackdrop } from './StatusBarBackdrop';
 export { SuccessMark } from './SuccessMark';
 export { Stack } from './Stack';
+export { Notice, type NoticeAction } from './Notice';
 export { Surface } from './Surface';
 export { TabBar, type TabBarItem } from './TabBar';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';
