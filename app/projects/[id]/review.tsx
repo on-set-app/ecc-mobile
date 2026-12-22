@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ScrollView, View, type ScrollViewInstance } from 'react-native';
 
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import {
   BottomBar,
   Button,

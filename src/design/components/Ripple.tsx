@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 
 import { motion } from '../tokens';
 import { useTheme } from '../theme';
@@ -16,8 +16,7 @@ import { useTheme } from '../theme';
 // =============================================================================
 // Ripple — the press ripple on glass and on the amber primary (DESIGN.md,
 // Motion): a soft circle spreads from the touch and fades. Decorative: it
-// runs only when motion is allowed (system Reduce Motion off, Motion effects
-// on). The pressed fill is the feedback that never moves.
+// runs only when motion is allowed (system Reduce Motion off). The pressed fill is the feedback that never moves.
 //
 //   const press = usePressFeedback(radius.button);
 //   <Animated.View style={press.style}>

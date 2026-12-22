@@ -1,68 +1,50 @@
-import { color } from './tokens';
-
 // =============================================================================
-// Intro photo scrim (round 4, E1).
+// Welcome's photo slides — the layers between the photo and the panel.
 // -----------------------------------------------------------------------------
-// The intro's headline is amber text on a photograph. A photo can be any
-// brightness, so the text never sits on the photo itself: it sits on a panel
-// of slate ink at `panelOpacity`, and a gradient above the panel fades that
-// ink in from nothing. The opacities are chosen so the amber headline and the
-// white subline both hold 4.5:1 even over pure white (intro-scrim.test.ts).
+// The same in light and dark (the slides are a photo, not a themed screen):
+//   ground  a warm near-black with the amber glow texture on it;
+//   photo   the top 78% of the screen, at 92%, fading out from 55% to 98% of
+//           its height so the ground shows through below it;
+//   glow    the amber texture again over the photo, screen-blended at 28%;
+//   scrim   a dark warm gradient: a little under the status bar and the top
+//           row, clear through the face, deepening under the panel.
+// None of it carries text: the panel's own veil holds the text's contrast
+// over any photo (tokens `glass.mediaPanel`, scripts/check-contrast.ts).
 // =============================================================================
 
-export const INTRO_SCRIM = {
-  /** The ink the scrim is made of. */
-  ink: color.slateInk,
-  /** Top of the fade: clear. */
-  fadeFromOpacity: 0,
-  /** Behind the headline, subline, dots and button. */
-  panelOpacity: 0.8,
-  /** Height of the fade above the text panel. */
-  fadeHeight: 200,
-  /** Behind the status bar and the top controls; fades out downward. */
-  topOpacity: 0.5,
-  topHeight: 140,
-  /** Fill of the Skip pill (white label on a photo). */
-  pillOpacity: 0.6,
+export interface ScrimStop {
+  /** 0 at the top of the screen, 1 at the bottom. */
+  offset: number;
+  color: string;
+}
+
+export const WELCOME_MEDIA = {
+  ground: '#1B1815',
+  photo: {
+    /** Share of the screen height the photo box takes, from the top. */
+    heightRatio: 0.78,
+    opacity: 0.92,
+    /** Where, in the photo box, the fade out starts and where it is clear. */
+    fadeFrom: 0.55,
+    fadeTo: 0.98,
+  },
+  glowOpacity: 0.28,
+  scrim: [
+    { offset: 0, color: 'rgba(18, 13, 11, 0.33)' },
+    { offset: 0.25, color: 'rgba(18, 13, 11, 0)' },
+    { offset: 0.43, color: 'rgba(21, 16, 12, 0)' },
+    { offset: 0.72, color: 'rgba(21, 16, 12, 0.69)' },
+    { offset: 1, color: 'rgba(21, 17, 13, 0.8)' },
+  ] as const satisfies readonly ScrimStop[],
+  /** The wordmark's full stop. Decorative: the wordmark is a logo. */
+  wordmarkStop: '#F0C779',
+  dots: {
+    size: 7,
+    activeWidth: 26,
+    gap: 6,
+    active: '#F2CB88',
+    inactive: 'rgba(255, 255, 255, 0.31)',
+  },
+  /** Below this window height the title and the panel's padding step down. */
+  compactHeight: 690,
 } as const;
-
-function channel(hex: string, index: number): number {
-  return parseInt(hex.replace('#', '').slice(index * 2, index * 2 + 2), 16);
-}
-
-function linear(value: number): number {
-  const v = value / 255;
-  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-}
-
-function luminance(rgb: readonly [number, number, number]): number {
-  return 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2]);
-}
-
-function rgbOf(hex: string): [number, number, number] {
-  return [channel(hex, 0), channel(hex, 1), channel(hex, 2)];
-}
-
-/** The scrim ink at `opacity`, as a style colour. */
-export function introScrimColor(opacity: number): string {
-  const [r, g, b] = rgbOf(INTRO_SCRIM.ink);
-  return `rgba(${r}, ${g}, ${b}, ${opacity})`;
-}
-
-/**
- * WCAG contrast of `fg` text on the scrim ink laid at `opacity` over a
- * `photo` pixel. Colours are #RRGGBB.
- */
-export function contrastOverScrim(fg: string, photo: string, opacity: number): number {
-  const ink = rgbOf(INTRO_SCRIM.ink);
-  const under = rgbOf(photo);
-  const mixed: [number, number, number] = [
-    ink[0] * opacity + under[0] * (1 - opacity),
-    ink[1] * opacity + under[1] * (1 - opacity),
-    ink[2] * opacity + under[2] * (1 - opacity),
-  ];
-  const a = luminance(rgbOf(fg));
-  const b = luminance(mixed);
-  const [light, dark] = a > b ? [a, b] : [b, a];
-  return (light + 0.05) / (dark + 0.05);
-}

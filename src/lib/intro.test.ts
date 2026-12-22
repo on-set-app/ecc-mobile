@@ -1,6 +1,7 @@
 // The routing decision itself is tested in intro-gate.test.ts.
 import {
   INTRO_STORAGE_KEY,
+  RETIRED_INTRO_STORAGE_KEYS,
   INTRO_SEEN_VALUE,
   hasSeenIntro,
   hydrateIntroSeen,
@@ -21,6 +22,9 @@ jest.mock('@react-native-async-storage/async-storage', () => {
       setItem: jest.fn(async (k: string, v: string) => {
         store.set(k, v);
       }),
+      removeItem: jest.fn(async (k: string) => {
+        store.delete(k);
+      }),
     },
   };
 });
@@ -32,6 +36,9 @@ function memoryStorage(initial: Record<string, string> = {}) {
     setItem: async (key, value) => {
       store.set(key, value);
     },
+    removeItem: async (key) => {
+      store.delete(key);
+    },
   };
   return { store, storage };
 }
@@ -41,6 +48,9 @@ const failingStorage: IntroStorage = {
     throw new Error('storage unavailable');
   },
   setItem: async () => {
+    throw new Error('storage unavailable');
+  },
+  removeItem: async () => {
     throw new Error('storage unavailable');
   },
 };
@@ -58,7 +68,7 @@ describe('intro seen flag', () => {
   it('is written under the named, versioned key', async () => {
     const { store, storage } = memoryStorage();
     await markIntroSeen(storage);
-    expect(INTRO_STORAGE_KEY).toBe('ecc.intro.seen.v2');
+    expect(INTRO_STORAGE_KEY).toBe('ecc.intro.seen.v3');
     expect([...store.entries()]).toEqual([[INTRO_STORAGE_KEY, INTRO_SEEN_VALUE]]);
     expect(await hasSeenIntro(storage)).toBe(true);
   });
@@ -73,10 +83,10 @@ describe('intro seen flag', () => {
     expect(await hasSeenIntro(storage)).toBe(false);
   });
 
-  // v1 was also written by every sign-in, so on a device that signed in it
-  // says nothing about whether the photos were ever shown.
-  it('ignores the v1 flag', async () => {
-    const { storage } = memoryStorage({ 'ecc.intro.seen.v1': INTRO_SEEN_VALUE });
+  // v1 was also written by every sign-in; v2 was set by the slides before
+  // they were redrawn. Neither says the new slides were seen.
+  it.each(['ecc.intro.seen.v1', 'ecc.intro.seen.v2'])('ignores the retired %s flag', async (key) => {
+    const { storage } = memoryStorage({ [key]: INTRO_SEEN_VALUE });
     expect(await hasSeenIntro(storage)).toBe(false);
   });
 
@@ -100,6 +110,37 @@ describe('intro seen snapshot (what the gate reads during render)', () => {
   it('hydrates from storage', async () => {
     const { storage } = memoryStorage({ [INTRO_STORAGE_KEY]: INTRO_SEEN_VALUE });
     await hydrateIntroSeen(storage);
+    expect(isIntroSeen()).toBe(true);
+  });
+
+  it('shows the redrawn slides once on a phone that dismissed the old ones', async () => {
+    const { storage } = memoryStorage({ 'ecc.intro.seen.v2': INTRO_SEEN_VALUE });
+    await hydrateIntroSeen(storage);
+    expect(isIntroSeen()).toBe(false);
+  });
+
+  it('removes the retired flags and keeps the current one', async () => {
+    const { store, storage } = memoryStorage({
+      'ecc.intro.seen.v1': INTRO_SEEN_VALUE,
+      'ecc.intro.seen.v2': INTRO_SEEN_VALUE,
+      [INTRO_STORAGE_KEY]: INTRO_SEEN_VALUE,
+      'ecc.onboarded.v1': '1',
+    });
+    await hydrateIntroSeen(storage);
+    expect(RETIRED_INTRO_STORAGE_KEYS).toEqual(['ecc.intro.seen.v1', 'ecc.intro.seen.v2']);
+    expect([...store.keys()].sort()).toEqual([INTRO_STORAGE_KEY, 'ecc.onboarded.v1'].sort());
+    expect(isIntroSeen()).toBe(true);
+  });
+
+  it('hydrates even when the clean-up cannot write', async () => {
+    const storage: IntroStorage = {
+      getItem: async () => INTRO_SEEN_VALUE,
+      setItem: async () => undefined,
+      removeItem: async () => {
+        throw new Error('read-only');
+      },
+    };
+    await expect(hydrateIntroSeen(storage)).resolves.toBeUndefined();
     expect(isIntroSeen()).toBe(true);
   });
 

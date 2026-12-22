@@ -68,7 +68,7 @@ describe('SuccessScreen', () => {
 
   it('lays the texture from successBackdrop, still under the system Reduce Motion setting alone', () => {
     expect(screen).toMatch(/successBackdrop\(theme\.scheme\)/);
-    expect(backdrop).toMatch(/const allowed = !useAccessibilitySettings\(\)\.reduceMotion;/);
+    expect(backdrop).toMatch(/const allowed = useMotionAllowed\(\);/);
     expect(backdrop).not.toMatch(/use-motion-effects/);
     expect(backdrop).toMatch(/source=\{allowed \? source : \(stillSource \?\? source\)\}/);
     expect(backdrop).toMatch(/autoplay=\{allowed\}/);

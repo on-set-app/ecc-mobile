@@ -1,7 +1,7 @@
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
@@ -21,7 +21,7 @@ import { Text } from './Text';
 // TickMark is the box itself, shared with ChecklistField and the sign-up
 // consent: an ink fill with a canvas tick when checked, the control outline
 // when empty. It springs once when a press ticks it, only while motion is
-// allowed (Reduce Motion off and Motion effects on); the fill changes either
+// allowed (Reduce Motion off); the fill changes either
 // way. Never glass: a tick box sits in rows and sheets.
 // =============================================================================
 

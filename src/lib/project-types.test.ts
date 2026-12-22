@@ -268,7 +268,7 @@ describe('project-type filters (§3.5)', () => {
     );
   });
 
-  it('keeps an old saved search\'s projectType on a new server (it keeps its meaning)', () => {
+  it('keeps an old projectType filter on a new server (it keeps its meaning)', () => {
     expect(projectTypeFilterForServer({ projectType: 'COMMERCIAL' }, 'supported', INDEX)).toEqual({
       projectType: 'COMMERCIAL',
     });

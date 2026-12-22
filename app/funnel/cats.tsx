@@ -83,9 +83,9 @@ export default function FunnelCatsScreen() {
       const next = prev.includes(value)
         ? prev.filter((v) => v !== value)
         : [...prev, value];
-      // Persist every tap (not just Continue): the language button reloads
-      // the whole JS bundle, and unsaved taps would be lost (review
-      // finding). Fire-and-forget — storage failure only costs resilience.
+      // Persist every tap (not just Continue), so a reload loses no taps
+      // (review finding). Fire-and-forget — storage failure only costs
+      // resilience.
       void patchFunnel({ categories: next });
       return next;
     });

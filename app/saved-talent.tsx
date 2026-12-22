@@ -67,7 +67,7 @@ import { SAVED_TALENT_PAGE_DEFAULT, type SavedTalentRow } from '@/src/shared/dto
 //
 // Remove: swipe a row toward its start edge, its "Remove from saved"
 // VoiceOver / TalkBack action, or a long press. The house delete-with-Undo
-// (src/lib/deferred-commit.ts, as Saved searches): the row goes at once with
+// (src/lib/deferred-commit.ts): the row goes at once with
 // an Undo toast and the DELETE waits for the window to close; Undo cancels
 // it and nothing is sent. A failed DELETE brings the row back. The removals
 // live in one store for the app (below), so this screen opened again inside
