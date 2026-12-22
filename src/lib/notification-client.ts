@@ -1,6 +1,7 @@
 import type {
   ListNotificationsQuery,
   NotificationListResult,
+  NotificationSettings,
   NotificationView,
   UnreadCountResult,
 } from '../shared/dto/notification';
@@ -46,4 +47,20 @@ export function markAllNotificationsAsRead(): Promise<{ updatedCount: number }> 
     '/notifications/me/read-all',
     { method: 'POST', body: {} },
   );
+}
+
+/**
+ * The account's push switch (contract B8). A server without it answers
+ * 404, JSON or not (see nonJsonErrorAsApiError), and Settings keeps the
+ * device line.
+ */
+export function getNotificationSettings(): Promise<NotificationSettings> {
+  return apiRequest<NotificationSettings>('/me/notification-settings', {
+    method: 'GET',
+    nonJsonErrorAsApiError: true,
+  });
+}
+
+export function updateNotificationSettings(input: NotificationSettings): Promise<NotificationSettings> {
+  return apiRequest<NotificationSettings>('/me/notification-settings', { method: 'PATCH', body: input });
 }

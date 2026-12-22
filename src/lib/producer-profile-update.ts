@@ -1,4 +1,11 @@
-import type { ProducerOwnView } from '../shared/dto/producer';
+import {
+  cleanProducerPlace,
+  DEFAULT_PRODUCER_COUNTRY,
+  isEgyptGovernorate,
+  PRODUCER_PLACE_MAX_LENGTH,
+  PRODUCER_PORTFOLIO_LINKS_MAX,
+  type ProducerOwnView,
+} from '../shared/dto/producer';
 import {
   PRODUCER_GROUP_COMPANY_TYPE,
   ProducerEntityTypes,
@@ -6,6 +13,7 @@ import {
   type ProducerCompanyType,
 } from '../shared/enums';
 import type { ProducerAccountTypeTaxonomyView } from '../shared/taxonomy/producer-account-types';
+
 import {
   accountGroupEntityType,
   accountTypeMissing,
@@ -32,6 +40,19 @@ import { toProducerSocialLinks, type ProducerSocialRaw } from './producer-profil
 //           left out). An independent professional's is cleared (null) when
 //           there was one. `about` and `socialLinks` are always sent: empty
 //           clears them (socialLinks is a full-array replace).
+//
+// UX phase B3b: the website goes only when changed (a stored one from
+// before the https rule is kept as it is; emptied is null), and to a server
+// that has them, the country and the portfolio links (a full replace of up
+// to five, empty rows left out).
+//
+// B3b (head 30ae36b): the governorate and city follow the effective country
+// (the one picked, else the stored one, else EG). In EG the governorate is
+// picked from the list (required); anywhere else both are free text, 1–80
+// characters, sent cleaned (control, bidi and invisible characters out).
+// Moving to EG keeps a listed governorate and clears any other, so the
+// picker asks for one; moving away keeps the values as stored, in the text
+// fields.
 // =============================================================================
 
 export interface ProducerEditDraft {
@@ -48,6 +69,13 @@ export interface ProducerEditDraft {
   readonly jobTitle: string;
   readonly about: string;
   readonly socialRaw: ProducerSocialRaw;
+  /**
+   * The stored code as it came (a code this build does not know is kept, and
+   * shown as the code); null when the server does not store a country (before B3b).
+   */
+  readonly country: string | null;
+  /** The portfolio link boxes as typed (up to five). */
+  readonly portfolioLinks: readonly string[];
 }
 
 /** The form as the profile stands. */
@@ -67,6 +95,8 @@ export function producerEditDraftOf(profile: ProducerOwnView): ProducerEditDraft
     jobTitle: profile.jobTitle ?? '',
     about: profile.about ?? '',
     socialRaw,
+    country: profile.country ?? null,
+    portfolioLinks: profile.portfolioLinks ?? [],
   };
 }
 
@@ -141,9 +171,9 @@ export function buildProducerUpdate(
   const founded = draft.foundedYear.trim();
   const body: Record<string, unknown> = {
     companyName: draft.companyName.trim(),
-    governorate: draft.governorate,
-    city: draft.city.trim(),
-    website: website.length > 0 ? website : undefined,
+    governorate: editPlaceIsFreeText(draft) ? cleanProducerPlace(draft.governorate) : draft.governorate,
+    city: editPlaceIsFreeText(draft) ? cleanProducerPlace(draft.city) : draft.city.trim(),
+    website: website === original.website.trim() ? undefined : website.length > 0 ? website : null,
     // Cleared explicitly rather than omitted: a producer who deletes the
     // year means "I no longer want this shown".
     foundedYear: founded.length > 0 ? Number.parseInt(founded, 10) : null,
@@ -168,10 +198,135 @@ export function buildProducerUpdate(
   const about = draft.about.trim();
   body.about = about.length > 0 ? about : null;
   body.socialLinks = toProducerSocialLinks(draft.socialRaw);
+  if (draft.country !== null) {
+    // Only a country the producer picked: an unknown stored code stays as it is.
+    if (draft.country !== original.country) body.country = draft.country;
+    body.portfolioLinks = portfolioLinksToSend(draft.portfolioLinks).links;
+  }
   return withoutUndefined(body);
+}
+
+/**
+ * The portfolio list as sent, and the box each sent link came from: empty
+ * boxes left out, http upgraded to https and repeats dropped (the first box
+ * wins), as the schema and the server do. A refusal at
+ * `portfolioLinks.<i>` names a sent index; `boxOf[i]` is its box.
+ */
+export function portfolioLinksToSend(boxes: readonly string[]): {
+  readonly links: string[];
+  readonly boxOf: number[];
+} {
+  const links: string[] = [];
+  const boxOf: number[] = [];
+  const seen = new Set<string>();
+  boxes.forEach((box, index) => {
+    const trimmed = box.trim();
+    if (trimmed.length === 0) return;
+    const normalised = /^http:\/\//i.test(trimmed) ? `https://${trimmed.slice('http://'.length)}` : trimmed;
+    if (seen.has(normalised)) return;
+    seen.add(normalised);
+    links.push(trimmed);
+    boxOf.push(index);
+  });
+  return { links, boxOf };
+}
+
+/**
+ * Issues (the shared schema's or the server's) with each `portfolioLinks.<i>`
+ * path moved to the box that link came from; other issues as they are.
+ */
+export function issuesAtPortfolioBoxes<T extends { readonly path: readonly PropertyKey[] }>(
+  issues: readonly T[],
+  boxes: readonly string[],
+): T[] {
+  const { boxOf } = portfolioLinksToSend(boxes);
+  return issues.map((issue) => {
+    const [head, index, ...rest] = issue.path;
+    // A server issue's index can arrive as a number or a numeric string.
+    const sent = typeof index === 'number' ? index : typeof index === 'string' && /^\d+$/.test(index) ? Number(index) : -1;
+    if (head !== 'portfolioLinks' || boxOf[sent] === undefined) return issue;
+    return { ...issue, path: [head, boxOf[sent], ...rest] };
+  });
+}
+
+/** Room for another portfolio link box. */
+export function canAddPortfolioLink(links: readonly string[]): boolean {
+  return links.length < PRODUCER_PORTFOLIO_LINKS_MAX;
 }
 
 function withoutUndefined(body: Record<string, unknown>): Record<string, unknown> {
   for (const key of Object.keys(body)) if (body[key] === undefined) delete body[key];
   return body;
+}
+
+// -----------------------------------------------------------------------------
+// Governorate and city by country (B3b)
+// -----------------------------------------------------------------------------
+
+/** The country the place rules follow: the picked or stored one, else EG. */
+export function editCountry(draft: Pick<ProducerEditDraft, 'country'>): string {
+  return (draft.country ?? DEFAULT_PRODUCER_COUNTRY).toUpperCase();
+}
+
+/** Free-text governorate and city (any country but EG). */
+export function editPlaceIsFreeText(draft: Pick<ProducerEditDraft, 'country'>): boolean {
+  return editCountry(draft) !== DEFAULT_PRODUCER_COUNTRY;
+}
+
+/** How a listed governorate and city read as text in the UI language. */
+export interface PlaceLabels {
+  readonly governorate: (key: string) => string;
+  readonly city: (value: string) => string;
+}
+
+/**
+ * A country pick. Into EG: a listed governorate stays (the draft's, else the
+ * stored one with its city); any other is cleared, so the picker asks for
+ * one. Out of EG: the values stay (the stored ones if the draft was
+ * cleared), now as text; a governorate still a listed key, untouched, reads
+ * as its name in the UI language (with its city), and whatever the text
+ * fields end up holding is sent.
+ */
+export function withEditCountry(
+  draft: ProducerEditDraft,
+  original: ProducerEditDraft,
+  country: string,
+  labels?: PlaceLabels,
+): ProducerEditDraft {
+  const next = { ...draft, country };
+  if (editPlaceIsFreeText(next) === editPlaceIsFreeText(draft)) return next;
+  if (!editPlaceIsFreeText(next)) {
+    if (isEgyptGovernorate(draft.governorate)) return next;
+    if (isEgyptGovernorate(original.governorate)) {
+      return { ...next, governorate: original.governorate, city: original.city };
+    }
+    return { ...next, governorate: '', city: '' };
+  }
+  const kept =
+    draft.governorate.trim().length > 0
+      ? next
+      : { ...next, governorate: original.governorate, city: original.city };
+  if (labels === undefined || !isEgyptGovernorate(kept.governorate)) return kept;
+  return { ...kept, governorate: labels.governorate(kept.governorate), city: labels.city(kept.city) };
+}
+
+export type PlaceIssue = 'governorateMissing' | 'cityMissing' | 'governorateLength' | 'cityLength';
+
+/** What is wrong with the governorate and city for the draft's country. */
+export function editPlaceIssues(draft: ProducerEditDraft): {
+  readonly governorate?: PlaceIssue;
+  readonly city?: PlaceIssue;
+} {
+  if (!editPlaceIsFreeText(draft)) {
+    if (!isEgyptGovernorate(draft.governorate)) return { governorate: 'governorateMissing' };
+    return draft.city.trim().length < 1 ? { city: 'cityMissing' } : {};
+  }
+  const out: { governorate?: PlaceIssue; city?: PlaceIssue } = {};
+  const outside = (value: string) => {
+    const length = cleanProducerPlace(value).length;
+    return length < 1 || length > PRODUCER_PLACE_MAX_LENGTH;
+  };
+  if (outside(draft.governorate)) out.governorate = 'governorateLength';
+  if (outside(draft.city)) out.city = 'cityLength';
+  return out;
 }

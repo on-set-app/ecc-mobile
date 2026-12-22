@@ -1,4 +1,4 @@
-import { SetRoleInput } from './auth';
+import { AccountTypeInput } from './auth';
 import {
   DEFAULT_SIGNUP_CONFIG,
   OwnReferrals,
@@ -72,11 +72,10 @@ describe('code check (contract §3)', () => {
   });
 });
 
-describe('POST /auth/role (contract §4)', () => {
+describe('POST /auth/account-type (contract §4, B1)', () => {
   it('accepts referralCode and deviceId for a talent', () => {
-    const parsed = SetRoleInput.parse({
-      role: 'TALENT',
-      accountType: 'ADULT_TALENT',
+    const parsed = AccountTypeInput.parse({
+      type: 'TALENT',
       referralCode: 'ONSET-7KQ4M2XA',
       deviceId: 'device-1',
     });
@@ -84,8 +83,8 @@ describe('POST /auth/role (contract §4)', () => {
   });
 
   it('caps the code at 40 characters and the device id at 128', () => {
-    expect(SetRoleInput.safeParse({ role: 'TALENT', referralCode: 'A'.repeat(41) }).success).toBe(false);
-    expect(SetRoleInput.safeParse({ role: 'TALENT', deviceId: 'd'.repeat(129) }).success).toBe(false);
+    expect(AccountTypeInput.safeParse({ type: 'TALENT', referralCode: 'A'.repeat(41) }).success).toBe(false);
+    expect(AccountTypeInput.safeParse({ type: 'TALENT', deviceId: 'd'.repeat(129) }).success).toBe(false);
   });
 });
 

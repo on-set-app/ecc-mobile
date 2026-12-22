@@ -89,27 +89,6 @@
       ]
     },
     {
-      "id": "ready-for-a-take",
-      "title": "Ready for a take",
-      "prompt": "Create ONE new standalone transparent square editorial spot illustration for ON-SET professional casting app. Supplied image is STYLE REFERENCE ONLY, not an edit target: match its gently irregular cut-paper shapes, very fine print grain, charcoal #242321, warm ivory #F6F5F3 and gray #B7B1A7, tiny amber #E8A33D detail, restrained handcrafted character and ivory edging so dark objects remain legible on dark UI. Make the drawing a little simpler and flatter than the reference. No 3D, gradients, realistic shadows, background scenes, floor, words, letters, numbers, logos, people, faces, stars, confetti or UI. Genuine transparent background. The entire composition fits central 76% of square with generous clear margins; readable at 160px. One connected vignette, not a sheet. Subject: a modern portrait smartphone mounted on a small tabletop tripod, seen almost front-on with slight three-quarter depth. Charcoal phone body with broad warm-ivory edging, screen shows only four charcoal framing corners on an ivory field and an empty center. Three short charcoal tripod legs. A small folded ivory script page rests at the foot, with a tiny amber paper tab. No person, no record dot, no play triangle, no blinking light. Purpose: no recorded self-tapes yet. This must feel like real phone self-taping equipment, never a vintage movie camera.",
-      "generationSource": "/home/mariosobhy/.codex/generated_images/01a1e095-d35e-7572-b1b4-84e9188f00d4/exec-0c782929-1ab6-4687-bfed-30d0471c3dda.png",
-      "file": "assets/illustrations/between-takes/ready-for-a-take.png",
-      "sha256": "e65fd50611f6a91df567bd3ee75d81eab5f102769eb91ab5578076919680e775",
-      "width": 1254,
-      "height": 1254,
-      "bytes": 780478,
-      "alphaExtrema": [
-        0,
-        255
-      ],
-      "visibleBounds": [
-        0,
-        53,
-        1234,
-        1222
-      ]
-    },
-    {
       "id": "sent-for-review",
       "title": "Safely delivered",
       "prompt": "Create ONE new standalone transparent square editorial spot illustration for ON-SET professional casting app. Supplied image is STYLE REFERENCE ONLY, not an edit target: match its gently irregular cut-paper shapes, very fine print grain, charcoal #242321, warm ivory #F6F5F3 and gray #B7B1A7, tiny amber #E8A33D detail, restrained handcrafted character and ivory edging so dark objects remain legible on dark UI. Make the drawing a little simpler and flatter than the reference. No 3D, gradients, realistic shadows, background scenes, floor, words, letters, numbers, logos, people, faces, stars, confetti or UI. Genuine transparent background. The entire composition fits central 76% of square with generous clear margins; readable at 160px. One connected vignette, not a sheet. Subject: a single warm ivory call-sheet document resting securely inside a shallow charcoal paper in-tray, seen at a slight three-quarter angle. A short amber binder clip at the top holds two pages together, three broad charcoal rules suggest content, and the top corner of the front page is gently folded. Strong calm grounded composition. No checkmark, no stamp, no shield, no clock, no flying paper, no arrows. Purpose: application or casting call successfully delivered, still awaiting review; it must not visually imply approval, acceptance, verification, publication or booking.",
@@ -194,5 +173,5 @@
       ]
     }
   ],
-  "totalBytes": 8657954
+  "totalBytes": 7877476
 }

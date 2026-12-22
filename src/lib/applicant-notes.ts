@@ -8,10 +8,21 @@ import {
 
 // =============================================================================
 // applicant-notes — pure logic behind R-16 (the producer's private notes) and
-// the "Private notes" row on R-12. No React, so it is tested in node.
+// the "Team notes" row on R-12. No React, so it is tested in node.
 // =============================================================================
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+const NOT_FOUND_STATUS = 404;
+
+/**
+ * A delete answered 404: the note is already gone, or (UX phase B6) it is
+ * one the caller can't see. Either way it is gone for this reader: drop it
+ * and say nothing.
+ */
+export function noteDeleteWasGone(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { status?: unknown }).status === NOT_FOUND_STATUS;
+}
 
 /** A note this new reads "Just now" rather than a clock time. */
 export const NOTE_JUST_NOW_MS = 60 * 1000;

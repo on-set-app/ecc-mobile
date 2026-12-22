@@ -6,7 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { AnimatedIcon, Chip, SearchField, Text, useSelectIconTrigger, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
-import type { SkillLevelOption } from '@/src/lib/skill-levels';
+import { pickerSkillLevels, type SkillLevelOption } from '@/src/lib/skill-levels';
 import { defaultSkillLevel, normalizeSkillPicks, rememberUnlistedPicks } from '@/src/lib/skill-picks';
 import {
   offeredSkillValues,
@@ -195,7 +195,7 @@ export function SkillsAccordion({
       label: skillLabelFromIndex(index, skillValue, lang),
       picked: pick !== undefined,
       level: pick?.level ?? undefined,
-      ladder: levels ? ladders[levels] : undefined,
+      ladder: levels ? pickerSkillLevels(ladders, levels, pick?.level ?? undefined) : undefined,
       warn,
       warnOpen: warnOpenFor === skillValue,
       lang,

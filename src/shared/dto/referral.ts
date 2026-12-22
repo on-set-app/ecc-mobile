@@ -5,7 +5,7 @@ import { z } from 'zod';
 // backend's src/shared/dto/referral.ts (zod 3 there, zod 4 here): field names,
 // enum values and limits must match the contract byte for byte.
 // -----------------------------------------------------------------------------
-// Producers sign up exactly as before; only a TALENT's POST /auth/role carries
+// Producers sign up exactly as before; only a TALENT's POST /auth/account-type (B1) carries
 // `referralCode`. The server switch (`talentReferralRequired`) stays off until
 // the owner turns it on, and an app that cannot read it assumes it is off.
 // =============================================================================
@@ -17,9 +17,9 @@ export const REFERRAL_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const PERSONAL_REFERRAL_CODE_LENGTH = 8;
 export const CAMPAIGN_REFERRAL_CODE_MIN_LENGTH = 4;
 export const CAMPAIGN_REFERRAL_CODE_MAX_LENGTH = 24;
-/** `SetRoleInput.referralCode` limit, before server-side normalisation. */
+/** `AccountTypeInput.referralCode` limit, before server-side normalisation. */
 export const REFERRAL_CODE_INPUT_MAX_LENGTH = 40;
-/** `SetRoleInput.deviceId` limit. */
+/** `AccountTypeInput.deviceId` limit. */
 export const REFERRAL_DEVICE_ID_MAX_LENGTH = 128;
 /** The prefix a personal code is shown with (`ONSET-7KQ4M2XA`). */
 export const REFERRAL_DISPLAY_PREFIX = 'ONSET';
@@ -107,7 +107,7 @@ export const ReferralCheckResult = z.discriminatedUnion('valid', [
 ]);
 export type ReferralCheckResult = z.infer<typeof ReferralCheckResult>;
 
-/** `details` of a 400 REFERRAL_CODE_INVALID from POST /auth/role (§4). */
+/** `details` of a 400 REFERRAL_CODE_INVALID from POST /auth/account-type (§4; B1). */
 export const ReferralInvalidDetails = z.object({
   reason: z.enum(ReferralInvalidReasonValues),
   pausedMessage: LocalizedReferralMessage.nullish(),

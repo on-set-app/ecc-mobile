@@ -103,8 +103,8 @@ export function AccountTypeCard({ kind, glyph, title, sub, selected, onPress }: 
   );
 }
 
-/** The ink tick shared by the card's radio and the consent box. */
-export function CheckGlyph({ color, size = 12 }: { color: string; size?: number }) {
+/** The ink tick in the card's radio. */
+function CheckGlyph({ color, size = 12 }: { color: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path

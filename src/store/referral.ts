@@ -8,7 +8,8 @@ import type { SeatsSeen } from '../lib/referral-invite';
 // -----------------------------------------------------------------------------
 //   * The code from an invite link opened while signed out, normalised, with
 //     when it was kept. It pre-fills the Referral code field for 30 days and
-//     is cleared once any role is confirmed (auth-client.ts setRole).
+//     is cleared once the account type is chosen (auth-client.ts
+//     chooseAccountType) or a session arrives with it confirmed.
 //   * The seats the Invite friends screen last showed, per account, for the
 //     "seat earned" moment.
 // Storage failures degrade to "nothing kept": both are conveniences.

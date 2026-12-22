@@ -26,8 +26,8 @@ import { safeBack } from '@/src/lib/safe-back';
 import { getProject } from '@/src/lib/project-client';
 import { roleAddBlock, ROLE_ADD_BLOCK_COPY } from '@/src/lib/role-add-window';
 import { closeRole, deleteRole } from '@/src/lib/role-client';
-import { isArchivedDraft } from '@/src/lib/project-lifecycle';
-import { firstPublishedAtOf, isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
+import { mayDeleteDraft } from '@/src/lib/project-lifecycle';
+import { isRoleNotDeletable, roleRemovalAction } from '@/src/lib/role-removal';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
@@ -77,7 +77,8 @@ function RolesScreen() {
     step: PROJECT_WIZARD_STEPS.ROLES,
     isEditing: loaded !== null && loaded.status !== 'DRAFT',
     enabled: loaded !== null,
-    deletableProjectId: loaded && !firstPublishedAtOf(loaded) && !isArchivedDraft(loaded) ? loaded.id : null,
+    // Delete is offered to those who may delete it (B6: the owner).
+    deletableProjectId: loaded && mayDeleteDraft(loaded) ? loaded.id : null,
   });
 
   const refresh = useCallback(async () => {

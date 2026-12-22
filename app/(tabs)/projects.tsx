@@ -5,6 +5,8 @@ import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-nativ
 
 import {
   Button,
+  ListGroup,
+  ListRow,
   NotificationBell,
   RoundButton,
   ScreenHeader,
@@ -14,7 +16,7 @@ import {
   Stack,
   Text,
 } from '@/src/design/components';
-import { PlusGlyph } from '@/src/design/icons/glyphs';
+import { PersonGlyph, PlusGlyph } from '@/src/design/icons/glyphs';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -31,6 +33,7 @@ import {
 } from '@/src/lib/producer-verification-state';
 import { listOwnVerifications, loadProducerVerificationSummary } from '@/src/lib/verification-client';
 import { listOwnProjects, listOwnProjectStats } from '@/src/lib/project-client';
+import { listMyProjectInvites } from '@/src/lib/project-team-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
@@ -156,6 +159,9 @@ function ProjectsList() {
   // and `null` (still loading / unknown) intentionally renders no banner
   // rather than flashing an incorrect "verify" prompt.
   const [verification, setVerification] = useState<ProducerVerificationState | null>(null);
+  // UX phase B6: pending invitations onto other producers' projects. A row
+  // above the list while there are any; best-effort, like the stats.
+  const [projectInvites, setProjectInvites] = useState(0);
   const hasLoadedRef = useRef(false);
 
   const onCreate = useCallback(() => router.push('/projects/new' as never), [router]);
@@ -186,15 +192,20 @@ function ProjectsList() {
       // Counts are decoration on a list that must render without them. The
       // list is awaited; the stats settle alongside and a failure there
       // leaves the cards countless rather than taking the screen down.
-      const [projects, statRows, profile, verifications, summary] = await Promise.all([
+      const [projects, statRows, profile, verifications, summary, inviteCount] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
         getOwnProducerProfile().catch(() => null),
         listOwnVerifications().catch(() => null),
         // Null = a server without the summary (404): the set-1 rules below.
         loadProducerVerificationSummary().catch((): SummaryRead => SUMMARY_FAILED),
+        // Project invitations (B6): a failed read shows no row.
+        listMyProjectInvites()
+          .then((result) => result.items.length)
+          .catch(() => 0),
       ]);
       setLoad({ status: 'ready', projects });
+      setProjectInvites(inviteCount);
       if (statRows) setStats(indexStats(statRows));
       // "Needs you" needs the projects (live ones only) and the stats. Read
       // after the list paints, into its held slot; each row settles on its
@@ -328,6 +339,18 @@ function ProjectsList() {
         <VerifyBanner onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)} />
       ) : null}
       {verification === 'pending' ? <VerifyPendingNote /> : null}
+
+      {projectInvites > 0 ? (
+        <ListGroup>
+          <ListRow
+            title={t('projectInvites.row', { count: projectInvites })}
+            subtitle={t('projectInvites.rowSubtitle')}
+            leading={<PersonGlyph size={20} color={theme.text.primary} />}
+            chevron
+            onPress={() => router.push('/project-invites' as never)}
+          />
+        </ListGroup>
+      ) : null}
 
       {needsYou ? (
         <NeedsYou rows={needsYou.rows} capped={needsYou.capped} onOpen={onOpenNeed} />

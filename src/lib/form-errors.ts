@@ -151,6 +151,38 @@ export function applyServerErrors<F extends string>(
 }
 
 /**
+ * A row removed from a list whose rows are numbered fields (`fields[i]` is
+ * row i): the removed row's errors go, and each later row's server error,
+ * refused value and "shown" mark move up one with it, so no error is left
+ * under a different row.
+ */
+export function withoutListRow<F extends string>(
+  state: FormErrorState<F>,
+  fields: readonly F[],
+  index: number,
+): FormErrorState<F> {
+  if (index < 0 || index >= fields.length) return state;
+  const server: FieldErrorMap<F> = { ...state.server };
+  const serverValues: Partial<Record<F, unknown>> = { ...state.serverValues };
+  const wasRevealed = new Set<F>(state.revealed);
+  const revealed = state.revealed.filter((field) => !fields.includes(field));
+  for (let row = index; row < fields.length; row += 1) {
+    const field = fields[row];
+    const from = fields[row + 1];
+    delete server[field];
+    delete serverValues[field];
+    if (from === undefined) continue;
+    if (state.server[from] !== undefined) server[field] = state.server[from];
+    if (from in state.serverValues) serverValues[field] = state.serverValues[from];
+  }
+  fields.forEach((field, row) => {
+    const source = row < index ? field : fields[row + 1];
+    if (source !== undefined && wasRevealed.has(source)) revealed.push(field);
+  });
+  return { ...state, server, serverValues, revealed };
+}
+
+/**
  * What is on screen now, per field, in screen order. With `values`, a server
  * error shows only while its field still holds the value that was refused.
  */

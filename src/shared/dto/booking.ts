@@ -8,6 +8,7 @@ import {
 } from '../enums';
 
 import { ConflictInfo } from './availability';
+import { ConsentsInput } from './consent';
 
 // =============================================================================
 // Booking — Sprint 5 aggregate.
@@ -43,6 +44,8 @@ export const IssueBookingInput = z.object({
   note: z.string().trim().max(1000).optional(),
   replyBy: z.string().regex(CALENDAR_DAY_PATTERN).optional(),
   usageTerms: z.string().trim().max(USAGE_TERMS_MAX_LENGTH).optional(),
+  // Contract B5: OFFER_NO_PAYMENTS_OR_CONTRACTS, sent only when ticked.
+  consents: ConsentsInput.optional(),
 });
 export type IssueBookingInput = z.infer<typeof IssueBookingInput>;
 
@@ -248,6 +251,17 @@ export const BookingView = z.object({
    * otherwise (and from older servers). Never shown anywhere else.
    */
   talentAllergies: z.string().nullable().optional(),
+  /**
+   * UX phase B3b: the project owner's account phone, the talent's side of
+   * talentAllergies. On the booked talent's reads (GET /v1/bookings/me/:id
+   * and the rows of GET /v1/bookings/me) it is the phone while the booking
+   * is ACCEPTED and the talent has not blocked the producer, else null (also
+   * when the account has no phone). Absent everywhere else (the producer's
+   * reads, write responses including accept's, the thread offer card) and
+   * from older servers, so re-read the booking after accepting. Shown by the
+   * talent's booking screen (see withKeptProducerPhone for the write paths).
+   */
+  producerPhone: z.string().nullable().optional(),
 });
 export type BookingView = z.infer<typeof BookingView>;
 

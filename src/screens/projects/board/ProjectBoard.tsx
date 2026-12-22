@@ -68,6 +68,7 @@ import {
 } from '@/src/lib/project-board';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
 import { hasProjectSettings, isArchivedDraft } from '@/src/lib/project-lifecycle';
+import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { isMinorApplicant } from '@/src/lib/role-fit';
 import { safeBack } from '@/src/lib/safe-back';
 import { skillMatchTags } from '@/src/lib/skill-match';
@@ -92,8 +93,9 @@ import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows'
 // Back, the role title as a menu to switch role (or all roles), and a round
 // "…" holding sort, Select, the cancelled and declined offers, and the
 // project's own screens and actions (dates, deadline and address; client
-// links; project details; Project settings, which holds editing, finishing
-// and archiving).
+// links; project details; Project team; Project settings, which holds
+// editing, finishing and archiving). UX phase B6: each entry shows only
+// where the caller's permission allows it.
 //
 // Content: the facts line "Project · dates · place", then one segmented
 // control, scrolling sideways when the five do not fit:
@@ -216,6 +218,13 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   }
 
   const castingOpen = projectAcceptsCastingActions(project);
+  // UX phase B6: what the caller's permission on the project allows. Row
+  // triage (swipe, long press) shortlists; it also decides only for those
+  // who may (a reviewer just shortlists).
+  const can = (action: Parameters<typeof projectAllows>[1]) => projectAllows(project, action);
+  const canTriageRows = castingOpen && can('APPLICANT_SHORTLIST');
+  const canDecide = can('APPLICANT_DECIDE');
+
   // ---------------------------------------------------------------------------
   // Reads
   // ---------------------------------------------------------------------------
@@ -457,6 +466,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         // A block closed it: "This application is closed.", then re-read so
         // the closed row leaves the board.
         if (isApplicationClosedError(err)) void refreshApps(view, sort);
+        // The caller's permission changed under them: re-read the project.
+        if (isProjectTeamRefusal(err)) void refreshProject();
         toast.showServerError(
           apiErrorCopy(err, t, {
             fallbackKey:
@@ -470,7 +481,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         void settleTriage();
       }
     },
-    [apps, counts, refreshApps, settleTriage, sort, t, toast, view],
+    [apps, counts, refreshApps, refreshProject, settleTriage, sort, t, toast, view],
   );
 
   // Not this time is final and tells the talent, so it asks first.
@@ -494,7 +505,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
 
   const onSwipe = (app: ApplicationView, action: SwipeAction) => {
     if (action === SwipeActions.Shortlist) void triage(app, action);
-    else confirmReject(app);
+    else if (canDecide) confirmReject(app);
   };
 
   const openRowActions = (app: ApplicationView) => {
@@ -506,7 +517,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           variant: 'secondary',
           onPress: () => void triage(app, SwipeActions.Shortlist),
         },
-        { label: t('applications.rejectCta'), variant: 'destructive', onPress: () => confirmReject(app) },
+        ...(canDecide
+          ? [{ label: t('applications.rejectCta'), variant: 'destructive' as const, onPress: () => confirmReject(app) }]
+          : []),
       ],
       cancelLabel: t('common.cancel'),
     });
@@ -651,7 +664,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         },
       });
     }
-    if (live) {
+    if (live && can('PROJECT_EDIT')) {
       actions.push({
         label: t('projects.board.menu.schedule'),
         variant: 'secondary',
@@ -659,10 +672,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       });
     }
     // An archived draft's board is opened from its details: client links
-    // stay with live and closed calls (as on the details), and Project
-    // details goes back there rather than stacking another copy.
+    // stay with live and closed calls (as on the details), for those who
+    // may manage them (B6), and Project details goes back there rather
+    // than stacking another copy.
     const archived = isArchivedDraft(project);
-    if (!archived) {
+    if (!archived && can('CLIENT_LINK_MANAGE')) {
       actions.push({
         label: t('clientLinks.row.title'),
         variant: 'secondary',
@@ -676,8 +690,17 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         ? () => safeBack(router, `/projects/${project.id}/details`)
         : () => go('/projects/[id]/details'),
     });
+    // Older servers have no teams (no myPermission on the project).
+    if (project.myPermission !== undefined) {
+      actions.push({
+        label: t('projectTeam.title'),
+        variant: 'secondary',
+        onPress: () => go('/projects/[id]/team'),
+      });
+    }
     // Editing, finishing and archiving the project live in its settings
-    // (UI/UX step 4a); a finished project has none of them.
+    // (UI/UX step 4a); a finished project has none of them, and B6 hides it
+    // from a teammate it has nothing for (a reviewer or a viewer).
     if (hasProjectSettings(project)) {
       actions.push({
         label: t('projects.settings.title'),
@@ -734,7 +757,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         t(`applications.trust.${tag.kind}Skills`, { hits: tag.hits, total: tag.total }),
       ),
     ]);
-    const canTriage = view === BoardSegments.New && app.status === ApplicationStatuses.SUBMITTED && castingOpen;
+    const canTriage = view === BoardSegments.New && app.status === ApplicationStatuses.SUBMITTED && canTriageRows;
     return (
       <PersonRow
         key={app.id}
@@ -757,7 +780,10 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         onLongPress={canTriage && !selectMode ? () => openRowActions(app) : undefined}
         triage={
           canTriage && !selectMode
-            ? { onShortlist: () => void triage(app, SwipeActions.Shortlist), onReject: () => confirmReject(app) }
+            ? {
+                onShortlist: () => void triage(app, SwipeActions.Shortlist),
+                onReject: canDecide ? () => confirmReject(app) : undefined,
+              }
             : undefined
         }
         swipe={canTriage && !selectMode ? (action) => onSwipe(app, action) : undefined}
@@ -831,7 +857,13 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     .filter(Boolean)
     .join(' · ');
   const hintKey = BOARD_HINT_KEYS[view];
-  const showHint = hintKey !== null && (view !== BoardSegments.New || castingOpen);
+  // Each hint names an action ("Swipe right to shortlist", "Tap a person to
+  // make an offer"): it shows only to whoever may take it.
+  const showHint =
+    hintKey !== null &&
+    (view === BoardSegments.New
+      ? canTriageRows && canDecide
+      : view !== BoardSegments.Shortlist || can('OFFER_SEND'));
 
   const bookingRows =
     folder === null && view !== CLOSED_OFFERS_VIEW && scoped
@@ -992,7 +1024,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
             compareEnabled={compareEnabled}
             rejectEnabled={rejectableIds.length > 0}
             onCompare={openCompare}
-            onReject={openBulkReject}
+            onReject={canDecide ? openBulkReject : undefined}
           />
         ) : undefined
       }
@@ -1019,13 +1051,15 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         </Stack>
 
         {/* Only when the deadline sweep closed roles. */}
-        <ReopenApplicationsCard
-          project={project}
-          onReopened={(updated) => {
-            setProject(updated);
-            void refreshProject();
-          }}
-        />
+        {can('PROJECT_EDIT') ? (
+          <ReopenApplicationsCard
+            project={project}
+            onReopened={(updated) => {
+              setProject(updated);
+              void refreshProject();
+            }}
+          />
+        ) : null}
 
         {/* One control row: the four stages and Rejected. It scrolls
             sideways rather than cut a label at large text sizes. */}

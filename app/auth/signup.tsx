@@ -1,138 +1,166 @@
-import { Redirect, Stack as RouterStack, useFocusEffect, useNavigation, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { type ScrollViewInstance } from 'react-native';
 
-import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
-import { Button, FormMessage, Input, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
-import { updateMyName } from '@/src/lib/auth-client';
-import { SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
-import { cleanFullName, fullNameIssue } from '@/src/lib/password-auth';
-import { nameSaveOutcome, nameStepVariant } from '@/src/lib/post-auth';
-import { FULL_NAME_MAX_LENGTH } from '@/src/shared/dto/auth';
-import { enterSignedIn, signOutToWelcome } from '@/src/lib/sign-out';
-import { clearFunnel, getFunnel, patchFunnel } from '@/src/store/funnel';
-import { setSessionFullName, useSession } from '@/src/store/session';
+import { ConsentCheckbox } from '@/src/components/ConsentCheckbox';
+import { Button, FormMessage, Input, Stack, Text, TickBox } from '@/src/design/components';
+import { useFormErrors } from '@/src/design/use-form-errors';
+import { passwordSignUp } from '@/src/lib/auth-client';
+import { AUTH_NOTICES, AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import {
+  SIGN_UP_FIELDS,
+  cleanFullName,
+  fullNameIssue,
+  parsedEmail,
+  signUpErrorPlacement,
+  signUpFormIssues,
+  signUpTicksIssueKey,
+  type SignUpField,
+} from '@/src/lib/password-auth';
+import { AUTH_NOTICE_COPY, authNoticeFromParam } from '@/src/lib/post-auth';
+import { safeBack } from '@/src/lib/safe-back';
+import { AGE_CONFIRMATION_VERSION, LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
+import { FULL_NAME_MAX_LENGTH, LOGIN_EMAIL_MAX_LENGTH } from '@/src/shared/dto/auth';
+import { AuthScreen } from '@/src/screens/auth/AuthScreen';
+import { OrDivider } from '@/src/screens/auth/OrDivider';
+import { PasswordInput } from '@/src/screens/auth/PasswordInput';
+import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
+import { SocialButtons, useSocialAvailability, type SocialProvider } from '@/src/screens/auth/SocialButtons';
+import { AUTH_FINISH_ERROR_KEY, useAuthFinish } from '@/src/screens/auth/useAuthFinish';
+import { useLocalizedIssues } from '@/src/screens/auth/use-localized-issues';
+import { useReferralField } from '@/src/screens/auth/useReferralField';
+import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 
 // =============================================================================
-// Your name (A-05) — the step right after a new account is made (2026-12-17:
-// after Apple, Google or Sign up with email; useAuthFinish opens it). The
-// full name, and for talent the optional stage name. The account and session
-// exist already, so the bar offers Sign out instead of Back.
-// -----------------------------------------------------------------------------
-// Continue saves the name (2-120 characters) with PATCH /me. It also stays in
-// the sign-up draft, which the talent's profile wizard reads for the display
-// and stage names. A server deployed before PATCH /me (404/405/501) lets the
-// user on (nameSaveOutcome); any other failure is said above the button and
-// Continue retries. Then the root gate opens the role's onboarding. After a
-// first Apple sign-up the server has already filled the name Apple gave, and
-// the field starts with it.
-// The root gate also opens this step for a session whose name is still null
-// (the app was closed here), so the step cannot be skipped for good.
+// Create account (B1) — /auth/signup. Back, "Create account", Continue with
+// Apple / Google, an "or" divider, then full name, email, password (8–128,
+// Show / Hide), the Referral code (optional; pre-filled from an invite
+// link), and two ticks: "I agree to the Terms and the Privacy Policy" and
+// "I am 18 or older". Both ticks are required, for the email form and for
+// Apple / Google alike (no account is made without them); every
+// sign-up sends them as `consent` with `ageConfirmationVersion`. Under them:
+// a parent or guardian makes a child's account. Create account, then "Already
+// have an account? Sign in".
+//   * No type here: B1 asks it next (Choose your account), and the referral
+//     code waits in the sign-up draft to go with Talent. It is not checked
+//     on submit: the sign-up does not carry it, so an invalid code is caught
+//     on Choose your account, where the field shows the refusal (B1 contract
+//     §3.3).
+//   * POST /auth/password/signup, then the name is saved (PATCH /me) and the
+//     root gate opens Choose your account, then Verify email.
+//   * EMAIL_IN_USE under the email, with "Sign in with this email";
+//     WEAK_PASSWORD under the password (by its reason); anything else above
+//     the button. Never a toast.
+// `notice=noAccount`: an Apple / Google sign-in found no account.
 // =============================================================================
 
-const PERSIST_DEBOUNCE_MS = 400;
+const SIGN_UP_NOTICES = [AUTH_NOTICES.NoAccount] as const;
 
-export default function NameStepScreen() {
+export default function CreateAccountScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
-  const navigation = useNavigation();
-  const session = useSession();
-  const steps = useSignupSteps('account');
+  const params = useLocalSearchParams<{ notice?: string }>();
+  const opening = authNoticeFromParam(params.notice, SIGN_UP_NOTICES);
+  const available = useSocialAvailability();
+  const social = useSocialSignIn({ intent: 'signup' });
+  const { finish, hasPending, retryPending } = useAuthFinish();
+  const referral = useReferralField({ isTalent: true, lang, persistToDraft: true, alwaysForTalent: true });
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
-  const [hydrated, setHydrated] = useState(false);
   const [fullName, setFullName] = useState('');
-  const [nameTouched, setNameTouched] = useState(false);
-  const [stageName, setStageName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [terms, setTerms] = useState(false);
+  const [adult, setAdult] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  // The server refused the name itself (400): said under the field.
-  const [nameRefused, setNameRefused] = useState(false);
-
-  // The draft holds a name Apple gave or one typed before (the app closed in
-  // between). The role comes from the session, which outlives the draft.
-  useEffect(() => {
-    void getFunnel().then((draft) => {
-      if (draft.fullName) setFullName(draft.fullName);
-      if (draft.stageName) setStageName(draft.stageName);
-      setHydrated(true);
-    });
-  }, []);
-
-  // Debounced persist so leaving mid-typing can't lose the name. Gated on
-  // `hydrated` so the initial empty state never clobbers a stored one.
-  useEffect(() => {
-    if (!hydrated) return;
-    const handle = setTimeout(() => {
-      void patchFunnel({
-        fullName: fullName.trim(),
-        stageName: stageName.trim() ? stageName.trim() : undefined,
-      });
-    }, PERSIST_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [hydrated, fullName, stageName]);
-
-  // Signed in already: Android's back must not return to the signed-out
-  // screens. Sign out is the way back.
-  useFocusEffect(
-    useCallback(() => {
-      const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
-      return () => sub.remove();
-    }, []),
-  );
-
-  if (session.status !== 'signed-in') return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
+  const [notice, setNotice] = useState(opening ? t(AUTH_NOTICE_COPY[opening].key) : null);
+  // EMAIL_IN_USE: the address Sign in opens with.
+  const [signInEmail, setSignInEmail] = useState<string | null>(null);
 
   const nameIssue = fullNameIssue(fullName);
-  const nameValid = nameIssue === null;
-  // Until the draft is read nothing role-specific is drawn (step bar,
-  // subtitle, stage name). An account whose role is not confirmed yet gets
-  // the neutral step: /role asks next.
-  const variant = nameStepVariant(session.pair.user);
-  const isTalent = hydrated && variant === 'talent';
-  const isProducer = hydrated && variant === 'producer';
+  const fieldIssues = useLocalizedIssues(signUpFormIssues({ email, password }));
+  const errors: Partial<Record<SignUpField, string>> = {
+    ...fieldIssues,
+    ...(nameIssue ? { fullName: t(nameIssue.key, nameIssue.params) } : {}),
+  };
+  const form = useFormErrors<SignUpField>({
+    order: SIGN_UP_FIELDS,
+    errors,
+    values: { fullName, email, password },
+    scrollRef,
+  });
 
-  async function onContinue() {
-    if (!nameValid || inFlight.current) return;
+  const anySocial = available.apple || available.google;
+  const busy = submitting || social.busy !== null;
+
+  /** Both ticks, or the line that says so (read out by VoiceOver). */
+  const ticksOk = (): boolean => {
+    const key = signUpTicksIssueKey({ terms, adult });
+    if (key) form.setMessage(t(key));
+    return key === null;
+  };
+
+  const openLegal = (tab: 'terms' | 'privacy') =>
+    router.push({ pathname: AUTH_ROUTES.Legal, params: { tab, from: SIGNED_OUT_ENTRY_ROUTE } } as never);
+
+  const onSocial = async (provider: SocialProvider) => {
+    setNotice(null);
+    form.setMessage(null);
+    if (!ticksOk()) return;
+    const failure = await social.run(provider);
+    if (failure) form.setMessage(t(failure.key));
+  };
+
+  async function send(): Promise<void> {
+    const address = parsedEmail(email);
+    if (!address) return;
+    let pair;
+    try {
+      pair = await passwordSignUp({
+        email: address,
+        password,
+        consent: {
+          termsVersion: LEGAL_DOC_VERSIONS.TERMS,
+          privacyVersion: LEGAL_DOC_VERSIONS.PRIVACY,
+          locale: lang,
+          ageConfirmationVersion: AGE_CONFIRMATION_VERSION,
+        },
+      });
+    } catch (error) {
+      const placement = signUpErrorPlacement(error);
+      if (placement.offerSignIn) setSignInEmail(address);
+      const fields: Partial<Record<SignUpField, string>> = {};
+      for (const field of SIGN_UP_FIELDS) {
+        const key = placement.fields[field];
+        if (key) fields[field] = t(key);
+      }
+      form.showServerErrors({ fields, message: placement.messageKey ? t(placement.messageKey) : null });
+      return;
+    }
+    await finish(pair, { passwordSignUp: true, saveName: cleanFullName(fullName) });
+  }
+
+  async function onSubmit() {
+    if (inFlight.current) return;
+    setSignInEmail(null);
+    setNotice(null);
+    if (!hasPending()) {
+      if (!form.validate()) return;
+      if (!ticksOk()) return;
+    }
     inFlight.current = true;
     setSubmitting(true);
-    setSubmitError(null);
+    form.setMessage(null);
     try {
-      const name = cleanFullName(fullName);
-      await patchFunnel({
-        fullName: name,
-        stageName: stageName.trim() ? stageName.trim() : undefined,
-      });
-      try {
-        await updateMyName({ fullName: name });
-      } catch (error) {
-        const outcome = nameSaveOutcome(error);
-        if (outcome === 'invalid') {
-          setNameRefused(true);
-          return;
-        }
-        if (outcome === 'retry') {
-          setSubmitError(t('auth.name.saveFailed'));
-          return;
-        }
-      }
-      // The gate reads the stored session's name: with it, no more name
-      // step. A name an older server could not take (no PATCH /me) stays
-      // there through later token refreshes (mergeIncomingPair).
-      await setSessionFullName(name);
-      // Only the talent's profile wizard reads the draft (and clears it).
-      // Nothing reads a producer's once the session holds the name.
-      if (isProducer) await clearFunnel();
-      enterSignedIn(navigation, router);
+      // The account was made and only storing the session failed: finish
+      // that instead of signing up again (EMAIL_IN_USE).
+      if (hasPending()) await retryPending();
+      else await send();
     } catch {
-      setSubmitError(t('auth.name.saveFailed'));
+      form.setMessage(t(AUTH_FINISH_ERROR_KEY));
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -140,91 +168,124 @@ export default function NameStepScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <RouterStack.Screen options={{ gestureEnabled: false }} />
-      <SafeAreaView style={{ flex: 1 }}>
-        <FunnelHeader
-          onSignOut={() => void signOutToWelcome(router)}
-          steps={isTalent ? steps : undefined}
-        />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
-        >
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              paddingHorizontal: space[4],
-              paddingTop: space[5],
-              paddingBottom: space[6],
-              gap: space[6],
-            }}
-          >
-            <WithPageIllustration kind="stage-door">
-              <Stack gap={1}>
-                <Text variant="title1" accessibilityRole="header">
-                  {t('auth.signup.title')}
-                </Text>
-                {isTalent || isProducer ? (
-                  <Text variant="callout" tone="secondary">
-                    {isTalent ? t('auth.signup.subTalent') : t('auth.signup.subProducer')}
-                  </Text>
-                ) : null}
-              </Stack>
-            </WithPageIllustration>
-
-            <Stack gap={4}>
-              <Input
-                label={t('auth.signup.fullName')}
-                value={fullName}
-                onChangeText={(next) => {
-                  setFullName(next);
-                  setSubmitError(null);
-                  setNameRefused(false);
-                }}
-                onBlur={() => setNameTouched(true)}
-                autoComplete="name"
-                textContentType="name"
-                maxLength={FULL_NAME_MAX_LENGTH}
-                error={
-                  nameRefused
-                    ? t('auth.name.refused')
-                    : nameTouched && nameIssue
-                      ? t(nameIssue.key, nameIssue.params)
-                      : undefined
-                }
-              />
-
-              {/* A stage name is a performer's thing: the producer path
-                  never shows it (pilot A-05). */}
-              {isTalent ? (
-                <Input
-                  label={t('auth.signup.stageName')}
-                  value={stageName}
-                  onChangeText={setStageName}
-                  placeholder={t('auth.signup.stagePh')}
-                  maxLength={80}
-                  helper={t('auth.signup.stageHelp')}
-                />
-              ) : null}
-
-              <FormMessage message={submitError} />
-            </Stack>
-          </ScrollView>
-
-          <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
+    <AuthScreen
+      title={t('auth.signUp.title')}
+      onBack={() => safeBack(router, SIGNED_OUT_ENTRY_ROUTE as never)}
+      scrollRef={scrollRef}
+      footer={
+        <>
+          <Button
+            label={t('auth.form.createAccount')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={submitting}
+            disabled={social.busy !== null}
+            onPress={() => void onSubmit()}
+          />
+          <Stack gap={1} style={{ alignItems: 'center' }}>
+            <Text variant="footnote" tone="secondary" align="center">
+              {t('auth.signUp.haveAccount')}
+            </Text>
             <Button
-              label={t('common.continue')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={submitting}
-              disabled={!nameValid}
-              onPress={() => void onContinue()}
+              label={t('auth.signIn.cta')}
+              variant="ghost"
+              size="sm"
+              onPress={() => router.replace(AUTH_ROUTES.SignIn as never)}
             />
-          </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </View>
+          </Stack>
+        </>
+      }
+    >
+      <FormMessage message={notice} tone="notice" />
+
+      {anySocial ? (
+        <Stack gap={4}>
+          <SocialButtons
+            available={available}
+            busy={social.busy}
+            disabled={submitting}
+            onPress={(provider) => void onSocial(provider)}
+          />
+          <OrDivider label={t('auth.signIn.or')} />
+        </Stack>
+      ) : null}
+
+      <Stack gap={4}>
+        <Input
+          ref={form.inputRef('fullName')}
+          label={t('auth.signUp.fullName')}
+          value={fullName}
+          onChangeText={setFullName}
+          onBlur={() => form.blur('fullName')}
+          autoComplete="name"
+          textContentType="name"
+          returnKeyType="next"
+          readOnly={submitting}
+          maxLength={FULL_NAME_MAX_LENGTH}
+          error={form.errorFor('fullName')}
+        />
+        <Input
+          ref={form.inputRef('email')}
+          label={t('auth.emailLabel')}
+          value={email}
+          onChangeText={setEmail}
+          onBlur={() => form.blur('email')}
+          placeholder={t('auth.emailPh')}
+          keyboardType="email-address"
+          textContentType="username"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="next"
+          // Addresses are LTR even inside the Arabic layout.
+          style={{ writingDirection: 'ltr' }}
+          readOnly={submitting}
+          maxLength={LOGIN_EMAIL_MAX_LENGTH}
+          error={form.errorFor('email')}
+        />
+        {signInEmail ? (
+          <Button
+            label={t('auth.signUp.signInInstead')}
+            variant="ghost"
+            size="sm"
+            onPress={() => router.replace({ pathname: AUTH_ROUTES.SignIn, params: { email: signInEmail } } as never)}
+          />
+        ) : null}
+        <PasswordInput
+          ref={form.inputRef('password')}
+          purpose="new"
+          label={t('auth.form.password')}
+          value={password}
+          onChangeText={setPassword}
+          onBlur={() => form.blur('password')}
+          returnKeyType="next"
+          readOnly={submitting}
+          helper={t('auth.form.passwordHint')}
+          error={form.errorFor('password')}
+        />
+        <ReferralCodeField field={referral} disabled={busy} />
+      </Stack>
+
+      <Stack gap={1}>
+        <ConsentCheckbox
+          checked={terms}
+          onToggle={() => setTerms((on) => !on)}
+          lead={t('auth.signUp.terms.lead')}
+          termsLabel={t('auth.legal.terms')}
+          joiner={t('auth.signUp.terms.joiner')}
+          privacyLabel={t('auth.legal.privacy')}
+          tail={t('auth.legal.end')}
+          onOpenTerms={() => openLegal('terms')}
+          onOpenPrivacy={() => openLegal('privacy')}
+        />
+        <TickBox checked={adult} onToggle={() => setAdult((on) => !on)} label={t('auth.signUp.adult')} />
+        <Text variant="footnote" tone="secondary">
+          {t('auth.signUp.childNote')}
+        </Text>
+      </Stack>
+
+      <FormMessage ref={form.messageRef()} message={form.message} />
+    </AuthScreen>
   );
 }

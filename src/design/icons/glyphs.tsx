@@ -180,3 +180,58 @@ export function BookmarkGlyph({ size = 14, color, filled = false }: GlyphProps &
     </Svg>
   );
 }
+
+/** Filters: three lines, each with its stop (the header's round Filters button). */
+export function FilterGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M4 6h16M4 12h16M4 18h16" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Circle cx={9} cy={6} r={2.2} fill={color} />
+      <Circle cx={15} cy={12} r={2.2} fill={color} />
+      <Circle cx={8} cy={18} r={2.2} fill={color} />
+    </Svg>
+  );
+}
+
+/** A push pin, tilted: a pinned conversation. Not the map pin (PinGlyph). */
+export function PushPinGlyph({ size = 14, color, filled = false }: GlyphProps & { filled?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M14.6 3.4l6 6-2.3.6-3.5 3.5.3 4.2-1.6 1.6-3.2-3.2L5 21l-1-1 4.9-5.3-3.2-3.2 1.6-1.6 4.2.3 3.5-3.5.6-2.3z"
+        fill={filled ? color : 'none'}
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/**
+ * A curved arrow back to the leading edge: replying. Points to the leading
+ * edge in left-to-right; mirror it in right-to-left.
+ */
+export function ReplyGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M9.5 6L4 11.5 9.5 17M4.5 11.5H14a6 6 0 0 1 6 6V19"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** Two ticks: mark everything as read. */
+export function ReadAllGlyph({ size = 14, color }: GlyphProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M2.5 12.5l4.5 4.5 9-10" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M12 16.5l.5.5 9-10" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}

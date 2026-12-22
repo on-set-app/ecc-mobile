@@ -14,6 +14,7 @@ import {
   TalentCategoryValues,
   ShootModeValues,
 } from '../enums';
+import { RoleCriteriaViewFields } from './role-criteria';
 import { SocialLink } from './talent';
 
 import { ConflictInfo } from './availability';
@@ -186,6 +187,8 @@ export const DiscoverRoleView = z.object({
    * which must not be rendered as "no conflict".
    */
   conflict: ConflictInfo.nullable(),
+  // UX phase B3a: the ten criteria (a server before B3a sends none), null = any.
+  ...RoleCriteriaViewFields,
 });
 export type DiscoverRoleView = z.infer<typeof DiscoverRoleView>;
 

@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
@@ -14,6 +14,7 @@ import {
   RatingInput,
   RatingStars,
   Section,
+  ScreenHeader,
   Stack,
   Surface,
   Text,
@@ -27,19 +28,37 @@ import { StateIllustration } from '@/src/design/illustrations/StateIllustration'
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
-import { bookingClosedNoteKey, bookingHeadlineKey, isBookingClosed } from '@/src/lib/booking-closed';
+import {
+  BOOKING_CLOSED_COPY_KEYS,
+  bookingClosedNoteKey,
+  bookingHeadlineKey,
+  isBookingClosed,
+} from '@/src/lib/booking-closed';
 import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
-import { isBookingClosedError, parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
-import { shouldShowScheduleCheck } from '@/src/lib/conflict';
+import {
+  isBookingClosedError,
+  parseCompleteTooEarly,
+  talentShootStepRefusal,
+  type TalentShootStepRefusal,
+} from '@/src/lib/booking-error-codes';
 import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
-import { bookingDetailActions } from '@/src/lib/detail-layout';
+import {
+  bookingDetailActions,
+  talentShootSteps,
+  withKeptProducerPhone,
+  type TalentShootStep,
+} from '@/src/lib/detail-layout';
+import { getProject } from '@/src/lib/project-client';
+import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
   acceptBooking,
   cancelBooking,
   completeBooking,
+  completeMyBooking,
+  confirmMyBookingAttendance,
   declineBooking,
   getMyBooking,
   getProducerBooking,
@@ -51,10 +70,11 @@ import {
 } from '@/src/lib/rating-client';
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
-import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
+import { TalentBookingBody, talentBookingTitleKey } from '@/src/screens/booking/TalentBookingBody';
+import { DetailShell } from '@/src/screens/detail/DetailShell';
 import { DetailMoreButton, useDetailHardwareBack } from '@/src/screens/detail/DetailTopBar';
+import { findOwnApplication, recallApplication } from '@/src/screens/my-application/application-cache';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
-import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import type { BookingView } from '@/src/shared/dto/booking';
 import {
   RATING_COMMENT_MAX_LENGTH,
@@ -85,28 +105,68 @@ import { useSession } from '@/src/store/session';
 // Reasons (for decline / cancel) are collected via a small modal sheet
 // matching the apply / book confirm sheet pattern.
 //
-// Layout (UI/UX step 4b): the header is drawn in the page for both sides:
-// round Back and "Booking details"; the producer also gets the round "…"
-// (Cancel). Manage booking and the producer's payment line are producer-only;
-// the talent keeps the ticket, Decline, Accept in the bar, the paid-on-time
-// question and the ratings. The ticket is the
-// lead card with the facts; the producer's Manage booking group opens the
-// application; the one committing action (Accept offer, Mark complete) is the
-// amber primary in the floating action bar. Decline is destructive and has
-// a text label, so it stays a solid button in the page
-// (bookingDetailActions in src/lib/detail-layout.ts).
+// The producer's layout (UI/UX step 4b): the header is drawn in the page:
+// round Back, "Booking details" and the round "…" (Cancel). The ticket is
+// the lead card with the facts (the usage rights among them); Manage
+// booking opens the application; the payment line says the producer pays
+// directly; Mark complete is the amber primary in the floating action bar.
+// For the talent, Accept offer is that primary and Decline offer a
+// destructive button in the page (bookingDetailActions in
+// src/lib/detail-layout.ts).
 //
 // B8, producer side: the offer's Reply by day while it is open (quietly
 // marked once passed: the talent can still answer) and the talent's own
 // marks ("Talent confirmed attendance", "Talent marked the shoot done") as
-// dated steps. Each only when set. The usage rights are in the ticket, for
-// both sides.
+// dated steps. Each only when set.
+//
+// The producer's layout: round Back and the round "…" (Cancel) float on
+// top; the ticket is the lead card with the facts; Mark complete is the
+// amber primary in the floating action bar. For the talent, Accept offer is
+// that primary and Decline offer a destructive button in the page
+// (bookingDetailActions in src/lib/detail-layout.ts).
+//
+// The talent's side is drawn by TalentBookingBody under "Offer details" or
+// "Shoot details" in the page. Accepting confirms in a sheet, then shows
+// the booked screen (bookings/[id]/accepted); coming back re-reads the
+// booking, which brings the producer's phone (accept's own response does
+// not carry it). A completed shoot is reviewed on bookings/[id]/review.
+//
+// B8: on an accepted booking the talent confirms attendance and, after the
+// last shoot day, marks the shoot done (TalentBookingBody, talentShootSteps).
+// The answer becomes the booking on screen (keeping the producer's phone,
+// which a write's answer may leave out). A refusal is a calm warning; the
+// ones that mean the booking moved on (changed, closed, gone) re-read it,
+// and a failed re-read leaves the page as it was.
 //
 // Simplification step 2: a booking with `closed: true` (a block stands
 // between the two sides) has no actions at all: no bar, no "…", no
 // paid-on-time question, no rating form. Any action refused with 403
 // BOOKING_CLOSED says "This booking is closed." and re-reads the booking.
+//
+// UX phase B6: a producer's Mark complete and "…" need BOOKING_MANAGE on
+// the booking's project, read from that project; until it is read (or when
+// the read fails) the producer only views.
 // =============================================================================
+
+/** The statuses where the talent's booking offers the chat. */
+const CHAT_STATUSES: ReadonlySet<BookingView['status']> = new Set([
+  BookingStatuses.ISSUED,
+  BookingStatuses.ACCEPTED,
+  BookingStatuses.COMPLETED,
+]);
+
+/** The calm line for each refusal of the talent's own marks. */
+const SHOOT_STEP_REFUSAL_COPY: Record<Exclude<TalentShootStepRefusal['kind'], 'tooEarly'>, string> = {
+  changed: 'bookings.talentSteps.errors.changed',
+  closed: BOOKING_CLOSED_COPY_KEYS.refused,
+  gone: 'bookings.talentSteps.errors.gone',
+};
+
+/** The thanks after each mark. */
+const SHOOT_STEP_DONE_COPY: Record<TalentShootStep, string> = {
+  attendance: 'bookings.talentSteps.attendanceConfirmed',
+  done: 'bookings.talentSteps.markedDone',
+};
 
 type Load =
   | { status: 'loading' }
@@ -143,7 +203,15 @@ function BookingDetailScreen() {
   const [reasonMode, setReasonMode] = useState<BookingReasonMode>(null);
   // T-21: Accept opens the confirmation sheet; the sheet's button accepts.
   const [acceptOpen, setAcceptOpen] = useState(false);
+  // B8: the talent's mark being saved, for its button's spinner.
+  const [pendingStep, setPendingStep] = useState<TalentShootStep | null>(null);
   const [ratings, setRatings] = useState<BookingRatingsView | null>(null);
+  // Talent: the chat with the producer, from the application the booking
+  // came from (the booking itself does not carry it). Best-effort.
+  const [fetchedThreadId, setFetchedThreadId] = useState<string | null>(null);
+  // Producer: whether the caller may manage this booking (B6). False until
+  // the booking's project is read.
+  const [mayManage, setMayManage] = useState(false);
   // The status the page first loaded with: the "booked" art plays its
   // entrance only when the booking is accepted while the page is open. Once
   // the art has been shown the page has seen the acceptance, so the art
@@ -172,6 +240,16 @@ function BookingDetailScreen() {
           : await getMyBooking(id);
       setLoad({ status: 'ready', booking });
       if (booking.status === 'COMPLETED') void refreshRatings(id);
+      if (role === 'PRODUCER') {
+        // No role preview (no project to read): the server decides.
+        if (!booking.role) {
+          setMayManage(true);
+        } else {
+          getProject(booking.role.projectId)
+            .then((project) => setMayManage(projectAllows(project, 'BOOKING_MANAGE')))
+            .catch(() => setMayManage(false));
+        }
+      }
     } catch (err) {
       const message =
         apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.load', audience: errorAudience });
@@ -185,10 +263,36 @@ function BookingDetailScreen() {
     }, [refresh]),
   );
 
-  // A block closed the booking while it was open here: drop any sheet and
-  // re-read, so the actions go. The toast comes from apiErrorCopy.
+  // Only while the chat button can show: an open offer or a booking, not
+  // a declined, cancelled or closed one. A cached application without a
+  // thread yet (read before the shortlist) is read again.
+  const chatShown =
+    load.status === 'ready' &&
+    !isBookingClosed(load.booking) &&
+    CHAT_STATUSES.has(load.booking.status);
+  const applicationId =
+    role !== 'PRODUCER' && chatShown && load.status === 'ready' ? load.booking.applicationId : null;
+  const cachedThreadId = applicationId ? (recallApplication(applicationId)?.threadId ?? null) : null;
+  const threadId = cachedThreadId ?? fetchedThreadId;
+  const needsLookup = applicationId !== null && cachedThreadId === null;
+  useEffect(() => {
+    if (!needsLookup || !applicationId) return;
+    let live = true;
+    findOwnApplication(applicationId)
+      .then((app) => {
+        if (live) setFetchedThreadId(app?.threadId ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [applicationId, needsLookup]);
+
+  // A block closed the booking while it was open here (or the caller's role
+  // on the project changed, B6): drop any sheet and re-read, so the actions
+  // go. The toast comes from apiErrorCopy.
   const refreshIfClosed = (err: unknown) => {
-    if (!isBookingClosedError(err)) return;
+    if (!isBookingClosedError(err) && !isProjectTeamRefusal(err)) return;
     setReasonMode(null);
     setAcceptOpen(false);
     void refresh();
@@ -202,7 +306,8 @@ function BookingDetailScreen() {
       const updated = await acceptBooking(id);
       setLoad({ status: 'ready', booking: updated });
       setAcceptOpen(false);
-      toast.showSuccess(t('bookings.acceptSuccess'));
+      // The booked screen; coming back re-reads the booking on focus.
+      router.push({ pathname: '/bookings/[id]/accepted', params: { id } } as never);
     } catch (err) {
       refreshIfClosed(err);
       toast.showServerError(
@@ -232,6 +337,62 @@ function BookingDetailScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  // Talent: confirm attendance, or mark the shoot done (B8).
+  const runShootStep = async (step: TalentShootStep) => {
+    if (busy || !id) return;
+    setBusy(true);
+    setPendingStep(step);
+    try {
+      const updated =
+        step === 'attendance' ? await confirmMyBookingAttendance(id) : await completeMyBooking(id);
+      // The write's answer may leave out the producer's phone: keep the one
+      // already on screen.
+      setLoad((prev) => ({
+        status: 'ready',
+        booking: prev.status === 'ready' ? withKeptProducerPhone(prev.booking, updated) : updated,
+      }));
+      toast.showSuccess(t(SHOOT_STEP_DONE_COPY[step]));
+    } catch (err) {
+      const refusal = talentShootStepRefusal(err);
+      if (refusal?.kind === 'tooEarly') {
+        toast.showWarning(t('bookings.talentSteps.errors.tooEarly', { date: formatDayYear(refusal.shootEnd, lang) }));
+      } else if (refusal) {
+        toast.showWarning(t(SHOOT_STEP_REFUSAL_COPY[refusal.kind]));
+        // The booking moved on, closed or went: read where it stands now.
+        // A failed read leaves the page as it is, never the error view.
+        try {
+          setLoad({ status: 'ready', booking: await getMyBooking(id) });
+        } catch {
+          // Keep the booking already on screen.
+        }
+      } else {
+        toast.showServerError(
+          apiErrorCopy(err, t, { fallbackKey: 'bookings.talentSteps.errors.failed', audience: errorAudience }),
+        );
+      }
+    } finally {
+      // Only now, with the update on screen, can the buttons be tapped again.
+      setBusy(false);
+      setPendingStep(null);
+    }
+  };
+
+  const onMarkDone = () => {
+    if (busy || !id) return;
+    confirmSheet.show({
+      title: t('bookings.talentSteps.markDoneConfirm.title'),
+      message: t('bookings.talentSteps.markDoneConfirm.message'),
+      actions: [
+        {
+          label: t('bookings.talentSteps.markDoneConfirm.cta'),
+          variant: 'primary',
+          onPress: () => void runShootStep('done'),
+        },
+      ],
+      cancelLabel: t('common.cancel'),
+    });
   };
 
   // Producer: cancel (with reason)
@@ -372,7 +533,8 @@ function BookingDetailScreen() {
   const actions = bookingDetailActions({
     status: booking.status,
     viewer: role,
-    closed,
+    // A producer who may not manage it sees the booking with no actions.
+    closed: closed || (viewer === 'PRODUCER' && !mayManage),
     shootStart: booking.role?.shootStart ?? null,
     shootEnd: booking.role?.shootEnd ?? null,
   });
@@ -433,10 +595,62 @@ function BookingDetailScreen() {
     { key: 'completed', label: t('bookings.completedAtLabel'), at: booking.completedAt },
   ].filter((row): row is { key: string; label: string; at: string } => row.at != null);
 
-  // B8: the reply-by day belongs to the open offer. The usage rights are in
-  // the ticket, for both sides.
+  if (viewer === 'TALENT') {
+    return (
+      <DetailShell dock={primary ? <FloatingActionBar primary={primary} /> : null}>
+        <ScrollView
+          scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
+          contentContainerStyle={{
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: primary ? barInset.contentPadding : space[16],
+            gap: space[4],
+          }}
+        >
+          <ScreenHeader title={t(talentBookingTitleKey(booking.status))} onBack={goBack} />
+          <TalentBookingBody
+            booking={booking}
+            ratings={ratings}
+            closed={closed}
+            busy={busy}
+            threadId={threadId}
+            canDecline={actions.decline}
+            onDecline={() => setReasonMode('decline')}
+            steps={talentShootSteps({ booking, closed })}
+            pendingStep={pendingStep}
+            onConfirmAttendance={() => void runShootStep('attendance')}
+            onMarkDone={onMarkDone}
+            onBookingChanged={(updated) => setLoad({ status: 'ready', booking: updated })}
+            onClosed={() => void refresh()}
+            onReview={() => router.push({ pathname: '/bookings/[id]/review', params: { id: booking.id } } as never)}
+            onMessage={(thread) => router.push({ pathname: '/threads/[id]', params: { id: thread } } as never)}
+          />
+        </ScrollView>
+        {!closed && booking.status === 'ISSUED' ? (
+          <AcceptOfferSheet
+            visible={acceptOpen}
+            booking={booking}
+            busy={busy}
+            onCancel={() => setAcceptOpen(false)}
+            onAccept={() => void onAccept()}
+          />
+        ) : null}
+        <BookingReasonSheet
+          mode={closed ? null : reasonMode}
+          busy={busy}
+          onClose={() => setReasonMode(null)}
+          onConfirm={(reason) => {
+            if (reasonMode === 'decline') void onDeclineConfirm(reason);
+          }}
+        />
+      </DetailShell>
+    );
+  }
+
+  // From here on the producer's page. B8: the reply-by day belongs to the
+  // open offer. The usage rights are in the ticket.
   const replyBy =
-    viewer === 'PRODUCER' && booking.status === 'ISSUED' && booking.replyBy
+    booking.status === 'ISSUED' && booking.replyBy
       ? {
           label: t('bookings.replyByLabel'),
           day: formatDayYear(calendarDayToLocalDate(booking.replyBy), lang),
@@ -451,27 +665,14 @@ function BookingDetailScreen() {
       actions={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
       bottomBar={primary ? <FloatingActionBar primary={primary} /> : undefined}
       overlays={
-        <>
-          {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
-            <AcceptOfferSheet
-              visible={acceptOpen}
-              booking={booking}
-              busy={busy}
-              onCancel={() => setAcceptOpen(false)}
-              onAccept={() => void onAccept()}
-            />
-          ) : null}
-
-          <BookingReasonSheet
-            mode={closed ? null : reasonMode}
-            busy={busy}
-            onClose={() => setReasonMode(null)}
-            onConfirm={(reason) => {
-              if (reasonMode === 'decline') void onDeclineConfirm(reason);
-              if (reasonMode === 'cancel') void onCancelConfirm(reason);
-            }}
-          />
-        </>
+        <BookingReasonSheet
+          mode={closed ? null : reasonMode}
+          busy={busy}
+          onClose={() => setReasonMode(null)}
+          onConfirm={(reason) => {
+            if (reasonMode === 'cancel') void onCancelConfirm(reason);
+          }}
+        />
       }
     >
       <ScrollView
@@ -509,34 +710,6 @@ function BookingDetailScreen() {
             showBlockNote={false}
           />
 
-          {/* Q2.3 (P-07, P-33, T-22): the schedule check, at full size
-              because this screen is where the talent commits. The server
-              only computes `conflict` on the talent's read of an ISSUED
-              offer — everywhere else it is null BY DESIGN, not because the
-              check failed. `shouldShowScheduleCheck` gates the render so an
-              ACCEPTED/COMPLETED/CANCELLED booking (or a producer's read)
-              never shows the misleading "this project has not published
-              its shoot dates yet" notice for a project that plainly has.
-              Since the Calendar went (round 4 set 2) the field is null here
-              too, and the notice draws nothing for null.
-              Accept stays enabled either way — a clash is information, not
-              a veto. */}
-          {shouldShowScheduleCheck(booking.status, role) ? (
-            <ConflictNotice conflict={booking.conflict} showClear />
-          ) : null}
-
-          {/* Decline: destructive with a text label, so a solid button in
-              the page; Accept is the amber primary in the floating bar. */}
-          {actions.decline ? (
-            <Button
-              label={t('offerCard.decline')}
-              variant="secondary"
-              size="lg"
-              fullWidth
-              disabled={busy}
-              onPress={() => setReasonMode('decline')}
-            />
-          ) : null}
           {completeAfter ? (
             <Text variant="footnote" tone="secondary" align="center">
               {t('bookings.completeAfterShoot', { date: formatDayYear(completeAfter, lang) })}
@@ -575,31 +748,19 @@ function BookingDetailScreen() {
         </ListGroup>
 
         {/* The producer's way back to the casting decision behind it. */}
-        {viewer === 'PRODUCER' ? (
-          <Section title={t('bookings.manageSection')}>
-            <ListGroup>
-              <ListRow
-                title={t('bookings.viewApplication')}
-                onPress={() =>
-                  router.push({
-                    pathname: '/applications/[id]',
-                    params: { id: booking.applicationId },
-                  } as never)
-                }
-              />
-            </ListGroup>
-          </Section>
-        ) : null}
-
-        {/* Paid-on-time attestation — talent side, COMPLETED + PAID only.
-            The card renders nothing when it doesn't apply. */}
-        {viewer === 'TALENT' ? (
-          <PaidAttestationCard
-            booking={booking}
-            onAnswered={(updated) => setLoad({ status: 'ready', booking: updated })}
-            onClosed={() => void refresh()}
-          />
-        ) : null}
+        <Section title={t('bookings.manageSection')}>
+          <ListGroup>
+            <ListRow
+              title={t('bookings.viewApplication')}
+              onPress={() =>
+                router.push({
+                  pathname: '/applications/[id]',
+                  params: { id: booking.applicationId },
+                } as never)
+              }
+            />
+          </ListGroup>
+        </Section>
 
         {/* Ratings — Sprint 10 marketplace trust. Double-blind per-booking
             ratings on COMPLETED bookings only; see rating-client.ts. */}
@@ -618,17 +779,7 @@ function BookingDetailScreen() {
             {t(closedNoteKey)}
           </Text>
         ) : null}
-        {!closed && viewer === 'TALENT' && booking.status === 'ACCEPTED' ? (
-          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t('bookings.talentWaitingComplete')}
-          </Text>
-        ) : null}
-        {!closed && viewer === 'TALENT' && booking.status === 'ISSUED' ? (
-          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t('bookings.paidDirectly')}
-          </Text>
-        ) : null}
-        {!closed && viewer === 'PRODUCER' && (booking.status === 'ISSUED' || booking.status === 'ACCEPTED') ? (
+        {!closed && (booking.status === 'ISSUED' || booking.status === 'ACCEPTED') ? (
           <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
             {t('bookings.producerPaysDirectly')}
           </Text>

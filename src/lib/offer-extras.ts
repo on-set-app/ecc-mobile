@@ -1,4 +1,5 @@
 import { USAGE_TERMS_MAX_LENGTH, type IssueBookingInput } from '../shared/dto/booking';
+import type { ConsentItem } from '../shared/dto/consent';
 
 import { platformDayOf } from './apply-deadline';
 import { isCalendarDay, todayCalendarDay } from './calendar-days';
@@ -83,12 +84,14 @@ export function usageTermsIssue(usageTerms: string): UsageTermsIssue | null {
 
 /**
  * The book body. Each optional key is sent only when it is set, so a body
- * without them is exactly what an older build sends.
+ * without them is exactly what an older build sends. `consents` carries the
+ * offer's stored tick (contract B5), sent only when ticked.
  */
 export function issueBookingBody(input: {
   note: string;
   replyBy: string | null;
   usageTerms: string;
+  consents?: ConsentItem[];
 }): IssueBookingInput {
   const note = input.note.trim();
   const usageTerms = input.usageTerms.trim();
@@ -96,6 +99,7 @@ export function issueBookingBody(input: {
     ...(note ? { note } : null),
     ...(input.replyBy ? { replyBy: input.replyBy } : null),
     ...(usageTerms ? { usageTerms } : null),
+    ...(input.consents && input.consents.length > 0 ? { consents: input.consents } : null),
   };
 }
 

@@ -6,6 +6,10 @@ import {
   projectAcceptsCastingActions,
 } from './applicant-role-context';
 
+// isArchivedDraft comes from ./project-lifecycle, whose permission helpers
+// reach ./api (and expo-constants) at import time. Nothing here needs it.
+jest.mock('./api', () => ({ ApiError: class ApiError extends Error {} }));
+
 const role = { title: 'Lead', gender: 'MALE', ageMin: 25, ageMax: 35 } as const;
 
 describe('applicantRoleHint', () => {

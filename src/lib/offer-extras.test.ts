@@ -86,6 +86,15 @@ describe('issueBookingBody', () => {
       usageTerms: 'Web only.\nTwo years.',
     });
   });
+
+  it('carries the offer tick with the usage rights, and leaves out an empty tick list', () => {
+    const consents = [{ kind: 'OFFER_NO_PAYMENTS_OR_CONTRACTS' as const, version: '2026-12-21' }];
+    expect(issueBookingBody({ note: '', replyBy: null, usageTerms: 'Web only.', consents })).toEqual({
+      usageTerms: 'Web only.',
+      consents,
+    });
+    expect(issueBookingBody({ note: 'Hi', replyBy: null, usageTerms: '', consents: [] })).toEqual({ note: 'Hi' });
+  });
 });
 
 describe('offerFieldErrors', () => {

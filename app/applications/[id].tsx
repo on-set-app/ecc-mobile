@@ -37,6 +37,9 @@ import { isMinorApplicant } from '@/src/lib/role-fit';
 import { skillLabels } from '@/src/lib/skill-labels';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { safeBack } from '@/src/lib/safe-back';
+import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
+import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
+import type { ConsentItem } from '@/src/shared/dto/consent';
 import {
   getApplication,
   rejectApplication,
@@ -55,11 +58,8 @@ import {
   attachmentsOf,
   resolveAttachments,
 } from '@/src/lib/application-attachments';
-import {
-  applicantRoleHint,
-  findRoleInProjects,
-  projectAcceptsCastingActions,
-} from '@/src/lib/applicant-role-context';
+import { readApplicantProject } from '@/src/lib/applicant-project';
+import { applicantRoleHint, projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
 import { getProducerBooking, issueBooking } from '@/src/lib/booking-client';
 import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
 import {
@@ -75,8 +75,8 @@ import {
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { isOutsideRange, rangeFit } from '@/src/lib/role-look';
-import { getProject, listOwnProjects } from '@/src/lib/project-client';
 import { isArchivedDraft } from '@/src/lib/project-lifecycle';
+import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { shootSpan } from '@/src/screens/booking/booking-facts';
 import type { OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { UsageTermsField } from '@/src/screens/booking/UsageTermsField';
@@ -161,12 +161,17 @@ function ProducerApplicationDetailScreen() {
     setPosition(id ? positionOf(getApplicantQueue(), id) : null);
   }
   // Which role and project this applicant belongs to. The producer's payload
-  // carries no role embed, and both the role label and the CLOSED-call gate
-  // need it. Null until loaded (or when it fails): actions stay available
-  // and the server remains the authority.
+  // carries no role embed, and the role label, the CLOSED-call gate and the
+  // caller's permission (UX phase B6) need it. Null until loaded: no gated
+  // action shows until then, and a failed read (contextFailed) leaves the
+  // screen read-only with a Try again.
   const [context, setContext] = useState<{ project: ProjectView; role: RoleView } | null>(
     null,
   );
+  const [contextFailed, setContextFailed] = useState(false);
+  // Bumped to read the project again when the server says the caller's
+  // permission on it changed (UX phase B6): its myPermission gates the bar.
+  const [contextRead, setContextRead] = useState(0);
   // The talent's public gallery, used to turn selectedMediaIds into files
   // until the application payload carries its own signed attachments.
   const [gallery, setGallery] = useState<MediaAssetView[] | null>(null);
@@ -222,26 +227,22 @@ function ProducerApplicationDetailScreen() {
   useEffect(() => {
     if (!roleId) return;
     let cancelled = false;
-    const queueProjectId = getApplicantQueue()?.projectId ?? null;
-    void (async () => {
-      try {
-        const projects = queueProjectId
-          ? [await getProject(queueProjectId)]
-          : await listOwnProjects();
-        let found = findRoleInProjects(projects, roleId);
-        // A stale queue can point at another project; fall back to them all.
-        if (!found && queueProjectId) {
-          found = findRoleInProjects(await listOwnProjects(), roleId);
-        }
-        if (!cancelled) setContext(found);
-      } catch {
-        // The role label and CLOSED gate are enhancements; never block review.
-      }
-    })();
+    readApplicantProject(roleId, getApplicantQueue()?.projectId ?? null)
+      .then((found) => {
+        if (cancelled) return;
+        setContext(found);
+        setContextFailed(found === null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // The old project (and its permission) no longer gates anything.
+        setContext(null);
+        setContextFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [roleId]);
+  }, [roleId, contextRead]);
 
   useEffect(() => {
     if (!offerBookingId) return;
@@ -360,6 +361,7 @@ function ProducerApplicationDetailScreen() {
     } catch (err) {
       // A block closed it: "This application is closed.", then re-read.
       if (isApplicationClosedError(err)) void refresh();
+      if (isProjectTeamRefusal(err)) setContextRead((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.shortlistFailed',
@@ -388,6 +390,7 @@ function ProducerApplicationDetailScreen() {
       toast.showInfo(t('applications.unshortlistSuccess'));
     } catch (err) {
       if (isApplicationClosedError(err)) void refresh();
+      if (isProjectTeamRefusal(err)) setContextRead((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.unshortlistFailed',
@@ -428,6 +431,7 @@ function ProducerApplicationDetailScreen() {
       toast.showInfo(t('applications.rejectSuccess'));
     } catch (err) {
       if (isApplicationClosedError(err)) void refresh();
+      if (isProjectTeamRefusal(err)) setContextRead((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.rejectFailed',
@@ -457,6 +461,11 @@ function ProducerApplicationDetailScreen() {
       if (fieldErrors) {
         setOfferErrors(fieldErrors);
         return;
+      }
+      // B6: the permission changed under the sheet; re-read it and close.
+      if (isProjectTeamRefusal(err)) {
+        closeOfferSheet();
+        setContextRead((n) => n + 1);
       }
       toast.showServerError(
         apiErrorCopy(err, t, {
@@ -506,13 +515,23 @@ function ProducerApplicationDetailScreen() {
   const attachmentsLoading =
     app.selectedMediaIds.length > 0 && attachmentsOf(app) === null && gallery === null;
 
+  // UX phase B6: the caller's permission on the project. Until the project
+  // is read nothing gated is offered.
+  const can = (action: Parameters<typeof projectAllows>[1]) => projectAllows(context?.project, action);
   const isLive = app.status === 'SUBMITTED' || app.status === 'SHORTLISTED';
+  // Not this time (the dock) and Remove from shortlist ("…") both decide.
+  const showMore = isLive && can('APPLICANT_DECIDE');
   // Null when the server predates notes: then the row is left out.
   const notesSubtitle = notes && notes.id === id ? noteCountLabel(notes.count, t) : null;
   const openNotes = () =>
     router.push({
       pathname: '/applications/[id]/notes',
-      params: { id: app.id, name: firstName(talent.displayName) },
+      params: {
+        id: app.id,
+        name: firstName(talent.displayName),
+        // A hint only: the sheet reads the project (and permission) itself.
+        ...(context ? { projectId: context.project.id } : {}),
+      },
     } as never);
   const openProfile = () =>
     // ApplicationTalentPreview.id is the TalentProfile id (ecc-backend #33).
@@ -557,7 +576,7 @@ function ProducerApplicationDetailScreen() {
 
   // One primary in the bottom bar; none once the application is closed.
   const primary =
-    app.status === 'SUBMITTED'
+    app.status === 'SUBMITTED' && can('APPLICANT_SHORTLIST')
       ? {
           label: t('applications.shortlistCta'),
           onPress: () => void onShortlist(),
@@ -569,7 +588,7 @@ function ProducerApplicationDetailScreen() {
             onPress: openBooking,
             disabled: busy,
           }
-        : app.status === 'SHORTLISTED'
+        : app.status === 'SHORTLISTED' && can('OFFER_SEND')
           ? {
               label: t('applications.producer.makeOfferCta'),
               onPress: () => setBookSheetOpen(true),
@@ -630,8 +649,9 @@ function ProducerApplicationDetailScreen() {
   const skills = joinList(skillLabels(skillIndex, talent.highlightSkills, lang), lang);
 
   // The dock: Message and Not this time as round buttons, the one primary.
+  // B6: Message for those who may message, Not this time for those who decide.
   const dockSecondary: FloatingActionSecondary[] = [
-    ...(app.threadId
+    ...(app.threadId && can('MESSAGE')
       ? [
           {
             key: 'message',
@@ -646,7 +666,7 @@ function ProducerApplicationDetailScreen() {
           },
         ]
       : []),
-    ...(isLive
+    ...(showMore
       ? [
           {
             key: 'reject',
@@ -669,7 +689,7 @@ function ProducerApplicationDetailScreen() {
           {/* Next / previous applicant, only when the producer arrived from
               an applicant list (up and down: stepping never reads as Back). */}
           {position ? <ApplicantPager position={position} busy={busy} onGo={goTo} /> : null}
-          {app.status === 'SHORTLISTED' ? (
+          {app.status === 'SHORTLISTED' && showMore ? (
             <RoundButton
               accessibilityLabel={t('applications.producer.moreActionsA11y')}
               onPress={openMoreMenu}
@@ -815,6 +835,23 @@ function ProducerApplicationDetailScreen() {
           </Section>
         ) : null}
 
+        {contextFailed ? (
+          <View accessibilityLiveRegion="polite" style={{ gap: space[2], alignItems: 'flex-start' }}>
+            <Text variant="footnote" tone="secondary">
+              {t('applications.producer.contextFailed')}
+            </Text>
+            <Button
+              label={t('common.retry')}
+              variant="secondary"
+              size="sm"
+              onPress={() => {
+                setContextFailed(false);
+                setContextRead((n) => n + 1);
+              }}
+            />
+          </View>
+        ) : null}
+
         <ListGroup>
           {notesSubtitle ? (
             <ListRow
@@ -954,6 +991,8 @@ interface OfferDraft {
   /** A Cairo calendar day, `YYYY-MM-DD`, or null. */
   replyBy: string | null;
   usageTerms: string;
+  /** The offer's stored tick (contract B5); undefined while unticked. */
+  consents: ConsentItem[] | undefined;
 }
 
 function OfferSheet({
@@ -986,9 +1025,11 @@ function OfferSheet({
   const [note, setNote] = useState('');
   const [replyBy, setReplyBy] = useState<string | null>(null);
   const [usageTerms, setUsageTerms] = useState('');
+  // Contract B5: "ON-SET does not handle payments or contracts"; Send waits for it.
+  const offerTick = useConsentTicks(CONSENT_TICKS_FOR.offer);
 
   // Reset the draft whenever the sheet closes (cancel, scrim tap, or a
-  // successful confirm) so a stale note never leaks into the next open.
+  // successful confirm) so a stale note or tick never leaks into the next open.
   const [wasVisible, setWasVisible] = useState(visible);
   if (wasVisible !== visible) {
     setWasVisible(visible);
@@ -996,6 +1037,7 @@ function OfferSheet({
       setNote('');
       setReplyBy(null);
       setUsageTerms('');
+      offerTick.reset();
     }
   }
 
@@ -1006,7 +1048,7 @@ function OfferSheet({
   const replyByOpen = replyBySettable(bounds);
   const replyIssue = replyByIssue(replyBy, shootStart) ?? serverErrors.replyBy ?? null;
   const usageIssue = usageTermsIssue(usageTerms) ?? serverErrors.usageTerms ?? null;
-  const canSend = !busy && replyIssue === null && usageIssue === null;
+  const canSend = !busy && replyIssue === null && usageIssue === null && offerTick.complete;
 
   const pickReplyBy = (iso: string | null) => {
     setReplyBy(iso ? iso.slice(0, CALENDAR_DAY_LENGTH) : null);
@@ -1024,20 +1066,16 @@ function OfferSheet({
       scrimLabel={t('common.cancel')}
       busy={busy}
       footer={
-        <Stack gap={2}>
-          <Button
-            label={t('applications.producer.sendOfferCta')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            disabled={!canSend}
-            loading={busy}
-            onPress={() => onConfirm({ note, replyBy, usageTerms })}
-          />
-          <Text variant="footnote" tone="secondary" align="center">
-            {t('applications.producer.offerNoPayments')}
-          </Text>
-        </Stack>
+        <Button
+          label={t('applications.producer.sendOfferCta')}
+          variant="primary"
+          size="lg"
+          fullWidth
+          disabled={!canSend}
+          loading={busy}
+          accessibilityHint={offerTick.complete ? undefined : t('consents.tickToContinue')}
+          onPress={() => onConfirm({ note, replyBy, usageTerms, consents: offerTick.consents() })}
+        />
       }
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
@@ -1111,6 +1149,8 @@ function OfferSheet({
         issue={usageIssue}
         disabled={busy}
       />
+
+      <ConsentTicks ticks={offerTick} disabled={busy} />
     </FormSheet>
   );
 }

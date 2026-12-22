@@ -1,4 +1,5 @@
 import {
+  archivedDraftAwaitsOwner,
   canArchive,
   canFinish,
   hasProjectSettings,
@@ -6,10 +7,27 @@ import {
   isDeletableDraft,
   isArchivedDraft,
   lifecycleRefusal,
+  mayArchive,
+  mayDeleteDraft,
+  mayEditProject,
+  mayFinish,
+  maySubmitProject,
   projectStatusKey,
   serverHasArchive,
+  submitInvalidTransitionKey,
+  SUBMIT_ALREADY_SENT_KEY,
+  SUBMIT_CHANGED_KEY,
 } from './project-lifecycle';
-import { ProjectStatusValues, type ProjectStatus } from '../shared/enums';
+import {
+  ProjectPermissionValues,
+  ProjectStatusValues,
+  type ProjectPermission,
+  type ProjectStatus,
+} from '../shared/enums';
+
+// The permission helpers come from ./project-team, whose error copy imports
+// ./api, which reaches for expo-constants at import time. Nothing here needs it.
+jest.mock('./api', () => ({ ApiError: class ApiError extends Error {} }));
 
 const ARCHIVED_AT = '2026-12-20T10:00:00.000Z';
 const PUBLISHED_AT = '2026-11-01T10:00:00.000Z';
@@ -17,7 +35,7 @@ const PUBLISHED_AT = '2026-11-01T10:00:00.000Z';
 /** A project as a B3b server sends it: the archivedAt key is always there. */
 function project(
   status: ProjectStatus,
-  extra: { archivedAt?: string | null; firstPublishedAt?: string | null } = {},
+  extra: { archivedAt?: string | null; firstPublishedAt?: string | null; myPermission?: ProjectPermission } = {},
 ) {
   return { status, archivedAt: null, ...extra };
 }
@@ -145,7 +163,19 @@ describe('lifecycleRefusal', () => {
     expect(lifecycleRefusal({ status: 404 })).toEqual({ kind: 'not-found' });
   });
 
+  it('reads a team refusal (B6: the owner archives and finishes)', () => {
+    expect(
+      lifecycleRefusal({
+        status: 403,
+        code: 'PROJECT_PERMISSION_DENIED',
+        params: { permission: 'EDITOR', action: 'PROJECT_CLOSE' },
+      }),
+    ).toEqual({ kind: 'team' });
+    expect(lifecycleRefusal({ status: 403, code: 'PROJECT_OWNER_UNAVAILABLE' })).toEqual({ kind: 'team' });
+  });
+
   it('leaves anything else to the generic copy', () => {
+    expect(lifecycleRefusal({ status: 403, code: 'FORBIDDEN' })).toEqual({ kind: 'other' });
     expect(lifecycleRefusal({ status: 500, code: 'INTERNAL' })).toEqual({ kind: 'other' });
     expect(lifecycleRefusal(new Error('offline'))).toEqual({ kind: 'other' });
     expect(lifecycleRefusal(null)).toEqual({ kind: 'other' });
@@ -195,5 +225,157 @@ describe('hasProjectSettings', () => {
   it('has none in review or once finished', () => {
     expect(hasProjectSettings(project('PENDING_REVIEW', { firstPublishedAt: PUBLISHED_AT }))).toBe(false);
     expect(hasProjectSettings(project('CLOSED', { firstPublishedAt: PUBLISHED_AT }))).toBe(false);
+  });
+});
+
+// -----------------------------------------------------------------------------
+// Project team (UX phase B6, contract B6 and its addendum)
+// -----------------------------------------------------------------------------
+
+const MEMBERS = ['EDITOR', 'REVIEWER', 'VIEWER'] as const satisfies readonly ProjectPermission[];
+const archivedDraft = (myPermission?: ProjectPermission) =>
+  project('DRAFT', { archivedAt: ARCHIVED_AT, firstPublishedAt: PUBLISHED_AT, myPermission });
+
+describe('maySubmitProject', () => {
+  it('lets the owner and editors submit a draft', () => {
+    expect(maySubmitProject(project('DRAFT', { myPermission: 'OWNER' }))).toBe(true);
+    expect(maySubmitProject(project('DRAFT', { myPermission: 'EDITOR' }))).toBe(true);
+  });
+
+  it('never lets a reviewer or a viewer submit', () => {
+    expect(maySubmitProject(project('DRAFT', { myPermission: 'REVIEWER' }))).toBe(false);
+    expect(maySubmitProject(project('DRAFT', { myPermission: 'VIEWER' }))).toBe(false);
+  });
+
+  it('lets only the owner publish an archived draft again', () => {
+    expect(maySubmitProject(archivedDraft('OWNER'))).toBe(true);
+    for (const permission of MEMBERS) expect(maySubmitProject(archivedDraft(permission))).toBe(false);
+  });
+
+  it('lets an editor submit a draft that went out before but was never archived', () => {
+    expect(maySubmitProject(project('DRAFT', { firstPublishedAt: PUBLISHED_AT, myPermission: 'EDITOR' }))).toBe(true);
+  });
+
+  it('treats a missing myPermission (an older server) as the owner', () => {
+    expect(maySubmitProject(project('DRAFT'))).toBe(true);
+    expect(maySubmitProject(archivedDraft())).toBe(true);
+    expect(maySubmitProject(oldProject('DRAFT'))).toBe(true);
+  });
+
+  it('offers no Submit past draft, whoever asks', () => {
+    for (const status of ProjectStatusValues.filter((s) => s !== 'DRAFT')) {
+      for (const permission of ProjectPermissionValues) {
+        expect(maySubmitProject(project(status, { myPermission: permission }))).toBe(false);
+      }
+    }
+  });
+});
+
+describe('archivedDraftAwaitsOwner', () => {
+  it('is an editor on an archived draft: they may edit it, the owner publishes it', () => {
+    expect(archivedDraftAwaitsOwner(archivedDraft('EDITOR'))).toBe(true);
+  });
+
+  it('is not the owner, a plain draft, or a teammate who may not edit', () => {
+    expect(archivedDraftAwaitsOwner(archivedDraft('OWNER'))).toBe(false);
+    expect(archivedDraftAwaitsOwner(archivedDraft())).toBe(false);
+    expect(archivedDraftAwaitsOwner(project('DRAFT', { myPermission: 'EDITOR' }))).toBe(false);
+    expect(archivedDraftAwaitsOwner(archivedDraft('REVIEWER'))).toBe(false);
+    expect(archivedDraftAwaitsOwner(archivedDraft('VIEWER'))).toBe(false);
+  });
+});
+
+describe('mayEditProject', () => {
+  it('lets the owner and editors edit a live, draft or needs-changes project', () => {
+    for (const status of ['PUBLISHED', 'DRAFT', 'REJECTED'] as const) {
+      expect(mayEditProject(project(status, { myPermission: 'OWNER' }))).toBe(true);
+      expect(mayEditProject(project(status, { myPermission: 'EDITOR' }))).toBe(true);
+      expect(mayEditProject(project(status))).toBe(true);
+    }
+    // An editor may still edit an archived draft.
+    expect(mayEditProject(archivedDraft('EDITOR'))).toBe(true);
+  });
+
+  it('never lets a reviewer or a viewer edit, nor anyone in review or once finished', () => {
+    expect(mayEditProject(project('DRAFT', { myPermission: 'REVIEWER' }))).toBe(false);
+    expect(mayEditProject(project('PUBLISHED', { myPermission: 'VIEWER' }))).toBe(false);
+    expect(mayEditProject(project('PENDING_REVIEW', { myPermission: 'OWNER' }))).toBe(false);
+    expect(mayEditProject(project('CLOSED', { myPermission: 'OWNER' }))).toBe(false);
+  });
+});
+
+describe('mayFinish and mayArchive', () => {
+  it('are the owner\'s alone (PROJECT_CLOSE)', () => {
+    expect(mayFinish(project('PUBLISHED', { myPermission: 'OWNER' }))).toBe(true);
+    expect(mayArchive(project('PUBLISHED', { myPermission: 'OWNER' }))).toBe(true);
+    expect(mayFinish(archivedDraft('OWNER'))).toBe(true);
+    for (const permission of MEMBERS) {
+      expect(mayFinish(project('PUBLISHED', { myPermission: permission }))).toBe(false);
+      expect(mayArchive(project('PUBLISHED', { myPermission: permission }))).toBe(false);
+      expect(mayFinish(archivedDraft(permission))).toBe(false);
+    }
+  });
+
+  it('treat a missing myPermission as the owner', () => {
+    expect(mayFinish(project('PUBLISHED'))).toBe(true);
+    expect(mayArchive(project('PUBLISHED'))).toBe(true);
+    expect(mayFinish(oldProject('PUBLISHED'))).toBe(true);
+  });
+
+  it('still follow where Finish and Archive are offered at all', () => {
+    expect(mayArchive(project('DRAFT', { myPermission: 'OWNER' }))).toBe(false);
+    expect(mayArchive(oldProject('PUBLISHED'))).toBe(false);
+    expect(mayFinish(project('CLOSED', { myPermission: 'OWNER' }))).toBe(false);
+  });
+});
+
+describe('mayDeleteDraft', () => {
+  it('is the owner\'s alone, on a draft that never went out', () => {
+    expect(mayDeleteDraft(project('DRAFT', { myPermission: 'OWNER' }))).toBe(true);
+    expect(mayDeleteDraft(project('DRAFT'))).toBe(true);
+    for (const permission of MEMBERS) {
+      expect(mayDeleteDraft(project('DRAFT', { myPermission: permission }))).toBe(false);
+    }
+    expect(mayDeleteDraft(archivedDraft('OWNER'))).toBe(false);
+  });
+});
+
+describe('hasProjectSettings with a team', () => {
+  it('has something for an editor (the edit rows), on live and draft projects', () => {
+    expect(hasProjectSettings(project('PUBLISHED', { myPermission: 'EDITOR' }))).toBe(true);
+    expect(hasProjectSettings(project('DRAFT', { myPermission: 'EDITOR' }))).toBe(true);
+    expect(hasProjectSettings(archivedDraft('EDITOR'))).toBe(true);
+  });
+
+  it('has nothing for a reviewer or a viewer', () => {
+    for (const permission of ['REVIEWER', 'VIEWER'] as const) {
+      for (const status of ProjectStatusValues) {
+        expect(hasProjectSettings(project(status, { myPermission: permission }))).toBe(false);
+      }
+      expect(hasProjectSettings(archivedDraft(permission))).toBe(false);
+    }
+  });
+
+  it('keeps Finish on an ever-published needs-changes project for the owner only', () => {
+    expect(hasProjectSettings(project('REJECTED', { firstPublishedAt: PUBLISHED_AT, myPermission: 'OWNER' }))).toBe(
+      true,
+    );
+    expect(mayFinish(project('REJECTED', { firstPublishedAt: PUBLISHED_AT, myPermission: 'EDITOR' }))).toBe(false);
+  });
+});
+
+describe('submitInvalidTransitionKey', () => {
+  it('says already submitted once the project left Drafts', () => {
+    expect(submitInvalidTransitionKey(project('PENDING_REVIEW'))).toBe(SUBMIT_ALREADY_SENT_KEY);
+    expect(submitInvalidTransitionKey(project('PUBLISHED'))).toBe(SUBMIT_ALREADY_SENT_KEY);
+  });
+
+  it('says it changed meanwhile when it is still a draft (archived while a submit was in flight)', () => {
+    expect(submitInvalidTransitionKey(archivedDraft('EDITOR'))).toBe(SUBMIT_CHANGED_KEY);
+    expect(submitInvalidTransitionKey(project('DRAFT'))).toBe(SUBMIT_CHANGED_KEY);
+  });
+
+  it('keeps the already-submitted line when the re-read failed', () => {
+    expect(submitInvalidTransitionKey(null)).toBe(SUBMIT_ALREADY_SENT_KEY);
   });
 });

@@ -4,14 +4,13 @@ import type { BlockedProducerView, TalentPublicView } from '../shared/dto/talent
 import { ProfileVisibilityValues } from '../shared/enums';
 
 import {
-  PROFILE_VISIBILITY_OPTIONS,
   canProducerShareTalent,
   canShareProfileLink,
   isAgeLocked,
+  isLegacyHidden,
   privacyPatchOf,
   privacyPrefsOf,
   visibilityBodyKey,
-  visibilityNeedsConfirm,
   visibilityTitleKey,
   withoutBlockedProducer,
 } from './profile-visibility';
@@ -28,13 +27,8 @@ function blocked(producerId: string): BlockedProducerView {
 }
 
 describe('profile visibility options', () => {
-  test('lists every server value once, most open first', () => {
-    expect([...PROFILE_VISIBILITY_OPTIONS].sort()).toEqual([...ProfileVisibilityValues].sort());
-    expect(PROFILE_VISIBILITY_OPTIONS[0]).toBe('PUBLIC');
-  });
-
   test('every option has a title and a one-line body in both languages', () => {
-    for (const value of PROFILE_VISIBILITY_OPTIONS) {
+    for (const value of ProfileVisibilityValues) {
       for (const dict of [en, ar]) {
         expect(typeof lookup(dict, visibilityTitleKey(value))).toBe('string');
         expect(typeof lookup(dict, visibilityBodyKey(value))).toBe('string');
@@ -43,17 +37,17 @@ describe('profile visibility options', () => {
   });
 });
 
-describe('visibilityNeedsConfirm', () => {
-  test('asks before hiding', () => {
-    expect(visibilityNeedsConfirm('HIDDEN', 'PUBLIC')).toBe(true);
-    expect(visibilityNeedsConfirm('HIDDEN', 'APPLICATIONS_ONLY')).toBe(true);
-    expect(visibilityNeedsConfirm('HIDDEN', null)).toBe(true);
+describe('the old HIDDEN on a server before B3a', () => {
+  test('only the stored HIDDEN on a server without the new lists', () => {
+    expect(isLegacyHidden({ visibility: 'HIDDEN' }, false)).toBe(true);
+    expect(isLegacyHidden({ visibility: 'HIDDEN' }, true)).toBe(false);
+    expect(isLegacyHidden({ visibility: 'APPLICATIONS_ONLY' }, false)).toBe(false);
   });
 
-  test('saves other changes straight away', () => {
-    expect(visibilityNeedsConfirm('PUBLIC', 'HIDDEN')).toBe(false);
-    expect(visibilityNeedsConfirm('APPLICATIONS_ONLY', 'PUBLIC')).toBe(false);
-    expect(visibilityNeedsConfirm('HIDDEN', 'HIDDEN')).toBe(false);
+  test('its body says applying is off, in both languages', () => {
+    const key = visibilityBodyKey('HIDDEN', true);
+    expect(key).not.toBe(visibilityBodyKey('HIDDEN'));
+    for (const dict of [en, ar]) expect(typeof lookup(dict, key)).toBe('string');
   });
 });
 
@@ -61,7 +55,7 @@ describe('canShareProfileLink', () => {
   test('only a public profile with the web page live gets a link', () => {
     expect(canShareProfileLink('PUBLIC', true)).toBe(true);
     expect(canShareProfileLink('PUBLIC', false)).toBe(false);
-    expect(canShareProfileLink('APPLICATIONS_ONLY', true)).toBe(false);
+    expect(canShareProfileLink('VERIFIED_PRODUCERS', true)).toBe(false);
     expect(canShareProfileLink('HIDDEN', true)).toBe(false);
     expect(canShareProfileLink(null, true)).toBe(false);
   });

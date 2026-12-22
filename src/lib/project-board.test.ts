@@ -21,9 +21,14 @@ import {
   scopeBookings,
   swipeAction,
   swipeDirectionAction,
+  swipeTravel,
   SwipeActions,
   withoutOffers,
 } from './project-board';
+
+// isArchivedDraft comes from ./project-lifecycle, whose permission helpers
+// reach ./api (and expo-constants) at import time. Nothing here needs it.
+jest.mock('./api', () => ({ ApiError: class ApiError extends Error {} }));
 
 type B = Pick<BookingView, 'status' | 'roleId' | 'applicationId'>;
 const b = (status: BookingView['status'], roleId = 'r1', applicationId = `a-${status}-${roleId}`): B => ({
@@ -213,6 +218,18 @@ describe('swipe', () => {
   it('mirrors in Arabic (right to left)', () => {
     expect(swipeAction(-far, true)).toBe(SwipeActions.Shortlist);
     expect(swipeAction(far, true)).toBe(SwipeActions.Reject);
+  });
+
+  it("rubber-bands a reviewer's drag toward Not this time to a fifth of the row", () => {
+    expect(swipeTravel(-300, false, 400, true)).toBe(-300);
+    expect(swipeTravel(300, false, 400, false)).toBe(300);
+    const pulled = swipeTravel(-1000, false, 400, false);
+    expect(pulled).toBeLessThan(0);
+    expect(Math.abs(pulled)).toBeLessThanOrEqual(400 * BOARD_SWIPE.BLOCKED_MAX_FRACTION);
+    expect(Math.abs(swipeTravel(-20, false, 400, false))).toBeLessThan(20);
+    expect(swipeTravel(1000, true, 400, false)).toBeGreaterThan(0);
+    expect(swipeTravel(1000, true, 400, false)).toBeLessThanOrEqual(80);
+    expect(swipeTravel(-50, false, 0, false)).toBe(0);
   });
 
   it('springs back below the commit distance', () => {

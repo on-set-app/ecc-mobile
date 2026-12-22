@@ -8,12 +8,15 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
 import {
-  canArchive,
-  canFinish,
   isArchivedDraft,
-  isDeletableDraft,
+  mayArchive,
+  mayDeleteDraft,
+  mayEditProject,
+  mayFinish,
+  maySubmitProject,
   projectStatusKey,
 } from '@/src/lib/project-lifecycle';
+import { projectAllows } from '@/src/lib/project-team';
 import { roleAddBlock } from '@/src/lib/role-add-window';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -33,8 +36,10 @@ import { ProjectStatuses } from '@/src/shared/enums';
 //      (live → Drafts, off every talent surface; UX B3b), and Delete for a
 //      draft that was never published. Each asks first and names the live
 //      bookings in the way (useProjectActions).
-// Every row is offered only where the server would take it; the server
-// stays the authority and its refusals are said, not hidden.
+// Every row is offered only where the server would take it, and (UX phase
+// B6) only where the caller's permission on the project allows it: edits
+// for the owner and editors, Finish, Archive and Delete for the owner. The
+// server stays the authority and its refusals are said, not hidden.
 // =============================================================================
 
 type Load =
@@ -94,13 +99,22 @@ function ProjectSettingsScreen() {
 
   const live = project.status === ProjectStatuses.PUBLISHED;
   const isDraft = project.status === ProjectStatuses.DRAFT;
-  const editable = live || isDraft || project.status === ProjectStatuses.REJECTED;
-  const rolesEditable = live || (isDraft && !project.rolesFrozen);
+  // UX phase B6: each row also needs the caller's permission. Edits are
+  // PROJECT_EDIT and ROLE_EDIT (owner, editor); Finish, Archive and Delete
+  // are the owner's alone (PROJECT_CLOSE, PROJECT_DELETE).
+  const editable = mayEditProject(project);
+  const rolesEditable = (live || (isDraft && !project.rolesFrozen)) && projectAllows(project, 'ROLE_EDIT');
   const canAddRole = rolesEditable && roleAddBlock(project) === null;
   const hasRoles = project.roles.length > 0;
-  const deletable = isDeletableDraft(project);
-  const finishable = canFinish(project);
-  const archivable = canArchive(project);
+  const deletable = mayDeleteDraft(project);
+  const finishable = mayFinish(project);
+  const archivable = mayArchive(project);
+  const archived = isArchivedDraft(project);
+  // An archived draft's footer says how it goes live again, and who may do
+  // that (B6 addendum: the owner only).
+  const archivedFooter = archived
+    ? t(maySubmitProject(project) ? 'projects.detail.archivedBody' : 'projects.detail.archivedBodyTeam')
+    : undefined;
   const statusKey = projectStatusKey(project);
   const busy = actions.busy;
 
@@ -124,21 +138,25 @@ function ProjectSettingsScreen() {
           />
         </ListGroup>
 
-        {editable ? (
+        {editable || rolesEditable ? (
           <Section title={t('projects.settings.actions')}>
             <ListGroup>
-              <ListRow
-                icon="pencil"
-                title={t('projects.settings.edit.title')}
-                subtitle={t('projects.settings.edit.subtitle')}
-                onPress={() => router.push({ pathname: '/projects/new', params: { id: project.id } } as never)}
-              />
-              <ListRow
-                icon="calendar"
-                title={t('projects.settings.schedule.title')}
-                subtitle={t('projects.settings.schedule.subtitle')}
-                onPress={() => go('/projects/[id]/logistics', live ? { mode: 'edit' } : {})}
-              />
+              {editable ? (
+                <ListRow
+                  icon="pencil"
+                  title={t('projects.settings.edit.title')}
+                  subtitle={t('projects.settings.edit.subtitle')}
+                  onPress={() => router.push({ pathname: '/projects/new', params: { id: project.id } } as never)}
+                />
+              ) : null}
+              {editable ? (
+                <ListRow
+                  icon="calendar"
+                  title={t('projects.settings.schedule.title')}
+                  subtitle={t('projects.settings.schedule.subtitle')}
+                  onPress={() => go('/projects/[id]/logistics', live ? { mode: 'edit' } : {})}
+                />
+              ) : null}
               {canAddRole ? (
                 <ListRow
                   icon="plus"
@@ -161,10 +179,7 @@ function ProjectSettingsScreen() {
         ) : null}
 
         {finishable || archivable ? (
-          <ListGroup
-            header={t('projects.settings.statusHeader')}
-            footer={isArchivedDraft(project) ? t('projects.settings.archivedFooter') : undefined}
-          >
+          <ListGroup header={t('projects.settings.statusHeader')} footer={archivedFooter}>
             {finishable ? (
               <ListRow
                 icon="checkmark.circle"

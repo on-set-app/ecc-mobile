@@ -1,4 +1,5 @@
 import {
+  PROFILE_AVAILABILITY_ROUTE,
   PROFILE_BRANDS_ROUTE,
   PROFILE_EDIT_ROUTE,
   PROFILE_EDIT_TARGET_ROUTES,
@@ -56,6 +57,7 @@ describe('the owner\'s edit targets', () => {
       notOpenTo: PROFILE_NOT_OPEN_TO_ROUTE,
       sizes: PROFILE_HUB_ROUTE,
       measurements: PROFILE_MEASUREMENTS_ROUTE,
+      availability: PROFILE_AVAILABILITY_ROUTE,
     });
   });
 
@@ -91,6 +93,7 @@ describe('the owner\'s edit targets', () => {
       PROFILE_NOT_OPEN_TO_ROUTE,
       PROFILE_MEASUREMENTS_ROUTE,
       PROFILE_INTRO_VIDEO_ROUTE,
+      PROFILE_AVAILABILITY_ROUTE,
     ]) {
       expect(layout).toMatch(
         new RegExp(`<Stack\\.Screen name="${route.slice(1)}" options=\\{\\{ presentation: 'modal'`),

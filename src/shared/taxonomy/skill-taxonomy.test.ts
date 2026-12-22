@@ -143,8 +143,8 @@ describe('admin inputs', () => {
 });
 
 describe('levelScales (round 4 set 3, B2)', () => {
-  it('lists the four scales, BACKGROUND and LICENCE included', () => {
-    expect(SkillLevelScaleValues).toEqual(['LANG', 'PRO', 'BACKGROUND', 'LICENCE']);
+  it('lists the six scales, BACKGROUND, LICENCE, STUNT and ACCENT included', () => {
+    expect(SkillLevelScaleValues).toEqual(['LANG', 'PRO', 'BACKGROUND', 'LICENCE', 'STUNT', 'ACCENT']);
   });
 
   it('is optional, so an old server shape still parses', () => {
@@ -158,6 +158,8 @@ describe('levelScales (round 4 set 3, B2)', () => {
       'PRO',
       'BACKGROUND',
       'LICENCE',
+      'STUNT',
+      'ACCENT',
     ]);
     expect(BUNDLED_SKILL_LEVEL_SCALES[1].levels.map((level) => level.value)).toEqual([
       'هوبي',

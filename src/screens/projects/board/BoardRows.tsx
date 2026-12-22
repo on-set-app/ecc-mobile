@@ -20,6 +20,7 @@ import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import {
   claimsSwipe,
   swipeAction,
+  swipeTravel,
   SwipeActions,
   type SwipeAction,
 } from '@/src/lib/project-board';
@@ -78,8 +79,11 @@ export interface PersonRowProps {
   selection?: { selected: boolean; onToggle: () => void; hint: string };
   onPress: () => void;
   onLongPress?: () => void;
-  /** The swipe's two actions, also offered to screen readers. */
-  triage?: { onShortlist: () => void; onReject: () => void };
+  /**
+   * The swipe's actions, also offered to screen readers. Without onReject
+   * (a reviewer) the row only shortlists.
+   */
+  triage?: { onShortlist: () => void; onReject?: () => void };
   /** Swipe on: New rows while casting is open. */
   swipe?: (action: SwipeAction) => void;
   /**
@@ -181,14 +185,14 @@ export function PersonRow({
         triage
           ? [
               { name: SwipeActions.Shortlist, label: t('applications.shortlistCta') },
-              { name: SwipeActions.Reject, label: t('applications.rejectCta') },
+              ...(triage.onReject ? [{ name: SwipeActions.Reject, label: t('applications.rejectCta') }] : []),
             ]
           : undefined
       }
       onAccessibilityAction={(e) => {
         if (!triage) return;
         if (e.nativeEvent.actionName === SwipeActions.Shortlist) triage.onShortlist();
-        if (e.nativeEvent.actionName === SwipeActions.Reject) triage.onReject();
+        if (e.nativeEvent.actionName === SwipeActions.Reject) triage.onReject?.();
       }}
       style={({ pressed }) => [rowStyle, { backgroundColor: pressed ? theme.pressedFill : theme.surface }]}
     >
@@ -197,7 +201,7 @@ export function PersonRow({
   );
 
   return swipe ? (
-    <SwipeRow onCommit={swipe} onActive={onSwipeActive}>
+    <SwipeRow onCommit={swipe} onActive={onSwipeActive} rejects={Boolean(triage?.onReject)}>
       {row}
     </SwipeRow>
   ) : (
@@ -241,17 +245,21 @@ function SelectMark({ selected }: { selected: boolean }) {
 // Behind the row: the start half says Shortlist (revealed when the row moves
 // toward its end), the end half Not this time. A shortlist slides the row
 // away before it leaves the list; Not this time springs back and asks first.
-// Reduce Motion: no slide out or spring, the row just settles.
+// Reduce Motion: no slide out or spring, the row just settles. A row that
+// cannot decide (rejects false) leaves the end half blank; a drag that way
+// rubber-bands to a fifth of the row (swipeTravel) and springs back.
 // -----------------------------------------------------------------------------
 
 function SwipeRow({
   children,
   onCommit,
   onActive,
+  rejects,
 }: {
   children: ReactNode;
   onCommit: (action: SwipeAction) => void;
   onActive?: (active: boolean) => void;
+  rejects: boolean;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -295,7 +303,7 @@ function SwipeRow({
       return;
     }
     settle();
-    if (action) onCommit(action);
+    if (action && (rejects || action === SwipeActions.Shortlist)) onCommit(action);
   };
 
   return (
@@ -331,9 +339,11 @@ function SwipeRow({
             backgroundColor: theme.chip,
           }}
         >
-          <Text variant="subhead" weight="600" tone="secondary" numberOfLines={1}>
-            {t('applications.rejectCta')}
-          </Text>
+          {rejects ? (
+            <Text variant="subhead" weight="600" tone="secondary" numberOfLines={1}>
+              {t('applications.rejectCta')}
+            </Text>
+          ) : null}
         </View>
       </View>
       <Animated.View
@@ -347,7 +357,7 @@ function SwipeRow({
           return claimsSwipe(dx, dy);
         }}
         onResponderGrant={() => onActive?.(true)}
-        onResponderMove={(e) => translateX.setValue(deltaOf(e).dx)}
+        onResponderMove={(e) => translateX.setValue(swipeTravel(deltaOf(e).dx, isRtl, width.current, rejects))}
         onResponderRelease={release}
         onResponderTerminationRequest={() => false}
         onResponderTerminate={() => {
@@ -364,7 +374,8 @@ function SwipeRow({
 
 // -----------------------------------------------------------------------------
 // Select mode toolbar (HIG edit-mode toolbar): plain text actions, no amber.
-// Compare leads; the destructive Not this time sits at the trailing end.
+// Compare leads; the destructive Not this time sits at the trailing end,
+// only for those who may decide (no onReject: Compare alone).
 // -----------------------------------------------------------------------------
 
 export function SelectToolbar({
@@ -380,7 +391,7 @@ export function SelectToolbar({
   compareEnabled: boolean;
   rejectEnabled: boolean;
   onCompare: () => void;
-  onReject: () => void;
+  onReject?: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -409,14 +420,14 @@ export function SelectToolbar({
       />
       {busy ? (
         <ActivityIndicator color={theme.text.secondary} />
-      ) : (
+      ) : onReject ? (
         <HeaderTextButton
           label={t('applications.rejectCta')}
           onPress={onReject}
           disabled={!rejectEnabled}
           tone="danger"
         />
-      )}
+      ) : null}
     </View>
   );
 }

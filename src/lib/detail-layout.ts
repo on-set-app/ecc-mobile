@@ -1,3 +1,4 @@
+import type { BookingView } from '../shared/dto/booking';
 import type { BookingStatus } from '../shared/enums';
 
 import { formatDateRange, type DateLang } from './date-format';
@@ -102,6 +103,11 @@ export function factsRowStacks(fontScale: number): boolean {
 }
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/** The shoot fact as one row value: "12–14 Jan · 3 days" (the count when known). */
+export function shootFactLine(fact: ShootFact, t: Translate): string {
+  return fact.days !== null ? `${fact.span} · ${t('roles.shootDaysCount', { count: fact.days })}` : fact.span;
+}
 
 /**
  * The facts row in reading order, Pay · Shoot dates · Where, leaving out a
@@ -245,15 +251,75 @@ export function bookingDetailActions(input: {
   }
   const more = input.status === 'ISSUED' || input.status === 'ACCEPTED';
   if (input.status !== 'ACCEPTED') return { primary: null, decline: false, more };
-  // Same "day after the last day" rule as the feed; no dates: completable.
-  const shootEnd = input.shootEnd ?? input.shootStart ?? null;
+  const shootEnd = lastShootDay(input.shootStart, input.shootEnd);
   return {
     primary: {
       action: 'complete',
-      tooEarly: shootEnd !== null && !hasShootEnded(shootEnd, input.now),
+      tooEarly: !shootIsOver(shootEnd, input.now),
       shootEnd,
     },
     decline: false,
     more,
   };
+}
+
+/** The last shoot day a "the shoot is done" action waits for: shootEnd, else shootStart. */
+function lastShootDay(shootStart: string | null, shootEnd: string | null): string | null {
+  return shootEnd ?? shootStart ?? null;
+}
+
+/** Same "day after the last day" rule as the feed; a project without dates counts as over. */
+function shootIsOver(lastDay: string | null, now?: Date): boolean {
+  return lastDay === null || hasShootEnded(lastDay, now);
+}
+
+/** One of the talent's own marks on an accepted booking. */
+export type TalentShootStep = 'attendance' | 'done';
+
+export interface TalentShootSteps {
+  /** "Confirm attendance": an accepted booking the talent has not confirmed yet. */
+  readonly confirmAttendance: boolean;
+  /**
+   * "Mark shoot complete": an accepted booking the talent has not marked
+   * done, once the last shoot day is over (the producer's own rule; the
+   * server refuses it before then).
+   */
+  readonly markDone: boolean;
+}
+
+/**
+ * The talent's own marks on an accepted booking (B8). Neither changes the
+ * status or unlocks rating. An older server leaves `talentAttendanceConfirmedAt`
+ * out of the booking altogether (absent, not null): its routes do not exist,
+ * so both actions stay hidden. A closed booking takes neither.
+ */
+export function talentShootSteps(input: {
+  booking: Pick<
+    BookingView,
+    'status' | 'role' | 'talentAttendanceConfirmedAt' | 'talentCompletedAt'
+  >;
+  closed: boolean;
+  now?: Date;
+}): TalentShootSteps {
+  const { booking } = input;
+  const supported = 'talentAttendanceConfirmedAt' in booking;
+  if (!supported || input.closed || booking.status !== 'ACCEPTED') {
+    return { confirmAttendance: false, markDone: false };
+  }
+  const lastDay = lastShootDay(booking.role?.shootStart ?? null, booking.role?.shootEnd ?? null);
+  return {
+    confirmAttendance: !booking.talentAttendanceConfirmedAt,
+    markDone: !booking.talentCompletedAt && shootIsOver(lastDay, input.now),
+  };
+}
+
+/**
+ * The booking a talent mark answered with, on top of the one on screen. A
+ * write's answer may leave `producerPhone` out (it is sent on the talent's
+ * own reads only), so the phone already shown is kept unless the answer
+ * carries the key itself.
+ */
+export function withKeptProducerPhone(previous: BookingView, updated: BookingView): BookingView {
+  if ('producerPhone' in updated || !('producerPhone' in previous)) return updated;
+  return { ...updated, producerPhone: previous.producerPhone };
 }
