@@ -96,7 +96,7 @@ but has never reached a phone (GitHub Actions blocked on billing).
 
    They play on tab select, tile select, empty states and success moments, and are off under
    Reduce Motion.
-9. **Main pages with photos/video: mockups first.** The user picks before any code.
+9. **Main pages with photos/video: designs first.** The user picks before any code.
 10. **The sheet's primary action is a filled pill in the brand colour.** iOS 26 guidance is to tint
     only the primary action; amber-coloured *text* on a light sheet would fail contrast, so it's a
     fill instead.
@@ -198,7 +198,7 @@ Mobile: the reason sheet and the confirmation copy. Tests cover each cascade bra
     phones.
   - A dark gradient sits under the headline so the text passes contrast on the bright areas.
   - Swipe plus Skip. Shown until the first sign-in. Reduce Motion respected, RTL slide order.
-- **E2 Main pages with photos and video.** Decision 9: mockups of talent Home, producer Home, the
+- **E2 Main pages with photos and video.** Decision 9: design options for talent Home, producer Home, the
   project page and a talent card.
 - **E3 Animated icons.** Decision 8.
 - **E4 Primary action in every bottom sheet.** Decision 10. This covers sheet confirm verbs and the
@@ -250,7 +250,7 @@ Mobile: the reason sheet and the confirmation copy. Tests cover each cascade bra
 3. **Lists:** B1, B2, B3 + admin screens.
 4. **Producer sign-up:** A2. Builds on B3's list mechanism and F's form errors.
 5. **Blocking:** D.
-6. **Look:** E1 (photos), E3, then E2 once a mockup is picked.
+6. **Look:** E1 (photos), E3, then E2 once a design is picked.
 
 Each set is a backend / mobile / admin PR trio as needed. Worktrees and a scratch DB, /verify before
 every commit, and a code review before each PR.
@@ -440,10 +440,10 @@ round 3 still isn't on TestFlight. Options:
   (33640d2). It uses the owner's seven block reasons; unblock reopens the threads the block closed;
   a group flip is not refused, so the app locks the group. Owner questions 1 and 3–5 use the
   defaults. The mobile build waits on the backend endpoints being merged.
-  **E2 mockups** are on the design canvas https://claude.ai/artifact/2HWWrNLZJwKFvva962rgp4. The
+  **E2 design options** are on the design reference https://claude.ai/artifact/2HWWrNLZJwKFvva962rgp4. The
   owner picked Talent Home B and Project page B with text-first role cards (a type icon and colour
   cover, no role or project media). Producer Home and the Talent card are still to pick. Nothing is
-  built from the mockups yet.
+  built from the design options yet.
 - 2026-12-16 — Mobile: **E2 main pages merged.** The owner picked Talent Home B (with Arabic),
   Producer Home B, Project page B and Talent search A. Role and project covers are text-first: a
   project-type icon and colour tile plus the producer line, because roles and projects have no

@@ -18,7 +18,7 @@ import { formatPlaybackTotal } from './reel-playback';
 //
 // Data: only what GET /v1/talents returns (TalentSearchRow). The row has the
 // real age bucket, not a playing age, so the type line shows the bucket
-// without the mockup's "plays". `reel` is optional on the row (older servers
+// without the design's "plays". `reel` is optional on the row (older servers
 // don't send it); missing and null both mean no badge.
 // =============================================================================
 

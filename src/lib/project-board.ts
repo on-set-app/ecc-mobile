@@ -12,7 +12,7 @@ import {
 } from '../shared/enums';
 
 // =============================================================================
-// Project board (simplification step 4, design canvas "ProjectBoard").
+// Project board (simplification step 4, design reference "ProjectBoard").
 // -----------------------------------------------------------------------------
 // A project opens on its applicants, one role at a time, in four segments:
 //

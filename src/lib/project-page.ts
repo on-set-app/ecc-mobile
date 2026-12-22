@@ -11,7 +11,7 @@ import type {
 import { collectPages } from './collect-pages';
 
 // =============================================================================
-// Talent project page, round 4 (design canvas "Project page B, picked").
+// Talent project page, round 4 (design reference "Project page B, picked").
 // -----------------------------------------------------------------------------
 // The page opens from a role (`GET /discover/roles/:id` carries the project)
 // and lists the project's other open roles from the feed's project filter,

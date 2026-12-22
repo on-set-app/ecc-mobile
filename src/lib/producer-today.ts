@@ -6,7 +6,7 @@ import { daysBetween, toCalendarDay } from './calendar-days';
 import { shootWindowDays } from './shoot-window';
 
 // =============================================================================
-// Producer Projects tab, "Needs you" (simplification step 4, design canvas
+// Producer Projects tab, "Needs you" (simplification step 4, design reference
 // "ProducerProjects").
 // -----------------------------------------------------------------------------
 // One inset group at the top of the Projects tab with at most three rows,

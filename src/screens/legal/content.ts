@@ -2,7 +2,7 @@
 // Legal document content — Terms & Conditions + Privacy Policy.
 // -----------------------------------------------------------------------------
 // ⚠️ DRAFT COPY, not yet reviewed by counsel. Transcribed from the ON-SET
-// prototype (.planning/onset-analysis/dc-source.jsx TERMS/PRIVACY arrays);
+// design reference (.planning/onset-analysis/dc-source.jsx TERMS/PRIVACY arrays);
 // the Arabic translation lives in ./content.ar.ts with the same ids.
 // Replace both with the final reviewed copy before launch, and bump the
 // consent version constant (src/shared/constants/legal.ts) when that lands.

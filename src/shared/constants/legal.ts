@@ -1,7 +1,7 @@
 // =============================================================================
 // Legal document versions (ON-SET Phase 3).
 // -----------------------------------------------------------------------------
-// ⚠️ The shipped Terms/Privacy copy is the prototype's PLACEHOLDER text
+// ⚠️ The shipped Terms/Privacy copy is the design reference's PLACEHOLDER text
 // ("Last updated 27 July 2026 — replace with the final reviewed legal copy
 // before launch"). Consent rows stored against these versions honestly record
 // consent to draft text. When reviewed legal copy lands: append the new

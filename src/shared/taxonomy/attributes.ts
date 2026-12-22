@@ -1,6 +1,6 @@
 // =============================================================================
 // Comp-card chip taxonomies (ON-SET Phase 4) — the fixed FEARS / LOOK lists
-// from the prototype's complete-profile hub. Stored as canonical Arabic
+// from the design's complete-profile hub. Stored as canonical Arabic
 // values (same policy as shared/taxonomy/skills.ts); EN labels are display
 // mappings, not storage values.
 // =============================================================================

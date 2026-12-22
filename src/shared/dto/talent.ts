@@ -862,7 +862,7 @@ export const TalentPublicView = z.object({
   // Unknown keys must be tolerated (forward-compat).
   missingItems: z.array(z.string()),
   // Phase 4 comp-card attributes — self-declared, public by product
-  // decision (mirrors the prototype's public comp-card + spec grid).
+  // decision (mirrors the design's public comp-card + spec grid).
   weightKg: z.number().int().nullable(),
   skinTone: z.enum(SkinToneValues).nullable(),
   clothingSize: z.enum(ClothingSizeValues).nullable(),

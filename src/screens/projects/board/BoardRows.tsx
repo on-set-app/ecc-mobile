@@ -27,7 +27,7 @@ import {
 import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 
 // =============================================================================
-// The project board's rows (simplification step 4, design canvas
+// The project board's rows (simplification step 4, design reference
 // "ProjectBoard"): a round headshot (initials until there is a photo), the
 // name with the verified check, one meta line, and the status as text at the
 // row's end in one of the three tones (neutral, accent, green).
