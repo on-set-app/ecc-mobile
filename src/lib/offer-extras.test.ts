@@ -80,6 +80,12 @@ describe('issueBookingBody', () => {
       issueBookingBody({ note: ' Call 7am ', replyBy: '2027-01-02', usageTerms: ' Web and TV in Egypt. ' }),
     ).toEqual({ note: 'Call 7am', replyBy: '2027-01-02', usageTerms: 'Web and TV in Egypt.' });
   });
+
+  it('sends usage rights without a reply-by day, as the thread offer does', () => {
+    expect(issueBookingBody({ note: '', replyBy: null, usageTerms: 'Web only.\nTwo years.' })).toEqual({
+      usageTerms: 'Web only.\nTwo years.',
+    });
+  });
 });
 
 describe('offerFieldErrors', () => {

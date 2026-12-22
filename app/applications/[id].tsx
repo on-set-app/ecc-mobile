@@ -69,7 +69,6 @@ import {
   replyByBounds,
   replyByIssue,
   replyBySettable,
-  USAGE_TERMS_ISSUE_COPY,
   usageTermsIssue,
   type OfferFieldErrors,
 } from '@/src/lib/offer-extras';
@@ -80,11 +79,11 @@ import { getProject, listOwnProjects } from '@/src/lib/project-client';
 import { isArchivedDraft } from '@/src/lib/project-lifecycle';
 import { shootSpan } from '@/src/screens/booking/booking-facts';
 import type { OfferPay } from '@/src/screens/booking/OfferPayLine';
+import { UsageTermsField } from '@/src/screens/booking/UsageTermsField';
 import { PagerChevron, VerifiedCheck } from '@/src/screens/casting/CastingBits';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { MediaViewerModal } from '@/src/screens/talent-profile/MediaViewerModal';
 import type { MediaAssetView } from '@/src/shared/dto/media';
-import { USAGE_TERMS_MAX_LENGTH } from '@/src/shared/dto/booking';
 import { shootDayToIso, type ProjectView, type RoleView } from '@/src/shared/dto/project';
 import { CALENDAR_DAY_LENGTH } from '@/src/shared/constants/schedule';
 import type { ApplicationView } from '@/src/shared/dto/application';
@@ -1103,19 +1102,14 @@ function OfferSheet({
         </Stack>
       ) : null}
 
-      <Input
-        label={t('applications.producer.offerUsageLabel')}
+      <UsageTermsField
         value={usageTerms}
         onChangeText={(text) => {
           setUsageTerms(text);
           onFieldEdited('usageTerms');
         }}
-        placeholder={t('applications.producer.offerUsagePlaceholder')}
-        error={usageIssue ? t(USAGE_TERMS_ISSUE_COPY[usageIssue], { max: USAGE_TERMS_MAX_LENGTH }) : undefined}
-        maxLength={USAGE_TERMS_MAX_LENGTH}
-        multiline
-        numberOfLines={3}
-        editable={!busy}
+        issue={usageIssue}
+        disabled={busy}
       />
     </FormSheet>
   );

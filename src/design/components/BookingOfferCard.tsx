@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { bookingActionsAllowed, bookingBlockNoteKey } from '@/src/lib/booking-closed';
 import { hasShootEnded } from '@/src/lib/discover-chips';
+import { isolateLines } from '@/src/lib/isolate-lines';
 import {
   bookingDates,
   bookingFee,
@@ -23,6 +24,9 @@ import { Text } from './Text';
 // The one spec-sheet the design allows (DESIGN.md): a slate-ink head with the
 // reference in mono and the status, the role as the title, then the terms as
 // label-over-value cells (shoot days, fee, where). Fees are plain text.
+// B8: the offer's usage rights (`usageTerms`, when set) follow the cells as
+// one full-width label-over-value block, for both sides, wrapped in full like
+// the note (at most 1000 characters, each line in its own direction).
 //
 // Used in the chat thread (interactive for the thread's live booking) and at
 // the top of the booking screen (static: that screen owns the actions in its
@@ -106,6 +110,9 @@ export function BookingOfferCard({
     place ? { key: 'where', label: t('offerCard.whereLabel'), value: place } : null,
   ].filter((cell): cell is { key: string; label: string; value: string } => cell !== null);
 
+  const usageTerms = booking.usageTerms ?? null;
+  const usageLabel = t('bookings.usageTermsLabel');
+
   const subtitle = [booking.role?.projectTitle, booking.producer?.companyName]
     .filter(Boolean)
     .join(' · ');
@@ -181,6 +188,15 @@ export function BookingOfferCard({
             </View>
           ))}
         </View>
+
+        {usageTerms ? (
+          <View accessible accessibilityLabel={`${usageLabel}, ${usageTerms}`} style={{ gap: 2 }}>
+            <Text variant="footnote" tone="secondary">
+              {usageLabel}
+            </Text>
+            <Text variant="callout">{isolateLines(usageTerms)}</Text>
+          </View>
+        ) : null}
 
         {booking.note ? (
           <Text variant="subhead" tone="secondary">

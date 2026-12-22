@@ -66,6 +66,7 @@ import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/bookin
 import { shootSpan } from '@/src/screens/booking/booking-facts';
 import { FormSheet } from '@/src/screens/booking/FormSheet';
 import { OfferPayLine, type OfferPay } from '@/src/screens/booking/OfferPayLine';
+import { UsageTermsField } from '@/src/screens/booking/UsageTermsField';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -75,6 +76,12 @@ import {
   declineBooking,
   issueBooking,
 } from '@/src/lib/booking-client';
+import {
+  issueBookingBody,
+  offerFieldErrors,
+  usageTermsIssue,
+  type UsageTermsIssue,
+} from '@/src/lib/offer-extras';
 import {
   getThread,
   listThreadMessages,
@@ -214,6 +221,8 @@ function ThreadDetailScreen() {
   // Producer "send booking offer" sheet.
   const [offerSheetOpen, setOfferSheetOpen] = useState(false);
   const [sendingOffer, setSendingOffer] = useState(false);
+  // The server's refusal of the usage rights, under the field until edited.
+  const [offerUsageError, setOfferUsageError] = useState<UsageTermsIssue | null>(null);
   // The signed-in user's id — the ONLY reliable "is this bubble mine" test.
   // MessageView.fromId is the sender's user id (null for SYSTEM).
   const session = useSession();
@@ -640,16 +649,29 @@ function ThreadDetailScreen() {
     }
   };
 
-  const handleSendOffer = async (note: string) => {
+  const closeOfferSheet = () => {
+    setOfferSheetOpen(false);
+    setOfferUsageError(null);
+  };
+
+  // B8: the thread's offer takes usage rights but no Reply by day; each key
+  // is sent only when set (offer-extras.ts).
+  const handleSendOffer = async (offer: { note: string; usageTerms: string }) => {
     if (sendingOffer) return;
     setSendingOffer(true);
     try {
-      await issueBooking(thread.context.applicationId, {
-        note: note.trim() || undefined,
-      });
-      setOfferSheetOpen(false);
+      await issueBooking(
+        thread.context.applicationId,
+        issueBookingBody({ note: offer.note, replyBy: null, usageTerms: offer.usageTerms }),
+      );
+      closeOfferSheet();
       await loadInitial();
     } catch (err) {
+      const usageIssue = offerFieldErrors(err)?.usageTerms;
+      if (usageIssue) {
+        setOfferUsageError(usageIssue);
+        return;
+      }
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'offerCard.sendOfferFailed', audience: errorAudience }),
       );
@@ -883,8 +905,10 @@ function ThreadDetailScreen() {
         roleTitle={thread.context.roleTitle}
         projectTitle={thread.context.projectTitle}
         pay={offerPay}
-        onClose={() => setOfferSheetOpen(false)}
-        onConfirm={(note) => void handleSendOffer(note)}
+        usageServerIssue={offerUsageError}
+        onUsageEdited={() => setOfferUsageError(null)}
+        onClose={closeOfferSheet}
+        onConfirm={(offer) => void handleSendOffer(offer)}
       />
 
       {blockableProducerId !== undefined ? <BlockProducerSheet {...producerBlock.sheetProps} /> : null}
@@ -1297,8 +1321,10 @@ function Composer({
 // Modal grammar: Make an offer keeps one big footer button; Cancel leads the
 // sheet's bar. Pay terms are NOT edited here — they come from the role and
 // freeze at issue time (said once, under the terms). The producer can attach
-// an optional note (e.g. a shoot-date confirmation), matching the "Book
-// talent" sheet on the application screen.
+// an optional note (e.g. a shoot-date confirmation) and optional Usage rights
+// (B8, the same field as the applicant screen's sheet). No Reply by day here.
+// The draft is cleared when the sheet closes, not on Send, so a refused usage
+// text stays in the box under its error.
 // =============================================================================
 
 function SendOfferSheet({
@@ -1307,6 +1333,8 @@ function SendOfferSheet({
   roleTitle,
   projectTitle,
   pay,
+  usageServerIssue,
+  onUsageEdited,
   onClose,
   onConfirm,
 }: {
@@ -1315,21 +1343,33 @@ function SendOfferSheet({
   roleTitle: string;
   projectTitle: string;
   pay: OfferPay | null;
+  /** The server's refusal of the usage rights, until the field is edited. */
+  usageServerIssue: UsageTermsIssue | null;
+  onUsageEdited: () => void;
   onClose: () => void;
-  onConfirm: (note: string) => void;
+  onConfirm: (offer: { note: string; usageTerms: string }) => void;
 }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
+  const [usageTerms, setUsageTerms] = useState('');
+
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    if (!visible) {
+      setNote('');
+      setUsageTerms('');
+    }
+  }
+
+  const usageIssue = usageTermsIssue(usageTerms) ?? usageServerIssue;
 
   return (
     <FormSheet
       visible={visible}
       title={t('offerCard.sendOffer')}
       cancelLabel={t('common.cancel')}
-      onCancel={() => {
-        setNote('');
-        onClose();
-      }}
+      onCancel={onClose}
       busy={busy}
       footer={
         <Button
@@ -1337,11 +1377,8 @@ function SendOfferSheet({
           size="lg"
           fullWidth
           loading={busy}
-          disabled={busy}
-          onPress={() => {
-            onConfirm(note);
-            setNote('');
-          }}
+          disabled={busy || usageIssue !== null}
+          onPress={() => onConfirm({ note, usageTerms })}
         />
       }
     >
@@ -1367,6 +1404,15 @@ function SendOfferSheet({
         multiline
         numberOfLines={3}
         editable={!busy}
+      />
+      <UsageTermsField
+        value={usageTerms}
+        onChangeText={(text) => {
+          setUsageTerms(text);
+          onUsageEdited();
+        }}
+        issue={usageIssue}
+        disabled={busy}
       />
     </FormSheet>
   );

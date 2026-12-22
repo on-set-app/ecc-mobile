@@ -97,9 +97,10 @@ import { useSession } from '@/src/store/session';
 // (bookingDetailActions in src/lib/detail-layout.ts).
 //
 // B8, producer side: the offer's Reply by day while it is open (quietly
-// marked once passed: the talent can still answer), the Usage rights in
-// full, and the talent's own marks ("Talent confirmed attendance", "Talent
-// marked the shoot done") as dated steps. Each only when set.
+// marked once passed: the talent can still answer) and the talent's own
+// marks ("Talent confirmed attendance", "Talent marked the shoot done") as
+// dated steps. Each only when set. The usage rights are in the ticket, for
+// both sides.
 //
 // Simplification step 2: a booking with `closed: true` (a block stands
 // between the two sides) has no actions at all: no bar, no "…", no
@@ -432,7 +433,8 @@ function BookingDetailScreen() {
     { key: 'completed', label: t('bookings.completedAtLabel'), at: booking.completedAt },
   ].filter((row): row is { key: string; label: string; at: string } => row.at != null);
 
-  // B8: the reply-by day belongs to the open offer; usage rights stay.
+  // B8: the reply-by day belongs to the open offer. The usage rights are in
+  // the ticket, for both sides.
   const replyBy =
     viewer === 'PRODUCER' && booking.status === 'ISSUED' && booking.replyBy
       ? {
@@ -441,7 +443,6 @@ function BookingDetailScreen() {
           note: booking.replyByPassed ? t('bookings.replyByPassedProducer') : null,
         }
       : null;
-  const usageTerms = viewer === 'PRODUCER' ? booking.usageTerms ?? null : null;
 
   return (
     <ProjectPage
@@ -572,14 +573,6 @@ function BookingDetailScreen() {
             />
           ))}
         </ListGroup>
-
-        {usageTerms ? (
-          <Section title={t('bookings.usageTermsLabel')}>
-            <Surface padding={4}>
-              <Text variant="callout">{isolate(usageTerms)}</Text>
-            </Surface>
-          </Section>
-        ) : null}
 
         {/* The producer's way back to the casting decision behind it. */}
         {viewer === 'PRODUCER' ? (
