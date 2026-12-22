@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { CALENDAR_DAY_PATTERN } from '../constants/schedule';
 import {
   BookingStatusValues,
   PayStatusValues,
@@ -27,13 +28,21 @@ import { ConflictInfo } from './availability';
 // Write inputs
 // ---------------------------------------------------------------------------
 
+/** B8: the longest usage rights / notes text an offer takes. */
+export const USAGE_TERMS_MAX_LENGTH = 1000;
+
 /**
  * `POST /v1/applications/:id/book` — producer issues a booking offer for a
  * shortlisted application. Pay terms snapshot from the role; producer can
  * append an optional note (e.g. shoot date confirmation).
+ *
+ * B8: an optional reply-by day (a Cairo calendar day, from today up to the
+ * first shoot day) and optional usage rights / notes. Both informational.
  */
 export const IssueBookingInput = z.object({
   note: z.string().trim().max(1000).optional(),
+  replyBy: z.string().regex(CALENDAR_DAY_PATTERN).optional(),
+  usageTerms: z.string().trim().max(USAGE_TERMS_MAX_LENGTH).optional(),
 });
 export type IssueBookingInput = z.infer<typeof IssueBookingInput>;
 
@@ -214,6 +223,25 @@ export const BookingView = z.object({
    * over the neutral line. Optional: an older backend does not send it.
    */
   cancelledByViewer: z.boolean().optional().default(false),
+  /**
+   * B8: the offer's reply-by day, a Cairo calendar day (YYYY-MM-DD), or null
+   * when the producer set none. Informational only: nothing expires, and the
+   * offer can still be accepted or declined after it.
+   */
+  replyBy: z.string().regex(CALENDAR_DAY_PATTERN).nullable().optional(),
+  /** B8: true once the reply-by day has ended in Cairo. */
+  replyByPassed: z.boolean().optional(),
+  /** B8: the usage rights or notes the producer wrote on the offer, or null. */
+  usageTerms: z.string().nullable().optional(),
+  /**
+   * B8: when the talent confirmed they will attend (null until then), and
+   * when the talent marked the shoot done. Neither changes the status, and
+   * marking it done does not unlock rating. An older server leaves the keys
+   * out entirely, so the app offers these actions only when the key is
+   * present, even as null.
+   */
+  talentAttendanceConfirmedAt: z.string().datetime().nullable().optional(),
+  talentCompletedAt: z.string().datetime().nullable().optional(),
   /**
    * Talent profile phase (B2): the talent's allergies, for set safety. Sent
    * only to this booking's producer once the booking is ACCEPTED; absent
