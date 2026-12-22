@@ -24,6 +24,7 @@ import {
 import { isolate } from '@/src/lib/bidi';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { getProject } from '@/src/lib/project-client';
+import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { CompareTable } from '@/src/screens/compare/CompareTable';
@@ -46,6 +47,10 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // talent"); the role and project the columns are measured against lead, and
 // a line under the table says the comparison uses only professional
 // profile information.
+//
+// UX phase B6: Shortlist needs APPLICANT_SHORTLIST and Not this time
+// APPLICANT_DECIDE on the project (read with the columns; a project without
+// myPermission is the owner's). A team refusal reads everything again.
 // =============================================================================
 
 type Load =
@@ -166,8 +171,9 @@ function ApplicantCompareScreen() {
       replaceApp(await shortlistApplication(column.applicationId));
       toast.showSuccess(t('applications.shortlistSuccess'));
     } catch (err) {
-      // A block closed it: "This application is closed.", then re-read.
-      if (isApplicationClosedError(err)) setAttempt((n) => n + 1);
+      // A block closed it: "This application is closed.", then re-read; a
+      // changed permission (B6) re-reads the project too.
+      if (isApplicationClosedError(err) || isProjectTeamRefusal(err)) setAttempt((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.shortlistFailed',
@@ -186,7 +192,7 @@ function ApplicantCompareScreen() {
       replaceApp(await rejectApplication(column.applicationId));
       toast.showInfo(t('applications.rejectSuccess'));
     } catch (err) {
-      if (isApplicationClosedError(err)) setAttempt((n) => n + 1);
+      if (isApplicationClosedError(err) || isProjectTeamRefusal(err)) setAttempt((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.rejectFailed',
@@ -238,9 +244,12 @@ function ApplicantCompareScreen() {
   }
 
   const castingOpen = projectAcceptsCastingActions(load.project);
+  const mayShortlist = projectAllows(load.project, 'APPLICANT_SHORTLIST');
+  const mayDecide = projectAllows(load.project, 'APPLICANT_DECIDE');
   const columns = load.sources
     .map((source) => compareColumn(source, load.role, castingOpen))
-    .filter((c): c is CompareColumn => c !== null);
+    .filter((c): c is CompareColumn => c !== null)
+    .map((c) => ({ ...c, canShortlist: c.canShortlist && mayShortlist, canReject: c.canReject && mayDecide }));
   const requirements = compareRequirements(load.role, load.project.governorate);
 
   return (
