@@ -2820,10 +2820,12 @@
     "deleteConfirmCta": "Delete account",
     "deleteDone": "Your account is locked. Contact support if you want it back.",
     "notifications": "Notifications",
+    "pushHint": "When off, everything still shows up under the bell in the app.",
     "errors": {
       "delete": "Couldn't delete your account. Try again.",
       "suspended": "Your account is suspended, so it can't be deleted from the app. Contact ON-SET support at {{email}}.",
-      "suspendedTitle": "Your account is suspended"
+      "suspendedTitle": "Your account is suspended",
+      "push": "Couldn't change notifications. Try again."
     },
     "profileAccount": "Profile / account",
     "profileAccountHint": "Edit account information",

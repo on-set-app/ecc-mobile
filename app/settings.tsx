@@ -26,6 +26,7 @@ import { usePushPermission } from '@/src/lib/use-push-permission';
 import { VERIFY_IDENTITY_ROUTE, VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
+import { usePushSwitch } from '@/src/screens/settings/use-push-switch';
 import { useVerificationLineKey } from '@/src/screens/settings/use-verification-line';
 import { Roles } from '@/src/shared/enums';
 import { setMotionEffects } from '@/src/store/motion-effects';
@@ -35,8 +36,15 @@ import { useSession } from '@/src/store/session';
 // Settings — one list of rows, each with its icon box and a second line that
 // says where it stands, in this order:
 //   Profile / account     — the profile editor for the role.
-//   Notifications         — On / Off on this device; opens the notification
-//                           page (the device permission, how alerts arrive).
+//   Notifications         — the account's push switch (contract B8; read on
+//                           focus, src/lib/push-switch.ts), with a hint that
+//                           everything still shows under the bell; then
+//                           Notifications on this device, On / Off, which
+//                           opens the notification page (the device
+//                           permission, how alerts arrive). On a server
+//                           without the switch, or until it is read, one
+//                           Notifications row with the device's On / Off
+//                           opens that page, as before.
 //   Language              — the current language; a tap switches to the
 //                           other one at once, layout direction included (no
 //                           reload; src/i18n/index.ts). The backend locale
@@ -80,6 +88,7 @@ function SettingsScreen() {
   const role = session.status === 'signed-in' ? session.pair.user.role : null;
   const isProducer = role === Roles.PRODUCER;
   const pushPermission = usePushPermission();
+  const pushSwitch = usePushSwitch();
   const verificationLine = useVerificationLineKey(
     role === Roles.PRODUCER ? 'producer' : role === Roles.TALENT ? 'talent' : null,
   );
@@ -174,9 +183,19 @@ function SettingsScreen() {
             subtitle={t('settings.profileAccountHint')}
             onPress={() => go(isProducer ? '/producer-profile-edit' : '/profile-edit')}
           />
+          {pushSwitch.state.kind === 'ready' ? (
+            <PrivacySwitchRow
+              icon="bell"
+              title={t('settings.notifications')}
+              hint={t('settings.pushHint')}
+              value={pushSwitch.state.pushEnabled}
+              disabled={pushSwitch.state.saving}
+              onValueChange={pushSwitch.change}
+            />
+          ) : null}
           <ListRow
-            icon="bell"
-            title={t('settings.notifications')}
+            icon={pushSwitch.state.kind === 'ready' ? 'iphone' : 'bell'}
+            title={t(pushSwitch.state.kind === 'ready' ? 'notifTip.settingsRow' : 'settings.notifications')}
             subtitle={notificationsLine}
             onPress={() => go('/notification-tiers')}
           />

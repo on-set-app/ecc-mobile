@@ -78,6 +78,7 @@ const MAPPING = {
   'person.2': 'people',
   // Settings, privacy, support and notification rows.
   'bell': 'notifications-none',
+  'iphone': 'smartphone',
   'moon': 'dark-mode',
   'lock': 'lock-outline',
   'eye': 'visibility',
