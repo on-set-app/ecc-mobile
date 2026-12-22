@@ -17,7 +17,7 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 import { MeasurementsPanel } from './MeasurementsPanel';
 import { PhotoGrid, TagList } from './ProfileBlocks';
-import { categoryLabel, designValueLabel, designValuesLabel } from './profile-words';
+import { designValueLabel, designValuesLabel, modelingKindLabel } from './profile-words';
 
 // =============================================================================
 // Modeling tab, in the design's panels, with what the API has:
@@ -54,7 +54,7 @@ export function ModelingTab({ profile, input, sections, onOpenPhoto }: Props) {
           <ListGroup key={section} title={t('profile.book.modelingPreferences')}>
             {kinds.length > 0 ? (
               <View key="kinds" style={{ paddingHorizontal: space[3] + 2, paddingTop: space[2], paddingBottom: space[4] }}>
-                <TagList labels={kinds.map((kind) => categoryLabel(t, kind))} />
+                <TagList labels={kinds.map((kind) => modelingKindLabel(t, kind))} />
               </View>
             ) : null}
             {details.preferences.length > 0 ? (

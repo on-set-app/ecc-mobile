@@ -6,6 +6,7 @@ import { categoryMatches } from '../shared/taxonomy/category-match';
 import { isolate, ltrIsolate, numberRange } from './bidi';
 import { governorateLabel } from './location-labels';
 import { formatPlaybackTotal } from './reel-playback';
+import { displayTalentCategory, talentCategoryLabel } from './talent-types';
 
 // =============================================================================
 // Talent card (round 4 E2, "Talent card — A") — the text and layout choices
@@ -18,7 +19,7 @@ import { formatPlaybackTotal } from './reel-playback';
 //
 // Data: only what GET /v1/talents returns (TalentSearchRow). The row has the
 // real age bucket, not a playing age, so the type line shows the bucket
-// without the mockup's "plays". `reel` is optional on the row (older servers
+// without the design's "plays". `reel` is optional on the row (older servers
 // don't send it); missing and null both mean no badge.
 // =============================================================================
 
@@ -79,10 +80,11 @@ export function reelBadge(reel: TalentCardReel | null): ReelBadge | null {
 }
 
 /**
- * The one type the card names. With a category filter, the talent's first
- * category that matches it (a search for models shows their modeling type,
- * not their first-listed "Actor"), by the shared rule where MODEL means "any
- * modeling type" (SET3-CONTRACT §1.2); otherwise the talent's first
+ * The one type the card names, as shown (displayTalentCategory: the
+ * design's 5). With a category filter, the talent's first category that
+ * matches it (a search for models says Model, not their first-listed
+ * "Actor"), by the shared rule where MODEL means "any modeling type"
+ * (SET3-CONTRACT §1.2) or by the fold; otherwise the talent's first
  * category. Null for a talent with none.
  */
 export function cardCategory(
@@ -90,10 +92,14 @@ export function cardCategory(
   filterCategory: TalentCategory | undefined,
 ): TalentCategory | null {
   if (filterCategory) {
-    const match = categories.find((category) => categoryMatches(filterCategory, category));
-    if (match) return match;
+    const shownFilter = displayTalentCategory(filterCategory);
+    const match = categories.find(
+      (category) => categoryMatches(filterCategory, category) || displayTalentCategory(category) === shownFilter,
+    );
+    if (match) return displayTalentCategory(match);
   }
-  return categories[0] ?? null;
+  const first = categories[0];
+  return first === undefined ? null : displayTalentCategory(first);
 }
 
 const AGE_RANGE = /^\s*(\d+)\s*[-–_]\s*(\d+)\s*$/;
@@ -129,7 +135,7 @@ export function typeParts(input: TalentCardInput, t: TFunction): TypeParts {
   const category = cardCategory(input.row.categories, input.filterCategory);
   return {
     category: category
-      ? t(`projects.role.categoryOptions.${category}`, { defaultValue: category })
+      ? talentCategoryLabel(t, category)
       : null,
     age: ageBucketText(input.row.ageBucket),
   };
