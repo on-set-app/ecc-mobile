@@ -124,13 +124,13 @@ describe('skillLevelLabel', () => {
 describe('displaySkill', () => {
   it('uses the taxonomy label for stored values', () => {
     expect(displaySkill(seed, 'ركوب خيل', 'en')).toBe('Horseback riding');
-    expect(displaySkill(seed, 'دراجة', 'ar')).toBe('عجلة');
+    expect(displaySkill(seed, 'دراجة', 'ar')).toBe('دراجة هوائية');
     expect(displaySkill(edited, 'سباحة', 'ar')).toBe('عوم');
   });
 
   it('matches legacy English free text to its taxonomy entry', () => {
     expect(displaySkill(seed, 'horseback riding', 'ar')).toBe('ركوب خيل');
-    expect(displaySkill(seed, ' Driving ', 'ar')).toBe('السواقة');
+    expect(displaySkill(seed, ' Driving ', 'ar')).toBe('القيادة');
     expect(displaySkill(edited, 'swim', 'ar')).toBe('عوم');
   });
 

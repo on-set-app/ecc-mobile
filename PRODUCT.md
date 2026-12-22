@@ -25,7 +25,7 @@ A casting marketplace where producers post real roles, talent apply with a comp 
 2. Honest status: Sent → Seen → Shortlisted → Offer → Booked, or "Not this time". No silent rejection.
 3. Trust you can see: ID verification, verified producers, a "paid on time" record reported by talent, contact details hidden until a booking is accepted.
 4. Offers are real objects: shoot days, call time, fee as text, place, and a clash check.
-5. Arabic first: Egyptian dialect, right-to-left. Digits are Western (0–9) in both languages, with Arabic month and day names (`src/lib/intl-locale.ts`, decided 2026-09-15: one numbering system per screen, matching how prices and dates are written in Egypt).
+5. Arabic first: formal Modern Standard Arabic (`docs/i18n/ar-style.md`), right-to-left. Digits are Western (0–9) in both languages, with Arabic month and day names (`src/lib/intl-locale.ts`, decided 2026-09-15: one numbering system per screen, matching how prices and dates are written in Egypt).
 
 ## Operating Context
 
@@ -42,7 +42,7 @@ Phones only, one hand, often outdoors or on set. Notifications drive most sessio
 ## Brand Commitments
 
 - Name: ON-SET (أون سِت), the Frame logo, Slate Amber as the only accent, paper and ink grounds, IBM Plex in both scripts. The colour scheme is binding (owner, 2026-11-06).
-- Voice: a direct, warm, specific casting assistant. Friendly Egyptian Arabic, sentence case English, no exclamation marks, no emoji.
+- Voice: a direct, warm, specific casting assistant. Formal Modern Standard Arabic, sentence case English, no exclamation marks, no emoji.
 
 ## Evidence on Hand
 

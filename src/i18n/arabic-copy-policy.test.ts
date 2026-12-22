@@ -2,8 +2,8 @@ import ar from './locales/ar.json';
 import en from './locales/en.json';
 
 // =============================================================================
-// Production round 3 — guards for the Egyptian Arabic rewrite
-// (docs/i18n/ar-eg-style.md).
+// Guards for the Arabic copy (formal Modern Standard Arabic,
+// docs/i18n/ar-style.md).
 // -----------------------------------------------------------------------------
 // One digit system: the app formats every Arabic date and amount with Latin
 // digits (AR_INTL_LOCALE, src/lib/intl-locale.ts), so copy must not hard-code

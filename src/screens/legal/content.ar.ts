@@ -5,8 +5,8 @@ import type { LegalSection } from './content';
 // -----------------------------------------------------------------------------
 // A translation of the English draft in ./content.ts, section for section
 // (same ids, so the index anchors and any deep link stay valid in both
-// languages). Legal register on purpose: this is the one place the app does
-// not speak in its everyday Egyptian voice. Must be re-reviewed together
+// languages). Legal register on purpose, in the same formal Arabic as the rest of
+// the app. Must be re-reviewed together
 // with the English copy before launch — see src/shared/constants/legal.ts.
 // =============================================================================
 
