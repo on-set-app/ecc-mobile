@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Button, Chip, Input, Stack, Text, TickBox, useToast } from '@/src/design/components';
+import { Button, Chip, Input, Stack, Text, TickBox } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -23,15 +23,14 @@ import { useSupportRequests } from '@/src/screens/settings/use-support-requests'
 // reported from their own screen, through the report sheet and the reports
 // API, and the note under the form says so). The person picks what it is
 // about, describes it and ticks that it is made in good faith; Submit report
-// waits for all three, sends it (src/lib/support-requests.ts), says "Report
-// submitted" and goes back. When it does not go through, the page keeps
-// what was typed.
+// waits for all three and sends it (src/lib/support-requests.ts). The page
+// goes back only when the report is known to have arrived ('sent'); after a
+// handoff or a failure it stays with what was typed.
 // =============================================================================
 
 function ReportConcernScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const toast = useToast();
   const requests = useSupportRequests();
   const [reason, setReason] = useState<ConcernReason | null>(null);
   const [details, setDetails] = useState('');
@@ -44,16 +43,13 @@ function ReportConcernScreen() {
     if (!ready || reason === null || sending) return;
     setSending(true);
     try {
-      const sent = await requests.submitGeneralConcern({
+      const outcome = await requests.submitGeneralConcern({
         reason,
         details,
         reasonLabel: t(`concern.reasons.${reason}`),
         subjectPrefix: t('concern.title'),
       });
-      if (sent) {
-        toast.showSuccess(t('concern.submitted'));
-        onBack();
-      }
+      if (outcome === 'sent') onBack();
     } finally {
       setSending(false);
     }

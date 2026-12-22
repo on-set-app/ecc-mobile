@@ -48,11 +48,11 @@ Switch rows (`PrivacySwitchRow` with an icon) put the label and the hint on the 
 
 - Questions as rows (How do applications work?, How do payments work?); a tap opens the answer in a read-only sheet with Done.
 - Report a concern (`/report`).
-- Contact support: Subject and Message, then Submit request (enabled once both are filled). On success the toast says "Request submitted" and the form clears; otherwise what was typed stays.
+- Contact support: Subject and Message, then Submit request (enabled once both are filled). The form clears only when the request is known to have arrived; otherwise what was typed stays.
 
 ### How a request is submitted
 
-Both forms submit through `src/lib/support-requests.ts` (`submitSupportRequest`, `submitGeneralConcern`; the hook `src/screens/settings/use-support-requests.ts` wires them to the device). Until the support endpoint (`POST /v1/support`) and general reports (`POST /v1/reports` without a target) exist, the module hands the request to the email app, addressed to support, with the subject and message filled in; with no email app, a sheet gives the address with Copy address and the form keeps what was typed. The forms themselves never mention email, so moving to the endpoints changes only that module.
+Both forms submit through `src/lib/support-requests.ts` (`submitSupportRequest`, `submitGeneralConcern`; the hook `src/screens/settings/use-support-requests.ts` wires them to the device). Until the support endpoint (`POST /v1/support`) and general reports (`POST /v1/reports` without a target) exist, the module hands the request to the email app, addressed to support, with the subject and message filled in; with no email app, a sheet gives the address with Copy address. The submit functions return `'sent' | 'handedOff' | 'failed'`; the email handoff is never `'sent'` (the app cannot know the email went out), so no success toast is shown and the form keeps the text. The success toasts come with the endpoints. The forms themselves never mention email, so moving to the endpoints changes only that module.
 
 ## Report a concern
 
@@ -60,7 +60,7 @@ Both forms submit through `src/lib/support-requests.ts` (`submitSupportRequest`,
 
 - Reason chips (a radio group labelled "Reason", each chip announced checked or not): Suspicious casting, Harassment or inappropriate contact, Misleading profile, Privacy concern, Other; then Describe the concern.
 - A tick box: "I confirm this report is submitted in good faith." (`TickBox`, announced as a checkbox).
-- Submit report, enabled once a reason is picked, the description is filled and the box is ticked. On success the toast says "Report submitted" and the page goes back; otherwise what was typed stays. See How a request is submitted above.
+- Submit report, enabled once a reason is picked, the description is filled and the box is ticked. The page goes back only when the report is known to have arrived; otherwise it stays with what was typed. See How a request is submitted above.
 - A concern about one profile, project or message is reported from that screen (the report sheet and `POST /reports`); the page says so.
 
 ## Sign out

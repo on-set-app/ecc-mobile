@@ -3,12 +3,14 @@
 // support request (subject and message) and a general concern (one not
 // about a profile, a project or a message, which have their own report
 // sheet and endpoint). The forms call submitSupportRequest and
-// submitGeneralConcern and only learn whether it went through.
+// submitGeneralConcern and act on the outcome: 'sent' (the server has it),
+// 'handedOff' (passed on, delivery unknown) or 'failed'.
 //
 // Interim, until the support and general-report endpoints exist: the
 // request is handed to the person's email app, addressed to support, with
 // the subject and body filled in (`openMailApp`, which also tells the person
-// the address when no email app is set up).
+// the address when no email app is set up). That is never 'sent': the app
+// cannot know the email went out.
 // =============================================================================
 
 /** Where support requests and general concerns go. */
@@ -42,6 +44,9 @@ export interface GeneralConcern {
   subjectPrefix: string;
 }
 
+/** How a submit ended. Only 'sent' means the request is known to have arrived. */
+export type SubmitOutcome = 'sent' | 'handedOff' | 'failed';
+
 export interface SubmitDeps {
   /** Opens a mailto URL; resolves false when no email app took it. */
   openMailApp: (url: string) => Promise<boolean>;
@@ -61,16 +66,16 @@ export function isConcernReady(input: {
   return input.reason !== null && input.details.trim().length > 0 && input.goodFaith;
 }
 
-/** Resolves true when the request went through. */
-export function submitSupportRequest(request: SupportRequest, deps: SubmitDeps): Promise<boolean> {
-  return deps.openMailApp(supportMailUrl(request.subject, request.message));
+async function handOff(url: string, deps: SubmitDeps): Promise<SubmitOutcome> {
+  return (await deps.openMailApp(url)) ? 'handedOff' : 'failed';
 }
 
-/** Resolves true when the concern went through. */
-export function submitGeneralConcern(concern: GeneralConcern, deps: SubmitDeps): Promise<boolean> {
-  return deps.openMailApp(
-    supportMailUrl(`${concern.subjectPrefix}: ${concern.reasonLabel}`, concern.details),
-  );
+export function submitSupportRequest(request: SupportRequest, deps: SubmitDeps): Promise<SubmitOutcome> {
+  return handOff(supportMailUrl(request.subject, request.message), deps);
+}
+
+export function submitGeneralConcern(concern: GeneralConcern, deps: SubmitDeps): Promise<SubmitOutcome> {
+  return handOff(supportMailUrl(`${concern.subjectPrefix}: ${concern.reasonLabel}`, concern.details), deps);
 }
 
 /**

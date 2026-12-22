@@ -65,23 +65,26 @@ describe('readiness', () => {
 });
 
 describe('submitting', () => {
-  it('hands a support request over with its subject and message', async () => {
+  it('hands a support request over with its subject and message, never claiming it was sent', async () => {
     const openMailApp = jest.fn().mockResolvedValue(true);
-    await expect(submitSupportRequest({ subject: 'Help', message: 'Details' }, { openMailApp })).resolves.toBe(true);
+    await expect(submitSupportRequest({ subject: 'Help', message: 'Details' }, { openMailApp })).resolves.toBe(
+      'handedOff',
+    );
     expect(decodedQuery(openMailApp.mock.calls[0][0])).toEqual(['Help', 'Details']);
   });
 
   it('names the kind of concern in the subject', async () => {
     const openMailApp = jest.fn().mockResolvedValue(true);
-    await submitGeneralConcern(
+    const outcome = await submitGeneralConcern(
       { reason: 'harassment', details: 'What happened', reasonLabel: 'Harassment', subjectPrefix: 'Report a concern' },
       { openMailApp },
     );
+    expect(outcome).toBe('handedOff');
     expect(decodedQuery(openMailApp.mock.calls[0][0])).toEqual(['Report a concern: Harassment', 'What happened']);
   });
 
-  it('says when it did not go through', async () => {
+  it('fails when no email app takes it', async () => {
     const openMailApp = jest.fn().mockResolvedValue(false);
-    await expect(submitSupportRequest({ subject: 'a', message: 'b' }, { openMailApp })).resolves.toBe(false);
+    await expect(submitSupportRequest({ subject: 'a', message: 'b' }, { openMailApp })).resolves.toBe('failed');
   });
 });

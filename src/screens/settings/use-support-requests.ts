@@ -9,20 +9,20 @@ import {
   submitSupportRequest,
   type GeneralConcern,
   type SubmitDeps,
+  type SubmitOutcome,
   type SupportRequest,
 } from '@/src/lib/support-requests';
 
 // =============================================================================
 // The submit actions of Help & support and Report a concern, wired to the
-// device (src/lib/support-requests.ts). Each resolves true when the request
-// went through. While requests are handed to the email app, a device with no
-// email app gets a sheet with the support address and Copy, and resolves
-// false so the form keeps what was typed.
+// device (src/lib/support-requests.ts), resolving to the submit outcome.
+// While requests are handed to the email app, a device with no email app
+// gets a sheet with the support address and Copy (outcome 'failed').
 // =============================================================================
 
 export function useSupportRequests(): {
-  submitSupportRequest: (request: SupportRequest) => Promise<boolean>;
-  submitGeneralConcern: (concern: GeneralConcern) => Promise<boolean>;
+  submitSupportRequest: (request: SupportRequest) => Promise<SubmitOutcome>;
+  submitGeneralConcern: (concern: GeneralConcern) => Promise<SubmitOutcome>;
 } {
   const { t } = useTranslation();
   const confirmSheet = useConfirmSheet();
