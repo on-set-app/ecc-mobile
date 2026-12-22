@@ -17,10 +17,12 @@ export function useSupportMail(): (mail: SupportMail) => Promise<void> {
   const toast = useToast();
 
   return async (mail) => {
+    // Built first: only the email app's absence may lead to the sheet below.
+    const url = supportMailUrl(mail);
     try {
       // openURL rejects when nothing handles mailto; canOpenURL would also
       // need the scheme declared on iOS, so it is not asked first.
-      await Linking.openURL(supportMailUrl(mail));
+      await Linking.openURL(url);
     } catch {
       confirmSheet.show({
         title: t('support.noMailTitle'),

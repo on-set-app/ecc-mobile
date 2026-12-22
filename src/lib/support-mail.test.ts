@@ -4,6 +4,7 @@ import {
   concernMail,
   isSupportRequestReady,
   supportMailUrl,
+  withoutLoneSurrogates,
 } from './support-mail';
 
 describe('supportMailUrl', () => {
@@ -26,6 +27,21 @@ describe('supportMailUrl', () => {
     const url = supportMailUrl({ subject: 'مشكلة', body: 'محتاج مساعدة' });
     const params = url.split('?')[1]!.split('&').map((p) => decodeURIComponent(p.split('=')[1]!));
     expect(params).toEqual(['مشكلة', 'محتاج مساعدة']);
+  });
+});
+
+describe('lone surrogates', () => {
+  it('drops a half emoji and keeps whole ones', () => {
+    expect(withoutLoneSurrogates('ok \uD83C')).toBe('ok ');
+    expect(withoutLoneSurrogates('\uDE00 ok')).toBe(' ok');
+    expect(withoutLoneSurrogates('hi 🎬 مرحبا')).toBe('hi 🎬 مرحبا');
+  });
+
+  it('never makes the mail URL throw', () => {
+    expect(() => supportMailUrl({ subject: 'Cut \uD83C', body: '\uDC00' })).not.toThrow();
+    expect(supportMailUrl({ subject: 'Cut \uD83C', body: '\uDC00' })).toBe(
+      `mailto:${SUPPORT_EMAIL}?subject=Cut&body=`,
+    );
   });
 });
 

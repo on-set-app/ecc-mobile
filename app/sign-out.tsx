@@ -24,7 +24,11 @@ function SignOutScreen() {
   const onSignOut = async () => {
     if (busy) return;
     setBusy(true);
-    await signOutToWelcome(router);
+    try {
+      await signOutToWelcome(router);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

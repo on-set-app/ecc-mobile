@@ -30,9 +30,34 @@ export interface SupportMail {
   body: string;
 }
 
-/** A `mailto:` URL to support with the subject and body filled in. */
+/**
+ * Drop UTF-16 halves without their partner (a paste cut mid-emoji), which
+ * encodeURIComponent refuses with a URIError.
+ */
+export function withoutLoneSurrogates(text: string): string {
+  let out = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += text[i] + text[i + 1];
+        i += 1;
+      }
+    } else if (code < 0xdc00 || code > 0xdfff) {
+      out += text[i];
+    }
+  }
+  return out;
+}
+
+function encodeField(text: string): string {
+  return encodeURIComponent(withoutLoneSurrogates(text).trim());
+}
+
+/** A `mailto:` URL to support with the subject and body filled in. Never throws. */
 export function supportMailUrl({ subject, body }: SupportMail): string {
-  const query = [`subject=${encodeURIComponent(subject.trim())}`, `body=${encodeURIComponent(body.trim())}`];
+  const query = [`subject=${encodeField(subject)}`, `body=${encodeField(body)}`];
   return `mailto:${SUPPORT_EMAIL}?${query.join('&')}`;
 }
 

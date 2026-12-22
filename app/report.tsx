@@ -56,10 +56,14 @@ function ReportConcernScreen() {
   return (
     <SettingsPage title={t('concern.title')} onBack={onBack} scrollProps={{ keyboardDismissMode: 'interactive' }}>
       <Stack gap={2}>
-        <Text variant="footnote" tone="secondary" accessibilityRole="header">
+        <Text variant="footnote" tone="secondary">
           {t('concern.reasonLabel')}
         </Text>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={t('concern.reasonLabel')}
+          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}
+        >
           {CONCERN_REASONS.map((r) => (
             <Chip
               key={r}
@@ -67,7 +71,7 @@ function ReportConcernScreen() {
               selected={reason === r}
               disabled={sending}
               accessibilityRole="radio"
-              accessibilityState={{ checked: reason === r, selected: reason === r, disabled: sending }}
+              accessibilityState={{ checked: reason === r, disabled: sending }}
               onPress={() => setReason(r)}
             />
           ))}
