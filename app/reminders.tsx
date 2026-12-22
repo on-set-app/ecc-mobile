@@ -1,20 +1,21 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import {
-  BottomBar,
   Button,
+  Disclosure,
+  EmptyState,
   ListGroup,
   ListRow,
-  NativeHeader,
-  Stack,
+  ScreenHeader,
+  ScreenShell,
+  Section,
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
   photoAgeMonths,
@@ -24,6 +25,7 @@ import {
   type TriageBucket,
 } from '@/src/lib/freshness';
 import { withAuthRoute } from '@/src/lib/route-guard';
+import { safeBack } from '@/src/lib/safe-back';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -31,12 +33,14 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 // =============================================================================
 // /reminders — "Keep your profile current" (ON-SET Phase 4 §1.6).
 // -----------------------------------------------------------------------------
-// Six rows (five typed photo slots + the showreel), each aged from
-// `capturedAt ?? createdAt` and triaged into three sections:
+// No design of its own; built from the design's parts: Back and the compact
+// title, one line on why, then six rows (five typed photo slots + the
+// showreel), each aged from `capturedAt ?? createdAt` and triaged into
+// three sections of camera icon rows:
 //   Needs updating now  — ≥12mo OR not added yet
 //   Coming up soon      — 9–12mo
-//   Up to date          — <9mo · collapsible with checkmarks
-// Every row, and the one primary "Update photos" button, routes to the
+//   Up to date          — <9mo · a closed disclosure card
+// Every row, and the one gold "Update photos" in the page, routes to the
 // profile-edit gallery (deep-expanded via
 // ?section=gallery — M-C wires the accordion side). Adult cadence only;
 // the kid cadence is gated to Phase 10.
@@ -77,7 +81,7 @@ function buildRows(
     : null;
   rows.push({
     id: 'showreel',
-    label: t('profile.showreel.label', { defaultValue: 'Showreel' }),
+    label: t('profile.showreel.label'),
     months: showreelMonths,
     bucket: showreelMonths === null ? 'now' : triageBucket(showreelMonths),
   });
@@ -119,53 +123,45 @@ function RemindersScreen() {
   const openGallery = () => router.push('/profile-edit?section=gallery' as never);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={t('reminders.title', { defaultValue: 'Keep your profile current' })} />
-      {load.status === 'loading' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      ) : load.status === 'error' ? (
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[5],
-            gap: space[4],
-          }}
-        >
-          <Text variant="callout" tone="secondary" align="center">
-            {load.message}
-          </Text>
-          <Button
-            label={t('profile.errors.retry')}
-            variant="secondary"
-            size="md"
-            onPress={() => {
-              setLoad({ status: 'loading' });
-              void load_();
+    <ScreenShell>
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[12],
+          gap: space[6],
+        }}
+      >
+        <ScreenHeader title={t('reminders.title')} onBack={() => safeBack(router, '/(tabs)/me')} />
+        {load.status === 'loading' ? (
+          <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
+            <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
+          </View>
+        ) : load.status === 'error' ? (
+          <EmptyState
+            message={load.message}
+            action={{
+              label: t('profile.errors.retry'),
+              onPress: () => {
+                setLoad({ status: 'loading' });
+                void load_();
+              },
             }}
           />
-        </View>
-      ) : (
-        <RemindersBody rows={buildRows(load.profile.media, t)} onUpdate={openGallery} />
-      )}
-    </View>
+        ) : (
+          <RemindersBody rows={buildRows(load.profile.media, t)} onUpdate={openGallery} />
+        )}
+      </ScrollView>
+    </ScreenShell>
   );
 }
 
 // =============================================================================
-// Body — the three triage sections, as inset grouped lists.
+// Body — the line on why, the triage sections as cards of camera rows, the
+// one gold "Update photos" in the page.
 // =============================================================================
 
-function RemindersBody({
-  rows,
-  onUpdate,
-}: {
-  rows: ReminderRow[];
-  onUpdate: () => void;
-}) {
+function RemindersBody({ rows, onUpdate }: { rows: ReminderRow[]; onUpdate: () => void }) {
   const { t } = useTranslation();
 
   const now = rows.filter((r) => r.bucket === 'now');
@@ -173,89 +169,38 @@ function RemindersBody({
   const ok = rows.filter((r) => r.bucket === 'ok');
   const needsWork = now.length + soon.length > 0;
 
-  // QA 2026-11-02: six identical primary "Update" pills competed with each
-  // other, and every one of them went to the same gallery. The rows are
-  // tappable list rows, and the screen has ONE primary action.
+  // QA 2026-11-02: every row goes to the same gallery, so the rows are plain
+  // list rows and the screen has ONE primary action.
   return (
     <>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingHorizontal: space[4],
-          paddingTop: space[2],
-          paddingBottom: space[8],
-          gap: space[6],
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text variant="callout" tone="secondary">
-          {t('reminders.sub', {
-            defaultValue: 'Up-to-date profiles rank higher in search results',
-          })}
-        </Text>
+      <Text variant="callout" tone="secondary">
+        {t('reminders.sub')}
+      </Text>
 
-        {now.length > 0 ? (
-          <ReminderSection
-            title={t('reminders.s1', { defaultValue: 'Needs updating now' })}
-            rows={now}
-            onPress={onUpdate}
-          />
-        ) : null}
+      {now.length > 0 ? <ReminderSection title={t('reminders.s1')} rows={now} onPress={onUpdate} /> : null}
+      {soon.length > 0 ? <ReminderSection title={t('reminders.s2')} rows={soon} onPress={onUpdate} /> : null}
 
-        {soon.length > 0 ? (
-          <ReminderSection
-            title={t('reminders.s2', { defaultValue: 'Coming up soon' })}
-            rows={soon}
-            onPress={onUpdate}
-          />
-        ) : null}
+      {/* Up to date: closed until asked, as the design's disclosure card. */}
+      {ok.length > 0 ? (
+        <Disclosure title={`${t('reminders.s3')} · ${ok.length}`}>
+          {ok.map((row) => (
+            <ReminderRowView key={row.id} row={row} onPress={onUpdate} />
+          ))}
+        </Disclosure>
+      ) : null}
 
-        {ok.length > 0 ? <UpToDateSection rows={ok} onPress={onUpdate} /> : null}
-      </ScrollView>
-
-      {/* The one committing action docks at the bottom of a pushed screen. */}
       {needsWork ? (
-        <ReminderBar>
-          <Button
-            label={t('reminders.updateCta')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={onUpdate}
-          />
-        </ReminderBar>
+        <Button label={t('reminders.updateCta')} variant="primary" size="lg" fullWidth onPress={onUpdate} />
       ) : null}
     </>
   );
 }
 
-function ReminderBar({ children }: { children: React.ReactNode }) {
-  const theme = useTheme();
-  return (
-    <BottomBar
-      style={{ backgroundColor: theme.bg, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, gap: 0 }}
-    >
-      <View
-        style={{
-          paddingHorizontal: space[4],
-          paddingVertical: space[3],
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.border,
-        }}
-      >
-        {children}
-      </View>
-    </BottomBar>
-  );
-}
-
-function ageLabelOf(
-  row: ReminderRow,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
-  return row.months === null
-    ? t('reminders.notAdded', { defaultValue: 'Not added yet' })
-    : t('reminders.ago', { defaultValue: '{{count}} months ago', count: row.months });
+function ReminderRowView({ row, onPress }: { row: ReminderRow; onPress: () => void }) {
+  const { t } = useTranslation();
+  const age =
+    row.months === null ? t('reminders.notAdded') : t('reminders.ago', { count: row.months });
+  return <ListRow icon={row.id === 'showreel' ? 'film' : 'camera'} title={row.label} subtitle={age} onPress={onPress} />;
 }
 
 function ReminderSection({
@@ -267,67 +212,14 @@ function ReminderSection({
   rows: ReminderRow[];
   onPress: () => void;
 }) {
-  const { t } = useTranslation();
   return (
-    <ListGroup header={title}>
-      {rows.map((row) => (
-        <ListRow key={row.id} title={row.label} value={ageLabelOf(row, t)} onPress={onPress} />
-      ))}
-    </ListGroup>
-  );
-}
-
-/** Collapsible "Up to date" — collapsed by default. */
-function UpToDateSection({ rows, onPress }: { rows: ReminderRow[]; onPress: () => void }) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme();
-  const [expanded, setExpanded] = useState(false);
-  const label = t('reminders.s3', { defaultValue: 'Up to date' });
-
-  return (
-    <Stack gap={2}>
-      <Pressable
-        onPress={() => setExpanded((e) => !e)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel={`${label}, ${rows.length}`}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space[2],
-          minHeight: MIN_TOUCH_TARGET,
-          paddingHorizontal: space[4],
-        }}
-      >
-        <Text variant="footnote" tone="secondary" style={{ flex: 1 }}>
-          {`${label} · ${rows.length}`}
-        </Text>
-        {/* Disclosure chevron: points forward when closed, down when open. */}
-        <View
-          style={{
-            transform: [{ rotate: expanded ? '90deg' : i18n.language === 'en' ? '0deg' : '180deg' }],
-          }}
-        >
-          <Svg width={8} height={14} viewBox="0 0 8 14">
-            <Path
-              d="M1 1l6 6-6 6"
-              stroke={theme.text.tertiary}
-              strokeWidth={2}
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        </View>
-      </Pressable>
-      {expanded ? (
-        <ListGroup>
-          {rows.map((row) => (
-            <ListRow key={row.id} title={row.label} value={ageLabelOf(row, t)} onPress={onPress} />
-          ))}
-        </ListGroup>
-      ) : null}
-    </Stack>
+    <Section title={title}>
+      <ListGroup>
+        {rows.map((row) => (
+          <ReminderRowView key={row.id} row={row} onPress={onPress} />
+        ))}
+      </ListGroup>
+    </Section>
   );
 }
 

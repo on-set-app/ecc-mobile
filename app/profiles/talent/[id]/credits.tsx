@@ -1,9 +1,9 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { ListGroup, NativeHeader, Text } from '@/src/design/components';
+import { EmptyState, ListGroup, ScreenHeader, ScreenShell } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -12,19 +12,21 @@ import { listTalentCredits } from '@/src/lib/profile-client';
 import {
   isRetryableProfileLoad,
   profileLoadErrorKind,
+  profileLoadErrorView,
   type ProfileLoadError,
 } from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
+import { safeBack } from '@/src/lib/safe-back';
 import { CreditRow } from '@/src/screens/CreditRow';
-import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
 import type { CreditView } from '@/src/shared/dto/credits';
 
 // =============================================================================
 // Talent credits drilldown (P-09) — paginated full work history.
 // -----------------------------------------------------------------------------
 // Reached from CreditsPanel's "Show all N" when the embedded panel cap (5) is
-// exceeded. Cursor-based pagination via the public credits endpoint. Native
-// header titled "Credits"; one inset list of the same rows the panel uses.
+// exceeded. Cursor-based pagination via the public credits endpoint. Back
+// and the compact title "Credits" drawn in the page, then one card of the
+// same rows the panel uses; empty or failed reads are one EmptyState card.
 // =============================================================================
 
 type Load =
@@ -39,6 +41,7 @@ function TalentCreditsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -116,58 +119,62 @@ function TalentCreditsScreen() {
     }
   }, [id, load]);
 
+  const goBack = () => safeBack(router, '/(tabs)/explore');
+  // A failed read says why in one card, with the one way on: the fix it
+  // names (verify, publish), else Try again, else Back.
+  const errorView = load.status === 'error' ? profileLoadErrorView(load.kind) : null;
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={t('profile.credits.title')} />
-      {load.status === 'loading' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      ) : load.status === 'error' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
-          <ProfileLoadErrorState
-            kind={load.kind}
-            message={load.message}
-            retryable={load.retryable}
-            onRetry={onRetry}
-          />
-        </View>
-      ) : (
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[4],
-            paddingBottom: space[16],
-          }}
-          refreshControl={
+    <ScreenShell>
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[16],
+          gap: space[6],
+        }}
+        refreshControl={
+          load.status === 'ready' ? (
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
-          }
-          onScroll={({ nativeEvent }) => {
-            const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
-            const distanceFromBottom =
-              contentSize.height - (layoutMeasurement.height + contentOffset.y);
-            if (distanceFromBottom < 200) void loadMore();
-          }}
-          scrollEventThrottle={400}
-        >
-          {load.items.length === 0 ? (
-            <Text variant="callout" tone="secondary" align="center" style={{ paddingTop: space[8] }}>
-              {t('profile.credits.empty')}
-            </Text>
-          ) : (
-            <View style={{ gap: space[4] }}>
-              <ListGroup>
-                {load.items.map((credit) => (
-                  <CreditRow key={credit.bookingId} credit={credit} />
-                ))}
-              </ListGroup>
-              {loadingMore ? <ActivityIndicator color={theme.text.secondary} /> : null}
-            </View>
-          )}
-        </ScrollView>
-      )}
-    </View>
+          ) : undefined
+        }
+        onScroll={({ nativeEvent }) => {
+          const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
+          const distanceFromBottom = contentSize.height - (layoutMeasurement.height + contentOffset.y);
+          if (distanceFromBottom < 200) void loadMore();
+        }}
+        scrollEventThrottle={400}
+      >
+        <ScreenHeader title={t('profile.credits.title')} onBack={goBack} />
+        {load.status === 'loading' ? (
+          <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
+            <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
+          </View>
+        ) : load.status === 'error' && errorView ? (
+          <EmptyState
+            message={errorView.messageKey ? t(errorView.messageKey) : load.message}
+            action={
+              errorView.cta
+                ? { label: t(errorView.cta.labelKey), onPress: () => router.push(errorView.cta!.route as never) }
+                : load.retryable
+                  ? { label: t('common.retry'), onPress: onRetry }
+                  : { label: t('common.back'), onPress: goBack }
+            }
+          />
+        ) : load.status === 'ready' && load.items.length === 0 ? (
+          <EmptyState message={t('profile.credits.empty')} />
+        ) : load.status === 'ready' ? (
+          <View style={{ gap: space[4] }}>
+            <ListGroup>
+              {load.items.map((credit) => (
+                <CreditRow key={credit.bookingId} credit={credit} />
+              ))}
+            </ListGroup>
+            {loadingMore ? <ActivityIndicator color={theme.text.secondary} /> : null}
+          </View>
+        ) : null}
+      </ScrollView>
+    </ScreenShell>
   );
 }
 

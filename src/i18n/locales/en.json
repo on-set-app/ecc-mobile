@@ -535,7 +535,8 @@
       },
       "yourAccount": "Your account",
       "companyProfile": "Company profile",
-      "companyProfileSub": "Logo, name, type and website"
+      "companyProfileSub": "Logo, name, type and website",
+      "publicTitle": "Producer profile"
     },
     "errors": {
       "title": "Something went wrong",
@@ -2857,15 +2858,6 @@
       "body": "This role may have closed or been withdrawn. Check Explore for open roles."
     },
     "req": {
-      "title": "The details",
-      "lookingFor": "Looking for",
-      "location": "Location",
-      "shootWindow": "Shoot dates",
-      "compensation": "Compensation",
-      "perPerson": "per person",
-      "slots": "Casting",
-      "slotsCount_one": "1 person",
-      "slotsCount_other": "{{count}} people",
       "ageFrom": "{{age}} and up",
       "ageUpTo": "up to {{age}}",
       "look": "Height & weight"
@@ -2885,19 +2877,12 @@
       }
     },
     "detail": {
-      "apply": "Apply",
       "freeToApply": "Free to apply",
-      "whoTheyWant": "Who they want",
-      "yourCalendar": "Your schedule",
-      "calendarFree": "Free",
-      "addressNote": "The street address is shared only after you accept a booking.",
-      "withdraw": "Withdraw",
       "closedTitle": "Applications have closed",
       "closedBody": "The apply-by date for this role has passed.",
       "rating_one": "Rated {{rating}} by {{count}}",
       "rating_other": "Rated {{rating}} by {{count}}",
       "paidOnTime": "{{pct}}% paid on time",
-      "paidOnTimeNote": "Paid on time is reported by talent who worked with them, not checked by ON-SET.",
       "verifiedProducer": "Verified producer",
       "notVerified": "Not verified yet",
       "title": "Role details",
@@ -2917,9 +2902,9 @@
     "project": {
       "rolesTitle": "Roles ({{count}})",
       "rolesTitleNoCount": "Roles",
-      "applyA11y": "Apply for {{role}}",
       "footnote": "Free to apply. The street address is shared only after you accept a booking.",
-      "openA11y": "View the project {{title}}"
+      "openA11y": "View the project {{title}}",
+      "title": "Project details"
     },
     "apply": {
       "noteLabel": "Optional message",
@@ -3008,7 +2993,7 @@
   },
   "reminders": {
     "title": "Keep your profile current",
-    "sub": "Up-to-date profiles rank higher in search results",
+    "sub": "Up-to-date profiles rank higher in search results.",
     "s1": "Needs updating now",
     "s2": "Coming up soon",
     "s3": "Up to date",

@@ -547,7 +547,8 @@
       },
       "yourAccount": "حسابك",
       "companyProfile": "ملف الشركة",
-      "companyProfileSub": "اللوجو والاسم والنوع والموقع الإلكتروني"
+      "companyProfileSub": "اللوجو والاسم والنوع والموقع الإلكتروني",
+      "publicTitle": "ملف المنتج"
     },
     "errors": {
       "title": "حدث خطأ",
@@ -3018,19 +3019,6 @@
       "body": "ربما أُغلق هذا الدور أو سُحب. تصفّح الأدوار المفتوحة في تبويب الأدوار."
     },
     "req": {
-      "title": "التفاصيل",
-      "lookingFor": "المطلوب",
-      "location": "اللوكيشن",
-      "shootWindow": "مواعيد التصوير",
-      "compensation": "الأجر",
-      "perPerson": "للفرد",
-      "slots": "العدد المطلوب",
-      "slotsCount_zero": "مفيش أماكن",
-      "slotsCount_one": "فرد واحد",
-      "slotsCount_two": "فردين",
-      "slotsCount_few": "{{count}} أفراد",
-      "slotsCount_many": "{{count}} فرد",
-      "slotsCount_other": "{{count}} فرد",
       "ageFrom": "{{age}} فما فوق",
       "ageUpTo": "حتى {{age}}",
       "look": "الطول والوزن"
@@ -3050,23 +3038,16 @@
       }
     },
     "detail": {
-      "apply": "قدّم",
       "freeToApply": "التقديم مجاني",
-      "whoTheyWant": "عايزين مين",
-      "yourCalendar": "جدولك",
-      "calendarFree": "فاضي",
-      "addressNote": "العنوان بالتفصيل بيظهر بس بعد ما تقبل الحجز.",
-      "withdraw": "اسحب التقديم",
       "closedTitle": "أُغلق التقديم على هذا الدور",
       "closedBody": "انقضى آخر موعد للتقديم على هذا الدور.",
-      "rating_zero": "تقييم {{rating}} من {{count}}",
-      "rating_one": "تقييم {{rating}} من {{count}}",
-      "rating_two": "تقييم {{rating}} من {{count}}",
-      "rating_few": "تقييم {{rating}} من {{count}}",
-      "rating_many": "تقييم {{rating}} من {{count}}",
-      "rating_other": "تقييم {{rating}} من {{count}}",
-      "paidOnTime": "{{pct}}٪ دفع في ميعاده",
-      "paidOnTimeNote": "الدفع في الميعاد ده من كلام المواهب اللي اشتغلت معاهم، مش إحنا اللي بنتأكد منه.",
+      "rating_zero": "التقييم {{rating}} من {{count}}",
+      "rating_one": "التقييم {{rating}} من {{count}}",
+      "rating_two": "التقييم {{rating}} من {{count}}",
+      "rating_few": "التقييم {{rating}} من {{count}}",
+      "rating_many": "التقييم {{rating}} من {{count}}",
+      "rating_other": "التقييم {{rating}} من {{count}}",
+      "paidOnTime": "{{pct}}% دفع في الموعد",
       "verifiedProducer": "منتج موثّق",
       "notVerified": "غير موثّق بعد",
       "title": "تفاصيل الدور",
@@ -3086,9 +3067,9 @@
     "project": {
       "rolesTitle": "الأدوار ({{count}})",
       "rolesTitleNoCount": "الأدوار",
-      "applyA11y": "قدّم على دور {{role}}",
-      "footnote": "التقديم مجاني. العنوان بالتفصيل بيظهر بس بعد ما تقبل الحجز.",
-      "openA11y": "شوف مشروع {{title}}"
+      "footnote": "التقديم مجاني. لا يُشارَك العنوان بالتفصيل إلا بعد قبولك للحجز.",
+      "openA11y": "عرض مشروع {{title}}",
+      "title": "تفاصيل المشروع"
     },
     "apply": {
       "noteLabel": "رسالة اختيارية",
@@ -3188,20 +3169,20 @@
     "signOutHint": "إنهاء الجلسة"
   },
   "reminders": {
-    "title": "حدّث بياناتك",
-    "sub": "الملفات المحدّثة بتظهر الأول في نتايج البحث",
-    "s1": "محتاج تحديث دلوقتي",
-    "s2": "قرّب",
-    "s3": "محدّث",
-    "update": "حدّث",
-    "ago_zero": "أقل من شهر",
-    "ago_one": "من {{count}} شهر",
-    "ago_two": "من شهرين",
-    "ago_few": "من {{count}} شهور",
-    "ago_many": "من {{count}} شهر",
-    "ago_other": "من {{count}} شهر",
-    "notAdded": "لسه مضفتش",
-    "updateCta": "حدّث صورك"
+    "title": "حافظ على تحديث ملفك",
+    "sub": "تظهر الملفات المحدّثة أولًا في نتائج البحث.",
+    "s1": "تحتاج إلى تحديث الآن",
+    "s2": "قريبًا",
+    "s3": "محدّثة",
+    "update": "تحديث",
+    "ago_zero": "منذ أقل من شهر",
+    "ago_one": "منذ شهر",
+    "ago_two": "منذ شهرين",
+    "ago_few": "منذ {{count}} أشهر",
+    "ago_many": "منذ {{count}} شهرًا",
+    "ago_other": "منذ {{count}} شهر",
+    "notAdded": "لم تُضف بعد",
+    "updateCta": "تحديث الصور"
   },
   "hub": {
     "title": "كمّل بيانات ملفك",

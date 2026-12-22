@@ -2,20 +2,17 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  View,
-} from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
-  Button,
+  EmptyState,
   ListGroup,
   ListRow,
-  NativeHeader,
-  Stack,
+  RoundButton,
+  ScreenHeader,
+  ScreenShell,
+  Section,
+  Surface,
   Text,
   VerifiedMark,
   pickInitials,
@@ -23,7 +20,7 @@ import {
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { cityLabel } from '@/src/lib/location-labels';
 import { accountTypeLabel } from '@/src/lib/producer-account-types';
@@ -46,13 +43,16 @@ import { useSession } from '@/src/store/session';
 // =============================================================================
 // Public producer profile screen (T-09) — "is this producer legitimate?"
 // -----------------------------------------------------------------------------
-// Native header with "…" (Report, Block) trailing. Content: logo, company
-// name with the verified check, one lead line; reputation as one sentence;
-// what ON-SET checked as an inset list with "paid on time" as a sentence
-// under it (never a hero metric); then Productions (verified work history).
+// No design of its own; built from the design's parts: Back and the compact
+// title with the round "…" (Report, Block) trailing; the design's account
+// card (the logo box, company name with the verified check, one lead line,
+// the reputation as one sentence); what ON-SET checked as an inset list
+// with "paid on time" as a sentence under it (never a hero metric); About;
+// the links; then Productions (verified work history).
 // =============================================================================
 
-const LOGO_SIZE = 72;
+/** The design's account-card logo box. */
+const LOGO_SIZE = 56;
 
 type Load =
   | { status: 'loading' }
@@ -134,98 +134,67 @@ function ProducerPublicProfileScreen() {
     setRefreshing(false);
   };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader
-        right={
-          id
-            ? () => (
-                <Pressable
-                  onPress={openMenu}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('block.moreA11y')}
-                  style={({ pressed }) => ({
-                    width: MIN_TOUCH_TARGET,
-                    height: MIN_TOUCH_TARGET,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    opacity: pressed ? 0.6 : 1,
-                  })}
-                >
-                  <MoreIcon size={22} color={theme.text.primary} />
-                </Pressable>
-              )
-            : undefined
-        }
-      />
+  const goBack = () => safeBack(router, '/(tabs)/explore');
 
+  return (
+    <ScreenShell>
       {id ? (
         <ReportSheet
           visible={reportOpen}
           subjectType="PRODUCER_PROFILE"
           subjectId={id}
-          subjectLabel={
-            load.status === 'ready' ? load.data.companyName : undefined
-          }
+          subjectLabel={load.status === 'ready' ? load.data.companyName : undefined}
           onClose={() => setReportOpen(false)}
         />
       ) : null}
 
       {isTalent ? <BlockProducerSheet {...block.sheetProps} /> : null}
 
-      {load.status === 'loading' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      ) : load.status === 'error' ? (
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[4],
-          }}
-        >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            {load.retryable ? (
-              <Button
-                label={t('common.retry')}
-                variant="primary"
-                size="md"
-                onPress={onRetry}
-              />
-            ) : null}
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="md"
-              onPress={() => safeBack(router, '/(tabs)/explore')}
-            />
-          </Stack>
-        </View>
-      ) : (
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[4],
-            paddingBottom: space[16],
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.text.secondary}
-            />
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[16],
+          gap: space[6],
+        }}
+        refreshControl={
+          load.status === 'ready' ? (
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
+          ) : undefined
+        }
+      >
+        {/* Back and the title; Report and Block behind the round "…". */}
+        <ScreenHeader
+          title={t('profile.producer.publicTitle')}
+          onBack={goBack}
+          actions={
+            id ? (
+              <RoundButton accessibilityLabel={t('block.moreA11y')} onPress={openMenu}>
+                {({ color }) => <MoreIcon size={22} color={color} />}
+              </RoundButton>
+            ) : undefined
           }
-        >
+        />
+
+        {load.status === 'loading' ? (
+          <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
+            <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
+          </View>
+        ) : load.status === 'error' ? (
+          // No reply or a 5xx: Try again. A 4xx answer is final: Back.
+          <EmptyState
+            message={load.message}
+            action={
+              load.retryable
+                ? { label: t('common.retry'), onPress: onRetry }
+                : { label: t('common.back'), onPress: goBack }
+            }
+          />
+        ) : (
           <ProfileBody profile={load.data} lang={lang} />
-        </ScrollView>
-      )}
-    </View>
+        )}
+      </ScrollView>
+    </ScreenShell>
   );
 }
 
@@ -254,17 +223,17 @@ function ProfileBody({
     .join(' · ');
 
   return (
-    <View style={{ gap: space[8] }}>
-      {/* Identity: logo, name + verified check, one lead line, and the
-          reputation as a sentence (hidden until the first rating lands). */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+    <>
+      {/* The design's account card: the logo box, the name with its check,
+          one lead line, and the reputation once the first rating lands. */}
+      <Surface padding={4} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
         <View
           style={{
             width: LOGO_SIZE,
             height: LOGO_SIZE,
-            borderRadius: radius.md,
+            borderRadius: radius.icon,
             overflow: 'hidden',
-            backgroundColor: theme.chip,
+            backgroundColor: theme.text.primary,
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -278,19 +247,19 @@ function ProfileBody({
               accessibilityLabel={profile.companyName}
             />
           ) : (
-            <Text variant="title3" tone="secondary">
+            <Text variant="headline" style={{ color: theme.bg }}>
               {pickInitials(profile.companyName)}
             </Text>
           )}
         </View>
-        <View style={{ flex: 1, gap: space[1] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Text variant="title2" accessibilityRole="header" style={{ flexShrink: 1 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+            <Text variant="title2" accessibilityRole="header" uiDirection style={{ flexShrink: 1 }}>
               {profile.companyName}
             </Text>
             {profile.verified ? <VerifiedMark /> : null}
           </View>
-          <Text variant="subhead" tone="secondary">
+          <Text variant="footnote" tone="secondary">
             {lead}
           </Text>
           {profile.ratingCount > 0 && profile.ratingAvg !== null ? (
@@ -302,19 +271,20 @@ function ProfileBody({
             </Text>
           ) : null}
         </View>
-      </View>
+      </Surface>
 
       {/* What the platform checked (ON-SET Phase 6), paid on time as the
           sentence under it. */}
       <ProducerTrustCard profile={profile} lang={lang} audience="viewer" />
 
       {profile.about ? (
-        <Stack gap={2}>
-          <Text variant="headline" accessibilityRole="header">
-            {t('producerWizard.about.label')}
-          </Text>
-          <Text variant="body">{profile.about}</Text>
-        </Stack>
+        <Section title={t('producerWizard.about.label')}>
+          <Surface padding={4}>
+            <Text variant="body" uiDirection>
+              {profile.about}
+            </Text>
+          </Surface>
+        </Section>
       ) : null}
 
       {profile.website ? (
@@ -330,7 +300,7 @@ function ProfileBody({
 
       {/* Productions — verified work history */}
       <ProductionsPanel productions={profile.productions} total={profile.productionsTotal} />
-    </View>
+    </>
   );
 }
 
