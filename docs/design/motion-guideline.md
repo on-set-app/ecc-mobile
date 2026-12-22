@@ -130,15 +130,14 @@ again).
 | Case | Where | Trigger |
 | --- | --- | --- |
 | Tab select | `components/ui/tab-bar-icon.tsx` | the tab navigator's focused route becomes this tab (active layer only) |
-| Tile select | `app/funnel/cats.tsx` (category tile icon) | press selects the tile |
-| Tile select | `src/components/AccountTypeCard.tsx` (role glyph) | press selects the card |
 | Tile select | `src/components/ConsentCheckbox.tsx` (box) | press ticks the box |
 | Tile select | `src/design/components/ChecklistField.tsx` (box; dialects and every other checklist) | press ticks the row |
-| Tile select | `src/design/components/OptionRow.tsx` (radio; producer onboarding choices) | press selects the row |
-| Tile select | `src/screens/funnel/SkillsAccordion.tsx`, `src/screens/projects/RoleSkillPicker.tsx` (box) | press picks the skill |
+| Tile select | `src/design/components/OptionRow.tsx` (radio; Edit profile's choices) | press selects the row |
+| Tile select | `src/screens/funnel/SkillsAccordion.tsx` (Edit profile), `src/screens/projects/RoleSkillPicker.tsx` (box) | press picks the skill |
 | Tile select | `src/screens/client-links/PersonPickRow.tsx` (circle) | press or VoiceOver activate ticks the person |
 | Tile select | `src/screens/search/RoleTile.tsx` `BookmarkButton` (bookmark, outline → filled) | press saves the role (the role page saves from the floating action bar instead) |
 | Success | `src/screens/verification/VerificationStateIcon.tsx` with `playOnSuccess` (verification status page: summary and rows) | state changes into in review (just submitted) or approved |
+| Success | `src/design/components/SuccessMark.tsx` (Account ready, the end of the talent and producer setup: the circle pops, the tick draws) | the screen opens |
 | Success | `app/bookings/[id].tsx` "booked" art | the booking became accepted while the page was open |
 | Success | `app/projects/[id]/submitted.tsx` film-reel art (`PageIllustration entrance`) | the screen opens (it only opens after submitting) |
 | Empty state | `src/design/illustrations/StateIllustration.tsx` (every list's empty state) | the illustration appears |

@@ -91,6 +91,7 @@ export {
   type SkillProficiencyLevel,
 } from './SkillProficiencyChip';
 export { StatusBarBackdrop } from './StatusBarBackdrop';
+export { SuccessMark } from './SuccessMark';
 export { Stack } from './Stack';
 export { Surface } from './Surface';
 export { TabBar, type TabBarItem } from './TabBar';

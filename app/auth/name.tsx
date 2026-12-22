@@ -1,14 +1,21 @@
 import { Redirect, Stack as RouterStack, useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { BackHandler, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
-import { Button, FormMessage, Input, Stack, Text } from '@/src/design/components';
+import {
+  Button,
+  FormMessage,
+  HeaderTextButton,
+  Input,
+  KeyboardAvoider,
+  Stack,
+  Text,
+} from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { updateMyName } from '@/src/lib/auth-client';
 import { SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
 import { cleanFullName, fullNameIssue } from '@/src/lib/password-auth';
@@ -46,7 +53,6 @@ export default function NameStepScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const session = useSession();
-  const steps = useSignupSteps('account');
 
   const [hydrated, setHydrated] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -145,14 +151,19 @@ export default function NameStepScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <RouterStack.Screen options={{ gestureEnabled: false }} />
       <SafeAreaView style={{ flex: 1 }}>
-        <FunnelHeader
-          onSignOut={() => void signOutToWelcome(router)}
-          steps={isTalent ? steps : undefined}
-        />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
+        {/* The account exists, so the way out is Sign out. No step bar and
+            no language switch: the language is changed in Settings. */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            minHeight: MIN_TOUCH_TARGET,
+            paddingHorizontal: space[4],
+          }}
         >
+          <HeaderTextButton label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />
+        </View>
+        <KeyboardAvoider>
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
@@ -225,7 +236,7 @@ export default function NameStepScreen() {
               onPress={() => void onContinue()}
             />
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </SafeAreaView>
     </View>
   );

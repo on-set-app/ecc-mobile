@@ -90,7 +90,8 @@
       "placement": "Above <Text variant=\"title1\"> t('funnel.cats.title') (~line 101)",
       "align": "start",
       "treatment": "include",
-      "status": "placed"
+      "status": "skipped",
+      "notes": "Retired: a redirect into the talent setup, whose categories step is drawn without page art. The setup flow is drawn without page art (the design's setup screens)."
     },
     {
       "route": "/funnel/skills",
@@ -102,7 +103,8 @@
       "placement": "Inside the `header` node passed to SkillsAccordion, above title1 t('funnel.skills.title'); the header keeps its own top padding above the art.",
       "align": "start",
       "treatment": "include",
-      "status": "placed"
+      "status": "skipped",
+      "notes": "Retired: a redirect into the talent setup; skills are added from the profile. The setup flow is drawn without page art (the design's setup screens)."
     },
     {
       "route": "/auth/name",
@@ -127,8 +129,8 @@
       "placement": "Above the subtitle t('auth.accountType.subtitle'), under the large header title",
       "align": "start",
       "treatment": "include",
-      "status": "placed",
-      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead)."
+      "status": "skipped",
+      "notes": "The setup flow is drawn without page art (the design's setup screens)."
     },
     {
       "route": "/verify-email",
@@ -153,11 +155,12 @@
       "placement": "Above title1 t('wizard.basics2.title') (~line 264)",
       "align": "start",
       "treatment": "include",
-      "status": "placed"
+      "status": "skipped",
+      "notes": "The setup flow is drawn without page art (the design's setup screens)."
     },
     {
       "route": "/talent-onboarding (photos)",
-      "file": "src/screens/talent-wizard/PhotosStep.tsx",
+      "file": "src/screens/talent-wizard/PortfolioStep.tsx",
       "flow": "talent onboarding",
       "step": "2 of 3",
       "kind": "stills-camera",
@@ -165,11 +168,12 @@
       "placement": "Above title1 t('wizard.photos.title') (~line 152)",
       "align": "start",
       "treatment": "include",
-      "status": "placed"
+      "status": "skipped",
+      "notes": "Now the portfolio step. The setup flow is drawn without page art (the design's setup screens)."
     },
     {
       "route": "/talent-onboarding (verify)",
-      "file": "src/screens/talent-wizard/VerifyChecklistStep.tsx",
+      "file": "app/talent-onboarding.tsx",
       "flow": "talent onboarding",
       "step": "3 of 3",
       "kind": "crew-pass",
@@ -177,12 +181,12 @@
       "placement": "Above title1 t('wizard.verifyChecklist.title') (~line 85)",
       "align": "start",
       "treatment": "include",
-      "status": "placed",
-      "notes": "Shares crew-pass with /verify-identity: the same identity check."
+      "status": "skipped",
+      "notes": "Retired step: verification is offered from Settings > Verification. The setup flow is drawn without page art (the design's setup screens)."
     },
     {
       "route": "/producer-onboarding (type)",
-      "file": "src/screens/producer-onboarding/ProducerOnboardingSteps.tsx",
+      "file": "app/producer-onboarding.tsx",
       "flow": "producer onboarding",
       "step": "1 of 3",
       "kind": "megaphone",
@@ -190,11 +194,12 @@
       "placement": "The local StepHeader takes a `kind` prop and renders the art above its title1; GroupStep, title t('producerWizard.role.title')",
       "align": "start",
       "treatment": "include",
-      "status": "placed"
+      "status": "skipped",
+      "notes": "The account type is a field of the one setup form now. The setup flow is drawn without page art (the design's setup screens)."
     },
     {
       "route": "/producer-onboarding (about you)",
-      "file": "src/screens/producer-onboarding/ProducerOnboardingSteps.tsx",
+      "file": "app/producer-onboarding.tsx",
       "flow": "producer onboarding",
       "step": "2 of 3",
       "kind": "director-chair",
@@ -202,11 +207,12 @@
       "placement": "StepHeader of ProfileStep, above title1 t('producerWizard.profile.title')",
       "align": "start",
       "treatment": "include",
-      "status": "placed"
+      "status": "skipped",
+      "notes": "The setup flow is drawn without page art (the design's setup screens)."
     },
     {
       "route": "/producer-onboarding (verification)",
-      "file": "src/screens/producer-onboarding/ProducerOnboardingSteps.tsx",
+      "file": "app/producer-onboarding.tsx",
       "flow": "producer onboarding",
       "step": "3 of 3",
       "kind": "production-papers",
@@ -214,8 +220,8 @@
       "placement": "StepHeader of VerificationStep, above title1 t('producerWizard.verification.title')",
       "align": "start",
       "treatment": "include",
-      "status": "placed",
-      "notes": "Round 4 set 2: replaced the review step (slate-open). Shares production-papers with /verify-producer: the same documents."
+      "status": "skipped",
+      "notes": "Retired step: verification is offered from Settings > Verification and the Projects tab. The setup flow is drawn without page art (the design's setup screens)."
     },
     {
       "route": "/verify-identity",

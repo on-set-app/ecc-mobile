@@ -42,7 +42,6 @@ import {
   roleCreateBody,
   roleIsForMinors,
   roleSaveFailureToFormErrors,
-  roleSaveNeedsVerification,
   roleUpdateBody,
   roleViewToForm,
   type RoleFormState,
@@ -60,6 +59,7 @@ import {
   ROLE_ADD_REFUSED_COPY,
 } from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
+import { verificationGateRoute } from '@/src/lib/verification-gate';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
   RoleSkillPicker,
@@ -390,7 +390,9 @@ function RoleBuilderScreen() {
       }
       // Round 4 (F): a refusal about a field goes under it; anything else,
       // a failed request included, is the form message under Add.
-      setOfferVerify(roleSaveNeedsVerification(refusal, forMinors));
+      // A verification gate (for a role for minors, or any other) offers
+      // the way to verification under the message, never a bare refusal.
+      setOfferVerify(verificationGateRoute(refusal) !== null);
       formErrors.showServerErrors(roleSaveFailureToFormErrors(refusal, t, isEdit, forMinors));
     } finally {
       setSubmitting(false);

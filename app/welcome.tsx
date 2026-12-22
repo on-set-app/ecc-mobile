@@ -15,7 +15,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMotionAllowed } from '@/hooks/use-motion-effects';
-import { LanguageButton } from '@/src/components/FunnelHeader';
 import { Button, Stack, Text } from '@/src/design/components';
 import { INTRO_SCRIM } from '@/src/design/intro-scrim';
 import { MIN_TOUCH_TARGET, color, radius, size, space } from '@/src/design/tokens';
@@ -209,10 +208,10 @@ function WelcomeScreen() {
           end: space[4],
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          // Skip only: the language is changed in Settings, never here.
+          justifyContent: 'flex-end',
         }}
       >
-        <LanguageButton />
         {/* On the last slide Get started says the same, right under the thumb. */}
         {last ? null : (
           <SkipButton

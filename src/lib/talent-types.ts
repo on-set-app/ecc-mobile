@@ -67,6 +67,21 @@ export function offeredCategories(
   return [...base, ...extra] as TalentCategory[];
 }
 
+/**
+ * The categories the setup's "What do you do?" step lists, in order: the one
+ * place that list comes from.
+ *
+ * The design draws five: Actor, Commercial Talent, Model, Content Creator /
+ * UGC and Voice Talent. They are not expressible with today's values yet:
+ * its "Model" would be the transitional MODEL, which the set-3 contract
+ * keeps out of new pickers and which the server answers with the
+ * MODELING_KIND prompt, and Extra and the four modeling types would stop
+ * being pickable for new accounts while existing profiles keep them. So
+ * until the owner approves the 9→5 mapping (and the taxonomy moves), this
+ * stays today's nine; switching to the five is a change to this constant.
+ */
+export const SETUP_TALENT_CATEGORIES: readonly TalentCategory[] = PICKABLE_TALENT_CATEGORIES;
+
 /** The "Max N" a picker states: never more than it offers. */
 export function categoryPickCap(offered: readonly string[]): number {
   return Math.min(TALENT_CATEGORIES_MAX, offered.length);
