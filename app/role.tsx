@@ -7,7 +7,7 @@ import { Button, FormMessage, HeaderTextButton, OptionRow, Stack, Tag, Text } fr
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { refreshSessionNow } from '@/src/lib/api';
 import { chooseAccountType } from '@/src/lib/auth-client';
-import { ACCOUNT_TYPE_CHOICES, accountTypeOutcome } from '@/src/lib/code-auth';
+import { accountTypeChoices, accountTypeOutcome } from '@/src/lib/code-auth';
 import { accountTypeReferralCode } from '@/src/lib/referral-signup';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { AuthScreen } from '@/src/screens/auth/AuthScreen';
@@ -16,13 +16,17 @@ import { AUTH_FINISH_ERROR_KEY } from '@/src/screens/auth/useAuthFinish';
 import { useReferralField } from '@/src/screens/auth/useReferralField';
 import type { AccountTypeChoice } from '@/src/shared/dto/auth';
 import { clearFunnel } from '@/src/store/funnel';
+import { markGuardianMinorsOff, refreshPublicFeatures, useGuardianMinors } from '@/src/store/public-features';
 
 // =============================================================================
 // Choose your account (B1) — /role. Every account picks its type once, right
 // after sign-up (the gate sends a signed-in account whose type is not
 // confirmed here, and a 403 ACCOUNT_TYPE_REQUIRED from any call does too).
-//   * Talent, Producer, and Parent / guardian — drawn disabled with "Coming
-//     soon" until the guardian flow opens (never sent).
+//   * Talent, Producer, and Parent / guardian. Parent / guardian opens only
+//     while the server's guardian switch is on (B7, GET /public/features);
+//     off, it is drawn disabled with "Coming soon" and never sent, as
+//     before. A 403 ACCOUNT_TYPE_UNAVAILABLE (the switch went off) closes
+//     it again, reads the switches afresh and says so calmly.
 //   * Continue: POST /auth/account-type. The answer is a new session, stored
 //     at once; then the gate decides (Verify your email, profile setup).
 //   * A talent's referral code (typed on Create account, or from an invite
@@ -36,7 +40,11 @@ import { clearFunnel } from '@/src/store/funnel';
 export default function ChooseAccountTypeScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const [selected, setSelected] = useState<AccountTypeChoice | null>(null);
+  const guardianMinors = useGuardianMinors();
+  const choices = accountTypeChoices(guardianMinors);
+  const [picked, setSelected] = useState<AccountTypeChoice | null>(null);
+  // A pick of a type that closed meanwhile (the switch went off) is no pick.
+  const selected = choices.some((row) => row.type === picked && row.available) ? picked : null;
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -73,6 +81,11 @@ export default function ChooseAccountTypeScreen() {
         const outcome = accountTypeOutcome(error, selected);
         if (outcome.kind === 'alreadySet') {
           await readTypeAgain();
+        } else if (outcome.kind === 'unavailable') {
+          // The guardian switch went off: the row closes at once.
+          markGuardianMinorsOff();
+          void refreshPublicFeatures({ force: true });
+          say(t(outcome.key));
         } else if (outcome.kind === 'referral') {
           const note = referral.applyFailure(outcome.failure);
           const line = 'key' in note ? t(note.key, note.params) : note.text;
@@ -83,9 +96,9 @@ export default function ChooseAccountTypeScreen() {
         }
         return;
       }
-      // A producer's sign-up draft (name, referral code) has done its job; a
-      // talent's carries on into the profile wizard.
-      if (selected === 'PRODUCER') await clearFunnel();
+      // A producer's or a guardian's sign-up draft (name, referral code) has
+      // done its job; a talent's carries on into the profile wizard.
+      if (selected !== 'TALENT') await clearFunnel();
       router.replace('/');
     } catch {
       say(t(AUTH_FINISH_ERROR_KEY));
@@ -119,7 +132,7 @@ export default function ChooseAccountTypeScreen() {
         </Text>
       </WithPageIllustration>
       <Stack gap={3} accessibilityRole="radiogroup">
-        {ACCOUNT_TYPE_CHOICES.map(({ type, available }) => (
+        {choices.map(({ type, available }) => (
           <OptionRow
             key={type}
             title={t(`auth.accountType.${type}.title`)}
